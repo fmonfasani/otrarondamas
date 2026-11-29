@@ -69,13 +69,16 @@ export function presenceSignal(payload: unknown, viewer: Viewer) {
   return { userId, customerId, online, lastSeenAt: seen && !Number.isNaN(Date.parse(seen)) ? seen : null };
 }
 
-/** Fase 3 — «pedido»: which order, and whether it just arrived. Staff only. */
+/**
+ * Fase 3 — «pedido»: which order, and whether it just arrived (the team's board rings).
+ * Fase 4 — a customer hears only about their own orders (the API sends them no others), and never
+ * «nuevo».
+ */
 export function orderSignal(payload: unknown, viewer: Viewer) {
-  if (viewer !== 'equipo') return null;
   const orderId = field(payload, 'orderId');
   if (!orderId) return null;
-  const nuevo = payload && typeof payload === 'object' && (payload as Record<string, unknown>).nuevo === true;
-  return { orderId, nuevo };
+  const nuevo = viewer === 'equipo' && payload && typeof payload === 'object' && (payload as Record<string, unknown>).nuevo === true;
+  return { orderId, nuevo: Boolean(nuevo) };
 }
 
 /** The stream for one open screen. Closes the API connection when the screen goes away. */

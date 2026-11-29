@@ -535,6 +535,7 @@ export class StoreService {
       const time = pausedUntil.toLocaleTimeString('es-AR', {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
         timeZone: 'America/Argentina/Buenos_Aires',
       });
       throw new ConflictException(
@@ -626,7 +627,7 @@ export class StoreService {
     });
     if (created) {
       // Fase 3: the team's open screens ring at once.
-      this.orderEvents?.changed(companyId, created.id, true);
+      this.orderEvents?.changed(companyId, created.id, created.clienteId, true);
       // OR-B4-037 / OR-B4-053: the paid order enters the customer's chat as its card.
       await this.orderNotices?.received(companyId, created);
       return { order: created, created: true };

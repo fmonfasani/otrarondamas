@@ -5,6 +5,8 @@ export interface OrderChanged {
   businessId: string;
   orderId: string;
   nuevo: boolean;
+  /** Fase 4: the customer whose order it is (their tracking screen hears it too). */
+  customerId: string | null;
 }
 
 /**
@@ -22,10 +24,10 @@ export class OrderEventsService {
     return () => this.listeners.delete(listener);
   }
 
-  changed(businessId: string, orderId: string, nuevo = false): void {
+  changed(businessId: string, orderId: string, customerId: string | null, nuevo = false): void {
     for (const listener of this.listeners) {
       try {
-        listener({ businessId, orderId, nuevo });
+        listener({ businessId, orderId, nuevo, customerId });
       } catch (error) {
         this.logger.warn(
           JSON.stringify({ event: 'orders.changed.failed', error: String(error).slice(0, 200) }),

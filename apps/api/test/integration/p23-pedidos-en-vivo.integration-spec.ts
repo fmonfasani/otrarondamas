@@ -143,7 +143,7 @@ describe('P23 — pedidos en vivo', () => {
     await prisma.$disconnect();
   });
 
-  it('a paid order rings on its team screens only, and shows on the board', async () => {
+  it('a paid order rings on its team screens, never another business, and shows on the board', async () => {
     const team = heard(await connect(staff.shop.token));
     const otherTeam = heard(await connect(staff.other.token));
     const customer = heard(await connect(signCustomerToken(customerId, shop.id)));
@@ -151,7 +151,8 @@ describe('P23 — pedidos en vivo', () => {
     await settle();
     expect(team).toContainEqual({ orderId: order.id, nuevo: true });
     expect(otherTeam).toHaveLength(0);
-    expect(customer).toHaveLength(0);
+    // Fase 4: the customer hears about their own order (to follow it), never as «nuevo».
+    expect(customer).toEqual([{ orderId: order.id, nuevo: false }]);
 
     const board = await request(BASE).get('/pedidos/tablero').set('Authorization', ownerAuth());
     expect(board.status).toBe(200);

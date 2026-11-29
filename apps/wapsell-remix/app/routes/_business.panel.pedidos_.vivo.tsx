@@ -18,6 +18,7 @@ import {
 } from '~/utils/board';
 import { playChime, setSoundWanted, soundReady, soundWanted, unlockSound } from '~/utils/chime';
 import { formatMoney } from '~/utils/format';
+import { clockOf } from '~/utils/tracking';
 import { MOVABLE_STATES, ORDER_MOVES, orderAbilities } from '~/utils/orders';
 import type { OrderState } from '~/utils/format';
 
@@ -212,7 +213,7 @@ export default function LiveOrdersPage() {
 }
 
 function clock(at: string) {
-  return new Date(at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return clockOf(at) ?? '';
 }
 
 function OrderHead({ order, now, children }: Readonly<{ order: BoardOrder; now: number; children?: React.ReactNode }>) {

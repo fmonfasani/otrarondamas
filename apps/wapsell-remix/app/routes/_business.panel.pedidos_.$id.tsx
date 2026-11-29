@@ -4,6 +4,7 @@ import { ArrowLeft, Check, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState, type OrderState } from '~/utils/format';
+import { clockOf } from '~/utils/tracking';
 import {
   CANCELLABLE_ORDER_STATES,
   MOVABLE_STATES,
@@ -149,7 +150,7 @@ export default function OrderPage() {
 
       {order.estado === 'RECIBIDO' && order.aceptarAntes ? (
         <p className="ws-alert">
-          Aceptalo antes de las {new Date(order.aceptarAntes).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}: si no, se rechaza solo y Wapsell le devuelve el dinero al cliente.
+          Aceptalo antes de las {clockOf(order.aceptarAntes)}: si no, se rechaza solo y Wapsell le devuelve el dinero al cliente.
         </p>
       ) : null}
 
