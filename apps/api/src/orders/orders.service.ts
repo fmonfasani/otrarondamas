@@ -19,7 +19,12 @@ import { OrderEventsService } from './order-events.service';
  * sent again after a failed delivery keeps when it first left).
  */
 function stepTimes(
-  order: { aceptadoAt: Date | null; listoAt: Date | null; salioAt: Date | null; entregadoAt: Date | null },
+  order: {
+    aceptadoAt: Date | null;
+    listoAt: Date | null;
+    salioAt: Date | null;
+    entregadoAt: Date | null;
+  },
   to: string,
   now: Date,
 ) {
@@ -357,6 +362,9 @@ export class OrdersService {
           } else if (stockReturns(order.estado, dto.estado)) {
             await this.bringBack(tx, companyId, order.id, userId, 'Entrega fallida');
           }
+          if (dto.estado === 'ENTREGADO') {
+            await this.becomeSale(tx, companyId, order, userId);
+          }
 
           await recordAudit(tx, companyId, userId, {
             accion: 'PEDIDO_ESTADO',
@@ -544,6 +552,79 @@ export class OrdersService {
         );
       }
     }
+  }
+
+  /**
+   * OR-B4-056 (amends OR-B2-013): a delivered order becomes a Sale, in the same transaction as the
+   * delivery. The Sale copies the order's lines and prices, carries the delivery fee apart from the
+   * products (it is the courier's) and takes the order's approved payments, so it is born paid.
+   * It moves no stock: the order already took its goods out (OR-B4-049). One Sale per order.
+   */
+  private async becomeSale(
+    tx: CompanyScopedTx,
+    companyId: string,
+    order: Prisma.PedidoGetPayload<{ include: { PedidoItem: true } }>,
+    userId: string,
+  ) {
+    const already = await tx.venta.findFirst({
+      where: { empresaId: companyId, pedidoId: order.id },
+    });
+    if (already) return already;
+    const last = await tx.venta.findFirst({
+      where: { empresaId: companyId, numero: { not: null } },
+      orderBy: { numero: 'desc' },
+      select: { numero: true },
+    });
+    const numero = (last?.numero ?? 0) + 1;
+    const sale = await tx.venta.create({
+      data: {
+        empresaId: companyId,
+        usuarioId: userId,
+        clienteId: order.clienteId,
+        pedidoId: order.id,
+        canal: 'online',
+        total: order.total,
+        descuento: order.descuento,
+        costoEnvio: order.costoEnvio,
+        numero,
+        estado: 'CONFIRMADA',
+        VentaItem: {
+          create: order.PedidoItem.map((item) => ({
+            productoId: item.productoId,
+            cantidad: item.cantidad,
+            precioUnitario: item.precioUnitario,
+            descuentoItem: item.descuentoItem,
+            descuentoFidelizacionPorcentaje: item.descuentoFidelizacionPorcentaje,
+            reglaFidelizacionId: item.reglaFidelizacionId,
+            ofertaId: item.ofertaId,
+            origenPrecio: item.origenPrecio,
+          })),
+        },
+      },
+    });
+    await tx.pago.updateMany({
+      where: { empresaId: companyId, pedidoId: order.id, estado: 'APROBADO', ventaId: null },
+      data: { ventaId: sale.id },
+    });
+    await tx.auditLog.create({
+      data: {
+        empresaId: companyId,
+        usuarioId: userId,
+        accion: 'CREATE',
+        entidadAfectada: 'Venta',
+        entidadId: sale.id,
+        valoresPosteriores: {
+          numero,
+          total: order.total.toString(),
+          costoEnvio: order.costoEnvio.toString(),
+          canal: 'online',
+          pedido: order.numero,
+          items: order.PedidoItem.length,
+        },
+        ventaId: sale.id,
+      },
+    });
+    return sale;
   }
 
   /** OR-B4-049: the stock exit. What the order has not taken out yet leaves FEFO/FIFO, with its cost. */

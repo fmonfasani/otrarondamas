@@ -362,7 +362,9 @@ export class SalesService {
     }
 
     const totalPaid = sale.Pago.reduce((s, p) => s.plus(p.monto), new Prisma.Decimal(0));
-    const balance = new Prisma.Decimal(sale.total.toString()).minus(totalPaid);
+    const balance = new Prisma.Decimal(sale.total.toString())
+      .plus(sale.costoEnvio)
+      .minus(totalPaid);
 
     if (balance.lessThanOrEqualTo(0)) {
       throw new BadRequestException('PAGO_EXCEDE_SALDO');
@@ -507,7 +509,8 @@ export class SalesService {
 
     // Compute balance and estadoCobro for filtering and the response
     const rows = sales.map((v) => {
-      const totalDecimal = new Prisma.Decimal(v.total);
+      // OR-B4-056: a sale born from an order was paid with its delivery fee (the courier's).
+      const totalDecimal = new Prisma.Decimal(v.total).plus(v.costoEnvio);
       const paymentsSum = v.Pago.reduce(
         (acc, p) => acc.plus(new Prisma.Decimal(p.monto)),
         new Prisma.Decimal(0),
@@ -538,6 +541,7 @@ export class SalesService {
       include: {
         Usuario: { select: { id: true, nombre: true } },
         Cliente: { select: { id: true, nombre: true } },
+        Pedido: { select: { id: true, numero: true } },
         VentaItem: {
           include: { Producto: { select: { id: true, nombre: true, codigoInterno: true } } },
         },
@@ -546,7 +550,8 @@ export class SalesService {
     });
     if (!sale) throw new NotFoundException('Venta no encontrada');
 
-    const totalDecimal = new Prisma.Decimal(sale.total);
+    // OR-B4-056: a sale born from an order was paid with its delivery fee (the courier's).
+    const totalDecimal = new Prisma.Decimal(sale.total).plus(sale.costoEnvio);
     const paymentsSum = sale.Pago.filter((p) => p.estado === 'APROBADO').reduce(
       (acc, p) => acc.plus(new Prisma.Decimal(p.monto)),
       new Prisma.Decimal(0),

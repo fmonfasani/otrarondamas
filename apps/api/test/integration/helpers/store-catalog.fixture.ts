@@ -112,9 +112,27 @@ export async function deleteMessagingOf(prisma: PrismaService, companies: string
   await prisma.conversation.deleteMany(scope);
 }
 
+/**
+ * OR-B4-056: a delivered order became a Sale that points at it (and its audit rows and payments at
+ * the Sale), so those Sales go before the orders.
+ */
+export async function deleteOrderSales(prisma: PrismaService, companies: string[]) {
+  const sales = await prisma.venta.findMany({
+    where: { empresaId: { in: companies }, pedidoId: { not: null } },
+    select: { id: true },
+  });
+  const ids = sales.map((sale) => sale.id);
+  if (ids.length === 0) return;
+  await prisma.auditLog.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.pago.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.ventaItem.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.venta.deleteMany({ where: { id: { in: ids } } });
+}
+
 export async function deleteStoreCompanies(prisma: PrismaService, companies: string[]) {
   const scope = { where: { empresaId: { in: companies } } };
   await deleteMessagingOf(prisma, companies);
+  await deleteOrderSales(prisma, companies);
   // OR-B4-055: payments and checkouts point at the orders they paid.
   await prisma.reembolsoPedido.deleteMany(scope);
   await prisma.pago.deleteMany(scope);
