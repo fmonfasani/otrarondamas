@@ -48,6 +48,7 @@
     "notifications/notification-digest.service.ts",
     "notifications/notification-preferences.service.ts",
     "notifications/notification-queue.service.ts",
+    "orders/courier-positions-retention.service.ts",
     "orders/order-deadline.service.ts",
     "payments/mercadopago/mercadopago-account.service.ts",
     "payments/mercadopago/mercadopago-checkout.service.ts",

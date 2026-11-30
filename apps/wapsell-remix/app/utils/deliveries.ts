@@ -1,0 +1,72 @@
+/**
+ * Fase 5 (OR-B4-054) — the courier's screen and the store's couriers. Pure helpers; the API checks
+ * every step again (only the courier given the order reaches it).
+ */
+
+export interface CourierJob {
+  id: string;
+  numero: number | null;
+  estado: 'ASIGNADO' | 'EN_CAMINO' | string;
+  cliente: string | null;
+  telefono: string | null;
+  direccion: string | null;
+  indicaciones: string | null;
+  destino: { lat: number; lng: number } | null;
+  costoEnvio: string;
+  intentosRestantes: number;
+  items: Array<{ producto: string; cantidad: number }>;
+}
+
+export interface CourierDay {
+  negocio: string;
+  aCobrar: { envios: number; monto: string };
+  entregas: CourierJob[];
+}
+
+export interface Courier {
+  id: string;
+  nombre: string;
+  rol: string;
+  llevando: number;
+}
+
+export interface CourierOwed {
+  repartidorId: string;
+  nombre: string;
+  envios: number;
+  monto: string;
+}
+
+/** The delivery the courier works on now: one on its way first, else the oldest given. */
+export function currentJob(jobs: readonly CourierJob[]): CourierJob | null {
+  return jobs.find((job) => job.estado === 'EN_CAMINO') ?? jobs[0] ?? null;
+}
+
+/** Open the destination in the courier's navigation app (their phone opens it). */
+export function navigationLinks(to: { lat: number; lng: number }) {
+  const at = `${to.lat},${to.lng}`;
+  return {
+    google: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(at)}`,
+    waze: `https://waze.com/ul?ll=${encodeURIComponent(at)}&navigate=yes`,
+  };
+}
+
+/** A position worth sending: on Earth, and not the same spot as the last one sent. */
+export function validPosition(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+  const a = Number(lat);
+  const b = Number(lng);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return null;
+  return { lat: a, lng: b };
+}
+
+/** The four numbers the customer tells the courier. */
+export const isDeliveryCode = (value: string) => /^\d{4}$/.test(value.trim());
+
+/** «Martín · disponible» / «Martín · lleva 2». */
+export function courierLabel(courier: Courier): string {
+  const state = courier.llevando > 0 ? `lleva ${courier.llevando}` : 'disponible';
+  return `${courier.nombre} · ${state}`;
+}
+
+/** The steps a store may still take on a delivery from the panel (the rest are the courier's). */
+export const COURIER_ONLY_STATES = new Set(['EN_CAMINO', 'ENTREGADO', 'ENTREGA_FALLIDA']);

@@ -16,6 +16,9 @@ export interface BoardOrder {
   aceptarAntes: string | null;
   listoEstimado: string | null;
   cliente: string | null;
+  /** Fase 5: who carries it, and when they went out. */
+  repartidor?: string | null;
+  salioAt?: string | null;
   items: Array<{ producto: string; cantidad: number }>;
 }
 

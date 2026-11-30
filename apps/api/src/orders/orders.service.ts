@@ -30,6 +30,9 @@ function stepTimes(
   return {};
 }
 
+/** Fase 5: the steps of a delivery only its courier takes. */
+const COURIER_STEPS: readonly string[] = ['EN_CAMINO', 'ENTREGADO', 'ENTREGA_FALLIDA'];
+
 /** Fase 3: the orders on the live board — every one still to be accepted, made or delivered. */
 export const BOARD_STATES = [
   'RECIBIDO',
@@ -96,6 +99,7 @@ export class OrdersService {
           Cliente: { select: { nombre: true } },
           PedidoItem: { include: { Producto: { select: { nombre: true } } } },
           Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
+          Repartidor: { select: { nombre: true } },
         },
       }),
     ]);
@@ -115,6 +119,8 @@ export class OrdersService {
         aceptarAntes: order.aceptarAntes,
         listoEstimado: order.listoEstimado,
         cliente: order.Cliente?.nombre ?? null,
+        repartidor: order.Repartidor?.nombre ?? null,
+        salioAt: order.salioAt,
         items: order.PedidoItem.map((item) => ({
           producto: item.Producto.nombre,
           cantidad: Number(item.cantidad),
@@ -134,10 +140,26 @@ export class OrdersService {
       include: {
         PedidoItem: { include: { Producto: { select: { nombre: true } } } },
         ReembolsoPedido: { select: { estado: true, monto: true } },
+        Repartidor: { select: { nombre: true } },
       },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado');
+    // Fase 5: the path the courier did (kept 30 days), while it is on its way or once delivered.
+    const showPath = ['EN_CAMINO', 'ENTREGADO'].includes(order.estado);
+    const path = showPath
+      ? await db.posicionRepartidor.findMany({
+          where: { pedidoId: order.id },
+          orderBy: { createdAt: 'desc' },
+          take: 300,
+          select: { lat: true, lng: true },
+        })
+      : [];
+    const carrying = ['ASIGNADO', 'EN_CAMINO'].includes(order.estado);
     return {
+      // Fase 5: who brings it (first name only) and the code to tell them, only while it is coming.
+      repartidor: order.Repartidor ? order.Repartidor.nombre.split(' ')[0] : null,
+      codigoEntrega: carrying ? order.codigoEntrega : null,
+      recorrido: path.reverse(),
       id: order.id,
       numero: order.numero,
       estado: order.estado,
@@ -275,7 +297,17 @@ export class OrdersService {
    * transaction: two people moving the same order, or two orders competing for the last units, end
    * with exactly one winner (the other gets a 400 and nothing changes).
    */
-  async updateStatus(id: string, companyId: string, dto: UpdateOrderStatusDto, userId: string) {
+  /**
+   * Fase 5 (OR-B4-054 #5): a delivery goes out, is delivered or fails only through its courier
+   * (`byCourier`): «no code, no delivery», not even from the panel.
+   */
+  async updateStatus(
+    id: string,
+    companyId: string,
+    dto: UpdateOrderStatusDto,
+    userId: string,
+    { byCourier = false }: { byCourier?: boolean } = {},
+  ) {
     if (dto.estado === 'CANCELADO') {
       return this.cancelOrder(id, companyId, userId);
     }
@@ -296,6 +328,11 @@ export class OrdersService {
           if (!NEXT_STATES[order.estado].includes(dto.estado)) {
             throw new BadRequestException(
               `El pedido está en estado ${order.estado}, no se puede pasar a ${dto.estado} desde ahí.`,
+            );
+          }
+          if (order.tipoEntrega === 'ENVIO' && COURIER_STEPS.includes(dto.estado) && !byCourier) {
+            throw new BadRequestException(
+              'Este pedido es un envío: asignale un repartidor. Sale, se entrega con el código del cliente o se marca no entregado desde su pantalla.',
             );
           }
           const claimed = await tx.pedido.updateMany({

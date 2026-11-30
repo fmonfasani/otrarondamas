@@ -21,6 +21,7 @@ const ROLE_LABELS: Record<string, string> = {
   VENDEDOR: 'Vendedor',
   ASISTENTE_LOCAL: 'Vendedor',
   GESTOR_DE_STOCK: 'Gestor de stock',
+  REPARTIDOR: 'Repartidor',
 };
 
 type MfaStatus = {

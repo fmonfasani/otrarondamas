@@ -120,7 +120,10 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.pago.deleteMany(scope);
   await prisma.checkoutPedido.deleteMany(scope);
   await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
+  // Fase 5: couriers' positions and payouts point at the orders and the courier.
+  await prisma.posicionRepartidor.deleteMany(scope);
   await prisma.pedido.deleteMany(scope);
+  await prisma.pagoRepartidor.deleteMany(scope);
   await prisma.cliente.deleteMany(scope);
   await prisma.movimientoStock.deleteMany(scope);
   await prisma.lote.deleteMany(scope);

@@ -20,6 +20,9 @@ type Props = Readonly<{
   /** Where Wapsell's own map is read (the route's loader says). */
   tiles: string | null;
   theme?: MapTheme;
+  /** Fase 5: the path the courier already did, drawn as a line, and where they are now. */
+  route?: LatLng[];
+  courier?: LatLng | null;
 }>;
 
 type Maplibre = typeof import('maplibre-gl');
@@ -61,6 +64,7 @@ async function ownMapReady(ml: Maplibre, url: string): Promise<boolean> {
 const glZoom = (zoom: number) => Math.max(0, zoom - 1);
 
 const ZONES = 'wapsell-zonas';
+const ROUTE = 'wapsell-recorrido';
 const ORANGE = '#d97757';
 /** The teardrop pin's tip sits 7 px below its 32 px box: lift it so the tip marks the place. */
 const PIN_OFFSET: [number, number] = [0, -7];
@@ -77,7 +81,7 @@ const POPUP_OFFSET: PopupOptions['offset'] = {
   right: [-18, -23],
 };
 
-function pinElement(kind: '' | 'is-edit' | 'is-me', label: string, role: 'button' | 'img'): HTMLElement {
+function pinElement(kind: '' | 'is-edit' | 'is-me' | 'is-courier', label: string, role: 'button' | 'img'): HTMLElement {
   const el = document.createElement('div');
   el.className = `wmap-pin ${kind}`.trim();
   el.setAttribute('aria-label', label);
@@ -105,6 +109,19 @@ function popupNode(pin: MapPin): HTMLElement {
     root.append(document.createElement('br'), link);
   }
   return root;
+}
+
+/** Fase 5: the courier's path, an orange line under the pins. */
+function addRouteLayer(m: MLMap) {
+  if (m.getSource(ROUTE)) return;
+  m.addSource(ROUTE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  m.addLayer({
+    id: ROUTE,
+    type: 'line',
+    source: ROUTE,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ORANGE, 'line-width': 5 },
+  });
 }
 
 function zoneFeature(center: LatLng, opacity: number, id: string | null): GeoJSON.Feature<GeoJSON.Polygon> {
@@ -151,7 +168,20 @@ function warnOnce(m: MLMap) {
  * Pins are Wapsell's orange drops; a store that shows only its zone is a soft circle, never a
  * dot on a door.
  */
-export function WapsellMap({ center, zoom, pins = [], editable = null, onMove, me = null, label, className = '', tiles, theme = 'claro' }: Props) {
+export function WapsellMap({
+  center,
+  zoom,
+  pins = [],
+  editable = null,
+  onMove,
+  me = null,
+  label,
+  className = '',
+  tiles,
+  theme = 'claro',
+  route = [],
+  courier = null,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const lib = useRef<Maplibre | null>(null);
@@ -160,8 +190,8 @@ export function WapsellMap({ center, zoom, pins = [], editable = null, onMove, m
   const [failed, setFailed] = useState(false);
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
-  const latest = useRef({ pins, editable, me, center, zoom });
-  latest.current = { pins, editable, me, center, zoom };
+  const latest = useRef({ pins, editable, me, center, zoom, route, courier });
+  latest.current = { pins, editable, me, center, zoom, route, courier };
 
   // Create the map (again only if the file or the style changes).
   useEffect(() => {
@@ -194,7 +224,9 @@ export function WapsellMap({ center, zoom, pins = [], editable = null, onMove, m
         warnOnce(m);
         m.on('load', () => {
           addZoneLayer(m, ml, (id) => latest.current.pins.find((p) => p.id === id));
+          addRouteLayer(m);
           paintZones(m);
+          paintRoute(m);
         });
         lib.current = ml;
         map.current = m;
@@ -216,7 +248,7 @@ export function WapsellMap({ center, zoom, pins = [], editable = null, onMove, m
   // Redraw the pins when they change; recentre when asked.
   useEffect(() => {
     draw();
-  }, [JSON.stringify(pins), JSON.stringify(editable), JSON.stringify(me)]);
+  }, [JSON.stringify(pins), JSON.stringify(editable), JSON.stringify(me), JSON.stringify(route), JSON.stringify(courier)]);
 
   useEffect(() => {
     map.current?.jumpTo({ center: [center.lng, center.lat], zoom: glZoom(zoom) });
@@ -231,13 +263,29 @@ export function WapsellMap({ center, zoom, pins = [], editable = null, onMove, m
     zones.setData({ type: 'FeatureCollection', features });
   }
 
+  function paintRoute(m: MLMap) {
+    const line = m.getSource(ROUTE) as GeoJSONSource | undefined;
+    if (!line) return; // the style is still loading: 'load' paints it
+    const points = latest.current.route.map((p) => [p.lng, p.lat]);
+    line.setData({
+      type: 'FeatureCollection',
+      features: points.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points } }] : [],
+    });
+  }
+
   function draw() {
     const m = map.current;
     const ml = lib.current;
     if (!m || !ml) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = [];
-    const { pins: all, editable: own, me: here } = latest.current;
+    const { pins: all, editable: own, me: here, courier: rider } = latest.current;
+    if (rider) {
+      markers.current.push(
+        new ml.Marker({ element: pinElement('is-courier', 'El repartidor', 'img'), anchor: 'center' }).setLngLat([rider.lng, rider.lat]).addTo(m),
+      );
+    }
+    paintRoute(m);
     for (const pin of all.filter((p) => !p.zona)) {
       const popup = new ml.Popup({ offset: POPUP_OFFSET }).setDOMContent(popupNode(pin));
       const marker = new ml.Marker({ element: pinElement('', pin.label, 'button'), anchor: 'bottom', offset: PIN_OFFSET })

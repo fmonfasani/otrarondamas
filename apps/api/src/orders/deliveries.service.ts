@@ -1,0 +1,310 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomInt, timingSafeEqual } from 'node:crypto';
+import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { recordAudit } from '../auditoria/audit-catalog';
+import { OrderNoticeService } from '../customer-notices/order-notice.service';
+import { OrderEventsService } from './order-events.service';
+import { OrdersService } from './orders.service';
+
+/** After this many wrong codes the delivery locks: no code, no delivery (OR-B4-054 #5). */
+export const CODE_ATTEMPTS = 5;
+/** A courier's position is kept at most this often while carrying an order. */
+const POSITION_EVERY_MS = 5_000;
+/** Orders a courier may be given: ready, already given (to change who), or back after a failure. */
+const ASSIGNABLE = ['LISTO', 'ASIGNADO', 'ENTREGA_FALLIDA'] as const;
+/** The courier's own deliveries still to do. */
+const CARRYING = ['ASIGNADO', 'EN_CAMINO'] as const;
+
+const newCode = () => String(randomInt(0, 10_000)).padStart(4, '0');
+
+const sameCode = (given: string, kept: string) => {
+  const a = Buffer.from(given.padEnd(8));
+  const b = Buffer.from(kept.padEnd(8));
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+/** The fee is earned once the courier went out: delivered, or cancelled after a failed delivery. */
+const EARNED: Prisma.PedidoWhereInput = {
+  repartidorId: { not: null },
+  pagoRepartidorId: null,
+  salioAt: { not: null },
+  costoEnvio: { gt: 0 },
+  estado: { in: ['ENTREGADO', 'CANCELADO'] },
+};
+
+/**
+ * Fase 5 (OR-B4-054) — couriers. The store gives a ready delivery to a team member; they go out,
+ * share where they are, and deliver it only with the code the customer tells them (5 tries). The
+ * delivery fee is 100 % theirs: the store pays it and marks it paid. Every query is scoped to one
+ * Business (CompanyScopedPrismaService); a courier only ever reaches the orders given to them.
+ */
+@Injectable()
+export class DeliveriesService {
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    private readonly orders: OrdersService,
+    @Optional() private readonly events?: OrderEventsService,
+    @Optional() private readonly notices?: OrderNoticeService,
+  ) {}
+
+  /** The team members who can carry an order, couriers first, and who is out now. */
+  async couriers(companyId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const [people, busy] = await Promise.all([
+      db.usuario.findMany({
+        where: { activo: true, estadoLegajo: 'APROBADO' },
+        select: { id: true, nombre: true, rol: true },
+        orderBy: { nombre: 'asc' },
+      }),
+      db.pedido.findMany({
+        where: { estado: { in: [...CARRYING] }, repartidorId: { not: null } },
+        select: { repartidorId: true },
+      }),
+    ]);
+    const carrying = new Map<string, number>();
+    for (const row of busy) {
+      if (row.repartidorId) carrying.set(row.repartidorId, (carrying.get(row.repartidorId) ?? 0) + 1);
+    }
+    return people
+      .map((person) => ({ ...person, llevando: carrying.get(person.id) ?? 0 }))
+      .sort((a, b) => Number(b.rol === 'REPARTIDOR') - Number(a.rol === 'REPARTIDOR'));
+  }
+
+  /** The store gives a delivery to a team member; the customer's code is made the first time. */
+  async assign(companyId: string, orderId: string, courierId: string, actorId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const order = await db.$transaction(async (tx) => {
+      const current = await tx.pedido.findUnique({ where: { id: orderId } });
+      if (!current) throw new NotFoundException('Pedido no encontrado');
+      if (current.tipoEntrega !== 'ENVIO') {
+        throw new BadRequestException('Este pedido se retira en el local: no lleva repartidor.');
+      }
+      if (!(ASSIGNABLE as readonly string[]).includes(current.estado)) {
+        throw new ConflictException('Se asigna cuando el pedido está listo para salir.');
+      }
+      const courier = await tx.usuario.findFirst({
+        where: { id: courierId, activo: true, estadoLegajo: 'APROBADO' },
+        select: { id: true, nombre: true },
+      });
+      if (!courier) throw new BadRequestException('Esa persona no puede llevar pedidos de este negocio.');
+      const claimed = await tx.pedido.updateMany({
+        where: { id: orderId, estado: current.estado },
+        data: {
+          estado: 'ASIGNADO',
+          repartidorId: courier.id,
+          codigoEntrega: current.codigoEntrega ?? newCode(),
+          intentosCodigo: 0,
+        },
+      });
+      if (claimed.count !== 1) throw new ConflictException('El pedido cambió mientras lo asignabas.');
+      await recordAudit(tx, companyId, actorId, {
+        accion: 'PEDIDO_ASIGNADO',
+        entidad: 'Pedido',
+        entidadId: orderId,
+        antes: { estado: current.estado, repartidorId: current.repartidorId },
+        despues: { estado: 'ASIGNADO', repartidorId: courier.id },
+      });
+      return tx.pedido.findUniqueOrThrow({ where: { id: orderId }, include: { PedidoItem: true } });
+    });
+    this.events?.changed(companyId, order.id, order.clienteId);
+    return { id: order.id, estado: order.estado, repartidorId: order.repartidorId };
+  }
+
+  /** What the courier needs for the orders given to them, and what the store owes them. */
+  async mine(companyId: string, courierId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const [orders, owed, business] = await Promise.all([
+      db.pedido.findMany({
+        where: { repartidorId: courierId, estado: { in: [...CARRYING] } },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          Cliente: { select: { nombre: true, telefono: true } },
+          PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        },
+      }),
+      db.pedido.findMany({
+        where: { ...EARNED, repartidorId: courierId },
+        select: { costoEnvio: true },
+      }),
+      db.empresa.findUnique({ where: { id: companyId }, select: { nombre: true } }),
+    ]);
+    return {
+      negocio: business?.nombre ?? '',
+      aCobrar: {
+        envios: owed.length,
+        monto: owed.reduce((sum, order) => sum.add(order.costoEnvio), new Prisma.Decimal(0)).toFixed(2),
+      },
+      entregas: orders.map((order) => ({
+        id: order.id,
+        numero: order.numero,
+        estado: order.estado,
+        // The customer's name and phone only while the courier carries it.
+        cliente: order.Cliente?.nombre ?? null,
+        telefono: order.Cliente?.telefono ?? null,
+        direccion: order.direccionEntrega,
+        indicaciones: order.indicacionesEntrega,
+        destino:
+          order.latEntrega != null && order.lngEntrega != null
+            ? { lat: order.latEntrega, lng: order.lngEntrega }
+            : null,
+        costoEnvio: order.costoEnvio,
+        intentosRestantes: Math.max(0, CODE_ATTEMPTS - order.intentosCodigo),
+        items: order.PedidoItem.map((item) => ({
+          producto: item.Producto.nombre,
+          cantidad: Number(item.cantidad),
+        })),
+      })),
+    };
+  }
+
+  /** One of the courier's own orders, in one of the expected states; 404 for anyone else's. */
+  private async own(companyId: string, courierId: string, orderId: string, states: readonly string[]) {
+    const order = await this.prismaFactory
+      .forCompany(companyId)
+      .pedido.findFirst({ where: { id: orderId, repartidorId: courierId } });
+    if (!order) throw new NotFoundException('Esa entrega no es tuya');
+    if (!states.includes(order.estado)) {
+      throw new ConflictException('La entrega ya no está en ese paso. Actualizá la pantalla.');
+    }
+    return order;
+  }
+
+  /** «Retiré el pedido, salgo»: the order is on its way (its stock leaves the business). */
+  async depart(companyId: string, courierId: string, orderId: string) {
+    await this.own(companyId, courierId, orderId, ['ASIGNADO']);
+    const order = await this.orders.updateStatus(orderId, companyId, { estado: 'EN_CAMINO' }, courierId, {
+      byCourier: true,
+    });
+    await this.notices?.status(companyId, order, 'EN_CAMINO');
+    return { id: order.id, estado: order.estado };
+  }
+
+  /** Where the courier is now; the customer's screen draws the path. */
+  async position(companyId: string, courierId: string, orderId: string, lat: number, lng: number) {
+    const order = await this.own(companyId, courierId, orderId, ['EN_CAMINO']);
+    const db = this.prismaFactory.forCompany(companyId);
+    const last = await db.posicionRepartidor.findFirst({
+      where: { pedidoId: orderId },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (last && Date.now() - last.createdAt.getTime() < POSITION_EVERY_MS) return { guardada: false };
+    await db.posicionRepartidor.create({
+      data: { empresaId: companyId, pedidoId: orderId, usuarioId: courierId, lat, lng },
+    });
+    // Only the customer follows the path; the team's board does not reload for it.
+    this.events?.changed(companyId, orderId, order.clienteId, false, false);
+    return { guardada: true };
+  }
+
+  /** «Confirmar entrega» with the customer's code. No code, no delivery; 5 wrong tries lock it. */
+  async deliver(companyId: string, courierId: string, orderId: string, code: string) {
+    const order = await this.own(companyId, courierId, orderId, ['EN_CAMINO']);
+    if (!order.codigoEntrega) throw new ConflictException('Este pedido no tiene código de entrega.');
+    if (order.intentosCodigo >= CODE_ATTEMPTS) {
+      throw new HttpException(
+        'Se agotaron los intentos. Pedile al cliente que mire el código en su seguimiento, o marcá que no se pudo entregar.',
+        HttpStatus.LOCKED,
+      );
+    }
+    if (!sameCode(code.trim(), order.codigoEntrega)) {
+      const updated = await this.prismaFactory.forCompany(companyId).pedido.update({
+        where: { id: orderId },
+        data: { intentosCodigo: { increment: 1 } },
+        select: { intentosCodigo: true },
+      });
+      const left = Math.max(0, CODE_ATTEMPTS - updated.intentosCodigo);
+      throw new BadRequestException(
+        left > 0 ? `El código no coincide. Te quedan ${left} intentos.` : 'El código no coincide y se agotaron los intentos.',
+      );
+    }
+    const delivered = await this.orders.updateStatus(orderId, companyId, { estado: 'ENTREGADO' }, courierId, {
+      byCourier: true,
+    });
+    await this.notices?.status(companyId, delivered, 'ENTREGADO');
+    return { id: delivered.id, estado: delivered.estado };
+  }
+
+  /** «No se pudo entregar»: the goods come back; the store sends it again or cancels it. */
+  async failed(companyId: string, courierId: string, orderId: string, motivo: string) {
+    await this.own(companyId, courierId, orderId, ['EN_CAMINO']);
+    const order = await this.orders.updateStatus(orderId, companyId, { estado: 'ENTREGA_FALLIDA' }, courierId, {
+      byCourier: true,
+    });
+    await recordAudit(this.prismaFactory.forCompany(companyId), companyId, courierId, {
+      accion: 'ENTREGA_NO_REALIZADA',
+      entidad: 'Pedido',
+      entidadId: orderId,
+      despues: { motivo },
+    });
+    await this.notices?.status(companyId, order, 'ENTREGA_FALLIDA');
+    return { id: order.id, estado: order.estado };
+  }
+
+  /** «A pagar a cada repartidor»: the fees earned and not yet paid, per courier. */
+  async owed(companyId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const earned = await db.pedido.findMany({
+      where: EARNED,
+      select: { repartidorId: true, costoEnvio: true, Repartidor: { select: { nombre: true } } },
+    });
+    const perCourier = new Map<string, { nombre: string; envios: number; monto: Prisma.Decimal }>();
+    for (const order of earned) {
+      if (!order.repartidorId) continue;
+      const row = perCourier.get(order.repartidorId) ?? {
+        nombre: order.Repartidor?.nombre ?? '',
+        envios: 0,
+        monto: new Prisma.Decimal(0),
+      };
+      row.envios += 1;
+      row.monto = row.monto.add(order.costoEnvio);
+      perCourier.set(order.repartidorId, row);
+    }
+    return [...perCourier].map(([repartidorId, row]) => ({
+      repartidorId,
+      nombre: row.nombre,
+      envios: row.envios,
+      monto: row.monto.toFixed(2),
+    }));
+  }
+
+  /** The store paid a courier everything owed to them now; kept, and those fees are settled. */
+  async pay(companyId: string, courierId: string, actorId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(
+      async (tx) => {
+        const due = await tx.pedido.findMany({
+          where: { ...EARNED, repartidorId: courierId },
+          select: { id: true, costoEnvio: true },
+        });
+        if (due.length === 0) throw new ConflictException('No hay envíos para pagarle.');
+        const total = due.reduce((sum, order) => sum.add(order.costoEnvio), new Prisma.Decimal(0));
+        const payout = await tx.pagoRepartidor.create({
+          data: { empresaId: companyId, repartidorId: courierId, monto: total, envios: due.length },
+        });
+        const settled = await tx.pedido.updateMany({
+          where: { id: { in: due.map((order) => order.id) }, pagoRepartidorId: null },
+          data: { pagoRepartidorId: payout.id },
+        });
+        if (settled.count !== due.length) throw new ConflictException('Otro pago se hizo al mismo tiempo. Actualizá.');
+        await recordAudit(tx, companyId, actorId, {
+          accion: 'REPARTIDOR_PAGADO',
+          entidad: 'PagoRepartidor',
+          entidadId: payout.id,
+          despues: { repartidorId: courierId, envios: due.length, monto: total.toFixed(2) },
+        });
+        return { id: payout.id, envios: due.length, monto: total.toFixed(2) };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+}

@@ -102,6 +102,7 @@ body:has(.wt-track) { background: var(--wt-bg); }
   font-size: 15px;
 }
 .wt-track__order summary { cursor: pointer; font-weight: 600; }
+.wt-track__code strong { font-size: 32px; font-weight: 800; letter-spacing: 0.32em; }
 .wt-track__order ul { margin: 8px 0 0; padding-left: 18px; color: #c9c5bd; font-size: 14px; }
 .wt-track__muted { font-size: 13px; color: var(--wt-muted); }
 .wt-track__error { margin: 0; color: #f0a585; font-size: 14px; }

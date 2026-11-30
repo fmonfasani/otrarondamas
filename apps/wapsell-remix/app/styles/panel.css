@@ -999,3 +999,16 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-board__moves .ws-button { flex: 1 1 auto; min-height: 40px; justify-content: center; }
 .ws-board__reject summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 8px 0; }
 .ws-board__reject-form { display: flex; flex-direction: column; gap: 8px; }
+/* Fase 5: couriers. */
+.ws-board__assign { display: flex; flex-direction: column; gap: 6px; }
+.ws-board__assign-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.ws-board__assign select { min-height: 42px; padding: 0 10px; border: 1px solid #ece8e1; border-radius: 10px; background: #faf9f5; color: inherit; font: inherit; font-size: 14px; }
+.ws-board__assign .ws-button { justify-content: center; min-height: 42px; }
+.ws-board__payouts { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.ws-board__table { overflow-x: auto; }
+.ws-board__table table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 14px; }
+.ws-board__table th { padding: 8px 6px; text-align: left; font-size: 12px; font-weight: 600; color: #6f6b64; }
+.ws-board__table td { padding: 10px 6px; border-top: 1px solid #ece8e1; }
+.ws-board__table td:last-child { text-align: right; }
+.ws-board__table .ws-button { width: auto; }
+.ws-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

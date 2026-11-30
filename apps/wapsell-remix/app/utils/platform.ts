@@ -74,6 +74,7 @@ export const ROLE_NAMES: Record<string, string> = {
   ADMIN: 'Administrador',
   VENDEDOR: 'Vendedor',
   GESTOR_DE_STOCK: 'Gestor de stock',
+  REPARTIDOR: 'Repartidor',
 };
 
 export const numberText = (n: number) => new Intl.NumberFormat('es-AR').format(n);

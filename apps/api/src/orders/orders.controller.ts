@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
   Optional,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
@@ -18,6 +19,8 @@ import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 import { PauseOrdersDto, UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { AssignCourierDto } from './dto/assign-courier.dto';
+import { DeliveriesService } from './deliveries.service';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
@@ -51,7 +54,14 @@ export class OrdersController {
     @Optional() private readonly mercadoPago?: MercadoPagoAccountService,
     // OR-B4-055: a paid order the store cancels is refunded by itself.
     @Optional() private readonly refunds?: OrderRefundsService,
+    // Fase 5: couriers.
+    @Optional() private readonly deliveries?: DeliveriesService,
   ) {}
+
+  private couriers(): DeliveriesService {
+    if (!this.deliveries) throw new Error('DeliveriesService is not available');
+    return this.deliveries;
+  }
 
   /** OR-B4-037 — the store takes online payments (same rule as the store's own header). */
   private async takesOnlinePayments(companyId: string) {
@@ -78,6 +88,36 @@ export class OrdersController {
   @Get('tablero')
   async board(@CurrentUser() user: AuthenticatedUser) {
     return this.ordersService.board(await this.resolveCompanyIdFromContext(user));
+  }
+
+  /** Fase 5 — who can carry an order (couriers first), and how many each is carrying now. */
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('ORDERS_MANAGE')
+  @Get('repartidores')
+  async couriersList(@CurrentUser() user: AuthenticatedUser) {
+    return this.couriers().couriers(await this.resolveCompanyIdFromContext(user));
+  }
+
+  /** Fase 5 — «A pagar a cada repartidor»: the delivery fees earned and not yet paid. */
+  // Both checks, like every order endpoint: legacy in `shadow`, the role matrix in `enforce`.
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('COURIER_PAYOUTS')
+  @Get('repartidores/a-pagar')
+  async owed(@CurrentUser() user: AuthenticatedUser) {
+    return this.couriers().owed(await this.resolveCompanyIdFromContext(user));
+  }
+
+  /** Fase 5 — the store paid a courier everything owed to them. */
+  // Both checks, like every order endpoint: legacy in `shadow`, the role matrix in `enforce`.
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('COURIER_PAYOUTS')
+  @Post('repartidores/:usuarioId/pagar')
+  @HttpCode(HttpStatus.OK)
+  async payCourier(
+    @Param('usuarioId', new ParseUUIDPipe()) courierId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.couriers().pay(await this.resolveCompanyIdFromContext(user), courierId, user.id);
   }
 
   /** Fase 3 — stop taking new orders for 30 minutes ({ minutos: 30 }), or take them again (0). */
@@ -121,6 +161,19 @@ export class OrdersController {
       await this.orderNotices?.status(companyId, order, order.estado);
     }
     return order;
+  }
+
+  /** Fase 5 — the store gives a ready delivery to a team member. */
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('ORDERS_MANAGE')
+  @Put(':id/repartidor')
+  async assign(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AssignCourierDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.couriers().assign(companyId, id, dto.usuarioId, user.id);
   }
 
   /**

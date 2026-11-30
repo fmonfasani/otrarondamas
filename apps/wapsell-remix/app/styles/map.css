@@ -7,6 +7,9 @@
 .wmap-pin.is-edit span { background: #1a1a19; cursor: grab; }
 .wmap-pin.is-me { width: 24px; height: 24px; cursor: default; }
 .wmap-pin.is-me span { width: 18px; height: 18px; border-radius: 50%; background: #2563eb; transform: none; }
+/* Fase 5: where the courier is now. */
+.wmap-pin.is-courier { width: 30px; height: 30px; cursor: default; }
+.wmap-pin.is-courier span { width: 22px; height: 22px; border: 4px solid #d97757; border-radius: 50%; background: #f5f3ee; transform: none; }
 .wmap-pin:focus-visible { outline: 3px solid #1a1a19; outline-offset: 3px; border-radius: 50%; }
 .wmap .maplibregl-popup-content { padding: 10px 30px 10px 12px; border-radius: 12px; color: #1a1a19; font: 14px/1.4 Inter, system-ui, sans-serif; }
 .wmap .maplibregl-popup-content a { color: #a4462a; font-weight: 700; }

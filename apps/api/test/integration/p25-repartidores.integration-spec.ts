@@ -1,0 +1,265 @@
+import type { ChildProcess } from 'node:child_process';
+import request from 'supertest';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { spawnApi } from './helpers/api-server.fixture';
+import { signCustomerToken } from './helpers/customer-token.fixture';
+import { signStaffToken } from './helpers/staff-token.fixture';
+import { FakeMercadoPago, placePaidOrder } from './helpers/mercadopago.fixture';
+import {
+  createStoreProduct,
+  deleteMessagingOf,
+  deleteStoreCompanies,
+  waitPort,
+} from './helpers/store-catalog.fixture';
+import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
+
+/**
+ * Fase 5 (OR-B4-054) — couriers. The store gives a ready delivery to a courier (REPARTIDOR, a
+ * Membership Role again); only that courier takes it out, shares where they are and delivers it
+ * with the customer's code (no code, no delivery, not even from the panel; 5 wrong tries lock it).
+ * A failed delivery keeps the fee with the courier: cancelled, only the products go back. The
+ * store pays each courier what they earned. Everything kept in the database.
+ */
+describe('P25 — repartidores', () => {
+  const PORT = '3429';
+  const BASE = `http://127.0.0.1:${PORT}`;
+  const mp = new FakeMercadoPago(3430);
+  const DOOR = { lat: -32.946812, lng: -60.639347 };
+  const north = (km: number) => ({ lat: DOOR.lat + km / 111.2, lng: DOOR.lng });
+  let prisma: PrismaService;
+  let server: ChildProcess;
+  let suffix: number;
+  let shop: { id: string; slug: string };
+  let productId: string;
+  let customerId: string;
+  const staff: Record<string, { usuarioId: string; userId: string; token: string }> = {};
+
+  const bearer = (key: string) => `Bearer ${staff[key].token}`;
+  const customerAuth = () => `Bearer ${signCustomerToken(customerId, shop.id)}`;
+  const delivery = async () =>
+    (
+      await placePaidOrder(BASE, mp, prisma, {
+        slug: shop.slug,
+        companyId: shop.id,
+        auth: customerAuth(),
+        items: [{ productoId: productId, cantidad: 1 }],
+        entrega: { tipo: 'ENVIO', direccion: 'Av. Pellegrini 1234', indicaciones: 'Timbre 4B', ...north(2.1) },
+      })
+    ).order;
+  const move = (orderId: string, estado: string, key = 'owner') =>
+    request(BASE).patch(`/pedidos/${orderId}/estado`).set('Authorization', bearer(key)).send({ estado });
+  const ready = async () => {
+    const order = await delivery();
+    await request(BASE)
+      .patch(`/pedidos/${order.id}/estado`)
+      .set('Authorization', bearer('owner'))
+      .send({ estado: 'CONFIRMADO', minutosPreparacion: 10 })
+      .expect(200);
+    await move(order.id, 'LISTO').expect(200);
+    return order;
+  };
+  const assign = (orderId: string, courier: string) =>
+    request(BASE)
+      .put(`/pedidos/${orderId}/repartidor`)
+      .set('Authorization', bearer('owner'))
+      .send({ usuarioId: staff[courier].usuarioId });
+  const as = (key: string, method: 'get' | 'post', path: string, body?: object) => {
+    const call = request(BASE)[method](path).set('Authorization', bearer(key));
+    return body ? call.send(body) : call;
+  };
+  const track = (orderId: string) =>
+    request(BASE)
+      .get(`/${shop.slug}/tienda/mis-pedidos/${orderId}`)
+      .set('Authorization', customerAuth())
+      .expect(200);
+
+  const createStaff = async (key: string, role: 'OWNER' | 'REPARTIDOR') => {
+    const email = `p25-${key}-${suffix}@example.test`;
+    const usuario = await prisma.usuario.create({
+      data: { empresaId: shop.id, nombre: `${key} Pérez`, email, activo: true, rol: role },
+      select: { id: true },
+    });
+    const user = await prisma.user.create({
+      data: { email: `user-${email}`, nombre: key, usuarioId: usuario.id },
+      select: { id: true },
+    });
+    await prisma.membership.create({
+      data: { userId: user.id, businessId: shop.id, role, status: 'ACTIVE' },
+    });
+    const permisos = role === 'OWNER' ? ['pedidos.gestionar'] : [];
+    if (permisos.length) await seedUsuarioPermissions(prisma, [usuario.id], permisos);
+    staff[key] = {
+      usuarioId: usuario.id,
+      userId: user.id,
+      token: signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: shop.id, permisos }),
+    };
+  };
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    suffix = Date.now();
+    shop = await prisma.empresa.create({
+      data: {
+        nombre: `P25 ${suffix}`,
+        slug: `p25-${suffix}`,
+        configuracion: {
+          ubicacion: { ...DOOR, zona: false, direccion: 'Córdoba 1000', confirmadaAt: new Date().toISOString() },
+          envios: { envio: true, retiro: true, radioKm: 5, base: 2500, porKm: 500 },
+        },
+      },
+      select: { id: true, slug: true },
+    });
+    productId = (await createStoreProduct(prisma, shop.id, 'P25', 'A', suffix)).id;
+    customerId = (
+      await prisma.cliente.create({
+        data: { empresaId: shop.id, nombre: 'Ana', telefono: '341 555-0101', email: `p25-ana-${suffix}@example.test` },
+        select: { id: true },
+      })
+    ).id;
+    await createStaff('owner', 'OWNER');
+    await createStaff('martin', 'REPARTIDOR');
+    await createStaff('lucas', 'REPARTIDOR');
+    await mp.start();
+    await mp.connect(prisma, shop.id);
+    server = spawnApi({ PORT, ...mp.env(BASE) });
+    await waitPort(Number(PORT));
+  }, 120000);
+
+  afterAll(async () => {
+    if (server && !server.killed) server.kill();
+    await mp.close();
+    const people = Object.values(staff);
+    await prisma.auditLog.deleteMany({ where: { empresaId: shop.id } });
+    await deleteMessagingOf(prisma, [shop.id]);
+    await prisma.membership.deleteMany({ where: { businessId: shop.id } });
+    await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.userId) } } });
+    await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: people.map((p) => p.usuarioId) } } });
+    await prisma.posicionRepartidor.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pago.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.checkoutPedido.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pedidoItem.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pagoRepartidor.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.movimientoStock.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
+    await deleteStoreCompanies(prisma, [shop.id]);
+    await prisma.$disconnect();
+  });
+
+  it('the store gives a ready delivery to a courier; the customer sees who and their code', async () => {
+    const couriers = await as('owner', 'get', '/pedidos/repartidores').expect(200);
+    expect(couriers.body[0]).toMatchObject({ rol: 'REPARTIDOR', llevando: 0 });
+    const order = await ready();
+    // The panel cannot send a delivery out by itself: it needs a courier.
+    await move(order.id, 'EN_CAMINO').expect(400);
+    await move(order.id, 'ENTREGADO').expect(400);
+    const assigned = await assign(order.id, 'martin').expect(200);
+    expect(assigned.body).toMatchObject({ estado: 'ASIGNADO', repartidorId: staff.martin.usuarioId });
+    const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(saved.codigoEntrega).toMatch(/^\d{4}$/);
+    const tracked = await track(order.id);
+    expect(tracked.body).toMatchObject({ repartidor: 'martin', codigoEntrega: saved.codigoEntrega, recorrido: [] });
+
+    // Martín sees it with the customer's phone; never the code.
+    const mine = await as('martin', 'get', '/entregas/mias').expect(200);
+    const job = mine.body.entregas.find((e: { id: string }) => e.id === order.id);
+    expect(job).toMatchObject({ estado: 'ASIGNADO', telefono: '341 555-0101', direccion: 'Av. Pellegrini 1234', intentosRestantes: 5 });
+    expect(JSON.stringify(mine.body)).not.toContain(saved.codigoEntrega);
+    // Lucas, another courier, never reaches it.
+    expect((await as('lucas', 'get', '/entregas/mias').expect(200)).body.entregas).toHaveLength(0);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(404);
+    // A pickup has no courier; a customer has no courier screen.
+    await request(BASE).get('/entregas/mias').set('Authorization', customerAuth()).expect(403);
+  });
+
+  it('the courier goes out, shares where they are, and delivers only with the right code', async () => {
+    const order = await ready();
+    await assign(order.id, 'martin').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: '0000' }).expect(409);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200, { id: order.id, estado: 'EN_CAMINO' });
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).salioAt).toBeTruthy();
+
+    const first = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.5)).expect(200);
+    expect(first.body).toEqual({ guardada: true });
+    const soon = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.4)).expect(200);
+    expect(soon.body).toEqual({ guardada: false });
+    await as('martin', 'post', `/entregas/${order.id}/posicion`, { lat: 200, lng: 0 }).expect(400);
+    await as('lucas', 'post', `/entregas/${order.id}/posicion`, north(1)).expect(404);
+    const path = (await track(order.id)).body.recorrido as Array<{ lat: number; lng: number }>;
+    expect(path).toHaveLength(1);
+    expect(path[0].lat).toBeCloseTo(north(1.5).lat, 9);
+    expect(path[0].lng).toBeCloseTo(north(1.5).lng, 9);
+
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).codigoEntrega as string;
+    const wrong = code === '1111' ? '2222' : '1111';
+    const miss = await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }).expect(400);
+    expect(miss.body.message).toContain('Te quedan 4 intentos');
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: 'abcd' }).expect(400);
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(200, { id: order.id, estado: 'ENTREGADO' });
+    const done = await track(order.id);
+    expect(done.body).toMatchObject({ estado: 'ENTREGADO', codigoEntrega: null });
+    expect(done.body.entregadoAt).toBeTruthy();
+  });
+
+  it('five wrong codes lock the delivery: no code, no delivery', async () => {
+    const order = await ready();
+    await assign(order.id, 'martin').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).codigoEntrega as string;
+    const wrong = code === '1111' ? '2222' : '1111';
+    for (let i = 0; i < 5; i += 1) {
+      await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }).expect(400); // NOSONAR: one try after another
+    }
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
+    await move(order.id, 'ENTREGADO').expect(400);
+    // Martín marks it not delivered; the goods come back.
+    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, { motivo: 'No coincidía el código' }).expect(200, {
+      id: order.id,
+      estado: 'ENTREGA_FALLIDA',
+    });
+  });
+
+  it('a failed delivery, cancelled, gives back only the products: the fee stays with the courier', async () => {
+    const order = await ready();
+    await assign(order.id, 'lucas').expect(200);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    await as('lucas', 'post', `/entregas/${order.id}/no-entregado`, { motivo: 'No había nadie' }).expect(200);
+    await request(BASE)
+      .post(`/pedidos/${order.id}/cancel`)
+      .set('Authorization', bearer('owner'))
+      .send({ motivo: 'No había nadie para recibirlo' })
+      .expect(200);
+    const refund = await prisma.reembolsoPedido.findFirstOrThrow({ where: { pedidoId: order.id } });
+    expect(Number(refund.monto)).toBe(Number(order.total));
+    for (let i = 0; i < 30; i += 1) {
+      const now = await prisma.reembolsoPedido.findUniqueOrThrow({ where: { id: refund.id } }); // NOSONAR: polling
+      if (now.estado === 'REALIZADO') break;
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // NOSONAR: polling
+    }
+    expect(mp.refunds.at(-1)?.amount).toBe(Number(order.total));
+    const pago = await prisma.pago.findUniqueOrThrow({ where: { id: refund.pagoId } });
+    expect(pago.estado).toBe('REEMBOLSADO_PARCIAL');
+  }, 60000);
+
+  it('the store pays each courier what they earned, once', async () => {
+    const owed = await as('owner', 'get', '/pedidos/repartidores/a-pagar').expect(200);
+    const martin = owed.body.find((r: { repartidorId: string }) => r.repartidorId === staff.martin.usuarioId);
+    const lucas = owed.body.find((r: { repartidorId: string }) => r.repartidorId === staff.lucas.usuarioId);
+    // Martín delivered one (the locked one is not cancelled yet); Lucas went out on a failed one.
+    expect(martin).toMatchObject({ envios: 1, monto: '4000.00' });
+    expect(lucas).toMatchObject({ envios: 1, monto: '4000.00' });
+    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({ envios: 1, monto: '4000.00' });
+    // A courier never sees or pays others.
+    await as('martin', 'get', '/pedidos/repartidores/a-pagar').expect(403);
+    await as('martin', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(403);
+
+    const paid = await as('owner', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(200);
+    expect(paid.body).toMatchObject({ envios: 1, monto: '4000.00' });
+    await as('owner', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(409);
+    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({ envios: 0, monto: '0.00' });
+    const audit = await prisma.auditLog.findFirst({ where: { empresaId: shop.id, accion: 'REPARTIDOR_PAGADO' } });
+    expect(audit).toBeTruthy();
+  });
+});

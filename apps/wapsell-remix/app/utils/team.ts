@@ -26,6 +26,7 @@ export type Invitation = {
 export const INVITABLE_ROLES = [
   { value: 'VENDEDOR', label: 'Vendedor', help: 'Vende, atiende mensajes y clientes, confirma pedidos y abre/cierra caja.' },
   { value: 'GESTOR_DE_STOCK', label: 'Gestor de stock', help: 'Carga productos (sin precios), compras, recepciones y ajustes de stock.' },
+  { value: 'REPARTIDOR', label: 'Repartidor', help: 'Solo lleva los envíos que le asignan: ve la dirección, comparte su ubicación y entrega con el código del cliente.' },
   { value: 'ADMIN', label: 'Administrador', help: 'Todo, menos la marca y la cuenta de cobro. Puede invitar y suspender.' },
 ] as const;
 
@@ -35,6 +36,7 @@ export const ROLE_LABELS: Record<string, string> = {
   VENDEDOR: 'Vendedor',
   ASISTENTE_LOCAL: 'Vendedor',
   GESTOR_DE_STOCK: 'Gestor de stock',
+  REPARTIDOR: 'Repartidor',
 };
 
 export const STATUS_INFO: Record<string, { label: string; tone: string }> = {

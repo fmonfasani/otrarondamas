@@ -52,6 +52,11 @@ export const PERMISSIONS = [
   'REPORTS_VIEW',
   'AUDIT_VIEW_OWN',
   'AUDIT_VIEW_ALL',
+  // Fase 5 (OR-B4-054 decision 1): carry the orders assigned to oneself (their address, the
+  // customer's phone during the delivery, the code check and sharing one's location).
+  'DELIVERIES_OWN',
+  // Fase 5 (OR-B4-054 #10): pay each courier the fees of their deliveries.
+  'COURIER_PAYOUTS',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -70,6 +75,7 @@ export const HIGH_SENSITIVITY: readonly Permission[] = [
   'PAYMENTS_CONFIGURE',
   'BRAND_MANAGE',
   'AUDIT_VIEW_ALL',
+  'COURIER_PAYOUTS',
 ];
 
 /**
@@ -83,8 +89,11 @@ export const PLATFORM_PERMISSIONS = [
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
-/** Canonical Membership Roles (AUTH-01). */
-export const ROLES = ['OWNER', 'ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK'] as const;
+/**
+ * Canonical Membership Roles (AUTH-01). REPARTIDOR joins by the Owner's decision of 2026-11-27
+ * (OR-B4-054 decision 1, amending OR-B4-006): a team member who only carries deliveries.
+ */
+export const ROLES = ['OWNER', 'ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK', 'REPARTIDOR'] as const;
 export type Role = (typeof ROLES)[number];
 
 const ALL: readonly Permission[] = PERMISSIONS;
@@ -125,6 +134,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'RETURNS_VIEW',
     'MESSAGING_USE',
     'AUDIT_VIEW_OWN',
+    'DELIVERIES_OWN', // a seller may carry an order too
   ],
   GESTOR_DE_STOCK: [
     'CATALOG_VIEW',
@@ -140,7 +150,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'RETURNS_RECEIVE', // OR-B4-035 rule 11
     'MESSAGING_USE',
     'AUDIT_VIEW_OWN',
+    'DELIVERIES_OWN',
   ],
+  // Fase 5: only their own deliveries. No catalogue, sales, cash, customers list or other orders.
+  REPARTIDOR: ['DELIVERIES_OWN', 'AUDIT_VIEW_OWN'],
 };
 
 /**
@@ -155,7 +168,7 @@ export const LEGACY_ROLE_MAP: Readonly<Record<string, Role | null>> = {
   GESTOR_DE_STOCK: 'GESTOR_DE_STOCK',
   ASISTENTE_LOCAL: 'VENDEDOR', // transitional alias until ASISTENTE_LOCAL_ALIAS_DEADLINE
   PROVEEDOR: null,
-  REPARTIDOR: null,
+  REPARTIDOR: 'REPARTIDOR', // Fase 5 (OR-B4-054 decision 1)
 };
 
 /**

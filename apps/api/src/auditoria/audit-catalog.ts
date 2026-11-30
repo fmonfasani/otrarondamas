@@ -44,6 +44,9 @@ export type AuditAction =
   | 'PEDIDO_ESTADO'
   | 'PEDIDOS_PAUSADOS'
   | 'PEDIDOS_REANUDADOS'
+  | 'PEDIDO_ASIGNADO'
+  | 'ENTREGA_NO_REALIZADA'
+  | 'REPARTIDOR_PAGADO'
   | 'CAJA_ABIERTA'
   | 'CAJA_MOVIMIENTO'
   | 'CAJA_ARQUEO'
@@ -112,6 +115,9 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PEDIDO_ESTADO: { tema: 'pedidos', nombre: 'Cambió el estado de un pedido' },
   PEDIDOS_PAUSADOS: { tema: 'pedidos', nombre: 'Pausó los pedidos nuevos' },
   PEDIDOS_REANUDADOS: { tema: 'pedidos', nombre: 'Volvió a tomar pedidos' },
+  PEDIDO_ASIGNADO: { tema: 'pedidos', nombre: 'Le dio un envío a un repartidor' },
+  ENTREGA_NO_REALIZADA: { tema: 'pedidos', nombre: 'No pudo entregar un pedido' },
+  REPARTIDOR_PAGADO: { tema: 'pedidos', nombre: 'Le pagó los envíos a un repartidor' },
   PAGO: { tema: 'ventas', nombre: 'Registró un pago' },
   REEMBOLSO: { tema: 'devoluciones', nombre: 'Hizo un reembolso' },
   REEMBOLSO_ENQUEUED: { tema: 'devoluciones', nombre: 'Pidió un reembolso online' },

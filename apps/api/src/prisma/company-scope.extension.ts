@@ -30,6 +30,8 @@ export const MODELS_WITH_COMPANY_ID = [
   'Pedido',
   'CheckoutPedido',
   'ReembolsoPedido',
+  'PosicionRepartidor',
+  'PagoRepartidor',
   'Pago',
   'Caja',
   'Proveedor',
