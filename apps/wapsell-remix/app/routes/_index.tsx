@@ -7,6 +7,10 @@ import { ChannelsSection } from '~/components/landing/ChannelsSection';
 import { AutomationSection } from '~/components/landing/AutomationSection';
 import { TeamSection } from '~/components/landing/TeamSection';
 import { OperationSection } from '~/components/landing/OperationSection';
+import { HowItWorksSection } from '~/components/landing/HowItWorksSection';
+import { UseCasesSection } from '~/components/landing/UseCasesSection';
+import { FaqSection } from '~/components/landing/FaqSection';
+import { FinalCtaSection } from '~/components/landing/FinalCtaSection';
 
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: landingStyles }];
 
@@ -15,11 +19,18 @@ export const meta: MetaFunction = () => [
   {
     name: 'description',
     content:
-      'Reúne tus mensajes, acompaña a cada cliente y vende en equipo. Todo desde un mismo lugar, sin perder el hilo.',
+      'Centralizá las conversaciones de tu negocio, organizá la atención y trabajá en equipo con contexto. Conocé Wapsell.',
+  },
+  { name: 'theme-color', content: '#faf9f5' },
+  { property: 'og:type', content: 'website' },
+  { property: 'og:title', content: 'Wapsell · Cada conversación puede ser una venta' },
+  {
+    property: 'og:description',
+    content: 'Reuní tus mensajes, acompañá a cada cliente y vendé en equipo desde un mismo lugar.',
   },
 ];
 
-/** Public landing — Figma "Wapsell · Landing desktop / móvil" (145:12447 / 145:12868). */
+/** Public acquisition landing — built on the Wapsell brand and current product capabilities. */
 export default function LandingPage() {
   return (
     <div className="lp">
@@ -31,7 +42,11 @@ export default function LandingPage() {
         <AutomationSection />
         <TeamSection />
         <OperationSection />
+        <HowItWorksSection />
+        <UseCasesSection />
+        <FaqSection />
       </main>
+      <FinalCtaSection />
     </div>
   );
 }
