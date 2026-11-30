@@ -1,0 +1,209 @@
+import { json, redirect, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from '@remix-run/react';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '~/services/api.server';
+import { getStoreCustomer } from '~/services/customer-session.server';
+import { mapTiles } from '~/services/map.server';
+import { cancelCustomerOrder, fetchOrderTracking, fetchStore } from '~/services/store.server';
+import { useLiveSource } from '~/hooks/useLiveUpdates';
+import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
+import { isActive, isDelivery, trackingHeadline, trackingSteps, type TrackedOrder } from '~/utils/tracking';
+import { formatMoney } from '~/utils/format';
+import maplibreStyles from '../styles/maplibre-gl.css?url';
+import mapStyles from '../styles/map.css?url';
+import trackingStyles from '../styles/tracking.css?url';
+
+export const links: LinksFunction = () => [
+  { rel: 'stylesheet', href: maplibreStyles },
+  { rel: 'stylesheet', href: mapStyles },
+  { rel: 'stylesheet', href: trackingStyles },
+];
+
+export const meta: MetaFunction<typeof loader> = ({ data }) => [
+  { title: data ? `Tu pedido | ${data.store.nombre}` : 'Tu pedido' },
+  { name: 'theme-color', content: '#0e1014' },
+];
+
+/** Without the live stream, the screen asks this often. */
+const POLL_MS = 20_000;
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const slug = params.slug ?? '';
+  const id = params.id ?? '';
+  const customer = await getStoreCustomer(request, slug);
+  if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=${encodeURIComponent(`pedido:${id}`)}`);
+  const store = await fetchStore(slug).catch(() => null);
+  if (!store) throw new Response('Tienda no encontrada', { status: 404 });
+  try {
+    const order = await fetchOrderTracking(customer.jwt, slug, id);
+    return json({ store, order, tiles: mapTiles() });
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404].includes(error.status)) throw new Response('Pedido no encontrado', { status: 404 });
+    if (error instanceof ApiError && [401, 403].includes(error.status)) throw redirect(`/tienda/${slug}/cuenta`);
+    throw error;
+  }
+}
+
+/** While the store has not accepted it, the customer may cancel (the money goes back by itself). */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const slug = params.slug ?? '';
+  const customer = await getStoreCustomer(request, slug);
+  if (!customer) return redirect(`/tienda/${slug}/cuenta`);
+  try {
+    await cancelCustomerOrder(customer.jwt, slug, params.id ?? '');
+    return json({ message: null as string | null });
+  } catch (error) {
+    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+/** The time now for the «listo en N min»: redrawn every 20 seconds, and on every reload. */
+function useNow(): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((tick) => tick + 1), 20_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Date.now();
+}
+
+/** Fase 4 (OR-B4-054) — the customer follows their order, dark like Uber. */
+export default function TrackOrder() {
+  const { store, order, tiles } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const now = useNow();
+  const active = isActive(order.estado);
+
+  // Live while the order is on its way: the store's changes reach this screen at once.
+  const live = useLiveSource(active ? `/tienda/${store.slug}/chat/eventos` : null);
+  const revalidator = useRevalidator();
+  const revalidate = useRef(revalidator.revalidate);
+  revalidate.current = revalidator.revalidate;
+  useEffect(() => {
+    const offOrder = live.subscribe('pedido', (data) => {
+      if (data?.orderId === order.id) revalidate.current();
+    });
+    const offChat = live.subscribe('cambio', () => revalidate.current());
+    return () => {
+      offOrder();
+      offChat();
+    };
+  }, [live, order.id]);
+  useEffect(() => {
+    if (!active || live.live) return;
+    const timer = window.setInterval(() => revalidate.current(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [active, live.live]);
+
+  const tracked = order as TrackedOrder;
+  const headline = trackingHeadline(tracked, now);
+  const steps = trackingSteps(tracked);
+  const delivery = isDelivery(tracked);
+  const pins: MapPin[] = [];
+  if (store.centro) pins.push({ id: 'tienda', label: store.nombre, ...store.centro });
+  if (delivery && tracked.destino) pins.push({ id: 'destino', label: 'Tu dirección', ...tracked.destino });
+  const center = (delivery && tracked.destino) || store.centro;
+
+  return (
+    <main className="wt-track">
+      <div className="wt-track__map">
+        {center ? (
+          <WapsellMap label="Mapa de tu pedido" className="wt-track__mapbox" tiles={tiles} theme="oscuro" center={center} zoom={14} pins={pins} />
+        ) : null}
+        <div className="wt-track__top">
+          <Link to={`/tienda/${store.slug}/cuenta`} className="wt-track__back" aria-label="Volver a mis pedidos">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </Link>
+          <span className="wt-track__pill">
+            {tracked.numero ? `Pedido N° ${tracked.numero}` : 'Tu pedido'} · {store.nombre}
+          </span>
+        </div>
+      </div>
+
+      <section className="wt-track__sheet" aria-label="Estado del pedido">
+        <span aria-hidden="true" className="wt-track__grip" />
+        <div className="wt-track__headline">
+          <div>
+            <h1>{headline.title}</h1>
+            {headline.detail ? <p>{headline.detail}</p> : null}
+          </div>
+          <span className={`wt-track__chip ${tracked.estado === 'CANCELADO' ? 'wt-track__chip--off' : ''}`}>{headline.chip}</span>
+        </div>
+
+        {steps.reached >= 0 ? (
+          <div className="wt-track__steps" role="img" aria-label={`Paso ${steps.reached + 1} de ${steps.labels.length}: ${steps.labels[steps.reached]}`}>
+            <div className="wt-track__bars" style={{ gridTemplateColumns: `repeat(${steps.labels.length}, minmax(0, 1fr))` }}>
+              {steps.labels.map((label, index) => (
+                <span key={label} className={index <= steps.reached ? 'is-done' : ''} />
+              ))}
+            </div>
+            <div className="wt-track__labels" style={{ gridTemplateColumns: `repeat(${steps.labels.length}, minmax(0, 1fr))` }}>
+              {steps.labels.map((label, index) => (
+                <span key={label} className={index === steps.reached ? 'is-now' : ''}>
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="wt-track__box">
+          {delivery ? (
+            <>
+              <span className="wt-track__muted">Lo llevan a</span>
+              <strong>{tracked.direccionEntrega ?? 'Tu dirección'}</strong>
+              {tracked.indicacionesEntrega ? <span className="wt-track__muted">«{tracked.indicacionesEntrega}»</span> : null}
+            </>
+          ) : (
+            <>
+              <span className="wt-track__muted">Lo retirás en</span>
+              <strong>{store.contacto?.direccion || store.nombre}</strong>
+              {store.contacto?.horario ? <span className="wt-track__muted">{store.contacto.horario}</span> : null}
+            </>
+          )}
+        </div>
+
+        <details className="wt-track__order">
+          <summary>
+            Ver el pedido · {formatMoney(Number(tracked.total) + Number(tracked.costoEnvio))}
+          </summary>
+          <ul>
+            {tracked.items.map((item) => (
+              <li key={item.producto}>
+                {item.cantidad} × {item.producto}
+              </li>
+            ))}
+          </ul>
+          {Number(tracked.costoEnvio) > 0 ? <p className="wt-track__muted">Envío {formatMoney(tracked.costoEnvio)}, aparte de los productos.</p> : null}
+        </details>
+
+        {result?.message ? (
+          <p className="wt-track__error" role="alert">
+            {result.message}
+          </p>
+        ) : null}
+
+        <div className="wt-track__actions">
+          <Link to={`/tienda/${store.slug}/chat`} className="wt-track__button">
+            Chatear con el negocio
+          </Link>
+          {tracked.estado === 'RECIBIDO' ? (
+            <Form method="post">
+              <button type="submit" className="wt-track__button" disabled={navigation.state !== 'idle'}>
+                Cancelar pedido
+              </button>
+            </Form>
+          ) : (
+            <Link to={`/tienda/${store.slug}`} className="wt-track__button">
+              Volver a la tienda
+            </Link>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

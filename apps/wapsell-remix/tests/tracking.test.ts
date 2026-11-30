@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
+import { isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, type TrackedOrder } from '../app/utils/tracking';
+
+const ORDER_ID = '7d8f2c1e-4b6a-4c3d-9e2f-1a2b3c4d5e6f';
+const order = (extra: Partial<TrackedOrder>): TrackedOrder => ({
+  id: ORDER_ID,
+  numero: 12,
+  estado: 'RECIBIDO',
+  total: '13100',
+  costoEnvio: '3500',
+  tipoEntrega: 'ENVIO',
+  direccionEntrega: 'Av. Colón 1234',
+  indicacionesEntrega: null,
+  destino: { lat: -38, lng: -57.5 },
+  creadoAt: '2026-11-29T15:00:00.000Z',
+  aceptarAntes: '2026-11-29T15:03:00.000Z',
+  listoEstimado: null,
+  aceptadoAt: null,
+  listoAt: null,
+  salioAt: null,
+  entregadoAt: null,
+  reembolsos: [],
+  items: [],
+  ...extra,
+});
+
+// Fase 4 (OR-B4-054) — the customer follows their order.
+describe('order tracking', () => {
+  it('shows five steps for a delivery and four for a pickup', () => {
+    expect(trackingSteps(order({ estado: 'EN_CAMINO' }))).toEqual({
+      labels: ['Pagado', 'Aceptado', 'Preparado', 'En camino', 'Entregado'],
+      reached: 3,
+    });
+    expect(trackingSteps(order({ estado: 'LISTO', tipoEntrega: 'RETIRO' }))).toEqual({
+      labels: ['Pagado', 'Aceptado', 'Listo para retirar', 'Retirado'],
+      reached: 2,
+    });
+    expect(trackingSteps(order({ estado: 'CANCELADO' })).reached).toBe(-1);
+  });
+
+  it('says what happens in each state, in Argentina time', () => {
+    const now = Date.parse('2026-11-29T15:10:00.000Z');
+    expect(trackingHeadline(order({}), now).detail).toBe(
+      'Si no lo acepta antes de las 12:03, se cancela y te devolvemos el dinero.',
+    );
+    const preparing = trackingHeadline(order({ estado: 'CONFIRMADO', listoEstimado: '2026-11-29T15:22:00.000Z' }), now);
+    expect(preparing).toEqual({ title: 'Listo en 12 min', detail: 'Hora estimada 12:22', chip: 'Preparando' });
+    expect(trackingHeadline(order({ estado: 'LISTO', tipoEntrega: 'RETIRO' }), now).title).toBe('Listo para retirar');
+    expect(trackingHeadline(order({ estado: 'EN_CAMINO', salioAt: '2026-11-29T15:05:00.000Z' }), now).detail).toBe(
+      'Salió del local a las 12:05.',
+    );
+    expect(
+      trackingHeadline(order({ estado: 'CANCELADO', reembolsos: [{ estado: 'REALIZADO', monto: '16600' }] }), now).detail,
+    ).toBe('Te devolvimos $ 16.600,00 por Mercado Pago.');
+    expect(trackingHeadline(order({ estado: 'CANCELADO' }), now).detail).toBe('No se cobró nada.');
+  });
+
+  it('counts the minutes left, and stops once the time passed', () => {
+    const now = Date.parse('2026-11-29T15:00:00.000Z');
+    expect(minutesUntil('2026-11-29T15:11:30.000Z', now)).toBe(12);
+    expect(minutesUntil('2026-11-29T14:59:00.000Z', now)).toBeNull();
+    expect(minutesUntil(null, now)).toBeNull();
+  });
+
+  it('keeps listening only while the order is on its way', () => {
+    expect(isActive('EN_CAMINO')).toBe(true);
+    expect(isActive('ENTREGADO')).toBe(false);
+    expect(isActive('CANCELADO')).toBe(false);
+  });
+
+  it('comes back to the tracking page after signing in, only for an order id', () => {
+    expect(orderToTrack(`pedido:${ORDER_ID}`)).toBe(ORDER_ID);
+    expect(orderToTrack('pedido:https://evil.example')).toBeNull();
+    expect(afterSignIn('almacen', `pedido:${ORDER_ID}`)).toBe(`/tienda/almacen/pedido/${ORDER_ID}`);
+  });
+});

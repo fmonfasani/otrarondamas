@@ -21,10 +21,11 @@ const order = (id: string, estado: string, extra: Partial<BoardOrder> = {}): Boa
 
 // Fase 3 (OR-B4-054) — Pedidos en vivo.
 describe('live board', () => {
-  it('passes «pedido» to the team only, with the order id and whether it is new', () => {
+  it('passes «pedido» with the order id, and «nuevo» only to the team', () => {
     expect(orderSignal({ orderId: 'o-1', nuevo: true }, 'equipo')).toEqual({ orderId: 'o-1', nuevo: true });
     expect(orderSignal({ orderId: 'o-1' }, 'equipo')).toEqual({ orderId: 'o-1', nuevo: false });
-    expect(orderSignal({ orderId: 'o-1', nuevo: true }, 'cliente')).toBeNull();
+    // Fase 4: a customer hears about their own order (the API sends no other), never as «nuevo».
+    expect(orderSignal({ orderId: 'o-1', nuevo: true }, 'cliente')).toEqual({ orderId: 'o-1', nuevo: false });
     expect(orderSignal({ nuevo: true }, 'equipo')).toBeNull();
   });
 

@@ -16,6 +16,7 @@ import {
 import { returnState } from '~/utils/returns';
 import { PAYMENT_RETURN, checkoutToPay, paymentOf } from '~/utils/store';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
+import { isActive, orderToTrack } from '~/utils/tracking';
 
 /**
  * Customer account of one Business store — /tienda/:slug/cuenta (STORE-V1-03).
@@ -71,6 +72,9 @@ export function afterSignIn(slug: string, volver: string | null) {
   // OR-B4-055: the link to pay a checkout (sent in the chat) asked to sign in first.
   const checkout = checkoutToPay(volver);
   if (checkout) return `/tienda/${slug}/pagar/${checkout}`;
+  // Fase 4: the tracking page asked to sign in first.
+  const tracked = orderToTrack(volver);
+  if (tracked) return `/tienda/${slug}/pedido/${tracked}`;
   return `/tienda/${slug}/cuenta`;
 }
 
@@ -305,6 +309,11 @@ function Orders({
               <strong className="account-order__total">{formatMoney(order.total)}</strong>
               <OrderPayment order={order} pagosOnline={pagosOnline} busy={navigation.state !== 'idle'} />
               <OrderRefund order={order} busy={navigation.state !== 'idle'} />
+              {isActive(order.estado) ? (
+                <Link className="submit-order submit-order--link" to={`/tienda/${slug}/pedido/${order.id}`}>
+                  Seguir el pedido
+                </Link>
+              ) : null}
             </li>
           );
         })}

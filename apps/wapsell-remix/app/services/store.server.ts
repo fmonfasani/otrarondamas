@@ -135,6 +135,10 @@ export const payCheckout = (jwt: string, slug: string, checkoutId: string) =>
 export const payOrder = (jwt: string, slug: string, orderId: string) =>
   apiRequest<{ url: string }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/pagar`), { method: 'POST' });
 
+/** Fase 4 — the customer follows their own order. */
+export const fetchOrderTracking = (jwt: string, slug: string, orderId: string) =>
+  apiRequest<import('~/utils/tracking').TrackedOrder>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}`));
+
 /** OR-B4-055 — the customer cancels their paid order before the store accepts it. */
 export const cancelCustomerOrder = (jwt: string, slug: string, orderId: string) =>
   apiRequest<{ id: string; estado: string }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/cancelar`), { method: 'POST' });

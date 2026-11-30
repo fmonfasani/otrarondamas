@@ -2,6 +2,7 @@ import {
   ConflictException,
   Controller,
   ForbiddenException,
+  Get,
   HttpCode,
   NotFoundException,
   Optional,
@@ -41,6 +42,28 @@ export class CustomerCancelController {
     @Optional() private readonly notices?: OrderNoticeService,
   ) {}
 
+  /** The customer of this store, or 403 for an account of another store. */
+  private async customerOf(user: AuthenticatedUser, businessSlug: string) {
+    const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
+    const context = await this.businessContext.resolveForCustomer(user);
+    if (context.businessId !== businessId)
+      throw new ForbiddenException('Tu cuenta es de otra tienda');
+    return { businessId, customerId: context.customerId as string };
+  }
+
+  /** Fase 4 — GET /:slug/tienda/mis-pedidos/:id — the customer follows their own order. */
+  @AllowCustomer()
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('mis-pedidos/:id')
+  async track(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('id', new ParseUUIDPipe()) orderId: string,
+  ) {
+    const { businessId, customerId } = await this.customerOf(user, businessSlug);
+    return this.orders.trackForCustomer(businessId, customerId, orderId);
+  }
+
   /** POST /:slug/tienda/mis-pedidos/:id/cancelar — the customer's own order, before it is accepted. */
   @AllowCustomer()
   @CanonicalPermission(CUSTOMER_POLICY)
@@ -51,12 +74,9 @@ export class CustomerCancelController {
     @Param('businessSlug') businessSlug: string,
     @Param('id', new ParseUUIDPipe()) orderId: string,
   ) {
-    const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
-    const context = await this.businessContext.resolveForCustomer(user);
-    if (context.businessId !== businessId)
-      throw new ForbiddenException('Tu cuenta es de otra tienda');
+    const { businessId, customerId } = await this.customerOf(user, businessSlug);
     const order = await this.prismaFactory.forCompany(businessId).pedido.findFirst({
-      where: { id: orderId, clienteId: context.customerId as string },
+      where: { id: orderId, clienteId: customerId },
       select: { estado: true },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado');

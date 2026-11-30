@@ -176,10 +176,15 @@ export class MessagingGateway
     // E3: alerts skip whoever has a screen open; only this gateway knows that.
     this.alerts?.usePresence((businessId, actor) => this.isOnline(businessId, actor));
     this.performance?.useOnline(() => this.presence.size);
-    this.unsubscribeOrders = this.orderEvents?.onChanged(({ businessId, orderId, nuevo }) => {
-      // Ids only, to the team of that Business: the board reloads through HTTP.
-      this.namespace?.to(ordersRoom(businessId)).emit('orders.changed', { orderId, nuevo });
-    });
+    this.unsubscribeOrders = this.orderEvents?.onChanged(
+      ({ businessId, orderId, nuevo, customerId }) => {
+        // Ids only, to the team of that Business: the board reloads through HTTP.
+        this.namespace?.to(ordersRoom(businessId)).emit('orders.changed', { orderId, nuevo });
+        // Fase 4: and to the customer whose order it is, for their tracking screen.
+        const own = customerId ? actorRoom(businessId, { userId: null, customerId }) : null;
+        if (own) this.namespace?.to(own).emit('orders.changed', { orderId, nuevo: false });
+      },
+    );
     this.notices?.onPosted(({ conversationId, messageId }) => {
       this.publishInboxChanged(conversationId);
       // Paquete 1 F1: «Confirmamos tu pedido» reaches the customer with the store closed.

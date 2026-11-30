@@ -14,6 +14,22 @@ import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { CANCELLABLE_STATES, NEXT_STATES, stockLeaves, stockReturns } from './order-states';
 import { OrderEventsService } from './order-events.service';
 
+/**
+ * Fase 4: the time of each step the customer follows, kept the first time it happens (an order
+ * sent again after a failed delivery keeps when it first left).
+ */
+function stepTimes(
+  order: { aceptadoAt: Date | null; listoAt: Date | null; salioAt: Date | null; entregadoAt: Date | null },
+  to: string,
+  now: Date,
+) {
+  if (to === 'CONFIRMADO' && !order.aceptadoAt) return { aceptadoAt: now };
+  if (to === 'LISTO' && !order.listoAt) return { listoAt: now };
+  if (to === 'EN_CAMINO' && !order.salioAt) return { salioAt: now };
+  if (to === 'ENTREGADO' && !order.entregadoAt) return { entregadoAt: now };
+  return {};
+}
+
 /** Fase 3: the orders on the live board — every one still to be accepted, made or delivered. */
 export const BOARD_STATES = [
   'RECIBIDO',
@@ -103,6 +119,49 @@ export class OrdersService {
           producto: item.Producto.nombre,
           cantidad: Number(item.cantidad),
         })),
+      })),
+    };
+  }
+
+  /**
+   * Fase 4 — what the customer sees of their own order while they wait for it: its state, the
+   * time of each step, the delivery and its refunds. Never another customer's order (404).
+   */
+  async trackForCustomer(companyId: string, customerId: string, orderId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const order = await db.pedido.findFirst({
+      where: { id: orderId, clienteId: customerId },
+      include: {
+        PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        ReembolsoPedido: { select: { estado: true, monto: true } },
+      },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    return {
+      id: order.id,
+      numero: order.numero,
+      estado: order.estado,
+      total: order.total,
+      costoEnvio: order.costoEnvio,
+      tipoEntrega: order.tipoEntrega,
+      direccionEntrega: order.direccionEntrega,
+      indicacionesEntrega: order.indicacionesEntrega,
+      // The customer's own pin: theirs to see.
+      destino:
+        order.latEntrega != null && order.lngEntrega != null
+          ? { lat: order.latEntrega, lng: order.lngEntrega }
+          : null,
+      creadoAt: order.createdAt,
+      aceptarAntes: order.aceptarAntes,
+      listoEstimado: order.listoEstimado,
+      aceptadoAt: order.aceptadoAt,
+      listoAt: order.listoAt,
+      salioAt: order.salioAt,
+      entregadoAt: order.entregadoAt,
+      reembolsos: order.ReembolsoPedido.map((r) => ({ estado: r.estado, monto: r.monto })),
+      items: order.PedidoItem.map((item) => ({
+        producto: item.Producto.nombre,
+        cantidad: Number(item.cantidad),
       })),
     };
   }
@@ -247,6 +306,7 @@ export class OrdersService {
               ...(dto.minutosPreparacion
                 ? { listoEstimado: new Date(Date.now() + dto.minutosPreparacion * 60_000) }
                 : {}),
+              ...stepTimes(order, dto.estado, new Date()),
             },
           });
           if (claimed.count !== 1) {
@@ -275,7 +335,7 @@ export class OrdersService {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
-      this.events?.changed(companyId, moved.id);
+      this.events?.changed(companyId, moved.id, moved.clienteId ?? null);
       return moved;
     } catch (error) {
       // PostgreSQL SERIALIZABLE can abort the losing concurrent move with SQLSTATE 40001
@@ -395,8 +455,8 @@ export class OrdersService {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         },
       );
-      // Fase 3: off the live board, at once.
-      this.events?.changed(companyId, id);
+      // Fase 3: off the live board, at once (and Fase 4: off the customer's tracking).
+      this.events?.changed(companyId, id, cancelled.clienteId ?? null);
       return cancelled;
     } catch (error) {
       // PostgreSQL SERIALIZABLE can abort the losing concurrent cancellation

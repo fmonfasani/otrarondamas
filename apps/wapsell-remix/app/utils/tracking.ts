@@ -1,0 +1,132 @@
+/**
+ * Fase 4 (OR-B4-054) — what the customer reads while they wait for their order. Pure helpers:
+ * the steps bar and the headline of each state. The API decides what each customer may see.
+ */
+
+export interface TrackedOrder {
+  id: string;
+  numero: number | null;
+  estado: string;
+  total: string;
+  costoEnvio: string;
+  tipoEntrega: string | null;
+  direccionEntrega: string | null;
+  indicacionesEntrega: string | null;
+  destino: { lat: number; lng: number } | null;
+  creadoAt: string;
+  aceptarAntes: string | null;
+  listoEstimado: string | null;
+  aceptadoAt: string | null;
+  listoAt: string | null;
+  salioAt: string | null;
+  entregadoAt: string | null;
+  reembolsos: Array<{ estado: string; monto: string }>;
+  items: Array<{ producto: string; cantidad: number }>;
+}
+
+const DELIVERY_STEPS = ['Pagado', 'Aceptado', 'Preparado', 'En camino', 'Entregado'];
+const PICKUP_STEPS = ['Pagado', 'Aceptado', 'Listo para retirar', 'Retirado'];
+
+/** Which step each state reaches (index in the steps). */
+const DELIVERY_REACHED: Record<string, number> = {
+  RECIBIDO: 0,
+  CONFIRMADO: 1,
+  EN_PREPARACION: 1,
+  LISTO: 2,
+  ASIGNADO: 2,
+  EN_CAMINO: 3,
+  ENTREGA_FALLIDA: 3,
+  ENTREGADO: 4,
+};
+const PICKUP_REACHED: Record<string, number> = {
+  RECIBIDO: 0,
+  CONFIRMADO: 1,
+  EN_PREPARACION: 1,
+  LISTO: 2,
+  ASIGNADO: 2,
+  ENTREGADO: 3,
+};
+
+export const isDelivery = (order: Pick<TrackedOrder, 'tipoEntrega'>) => order.tipoEntrega === 'ENVIO';
+
+/** The steps bar: its labels and how far the order got (-1 when cancelled). */
+export function trackingSteps(order: Pick<TrackedOrder, 'estado' | 'tipoEntrega'>) {
+  const delivery = isDelivery(order);
+  const labels = delivery ? DELIVERY_STEPS : PICKUP_STEPS;
+  const reached = (delivery ? DELIVERY_REACHED : PICKUP_REACHED)[order.estado];
+  return { labels, reached: reached ?? -1 };
+}
+
+/** «18:42» in Argentina's time. */
+export function clockOf(at: string | null): string | null {
+  if (!at) return null;
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
+}
+
+/** «en 12 min» until a moment, or null once it passed. */
+export function minutesUntil(at: string | null, now: number): number | null {
+  if (!at) return null;
+  const left = Math.ceil((Date.parse(at) - now) / 60_000);
+  return Number.isNaN(left) || left < 1 ? null : left;
+}
+
+/** The big line, the line under it, and the chip of each state. */
+export function trackingHeadline(order: TrackedOrder, now: number): { title: string; detail: string; chip: string } {
+  const delivery = isDelivery(order);
+  const ready = clockOf(order.listoEstimado);
+  const readyIn = minutesUntil(order.listoEstimado, now);
+  switch (order.estado) {
+    case 'RECIBIDO':
+      return {
+        title: 'Esperando al negocio',
+        detail: `Si no lo acepta antes de las ${clockOf(order.aceptarAntes) ?? '…'}, se cancela y te devolvemos el dinero.`,
+        chip: 'Pagado',
+      };
+    case 'CONFIRMADO':
+    case 'EN_PREPARACION':
+      return {
+        title: readyIn ? `Listo en ${readyIn} min` : 'Lo están preparando',
+        detail: ready ? `Hora estimada ${ready}` : 'El negocio ya aceptó tu pedido.',
+        chip: 'Preparando',
+      };
+    case 'LISTO':
+    case 'ASIGNADO':
+      return delivery
+        ? { title: 'Listo, por salir', detail: 'En un rato sale hacia tu dirección.', chip: 'Listo' }
+        : { title: 'Listo para retirar', detail: 'Pasá a buscarlo cuando quieras.', chip: 'Listo' };
+    case 'EN_CAMINO':
+      return { title: 'En camino', detail: `Salió del local a las ${clockOf(order.salioAt) ?? '…'}.`, chip: 'En camino' };
+    case 'ENTREGA_FALLIDA':
+      return { title: 'No pudimos entregarlo', detail: 'Escribile al negocio para coordinar.', chip: 'Sin entregar' };
+    case 'ENTREGADO':
+      return {
+        title: delivery ? 'Entregado' : 'Lo retiraste',
+        detail: clockOf(order.entregadoAt) ? `A las ${clockOf(order.entregadoAt)}. ¡Que lo disfrutes!` : '¡Que lo disfrutes!',
+        chip: 'Entregado',
+      };
+    case 'CANCELADO':
+      return { title: 'Pedido cancelado', detail: refundLine(order), chip: 'Cancelado' };
+    default:
+      return { title: 'Tu pedido', detail: '', chip: order.estado };
+  }
+}
+
+function refundLine(order: TrackedOrder): string {
+  if (order.reembolsos.length === 0) return 'No se cobró nada.';
+  const total = order.reembolsos.reduce((sum, r) => sum + Number(r.monto), 0);
+  const money = `$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (order.reembolsos.every((r) => r.estado === 'REALIZADO')) return `Te devolvimos ${money} por Mercado Pago.`;
+  if (order.reembolsos.some((r) => r.estado === 'FALLIDO')) return `No pudimos devolverte ${money} solos: escribile al negocio.`;
+  return `Te estamos devolviendo ${money} por Mercado Pago.`;
+}
+
+/** The order is still on its way to the customer: the screen keeps listening. */
+export const isActive = (estado: string) => !['ENTREGADO', 'CANCELADO', 'PARCIALMENTE_ENTREGADO'].includes(estado);
+
+/** `volver=pedido:<uuid>`: the tracking page asked to sign in first. */
+export function orderToTrack(volver: string | null): string | null {
+  const match = /^pedido:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(volver ?? '');
+  return match ? match[1] : null;
+}

@@ -1,0 +1,133 @@
+/*
+ * Fase 4 (OR-B4-054) — the customer's tracking screen, dark like the approved mockup
+ * («Seguimiento»): the map on top, the sheet with the state at the bottom. Dark by decision of
+ * the Owner (2026-11-27): only the tracking screens; the rest of Wapsell stays as it is.
+ */
+:root {
+  --wt-bg: #0e1014;
+  --wt-sheet: #16181d;
+  --wt-box: #1f2229;
+  --wt-line: #3a3e48;
+  --wt-text: #f5f3ee;
+  --wt-muted: #a7a39b;
+  --wt-accent: #d97757;
+}
+
+body:has(.wt-track) { background: var(--wt-bg); }
+
+.wt-track {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--wt-bg);
+  color: var(--wt-text);
+  font-family: Inter, system-ui, sans-serif;
+}
+.wt-track a { color: var(--wt-text); }
+
+.wt-track__map { position: relative; height: 46vh; min-height: 280px; }
+.wt-track__map .wt-track__mapbox { position: absolute; inset: 0; height: auto; border-radius: 0; }
+/* The zoom buttons go below the back button and the order's name. */
+.wt-track__map .maplibregl-ctrl-top-left { top: calc(max(16px, env(safe-area-inset-top, 0px)) + 56px); }
+.wt-track__map .maplibregl-ctrl-bottom-right { bottom: 24px; }
+.wt-track__top {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+.wt-track__back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 999px;
+  background: #1b1e25;
+  text-decoration: none;
+}
+.wt-track__pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #1b1e25;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wt-track__sheet {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  margin-top: -24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px max(20px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  border-radius: 24px 24px 0 0;
+  background: var(--wt-sheet);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+}
+.wt-track__grip { align-self: center; width: 40px; height: 5px; border-radius: 999px; background: var(--wt-line); }
+.wt-track__headline { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.wt-track__headline h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; text-wrap: balance; }
+.wt-track__headline p { margin: 6px 0 0; font-size: 14px; color: var(--wt-muted); }
+.wt-track__chip { flex: none; padding: 6px 10px; border-radius: 999px; background: #2a1d17; color: #f0a585; font-size: 12px; font-weight: 700; }
+.wt-track__chip--off { background: #2a2e37; color: var(--wt-muted); }
+
+.wt-track__steps { display: flex; flex-direction: column; gap: 6px; }
+.wt-track__bars, .wt-track__labels { display: grid; gap: 6px; }
+.wt-track__bars span { height: 5px; border-radius: 999px; background: var(--wt-line); }
+.wt-track__bars span.is-done { background: var(--wt-accent); }
+.wt-track__labels { font-size: 11px; color: var(--wt-muted); }
+.wt-track__labels .is-now { color: var(--wt-text); font-weight: 700; }
+
+.wt-track__box, .wt-track__order {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--wt-box);
+  border: 1px solid #2f333d;
+  font-size: 15px;
+}
+.wt-track__order summary { cursor: pointer; font-weight: 600; }
+.wt-track__order ul { margin: 8px 0 0; padding-left: 18px; color: #c9c5bd; font-size: 14px; }
+.wt-track__muted { font-size: 13px; color: var(--wt-muted); }
+.wt-track__error { margin: 0; color: #f0a585; font-size: 14px; }
+
+.wt-track__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: auto; }
+.wt-track__actions form { display: contents; }
+.wt-track__button {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--wt-line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--wt-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wt-track__button:disabled { opacity: 0.6; }
+
+@media (min-width: 900px) {
+  .wt-track { flex-direction: row; }
+  .wt-track__map { flex: 1; height: auto; min-height: 100vh; }
+  .wt-track__sheet { flex: none; width: 420px; margin-top: 0; border-radius: 0; box-shadow: none; }
+}
