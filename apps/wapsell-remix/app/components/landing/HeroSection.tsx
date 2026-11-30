@@ -1,8 +1,9 @@
 import { Logo } from '~/components/brand/Logo';
 
 export const LOGIN_HREF = '/es/auth/login';
+export const START_HREF = '/vender';
 
-/** Figma "Hero · Conversaciones que venden" (145:12448 / 145:12869). */
+/** Public acquisition header and hero, aligned with the approved Wapsell identity. */
 export function HeroSection() {
   return (
     <header>
@@ -10,18 +11,12 @@ export function HeroSection() {
         <span className="lp-header__balance" aria-hidden="true" />
         <Logo variant="dark" />
         <nav className="lp-nav" aria-label="Principal">
-          <a className="lp-nav__link" href="#funciones">
-            Funciones
-          </a>
-          <a className="lp-nav__link" href="#plataforma">
-            Plataforma
-          </a>
-          <a className="lp-btn lp-btn--outline lp-nav__login-outline" href={LOGIN_HREF}>
-            Ingresar
-          </a>
-          <a className="lp-nav__login-text" href={LOGIN_HREF}>
-            Ingresar ↗
-          </a>
+          <a className="lp-nav__link" href="#funciones">Funciones</a>
+          <a className="lp-nav__link" href="#como-funciona">Cómo funciona</a>
+          <a className="lp-nav__link" href="#para-quien">Para quién</a>
+          <a className="lp-nav__link" href="#preguntas">Preguntas</a>
+          <a className="lp-nav__login-text" href={LOGIN_HREF}>Ingresar ↗</a>
+          <a className="lp-btn lp-btn--primary lp-nav__start" href={START_HREF}>Empezar</a>
         </nav>
       </div>
 
@@ -31,21 +26,18 @@ export function HeroSection() {
           MENOS FRICCIÓN. MÁS CONVERSACIÓN.
         </span>
         <h1 className="lp-hero__title">
-          Cada conversación <br />
+          Cada conversación<br />
           puede ser una <em>venta.</em>
         </h1>
         <p className="lp-hero__lead">
-          Reúne tus mensajes, acompaña a cada cliente y vende en equipo. Todo desde un mismo
-          lugar, sin perder el hilo.
+          Reuní tus mensajes, acompañá a cada cliente y vendé en equipo. Todo desde un mismo lugar,
+          con el contexto necesario para que cada conversación avance.
         </p>
         <div className="lp-hero__actions">
-          <a className="lp-btn lp-btn--primary" href="#funciones">
-            Conocer Wapsell
-            <img src="/landing/arrow-up-right.svg" alt="" width={16} height={16} />
+          <a className="lp-btn lp-btn--primary" href={START_HREF}>
+            Empezar con Wapsell <span aria-hidden="true">↗</span>
           </a>
-          <a className="lp-btn lp-btn--outline" href="#plataforma">
-            Explorar la plataforma
-          </a>
+          <a className="lp-btn lp-btn--outline" href="#plataforma">Ver cómo funciona</a>
         </div>
         <ul className="lp-promises">
           {['Una bandeja compartida', 'Atención con contexto', 'Tu equipo conectado'].map((promise) => (
