@@ -8,6 +8,7 @@ import {
   deleteStoreCompanies,
   waitPort,
   deleteMessagingOf,
+  deleteOrderSales,
 } from './helpers/store-catalog.fixture';
 import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
 
@@ -196,6 +197,7 @@ describe('P9-3 — reportes', () => {
     await prisma.movimientoCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
+    await deleteOrderSales(prisma, companies);
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });

@@ -10,6 +10,7 @@ import {
   deleteMessagingOf,
   deleteStoreCompanies,
   waitPort,
+  deleteOrderSales,
 } from './helpers/store-catalog.fixture';
 import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
 
@@ -43,11 +44,19 @@ describe('P25 — repartidores', () => {
         companyId: shop.id,
         auth: customerAuth(),
         items: [{ productoId: productId, cantidad: 1 }],
-        entrega: { tipo: 'ENVIO', direccion: 'Av. Pellegrini 1234', indicaciones: 'Timbre 4B', ...north(2.1) },
+        entrega: {
+          tipo: 'ENVIO',
+          direccion: 'Av. Pellegrini 1234',
+          indicaciones: 'Timbre 4B',
+          ...north(2.1),
+        },
       })
     ).order;
   const move = (orderId: string, estado: string, key = 'owner') =>
-    request(BASE).patch(`/pedidos/${orderId}/estado`).set('Authorization', bearer(key)).send({ estado });
+    request(BASE)
+      .patch(`/pedidos/${orderId}/estado`)
+      .set('Authorization', bearer(key))
+      .send({ estado });
   const ready = async () => {
     const order = await delivery();
     await request(BASE)
@@ -86,7 +95,7 @@ describe('P25 — repartidores', () => {
     await prisma.membership.create({
       data: { userId: user.id, businessId: shop.id, role, status: 'ACTIVE' },
     });
-    const permisos = role === 'OWNER' ? ['pedidos.gestionar'] : [];
+    const permisos = role === 'OWNER' ? ['pedidos.gestionar', 'ventas.ver'] : [];
     if (permisos.length) await seedUsuarioPermissions(prisma, [usuario.id], permisos);
     staff[key] = {
       usuarioId: usuario.id,
@@ -104,7 +113,12 @@ describe('P25 — repartidores', () => {
         nombre: `P25 ${suffix}`,
         slug: `p25-${suffix}`,
         configuracion: {
-          ubicacion: { ...DOOR, zona: false, direccion: 'Córdoba 1000', confirmadaAt: new Date().toISOString() },
+          ubicacion: {
+            ...DOOR,
+            zona: false,
+            direccion: 'Córdoba 1000',
+            confirmadaAt: new Date().toISOString(),
+          },
           envios: { envio: true, retiro: true, radioKm: 5, base: 2500, porKm: 500 },
         },
       },
@@ -113,7 +127,12 @@ describe('P25 — repartidores', () => {
     productId = (await createStoreProduct(prisma, shop.id, 'P25', 'A', suffix)).id;
     customerId = (
       await prisma.cliente.create({
-        data: { empresaId: shop.id, nombre: 'Ana', telefono: '341 555-0101', email: `p25-ana-${suffix}@example.test` },
+        data: {
+          empresaId: shop.id,
+          nombre: 'Ana',
+          telefono: '341 555-0101',
+          email: `p25-ana-${suffix}@example.test`,
+        },
         select: { id: true },
       })
     ).id;
@@ -134,12 +153,15 @@ describe('P25 — repartidores', () => {
     await deleteMessagingOf(prisma, [shop.id]);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.userId) } } });
-    await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: people.map((p) => p.usuarioId) } } });
+    await prisma.usuarioPermiso.deleteMany({
+      where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
+    });
     await prisma.posicionRepartidor.deleteMany({ where: { empresaId: shop.id } });
     await prisma.reembolsoPedido.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pago.deleteMany({ where: { empresaId: shop.id } });
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId: shop.id } });
+    await deleteOrderSales(prisma, [shop.id]);
     await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pagoRepartidor.deleteMany({ where: { empresaId: shop.id } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: shop.id } });
@@ -156,16 +178,28 @@ describe('P25 — repartidores', () => {
     await move(order.id, 'EN_CAMINO').expect(400);
     await move(order.id, 'ENTREGADO').expect(400);
     const assigned = await assign(order.id, 'martin').expect(200);
-    expect(assigned.body).toMatchObject({ estado: 'ASIGNADO', repartidorId: staff.martin.usuarioId });
+    expect(assigned.body).toMatchObject({
+      estado: 'ASIGNADO',
+      repartidorId: staff.martin.usuarioId,
+    });
     const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
     expect(saved.codigoEntrega).toMatch(/^\d{4}$/);
     const tracked = await track(order.id);
-    expect(tracked.body).toMatchObject({ repartidor: 'martin', codigoEntrega: saved.codigoEntrega, recorrido: [] });
+    expect(tracked.body).toMatchObject({
+      repartidor: 'martin',
+      codigoEntrega: saved.codigoEntrega,
+      recorrido: [],
+    });
 
     // Martín sees it with the customer's phone; never the code.
     const mine = await as('martin', 'get', '/entregas/mias').expect(200);
     const job = mine.body.entregas.find((e: { id: string }) => e.id === order.id);
-    expect(job).toMatchObject({ estado: 'ASIGNADO', telefono: '341 555-0101', direccion: 'Av. Pellegrini 1234', intentosRestantes: 5 });
+    expect(job).toMatchObject({
+      estado: 'ASIGNADO',
+      telefono: '341 555-0101',
+      direccion: 'Av. Pellegrini 1234',
+      intentosRestantes: 5,
+    });
     // Quoted: four digits alone may appear inside other values (a timestamp in a name).
     expect(JSON.stringify(mine.body)).not.toContain(`"${saved.codigoEntrega}"`);
     expect(job).not.toHaveProperty('codigoEntrega');
@@ -180,12 +214,21 @@ describe('P25 — repartidores', () => {
     const order = await ready();
     await assign(order.id, 'martin').expect(200);
     await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: '0000' }).expect(409);
-    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200, { id: order.id, estado: 'EN_CAMINO' });
-    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).salioAt).toBeTruthy();
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200, {
+      id: order.id,
+      estado: 'EN_CAMINO',
+    });
+    expect(
+      (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).salioAt,
+    ).toBeTruthy();
 
-    const first = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.5)).expect(200);
+    const first = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.5)).expect(
+      200,
+    );
     expect(first.body).toEqual({ guardada: true });
-    const soon = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.4)).expect(200);
+    const soon = await as('martin', 'post', `/entregas/${order.id}/posicion`, north(1.4)).expect(
+      200,
+    );
     expect(soon.body).toEqual({ guardada: false });
     await as('martin', 'post', `/entregas/${order.id}/posicion`, { lat: 200, lng: 0 }).expect(400);
     await as('lucas', 'post', `/entregas/${order.id}/posicion`, north(1)).expect(404);
@@ -194,12 +237,18 @@ describe('P25 — repartidores', () => {
     expect(path[0].lat).toBeCloseTo(north(1.5).lat, 9);
     expect(path[0].lng).toBeCloseTo(north(1.5).lng, 9);
 
-    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).codigoEntrega as string;
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
     const wrong = code === '1111' ? '2222' : '1111';
-    const miss = await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }).expect(400);
+    const miss = await as('martin', 'post', `/entregas/${order.id}/entregar`, {
+      codigo: wrong,
+    }).expect(400);
     expect(miss.body.message).toContain('Te quedan 4 intentos');
     await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: 'abcd' }).expect(400);
-    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(200, { id: order.id, estado: 'ENTREGADO' });
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(200, {
+      id: order.id,
+      estado: 'ENTREGADO',
+    });
     const done = await track(order.id);
     expect(done.body).toMatchObject({ estado: 'ENTREGADO', codigoEntrega: null });
     expect(done.body.entregadoAt).toBeTruthy();
@@ -209,7 +258,8 @@ describe('P25 — repartidores', () => {
     const order = await ready();
     await assign(order.id, 'martin').expect(200);
     await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
-    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).codigoEntrega as string;
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
     const wrong = code === '1111' ? '2222' : '1111';
     for (let i = 0; i < 5; i += 1) {
       await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }).expect(400); // NOSONAR: one try after another
@@ -217,7 +267,9 @@ describe('P25 — repartidores', () => {
     await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
     await move(order.id, 'ENTREGADO').expect(400);
     // Martín marks it not delivered; the goods come back.
-    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, { motivo: 'No coincidía el código' }).expect(200, {
+    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'No coincidía el código',
+    }).expect(200, {
       id: order.id,
       estado: 'ENTREGA_FALLIDA',
     });
@@ -227,7 +279,9 @@ describe('P25 — repartidores', () => {
     const order = await ready();
     await assign(order.id, 'lucas').expect(200);
     await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
-    await as('lucas', 'post', `/entregas/${order.id}/no-entregado`, { motivo: 'No había nadie' }).expect(200);
+    await as('lucas', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'No había nadie',
+    }).expect(200);
     await request(BASE)
       .post(`/pedidos/${order.id}/cancel`)
       .set('Authorization', bearer('owner'))
@@ -247,21 +301,113 @@ describe('P25 — repartidores', () => {
 
   it('the store pays each courier what they earned, once', async () => {
     const owed = await as('owner', 'get', '/pedidos/repartidores/a-pagar').expect(200);
-    const martin = owed.body.find((r: { repartidorId: string }) => r.repartidorId === staff.martin.usuarioId);
-    const lucas = owed.body.find((r: { repartidorId: string }) => r.repartidorId === staff.lucas.usuarioId);
+    const martin = owed.body.find(
+      (r: { repartidorId: string }) => r.repartidorId === staff.martin.usuarioId,
+    );
+    const lucas = owed.body.find(
+      (r: { repartidorId: string }) => r.repartidorId === staff.lucas.usuarioId,
+    );
     // Martín delivered one (the locked one is not cancelled yet); Lucas went out on a failed one.
     expect(martin).toMatchObject({ envios: 1, monto: '4000.00' });
     expect(lucas).toMatchObject({ envios: 1, monto: '4000.00' });
-    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({ envios: 1, monto: '4000.00' });
+    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({
+      envios: 1,
+      monto: '4000.00',
+    });
     // A courier never sees or pays others.
     await as('martin', 'get', '/pedidos/repartidores/a-pagar').expect(403);
     await as('martin', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(403);
 
-    const paid = await as('owner', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(200);
+    const paid = await as(
+      'owner',
+      'post',
+      `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`,
+    ).expect(200);
     expect(paid.body).toMatchObject({ envios: 1, monto: '4000.00' });
     await as('owner', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(409);
-    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({ envios: 0, monto: '0.00' });
-    const audit = await prisma.auditLog.findFirst({ where: { empresaId: shop.id, accion: 'REPARTIDOR_PAGADO' } });
+    expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({
+      envios: 0,
+      monto: '0.00',
+    });
+    const audit = await prisma.auditLog.findFirst({
+      where: { empresaId: shop.id, accion: 'REPARTIDOR_PAGADO' },
+    });
     expect(audit).toBeTruthy();
   });
+
+  // OR-B4-056 (amends OR-B2-013): the Sale is born at delivery, not before.
+  it('a delivered order becomes a sale, born paid; a pickup too; a failed or cancelled one never', async () => {
+    const order = await ready();
+    await assign(order.id, 'lucas').expect(200);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    expect(await prisma.venta.count({ where: { pedidoId: order.id } })).toBe(0);
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+    await as('lucas', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(200);
+
+    const sale = await prisma.venta.findFirstOrThrow({
+      where: { pedidoId: order.id },
+      include: { VentaItem: true, Pago: true },
+    });
+    expect(sale).toMatchObject({
+      empresaId: shop.id,
+      canal: 'online',
+      clienteId: customerId,
+      usuarioId: staff.lucas.usuarioId,
+      estado: 'CONFIRMADA',
+    });
+    expect(Number(sale.total)).toBe(Number(order.total));
+    expect(Number(sale.costoEnvio)).toBe(4000);
+    expect(sale.VentaItem).toHaveLength(1);
+    expect(sale.VentaItem[0]).toMatchObject({ productoId: productId });
+    expect(Number(sale.VentaItem[0].cantidad)).toBe(1);
+    // The order's Mercado Pago payment (products + fee) now belongs to the sale: it is born paid.
+    expect(sale.Pago.map((p) => p.estado)).toEqual(['APROBADO']);
+    const detail = await as('owner', 'get', `/ventas/${sale.id}`).expect(200);
+    expect(detail.body).toMatchObject({
+      estadoCobro: 'COBRADA',
+      saldo: '0',
+      Pedido: { id: order.id },
+    });
+    const created = await prisma.auditLog.findFirst({
+      where: { ventaId: sale.id, accion: 'CREATE' },
+    });
+    expect(created).toBeTruthy();
+    // The goods left once, when the courier went out; the sale moves no stock.
+    const exits = await prisma.movimientoStock.count({
+      where: { empresaId: shop.id, referenciaId: sale.id },
+    });
+    expect(exits).toBe(0);
+
+    // A pickup becomes a sale when it is handed over at the store.
+    const { order: pickup } = await placePaidOrder(BASE, mp, prisma, {
+      slug: shop.slug,
+      companyId: shop.id,
+      auth: customerAuth(),
+      items: [{ productoId: productId, cantidad: 1 }],
+    });
+    await request(BASE)
+      .patch(`/pedidos/${pickup.id}/estado`)
+      .set('Authorization', bearer('owner'))
+      .send({ estado: 'CONFIRMADO', minutosPreparacion: 10 })
+      .expect(200);
+    await move(pickup.id, 'LISTO').expect(200);
+    expect(await prisma.venta.count({ where: { pedidoId: pickup.id } })).toBe(0);
+    await move(pickup.id, 'ENTREGADO').expect(200);
+    const pickedUp = await prisma.venta.findFirstOrThrow({ where: { pedidoId: pickup.id } });
+    expect(pickedUp).toMatchObject({ usuarioId: staff.owner.usuarioId });
+    expect(Number(pickedUp.costoEnvio)).toBe(0);
+
+    // Only delivered orders are sales: the locked, the failed and the cancelled ones are not.
+    const sales = await prisma.venta.findMany({
+      where: { empresaId: shop.id },
+      select: { pedidoId: true },
+    });
+    const delivered = await prisma.pedido.findMany({
+      where: { empresaId: shop.id, estado: 'ENTREGADO' },
+      select: { id: true },
+    });
+    expect(sales.map((s) => s.pedidoId).sort()).toEqual(delivered.map((d) => d.id).sort());
+    expect(delivered.length).toBe(3);
+  }, 60000);
 });

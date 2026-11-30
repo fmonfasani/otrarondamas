@@ -11,6 +11,7 @@ import {
   deleteMessagingOf,
   deleteStoreCompanies,
   waitPort,
+  deleteOrderSales,
 } from './helpers/store-catalog.fixture';
 import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
 
@@ -127,6 +128,7 @@ describe('P24 — seguimiento del pedido', () => {
     await prisma.pago.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: ids } } });
+    await deleteOrderSales(prisma, ids);
     await prisma.pedido.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });

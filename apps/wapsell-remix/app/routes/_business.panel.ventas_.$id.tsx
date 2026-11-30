@@ -14,6 +14,9 @@ interface SaleDetail {
   id: string;
   numeroFormateado: string | null;
   total: string;
+  /** OR-B4-056: a sale born from a delivered store order: its number and the courier's fee. */
+  costoEnvio?: string;
+  Pedido?: { id: string; numero: number | null } | null;
   saldo: string;
   estadoCobro: string;
   createdAt: string;
@@ -95,7 +98,8 @@ export default function SalePage() {
             <h1 id="sale-title" className="ws-page__title">{sale.Cliente?.nombre ?? 'Consumidor final'}</h1>
             <p className="ws-meta">
               {formatDateTime(sale.createdAt)}
-              {sale.Usuario ? ` · Atendió ${sale.Usuario.nombre}` : ''}
+              {sale.Pedido ? ` · Pedido de la tienda${sale.Pedido.numero ? ` N° ${sale.Pedido.numero}` : ''}, entregado` : ''}
+              {sale.Usuario ? ` · ${sale.Pedido ? 'Entregó' : 'Atendió'} ${sale.Usuario.nombre}` : ''}
             </p>
           </div>
           <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
@@ -128,9 +132,15 @@ export default function SalePage() {
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={3}>Total</th>
+              <th colSpan={3}>{Number(sale.costoEnvio ?? 0) > 0 ? 'Total de productos' : 'Total'}</th>
               <th className="is-num">{formatMoney(sale.total)}</th>
             </tr>
+            {Number(sale.costoEnvio ?? 0) > 0 && (
+              <tr>
+                <td colSpan={3}>Envío (100 % para el repartidor)</td>
+                <td className="is-num">{formatMoney(sale.costoEnvio ?? '0')}</td>
+              </tr>
+            )}
           </tfoot>
         </table>
         {sale.Pago.length > 0 && (

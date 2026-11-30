@@ -9,6 +9,7 @@ import {
   deleteStoreCompanies,
   waitPort,
   deleteMessagingOf,
+  deleteOrderSales,
 } from './helpers/store-catalog.fixture';
 
 /**
@@ -153,6 +154,7 @@ describe('P14-1 — administración de la plataforma', () => {
     await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
+    await deleteOrderSales(prisma, companies);
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });

@@ -1,4 +1,4 @@
-import { deleteMessagingOf } from './helpers/store-catalog.fixture';
+import { deleteMessagingOf, deleteOrderSales } from './helpers/store-catalog.fixture';
 import { createHmac } from 'crypto';
 import type { ChildProcess } from 'child_process';
 import * as net from 'net';
@@ -309,6 +309,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
+    await deleteOrderSales(prisma, companies);
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });

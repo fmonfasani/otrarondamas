@@ -1110,6 +1110,7 @@ model Pedido {
   PagoRepartidor      PagoRepartidor?      @relation(fields: [empresaId, pagoRepartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   PosicionRepartidor  PosicionRepartidor[]
   PedidoItem          PedidoItem[]
+  Venta               Venta?
 
   @@unique([empresaId, id])
   @@unique([empresaId, numero])
@@ -1750,6 +1751,10 @@ model Venta {
   /// OR-B4-051 (stage C4): the payment method whose discount priced this sale; it must be paid with it.
   medioPagoDescuento String?
   numero             Int?
+  /// OR-B4-056: the delivered order this sale was born from (null for counter sales).
+  pedidoId           String?
+  /// OR-B4-054/056: the order's delivery fee, 100 % the courier's, kept apart from `total`.
+  costoEnvio         Decimal             @default(0) @db.Decimal(18, 2)
   AuditLog           AuditLog[]
   Deuda              Deuda[]
   DevolucionCliente  DevolucionCliente[]
@@ -1758,9 +1763,11 @@ model Venta {
   Cliente            Cliente?            @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa             @relation(fields: [empresaId], references: [id])
   Usuario            Usuario             @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pedido             Pedido?             @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   VentaItem          VentaItem[]
 
   @@unique([empresaId, id])
+  @@unique([empresaId, pedidoId])
   @@index([empresaId, numero])
 }
 
