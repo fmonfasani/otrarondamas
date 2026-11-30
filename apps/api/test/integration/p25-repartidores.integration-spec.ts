@@ -166,7 +166,9 @@ describe('P25 — repartidores', () => {
     const mine = await as('martin', 'get', '/entregas/mias').expect(200);
     const job = mine.body.entregas.find((e: { id: string }) => e.id === order.id);
     expect(job).toMatchObject({ estado: 'ASIGNADO', telefono: '341 555-0101', direccion: 'Av. Pellegrini 1234', intentosRestantes: 5 });
-    expect(JSON.stringify(mine.body)).not.toContain(saved.codigoEntrega);
+    // Quoted: four digits alone may appear inside other values (a timestamp in a name).
+    expect(JSON.stringify(mine.body)).not.toContain(`"${saved.codigoEntrega}"`);
+    expect(job).not.toHaveProperty('codigoEntrega');
     // Lucas, another courier, never reaches it.
     expect((await as('lucas', 'get', '/entregas/mias').expect(200)).body.entregas).toHaveLength(0);
     await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(404);
