@@ -653,7 +653,9 @@ model Empresa {
   Notificacion            Notificacion[]
   Pago                    Pago[]
   PagoProveedor           PagoProveedor[]
+  PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
+  PosicionRepartidor      PosicionRepartidor[]
   Presentacion            Presentacion[]
   Producto                Producto[]
   ProductoFoto            ProductoFoto[]
@@ -1055,16 +1057,16 @@ model PagoProveedor {
 }
 
 model Pedido {
-  id                  String            @id @default(uuid())
+  id                  String               @id @default(uuid())
   empresaId           String
   clienteId           String
   usuarioId           String?
-  estado              EstadoPedido      @default(RECIBIDO)
+  estado              EstadoPedido         @default(RECIBIDO)
   canalOrigen         String
-  total               Decimal           @db.Decimal(18, 2)
-  descuento           Decimal           @default(0) @db.Decimal(18, 2)
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  total               Decimal              @db.Decimal(18, 2)
+  descuento           Decimal              @default(0) @db.Decimal(18, 2)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
   idempotencyKey      String?
   /// OR-B4-053: N° per business (1, 2, 3…). The database assigns it on insert (trigger
   /// «Pedido_numerar»); never set it by hand.
@@ -1078,7 +1080,7 @@ model Pedido {
   lngEntrega          Float?
   /// Straight-line km from the store, and the fee: all the courier's, apart from `total`.
   kmEntrega           Float?
-  costoEnvio          Decimal           @default(0) @db.Decimal(18, 2)
+  costoEnvio          Decimal              @default(0) @db.Decimal(18, 2)
   /// OR-B4-055: a paid order not accepted by then is rejected and refunded (3 minutes).
   aceptarAntes        DateTime?
   /// Fase 3: when the store said it would be ready (it accepted choosing 10, 20 or 30 minutes).
@@ -1088,19 +1090,66 @@ model Pedido {
   listoAt             DateTime?
   salioAt             DateTime?
   entregadoAt         DateTime?
+  /// Fase 5: who carries it (a team member of this Business).
+  repartidorId        String?
+  /// Fase 5: the code the customer tells the courier. Only the customer's screen shows it; no
+  /// code, no delivery (OR-B4-054 #5), and after 5 wrong tries it locks.
+  codigoEntrega       String?
+  intentosCodigo      Int                  @default(0)
+  /// Fase 5: the payout that paid the courier this delivery's fee (null: still owed).
+  pagoRepartidorId    String?
   Entrega             Entrega?
   CheckoutPedido      CheckoutPedido?
   ReembolsoPedido     ReembolsoPedido[]
   Notificacion        Notificacion[]
   Pago                Pago[]
-  Cliente             Cliente           @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
-  Empresa             Empresa           @relation(fields: [empresaId], references: [id])
-  Usuario             Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente             Cliente              @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa             Empresa              @relation(fields: [empresaId], references: [id])
+  Usuario             Usuario?             @relation("PedidoToUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Repartidor          Usuario?             @relation("PedidoRepartidor", fields: [empresaId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  PagoRepartidor      PagoRepartidor?      @relation(fields: [empresaId, pagoRepartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  PosicionRepartidor  PosicionRepartidor[]
   PedidoItem          PedidoItem[]
 
   @@unique([empresaId, id])
   @@unique([empresaId, numero])
   @@index([estado, aceptarAntes])
+  @@index([empresaId, repartidorId, estado])
+}
+
+/// Fase 5 (OR-B4-054) — where the courier was while carrying an order, every few seconds, so the
+/// customer sees the path done. Deleted after 30 days.
+model PosicionRepartidor {
+  id        String   @id @default(uuid())
+  empresaId String
+  pedidoId  String
+  usuarioId String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+  Empresa   Empresa  @relation(fields: [empresaId], references: [id])
+  Pedido    Pedido   @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario   Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@index([empresaId, pedidoId, createdAt])
+  @@index([createdAt])
+}
+
+/// Fase 5 (OR-B4-054 #10) — the store paid a courier the fees of their deliveries (100 % theirs).
+model PagoRepartidor {
+  id           String   @id @default(uuid())
+  empresaId    String
+  repartidorId String
+  monto        Decimal  @db.Decimal(18, 2)
+  envios       Int
+  createdAt    DateTime @default(now())
+  Empresa      Empresa  @relation(fields: [empresaId], references: [id])
+  Repartidor   Usuario  @relation(fields: [empresaId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pedido       Pedido[]
+
+  @@unique([empresaId, id])
+  @@index([empresaId, repartidorId])
 }
 
 model PedidoItem {
@@ -1565,7 +1614,10 @@ model Usuario {
   MovimientoStock                                  MovimientoStock[]
   Pago                                             Pago[]
   PagoProveedor                                    PagoProveedor[]
-  Pedido                                           Pedido[]
+  Pedido                                           Pedido[]                 @relation("PedidoToUsuario")
+  PedidosRepartidor                                Pedido[]                 @relation("PedidoRepartidor")
+  PosicionRepartidor                               PosicionRepartidor[]
+  PagoRepartidor                                   PagoRepartidor[]
   RecepcionCompra                                  RecepcionCompra[]
   Empresa                                          Empresa                  @relation(fields: [empresaId], references: [id])
   UserEmpresa                                      UserEmpresa[]

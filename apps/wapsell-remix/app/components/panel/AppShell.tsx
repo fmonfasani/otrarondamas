@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink, useLocation } from '@remix-run/react';
 import type { LucideIcon } from 'lucide-react';
-import { BarChart3, Boxes, History, ChevronDown, CreditCard, House, LogOut, MessagesSquare, Package, Receipt, RotateCcw, Settings, ShoppingBag, Truck, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, History, ChevronDown, CreditCard, House, LogOut, MessagesSquare, Package, Receipt, RotateCcw, Settings, ShoppingBag, Truck, UserCog, Users, Wallet, Bike } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
 
@@ -46,6 +46,8 @@ export function navItems(lang: string, role?: string): NavItem[] {
   ];
   if (role === undefined) return all;
   const canonical = CANONICAL_ROLE[role] ?? role;
+  // Fase 5 (OR-B4-054): a courier only carries their own deliveries.
+  if (canonical === 'REPARTIDOR') return [{ to: `${base}/entregas`, label: 'Mis entregas', icon: Bike, end: true }];
   return all.filter((item) => !item.roles || item.roles.includes(canonical));
 }
 
@@ -63,6 +65,7 @@ const ROLE_LABELS: Record<string, string> = {
   VENDEDOR: 'Vendedor',
   ASISTENTE_LOCAL: 'Vendedor',
   GESTOR_DE_STOCK: 'Gestor de stock',
+  REPARTIDOR: 'Repartidor',
 };
 
 export function initials(name: string): string {

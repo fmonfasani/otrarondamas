@@ -5,6 +5,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrderNoticeService } from '../../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
@@ -53,19 +54,40 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
     return (process.env.MERCADOPAGO_API_URL || 'https://api.mercadopago.com').replace(/\/+$/, '');
   }
 
-  /** Every approved Mercado Pago payment of the order becomes a pending refund, once each. */
+  /**
+   * Every approved Mercado Pago payment of the order becomes a pending refund, once each. Fase 5
+   * (OR-B4-054): once the courier went out (a failed delivery, then cancelled) the delivery fee
+   * stays with the courier, so only the products go back.
+   */
   async enqueueForOrder(companyId: string, pedidoId: string, motivo: string) {
-    const pagos = await this.prisma.pago.findMany({
-      where: { empresaId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
-      select: { id: true, monto: true },
-    });
+    const [pagos, order] = await Promise.all([
+      this.prisma.pago.findMany({
+        where: { empresaId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, monto: true },
+      }),
+      this.prisma.pedido.findFirst({
+        where: { id: pedidoId, empresaId: companyId },
+        select: { salioAt: true, costoEnvio: true },
+      }),
+    ]);
     if (pagos.length === 0) return 0;
+    const paid = pagos.reduce((sum, pago) => sum.add(pago.monto), new Prisma.Decimal(0));
+    const kept = order?.salioAt ? order.costoEnvio : new Prisma.Decimal(0);
+    let left = Prisma.Decimal.max(paid.sub(kept), 0);
+    const refunds: Array<{ pagoId: string; monto: Prisma.Decimal }> = [];
+    for (const pago of pagos) {
+      const monto = Prisma.Decimal.min(pago.monto, left);
+      if (monto.gt(0)) refunds.push({ pagoId: pago.id, monto });
+      left = left.sub(monto);
+    }
+    if (refunds.length === 0) return 0;
     const created = await this.prisma.reembolsoPedido.createMany({
-      data: pagos.map((pago) => ({
+      data: refunds.map((refund) => ({
         empresaId: companyId,
         pedidoId,
-        pagoId: pago.id,
-        monto: pago.monto,
+        pagoId: refund.pagoId,
+        monto: refund.monto,
         motivo,
       })),
       skipDuplicates: true,
@@ -102,8 +124,10 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
     try {
       const pago = await this.prisma.pago.findFirst({
         where: { id: refund.pagoId, empresaId: refund.empresaId },
-        select: { referencia: true },
+        select: { referencia: true, monto: true },
       });
+      // Part of the payment (Fase 5: the courier keeps the fee): Mercado Pago refunds that amount.
+      const partial = pago ? new Prisma.Decimal(String(refund.monto)).lt(pago.monto) : false;
       const paymentId = pago?.referencia?.startsWith('mercadopago:')
         ? pago.referencia.slice('mercadopago:'.length)
         : null;
@@ -120,7 +144,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
             // Asking again for the same refund never returns money twice.
             'X-Idempotency-Key': `refund-${refund.id}`,
           },
-          body: '{}',
+          body: partial ? JSON.stringify({ amount: Number(refund.monto) }) : '{}',
           signal: AbortSignal.timeout(15000),
         },
       );
@@ -143,7 +167,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         }),
         this.prisma.pago.update({
           where: { id: refund.pagoId },
-          data: { estado: 'REEMBOLSADO_TOTAL' },
+          data: { estado: partial ? 'REEMBOLSADO_PARCIAL' : 'REEMBOLSADO_TOTAL' },
         }),
       ]);
       const order = await this.prisma.pedido.findFirst({

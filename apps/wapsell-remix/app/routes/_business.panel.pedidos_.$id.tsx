@@ -4,6 +4,7 @@ import { ArrowLeft, Check, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState, type OrderState } from '~/utils/format';
+import { COURIER_ONLY_STATES } from '~/utils/deliveries';
 import { clockOf } from '~/utils/tracking';
 import {
   CANCELLABLE_ORDER_STATES,
@@ -127,7 +128,11 @@ export default function OrderPage() {
   const state = orderState(order.estado);
   const payments = order.Pago ?? [];
   const paid = payments.filter((p) => p.estado === 'APROBADO').reduce((sum, p) => sum + Number(p.monto), 0);
-  const moves = can.fulfill ? (ORDER_MOVES[order.estado as OrderState] ?? []) : [];
+  // Fase 5 (OR-B4-054 #5): a delivery goes out and is delivered only from its courier's screen.
+  const delivery = (order as { tipoEntrega?: string | null }).tipoEntrega === 'ENVIO';
+  const moves = (can.fulfill ? (ORDER_MOVES[order.estado as OrderState] ?? []) : []).filter(
+    (move) => !(delivery && COURIER_ONLY_STATES.has(move.to)),
+  );
   const confirmable = can.confirm && order.estado === 'RECIBIDO';
   const cancellable = can.cancel && CANCELLABLE_ORDER_STATES.has(order.estado);
   const note = stockNote(order.estado);

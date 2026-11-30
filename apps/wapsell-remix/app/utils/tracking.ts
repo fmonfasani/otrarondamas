@@ -22,6 +22,10 @@ export interface TrackedOrder {
   entregadoAt: string | null;
   reembolsos: Array<{ estado: string; monto: string }>;
   items: Array<{ producto: string; cantidad: number }>;
+  /** Fase 5: who brings it (first name), the code to tell them, and the path they did. */
+  repartidor?: string | null;
+  codigoEntrega?: string | null;
+  recorrido?: Array<{ lat: number; lng: number }>;
 }
 
 const DELIVERY_STEPS = ['Pagado', 'Aceptado', 'Preparado', 'En camino', 'Entregado'];
@@ -93,11 +97,20 @@ export function trackingHeadline(order: TrackedOrder, now: number): { title: str
       };
     case 'LISTO':
     case 'ASIGNADO':
-      return delivery
-        ? { title: 'Listo, por salir', detail: 'En un rato sale hacia tu dirección.', chip: 'Listo' }
-        : { title: 'Listo para retirar', detail: 'Pasá a buscarlo cuando quieras.', chip: 'Listo' };
-    case 'EN_CAMINO':
-      return { title: 'En camino', detail: `Salió del local a las ${clockOf(order.salioAt) ?? '…'}.`, chip: 'En camino' };
+      if (!delivery) return { title: 'Listo para retirar', detail: 'Pasá a buscarlo cuando quieras.', chip: 'Listo' };
+      return {
+        title: 'Listo, por salir',
+        detail: order.repartidor ? `${order.repartidor} lo va a buscar al local.` : 'En un rato sale hacia tu dirección.',
+        chip: 'Listo',
+      };
+    case 'EN_CAMINO': {
+      const left = `salió del local a las ${clockOf(order.salioAt) ?? '…'}.`;
+      return {
+        title: 'En camino',
+        detail: order.repartidor ? `${order.repartidor} lo lleva: ${left}` : `${left.charAt(0).toUpperCase()}${left.slice(1)}`,
+        chip: 'En camino',
+      };
+    }
     case 'ENTREGA_FALLIDA':
       return { title: 'No pudimos entregarlo', detail: 'Escribile al negocio para coordinar.', chip: 'Sin entregar' };
     case 'ENTREGADO':

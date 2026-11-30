@@ -1,0 +1,82 @@
+/*
+ * Fase 5 (OR-B4-054) — the courier's screen, dark like the approved mockup («Repartidor»), inside
+ * the panel's chrome.
+ */
+.wc-courier {
+  --wc-bg: #0e1014;
+  --wc-sheet: #16181d;
+  --wc-box: #1f2229;
+  --wc-line: #3a3e48;
+  --wc-text: #f5f3ee;
+  --wc-muted: #a7a39b;
+  --wc-accent: #d97757;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 64px);
+  background: var(--wc-bg);
+  color: var(--wc-text);
+}
+.wc-courier a { color: var(--wc-text); }
+
+.wc-courier__map { position: relative; height: 40vh; min-height: 240px; }
+.wc-courier__map .wc-courier__mapbox { position: absolute; inset: 0; height: auto; border-radius: 0; }
+.wc-courier__map .maplibregl-ctrl-top-left { top: 60px; }
+.wc-courier__top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; z-index: 2; flex-wrap: wrap; }
+.wc-courier__pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 999px; background: #1b1e25; font-size: 13px; font-weight: 600; }
+.wc-courier__dot { width: 9px; height: 9px; border-radius: 999px; background: var(--wc-muted); }
+.wc-courier__pill.is-on .wc-courier__dot { background: var(--wc-accent); box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.25); }
+
+.wc-courier__sheet {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  margin-top: -20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px));
+  border-radius: 24px 24px 0 0;
+  background: var(--wc-sheet);
+}
+.wc-courier__dest { display: flex; flex-direction: column; gap: 4px; }
+.wc-courier__dest strong { font-size: 20px; letter-spacing: -0.01em; }
+.wc-courier__label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--wc-muted); }
+.wc-courier__muted { margin: 0; font-size: 13px; color: var(--wc-muted); }
+.wc-courier__nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wc-courier__nav a { display: grid; place-items: center; min-height: 46px; border-radius: 14px; border: 1px solid var(--wc-line); text-decoration: none; font-size: 14px; font-weight: 600; text-align: center; }
+.wc-courier__fee, .wc-courier__owed { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--wc-box); border: 1px solid #2f333d; font-size: 14px; }
+.wc-courier__fee strong, .wc-courier__owed strong { font-size: 16px; }
+.wc-courier__items { padding: 12px 14px; border-radius: 14px; background: var(--wc-box); border: 1px solid #2f333d; font-size: 14px; }
+.wc-courier__items summary, .wc-courier__failed summary { cursor: pointer; font-weight: 600; }
+.wc-courier__items ul { margin: 8px 0 0; padding-left: 18px; color: #c9c5bd; }
+.wc-courier__code { display: flex; flex-direction: column; gap: 8px; }
+.wc-courier__code label { font-size: 14px; font-weight: 700; }
+.wc-courier__code input {
+  height: 58px;
+  border: 1px solid var(--wc-line);
+  border-radius: 14px;
+  background: var(--wc-bg);
+  color: var(--wc-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.wc-courier__primary, .wc-courier__secondary {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wc-courier__primary { border: 0; background: var(--wc-accent); color: #1a1a19; }
+.wc-courier__secondary { border: 1px solid var(--wc-line); background: transparent; color: var(--wc-text); min-height: 46px; font-size: 14px; }
+.wc-courier__primary:disabled, .wc-courier__secondary:disabled { opacity: 0.6; }
+.wc-courier__failed form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.wc-courier__failed select { min-height: 44px; border-radius: 12px; border: 1px solid var(--wc-line); background: var(--wc-bg); color: var(--wc-text); font: inherit; padding: 0 10px; }
+.wc-courier__ok { margin: 0; color: #a8db85; font-weight: 600; }
+.wc-courier__error { margin: 0; color: #f0a585; font-weight: 600; }
+.wc-courier__empty h1 { margin: 0 0 6px; font-size: 24px; }

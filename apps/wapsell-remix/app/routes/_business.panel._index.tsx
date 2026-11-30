@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { json, type LoaderFunctionArgs, type MetaFunction, redirect } from '@remix-run/node';
 import { Link, useLoaderData, useRouteLoaderData } from '@remix-run/react';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -28,6 +28,8 @@ interface Alerts {
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const user = await getCurrentUser(token);
+  // Fase 5: a courier's panel is their deliveries.
+  if (user?.rol === 'REPARTIDOR') throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
   const [orders, cash, alerts, customers, products, business] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),

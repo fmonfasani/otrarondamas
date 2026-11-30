@@ -1,11 +1,12 @@
 import { json, redirect, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from '@remix-run/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { mapTiles } from '~/services/map.server';
 import { cancelCustomerOrder, fetchOrderTracking, fetchStore } from '~/services/store.server';
 import { useLiveSource } from '~/hooks/useLiveUpdates';
+import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
 import { isActive, isDelivery, trackingHeadline, trackingSteps, type TrackedOrder } from '~/utils/tracking';
 import { formatMoney } from '~/utils/format';
@@ -36,7 +37,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   try {
     const order = await fetchOrderTracking(customer.jwt, slug, id);
-    return json({ store, order, tiles: mapTiles() });
+    return json({ store, order, tiles: mapTiles(), ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError && [400, 404].includes(error.status)) throw new Response('Pedido no encontrado', { status: 404 });
     if (error instanceof ApiError && [401, 403].includes(error.status)) throw redirect(`/tienda/${slug}/cuenta`);
@@ -58,22 +59,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-/** The time now for the «listo en N min»: redrawn every 20 seconds, and on every reload. */
-function useNow(): number {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((tick) => tick + 1), 20_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return Date.now();
-}
 
 /** Fase 4 (OR-B4-054) — the customer follows their order, dark like Uber. */
 export default function TrackOrder() {
-  const { store, order, tiles } = useLoaderData<typeof loader>();
+  const { store, order, tiles, ahora } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
-  const now = useNow();
+  // «Listo en N min»: first drawn with the server's time, then every 20 seconds.
+  const now = useClock(ahora, 20_000);
   const active = isActive(order.estado);
 
   // Live while the order is on its way: the store's changes reach this screen at once.
@@ -104,13 +97,25 @@ export default function TrackOrder() {
   const pins: MapPin[] = [];
   if (store.centro) pins.push({ id: 'tienda', label: store.nombre, ...store.centro });
   if (delivery && tracked.destino) pins.push({ id: 'destino', label: 'Tu dirección', ...tracked.destino });
-  const center = (delivery && tracked.destino) || store.centro;
+  const path = tracked.recorrido ?? [];
+  const courierAt = tracked.estado === 'EN_CAMINO' ? path.at(-1) ?? null : null;
+  const center = courierAt ?? ((delivery && tracked.destino) || store.centro);
 
   return (
     <main className="wt-track">
       <div className="wt-track__map">
         {center ? (
-          <WapsellMap label="Mapa de tu pedido" className="wt-track__mapbox" tiles={tiles} theme="oscuro" center={center} zoom={14} pins={pins} />
+          <WapsellMap
+            label="Mapa de tu pedido"
+            className="wt-track__mapbox"
+            tiles={tiles}
+            theme="oscuro"
+            center={center}
+            zoom={14}
+            pins={pins}
+            route={path}
+            courier={courierAt}
+          />
         ) : null}
         <div className="wt-track__top">
           <Link to={`/tienda/${store.slug}/cuenta`} className="wt-track__back" aria-label="Volver a mis pedidos">
@@ -148,6 +153,16 @@ export default function TrackOrder() {
                 </span>
               ))}
             </div>
+          </div>
+        ) : null}
+
+        {tracked.codigoEntrega ? (
+          <div className="wt-track__box wt-track__code">
+            <span className="wt-track__muted">Tu código de entrega</span>
+            <strong aria-label={`Código ${tracked.codigoEntrega.split('').join(' ')}`}>{tracked.codigoEntrega}</strong>
+            <span className="wt-track__muted">
+              Decíselo a {tracked.repartidor ?? 'quien te lo lleve'} cuando llegue. Sin el código no puede entregarte el pedido.
+            </span>
           </div>
         ) : null}
 

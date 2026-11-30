@@ -7,6 +7,8 @@ export interface OrderChanged {
   nuevo: boolean;
   /** Fase 4: the customer whose order it is (their tracking screen hears it too). */
   customerId: string | null;
+  /** Fase 5: false when only the customer needs it (the courier moved). */
+  team: boolean;
 }
 
 /**
@@ -24,10 +26,17 @@ export class OrderEventsService {
     return () => this.listeners.delete(listener);
   }
 
-  changed(businessId: string, orderId: string, customerId: string | null, nuevo = false): void {
+  /** `team` false: only the customer's screen (a courier's position, every few seconds). */
+  changed(
+    businessId: string,
+    orderId: string,
+    customerId: string | null,
+    nuevo = false,
+    team = true,
+  ): void {
     for (const listener of this.listeners) {
       try {
-        listener({ businessId, orderId, nuevo, customerId });
+        listener({ businessId, orderId, nuevo, customerId, team });
       } catch (error) {
         this.logger.warn(
           JSON.stringify({ event: 'orders.changed.failed', error: String(error).slice(0, 200) }),

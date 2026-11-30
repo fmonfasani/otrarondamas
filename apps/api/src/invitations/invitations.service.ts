@@ -314,6 +314,7 @@ export class InvitationsService {
       ADMIN: 'Administrador',
       VENDEDOR: 'Vendedor',
       GESTOR_DE_STOCK: 'Gestor de stock',
+      REPARTIDOR: 'Repartidor',
     };
     return names[role];
   }

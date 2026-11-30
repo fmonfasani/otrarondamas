@@ -23,8 +23,8 @@ import {
 describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
-  it('has 41 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046)', () => {
-    expect(PERMISSIONS).toHaveLength(41);
+  it('has 43 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054)', () => {
+    expect(PERMISSIONS).toHaveLength(43);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
@@ -104,9 +104,23 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       expect(roleHasPermission('GESTOR_DE_STOCK', 'PROMOTIONS_MANAGE')).toBe(false);
     });
 
-    it('pins the exact rows of the two delegated roles', () => {
-      expect(ROLE_PERMISSIONS.VENDEDOR).toHaveLength(19);
-      expect(ROLE_PERMISSIONS.GESTOR_DE_STOCK).toHaveLength(13);
+    it('pins the exact rows of the delegated roles', () => {
+      expect(ROLE_PERMISSIONS.VENDEDOR).toHaveLength(20);
+      expect(ROLE_PERMISSIONS.GESTOR_DE_STOCK).toHaveLength(14);
+      expect([...ROLE_PERMISSIONS.REPARTIDOR]).toEqual(['DELIVERIES_OWN', 'AUDIT_VIEW_OWN']);
+    });
+
+    it('applies OR-B4-054 (Fase 5): anyone may carry their own deliveries; only Owner and Admin pay couriers', () => {
+      for (const role of ROLES) expect(roleHasPermission(role, 'DELIVERIES_OWN')).toBe(true);
+      expect(roleHasPermission('OWNER', 'COURIER_PAYOUTS')).toBe(true);
+      expect(roleHasPermission('ADMIN', 'COURIER_PAYOUTS')).toBe(true);
+      for (const role of ['VENDEDOR', 'GESTOR_DE_STOCK', 'REPARTIDOR'] as const) {
+        expect(roleHasPermission(role, 'COURIER_PAYOUTS')).toBe(false);
+      }
+      // A courier sees no orders list, customers, sales, cash or catalogue.
+      for (const p of ['ORDERS_VIEW', 'CUSTOMERS_VIEW', 'SALES_VIEW', 'CASH_VIEW', 'CATALOG_VIEW'] as const) {
+        expect(roleHasPermission('REPARTIDOR', p)).toBe(false);
+      }
     });
 
     it('applies OR-B4-025: read access to returns and purchases', () => {
@@ -178,11 +192,11 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       expect(ASISTENTE_LOCAL_ALIAS_DEADLINE).toBe('2026-12-31');
     });
 
-    it('maps ASISTENTE_LOCAL to VENDEDOR and drops PROVEEDOR and REPARTIDOR as Membership Roles', () => {
+    it('maps ASISTENTE_LOCAL to VENDEDOR and drops PROVEEDOR as a Membership Role (REPARTIDOR is one again, OR-B4-054)', () => {
       expect(canonicalRoleFor('OWNER')).toBe('OWNER');
       expect(canonicalRoleFor('ASISTENTE_LOCAL')).toBe('VENDEDOR');
       expect(canonicalRoleFor('PROVEEDOR')).toBeNull();
-      expect(canonicalRoleFor('REPARTIDOR')).toBeNull();
+      expect(canonicalRoleFor('REPARTIDOR')).toBe('REPARTIDOR');
       expect(canonicalRoleFor('UNKNOWN')).toBeUndefined();
     });
 

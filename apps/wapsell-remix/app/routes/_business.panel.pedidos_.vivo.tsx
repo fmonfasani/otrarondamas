@@ -5,6 +5,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import type { loader as businessLoader } from '~/routes/_business';
 import { useSharedLive } from '~/hooks/useLiveUpdates';
+import { useClock } from '~/hooks/useClock';
 import {
   boardColumns,
   COLUMNS,
@@ -20,6 +21,7 @@ import { playChime, setSoundWanted, soundReady, soundWanted, unlockSound } from 
 import { formatMoney } from '~/utils/format';
 import { clockOf } from '~/utils/tracking';
 import { MOVABLE_STATES, ORDER_MOVES, orderAbilities } from '~/utils/orders';
+import { COURIER_ONLY_STATES, courierLabel, type Courier, type CourierOwed } from '~/utils/deliveries';
 import type { OrderState } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Pedidos en vivo · Wapsell' }];
@@ -31,12 +33,23 @@ const POLL_MS = 15_000;
 
 type ActionData = { ok: boolean; message: string };
 
+/** A part of the board the person may not see (another role) comes back empty. */
+const orEmpty = <T,>(call: Promise<T>, empty: T) => call.catch(() => empty);
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    return json({ board: await apiRequest<Board>(token, '/pedidos/tablero'), error: null as string | null });
+    const [board, couriers, owed] = await Promise.all([
+      apiRequest<Board>(token, '/pedidos/tablero'),
+      // Fase 5: who can carry an order, and what the store owes each courier (Owner and Admin).
+      orEmpty(apiRequest<Courier[]>(token, '/pedidos/repartidores'), [] as Courier[]),
+      orEmpty(apiRequest<CourierOwed[]>(token, '/pedidos/repartidores/a-pagar'), null as CourierOwed[] | null),
+    ]);
+    return json({ board, couriers, owed, error: null as string | null, ahora: Date.now() });
   } catch (error) {
-    if (error instanceof ApiError) return json({ board: { pausadoHasta: null, pedidos: [] } as Board, error: error.message });
+    if (error instanceof ApiError) {
+      return json({ board: { pausadoHasta: null, pedidos: [] } as Board, couriers: [] as Courier[], owed: null as CourierOwed[] | null, error: error.message, ahora: Date.now() });
+    }
     throw error;
   }
 }
@@ -70,6 +83,17 @@ export async function action({ request }: ActionFunctionArgs) {
       await apiRequest(token, `/pedidos/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) });
       return json<ActionData>({ ok: true, message: 'Listo, actualizado.' });
     }
+    if (intent === 'assign') {
+      const usuarioId = String(form.get('usuarioId') ?? '');
+      if (!usuarioId) return json<ActionData>({ ok: false, message: 'Elegí quién lo lleva.' }, { status: 400 });
+      await apiRequest(token, `/pedidos/${id}/repartidor`, { method: 'PUT', body: JSON.stringify({ usuarioId }) });
+      return json<ActionData>({ ok: true, message: 'Asignado. Le aparece en su pantalla de entregas.' });
+    }
+    if (intent === 'payCourier') {
+      const courier = encodeURIComponent(String(form.get('usuarioId') ?? ''));
+      const paid = await apiRequest<{ envios: number; monto: string }>(token, `/pedidos/repartidores/${courier}/pagar`, { method: 'POST' });
+      return json<ActionData>({ ok: true, message: `Pagado: ${formatMoney(paid.monto)} de ${paid.envios} envíos.` });
+    }
     if (intent === 'pause') {
       const minutos = form.get('minutos') === '30' ? 30 : 0;
       await apiRequest(token, '/pedidos/pausa', { method: 'PUT', body: JSON.stringify({ minutos }) });
@@ -82,15 +106,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-/** A clock for the countdowns, one tick a second. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
 
 /** Reloads the board when an order arrives or moves, and asks every few seconds without the stream. */
 function useBoardUpdates() {
@@ -113,14 +128,15 @@ function useBoardUpdates() {
 
 /** Fase 3 (OR-B4-054) — the team's live board: accept, make and send every paid order. */
 export default function LiveOrdersPage() {
-  const { board, error } = useLoaderData<typeof loader>();
+  const { board, couriers, owed, error, ahora } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = orderAbilities(layout?.user.rol ?? '');
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const connected = useBoardUpdates();
-  const now = useNow();
+  // The countdowns, one tick a second (first drawn with the server's time: no mismatch).
+  const now = useClock(ahora, 1000);
   const columns = boardColumns(board.pedidos);
   const waiting = columns.nuevos.length;
 
@@ -202,13 +218,88 @@ export default function LiveOrdersPage() {
               column.key === 'nuevos' ? (
                 <NewOrder key={order.id} order={order} now={now} busy={busy} canAccept={can.confirm} canReject={can.cancel} />
               ) : (
-                <OrderInProgress key={order.id} order={order} now={now} busy={busy} canMove={can.fulfill} />
+                <OrderInProgress key={order.id} order={order} now={now} busy={busy} canMove={can.fulfill} couriers={couriers} />
               ),
             )}
           </section>
         ))}
       </div>
+
+      {owed ? <CourierPayouts owed={owed} busy={busy} /> : null}
     </div>
+  );
+}
+
+/** Fase 5 (OR-B4-054 #10) — the delivery fee is 100 % the courier's: what the store owes each one. */
+function CourierPayouts({ owed, busy }: Readonly<{ owed: CourierOwed[]; busy: boolean }>) {
+  return (
+    <section className="ws-card ws-board__payouts" aria-labelledby="pagar-titulo">
+      <h2 id="pagar-titulo" className="ws-board__title">A pagar a cada repartidor</h2>
+      <p className="ws-board__muted">El envío es 100 % del repartidor: entra con el pago del cliente y se le paga a él.</p>
+      {owed.length === 0 ? (
+        <p className="ws-board__empty">No le debés nada a ningún repartidor.</p>
+      ) : (
+        <div className="ws-board__table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Repartidor</th>
+                <th scope="col">Envíos</th>
+                <th scope="col">A pagar</th>
+                <th scope="col"><span className="ws-visually-hidden">Acción</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {owed.map((row) => (
+                <tr key={row.repartidorId}>
+                  <td>{row.nombre}</td>
+                  <td>{row.envios}</td>
+                  <td><strong>{formatMoney(row.monto)}</strong></td>
+                  <td>
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="payCourier" />
+                      <input type="hidden" name="usuarioId" value={row.repartidorId} />
+                      <button type="submit" className="ws-button ws-button--outline" disabled={busy}>
+                        Marcar pagado
+                      </button>
+                    </Form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Fase 5 — give a ready delivery to a team member (or change who). */
+function AssignCourier({ order, couriers, busy }: Readonly<{ order: BoardOrder; couriers: Courier[]; busy: boolean }>) {
+  if (couriers.length === 0) {
+    return <span className="ws-board__muted">Sumá un repartidor desde Equipo para asignar envíos.</span>;
+  }
+  return (
+    <Form method="post" className="ws-board__assign">
+      <input type="hidden" name="intent" value="assign" />
+      <input type="hidden" name="orderId" value={order.id} />
+      <label className="ws-board__assign-label">
+        {order.estado === 'ASIGNADO' ? 'Cambiar repartidor' : 'Repartidor'}
+        <select name="usuarioId" defaultValue="" required>
+          <option value="" disabled>
+            Elegí quién lo lleva
+          </option>
+          {couriers.map((courier) => (
+            <option key={courier.id} value={courier.id}>
+              {courierLabel(courier)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className={`ws-button ${order.estado === 'ASIGNADO' ? 'ws-button--outline' : 'ws-button--primary'}`} disabled={busy}>
+        {order.estado === 'ASIGNADO' ? 'Cambiar' : 'Asignar'}
+      </button>
+    </Form>
   );
 }
 
@@ -295,9 +386,17 @@ function NewOrder({
   );
 }
 
-function OrderInProgress({ order, now, busy, canMove }: Readonly<{ order: BoardOrder; now: number; busy: boolean; canMove: boolean }>) {
+function OrderInProgress({
+  order,
+  now,
+  busy,
+  canMove,
+  couriers,
+}: Readonly<{ order: BoardOrder; now: number; busy: boolean; canMove: boolean; couriers: Courier[] }>) {
   const ready = ['CONFIRMADO', 'EN_PREPARACION'].includes(order.estado) ? countdown(order.listoEstimado, now) : null;
   const moves = canMove ? (ORDER_MOVES[order.estado as OrderState] ?? []).filter((move) => fitsDelivery(order, move.to)) : [];
+  const delivery = order.tipoEntrega === 'ENVIO';
+  const assignable = delivery && canMove && ['LISTO', 'ASIGNADO', 'ENTREGA_FALLIDA'].includes(order.estado);
   const units = order.items.reduce((sum, item) => sum + item.cantidad, 0);
   return (
     <article className="ws-board__card">
@@ -309,6 +408,17 @@ function OrderInProgress({ order, now, busy, canMove }: Readonly<{ order: BoardO
         {order.cliente ? ` · ${order.cliente}` : ''}
       </span>
       {order.estado === 'ENTREGA_FALLIDA' ? <strong className="ws-board__deadline">No se pudo entregar</strong> : null}
+      {order.estado === 'ASIGNADO' && order.repartidor ? (
+        <span className="ws-board__line">
+          Lo va a llevar <strong>{order.repartidor}</strong> · esperando que salga. <Link to="/panel/entregas">Pantalla de entregas</Link>
+        </span>
+      ) : null}
+      {order.estado === 'EN_CAMINO' && order.repartidor ? (
+        <span className="ws-board__line">
+          Lleva <strong>{order.repartidor}</strong>
+          {order.salioAt ? ` · salió ${clock(order.salioAt)}` : ''}. Se entrega con el código del cliente.
+        </span>
+      ) : null}
       {ready ? (
         <strong className={ready.late ? 'ws-board__deadline' : 'ws-board__line'}>
           {ready.late ? `Atrasado ${ready.text}` : `Listo en ${ready.text}`}
@@ -332,14 +442,16 @@ function OrderInProgress({ order, now, busy, canMove }: Readonly<{ order: BoardO
           ))}
         </Form>
       ) : null}
+      {assignable ? <AssignCourier order={order} couriers={couriers} busy={busy} /> : null}
     </article>
   );
 }
 
-/** A pickup is never «on the way»; a delivery is not «picked up» from the board. */
+/**
+ * A pickup is never «on the way». Fase 5 (OR-B4-054 #5): a delivery goes out, is delivered or
+ * fails only from its courier's screen (with the customer's code), never from the board.
+ */
 function fitsDelivery(order: BoardOrder, to: string) {
-  const delivery = order.tipoEntrega === 'ENVIO';
-  if (to === 'EN_CAMINO') return delivery;
-  if (to === 'ENTREGADO' && order.estado !== 'EN_CAMINO') return !delivery;
-  return true;
+  if (order.tipoEntrega === 'ENVIO') return !COURIER_ONLY_STATES.has(to);
+  return to !== 'EN_CAMINO';
 }

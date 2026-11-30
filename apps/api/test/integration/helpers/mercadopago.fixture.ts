@@ -14,7 +14,7 @@ import type { PrismaService } from '../../../src/prisma/prisma.service';
 export class FakeMercadoPago {
   readonly preferences: Array<Record<string, unknown>> = [];
   /** OR-B4-055: refunds asked, with their idempotency key. */
-  readonly refunds: Array<{ paymentId: string; key: string | undefined }> = [];
+  readonly refunds: Array<{ paymentId: string; key: string | undefined; amount?: number }> = [];
   /** How many of the next refund requests answer with an error (to test the retries). */
   failNextRefunds = 0;
   private readonly payments = new Map<string, Record<string, unknown>>();
@@ -51,7 +51,13 @@ export class FakeMercadoPago {
             return reply(500, { message: 'internal_error' });
           }
           const key = req.headers['x-idempotency-key'];
-          this.refunds.push({ paymentId: refund[1], key: Array.isArray(key) ? key[0] : key });
+          // Fase 5: a partial refund says how much; a full one sends no amount.
+          const asked = body ? (JSON.parse(body) as { amount?: number }) : {};
+          this.refunds.push({
+            paymentId: refund[1],
+            key: Array.isArray(key) ? key[0] : key,
+            ...(asked.amount === undefined ? {} : { amount: asked.amount }),
+          });
           return reply(201, { id: 5_000_000 + this.refunds.length, status: 'approved' });
         }
         const match = /^\/v1\/payments\/(\w+)$/.exec(req.url ?? '');
