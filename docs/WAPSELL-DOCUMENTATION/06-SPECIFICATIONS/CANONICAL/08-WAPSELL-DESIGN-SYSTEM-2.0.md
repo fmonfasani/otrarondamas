@@ -32,13 +32,13 @@ The following values establish the initial identity anchors. Existing values are
 
 | Palette | Anchor | Primary role | Status |
 |---|---|---|---|
-| Black / ink | `#171717` | Primary text, strong iconography, selected high-contrast artwork | Approved direction; exact neutral ramp to validate |
+| Black / ink | `#141413` | Primary text, strong iconography, selected high-contrast artwork | Approved direction; exact neutral ramp to validate |
 | Terracotta | `#D97757` | Primary action, brand accent, selected emphasis | Existing Wapsell CSS anchor |
 | Blue | `#6A9BCC` | Secondary action, selected filters, informational emphasis | Existing Wapsell CSS anchor |
 | Green | `#A8DB85` | Positive state, success, completed/available indicators | Existing Wapsell CSS anchor |
 | Yellow | `#F5E07A` | Attention, highlights, pending/notice indicators | Existing Wapsell CSS anchor |
 | Red | `#D96760` | Error, destructive action and critical alert | Proposed anchor; validate before production |
-| Warm background | `#FAF9F6` | Main application canvas | Existing Wapsell CSS anchor |
+| Warm background | `#FAF9F5` | Main application canvas | Existing Wapsell CSS anchor |
 | White surface | `#FFFEFD` | Cards, inputs and elevated content surfaces | Existing Wapsell CSS anchor |
 | Secondary text | `#77746D` | Descriptions, metadata and supporting labels | Proposed semantic anchor |
 | Neutral border | `#E8E4DC` | Default borders and separators | Proposed semantic anchor |
@@ -156,6 +156,24 @@ Color tokens, typography, spacing, sizing, radius, borders, elevation, motion, b
 - Commerce and operations: ProductCard, PriceDisplay, StockIndicator, OrderStatus, CashSummary and other domain components only when their contracts are established.
 
 Each component defines default, hover, focus-visible, active/pressed, disabled, loading, selected, error and responsive behavior as applicable. Keyboard access and accessible names are mandatory.
+
+
+### 5.4 Matte action treatments — practical examples
+
+Action hierarchy must remain clear without using highly saturated fills across large button surfaces. Preserve the approved identity anchors; reduce visual intensity through semantic tints for secondary and destructive treatments.
+
+| Action | Surface | Text / icon | Border | Behavior |
+|---|---|---|---|---|
+| Primary action | Terracotta anchor `#D97757` where contrast is validated; otherwise a contrast-safe tone from its ramp | High-contrast foreground | Transparent or matching tone | Main task completion or primary CTA |
+| Informational / consult | Soft blue tint, illustrative value `#E8EEF2` | Muted blue, illustrative value `#49677E` | Subtle blue-neutral | Secondary action such as “Consultar información” |
+| Destructive | Soft red tint, illustrative value `#F1E5E2` | Muted red, illustrative value `#89564E` | Subtle red-neutral | Destructive action such as “Eliminar producto”; pair with confirmation when impact warrants it |
+| Neutral secondary | Warm neutral surface | Primary or secondary neutral text | Neutral border | Cancel, back, close or low-priority action |
+
+The blue and red values in this table are **component-treatment examples**, not replacements for the approved blue and red identity anchors. They must be validated for contrast and should be represented as semantic component tokens (for example, `action.info.subtle` and `action.danger.subtle`), not hard-coded per screen.
+
+Do not make every button terracotta. Do not use bright saturated blue or red fills for routine secondary/destructive actions. The button surface should be matte and restrained; reserve stronger tones for focus, pressed states, icons, borders or cases where contrast requires them.
+
+**Example dashboard composition:** use a warm canvas (`#FAF9F5`), white-matte cards (`#FFFEFD`), near-black values (`#141413`), a terracotta primary CTA, soft-blue consultation action, soft-red destructive action, and small tinted icon containers for status/metrics. Keep the remaining interface neutral.
 
 ### 5.3 Dashboard reference pattern
 
