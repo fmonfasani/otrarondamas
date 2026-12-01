@@ -130,6 +130,18 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+/** What Mi legajo says next to the identity check (OR-B4-059). */
+function identityDetail(
+  data: Pick<Dossier, 'identidadEstado' | 'identidadNombre' | 'identidadMotivo' | 'cuil'>,
+) {
+  if (data.identidadEstado === 'VERIFICADA') {
+    return `${data.identidadNombre ?? ''} · CUIL ${formatCuil(data.cuil ?? null) ?? ''}`;
+  }
+  if (data.identidadEstado === 'PENDIENTE')
+    return 'Lo estamos consultando con ARCA; tarda unos minutos.';
+  return data.identidadMotivo ?? '';
+}
+
 export default function MyDossier() {
   const { rol, estadoLegajo, data, documents, missing } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -185,14 +197,10 @@ export default function MyDossier() {
             </label>
           ))}
           {identity && (
-            <p className="ws-meta" role="status">
+            <output className="ws-meta">
               <span className={`ws-chip ws-chip--${identity.tone}`}>{identity.label}</span>{' '}
-              {data.identidadEstado === 'VERIFICADA'
-                ? `${data.identidadNombre ?? ''} · CUIL ${formatCuil(data.cuil ?? null) ?? ''}`
-                : data.identidadEstado === 'PENDIENTE'
-                  ? 'Lo estamos consultando con ARCA; tarda unos minutos.'
-                  : (data.identidadMotivo ?? '')}
-            </p>
+              {identityDetail(data)}
+            </output>
           )}
           <button
             className="ws-button ws-button--primary ws-button--auto"

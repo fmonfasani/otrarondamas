@@ -102,10 +102,60 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
     }
   }
 
+  /** WSAA's loginCms answer: a 12-hour ticket. */
+  function wsaaAnswer(body: string): [number, string] {
+    if (!/<wsaa:in0>[A-Za-z0-9+/=]{100,}</.test(body)) return [500, fault('cms.bad')];
+    const ta =
+      '<loginTicketResponse><header><expirationTime>' +
+      new Date(Date.now() + 12 * 3600 * 1000).toISOString() +
+      '</expirationTime></header><credentials><token>TOKEN-P27</token><sign>SIGN-P27</sign></credentials></loginTicketResponse>';
+    const escaped = ta.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return [
+      200,
+      `<soapenv:Envelope><soapenv:Body><loginCmsResponse><loginCmsReturn>${escaped}</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`,
+    ];
+  }
+
+  const missing = (): [number, string] => [
+    500,
+    fault('La Clave (CUIT/CUIL) consultada es inexistente'),
+  ];
+
+  /** getIdPersonaListByDocumento / getPersonaV2, as in the manual v1.4. */
+  function a13Answer(body: string): [number, string] {
+    if (arcaDown) return [503, 'Service Unavailable'];
+    const signed =
+      body.includes('<token>TOKEN-P27</token>') &&
+      body.includes('<cuitRepresentada>20275708993</cuitRepresentada>');
+    if (!signed) return [500, fault('No autorizado, par token/sign invalido.')];
+    const dni = /<documento>(\d+)<\/documento>/.exec(body)?.[1];
+    if (dni) {
+      const ids = IDS[dni];
+      if (!ids) return missing();
+      const list = ids.map((id) => '<idPersona>' + id + '</idPersona>').join('');
+      return [
+        200,
+        soap(
+          `<ns2:getIdPersonaListByDocumentoResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><idPersonaListReturn>${list}<metadata><servidor>fake</servidor></metadata></idPersonaListReturn></ns2:getIdPersonaListByDocumentoResponse>`,
+        ),
+      ];
+    }
+    const person = PEOPLE[/<idPersona>(\d+)<\/idPersona>/.exec(body)?.[1] ?? ''];
+    if (!person) return missing();
+    return [
+      200,
+      soap(
+        `<ns2:getPersonaV2Response xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><personaReturn><persona>${person}</persona></personaReturn></ns2:getPersonaV2Response>`,
+      ),
+    ];
+  }
+
   beforeAll(async () => {
+    // A throwaway certificate: the fake ARCA does not check the signature, but the API signs
+    // with openssl exactly as in production (openssl by absolute path, as the API does).
     certDir = mkdtempSync(join(tmpdir(), 'p27-arca-'));
     execFileSync(
-      'openssl',
+      process.env.ARCA_OPENSSL_PATH || '/usr/bin/openssl',
       [
         'req',
         '-x509',
@@ -127,57 +177,11 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
       let body = '';
       req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
-        const xml = (status: number, text: string) => {
-          res.writeHead(status, { 'Content-Type': 'text/xml' });
-          res.end(text);
-        };
-        if (req.url === '/wsaa') {
-          if (
-            !body.includes('<service>ws_sr_padron_a13</service>') &&
-            !/<wsaa:in0>[A-Za-z0-9+/=]{100,}</.test(body)
-          ) {
-            return xml(500, fault('cms.bad'));
-          }
-          const ta =
-            '<loginTicketResponse><header><expirationTime>' +
-            new Date(Date.now() + 12 * 3600 * 1000).toISOString() +
-            '</expirationTime></header><credentials><token>TOKEN-P27</token><sign>SIGN-P27</sign></credentials></loginTicketResponse>';
-          return xml(
-            200,
-            `<soapenv:Envelope><soapenv:Body><loginCmsResponse><loginCmsReturn>${ta.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`,
-          );
-        }
-        if (req.url === '/a13') {
-          if (arcaDown) return xml(503, 'Service Unavailable');
-          if (
-            !body.includes('<token>TOKEN-P27</token>') ||
-            !body.includes('<cuitRepresentada>20275708993</cuitRepresentada>')
-          ) {
-            return xml(500, fault('No autorizado, par token/sign invalido.'));
-          }
-          const dni = /<documento>(\d+)<\/documento>/.exec(body)?.[1];
-          if (dni) {
-            const ids = IDS[dni];
-            return ids
-              ? xml(
-                  200,
-                  soap(
-                    `<ns2:getIdPersonaListByDocumentoResponse xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><idPersonaListReturn>${ids.map((id) => `<idPersona>${id}</idPersona>`).join('')}<metadata><servidor>fake</servidor></metadata></idPersonaListReturn></ns2:getIdPersonaListByDocumentoResponse>`,
-                  ),
-                )
-              : xml(500, fault('La Clave (CUIT/CUIL) consultada es inexistente'));
-          }
-          const id = /<idPersona>(\d+)<\/idPersona>/.exec(body)?.[1] ?? '';
-          return PEOPLE[id]
-            ? xml(
-                200,
-                soap(
-                  `<ns2:getPersonaV2Response xmlns:ns2="http://a13.soap.ws.server.puc.sr/"><personaReturn><persona>${PEOPLE[id]}</persona></personaReturn></ns2:getPersonaV2Response>`,
-                ),
-              )
-            : xml(500, fault('La Clave (CUIT/CUIL) consultada es inexistente'));
-        }
-        xml(404, '');
+        let answer: [number, string] = [404, ''];
+        if (req.url === '/wsaa') answer = wsaaAnswer(body);
+        if (req.url === '/a13') answer = a13Answer(body);
+        res.writeHead(answer[0], { 'Content-Type': 'text/xml' });
+        res.end(answer[1]);
       });
     });
     await new Promise<void>((resolve) => fakeArca.listen(FAKE_ARCA_PORT, '127.0.0.1', resolve));

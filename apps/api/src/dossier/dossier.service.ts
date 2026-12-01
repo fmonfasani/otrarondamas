@@ -21,6 +21,9 @@ import { decideIdentity } from '../arca/identity-match';
 const IDENTITY_SWEEP_MS = Number(process.env.ARCA_IDENTITY_SWEEP_MS) || 5 * 60 * 1000;
 const IDENTITY_RETRY_MS = 15 * 60 * 1000;
 const IDENTITY_BATCH = 20;
+/** A short, loggable reason for an unexpected failure. */
+const errorText = (error: unknown) =>
+  (error instanceof Error ? error.message : (JSON.stringify(error) ?? 'unknown')).slice(0, 200);
 const onlyDigits = (value: string | null | undefined) => (value ?? '').replaceAll(/\D/g, '');
 
 // Required fields by role (docs/spec-login-roles.md, section 3) — the only
@@ -79,7 +82,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     this.identitySweep = setInterval(() => {
       void this.sweepIdentities().catch((error: unknown) =>
         this.logger.warn(
-          JSON.stringify({ event: 'identity.sweep.failed', error: String(error).slice(0, 200) }),
+          JSON.stringify({ event: 'identity.sweep.failed', error: errorText(error) }),
         ),
       );
     }, IDENTITY_SWEEP_MS);
@@ -172,7 +175,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     if (newDni && onlyDigits(dto.dni)) {
       void this.verifyIdentity(updated.id).catch((error: unknown) =>
         this.logger.warn(
-          JSON.stringify({ event: 'identity.check.failed', error: String(error).slice(0, 200) }),
+          JSON.stringify({ event: 'identity.check.failed', error: errorText(error) }),
         ),
       );
     }
