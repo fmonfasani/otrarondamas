@@ -80,6 +80,18 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       // OR-B4-054: a store set up before offers pickup only, and has no pin yet.
       entrega: { envio: false, retiro: true },
       centro: null,
+      // Tu marca (2026-12-01): a store that chose nothing keeps the default look, with no logo.
+      marca: {
+        paleta: {
+          id: 'naranja',
+          nombre: 'Naranja',
+          primario: '#c2410c',
+          sobrePrimario: '#ffffff',
+          suave: '#ffedd5',
+        },
+        logo: null,
+        documentos: { logoEnComprobantes: true, contactoEnComprobantes: true, pie: '' },
+      },
     });
     await request(BASE).get('/no-such-store/tienda').expect(404);
   });

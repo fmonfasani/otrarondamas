@@ -103,7 +103,7 @@
 /* ------------------------------------------------------------ avatar (A4) */
 .chat-avatar { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #dfe5e7; color: #3b4a54; font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
 .chat-avatar--customer { background: var(--feedback-warning, #f5dc6e); color: var(--chat-ink); }
-.chat-avatar--store { background: #f07848; color: #fff; }
+.chat-avatar--store { background: var(--store-primary, #f07848); color: #fff; }
 .chat-avatar__online { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border: 2px solid #fff; border-radius: 50%; background: #25a244; }
 
 /* ------------------------------------------------------------ loading and empty (A8) */
@@ -142,7 +142,7 @@
 .chat-menu__icon--photo { background: #bf59cf; }
 .chat-menu__icon--camera { background: #e0457b; }
 .chat-menu__icon--file { background: #7f66ff; }
-.chat-menu__icon--product { background: #f07848; }
+.chat-menu__icon--product { background: var(--store-primary, #f07848); }
 .chat-menu__icon--cart { background: #02a698; }
 .chat-menu__icon--quick { background: #0a6fd6; }
 .chat-error { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; background: #fdecea; color: #8c1d18; font-size: 13px; }

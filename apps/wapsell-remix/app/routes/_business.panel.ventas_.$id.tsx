@@ -3,7 +3,9 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParam
 import { useState } from 'react';
 import { ArrowLeft, Printer, RotateCcw } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { BrandMark } from '~/components/brand/BrandMark';
+import { panelLogoUrl, type Brand } from '~/utils/marca';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { returnWindow } from '~/utils/returns';
 import { COLLECTION_STATES, PAYMENT_METHODS, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
@@ -36,7 +38,13 @@ const METHOD_LABELS: Record<string, string> = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    return json({ sale: await apiRequest<SaleDetail>(token, `/ventas/${encodeURIComponent(params.id ?? '')}`) });
+    const [sale, brand, business] = await Promise.all([
+      apiRequest<SaleDetail>(token, `/ventas/${encodeURIComponent(params.id ?? '')}`),
+      // Tu marca: what the receipt carries. Optional; the receipt prints without it.
+      settle(apiRequest<Brand>(token, '/negocio/marca')),
+      settle(apiRequest<{ nombre: string; telefono: string; direccion: string }>(token, '/negocio')),
+    ]);
+    return json({ sale, brand, business });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -61,7 +69,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function SalePage() {
-  const { sale } = useLoaderData<typeof loader>();
+  const { sale, brand, business } = useLoaderData<typeof loader>();
+  const docs = brand?.documentos;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const [params] = useSearchParams();
@@ -92,6 +101,25 @@ export default function SalePage() {
       {result && <p className={`${result.ok ? 'ws-notice' : 'ws-alert'} ws-no-print`}>{result.message}</p>}
 
       <section className="ws-card ws-receipt" aria-labelledby="sale-title">
+        {business && (
+          <div className="ws-receipt__brand">
+            {docs?.logoEnComprobantes !== false && (
+              <BrandMark
+                logo={brand?.logo}
+                paleta={brand?.paleta}
+                nombre={business.nombre}
+                src={brand?.logo?.tipo === 'IMAGEN' ? panelLogoUrl(brand.logo.version) : null}
+                size={44}
+              />
+            )}
+            <div>
+              <b>{business.nombre}</b>
+              {docs?.contactoEnComprobantes !== false && (business.telefono || business.direccion) && (
+                <small>{[business.direccion, business.telefono].filter(Boolean).join(' · ')}</small>
+              )}
+            </div>
+          </div>
+        )}
         <div className="ws-receipt__head">
           <div>
             <p className="ws-page__eyebrow">VENTA {saleNumber(sale)}</p>
@@ -160,6 +188,7 @@ export default function SalePage() {
           </ul>
         )}
         {balance > 0 && <p className="ws-meta">Falta cobrar {formatMoney(balance)}.</p>}
+        {docs?.pie && <p className="ws-receipt__footer">{docs.pie}</p>}
       </section>
 
       <div className="ws-receipt__actions ws-no-print">

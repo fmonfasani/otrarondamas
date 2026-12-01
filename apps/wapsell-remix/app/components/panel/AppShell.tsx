@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink, useLocation } from '@remix-run/react';
 import type { LucideIcon } from 'lucide-react';
-import { BarChart3, Boxes, History, ChevronDown, CreditCard, House, LogOut, MessagesSquare, Package, Receipt, RotateCcw, Settings, ShoppingBag, Truck, UserCog, Users, Wallet, Bike } from 'lucide-react';
+import { BarChart3, Boxes, History, ChevronDown, CreditCard, House, LogOut, MessagesSquare, Package, Palette, Receipt, RotateCcw, Settings, ShoppingBag, Truck, UserCog, Users, Wallet, Bike } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
 
@@ -42,6 +42,7 @@ export function navItems(lang: string, role?: string): NavItem[] {
     { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
     { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
     { to: `${base}/cobros`, label: 'Cobros', icon: CreditCard, roles: ['OWNER'] },
+    { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
     { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
   ];
   if (role === undefined) return all;
