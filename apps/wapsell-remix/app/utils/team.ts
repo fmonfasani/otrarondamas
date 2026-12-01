@@ -59,6 +59,8 @@ const MISSING: Record<string, string> = {
   cuit: 'CUIT',
   razonSocial: 'razón social',
   condicionIva: 'condición frente al IVA',
+  vehiculoDatos: 'datos del vehículo',
+  licenciaConducir: 'licencia de conducir',
   'documento:ANTECEDENTES_PENALES': 'certificado de antecedentes penales',
   'documento:CONSTANCIA_CUIL': 'constancia de CUIL',
 };
@@ -124,10 +126,16 @@ export function dossierFieldsFor(role: string): DossierField[] {
       { name: 'condicionIva', label: 'Condición frente al IVA' },
     ];
   }
-  return [
+  const staff: DossierField[] = [
     { name: 'dni', label: 'DNI', inputMode: 'numeric' },
     { name: 'telefono', label: 'Teléfono', inputMode: 'tel', autoComplete: 'tel' },
     { name: 'direccion', label: 'Dirección', autoComplete: 'street-address' },
+  ];
+  if (role !== 'REPARTIDOR') return staff;
+  return [
+    ...staff,
+    { name: 'vehiculoDatos', label: 'Vehículo (tipo, marca y patente)' },
+    { name: 'licenciaConducir', label: 'Licencia de conducir (clase y vencimiento)' },
   ];
 }
 
