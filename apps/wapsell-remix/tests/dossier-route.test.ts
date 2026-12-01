@@ -24,6 +24,17 @@ describe('dossier standing (RF-17)', () => {
   it('asks each role for its data and says what is left', () => {
     expect(dossierFieldsFor('VENDEDOR').map((f) => f.name)).toEqual(['dni', 'telefono', 'direccion']);
     expect(dossierFieldsFor('OWNER').map((f) => f.name)).toEqual(['cuit', 'razonSocial', 'condicionIva']);
+    // The API also requires the vehicle and the driving licence from a courier (REQUIRED_FIELDS_BY_ROLE).
+    expect(dossierFieldsFor('REPARTIDOR').map((f) => f.name)).toEqual([
+      'dni',
+      'telefono',
+      'direccion',
+      'vehiculoDatos',
+      'licenciaConducir',
+    ]);
+    expect(dossierProgress('PENDIENTE', ['vehiculoDatos', 'licenciaConducir']).hint).toBe(
+      'Para que el Owner pueda aprobarlo, falta: datos del vehículo y licencia de conducir.',
+    );
     expect(dossierProgress('PENDIENTE', ['dni']).hint).toBe('Para que el Owner pueda aprobarlo, falta: DNI.');
     expect(dossierProgress('PENDIENTE', []).label).toBe('Esperando aprobación');
     expect(dossierProgress('APROBADO', []).label).toBe('Legajo aprobado');
@@ -59,6 +70,23 @@ describe('Mi legajo route', () => {
     await expect(response.json()).resolves.toMatchObject({ ok: true });
     expect(api.mock.calls[0][0]).toBe('http://api.test/legajo/mi-legajo');
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ dni: '30111222', direccion: 'Av. Siempre Viva 742' });
+  });
+
+  it('sends a courier’s vehicle and driving licence to the API', async () => {
+    api = stubApi('REPARTIDOR');
+    api.mockResolvedValueOnce(ok({}));
+    const form = new FormData();
+    form.append('intent', 'save');
+    form.append('dni', '40987654');
+    form.append('vehiculoDatos', 'Moto Honda Wave 110, patente A123BCD');
+    form.append('licenciaConducir', 'Clase A.2.1, vence 03/2029');
+    const response = await post(form);
+    await expect(response.json()).resolves.toMatchObject({ ok: true });
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
+      dni: '40987654',
+      vehiculoDatos: 'Moto Honda Wave 110, patente A123BCD',
+      licenciaConducir: 'Clase A.2.1, vence 03/2029',
+    });
   });
 
   it('uploads the document to the API as multipart, with its type and expiry', async () => {
