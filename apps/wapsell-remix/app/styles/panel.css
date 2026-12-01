@@ -820,6 +820,11 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-first-steps__list li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: #141413; color: #faf9f5; font-size: 12px; font-weight: 700; }
 .ws-first-steps__list a { color: inherit; text-decoration: none; }
 .ws-first-steps__list span { color: var(--text-secondary, #77736d); font-size: 13px; }
+.ws-first-steps__bar { height: 6px; margin: 0 0 14px; border-radius: 999px; background: var(--border-subtle, #e2ded6); overflow: hidden; }
+.ws-first-steps__bar span { display: block; height: 100%; border-radius: inherit; background: #141413; transition: width .3s ease; }
+.ws-first-steps__list li.is-done { opacity: .6; }
+.ws-first-steps__list li.is-done::before { content: '✓'; background: var(--success, #2f7d4f); }
+.ws-first-steps__list li.is-next { border-color: #141413; box-shadow: 0 0 0 1px #141413; }
 .ws-first-steps__hint { margin: 12px 0 0; color: var(--text-secondary, #77736d); font-size: 12px; }
 
 /* OR-B4-046 rule 12 — the photos of a product in the Mercadería editor. */

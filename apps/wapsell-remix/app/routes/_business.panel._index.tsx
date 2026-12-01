@@ -4,6 +4,9 @@ import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
+import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
+import type { Product } from '~/utils/catalog';
+import type { DeliveryPanel } from '~/utils/envios';
 import type { loader as businessLoader } from './_business';
 
 export const meta: MetaFunction = () => [{ title: 'Inicio · Wapsell' }];
@@ -37,19 +40,32 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Fase 5: a courier's panel is their deliveries.
   if (user?.rol === 'REPARTIDOR') throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
-  const [orders, cash, alerts, customers, products, business, cuit] = await Promise.all([
+  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
     settle(apiRequest<Alerts>(token, '/inventario/alertas')),
     settle(apiRequest<unknown[]>(token, '/clientes')),
-    owner ? settle(apiRequest<unknown[]>(token, '/catalogo/productos')) : null,
-    owner ? settle(apiRequest<{ slug: string }>(token, '/negocio')) : null,
+    owner ? settle(apiRequest<Product[]>(token, '/catalogo/productos')) : null,
+    owner ? settle(apiRequest<{ slug: string; telefono: string; direccion: string }>(token, '/negocio')) : null,
+    owner ? settle(apiRequest<{ data: unknown[] }>(token, '/ventas?pageSize=1')) : null,
+    owner ? settle(apiRequest<{ available: boolean; connected: boolean }>(token, '/cobros/mercadopago')) : null,
+    owner ? settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')) : null,
     owner ? settle(apiRequest<CuitStatus>(token, '/negocio/cuit')) : null,
   ]);
-  // ADR-IDN-008 — first steps for the Owner: right after creating the business, or while the
-  // catalog is still empty.
+  // Onboarding: the Owner sees the guide until every step is done; each one ticks from real data.
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
-  const firstSteps = owner && (welcome || products?.length === 0) ? { slug: business?.slug ?? null, welcome } : null;
+  let firstSteps: { steps: OnboardingStep[]; welcome: boolean } | null = null;
+  if (owner) {
+    const steps = onboardingSteps({
+      business,
+      products,
+      hasSale: sales ? sales.data.length > 0 : null,
+      mercadoPago,
+      delivery,
+      hasOrder: orders ? orders.length > 0 : null,
+    });
+    if (welcome || !onboardingProgress(steps).complete) firstSteps = { steps, welcome };
+  }
   return json({
     pendingOrders: orders?.filter((order) => order.estado === 'RECIBIDO').length ?? null,
     recentOrders: orders?.slice(0, 5) ?? null,
@@ -94,7 +110,7 @@ export default function DashboardHome() {
         </p>
       ) : null}
 
-      {data.firstSteps && <FirstSteps base={base} slug={data.firstSteps.slug} welcome={data.firstSteps.welcome} />}
+      {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 
       <div className="ws-stats">
         <Link className="ws-stat" to={`${base}/pedidos?estado=RECIBIDO`}>
@@ -174,24 +190,30 @@ export default function DashboardHome() {
   );
 }
 
-/** ADR-IDN-008 (Figma Page 3 · 10): what to do first in a new business. */
-function FirstSteps({ base, slug, welcome }: Readonly<{ base: string; slug: string | null; welcome: boolean }>) {
-  const steps = [
-    { title: 'Cargá tu catálogo', text: 'El panel tiene el 100 % de tus productos: todas las ventas pasan por acá.', to: `${base}/productos` },
-    { title: 'Sumá a tu equipo', text: 'Invitá a vendedores y a quien maneja el stock.', to: `${base}/equipo` },
-    { title: 'Mirá tu tienda', text: 'Es la vidriera online de tu negocio.', to: slug ? `/tienda/${slug}` : null },
-    { title: 'Completá tus datos', text: 'Contacto, dirección y, cuando lo tengas, el CUIT.', to: `${base}/ajustes` },
-  ];
+/** ADR-IDN-008 · Onboarding: the guide to the first online order, ticked from the business's data. */
+function FirstSteps({ steps, welcome }: Readonly<{ steps: OnboardingStep[]; welcome: boolean }>) {
+  const progress = onboardingProgress(steps);
   return (
     <section className="ws-card ws-first-steps" aria-labelledby="first-steps">
       <div className="ws-card__head">
-        <h2 id="first-steps" className="ws-card__title">{welcome ? '¡Tu negocio ya está creado! Primeros pasos' : 'Primeros pasos'}</h2>
+        <h2 id="first-steps" className="ws-card__title">{welcome ? '¡Tu negocio ya está creado! Empezá a vender en 15 minutos' : 'Empezá a vender en 15 minutos'}</h2>
+        <span className="ws-chip ws-chip--primary">{progress.done} de {progress.total}</span>
+      </div>
+      <div
+        className="ws-first-steps__bar"
+        role="progressbar"
+        aria-label="Avance de los primeros pasos"
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.done}
+      >
+        <span style={{ width: `${(progress.done / progress.total) * 100}%` }} />
       </div>
       <ol className="ws-first-steps__list">
         {steps.map((step) => (
-          <li key={step.title}>
-            {step.to ? <Link to={step.to}><b>{step.title}</b></Link> : <b>{step.title}</b>}
-            <span>{step.text}</span>
+          <li key={step.key} className={step.done ? 'is-done' : step === progress.next ? 'is-next' : undefined}>
+            {step.to && !step.done ? <Link to={step.to}><b>{step.title}</b></Link> : <b>{step.title}</b>}
+            <span>{step.done ? 'Hecho.' : step.text}</span>
           </li>
         ))}
       </ol>
