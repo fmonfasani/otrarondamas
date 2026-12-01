@@ -33,7 +33,13 @@ import { BrowseCatalogDto } from './dto/browse-catalog.dto';
 import { StoreService, type OrderDelivery } from './store.service';
 import { AddressesService } from './addresses.service';
 import { StoreCatalogService } from './store-catalog.service';
-import { ProductPhotosService, sendPhoto } from '../catalog/product-photos.service';
+import {
+  ProductPhotosService,
+  requirePhotoDir,
+  sendPhoto,
+} from '../catalog/product-photos.service';
+import { photoPath } from '../catalog/product-photos';
+import { brandOf, publicBrand } from '../negocio/marca';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import { MercadoPagoCheckoutService } from '../payments/mercadopago/mercadopago-checkout.service';
 import { DevolucionesService } from '../devoluciones/devoluciones.service';
@@ -115,7 +121,28 @@ export class PublicStoreController {
       },
       // Where the map opens: the same point Wapsell's map shows (a zone stays rounded).
       centro: publicLocation(locationOf(business.configuracion)),
+      // Tu marca (2026-12-01): the store's palette and logo.
+      marca: publicBrand(brandOf(business.configuracion)),
     };
+  }
+
+  /**
+   * GET /:slug/tienda/logo — the store's uploaded logo. The page asks for it with the logo's
+   * version, so a new logo gets a new address and the old one may stay cached.
+   */
+  @Public()
+  @Get('logo')
+  async logo(@Param('businessSlug') businessSlug: string, @Res() res: Response) {
+    const businessId = await this.companyId(businessSlug);
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: businessId },
+      select: { configuracion: true },
+    });
+    const logo = brandOf(business?.configuracion ?? null).logo;
+    const full = logo?.tipo === 'IMAGEN' ? photoPath(requirePhotoDir(), logo.storageKey) : null;
+    if (!logo || logo.tipo !== 'IMAGEN' || !full)
+      throw new NotFoundException('Esta tienda no tiene logo');
+    sendPhoto(res, { path: full, mimeType: logo.mimeType }, 'public');
   }
 
   @Public()

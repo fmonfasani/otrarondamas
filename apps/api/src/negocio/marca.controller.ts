@@ -1,0 +1,153 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Patch,
+  Post,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { BusinessContextService } from '../business-context/business-context.service';
+import {
+  AUTHENTICATED,
+  CanonicalPermission,
+} from '../authorization/canonical-permission.decorator';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { sendPhoto } from '../catalog/product-photos.service';
+import { LOGO_MAX_BYTES, NegocioService } from './negocio.service';
+import { FOOTER_MAX, LOGO_SHAPES, LOGO_TEXT_MAX, type LogoShape } from './marca';
+
+/* eslint-disable indent */
+export class GeneratedLogoDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(LOGO_TEXT_MAX * 4)
+  texto: string;
+
+  @IsIn(LOGO_SHAPES as unknown as string[])
+  forma: LogoShape;
+}
+
+export class UpdateBrandDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  paleta?: string;
+
+  /** A generated logo; null removes the logo. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeneratedLogoDto)
+  logoGenerado?: GeneratedLogoDto | null;
+
+  @IsOptional()
+  @IsBoolean()
+  logoEnComprobantes?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  contactoEnComprobantes?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(FOOTER_MAX)
+  pie?: string;
+}
+/* eslint-enable indent */
+
+/**
+ * Tu marca (Owner decision 2026-12-01). GET: any member of the Business's team (the panel and the
+ * receipts use it). Changes: the Owner (BRAND_MANAGE, the Business's identity), checked against the
+ * role matrix here so it holds in every authorization mode.
+ */
+@ApiTags('negocio')
+@ApiBearerAuth()
+@Controller('negocio/marca')
+export class MarcaController {
+  constructor(
+    private readonly negocio: NegocioService,
+    private readonly businessContext: BusinessContextService,
+  ) {}
+
+  private async context(user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    if (!context.role) throw new ForbiddenException('Solo el equipo del negocio');
+    return {
+      role: context.role,
+      companyId: await this.businessContext.resolveCompanyId(context.businessId),
+    };
+  }
+
+  private async owner(user: AuthenticatedUser) {
+    const { companyId, role } = await this.context(user);
+    if (!hasCanonicalPermission(role, 'BRAND_MANAGE')) {
+      throw new ForbiddenException('Solo el Owner cambia la marca del negocio');
+    }
+    return companyId;
+  }
+
+  @CanonicalPermission(AUTHENTICATED)
+  @Get()
+  @ApiOperation({ summary: 'The store palette, logo and document settings' })
+  async get(@CurrentUser() user: AuthenticatedUser) {
+    const { companyId, role } = await this.context(user);
+    return {
+      ...(await this.negocio.brand(companyId)),
+      puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
+    };
+  }
+
+  @CanonicalPermission('BRAND_MANAGE')
+  @Patch()
+  @ApiOperation({ summary: 'Change the palette, the generated logo or the documents (Owner)' })
+  async update(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateBrandDto) {
+    const companyId = await this.owner(user);
+    return { ...(await this.negocio.updateBrand(companyId, user.id, dto)), puedeEditar: true };
+  }
+
+  /** The Owner's own logo: JPG, PNG or WebP, up to 2 MB. */
+  @CanonicalPermission('BRAND_MANAGE')
+  @Post('logo')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: LOGO_MAX_BYTES + 1024 * 1024 } }),
+  )
+  @ApiOperation({ summary: 'Upload the Business logo (Owner)' })
+  async upload(@CurrentUser() user: AuthenticatedUser, @UploadedFile() file: Express.Multer.File) {
+    const companyId = await this.owner(user);
+    return { ...(await this.negocio.setLogo(companyId, user.id, file)), puedeEditar: true };
+  }
+
+  @CanonicalPermission('BRAND_MANAGE')
+  @Delete('logo')
+  @ApiOperation({ summary: 'Remove the Business logo (Owner)' })
+  async remove(@CurrentUser() user: AuthenticatedUser) {
+    const companyId = await this.owner(user);
+    return { ...(await this.negocio.removeLogo(companyId, user.id)), puedeEditar: true };
+  }
+
+  /** The uploaded logo file, for the panel and the receipts. */
+  @CanonicalPermission(AUTHENTICATED)
+  @Get('logo')
+  async logo(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    const { companyId } = await this.context(user);
+    sendPhoto(res, await this.negocio.logoFile(companyId), 'private');
+  }
+}

@@ -32,6 +32,8 @@ export type AuditAction =
   | 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'
   | 'NEGOCIO_UBICACION'
   | 'NEGOCIO_ENVIOS'
+  | 'NEGOCIO_MARCA'
+  | 'NEGOCIO_LOGO'
   | 'CLIENTE_MAYORISTA'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
@@ -109,6 +111,8 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   NEGOCIO_REGISTRADO: { tema: 'negocio', nombre: 'Registró el negocio' },
   NEGOCIO_UBICACION: { tema: 'negocio', nombre: 'Cambió la ubicación en el mapa' },
   NEGOCIO_ENVIOS: { tema: 'negocio', nombre: 'Cambió los envíos y el retiro' },
+  NEGOCIO_MARCA: { tema: 'negocio', nombre: 'Cambió la marca de la tienda' },
+  NEGOCIO_LOGO: { tema: 'negocio', nombre: 'Cambió el logo del negocio' },
   MFA_BLOQUEADO: { tema: 'accesos', nombre: 'Verificación bloqueada por intentos fallidos' },
   // Older names, still in the data.
   CREAR_VENTA: { tema: 'ventas', nombre: 'Registró una venta' },

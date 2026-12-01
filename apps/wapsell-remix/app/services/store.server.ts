@@ -1,3 +1,4 @@
+import type { Brand } from '~/utils/marca';
 import { ApiError, apiRequest, getApiBaseUrl } from './api.server';
 import type { ServerCart } from '~/utils/store';
 import type { DeliveryChoice, DeliveryQuoteAnswer, SavedAddress } from '~/utils/envios';
@@ -41,6 +42,8 @@ export const fetchStore = (slug: string) =>
     entrega?: { envio: boolean; retiro: boolean };
     /** Where the store's map opens (rounded for a store that shows only its zone). */
     centro?: { lat: number; lng: number } | null;
+    /** Tu marca: the store's palette and logo. */
+    marca?: Brand;
   }>(storePath(slug));
 
 /** OR-B4-054 — what a delivery to that point costs in this store, or why there is none. */

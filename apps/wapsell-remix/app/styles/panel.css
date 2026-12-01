@@ -1017,3 +1017,36 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-board__table td:last-child { text-align: right; }
 .ws-board__table .ws-button { width: auto; }
 .ws-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Tu marca — palette, logo and receipts, with a live preview of the store. */
+.ws-brand { display: grid; gap: 20px; align-items: start; }
+.ws-brand__forms { display: grid; gap: 20px; }
+.ws-brand__palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin: 12px 0; padding: 0; border: 0; }
+.ws-brand__swatch, .ws-brand__shape { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-subtle, #e2ded6); border-radius: 12px; cursor: pointer; font-size: 14px; }
+.ws-brand__swatch input, .ws-brand__shape input { position: absolute; opacity: 0; pointer-events: none; }
+.ws-brand__swatch span { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+.ws-brand__swatch.is-on, .ws-brand__shape.is-on { border-color: #141413; box-shadow: 0 0 0 1px #141413; }
+.ws-brand__swatch:focus-within, .ws-brand__shape:focus-within { outline: 2px solid #141413; outline-offset: 2px; }
+.ws-brand__shapes { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 12px; }
+.ws-brand__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ws-brand__or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--text-secondary, #77736d); font-size: 13px; }
+.ws-brand__or::before, .ws-brand__or::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle, #e2ded6); }
+.ws-brand__preview { display: grid; gap: 10px; position: sticky; top: 16px; }
+.ws-brand__store { overflow: hidden; border: 1px solid var(--border-subtle, #e2ded6); border-radius: 16px; background: #fff; }
+.ws-brand__store-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #eceae5; font-size: 14px; }
+.ws-brand__store-hero { display: grid; gap: 10px; justify-items: start; padding: 18px 14px; }
+.ws-brand__store-hero span { font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.ws-brand__store-hero button { padding: 8px 14px; border: 0; border-radius: 6px; font-weight: 700; font-size: 12px; }
+.ws-brand__store-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 14px 16px; }
+.ws-brand__store-cards div { display: grid; gap: 4px; font-size: 11px; }
+.ws-brand__store-cards i { aspect-ratio: 1; border-radius: 10px; }
+.ws-brand__store-cards span { padding: 4px; border-radius: 6px; text-align: center; font-weight: 700; }
+.ws-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 1100px) { .ws-brand { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+/* Tu marca on the receipt: logo, name and contact on top, the Business's line at the foot. */
+.ws-receipt__brand { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px dashed var(--border-subtle, #e2ded6); }
+.ws-receipt__brand div { display: grid; gap: 2px; }
+.ws-receipt__brand b { font-size: 16px; }
+.ws-receipt__brand small { color: var(--text-secondary, #77736d); font-size: 12px; }
+.ws-receipt__footer { margin: 16px 0 0; padding-top: 12px; border-top: 1px dashed var(--border-subtle, #e2ded6); text-align: center; font-size: 13px; white-space: pre-line; }
