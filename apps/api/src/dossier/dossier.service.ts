@@ -33,6 +33,10 @@ const ROLES_WITH_DOCUMENTS: UserRole[] = [
   'GESTOR_DE_STOCK',
   'REPARTIDOR',
 ];
+/** Prisma's P2002: the row already exists (another request created it first). */
+const isUniqueViolation = (error: unknown) =>
+  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
+
 const REQUIRED_DOCUMENTS: UploadDocumentDto['tipo'][] = ['ANTECEDENTES_PENALES', 'CONSTANCIA_CUIL'];
 
 /**
@@ -79,10 +83,20 @@ export class DossierService {
       where: { id: userId },
       select: { empresaId: true },
     });
-    return this.prisma.legajo.create({
-      data: { empresaId, usuarioId: userId },
-      include: { DocumentoLegajo: true },
-    });
+    try {
+      return await this.prisma.legajo.create({
+        data: { empresaId, usuarioId: userId },
+        include: { DocumentoLegajo: true },
+      });
+    } catch (error) {
+      // Two first requests at once (Mi legajo asks for the dossier and its state together):
+      // the other one created it a moment ago.
+      if (!isUniqueViolation(error)) throw error;
+      return this.prisma.legajo.findUniqueOrThrow({
+        where: { usuarioId: userId },
+        include: { DocumentoLegajo: true },
+      });
+    }
   }
 
   async getOrCreateForCustomer(customerId: string) {
@@ -95,10 +109,18 @@ export class DossierService {
       where: { id: customerId },
       select: { empresaId: true },
     });
-    return this.prisma.legajo.create({
-      data: { empresaId, clienteId: customerId },
-      include: { DocumentoLegajo: true },
-    });
+    try {
+      return await this.prisma.legajo.create({
+        data: { empresaId, clienteId: customerId },
+        include: { DocumentoLegajo: true },
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      return this.prisma.legajo.findUniqueOrThrow({
+        where: { clienteId: customerId },
+        include: { DocumentoLegajo: true },
+      });
+    }
   }
 
   async updateForUser(userId: string, dto: UpdateDossierDto) {
