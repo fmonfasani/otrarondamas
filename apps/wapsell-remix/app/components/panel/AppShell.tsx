@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Form, Link, useLocation } from '@remix-run/react';
+import { Form, Link, useLocation, useMatches } from '@remix-run/react';
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
+import { SectionTabsContext } from './PageParts';
 
 /** One screen of the panel (a tab inside a section). */
 export interface NavItem {
@@ -235,6 +236,13 @@ export function AppShell({
     });
   };
 
+  const matches = useMatches();
+  const ownHeader = matches.some((match) => (match.handle as { pageHeader?: boolean } | undefined)?.pageHeader);
+  const sectionTabs =
+    currentGroup && currentGroup.tabs.length > 1 && currentTab ? (
+      <PanelTabs tabs={currentGroup.tabs} current={currentTab} label={currentGroup.label} />
+    ) : null;
+
   const main = groups.filter((group) => !group.footer);
   const footer = groups.filter((group) => group.footer);
   const hasMessages = groups.some((group) => group.key === 'mensajeria');
@@ -326,10 +334,9 @@ export function AppShell({
         </nav>
         <main className="ws-panel__main">
           <DossierNotice standing={user.dossier ?? 'ok'} lang={lang} onDossierPage={pathname.endsWith('/mi-legajo')} />
-          {currentGroup && currentGroup.tabs.length > 1 && currentTab ? (
-            <PanelTabs tabs={currentGroup.tabs} current={currentTab} label={currentGroup.label} />
-          ) : null}
-          {children}
+          {/* A page with its own header (handle.pageHeader) places the tabs under it. */}
+          {sectionTabs && !ownHeader ? sectionTabs : null}
+          <SectionTabsContext.Provider value={sectionTabs}>{children}</SectionTabsContext.Provider>
         </main>
       </div>
     </div>
