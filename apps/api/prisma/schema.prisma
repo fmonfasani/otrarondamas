@@ -827,6 +827,16 @@ model Legajo {
   direccion        String?
   vehiculoDatos    String?
   licenciaConducir String?
+  /// OR-B4-059 — identity checked with ARCA (padrón A13) from the DNI: VERIFICADA | NO_COINCIDE |
+  /// NO_ENCONTRADA | PENDIENTE. Only the name and the key state are kept from ARCA's answer.
+  cuil                      String?
+  identidadEstado           String?
+  identidadDni              String?
+  identidadNombre           String?
+  identidadMotivo           String?
+  identidadIntentoAt        DateTime?
+  identidadVerificadaAt     DateTime?
+  identidadConsentimientoAt DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   DocumentoLegajo  DocumentoLegajo[]

@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -6,6 +13,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UpdateDossierDto } from './dto/update-dossier.dto';
 import { UploadDocumentDto } from './dto/upload-document.dto';
 import type { UserRole } from '../auth/auth.types';
+import { ArcaA13Client } from '../arca/arca-a13.client';
+import { decideIdentity } from '../arca/identity-match';
+
+/** OR-B4-059: how often the identity sweep runs, and how long a PENDIENTE waits to be retried. */
+/** ARCA_IDENTITY_SWEEP_MS exists for tests. */
+const IDENTITY_SWEEP_MS = Number(process.env.ARCA_IDENTITY_SWEEP_MS) || 5 * 60 * 1000;
+const IDENTITY_RETRY_MS = 15 * 60 * 1000;
+const IDENTITY_BATCH = 20;
+/** A short, loggable reason for an unexpected failure. */
+const errorText = (error: unknown) =>
+  (error instanceof Error ? error.message : (JSON.stringify(error) ?? 'unknown')).slice(0, 200);
+const onlyDigits = (value: string | null | undefined) => (value ?? '').replaceAll(/\D/g, '');
 
 // Required fields by role (docs/spec-login-roles.md, section 3) — the only
 // place in the code that knows this table, so as not to duplicate it nor
@@ -53,8 +72,30 @@ const REQUIRED_DOCUMENTS: UploadDocumentDto['tipo'][] = ['ANTECEDENTES_PENALES',
  * sensitive data.
  */
 @Injectable()
-export class DossierService {
-  constructor(private readonly prisma: PrismaService) {}
+export class DossierService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(DossierService.name);
+  private identitySweep?: ReturnType<typeof setInterval>;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly a13: ArcaA13Client,
+  ) {}
+
+  onModuleInit() {
+    if (process.env.ARCA_SWEEP === 'off') return;
+    this.identitySweep = setInterval(() => {
+      void this.sweepIdentities().catch((error: unknown) =>
+        this.logger.warn(
+          JSON.stringify({ event: 'identity.sweep.failed', error: errorText(error) }),
+        ),
+      );
+    }, IDENTITY_SWEEP_MS);
+    this.identitySweep.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.identitySweep) clearInterval(this.identitySweep);
+  }
 
   private storageDir(): string {
     const dir = process.env.LEGAJO_STORAGE_DIR;
@@ -125,11 +166,112 @@ export class DossierService {
 
   async updateForUser(userId: string, dto: UpdateDossierDto) {
     const dossier = await this.getOrCreateForUser(userId);
-    return this.prisma.legajo.update({
+    const newDni = dto.dni !== undefined && onlyDigits(dto.dni) !== onlyDigits(dossier.dni);
+    const updated = await this.prisma.legajo.update({
       where: { id: dossier.id },
-      data: dto,
+      data: {
+        ...dto,
+        // OR-B4-059 D4/D5: saving a (new) DNI is the consent to check it with ARCA; the check
+        // starts over and an approved dossier goes back to waiting for the Owner.
+        ...(newDni
+          ? {
+              cuil: null,
+              identidadEstado: onlyDigits(dto.dni) ? 'PENDIENTE' : null,
+              identidadDni: null,
+              identidadNombre: null,
+              identidadMotivo: null,
+              identidadIntentoAt: null,
+              identidadVerificadaAt: null,
+              identidadConsentimientoAt: onlyDigits(dto.dni) ? new Date() : null,
+            }
+          : {}),
+      },
       include: { DocumentoLegajo: true },
     });
+    if (newDni && dossier.dni) {
+      await this.prisma.usuario.updateMany({
+        where: { id: userId, estadoLegajo: 'APROBADO' },
+        data: { estadoLegajo: 'PENDIENTE' },
+      });
+    }
+    if (newDni && onlyDigits(dto.dni)) {
+      void this.verifyIdentity(updated.id).catch((error: unknown) =>
+        this.logger.warn(
+          JSON.stringify({ event: 'identity.check.failed', error: errorText(error) }),
+        ),
+      );
+    }
+    return updated;
+  }
+
+  /**
+   * OR-B4-059 — checks a team member's DNI with ARCA (padrón A13) and keeps only the result, the
+   * CUIL and the name ARCA gives. When ARCA does not answer the dossier stays PENDIENTE and the
+   * sweep retries it. Wholesale customers' dossiers are never checked (rule D1).
+   */
+  async verifyIdentity(dossierId: string) {
+    const dossier = await this.prisma.legajo.findUnique({
+      where: { id: dossierId },
+      select: { id: true, dni: true, usuarioId: true, Usuario: { select: { nombre: true } } },
+    });
+    const dni = onlyDigits(dossier?.dni);
+    if (!dossier?.usuarioId || !dossier.Usuario || !dni) return null;
+    const now = new Date();
+    const lookup = await this.a13.peopleByDni(dni);
+    if (lookup.kind === 'unavailable') {
+      await this.prisma.legajo.updateMany({
+        where: { id: dossier.id, dni: dossier.dni },
+        data: {
+          identidadEstado: 'PENDIENTE',
+          identidadIntentoAt: now,
+          identidadMotivo: lookup.reason,
+        },
+      });
+      return 'PENDIENTE';
+    }
+    const result = decideIdentity(dossier.Usuario.nombre, lookup.people);
+    // Only if the DNI is still the one checked (the person may have changed it meanwhile).
+    await this.prisma.legajo.updateMany({
+      where: { id: dossier.id, dni: dossier.dni },
+      data: {
+        identidadEstado: result.estado,
+        cuil: result.cuil,
+        identidadNombre: result.nombreArca,
+        identidadMotivo: result.motivo,
+        identidadDni: dni,
+        identidadIntentoAt: now,
+        identidadVerificadaAt: now,
+      },
+    });
+    return result.estado;
+  }
+
+  /**
+   * OR-B4-059 D6 — the team's dossiers with a DNI never checked (the ones that existed before
+   * this rule keep their approval: only the result is shown), and the PENDIENTE ones ARCA did
+   * not answer, retried every IDENTITY_RETRY_MS. Crosses businesses, hence the system client.
+   */
+  async sweepIdentities() {
+    if (!this.a13.isConfigured()) return 0;
+    const retryBefore = new Date(Date.now() - IDENTITY_RETRY_MS);
+    const due = await this.prisma.legajo.findMany({
+      where: {
+        usuarioId: { not: null },
+        dni: { not: null },
+        OR: [
+          { identidadEstado: null },
+          {
+            identidadEstado: 'PENDIENTE',
+            OR: [{ identidadIntentoAt: null }, { identidadIntentoAt: { lt: retryBefore } }],
+          },
+        ],
+      },
+      select: { id: true },
+      orderBy: { updatedAt: 'asc' },
+      take: IDENTITY_BATCH,
+    });
+    for (const { id } of due) await this.verifyIdentity(id);
+    return due.length;
   }
 
   async updateForCustomer(customerId: string, dto: UpdateDossierDto) {

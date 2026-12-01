@@ -2,7 +2,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, sessionCookie, stubApi } from './helpers/route';
 import { action } from '../app/routes/_business.panel.mi-legajo';
 import { sessionDossierState } from '../app/services/auth.server';
-import { dossierFieldsFor, dossierProgress, dossierStanding } from '../app/utils/team';
+import {
+  IDENTITY_CONSENT,
+  dossierFieldsFor,
+  dossierProgress,
+  dossierStanding,
+  formatCuil,
+  identityInfo,
+} from '../app/utils/team';
+
+describe('identity checked with ARCA (OR-B4-059)', () => {
+  it('labels each result; it warns and never reads as an approval', () => {
+    expect(identityInfo('VERIFICADA')).toEqual({ label: 'Identidad verificada', tone: 'success' });
+    expect(identityInfo('NO_COINCIDE')).toEqual({
+      label: 'Identidad: no coincide',
+      tone: 'warning',
+    });
+    expect(identityInfo('NO_ENCONTRADA')).toEqual({
+      label: 'DNI no encontrado en ARCA',
+      tone: 'warning',
+    });
+    expect(identityInfo('PENDIENTE')).toEqual({ label: 'Verificando identidad', tone: 'muted' });
+    expect(identityInfo(null)).toBeNull();
+  });
+
+  it('formats the CUIL and says what saving the DNI means (consent, D4)', () => {
+    expect(formatCuil('20409876543')).toBe('20-40987654-3');
+    expect(formatCuil(null)).toBeNull();
+    expect(IDENTITY_CONSENT).toContain('verifica con ARCA');
+  });
+});
 
 const tokenWith = (claims: Record<string, unknown>) =>
   ['h', Buffer.from(JSON.stringify(claims)).toString('base64url'), 's'].join('.');
@@ -22,8 +51,16 @@ describe('dossier standing (RF-17)', () => {
   });
 
   it('asks each role for its data and says what is left', () => {
-    expect(dossierFieldsFor('VENDEDOR').map((f) => f.name)).toEqual(['dni', 'telefono', 'direccion']);
-    expect(dossierFieldsFor('OWNER').map((f) => f.name)).toEqual(['cuit', 'razonSocial', 'condicionIva']);
+    expect(dossierFieldsFor('VENDEDOR').map((f) => f.name)).toEqual([
+      'dni',
+      'telefono',
+      'direccion',
+    ]);
+    expect(dossierFieldsFor('OWNER').map((f) => f.name)).toEqual([
+      'cuit',
+      'razonSocial',
+      'condicionIva',
+    ]);
     // The API also requires the vehicle and the driving licence from a courier (REQUIRED_FIELDS_BY_ROLE).
     expect(dossierFieldsFor('REPARTIDOR').map((f) => f.name)).toEqual([
       'dni',
@@ -35,7 +72,9 @@ describe('dossier standing (RF-17)', () => {
     expect(dossierProgress('PENDIENTE', ['vehiculoDatos', 'licenciaConducir']).hint).toBe(
       'Para que el Owner pueda aprobarlo, falta: datos del vehículo y licencia de conducir.',
     );
-    expect(dossierProgress('PENDIENTE', ['dni']).hint).toBe('Para que el Owner pueda aprobarlo, falta: DNI.');
+    expect(dossierProgress('PENDIENTE', ['dni']).hint).toBe(
+      'Para que el Owner pueda aprobarlo, falta: DNI.',
+    );
     expect(dossierProgress('PENDIENTE', []).label).toBe('Esperando aprobación');
     expect(dossierProgress('APROBADO', []).label).toBe('Legajo aprobado');
   });
@@ -69,7 +108,10 @@ describe('Mi legajo route', () => {
     const response = await post(form);
     await expect(response.json()).resolves.toMatchObject({ ok: true });
     expect(api.mock.calls[0][0]).toBe('http://api.test/legajo/mi-legajo');
-    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ dni: '30111222', direccion: 'Av. Siempre Viva 742' });
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
+      dni: '30111222',
+      direccion: 'Av. Siempre Viva 742',
+    });
   });
 
   it('sends a courier’s vehicle and driving licence to the API', async () => {
@@ -97,7 +139,10 @@ describe('Mi legajo route', () => {
     form.append('vencimiento', '2027-12-31');
     form.append('archivo', new File(['%PDF-1.4 test'], 'cuil.pdf', { type: 'application/pdf' }));
     const response = await post(form);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, message: 'Documento subido.' });
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      message: 'Documento subido.',
+    });
     const [url, init] = api.mock.calls[0];
     expect(url).toBe('http://api.test/legajo/mi-legajo/documentos');
     const sent = init?.body as FormData;
