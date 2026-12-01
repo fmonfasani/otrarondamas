@@ -125,7 +125,7 @@ export class CashRegisterService {
    * whoever is counting (countCash rejects them), and only id + name. Whoever may count the cash
    * needs this list, even without permission to see the team (USERS_VIEW).
    */
-  async listShiftCandidates(companyId: string, outgoingUserId: string) {
+  listShiftCandidates(companyId: string, outgoingUserId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     return db.usuario.findMany({
       where: { activo: true, id: { not: outgoingUserId } },

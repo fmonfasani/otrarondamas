@@ -693,7 +693,9 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     for (const foreign of [legacyUserB.id, legacyUserB2.id, authorizerB.id]) {
       expect(ids).not.toContain(foreign);
     }
-    for (const user of res.body) expect(Object.keys(user).sort()).toEqual(['id', 'nombre']);
+    for (const user of res.body) {
+      expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual(['id', 'nombre']);
+    }
   });
 
   it('CH-21: aislamiento de mutación — A y B no se modifican entre sí (arqueo ajeno por id)', async () => {
