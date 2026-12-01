@@ -1,55 +1,172 @@
-import type { ReactNode } from 'react';
-import { Form, Link, NavLink, useLocation } from '@remix-run/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Form, Link, useLocation } from '@remix-run/react';
 import type { LucideIcon } from 'lucide-react';
-import { BarChart3, Boxes, History, ChevronDown, CreditCard, House, LogOut, MessagesSquare, Package, Palette, Receipt, RotateCcw, Settings, ShoppingBag, Truck, UserCog, Users, Wallet, Bike } from 'lucide-react';
+import {
+  BarChart3,
+  Bell,
+  Bike,
+  Boxes,
+  ChevronDown,
+  ChevronsLeft,
+  CreditCard,
+  FileUser,
+  History,
+  House,
+  Image,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Package,
+  Palette,
+  Percent,
+  Radio,
+  RotateCcw,
+  Settings,
+  ShoppingBag,
+  ShoppingCart,
+  Tag,
+  Truck,
+  UserCog,
+  Users,
+  UsersRound,
+  Wallet,
+  Warehouse,
+} from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
 
+/** One screen of the panel (a tab inside a section). */
 export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
   end?: boolean;
-  /** Roles that can use the section (mirrors the API role matrix); absent = every staff role. */
+  /** Roles that can use the screen (mirrors the API role matrix); absent = every staff role. */
   roles?: readonly string[];
+}
+
+/** A section of the side menu; its tabs are the screens shown inside it. */
+export interface NavGroup {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  /** Shown apart, at the bottom of the menu (Ajustes). */
+  footer?: boolean;
+  tabs: NavItem[];
 }
 
 const SELLING = ['OWNER', 'ADMIN', 'VENDEDOR'] as const;
 const MANAGERS = ['OWNER', 'ADMIN'] as const;
+const STOCK = ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'] as const;
 
 /** AS-IS role names the panel may receive, as canonical roles (OR-B4-027 alias). */
 const CANONICAL_ROLE: Record<string, string> = { ASISTENTE_LOCAL: 'VENDEDOR' };
 
-/**
- * Sections of the business panel, only the ones the person's role can use (the API still
- * authorizes every call; this only avoids offering screens that would answer "no access").
- * New sections are added here as they ship.
- */
-export function navItems(lang: string, role?: string): NavItem[] {
-  const base = `/panel`;
-  const all: NavItem[] = [
-    { to: base, label: 'Inicio', icon: House, end: true },
-    { to: `${base}/mensajes`, label: 'Mensajes', icon: MessagesSquare },
-    { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
-    { to: `${base}/ventas`, label: 'Ventas', icon: Receipt, roles: SELLING },
-    { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw },
-    { to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING },
-    { to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING },
-    { to: `${base}/mercaderia`, label: 'Mercadería', icon: Package },
-    { to: `${base}/inventario`, label: 'Inventario', icon: Boxes },
-    { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'] },
-    { to: `${base}/reportes`, label: 'Reportes', icon: BarChart3, roles: MANAGERS },
-    { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
-    { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
-    { to: `${base}/cobros`, label: 'Cobros', icon: CreditCard, roles: ['OWNER'] },
-    { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
-    { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
+function allGroups(): NavGroup[] {
+  const base = '/panel';
+  return [
+    { key: 'inicio', label: 'Inicio', icon: House, tabs: [{ to: base, label: 'Inicio', icon: House, end: true }] },
+    { key: 'mensajeria', label: 'Mensajería', icon: MessageSquare, tabs: [{ to: `${base}/mensajes`, label: 'Mensajes', icon: MessageSquare }] },
+    {
+      key: 'pedidos',
+      label: 'Pedidos',
+      icon: ShoppingCart,
+      tabs: [
+        { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
+        { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
+        { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
+        { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw },
+      ],
+    },
+    { key: 'caja', label: 'Caja', icon: Wallet, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
+    { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
+    {
+      key: 'inventario',
+      label: 'Gestión de Inventario',
+      icon: Boxes,
+      tabs: [
+        { to: `${base}/mercaderia`, label: 'Mercadería', icon: Package },
+        { to: `${base}/inventario`, label: 'Stock', icon: Warehouse },
+        { to: `${base}/mercaderia/ofertas`, label: 'Ofertas', icon: Tag },
+        { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
+        { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: STOCK },
+        { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: STOCK },
+      ],
+    },
+    {
+      key: 'colaboradores',
+      label: 'Colaboradores',
+      icon: UsersRound,
+      tabs: [
+        { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
+        { to: `${base}/mi-legajo`, label: 'Mi legajo', icon: FileUser },
+      ],
+    },
+    {
+      key: 'pagos',
+      label: 'Pasarela de pagos',
+      icon: CreditCard,
+      tabs: [{ to: `${base}/cobros`, label: 'Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
+    },
+    {
+      key: 'reportes',
+      label: 'Reportes',
+      icon: BarChart3,
+      tabs: [
+        { to: `${base}/reportes`, label: 'Reportes', icon: BarChart3, roles: MANAGERS },
+        { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
+      ],
+    },
+    {
+      key: 'ajustes',
+      label: 'Ajustes',
+      icon: Settings,
+      footer: true,
+      tabs: [
+        { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
+        { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
+      ],
+    },
   ];
-  if (role === undefined) return all;
+}
+
+/**
+ * Sections of the business panel with only the screens the person's role can use (the API
+ * still authorizes every call; this only avoids offering screens that would answer "no
+ * access"). A section with no screen left is not shown.
+ */
+export function navGroups(_lang: string, role?: string): NavGroup[] {
+  const groups = allGroups();
+  if (role === undefined) return groups;
   const canonical = CANONICAL_ROLE[role] ?? role;
   // Fase 5 (OR-B4-054): a courier only carries their own deliveries.
-  if (canonical === 'REPARTIDOR') return [{ to: `${base}/entregas`, label: 'Mis entregas', icon: Bike, end: true }];
-  return all.filter((item) => !item.roles || item.roles.includes(canonical));
+  if (canonical === 'REPARTIDOR') {
+    return [{ key: 'entregas', label: 'Mis entregas', icon: Bike, tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }] }];
+  }
+  return groups
+    .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => !tab.roles || tab.roles.includes(canonical)) }))
+    .filter((group) => group.tabs.length > 0);
+}
+
+/** Every screen the person can open, in menu order. */
+export function navItems(lang: string, role?: string): NavItem[] {
+  return navGroups(lang, role).flatMap((group) => group.tabs);
+}
+
+function matches(item: NavItem, pathname: string): boolean {
+  if (item.end) return pathname === item.to || pathname === `${item.to}/`;
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+/** The section and screen the path belongs to (the most specific screen wins). */
+export function activeNav(groups: NavGroup[], pathname: string): { group?: NavGroup; tab?: NavItem } {
+  let best: { group?: NavGroup; tab?: NavItem } = {};
+  for (const group of groups) {
+    for (const tab of group.tabs) {
+      if (matches(tab, pathname) && (!best.tab || tab.to.length > best.tab.to.length)) best = { group, tab };
+    }
+  }
+  return best;
 }
 
 export interface ShellUser {
@@ -74,10 +191,13 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
+const RAIL_KEY = 'ws-panel-rail';
+
 /**
- * Business panel chrome, from the Figma messaging-center mockup (145:12487): a 64px
- * toolbar (logo, "Negocio / Sección", role pill, avatar) and a 64px icon rail. On mobile
- * the rail becomes a bottom tab bar.
+ * Business panel chrome: a toolbar (menu button, logo, «Negocio / Sección», notices, role,
+ * avatar), a side menu that opens with names or closes to icons (desktop; remembered per
+ * browser) and, for sections with several screens, a row of tabs above the content. On
+ * mobile the menu is a bottom bar with one entry per section.
  */
 export function AppShell({
   user,
@@ -87,24 +207,86 @@ export function AppShell({
 }: {
   user: ShellUser;
   lang: string;
-  /** E2 — unread messages, shown on «Mensajes». */
+  /** E2 — unread messages, shown on «Mensajería» and the bell. */
   unread?: number;
   children: ReactNode;
 }) {
-  const items = navItems(lang, user.rol);
+  const groups = navGroups(lang, user.rol);
   const { pathname } = useLocation();
-  const current =
-    [...items].sort((a, b) => b.to.length - a.to.length).find((item) => pathname.startsWith(item.to)) ?? items[0];
+  const { group: currentGroup = groups[0], tab: currentTab } = activeNav(groups, pathname);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(RAIL_KEY) === 'closed');
+    } catch {
+      /* no storage: the menu stays open */
+    }
+  }, []);
+
+  const toggle = () => {
+    setCollapsed((was) => {
+      try {
+        window.localStorage.setItem(RAIL_KEY, was ? 'open' : 'closed');
+      } catch {
+        /* no storage: only this visit */
+      }
+      return !was;
+    });
+  };
+
+  const main = groups.filter((group) => !group.footer);
+  const footer = groups.filter((group) => group.footer);
+  const hasMessages = groups.some((group) => group.key === 'mensajeria');
+
+  const renderGroup = (group: NavGroup) => {
+    const active = group.key === currentGroup?.key;
+    return (
+      <Link
+        key={group.key}
+        to={group.tabs[0].to}
+        className={`ws-panel__nav${active ? ' is-active' : ''}`}
+        aria-current={active ? 'page' : undefined}
+        title={group.label}
+      >
+        <group.icon size={20} aria-hidden="true" />
+        <span className="ws-panel__nav-label">{group.label}</span>
+        {group.key === 'mensajeria' && unread > 0 ? (
+          <span className="ws-panel__badge" aria-label={`${unread} sin leer`}>
+            {badgeText(unread)}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
 
   return (
-    <div className="ws-panel">
+    <div className={`ws-panel${collapsed ? ' is-rail-closed' : ''}`}>
       <header className="ws-panel__toolbar">
-        <Logo variant="dark" href={items[0].to} />
+        <div className="ws-panel__brand">
+          <button
+            type="button"
+            className="ws-panel__rail-toggle"
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Abrir menú' : 'Cerrar menú'}
+            title={collapsed ? 'Abrir menú' : 'Cerrar menú'}
+          >
+            {collapsed ? <Menu size={20} aria-hidden="true" /> : <ChevronsLeft size={20} aria-hidden="true" />}
+          </button>
+          <Logo variant="dark" href={groups[0].tabs[0].to} />
+        </div>
         <span className="ws-panel__workspace">
-          {user.empresaNombre} / {current.label}
+          {user.empresaNombre} / {currentTab && currentGroup && currentGroup.tabs.length > 1 ? currentTab.label : currentGroup?.label}
           <ChevronDown size={14} aria-hidden="true" />
         </span>
         <div className="ws-panel__account">
+          {hasMessages ? (
+            <Link to="/panel/mensajes" className="ws-panel__bell" aria-label={unread > 0 ? `Avisos: ${unread} sin leer` : 'Avisos'}>
+              <Bell size={20} aria-hidden="true" />
+              {unread > 0 ? <span className="ws-panel__bell-dot" aria-hidden="true" /> : null}
+            </Link>
+          ) : null}
           <span className="ws-chip ws-chip--success">{ROLE_LABELS[user.rol] ?? user.rol}</span>
           {/* Keyed by the path so it closes after choosing a link. */}
           <details className="ws-panel__menu" key={pathname}>
@@ -138,30 +320,36 @@ export function AppShell({
 
       <div className="ws-panel__body">
         <nav className="ws-panel__rail" aria-label="Secciones">
-          {items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `ws-panel__nav${isActive ? ' is-active' : ''}`}
-              title={item.label}
-            >
-              <item.icon size={18} aria-hidden="true" />
-              <span>{item.label}</span>
-              {item.to.endsWith('/mensajes') && unread > 0 ? (
-                <span className="ws-panel__badge" aria-label={`${unread} sin leer`}>
-                  {badgeText(unread)}
-                </span>
-              ) : null}
-            </NavLink>
-          ))}
+          {main.map(renderGroup)}
+          {footer.length > 0 ? <hr className="ws-panel__rail-sep" /> : null}
+          {footer.map(renderGroup)}
         </nav>
         <main className="ws-panel__main">
           <DossierNotice standing={user.dossier ?? 'ok'} lang={lang} onDossierPage={pathname.endsWith('/mi-legajo')} />
+          {currentGroup && currentGroup.tabs.length > 1 && currentTab ? (
+            <PanelTabs tabs={currentGroup.tabs} current={currentTab} label={currentGroup.label} />
+          ) : null}
           {children}
         </main>
       </div>
     </div>
+  );
+}
+
+/** The screens of the current section, as tabs (from the Wapsell panel mockups). */
+export function PanelTabs({ tabs, current, label }: Readonly<{ tabs: NavItem[]; current: NavItem; label: string }>) {
+  return (
+    <nav className="ws-sectabs" aria-label={label}>
+      {tabs.map((tab) => {
+        const active = tab.to === current.to;
+        return (
+          <Link key={tab.to} to={tab.to} className={`ws-sectabs__tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+            <tab.icon size={18} aria-hidden="true" />
+            <span>{tab.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
