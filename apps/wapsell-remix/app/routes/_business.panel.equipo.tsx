@@ -15,6 +15,8 @@ import {
   STATUS_INFO,
   canChangeStatus,
   dossierInfo,
+  formatCuil,
+  identityInfo,
   invitationState,
   looksLikeEmail,
   missingSentence,
@@ -302,7 +304,30 @@ function TeamTable({
                     {member.role !== 'OWNER' && (
                       <span className={`ws-chip ws-chip--${dossier.tone}`}>{dossier.label}</span>
                     )}
+                    {member.role !== 'OWNER' && identityInfo(member.identidad?.estado) && (
+                      <span
+                        className={`ws-chip ws-chip--${identityInfo(member.identidad?.estado)?.tone}`}
+                      >
+                        {identityInfo(member.identidad?.estado)?.label}
+                      </span>
+                    )}
                   </span>
+                  {member.role !== 'OWNER' && member.identidad?.estado === 'VERIFICADA' && (
+                    <small className="ws-meta">
+                      ARCA: {member.identidad.nombreArca} · CUIL {formatCuil(member.identidad.cuil)}
+                    </small>
+                  )}
+                  {member.role !== 'OWNER' &&
+                    member.identidad?.motivo &&
+                    member.identidad.estado !== 'PENDIENTE' &&
+                    member.identidad.estado !== 'VERIFICADA' && (
+                      <small className="ws-meta">
+                        {member.identidad.motivo}
+                        {member.identidad.nombreArca
+                          ? ` En ARCA figura: ${member.identidad.nombreArca}.`
+                          : ''}
+                      </small>
+                    )}
                 </td>
                 {canManage && (
                   <td className="ws-team__actions">

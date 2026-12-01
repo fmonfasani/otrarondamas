@@ -11,7 +11,37 @@ export type TeamMember = {
   estadoLegajo: 'PENDIENTE' | 'APROBADO' | string | null;
   since: string;
   isViewer: boolean;
+  /** OR-B4-059: only sent to whoever approves dossiers. */
+  identidad?: IdentityCheck | null;
 };
+
+/** OR-B4-059 — the dossier's DNI checked with ARCA (padrón A13). */
+export type IdentityCheck = {
+  estado: string | null;
+  motivo: string | null;
+  nombreArca: string | null;
+  cuil: string | null;
+};
+
+/** It warns and never blocks the approval (rule D2): the Owner decides. */
+export function identityInfo(state: string | null | undefined) {
+  if (state === 'VERIFICADA') return { label: 'Identidad verificada', tone: 'success' } as const;
+  if (state === 'NO_COINCIDE') return { label: 'Identidad: no coincide', tone: 'warning' } as const;
+  if (state === 'NO_ENCONTRADA')
+    return { label: 'DNI no encontrado en ARCA', tone: 'warning' } as const;
+  if (state === 'PENDIENTE') return { label: 'Verificando identidad', tone: 'muted' } as const;
+  return null;
+}
+
+/** D4: shown next to the DNI; saving it is the consent. */
+export const IDENTITY_CONSENT =
+  'Al guardar tu DNI, Wapsell lo verifica con ARCA para confirmar tu identidad. Solo se guarda tu nombre según ARCA y el resultado.';
+
+/** «20-40987654-3» for an 11-digit CUIL. */
+export const formatCuil = (cuil: string | null) =>
+  cuil && /^\d{11}$/.test(cuil)
+    ? `${cuil.slice(0, 2)}-${cuil.slice(2, 10)}-${cuil.slice(10)}`
+    : cuil;
 
 export type Invitation = {
   id: string;
@@ -24,10 +54,26 @@ export type Invitation = {
 
 /** Roles an Owner/Admin can invite (API INVITABLE_ROLES), with what each one can do. */
 export const INVITABLE_ROLES = [
-  { value: 'VENDEDOR', label: 'Vendedor', help: 'Vende, atiende mensajes y clientes, confirma pedidos y abre/cierra caja.' },
-  { value: 'GESTOR_DE_STOCK', label: 'Gestor de stock', help: 'Carga productos (sin precios), compras, recepciones y ajustes de stock.' },
-  { value: 'REPARTIDOR', label: 'Repartidor', help: 'Solo lleva los envíos que le asignan: ve la dirección, comparte su ubicación y entrega con el código del cliente.' },
-  { value: 'ADMIN', label: 'Administrador', help: 'Todo, menos la marca y la cuenta de cobro. Puede invitar y suspender.' },
+  {
+    value: 'VENDEDOR',
+    label: 'Vendedor',
+    help: 'Vende, atiende mensajes y clientes, confirma pedidos y abre/cierra caja.',
+  },
+  {
+    value: 'GESTOR_DE_STOCK',
+    label: 'Gestor de stock',
+    help: 'Carga productos (sin precios), compras, recepciones y ajustes de stock.',
+  },
+  {
+    value: 'REPARTIDOR',
+    label: 'Repartidor',
+    help: 'Solo lleva los envíos que le asignan: ve la dirección, comparte su ubicación y entrega con el código del cliente.',
+  },
+  {
+    value: 'ADMIN',
+    label: 'Administrador',
+    help: 'Todo, menos la marca y la cuenta de cobro. Puede invitar y suspender.',
+  },
 ] as const;
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -97,7 +143,11 @@ export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.te
  */
 export type DossierStanding = 'ok' | 'pending' | 'relogin';
 
-export function dossierStanding(role: string, stored: string | null | undefined, inSession: string | null | undefined): DossierStanding {
+export function dossierStanding(
+  role: string,
+  stored: string | null | undefined,
+  inSession: string | null | undefined,
+): DossierStanding {
   if (role === 'OWNER') return 'ok';
   if (stored === 'PENDIENTE') return 'pending';
   if (inSession === 'PENDIENTE') return 'relogin';
@@ -113,9 +163,20 @@ export const DOCUMENT_TYPES = [
 /** The API refuses files over 10 MB. */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
-export type DossierDocument = { id: string; tipo: string; nombreArchivo: string; vencimiento: string; createdAt: string };
+export type DossierDocument = {
+  id: string;
+  tipo: string;
+  nombreArchivo: string;
+  vencimiento: string;
+  createdAt: string;
+};
 
-type DossierField = { name: string; label: string; inputMode?: 'numeric' | 'tel' | 'text'; autoComplete?: string };
+type DossierField = {
+  name: string;
+  label: string;
+  inputMode?: 'numeric' | 'tel' | 'text';
+  autoComplete?: string;
+};
 
 /** The data the API requires from each role (REQUIRED_FIELDS_BY_ROLE). */
 export function dossierFieldsFor(role: string): DossierField[] {
@@ -143,8 +204,15 @@ export function dossierFieldsFor(role: string): DossierField[] {
 export function dossierProgress(state: string | null, missing: string[]) {
   if (state === 'APROBADO') return { label: 'Legajo aprobado', tone: 'success', hint: '' };
   if (missing.length > 0) {
-    const sentence = missingSentence(missing).replace('Todavía no se puede aprobar. Le falta cargar:', 'Para que el Owner pueda aprobarlo, falta:');
+    const sentence = missingSentence(missing).replace(
+      'Todavía no se puede aprobar. Le falta cargar:',
+      'Para que el Owner pueda aprobarlo, falta:',
+    );
     return { label: 'Legajo pendiente', tone: 'warning', hint: sentence };
   }
-  return { label: 'Esperando aprobación', tone: 'warning', hint: 'Ya está todo cargado. Avisale al Owner para que lo apruebe desde Equipo.' };
+  return {
+    label: 'Esperando aprobación',
+    tone: 'warning',
+    hint: 'Ya está todo cargado. Avisale al Owner para que lo apruebe desde Equipo.',
+  };
 }

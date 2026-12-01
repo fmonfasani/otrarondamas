@@ -58,6 +58,37 @@ export class MembershipRevocationService {
       select: { id: true, estadoLegajo: true },
     });
     const dossierOf = new Map(legacy.map((u) => [u.id, u.estadoLegajo]));
+    // OR-B4-059: the identity check (ARCA) is seen only by whoever approves dossiers.
+    const identityOf = new Map<
+      string,
+      {
+        estado: string | null;
+        motivo: string | null;
+        nombreArca: string | null;
+        cuil: string | null;
+      }
+    >();
+    if (hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+      const dossiers = await this.prisma.legajo.findMany({
+        where: { usuarioId: { in: legacyIds }, empresaId: context.businessId },
+        select: {
+          usuarioId: true,
+          identidadEstado: true,
+          identidadMotivo: true,
+          identidadNombre: true,
+          cuil: true,
+        },
+      });
+      for (const d of dossiers) {
+        if (!d.usuarioId) continue;
+        identityOf.set(d.usuarioId, {
+          estado: d.identidadEstado,
+          motivo: d.identidadMotivo,
+          nombreArca: d.identidadNombre,
+          cuil: d.cuil,
+        });
+      }
+    }
     return memberships.map((m) => ({
       membershipId: m.id,
       userId: m.User.id,
@@ -67,6 +98,9 @@ export class MembershipRevocationService {
       role: m.role,
       status: m.status,
       estadoLegajo: m.User.usuarioId ? (dossierOf.get(m.User.usuarioId) ?? null) : null,
+      ...(hasCanonicalPermission(context.role, 'USERS_MANAGE')
+        ? { identidad: (m.User.usuarioId && identityOf.get(m.User.usuarioId)) || null }
+        : {}),
       since: m.createdAt,
       isViewer: m.id === context.membershipId,
     }));
