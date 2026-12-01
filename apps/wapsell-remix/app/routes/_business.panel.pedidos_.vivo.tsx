@@ -1,6 +1,8 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteLoaderData } from '@remix-run/react';
 import { useEffect, useRef, useState } from 'react';
+import { BellRing, Bike, ChefHat, PackageCheck, Truck } from 'lucide-react';
+import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import type { loader as businessLoader } from '~/routes/_business';
@@ -25,6 +27,10 @@ import { COURIER_ONLY_STATES, courierLabel, type Courier, type CourierOwed } fro
 import type { OrderState } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Pedidos en vivo · Wapsell' }];
+export const handle = { pageHeader: true };
+
+/** What the store owes its couriers, all together. */
+const owedTotal = (owed: readonly CourierOwed[]) => owed.reduce((sum, row) => sum + Number(row.monto || 0), 0);
 
 /** While a new order waits, the board rings again this often. */
 const RING_EVERY_MS = 10_000;
@@ -170,13 +176,12 @@ export default function LiveOrdersPage() {
   const soundOn = wanted && ready;
 
   return (
-    <div className="ws-page ws-board-page">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">PEDIDOS</p>
-          <h1 className="ws-page__title">Pedidos en vivo</h1>
-        </div>
-        <div className="ws-board__tools">
+    <div className="ws-page ws-page--wide ws-board-page">
+      <PageHeader
+        eyebrow="Pedidos"
+        title="Pedidos en vivo"
+        lead="Aceptá, prepará y despachá cada pedido que entra. Suena cuando llega uno nuevo."
+        action={<div className="ws-board__tools">
           <span className={`ws-board__status ${pausedUntil ? 'ws-board__status--paused' : ''}`} role="status">
             <span aria-hidden="true" className="ws-board__dot" />
             {pausedUntil ? `Pausado hasta las ${clock(pausedUntil)}` : 'Recibiendo pedidos'}
@@ -194,11 +199,19 @@ export default function LiveOrdersPage() {
           <button type="button" className="ws-button ws-button--outline" aria-pressed={soundOn} onClick={toggleSound}>
             {soundOn ? 'Sonido activado' : 'Activar sonido'}
           </button>
-          <Link className="ws-button ws-button--outline" to="/panel/pedidos">
-            Todos los pedidos
-          </Link>
-        </div>
-      </div>
+        </div>}
+      />
+
+      <KpiCards
+        label="El tablero ahora"
+        items={[
+          { icon: BellRing, tone: 'orange', value: columns.nuevos.length, label: 'Nuevos', note: 'esperan que los aceptes' },
+          { icon: ChefHat, tone: 'blue', value: columns.preparando.length, label: 'Preparando' },
+          { icon: PackageCheck, tone: 'green', value: columns.listos.length, label: 'Listos', note: 'para retirar o despachar' },
+          { icon: Truck, tone: 'blue', value: columns.enCamino.length, label: 'En camino' },
+          ...(owed ? [{ icon: Bike, tone: 'red' as const, value: formatMoney(owedTotal(owed)), label: 'A pagar a repartidores' }] : []),
+        ]}
+      />
 
       {error ? <p className="ws-alert" role="alert">{error}</p> : null}
       {result ? (
