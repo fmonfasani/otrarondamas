@@ -57,7 +57,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const open = status?.caja.estado === 'ABIERTA';
   const [movements, staff] = await Promise.all([
     open ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve([] as Movement[]),
-    open ? settle(apiRequest<StaffUser[]>(token, '/usuarios')) : Promise.resolve([] as StaffUser[]),
+    open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve([] as StaffUser[]),
   ]);
   return json({ status, movements: movements ?? [], staff: staff ?? [] });
 }

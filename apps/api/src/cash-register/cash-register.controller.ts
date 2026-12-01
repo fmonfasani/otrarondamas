@@ -89,6 +89,16 @@ export class CashRegisterController {
     );
   }
 
+  // Same permission as POST /caja/arqueo: whoever may count the cash may see who can receive it.
+  @CanonicalPermission('CASH_CLOSE')
+  @Get('turno/candidatos')
+  async shiftCandidates(@CurrentUser() user: AuthenticatedUser) {
+    return this.cashRegisterService.listShiftCandidates(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+    );
+  }
+
   @CanonicalPermission('CASH_VIEW')
   @Get('movimientos')
   async listMovements(@CurrentUser() user: AuthenticatedUser) {
