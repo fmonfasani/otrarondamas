@@ -156,6 +156,12 @@ export class MercadoPagoAccountService {
       throw new ConflictException('Esa cuenta de Mercado Pago ya está conectada a otro negocio');
 
     await this.save(state.businessId, this.toStored(token, state.userId, c.key));
+    // OR-B4-058: a CUIT given is compared again with the account just connected (the CUIT
+    // sweep does it within minutes).
+    await this.prisma.empresa.updateMany({
+      where: { id: state.businessId, cuit: { not: null } },
+      data: { cuitEstado: 'PENDIENTE', cuitMotivo: 'Comparando con la cuenta de Mercado Pago' },
+    });
     this.logger.log(
       JSON.stringify({ event: 'mercadopago.connected', businessId: state.businessId, mpUserId }),
     );
@@ -187,6 +193,36 @@ export class MercadoPagoAccountService {
       this.toStored(token, stored.connectedBy, c.key, stored.connectedAt),
     );
     return token.access_token;
+  }
+
+  /**
+   * OR-B4-058 — the document of the connected account's holder (CUIT, or DNI for a person), to
+   * compare with the Business's CUIT. Null when no account is connected; 'unavailable' when
+   * Mercado Pago did not answer.
+   */
+  async accountIdentification(
+    businessId: string,
+  ): Promise<{ type: string | null; number: string | null } | null | 'unavailable'> {
+    if (!(await this.stored(businessId))) return null;
+    try {
+      const token = await this.accessTokenFor(businessId);
+      const response = await fetch(`${this.config().apiUrl}/users/me`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) {
+        this.logger.warn(
+          JSON.stringify({ event: 'mercadopago.identification.failed', status: response.status }),
+        );
+        return 'unavailable';
+      }
+      const me = (await response.json()) as {
+        identification?: { type?: string | null; number?: string | null };
+      };
+      return { type: me.identification?.type ?? null, number: me.identification?.number ?? null };
+    } catch {
+      return 'unavailable';
+    }
   }
 
   /** The Business whose connected Mercado Pago account has this user id (webhooks). */

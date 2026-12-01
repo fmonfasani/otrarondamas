@@ -64,9 +64,13 @@ export type AuditAction =
   | 'MFA_CODIGO_RECUPERACION'
   | 'MFA_CODIGOS_NUEVOS'
   | 'MFA_BLOQUEADO'
-  | 'NEGOCIO_REGISTRADO';
+  | 'NEGOCIO_REGISTRADO'
+  | 'CUIT_CARGADO'
+  | 'CUIT_VERIFICADO';
 
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
+  CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
+  CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },
   PRODUCTO_PRECIO_CAMBIADO: { tema: 'precios', nombre: 'Cambió un precio' },
   PRODUCTO_COSTO_CAMBIADO: { tema: 'precios', nombre: 'Actualizó el costo de un producto' },

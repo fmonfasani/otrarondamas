@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, sessionCookie, stubApi } from './helpers/route';
-import { action, loader, CALLBACK_NOTICES } from '../app/routes/_business.panel.cobros';
+import { action, loader, CALLBACK_NOTICES, CUIT_STATES, cuitOutcome, type CuitStatus } from '../app/routes/_business.panel.cobros';
 
 describe('Cobros (Mercado Pago account, OR-B4-032/033)', () => {
   let api: ReturnType<typeof stubApi>;
@@ -45,5 +45,60 @@ describe('Cobros (Mercado Pago account, OR-B4-032/033)', () => {
 
   it('has a message for every outcome the API redirects with', () => {
     expect(Object.keys(CALLBACK_NOTICES).sort((a, b) => a.localeCompare(b))).toEqual(['cancelado', 'conectado', 'error', 'otra-cuenta']);
+  });
+});
+
+describe('CUIT del negocio (OR-B4-058)', () => {
+  let api: ReturnType<typeof stubApi>;
+  beforeEach(() => {
+    api = stubApi('OWNER');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const cuit = (estado: string | null, extra: Record<string, unknown> = {}) => ({
+    disponible: true,
+    cuit: '30500010912',
+    cuitFormateado: '30-50001091-2',
+    estado,
+    razonSocial: null,
+    motivo: null,
+    avisos: [],
+    verificadoAt: null,
+    exento: false,
+    vence: null,
+    diasRestantes: null,
+    limitado: false,
+    ...extra,
+  });
+
+  it('loads the CUIT next to the Mercado Pago account', async () => {
+    api.mockResolvedValueOnce(ok({ available: true, connected: false, mercadoPagoUserId: null, liveMode: null, connectedAt: null }));
+    api.mockResolvedValueOnce(ok(cuit('VALIDADO')));
+    const response = (await loader({
+      request: new Request('http://app.test/panel/cobros', { headers: { Cookie: await sessionCookie() } }),
+      params: {},
+      context: {},
+    })) as Response;
+    const data = await response.json();
+    expect(data.cuit.estado).toBe('VALIDADO');
+    expect(api.mock.calls[1][0]).toBe('http://api.test/negocio/cuit');
+  });
+
+  it('saves the CUIT and tells the outcome', async () => {
+    api.mockResolvedValueOnce(ok(cuit('FALTA_MP')));
+    const response = await postTo(action, 'cobros', [['intent', 'cuit'], ['cuit', '30-50001091-2']]);
+    await expect(response.json()).resolves.toEqual({ ok: true, message: cuitOutcome(cuit('FALTA_MP') as CuitStatus) });
+    expect(api.mock.calls[0]).toEqual(['http://api.test/negocio/cuit', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ cuit: '30-50001091-2' }) })]);
+  });
+
+  it('a rejected CUIT shows ARCA’s reason', async () => {
+    api.mockResolvedValueOnce(ok(cuit('RECHAZADO', { motivo: 'ARCA no tiene registrado ese CUIT.' })));
+    const response = await postTo(action, 'cobros', [['intent', 'cuit-verify']]);
+    await expect(response.json()).resolves.toEqual({ ok: false, message: 'ARCA no tiene registrado ese CUIT.' });
+    expect(api.mock.calls[0]).toEqual(['http://api.test/negocio/cuit/verificar', expect.objectContaining({ method: 'POST' })]);
+  });
+
+  it('has a word for every state', () => {
+    expect(Object.keys(CUIT_STATES).sort((a, b) => a.localeCompare(b))).toEqual(['FALTA_MP', 'PENDIENTE', 'RECHAZADO', 'VALIDADO']);
   });
 });

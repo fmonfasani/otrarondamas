@@ -28,13 +28,19 @@ interface Alerts {
   lotesPorVencer: unknown[];
 }
 
+interface CuitStatus {
+  avisar: boolean;
+  limitado: boolean;
+  diasRestantes: number | null;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const user = await getCurrentUser(token);
   // Fase 5: a courier's panel is their deliveries.
   if (user?.rol === 'REPARTIDOR') throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
-  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery] = await Promise.all([
+  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
     settle(apiRequest<Alerts>(token, '/inventario/alertas')),
@@ -44,6 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     owner ? settle(apiRequest<{ data: unknown[] }>(token, '/ventas?pageSize=1')) : null,
     owner ? settle(apiRequest<{ available: boolean; connected: boolean }>(token, '/cobros/mercadopago')) : null,
     owner ? settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')) : null,
+    owner ? settle(apiRequest<CuitStatus>(token, '/negocio/cuit')) : null,
   ]);
   // Onboarding: the Owner sees the guide until every step is done; each one ticks from real data.
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
@@ -66,6 +73,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     alertCount: alerts ? alerts.stockBajo.length + alerts.lotesPorVencer.length : null,
     customerCount: customers?.length ?? null,
     firstSteps,
+    // OR-B4-058: from day 60 without a validated CUIT the Owner is warned; after 90 days the
+    // store takes no online orders.
+    cuitNotice: cuit && (cuit.avisar || cuit.limitado) ? { limitado: cuit.limitado, dias: cuit.diasRestantes } : null,
   });
 }
 
@@ -90,6 +100,15 @@ export default function DashboardHome() {
           <p className="ws-page__lead">Esto es lo que necesita tu atención hoy.</p>
         </div>
       </div>
+
+      {data.cuitNotice ? (
+        <p className="ws-alert" role="status">
+          {data.cuitNotice.limitado
+            ? 'Tu tienda no está tomando pedidos online porque el CUIT del negocio no está validado. '
+            : `Te quedan ${data.cuitNotice.dias} ${data.cuitNotice.dias === 1 ? 'día' : 'días'} para validar el CUIT del negocio. Después, la tienda deja de tomar pedidos online. `}
+          <Link to={`${base}/cobros`}>Validar el CUIT</Link>
+        </p>
+      ) : null}
 
       {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 
