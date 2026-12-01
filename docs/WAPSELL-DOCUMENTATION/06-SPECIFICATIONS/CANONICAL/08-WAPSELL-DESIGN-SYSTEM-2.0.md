@@ -190,7 +190,15 @@ Its reusable pattern is:
 The pattern should be reusable across catalog, orders, customers, cash and other operational modules. Domain-specific data, calculations, permissions and actions must come from their own approved contracts; visual reference values are illustrative only.
 
 
-### 5.5 Applied interface examples
+### 5.5 Visual reference board
+
+A consolidated visual board was generated for Design System 2.0 to make the approved direction directly inspectable rather than relying only on written descriptions. It shows the identity palette and neutral tokens alongside five applied interface areas: Business Admin dashboard, product catalog/inventory, orders management, product form, and reusable components (buttons, badges, inputs, cards and alerts).
+
+The board is a visual communication artifact and reference for composition, hierarchy, density, spacing and semantic color application. It is not a production screenshot, a pixel-perfect implementation contract, or evidence that the represented workflows/data are implemented. All sample names, amounts, counts, products and order states are illustrative. The written semantic tokens, accessibility requirements and domain contracts in this specification remain authoritative where the image is ambiguous or visually inconsistent.
+
+**Visual reference asset:** `wapsell-design-system-2.0-visual-reference.jpg` (generated 1536 × 1024 board; repository asset publication tracked with this update).
+
+### 5.6 Applied interface examples
 
 The following examples define how the visual direction should be composed in real operational screens. They are illustrative UI specifications, not implemented screens or approved business rules. Data, permissions, calculations and available actions must come from the relevant product contracts.
 
