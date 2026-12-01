@@ -1,49 +1,41 @@
 import type { LinksFunction, MetaFunction } from '@remix-run/node';
 import landingStyles from '../styles/landing.css?url';
 import { HeroSection } from '~/components/landing/HeroSection';
-import { PlatformSection } from '~/components/landing/PlatformSection';
-import { FeaturesSection } from '~/components/landing/FeaturesSection';
-import { ChannelsSection } from '~/components/landing/ChannelsSection';
-import { AutomationSection } from '~/components/landing/AutomationSection';
-import { TeamSection } from '~/components/landing/TeamSection';
-import { OperationSection } from '~/components/landing/OperationSection';
-import { HowItWorksSection } from '~/components/landing/HowItWorksSection';
-import { UseCasesSection } from '~/components/landing/UseCasesSection';
+import { StartSection } from '~/components/landing/StartSection';
+import { ModulesSection } from '~/components/landing/ModulesSection';
+import { AiSection } from '~/components/landing/AiSection';
+import { BrandSection } from '~/components/landing/BrandSection';
 import { FaqSection } from '~/components/landing/FaqSection';
 import { FinalCtaSection } from '~/components/landing/FinalCtaSection';
 
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: landingStyles }];
 
 export const meta: MetaFunction = () => [
-  { title: 'Wapsell · Cada conversación puede ser una venta' },
+  { title: 'Wapsell · Abrí tu negocio y vendé en 15 minutos' },
   {
     name: 'description',
     content:
-      'Centralizá las conversaciones de tu negocio, organizá la atención y trabajá en equipo con contexto. Conocé Wapsell.',
+      'Tienda online, ventas en el local, stock y caja en un solo lugar. Probá Wapsell gratis 14 días.',
   },
-  { name: 'theme-color', content: '#faf9f5' },
+  { name: 'theme-color', content: '#fff8f3' },
   { property: 'og:type', content: 'website' },
-  { property: 'og:title', content: 'Wapsell · Cada conversación puede ser una venta' },
+  { property: 'og:title', content: 'Wapsell · Abrí tu negocio y vendé en 15 minutos' },
   {
     property: 'og:description',
-    content: 'Reuní tus mensajes, acompañá a cada cliente y vendé en equipo desde un mismo lugar.',
+    content: 'Cargá tus productos, abrí tu tienda online y empezá a vender en 15 minutos.',
   },
 ];
 
-/** Public acquisition landing — built on the Wapsell brand and current product capabilities. */
+/** Public acquisition landing — brand references of 2026-11-30 (orange, «vendé en 15 minutos»). */
 export default function LandingPage() {
   return (
     <div className="lp">
       <HeroSection />
       <main>
-        <PlatformSection />
-        <FeaturesSection />
-        <ChannelsSection />
-        <AutomationSection />
-        <TeamSection />
-        <OperationSection />
-        <HowItWorksSection />
-        <UseCasesSection />
+        <StartSection />
+        <ModulesSection />
+        <AiSection />
+        <BrandSection />
         <FaqSection />
       </main>
       <FinalCtaSection />
