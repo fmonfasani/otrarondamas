@@ -628,6 +628,21 @@ model Empresa {
   interno                 Boolean                   @default(false)
   /// Fase 3: the store takes no new orders until then (it paused them from Pedidos en vivo).
   pedidosPausadosHasta    DateTime?
+  /// OR-B4-058: the Business's CUIT (11 digits, no dashes). One CUIT, one Business.
+  cuit                    String?                   @unique
+  /// OR-B4-058: null (none given) · PENDIENTE (ARCA did not answer; retried) · FALTA_MP (active in
+  /// ARCA, waiting for the Mercado Pago account to compare) · VALIDADO · RECHAZADO (see cuitMotivo).
+  cuitEstado              String?
+  /// OR-B4-058: name in ARCA's register, as ARCA returned it.
+  cuitRazonSocial         String?
+  /// OR-B4-058: why it is not validated, in plain words.
+  cuitMotivo              String?
+  /// OR-B4-058: ARCA's warnings on an active CUIT (validated anyway; the Business is told).
+  cuitAvisos              String[]                  @default([])
+  cuitVerificadoAt        DateTime?
+  cuitValidadoAt          DateTime?
+  /// OR-B4-058 rule 6: Businesses that existed before the rule never lose online orders for it.
+  cuitExento              Boolean                   @default(false)
   AuditLog                AuditLog[]
   Autorizacion            Autorizacion[]
   Caja                    Caja?
