@@ -157,3 +157,16 @@ export function startOfTodayBA(now = new Date()): string {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(now);
   return new Date(`${day}T00:00:00-03:00`).toISOString();
 }
+
+/** Today's numbers for the Ventas cards: how many, billed, collected, still owed and the average ticket. */
+export function salesKpis(sales: ReadonlyArray<{ total: string; saldo: string }>) {
+  const billed = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const pending = sales.reduce((sum, sale) => sum + Math.max(0, Number(sale.saldo || 0)), 0);
+  return {
+    count: sales.length,
+    billed,
+    pending,
+    collected: Math.max(0, billed - pending),
+    average: sales.length ? billed / sales.length : 0,
+  };
+}

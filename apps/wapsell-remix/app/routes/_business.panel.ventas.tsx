@@ -1,7 +1,9 @@
 import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Link, useFetcher, useLoaderData, useParams } from '@remix-run/react';
 import { useEffect, useState } from 'react';
-import { Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { CircleDollarSign, Clock, Eye, Minus, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
+import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
+import { deltaVsYesterday } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, formatTime } from '~/utils/format';
@@ -20,6 +22,7 @@ import {
   type QuoteLine,
   saleErrorMessage,
   saleNumber,
+  salesKpis,
   startOfTodayBA,
   type PaymentMethod,
   type SaleLine,
@@ -27,6 +30,7 @@ import {
 } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Ventas · Wapsell' }];
+export const handle = { pageHeader: true };
 
 interface SaleRow {
   id: string;
@@ -60,19 +64,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const results = await settle(apiRequest<SearchProduct[]>(token, `/ventas/productos?search=${encodeURIComponent(q)}`));
     return json({ kind: 'search' as const, results: results ?? [] });
   }
-  const today = await settle(
-    apiRequest<{ data: SaleRow[] }>(token, `/ventas?desde=${encodeURIComponent(startOfTodayBA())}&pageSize=50`),
-  );
-  const [customers, cash] = await Promise.all([
+  const todayStart = startOfTodayBA();
+  const yesterdayStart = startOfTodayBA(new Date(Date.now() - 86_400_000));
+  const [today, yesterday, customers, cash] = await Promise.all([
+    settle(todaySales(token, todayStart)),
+    // Only the count: the API answers how many sales match.
+    settle(apiRequest<{ total: number }>(token, `/ventas?desde=${encodeURIComponent(yesterdayStart)}&hasta=${encodeURIComponent(new Date(Date.parse(todayStart) - 1).toISOString())}&pageSize=1`)),
     settle(apiRequest<Customer[]>(token, '/clientes')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
   ]);
   return json({
     kind: 'page' as const,
-    sales: today?.data ?? null,
+    sales: today,
+    yesterdayCount: yesterday?.total ?? null,
     customers: customers ?? [],
     cashOpen: Boolean(cash?.aperturaVigente),
   });
+}
+
+/** Every sale since the start of today (the API pages by 50; a busy day is read whole, up to 500). */
+async function todaySales(token: string, since: string): Promise<SaleRow[]> {
+  const rows: SaleRow[] = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const result = await apiRequest<{ data: SaleRow[]; total: number }>(
+      token,
+      `/ventas?desde=${encodeURIComponent(since)}&pageSize=50&page=${page}`,
+    );
+    rows.push(...result.data);
+    if (rows.length >= result.total || result.data.length < 50) break;
+  }
+  return rows;
 }
 
 type ActionData = { intent: string; ok: boolean; message?: string; total?: string; lineas?: QuoteLine[] };
@@ -147,23 +168,37 @@ export default function Ventas() {
   const data = useLoaderData<typeof loader>();
   const { lang = 'es' } = useParams();
   if (data.kind !== 'page') return null;
+  const header = (
+    <PageHeader eyebrow="Pedidos" title="Ventas" lead="Ventas de mostrador: cargá los productos, cobrá y listo. El stock se descuenta solo." />
+  );
   if (!data.sales) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Ventas</h1>
+      <div className="ws-page ws-page--wide">
+        {header}
         <p className="ws-alert" role="alert">No pudimos cargar las ventas. Puede que tu rol no tenga acceso.</p>
       </div>
     );
   }
+  const k = salesKpis(data.sales);
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">MOSTRADOR</p>
-          <h1 className="ws-page__title">Ventas</h1>
-          <p className="ws-page__lead">Cargá los productos, cobrá y listo: el stock se descuenta solo.</p>
-        </div>
-      </div>
+      {header}
+      <KpiCards
+        label="Ventas de hoy"
+        items={[
+          {
+            icon: Receipt,
+            tone: 'blue',
+            value: k.count,
+            label: 'Ventas hoy',
+            delta: data.yesterdayCount === null ? null : deltaVsYesterday(k.count, data.yesterdayCount),
+          },
+          { icon: CircleDollarSign, tone: 'green', value: formatMoney(k.billed), label: 'Facturado hoy' },
+          { icon: Wallet, tone: 'blue', value: formatMoney(k.collected), label: 'Cobrado hoy' },
+          { icon: Clock, tone: 'orange', value: formatMoney(k.pending), label: 'Por cobrar', note: 'ventas de hoy' },
+          { icon: ShoppingCart, tone: 'red', value: formatMoney(k.average), label: 'Ticket promedio' },
+        ]}
+      />
       <div className="ws-pos">
         <NewSale customers={data.customers} cashOpen={data.cashOpen} lang={lang} />
         <TodaySales sales={data.sales} lang={lang} />
@@ -342,38 +377,49 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
 }
 
 function TodaySales({ sales }: Readonly<{ sales: SaleRow[]; lang: string }>) {
-  const collected = sales.reduce((sum, s) => sum + Number(s.total) - Number(s.saldo), 0);
   return (
-    <section className="ws-card" aria-labelledby="today-title">
-      <h2 id="today-title" className="ws-card__title">Hoy · {sales.length} {sales.length === 1 ? 'venta' : 'ventas'} · {formatMoney(collected)} cobrado</h2>
+    <section className="ws-card ws-card--table" aria-labelledby="today-title">
+      <h2 id="today-title" className="ws-card__title">
+        Ventas de hoy
+      </h2>
       {sales.length === 0 ? (
         <p className="ws-empty">Todavía no hay ventas hoy.</p>
       ) : (
-        <table className="ws-table ws-table--sales">
-          <thead>
-            <tr>
-              <th>Venta</th>
-              <th>Hora</th>
-              <th>Cliente</th>
-              <th>Cobro</th>
-              <th className="is-num">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sales.map((sale) => {
-              const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
-              return (
-                <tr key={sale.id}>
-                  <td><Link className="ws-link" to={`/panel/ventas/${sale.id}`}>{saleNumber(sale)}</Link></td>
-                  <td>{formatTime(sale.createdAt)}</td>
-                  <td>{sale.Cliente?.nombre ?? 'Consumidor final'}</td>
-                  <td><span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span></td>
-                  <td className="is-num">{formatMoney(sale.total)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="ws-table-wrap">
+          <table className="ws-table ws-table--list">
+            <thead>
+              <tr>
+                <th>N° de venta</th>
+                <th>Hora</th>
+                <th>Cliente</th>
+                <th>Cobro</th>
+                <th className="is-num">Total</th>
+                <th className="is-actions">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sales.map((sale) => {
+                const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
+                return (
+                  <tr key={sale.id}>
+                    <td className="ws-table__strong">{saleNumber(sale)}</td>
+                    <td>{formatTime(sale.createdAt)}</td>
+                    <td>{sale.Cliente?.nombre ?? 'Consumidor final'}</td>
+                    <td>
+                      <StatusPill tone={state.tone}>{state.label}</StatusPill>
+                    </td>
+                    <td className="is-num ws-table__strong">{formatMoney(sale.total)}</td>
+                    <td className="is-actions">
+                      <Link className="ws-icon-link" to={`/panel/ventas/${sale.id}`} aria-label={`Ver venta ${saleNumber(sale)}`} title="Ver venta">
+                        <Eye size={18} aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

@@ -73,6 +73,15 @@ export const DESTINATIONS = [
 
 export const returnNumber = (r: { numero: number | null; id: string }) => (r.numero ? `#${r.numero}` : `#${r.id.slice(0, 8)}`);
 
+/** The reason's label (OR-B4-035 rule 6); a free comment for «Otro» or older returns. */
+export function reasonLabel(value: string): string {
+  return RETURN_REASONS.find((reason) => reason.value === value)?.label ?? value;
+}
+
+/** Whether a closed return gave money back (not a rejected or cancelled one). */
+export const wasRefunded = (r: Pick<CustomerReturn, 'estado' | 'reembolso'>) =>
+  r.estado === 'PROCESADA' && r.reembolso?.estado === 'EXITO';
+
 /** Whole days since the sale, and whether it is still within the Business's window. */
 export function returnWindow(saleDate: string, now = new Date(), limit = RETURN_WINDOW_DAYS) {
   const days = Math.floor((now.getTime() - new Date(saleDate).getTime()) / 86_400_000);
