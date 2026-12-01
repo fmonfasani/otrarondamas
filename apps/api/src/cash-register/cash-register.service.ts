@@ -120,6 +120,20 @@ export class CashRegisterService {
     });
   }
 
+  /**
+   * Who can receive the shift in a cash count: the same active people the team list shows, minus
+   * whoever is counting (countCash rejects them), and only id + name. Whoever may count the cash
+   * needs this list, even without permission to see the team (USERS_VIEW).
+   */
+  async listShiftCandidates(companyId: string, outgoingUserId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.usuario.findMany({
+      where: { activo: true, id: { not: outgoingUserId } },
+      select: { id: true, nombre: true },
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
   async listMovements(companyId: string) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
     const opening = await this.getCurrentOpening(companyId, cashRegister.id);

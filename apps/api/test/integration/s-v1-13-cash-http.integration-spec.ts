@@ -160,7 +160,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   const credentialsOf = (user: { email: string }) => ({ email: user.email, password: PASSWORD });
 
-  // The 8 routes in scope (7 /caja handlers + POST /autorizaciones) with
+  // The 9 routes in scope (8 /caja handlers + POST /autorizaciones) with
   // VALID bodies, so a rejection is attributable to the guard/BusinessContext
   // and not to DTO validation.
   const allRoutes = (): Array<[Method, string, object | undefined]> => [
@@ -168,6 +168,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ['post', '/caja/apertura', { montoInicial: 500 }],
     ['post', '/caja/movimientos', { tipo: 'Gasto', monto: 10 }],
     ['get', '/caja/movimientos', undefined],
+    ['get', '/caja/turno/candidatos', undefined],
     ['post', '/caja/arqueo', { usuarioEntranteId: randomUUID(), efectivoContado: 0 }],
     [
       'patch',
@@ -371,7 +372,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   // ------------------------------------------------------------------ auth / guards
 
-  it('CH-01: sin token → 401 en las 8 rutas (JwtAuthGuard global intacto)', async () => {
+  it('CH-01: sin token → 401 en las 9 rutas (JwtAuthGuard global intacto)', async () => {
     for (const [method, path, body] of allRoutes()) {
       await call(method, path, undefined, body).expect(401);
     }
@@ -424,7 +425,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(movements.body).toEqual([]);
   });
 
-  it('CH-05 (caso 3): Membership B con Usuario legacy de A → 403 en las 8 rutas, nada persistido (D7)', async () => {
+  it('CH-05 (caso 3): Membership B con Usuario legacy de A → 403 en las 9 rutas, nada persistido (D7)', async () => {
     // ADR-DAT-020 / D7: caja, ventas y pedidos registran al Usuario que actuó y esa referencia
     // lleva el negocio. Un Usuario legacy de otro negocio no opera: se rechaza el contexto.
     await expectAllRoutesRejected(bearer(legacyDivergent.id, companyA.id), 403);
@@ -436,7 +437,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   // ------------------------------------------------------------------ BusinessContext cases 4-7 (fail closed)
 
-  it('CH-06 (caso 4): sin Membership ACTIVE → 403 en las 8 rutas, nada persistido', async () => {
+  it('CH-06 (caso 4): sin Membership ACTIVE → 403 en las 9 rutas, nada persistido', async () => {
     await expectAllRoutesRejected(bearer(legacyNoMembership.id, companyA.id), 403);
     const res = await call(
       'get',
@@ -446,20 +447,20 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(res.body.message).toMatch(/Sin Membership activa/);
   });
 
-  it('CH-07 (caso 5): Membership SUSPENDED → 403 en las 8 rutas, nada persistido', async () => {
+  it('CH-07 (caso 5): Membership SUSPENDED → 403 en las 9 rutas, nada persistido', async () => {
     await expectAllRoutesRejected(bearer(legacySuspended.id, companyA.id), 403);
   });
 
-  it('CH-08 (caso 6): varias Memberships ACTIVE → 409 en las 8 rutas, nada persistido', async () => {
+  it('CH-08 (caso 6): varias Memberships ACTIVE → 409 en las 9 rutas, nada persistido', async () => {
     await expectAllRoutesRejected(bearer(legacyMulti.id, companyA.id), 409);
   });
 
-  it('CH-09 (caso 7): token de cliente → 403 en las 8 rutas; usuario sin User vinculado → 404', async () => {
+  it('CH-09 (caso 7): token de cliente → 403 en las 9 rutas; usuario sin User vinculado → 404', async () => {
     await expectAllRoutesRejected(bearer(legacyUserA.id, companyA.id, [PERM], 'cliente'), 403);
     await expectAllRoutesRejected(bearer(legacyUnlinked.id, companyA.id), 404);
   });
 
-  it('CH-10: legajo PENDIENTE → 403 (ApprovedDossierGuard) en las 8 rutas, nada persistido', async () => {
+  it('CH-10: legajo PENDIENTE → 403 (ApprovedDossierGuard) en las 9 rutas, nada persistido', async () => {
     const auth = bearer(legacyUserA.id, companyA.id, [PERM], 'usuario', 'PENDIENTE');
     await expectAllRoutesRejected(auth, 403);
     const res = await call('get', '/caja/estado', auth).expect(403);
@@ -678,6 +679,21 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ).expect(200);
     expect(listA.body.map((m: { id: string }) => m.id)).not.toContain(movementB.id);
     expect(listB.body.map((m: { id: string }) => m.id)).toEqual([movementB.id]);
+  });
+
+  it('CH-30: a quién pasar el turno — solo personas activas del propio Business, sin quien arquea, solo id y nombre', async () => {
+    const res = await call(
+      'get',
+      '/caja/turno/candidatos',
+      bearer(legacyUserA.id, companyB.id),
+    ).expect(200);
+    const ids = res.body.map((u: { id: string }) => u.id);
+    expect(ids).toContain(legacyUserA2.id);
+    expect(ids).not.toContain(legacyUserA.id);
+    for (const foreign of [legacyUserB.id, legacyUserB2.id, authorizerB.id]) {
+      expect(ids).not.toContain(foreign);
+    }
+    for (const user of res.body) expect(Object.keys(user).sort()).toEqual(['id', 'nombre']);
   });
 
   it('CH-21: aislamiento de mutación — A y B no se modifican entre sí (arqueo ajeno por id)', async () => {
