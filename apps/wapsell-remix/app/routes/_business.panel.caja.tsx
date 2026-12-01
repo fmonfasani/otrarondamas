@@ -7,7 +7,7 @@ import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
 export const meta: MetaFunction = () => [{ title: 'Caja · Wapsell' }];
 
 interface CashStatus {
-  caja: { nombre: string; estado: 'ABIERTA' | 'CERRADA'; fondoFijo: string };
+  caja: { nombre: string; estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA'; fondoFijo: string };
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
 }
 interface Movement {
@@ -25,6 +25,21 @@ interface CashCount {
   efectivoEsperado: string;
   efectivoContado: string;
   diferencia: string;
+}
+/** POST /caja/arqueo answers the stored count plus whether the difference needs an authorization. */
+interface CashCountAnswer {
+  arqueo: CashCount;
+  requiereAutorizacion: boolean;
+}
+
+/**
+ * After a shift count the API leaves the register EN_ARQUEO (the opening is still current) and
+ * only accepts closing it; it is neither open for movements nor closed for a new opening.
+ */
+export function cashState(estado: string | undefined) {
+  if (estado === 'ABIERTA') return { key: 'open', label: 'Abierta', tone: 'ws-chip--success' } as const;
+  if (estado === 'EN_ARQUEO') return { key: 'counted', label: 'En arqueo', tone: 'ws-chip--warning' } as const;
+  return { key: 'closed', label: 'Cerrada', tone: 'ws-chip--muted' } as const;
 }
 
 /** Manual movement types accepted by POST /caja/movimientos (RegisterMovementDto). */
@@ -47,7 +62,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return json({ status, movements: movements ?? [], staff: staff ?? [] });
 }
 
-type ActionData = { ok: boolean; message: string; count?: CashCount };
+type ActionData = { ok: boolean; message: string; count?: CashCount; requiereAutorizacion?: boolean };
 
 const amount = (value: FormDataEntryValue | null) => parseArsNumber(value) ?? Number.NaN;
 
@@ -80,11 +95,16 @@ export async function action({ request }: ActionFunctionArgs) {
         if (!(efectivoContado >= 0) || !usuarioEntranteId) {
           return json<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
         }
-        const count = await apiRequest<CashCount>(token, '/caja/arqueo', {
+        const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
           method: 'POST',
           body: JSON.stringify({ usuarioEntranteId, efectivoContado }),
         });
-        return json<ActionData>({ ok: true, message: 'Arqueo registrado.', count });
+        return json<ActionData>({
+          ok: true,
+          message: 'Arqueo registrado.',
+          count: answer.arqueo,
+          requiereAutorizacion: answer.requiereAutorizacion,
+        });
       }
       case 'close':
         await apiRequest(token, '/caja/cierre', { method: 'POST' });
@@ -114,7 +134,8 @@ export default function CashPage() {
     );
   }
 
-  const open = status.caja.estado === 'ABIERTA';
+  const state = cashState(status.caja.estado);
+  const open = state.key === 'open';
   const opening = status.aperturaVigente;
   const outgoing = opening?.usuarioId;
   const candidates = staff.filter((user) => user.id !== outgoing);
@@ -127,12 +148,14 @@ export default function CashPage() {
           <p className="ws-page__eyebrow">{status.caja.nombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Caja</h1>
           <p className="ws-page__lead">
-            {open && opening
+            {state.key === 'open' && opening
               ? `Abierta desde ${formatDateTime(opening.fechaApertura)} con ${formatMoney(opening.montoInicial)}.`
-              : 'La caja está cerrada.'}
+              : state.key === 'counted'
+                ? 'El arqueo del turno ya está registrado. Falta cerrar la caja.'
+                : 'La caja está cerrada.'}
           </p>
         </div>
-        <span className={`ws-chip ${open ? 'ws-chip--success' : 'ws-chip--muted'}`}>{open ? 'Abierta' : 'Cerrada'}</span>
+        <span className={`ws-chip ${state.tone}`}>{state.label}</span>
       </div>
 
       {result && (
@@ -140,10 +163,22 @@ export default function CashPage() {
           {result.message}
           {result.count &&
             ` Esperado ${formatMoney(result.count.efectivoEsperado)}, contado ${formatMoney(result.count.efectivoContado)}, diferencia ${formatMoney(result.count.diferencia)}.`}
+          {result.requiereAutorizacion && ' La diferencia supera el límite: hace falta una autorización para cerrar la caja.'}
         </p>
       )}
 
-      {!open && (
+      {state.key === 'counted' && (
+        <section className="ws-card" aria-labelledby="close-title">
+          <h2 id="close-title" className="ws-card__title">Cerrar caja</h2>
+          <p className="ws-page__lead">Cerrá la caja para terminar el día. Después se puede volver a abrir con un monto inicial nuevo.</p>
+          <Form method="post">
+            <input type="hidden" name="intent" value="close" />
+            <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Cerrar caja</button>
+          </Form>
+        </section>
+      )}
+
+      {state.key === 'closed' && (
         <section className="ws-card" aria-labelledby="open-title">
           <h2 id="open-title" className="ws-card__title">Abrir caja</h2>
           <Form method="post" className="ws-form ws-form--inline">

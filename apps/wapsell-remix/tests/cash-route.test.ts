@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
-import { action } from '../app/routes/_business.panel.caja';
+import { action, cashState } from '../app/routes/_business.panel.caja';
 
 // Business panel "Caja", wired to POST /caja/apertura, /caja/movimientos, /caja/arqueo, /caja/cierre.
 async function post(fields: Record<string, string>) {
@@ -55,9 +55,32 @@ describe('cash route', () => {
     await expect(response.json()).resolves.toEqual({ ok: false, message: 'No se puede cerrar la caja sin un arqueo previo del turno' });
   });
 
+  // POST /caja/arqueo answers { arqueo, requiereAutorizacion } (CashRegisterService.countCash).
   it('returns the expected, counted and difference figures of a shift count', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(ok({ efectivoEsperado: '5850', efectivoContado: '5800', diferencia: '-50' }));
+    vi.mocked(fetch).mockResolvedValueOnce(
+      ok({ arqueo: { efectivoEsperado: '5850', efectivoContado: '5800', diferencia: '-50' }, requiereAutorizacion: false }),
+    );
     const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '5800' });
-    await expect(response.json()).resolves.toMatchObject({ ok: true, count: { diferencia: '-50' } });
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      count: { efectivoEsperado: '5850', efectivoContado: '5800', diferencia: '-50' },
+      requiereAutorizacion: false,
+    });
+  });
+
+  it('says when the difference of a shift count needs an authorization', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      ok({ arqueo: { efectivoEsperado: '5850', efectivoContado: '3000', diferencia: '-2850' }, requiereAutorizacion: true }),
+    );
+    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '3000' });
+    await expect(response.json()).resolves.toMatchObject({ ok: true, requiereAutorizacion: true });
+  });
+});
+
+describe('cash register state', () => {
+  it('after a shift count the register is neither open nor closed: it only waits to be closed', () => {
+    expect(cashState('ABIERTA').key).toBe('open');
+    expect(cashState('EN_ARQUEO')).toMatchObject({ key: 'counted', label: 'En arqueo' });
+    expect(cashState('CERRADA').key).toBe('closed');
   });
 });
