@@ -224,6 +224,9 @@ describe('P26 — CUIT validado con ARCA', () => {
       ARCA_WSAA_URL: `http://127.0.0.1:${FAKE_ARCA_PORT}/wsaa`,
       ARCA_PADRON_URL: `http://127.0.0.1:${FAKE_ARCA_PORT}/padron`,
       ARCA_SWEEP: 'off',
+      ...(process.env.ARCA_OPENSSL_PATH
+        ? { ARCA_OPENSSL_PATH: process.env.ARCA_OPENSSL_PATH }
+        : {}),
       MERCADOPAGO_CLIENT_ID: 'wapsell-app-id',
       MERCADOPAGO_CLIENT_SECRET: randomUUID(),
       MERCADOPAGO_OAUTH_REDIRECT_URI: `${BASE}/cobros/mercadopago/callback`,

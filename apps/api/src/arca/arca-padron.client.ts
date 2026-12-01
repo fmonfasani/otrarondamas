@@ -14,6 +14,8 @@ import {
 export type { ArcaLookup } from './arca-xml';
 
 const SERVICE = 'ws_sr_constancia_inscripcion';
+/** The openssl binary by absolute path (never looked up in PATH); the API image has it here. */
+const OPENSSL = process.env.ARCA_OPENSSL_PATH || '/usr/bin/openssl';
 const URLS = {
   homo: {
     wsaa: 'https://wsaahomo.afip.gov.ar/ws/services/LoginCms',
@@ -95,7 +97,10 @@ export class ArcaPadronClient {
     const now = Date.now();
     if (this.ticket && this.ticket.expiresAt - now > TICKET_MARGIN_MS) return this.ticket;
     const cached = await this.readCachedTicket();
-    if (cached && cached.expiresAt - now > TICKET_MARGIN_MS) return (this.ticket = cached);
+    if (cached && cached.expiresAt - now > TICKET_MARGIN_MS) {
+      this.ticket = cached;
+      return cached;
+    }
 
     const c = this.config();
     const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -146,7 +151,7 @@ export class ArcaPadronClient {
   private sign(tra: string, cert: string, key: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const child = execFile(
-        'openssl',
+        OPENSSL,
         ['cms', '-sign', '-signer', cert, '-inkey', key, '-nodetach', '-outform', 'DER'],
         { encoding: 'buffer', timeout: 10_000, maxBuffer: 1024 * 1024 },
         (error, stdout) => {
