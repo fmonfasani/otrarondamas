@@ -12,11 +12,7 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
   --nav-active-bg: color-mix(in srgb, var(--action-primary) 22%, var(--surface-card));
-  --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
-  --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
-  --tone-green-bg: #eef7e8; --tone-green-fg: #4f9a3a;
-  --tone-red-bg: #fcebe6; --tone-red-fg: #d9573f;
-  --tone-yellow-bg: #fdf6dc; --tone-yellow-fg: #b98a12;
+  /* --tone-* tints come from wapsell.css (one registry). */
   --tone-neutral-bg: var(--surface-card); --tone-neutral-fg: var(--text-primary);
 }
 .ws-panel a { color: inherit; }
