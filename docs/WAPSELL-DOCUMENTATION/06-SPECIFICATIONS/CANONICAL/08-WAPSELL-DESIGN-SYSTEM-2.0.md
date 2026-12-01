@@ -196,7 +196,7 @@ A consolidated visual board was generated for Design System 2.0 to make the appr
 
 The board is a visual communication artifact and reference for composition, hierarchy, density, spacing and semantic color application. It is not a production screenshot, a pixel-perfect implementation contract, or evidence that the represented workflows/data are implemented. All sample names, amounts, counts, products and order states are illustrative. The written semantic tokens, accessibility requirements and domain contracts in this specification remain authoritative where the image is ambiguous or visually inconsistent.
 
-**Visual reference asset:** `wapsell-design-system-2.0-visual-reference.jpg` (generated 1536 × 1024 board; repository asset publication tracked with this update).
+**Visual reference asset:** generated board, 1536 × 1024. The board is attached to the conversation deliverable; the repository Markdown records its scope and interpretation. The binary image itself is not yet committed to the repository.
 
 ### 5.6 Applied interface examples
 
