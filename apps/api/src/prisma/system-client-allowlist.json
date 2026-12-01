@@ -6,6 +6,7 @@
     "analytics/analytics-aggregator.service.ts",
     "analytics/analytics-dashboard.service.ts",
     "analytics/event-tracking.service.ts",
+    "arca/business-cuit.service.ts",
     "audit/audit-reporting.service.ts",
     "audit/audit.service.ts",
     "auditoria/auditoria.service.ts",
