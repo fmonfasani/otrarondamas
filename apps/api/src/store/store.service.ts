@@ -1,4 +1,5 @@
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
+import { isCuitLimited } from '../arca/cuit-deadline';
 import { OrderEventsService } from '../orders/order-events.service';
 import {
   BadRequestException,
@@ -528,8 +529,19 @@ export class StoreService {
     // Fase 3: a store that paused its orders takes none until then.
     const business = await db.empresa.findUnique({
       where: { id: companyId },
-      select: { pedidosPausadosHasta: true },
+      select: {
+        pedidosPausadosHasta: true,
+        createdAt: true,
+        cuitEstado: true,
+        cuitExento: true,
+      },
     });
+    // OR-B4-058 rule 1: 90 days without a validated CUIT, no online orders (the panel works).
+    if (business && isCuitLimited(business)) {
+      throw new ConflictException(
+        'Este negocio no está tomando pedidos online por ahora. Podés escribirle por el chat.',
+      );
+    }
     const pausedUntil = business?.pedidosPausadosHasta;
     if (pausedUntil && pausedUntil.getTime() > Date.now()) {
       const time = pausedUntil.toLocaleTimeString('es-AR', {

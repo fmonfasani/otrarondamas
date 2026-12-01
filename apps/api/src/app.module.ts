@@ -11,6 +11,7 @@ import { OffersModule } from './offers/offers.module';
 import { SalesModule } from './sales/sales.module';
 import { PaymentsModule } from './payments/payments.module';
 import { MercadoPagoModule } from './payments/mercadopago/mercadopago.module';
+import { ArcaModule } from './arca/arca.module';
 import { CashRegisterModule } from './cash-register/cash-register.module';
 import { UsersModule } from './users/users.module';
 import { InventoryModule } from './inventory/inventory.module';
@@ -60,6 +61,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     SalesModule,
     PaymentsModule,
     MercadoPagoModule,
+    ArcaModule,
     CashRegisterModule,
     UsersModule,
     InventoryModule,
