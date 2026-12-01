@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Form, Link, useLocation, useMatches } from '@remix-run/react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -212,61 +212,25 @@ export function AppShell({
   unread?: number;
   children: ReactNode;
 }) {
-  const groups = navGroups(lang, user.rol);
+  const groups = useMemo(() => navGroups(lang, user.rol), [lang, user.rol]);
   const { pathname } = useLocation();
-  const { group: currentGroup = groups[0], tab: currentTab } = activeNav(groups, pathname);
-  const [collapsed, setCollapsed] = useState(false);
-
-  useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(RAIL_KEY) === 'closed');
-    } catch {
-      /* no storage: the menu stays open */
-    }
-  }, []);
-
-  const toggle = () => {
-    setCollapsed((was) => {
-      try {
-        window.localStorage.setItem(RAIL_KEY, was ? 'open' : 'closed');
-      } catch {
-        /* no storage: only this visit */
-      }
-      return !was;
-    });
-  };
-
-  const matches = useMatches();
-  const ownHeader = matches.some((match) => (match.handle as { pageHeader?: boolean } | undefined)?.pageHeader);
-  const sectionTabs =
-    currentGroup && currentGroup.tabs.length > 1 && currentTab ? (
-      <PanelTabs tabs={currentGroup.tabs} current={currentTab} label={currentGroup.label} />
-    ) : null;
+  const { group: currentGroup = groups[0], tab: currentTab } = useMemo(() => activeNav(groups, pathname), [groups, pathname]);
+  const [collapsed, toggle] = useRailState();
+  const ownHeader = useOwnHeader();
+  const sectionTabs = useMemo(
+    () =>
+      currentGroup && currentGroup.tabs.length > 1 && currentTab ? (
+        <PanelTabs tabs={currentGroup.tabs} current={currentTab} label={currentGroup.label} />
+      ) : null,
+    [currentGroup, currentTab],
+  );
 
   const main = groups.filter((group) => !group.footer);
   const footer = groups.filter((group) => group.footer);
   const hasMessages = groups.some((group) => group.key === 'mensajeria');
-
-  const renderGroup = (group: NavGroup) => {
-    const active = group.key === currentGroup?.key;
-    return (
-      <Link
-        key={group.key}
-        to={group.tabs[0].to}
-        className={`ws-panel__nav${active ? ' is-active' : ''}`}
-        aria-current={active ? 'page' : undefined}
-        title={group.label}
-      >
-        <group.icon size={20} aria-hidden="true" />
-        <span className="ws-panel__nav-label">{group.label}</span>
-        {group.key === 'mensajeria' && unread > 0 ? (
-          <span className="ws-panel__badge" aria-label={`${unread} sin leer`}>
-            {badgeText(unread)}
-          </span>
-        ) : null}
-      </Link>
-    );
-  };
+  const renderGroup = (group: NavGroup) => (
+    <RailLink key={group.key} group={group} active={group.key === currentGroup?.key} unread={unread} />
+  );
 
   return (
     <div className={`ws-panel${collapsed ? ' is-rail-closed' : ''}`}>
@@ -340,6 +304,53 @@ export function AppShell({
         </main>
       </div>
     </div>
+  );
+}
+
+/** Whether the side menu is closed (remembered per browser), and how to flip it. */
+function useRailState(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(RAIL_KEY) === 'closed');
+    } catch {
+      /* no storage: the menu stays open */
+    }
+  }, []);
+  const toggle = () =>
+    setCollapsed((was) => {
+      try {
+        window.localStorage.setItem(RAIL_KEY, was ? 'open' : 'closed');
+      } catch {
+        /* no storage: only this visit */
+      }
+      return !was;
+    });
+  return [collapsed, toggle];
+}
+
+/** Whether the current page draws its own header (and so places the section tabs itself). */
+function useOwnHeader(): boolean {
+  return useMatches().some((match) => (match.handle as { pageHeader?: boolean } | undefined)?.pageHeader === true);
+}
+
+/** One section in the side menu (unread count on Mensajería). */
+function RailLink({ group, active, unread }: Readonly<{ group: NavGroup; active: boolean; unread: number }>) {
+  return (
+    <Link
+      to={group.tabs[0].to}
+      className={`ws-panel__nav${active ? ' is-active' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      title={group.label}
+    >
+      <group.icon size={20} aria-hidden="true" />
+      <span className="ws-panel__nav-label">{group.label}</span>
+      {group.key === 'mensajeria' && unread > 0 ? (
+        <span className="ws-panel__badge" aria-label={`${unread} sin leer`}>
+          {badgeText(unread)}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

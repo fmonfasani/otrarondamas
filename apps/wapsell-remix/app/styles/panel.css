@@ -11,6 +11,13 @@
   background: var(--background-default);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  --nav-active-bg: color-mix(in srgb, var(--action-primary) 22%, var(--surface-card));
+  --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
+  --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
+  --tone-green-bg: #eef7e8; --tone-green-fg: #4f9a3a;
+  --tone-red-bg: #fcebe6; --tone-red-fg: #d9573f;
+  --tone-yellow-bg: #fdf6dc; --tone-yellow-fg: #b98a12;
+  --tone-neutral-bg: var(--surface-card); --tone-neutral-fg: var(--text-primary);
 }
 .ws-panel a { color: inherit; }
 .ws-panel h1, .ws-panel h2, .ws-panel h3, .ws-panel p { margin: 0; }
@@ -118,7 +125,6 @@
   min-width: 0;
   padding: var(--space-24) var(--space-16) 96px;
 }
-.ws-panel { --nav-active-bg: color-mix(in srgb, var(--action-primary) 22%, var(--surface-card)); }
 
 /* Toolbar: menu button + logo, notices bell. */
 .ws-panel__brand { display: flex; align-items: center; gap: var(--space-16); }
@@ -1138,14 +1144,6 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-receipt__footer { margin: 16px 0 0; padding-top: 12px; border-top: 1px dashed var(--border-subtle, #e2ded6); text-align: center; font-size: 13px; white-space: pre-line; }
 
 /* ---------------------------------------------- Redesigned list screens (2026-12-01 mockups) */
-.ws-panel {
-  --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
-  --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
-  --tone-green-bg: #eef7e8; --tone-green-fg: #4f9a3a;
-  --tone-red-bg: #fcebe6; --tone-red-fg: #d9573f;
-  --tone-yellow-bg: #fdf6dc; --tone-yellow-fg: #b98a12;
-  --tone-neutral-bg: var(--surface-card); --tone-neutral-fg: var(--text-primary);
-}
 .ws-page > .ws-sectabs { margin-bottom: 0; }
 .ws-page__head--wide { align-items: center; }
 .ws-page__head--wide .ws-button--primary { padding-inline: 28px; }

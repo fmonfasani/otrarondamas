@@ -63,9 +63,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   let error: string | null = null;
   try {
     all = await apiRequest<OrderRow[]>(token, '/pedidos');
-  } catch (caught) {
-    if (!(caught instanceof ApiError)) throw caught;
-    error = caught.message;
+  } catch (error_) {
+    if (!(error_ instanceof ApiError)) throw error_;
+    error = error_.message;
   }
 
   const now = new Date();
@@ -83,7 +83,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     soldToday,
   };
 
-  const channels = [...new Set(all.map((order) => order.canalOrigen))].sort();
+  const channels = [...new Set(all.map((order) => order.canalOrigen))].sort((a, b) => a.localeCompare(b));
   const filtered = all.filter(
     (order) =>
       (!estado || order.estado === estado) &&
@@ -149,7 +149,7 @@ export default function OrdersPage() {
 
         {page.total === 0 ? (
           <div className="ws-empty">
-            <b>No hay pedidos con estos filtros.</b>
+            <b>No hay pedidos con estos filtros.</b>{' '}
             Los pedidos de la tienda y del chat aparecen acá. Probá con otro período o estado.
           </div>
         ) : (

@@ -162,9 +162,9 @@ export function Pagination<T>({ page, noun }: Readonly<{ page: Page<T>; noun: st
               <ChevronLeft size={18} />
             </span>
           )}
-          {pageNumbers(page.page, page.pages).map((n, i) =>
+          {pageNumbers(page.page, page.pages).map((n, i, all) =>
             n === '…' ? (
-              <span key={`gap-${i}`} className="ws-pager__gap">…</span>
+              <span key={`gap-after-${all[i - 1]}`} className="ws-pager__gap">…</span>
             ) : (
               <Link key={n} to={href(n)} className={`ws-pager__num${n === page.page ? ' is-current' : ''}`} aria-current={n === page.page ? 'page' : undefined}>
                 {n}

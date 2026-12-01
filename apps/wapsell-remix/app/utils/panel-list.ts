@@ -25,6 +25,9 @@ export const PERIODS = [
 ] as const;
 export type Period = (typeof PERIODS)[number]['value'];
 
+/** Days before today each bounded period reaches back. */
+const PERIOD_DAYS: Record<Exclude<Period, 'todo'>, number> = { hoy: 0, '7d': 6, '30d': 29 };
+
 export function parsePeriod(value: string | null, fallback: Period = '30d'): Period {
   return PERIODS.some((period) => period.value === value) ? (value as Period) : fallback;
 }
@@ -32,7 +35,7 @@ export function parsePeriod(value: string | null, fallback: Period = '30d'): Per
 /** Whether a moment falls in the period that ends today (calendar days, Argentina). */
 export function inPeriod(value: string | Date, period: Period, now = new Date()): boolean {
   if (period === 'todo') return true;
-  const span = period === 'hoy' ? 0 : period === '7d' ? 6 : 29;
+  const span = PERIOD_DAYS[period];
   const key = dayKey(value);
   return key >= dayKeyBefore(now, span) && key <= dayKey(now);
 }
