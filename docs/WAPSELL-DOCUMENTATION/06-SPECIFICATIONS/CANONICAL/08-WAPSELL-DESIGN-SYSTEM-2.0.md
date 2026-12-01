@@ -189,6 +189,131 @@ Its reusable pattern is:
 
 The pattern should be reusable across catalog, orders, customers, cash and other operational modules. Domain-specific data, calculations, permissions and actions must come from their own approved contracts; visual reference values are illustrative only.
 
+
+### 5.5 Applied interface examples
+
+The following examples define how the visual direction should be composed in real operational screens. They are illustrative UI specifications, not implemented screens or approved business rules. Data, permissions, calculations and available actions must come from the relevant product contracts.
+
+#### Example A — Business Admin dashboard
+
+**Composition**
+1. A light warm canvas using the semantic canvas background, with a persistent light sidebar and compact top bar.
+2. Page heading “Resumen”, a short secondary description and one primary action aligned right.
+3. Search field and period/filter controls below the heading.
+4. Metric cards: “Ventas del día”, “Pedidos pendientes”, “Productos con bajo stock” and “Clientes activos”.
+5. Each card uses a neutral white surface, thin border, near-black value, muted label and one small tinted icon container. Do not color the entire card.
+6. A lower content area with a recent-orders table and stock/attention panel.
+7. One terracotta primary CTA; secondary actions remain neutral or use soft semantic tints.
+
+**Visual hierarchy**
+- Page title: 28 px, near-black.
+- Metric value: 24–28 px, semibold, near-black.
+- Metric label: 14 px, secondary neutral.
+- Supporting delta/help: 12 px, neutral; green/red only when the delta meaning is explicitly positive/negative.
+- Cards: default surface, subtle border, medium radius, no heavy shadow.
+
+| Dashboard element | Treatment |
+|---|---|
+| Main canvas | Warm light neutral #FAF9F5 |
+| Metric card | White-matte #FFFEFD, subtle neutral border |
+| Sales metric icon | Soft terracotta tint; not a terracotta full-card fill |
+| Pending orders icon | Soft yellow tint with readable dark icon |
+| Low stock icon | Soft red tint; pair with “Revisar stock” label |
+| Active customers icon | Soft blue tint |
+| Primary action | Terracotta CTA, contrast-validated |
+| Secondary action | Neutral outline or soft blue informational treatment |
+
+#### Example B — Product catalog / inventory
+
+**Composition**
+1. Header “Productos” with supporting text and a terracotta “Agregar producto” primary action.
+2. Search field; category, status and stock filters appear as compact filter controls.
+3. Toolbar displays selected-item count and contextual bulk actions only after selection.
+4. Product list/table uses a neutral surface, thin separators and clear column alignment.
+5. Product identity combines a small thumbnail, product name and muted SKU/category metadata.
+6. Price and stock quantities remain near-black; stock state uses a semantic badge plus text.
+7. Row actions are quiet icon buttons or a contextual menu, not multiple saturated buttons.
+
+| Element | Example treatment |
+|---|---|
+| Product thumbnail | Small image on neutral background; consistent aspect ratio |
+| Product name | 14–16 px, semibold, near-black |
+| SKU/category | 12 px, secondary neutral |
+| Price | 14 px, semibold, near-black; aligned consistently |
+| Stock available | Soft green badge + “Disponible” |
+| Low stock | Soft yellow/red badge according to severity + explicit text |
+| Row actions | Neutral icon buttons; destructive action in menu or soft red treatment |
+| Empty catalog | Neutral EmptyState with concise explanation and one primary CTA |
+
+#### Example C — Orders table
+
+**Composition**
+- Page title “Pedidos”, period selector and search.
+- Filter tabs: “Todos”, “Pendientes”, “En preparación”, “Enviados” and “Cancelados”.
+- Table columns: order number, customer, date, total, payment status, fulfillment status and actions.
+- Statuses use compact badges with text and optional icon; color alone never conveys state.
+- Row hover uses a subtle neutral surface. Selected rows use restrained neutral/blue tint and a visible indicator.
+- Destructive/cancel actions are separated from routine navigation and require confirmation when consequential.
+
+| State | Visual treatment | Label example |
+|---|---|---|
+| Paid / completed | Soft green tint | “Pagado” / “Entregado” |
+| Pending | Soft yellow tint | “Pendiente” |
+| In process | Soft blue tint | “En preparación” |
+| Failed / canceled | Soft red tint | “Fallido” / “Cancelado” |
+
+The exact order-state model must be defined by the Orders domain contract. Labels above are presentation examples only.
+
+#### Example D — Forms and data entry
+
+**Composition**
+- Form content sits on a light surface with a clear title, short instruction and grouped fields.
+- Labels are visible above controls; placeholders are examples, not substitutes for labels.
+- Required fields are indicated consistently. Helper text sits below the input in secondary neutral text.
+- Inputs use white-matte backgrounds, subtle neutral borders and a clear focus ring.
+- Validation errors use a soft red surface or red text/icon next to the field, with an explicit message.
+- Primary submit is terracotta; cancel/back is neutral. Destructive actions are separated from the main submit action.
+
+| Form state | Border / surface | Supporting behavior |
+|---|---|---|
+| Default | Neutral border, white surface | Label and optional helper text |
+| Focus | Visible focus token; stronger border | Keyboard focus must be obvious |
+| Error | Red semantic border/tint | Specific message explains how to fix it |
+| Disabled | Neutral muted surface and text | Legible; not confused with read-only |
+| Success | Neutral surface with concise green confirmation | Do not rely on green alone |
+
+#### Example E — Button system
+
+| Variant | Appearance | Appropriate use | Avoid |
+|---|---|---|---|
+| Primary | Terracotta fill with validated foreground contrast | Main action in a view or dialog | Multiple competing primary CTAs |
+| Secondary | Neutral surface, neutral border and dark text | Cancel, back, low-priority actions | Bright saturated fill |
+| Informational | Soft blue surface (#E8EEF2) and muted blue text (#49677E), illustrative | “Consultar información”, “Ver detalle” | Using blue for destructive or success actions |
+| Destructive | Soft red surface (#F1E5E2) and muted red text (#89564E), illustrative | “Eliminar producto”, irreversible operations | Strong red fill for routine actions |
+| Ghost / icon | Transparent or neutral hover surface | Inline actions and toolbar icons | Hiding accessible names/tooltips |
+
+Button examples:
+- **Primary:** “Guardar cambios” — terracotta CTA.
+- **Secondary:** “Cancelar” — neutral outline.
+- **Informational:** “Consultar información” — matte soft blue.
+- **Destructive:** “Eliminar producto” — matte soft red; confirmation dialog when impact warrants it.
+- **Disabled:** readable and visibly unavailable; do not communicate disabled state through opacity alone.
+
+#### Example F — Cards, badges and icon containers
+
+- **Metric card:** white-matte surface, thin border, one icon container, one dominant value, one concise label and optional supporting delta.
+- **Product card:** neutral surface, product image, name, category, price and stock badge; actions remain visually subordinate.
+- **Status badge:** compact pill with semantic tint, readable text and optional icon. Badge colors never replace the status label.
+- **Icon container:** small tinted square/circle around a line icon. Tint is a supporting cue; icon and adjacent label carry meaning.
+- **Alert:** neutral container with semantic icon and concise title/body. Use a stronger colored border or tint only for warning/error severity.
+
+#### Example G — Responsive behavior
+
+- Desktop Admin: persistent sidebar, full table columns, metric cards in a four-column grid when space permits.
+- Tablet: sidebar may collapse to compact navigation; metric cards reflow to two columns; filters wrap without clipping.
+- Mobile: navigation becomes a compact menu; metric cards stack or use two columns only when legible; tables become designed row cards or horizontally scrollable regions with clear affordance.
+- Touch targets, focus visibility, text zoom and content order remain usable at every breakpoint.
+
 ## 6. Dark surfaces and visual assets
 
 Dark backgrounds may be used for:
