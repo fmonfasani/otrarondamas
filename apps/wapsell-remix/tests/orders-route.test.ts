@@ -24,21 +24,33 @@ describe('orders routes', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists orders filtered by an allowed state only', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(ok([{ id: 'o-1', estado: 'RECIBIDO' }]));
+    const recent = new Date().toISOString();
+    const orders = [
+      { id: 'o-1', estado: 'RECIBIDO', total: '100', createdAt: recent, canalOrigen: 'web' },
+      { id: 'o-2', estado: 'ENTREGADO', total: '50', createdAt: recent, canalOrigen: 'messaging' },
+    ];
+    vi.mocked(fetch).mockResolvedValueOnce(ok(orders));
     const response = (await ordersLoader({
       request: await authedRequest('http://app.test/panel/pedidos?estado=RECIBIDO'),
       params: { lang: 'es' },
       context: {},
     })) as Response;
-    await expect(response.json()).resolves.toEqual({ orders: [{ id: 'o-1', estado: 'RECIBIDO' }], error: null });
-    expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://api.test/pedidos?estado=RECIBIDO');
+    const body = await response.json();
+    expect(body.page.rows.map((o: { id: string }) => o.id)).toEqual(['o-1']);
+    expect(body.kpis).toMatchObject({ today: 2, toConfirm: 1, soldToday: 150 });
+    expect(body.channels).toEqual(['messaging', 'web']);
+    // The whole list comes from the API; the page filters it.
+    expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://api.test/pedidos');
 
-    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'u-1' })).mockResolvedValueOnce(ok([]));
-    await ordersLoader({
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'u-1' })).mockResolvedValueOnce(ok(orders));
+    const unknown = (await ordersLoader({
       request: await authedRequest('http://app.test/panel/pedidos?estado=DROP%20TABLE'),
       params: { lang: 'es' },
       context: {},
-    });
+    })) as Response;
+    const all = await unknown.json();
+    expect(all.filters.estado).toBe('');
+    expect(all.page.total).toBe(2);
     expect(vi.mocked(fetch).mock.calls[3][0]).toBe('http://api.test/pedidos');
   });
 
