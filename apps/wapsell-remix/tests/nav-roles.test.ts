@@ -1,33 +1,75 @@
 import { describe, expect, it } from 'vitest';
-import { navItems } from '../app/components/panel/AppShell';
+import { activeNav, navGroups, navItems } from '../app/components/panel/AppShell';
 
 const labels = (role?: string) => navItems('es', role).map((item) => item.label);
+const sections = (role?: string) => navGroups('es', role).map((group) => group.label);
 
 describe('panel menu by role (mirrors the API role matrix)', () => {
-  it('shows the Owner every section', () => {
+  it('shows the Owner every section, in the Owner-approved order, with Ajustes at the bottom', () => {
+    expect(sections('OWNER')).toEqual([
+      'Inicio', 'Mensajería', 'Pedidos', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarela de pagos', 'Reportes', 'Ajustes',
+    ]);
+    expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Devoluciones', 'Clientes', 'Caja', 'Mercadería', 'Inventario', 'Compras', 'Reportes', 'Equipo', 'Auditoría', 'Cobros', 'Tu marca', 'Ajustes',
+      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Devoluciones', 'Caja', 'Clientes',
+      'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
+      'Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
     ]);
   });
 
-  it('hides from the Admin only the payment account', () => {
-    expect(labels('ADMIN')).not.toContain('Cobros');
+  it('hides from the Admin only the payment account and the brand', () => {
+    expect(sections('ADMIN')).not.toContain('Pasarela de pagos');
     expect(labels('ADMIN')).not.toContain('Tu marca'); // BRAND_MANAGE: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
   });
 
-  it('shows the Vendedor selling sections, not purchases, team or payments', () => {
-    expect(labels('VENDEDOR')).toEqual(['Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Devoluciones', 'Clientes', 'Caja', 'Mercadería', 'Inventario', 'Auditoría']);
+  it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
+    expect(labels('VENDEDOR')).toEqual([
+      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+    ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
 
-  it('shows the Gestor de stock stock sections, not selling, customers or cash', () => {
-    expect(labels('GESTOR_DE_STOCK')).toEqual(['Inicio', 'Mensajes', 'Pedidos', 'Devoluciones', 'Mercadería', 'Inventario', 'Compras', 'Auditoría']);
+  it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
+    expect(labels('GESTOR_DE_STOCK')).toEqual([
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Devoluciones', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
+    ]);
   });
 
-  // OR-B4-041: everyone has an audit trail (their own; the Owner sees all of it).
-  it('keeps every section when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(16);
+  it('keeps every screen when the role is unknown to the caller', () => {
+    expect(labels()).toHaveLength(21);
+  });
+
+  it('links a section to its first screen the role can open', () => {
+    const colaboradores = navGroups('es', 'VENDEDOR').find((group) => group.key === 'colaboradores');
+    expect(colaboradores?.tabs[0].to).toBe('/panel/mi-legajo');
+  });
+});
+
+describe('active section and tab', () => {
+  const groups = navGroups('es', 'OWNER');
+  const at = (path: string) => {
+    const { group, tab } = activeNav(groups, path);
+    return [group?.label, tab?.label];
+  };
+
+  it('picks the most specific screen', () => {
+    expect(at('/panel/pedidos/vivo')).toEqual(['Pedidos', 'Pedidos en vivo']);
+    expect(at('/panel/pedidos/abc-123')).toEqual(['Pedidos', 'Pedidos']);
+    expect(at('/panel/mercaderia/ofertas')).toEqual(['Gestión de Inventario', 'Ofertas']);
+    expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Mercadería']);
+    expect(at('/panel/inventario/conteo')).toEqual(['Gestión de Inventario', 'Stock']);
+    expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
+  });
+
+  it('marks Inicio only on the home page itself', () => {
+    expect(at('/panel')).toEqual(['Inicio', 'Inicio']);
+    expect(at('/panel/perfil')).toEqual([undefined, undefined]);
+  });
+
+  it('does not confuse screens that share a prefix', () => {
+    expect(at('/panel/mercaderias')).toEqual([undefined, undefined]);
   });
 });
