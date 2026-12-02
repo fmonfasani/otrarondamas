@@ -1,10 +1,13 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
+import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Caja · Wapsell' }];
+export const handle = { pageHeader: true };
 
 interface CashStatus {
   caja: { nombre: string; estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA'; fondoFijo: string };
@@ -50,6 +53,26 @@ export const MOVEMENT_TYPES = [
   { value: 'Retiro', label: 'Retiro' },
 ];
 const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro']);
+
+/** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
+export function shiftTotals(initial: number, movements: ReadonlyArray<{ tipo: string; monto: string }>) {
+  let inflow = 0;
+  let outflow = 0;
+  for (const movement of movements) {
+    const value = Number(movement.monto) || 0;
+    if (OUTFLOWS.has(movement.tipo)) outflow += value;
+    else inflow += value;
+  }
+  return { inflow, outflow, expected: initial + inflow - outflow };
+}
+
+function cashLead(stateKey: string, opening: CashStatus['aperturaVigente']): string {
+  if (stateKey === 'open' && opening) {
+    return `Abierta desde ${formatDateTime(opening.fechaApertura)} con ${formatMoney(opening.montoInicial)}. Registrá gastos y retiros, y hacé el arqueo al cambiar de turno.`;
+  }
+  if (stateKey === 'counted') return 'El arqueo del turno ya está registrado. Falta cerrar la caja.';
+  return 'La caja está cerrada. Abrila con el efectivo inicial para empezar a cobrar en efectivo.';
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -127,8 +150,8 @@ export default function CashPage() {
 
   if (!status) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Caja</h1>
+      <div className="ws-page ws-page--wide">
+        <PageHeader eyebrow="Caja" title="Caja" />
         <p className="ws-alert" role="alert">No pudimos cargar la caja. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -139,24 +162,30 @@ export default function CashPage() {
   const opening = status.aperturaVigente;
   const outgoing = opening?.usuarioId;
   const candidates = staff.filter((user) => user.id !== outgoing);
-  const total = movements.reduce((sum, m) => sum + (OUTFLOWS.has(m.tipo) ? -1 : 1) * Number(m.monto), 0);
+  const totals = shiftTotals(Number(opening?.montoInicial ?? 0), movements);
+  const total = totals.inflow - totals.outflow;
 
   return (
-    <div className="ws-page">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{status.caja.nombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Caja</h1>
-          <p className="ws-page__lead">
-            {state.key === 'open' && opening
-              ? `Abierta desde ${formatDateTime(opening.fechaApertura)} con ${formatMoney(opening.montoInicial)}.`
-              : state.key === 'counted'
-                ? 'El arqueo del turno ya está registrado. Falta cerrar la caja.'
-                : 'La caja está cerrada.'}
-          </p>
-        </div>
-        <span className={`ws-chip ${state.tone}`}>{state.label}</span>
-      </div>
+    <div className="ws-page ws-page--wide">
+      <PageHeader
+        eyebrow={status.caja.nombre}
+        title="Caja"
+        lead={cashLead(state.key, opening)}
+        action={<span className={`ws-chip ${state.tone} ws-chip--lg`}>{state.label}</span>}
+      />
+
+      {open && opening ? (
+        <KpiCards
+          label="El turno"
+          items={[
+            { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
+            { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
+            { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros y egresos' },
+            { icon: Banknote, tone: 'yellow', value: formatMoney(totals.expected), label: 'Efectivo esperado', note: 'lo que debería haber' },
+            { icon: ListChecks, tone: 'neutral', value: movements.length, label: 'Movimientos' },
+          ]}
+        />
+      ) : null}
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
@@ -204,18 +233,35 @@ export default function CashPage() {
             {movements.length === 0 ? (
               <div className="ws-empty"><b>Sin movimientos todavía.</b> Las ventas en efectivo y los movimientos manuales aparecen acá.</div>
             ) : (
-              <div className="ws-list">
-                {movements.map((movement) => (
-                  <div key={movement.id} className="ws-list__row">
-                    <span className="ws-list__main">
-                      <b>{movement.tipo}</b>
-                      <span>{movement.descripcion ?? '—'} · {formatDateTime(movement.createdAt)}</span>
-                    </span>
-                    <span className="ws-list__aside">
-                      {OUTFLOWS.has(movement.tipo) ? '−' : '+'}{formatMoney(movement.monto)}
-                    </span>
-                  </div>
-                ))}
+              <div className="ws-table-wrap">
+                <table className="ws-table ws-table--list">
+                  <thead>
+                    <tr>
+                      <th>Hora</th>
+                      <th>Tipo</th>
+                      <th>Descripción</th>
+                      <th className="is-num">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movements.map((movement) => {
+                      const out = OUTFLOWS.has(movement.tipo);
+                      return (
+                        <tr key={movement.id}>
+                          <td>{formatDateTime(movement.createdAt)}</td>
+                          <td>
+                            <StatusPill tone={out ? 'primary' : 'success'}>{movement.tipo}</StatusPill>
+                          </td>
+                          <td>{movement.descripcion ?? '—'}</td>
+                          <td className="is-num ws-table__strong">
+                            {out ? '−' : '+'}
+                            {formatMoney(movement.monto)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>

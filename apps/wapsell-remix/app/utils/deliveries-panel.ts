@@ -22,8 +22,8 @@ const CLOSED = new Set(['ENTREGADO', 'PARCIALMENTE_ENTREGADO', 'CANCELADO']);
 export function deliveryState(d: Pick<DeliveryRow, 'estado' | 'repartidorId'>): { key: string; label: string; tone: string } {
   if (d.estado === 'ENTREGADO') return { key: 'entregada', label: 'Entregada', tone: 'success' };
   if (d.estado === 'PARCIALMENTE_ENTREGADO') return { key: 'entregada', label: 'Entrega parcial', tone: 'warning' };
-  if (d.estado === 'CANCELADO') return { key: 'cancelada', label: 'Cancelada', tone: 'muted' };
-  if (d.estado === 'ENTREGA_FALLIDA') return { key: 'fallida', label: 'Con inconveniente', tone: 'primary' };
+  if (d.estado === 'CANCELADO') return { key: 'cancelada', label: 'Cancelada', tone: 'danger' };
+  if (d.estado === 'ENTREGA_FALLIDA') return { key: 'fallida', label: 'Con inconveniente', tone: 'danger' };
   if (d.estado === 'EN_CAMINO') return { key: 'en-reparto', label: 'En reparto', tone: 'secondary' };
   if (!d.repartidorId) return { key: 'por-asignar', label: 'Por asignar', tone: 'warning' };
   return { key: 'asignada', label: 'Asignada', tone: 'secondary' };
