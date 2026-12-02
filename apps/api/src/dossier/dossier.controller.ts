@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -18,6 +19,7 @@ import 'multer';
 import { DossierService } from './dossier.service';
 import { UpdateDossierDto } from './dto/update-dossier.dto';
 import { UploadDocumentDto } from './dto/upload-document.dto';
+import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ExtractBusinessContext } from '../business-context/extract-business-context.decorator';
 import { BusinessContextGuard } from '../business-context/business-context.guard';
@@ -77,14 +79,30 @@ export class DossierController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const dossier = await this.dossierService.getOrCreateForUser(user.id);
-    return this.dossierService.uploadDocument(dossier.id, dto, file);
+    const document = await this.dossierService.uploadDocument(dossier.id, dto, file);
+    await this.dossierService.resubmitIfRejected(user.id);
+    return document;
   }
 
   @CanonicalPermission(AUTHENTICATED)
   @Get('mi-legajo/estado')
   async myStatus(@CurrentUser() user: AuthenticatedUser) {
     const verification = await this.dossierService.verifyRoleComplete(user.id, user.rol);
-    return { estadoLegajo: user.estadoLegajo, ...verification };
+    // OR-B4-060: the state comes from the database, not the session, so a rejection (and its
+    // reason) shows without signing in again.
+    const current = await this.prisma.usuario.findUnique({
+      where: { id: user.id },
+      select: {
+        estadoLegajo: true,
+        Legajo: { select: { rechazoMotivo: true, rechazadoAt: true } },
+      },
+    });
+    return {
+      estadoLegajo: current?.estadoLegajo ?? user.estadoLegajo,
+      rechazoMotivo: current?.Legajo?.rechazoMotivo ?? null,
+      rechazadoAt: current?.Legajo?.rechazadoAt ?? null,
+      ...verification,
+    };
   }
 
   /**
@@ -148,6 +166,10 @@ export class DossierController {
     if (updated.count !== 1) {
       throw new NotFoundException('Usuario no encontrado');
     }
+    await this.prisma.legajo.updateMany({
+      where: { usuarioId: userId, empresaId: businessId },
+      data: { rechazoMotivo: null, rechazadoAt: null },
+    });
     // OR-B4-041.
     await recordAudit(this.prisma, businessId, approver?.id ?? null, {
       accion: 'LEGAJO_APROBADO',
@@ -157,6 +179,53 @@ export class DossierController {
       despues: { nombre: userRecord.nombre, estadoLegajo: 'APROBADO' },
     });
     return { aprobado: true, faltantes: [] };
+  }
+
+  /**
+   * OR-B4-060 — the Owner sends a pending dossier back with a reason. The person keeps not
+   * operating, sees the reason in Mi legajo, and correcting anything sends it again.
+   */
+  @RequirePermission('usuarios.gestionar')
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':usuarioId/rechazar')
+  @UseGuards(BusinessContextGuard)
+  async reject(
+    @Param('usuarioId') userId: string,
+    @Body() dto: RejectDossierDto,
+    @ExtractBusinessContext() businessId: string,
+    @CurrentUser() actor?: AuthenticatedUser,
+  ) {
+    const userRecord = await this.prisma.usuario.findFirst({
+      where: { id: userId, empresaId: businessId },
+      select: { id: true, nombre: true, rol: true, estadoLegajo: true },
+    });
+    if (!userRecord) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    if (userRecord.rol === 'OWNER') {
+      throw new BadRequestException('El legajo del Owner no se rechaza');
+    }
+    const motivo = dto.motivo.trim();
+    const updated = await this.prisma.usuario.updateMany({
+      where: { id: userId, empresaId: businessId, estadoLegajo: 'PENDIENTE' },
+      data: { estadoLegajo: 'RECHAZADO' },
+    });
+    if (updated.count !== 1) {
+      throw new BadRequestException('Solo se rechaza un legajo que está esperando aprobación');
+    }
+    const dossier = await this.dossierService.getOrCreateForUser(userId);
+    await this.prisma.legajo.update({
+      where: { id: dossier.id },
+      data: { rechazoMotivo: motivo, rechazadoAt: new Date() },
+    });
+    await recordAudit(this.prisma, businessId, actor?.id ?? null, {
+      accion: 'LEGAJO_RECHAZADO',
+      entidad: 'Usuario',
+      entidadId: userId,
+      antes: { nombre: userRecord.nombre, estadoLegajo: 'PENDIENTE' },
+      despues: { nombre: userRecord.nombre, estadoLegajo: 'RECHAZADO', motivo },
+    });
+    return { rechazado: true, motivo };
   }
 
   /**

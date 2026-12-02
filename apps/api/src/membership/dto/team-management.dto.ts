@@ -1,4 +1,4 @@
-import { IsIn, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { INVITABLE_ROLES } from '../../invitations/dto/create-invitation.dto';
 
 /* eslint-disable indent -- known false positive of the base `indent` rule with decorators */
@@ -10,4 +10,10 @@ export class ChangeRoleDto {
 export class HandOverDto {
   @IsUUID()
   aMembershipId: string;
+}
+
+export class RemoveMemberDto {
+  @IsOptional()
+  @IsUUID()
+  aMembershipId?: string;
 }

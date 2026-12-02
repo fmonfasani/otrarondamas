@@ -814,19 +814,19 @@ model Invitacion {
 }
 
 model Legajo {
-  id               String            @id @default(uuid())
-  empresaId        String
-  usuarioId        String?           @unique
-  clienteId        String?           @unique
-  cuit             String?
-  razonSocial      String?
-  condicionIva     String?
-  tipoFactura      String?
-  dni              String?
-  telefono         String?
-  direccion        String?
-  vehiculoDatos    String?
-  licenciaConducir String?
+  id                        String            @id @default(uuid())
+  empresaId                 String
+  usuarioId                 String?           @unique
+  clienteId                 String?           @unique
+  cuit                      String?
+  razonSocial               String?
+  condicionIva              String?
+  tipoFactura               String?
+  dni                       String?
+  telefono                  String?
+  direccion                 String?
+  vehiculoDatos             String?
+  licenciaConducir          String?
   /// OR-B4-059 — identity checked with ARCA (padrón A13) from the DNI: VERIFICADA | NO_COINCIDE |
   /// NO_ENCONTRADA | PENDIENTE. Only the name and the key state are kept from ARCA's answer.
   cuil                      String?
@@ -836,12 +836,15 @@ model Legajo {
   identidadMotivo           String?
   identidadIntentoAt        DateTime?
   identidadVerificadaAt     DateTime?
+  /// OR-B4-060 — why the Owner sent the dossier back, and when; cleared on approval.
+  rechazoMotivo             String?
+  rechazadoAt               DateTime?
   identidadConsentimientoAt DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  DocumentoLegajo  DocumentoLegajo[]
-  Cliente          Cliente?          @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
-  Usuario          Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+  DocumentoLegajo           DocumentoLegajo[]
+  Cliente                   Cliente?          @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                   Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([empresaId, id])
@@ -884,6 +887,8 @@ model Membership {
   updatedAt               DateTime                  @updatedAt
   /// E2b — when this person last left the panel of this business («últ. vez»).
   lastSeenAt              DateTime?
+  /// OR-B4-060 — when the person was removed from the team (status INACTIVE).
+  bajaAt                  DateTime?
   ConversationParticipant ConversationParticipant[]
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   User                    User                      @relation(fields: [userId], references: [id])
@@ -1858,6 +1863,8 @@ enum EstadoCompra {
 enum EstadoLegajo {
   PENDIENTE
   APROBADO
+  /// OR-B4-060 — the Owner sent it back with a reason; correcting it makes it PENDIENTE again.
+  RECHAZADO
 }
 
 enum EstadoPago {
@@ -1977,6 +1984,8 @@ enum EstadoVenta {
 enum MembershipStatus {
   ACTIVE
   SUSPENDED
+  /// OR-B4-060 — removed from the team for good (logical delete; see Membership.bajaAt).
+  INACTIVE
 }
 
 enum MessagingAssociationType {

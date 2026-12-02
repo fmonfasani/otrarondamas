@@ -290,4 +290,84 @@ describe('S-V1-02 — team invitations end to end', () => {
       expect.arrayContaining(['EQUIPO_INVITACION_REENVIADA', 'EQUIPO_INVITACION_ANULADA']),
     );
   });
+
+  // OR-B4-060 stage A-2: reject a dossier with a reason, and remove a person for good.
+  it('rejects a pending dossier with a reason; correcting it sends it again', async () => {
+    const usuario = await prisma.usuario.findUnique({ where: { email: email() } });
+    const id = usuario?.id as string;
+    await request(BASE)
+      .patch(`/legajo/${id}/rechazar`)
+      .set('Authorization', ownerAuth())
+      .send({ motivo: 'no' })
+      .expect(400);
+    await request(BASE)
+      .patch(`/legajo/${id}/rechazar`)
+      .set('Authorization', invitedAuth)
+      .send({ motivo: 'Falta la foto del DNI' })
+      .expect(403);
+    await request(BASE)
+      .patch(`/legajo/${id}/rechazar`)
+      .set('Authorization', ownerAuth())
+      .send({ motivo: 'Falta la foto del DNI' })
+      .expect(200);
+    const status = await request(BASE)
+      .get('/legajo/mi-legajo/estado')
+      .set('Authorization', invitedAuth)
+      .expect(200);
+    expect(status.body).toMatchObject({
+      estadoLegajo: 'RECHAZADO',
+      rechazoMotivo: 'Falta la foto del DNI',
+    });
+    // Only a pending dossier is rejected.
+    await request(BASE)
+      .patch(`/legajo/${id}/rechazar`)
+      .set('Authorization', ownerAuth())
+      .send({ motivo: 'Otra vez' })
+      .expect(400);
+    await request(BASE)
+      .patch('/legajo/mi-legajo')
+      .set('Authorization', invitedAuth)
+      .send({ telefono: '1122334455' })
+      .expect(200);
+    const again = await prisma.usuario.findUnique({ where: { id } });
+    expect(again?.estadoLegajo).toBe('PENDIENTE');
+    const audit = await prisma.auditLog.findFirst({
+      where: { empresaId: company.id, accion: 'LEGAJO_RECHAZADO', entidadId: id },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it('removes the person for good: no access, not reactivable, history kept', async () => {
+    const team = (await request(BASE).get('/memberships').set('Authorization', ownerAuth())).body;
+    const vale = team.find((m: { nombre: string }) => m.nombre === 'Vale Vendedora');
+    const me = team.find((m: { isViewer: boolean }) => m.isViewer);
+    await request(BASE)
+      .post(`/memberships/${me.membershipId}/baja`)
+      .set('Authorization', ownerAuth())
+      .send({})
+      .expect(409);
+    const res = await request(BASE)
+      .post(`/memberships/${vale.membershipId}/baja`)
+      .set('Authorization', ownerAuth())
+      .send({})
+      .expect(200);
+    expect(res.body).toMatchObject({ status: 'INACTIVE', chats: 0, entregas: 0 });
+    await request(BASE)
+      .get('/messaging/conversations/contacts')
+      .set('Authorization', invitedAuth)
+      .expect((r) => expect([401, 403]).toContain(r.status));
+    await request(BASE)
+      .patch(`/memberships/${vale.membershipId}/reactivate`)
+      .set('Authorization', ownerAuth())
+      .expect(409);
+    const after = (await request(BASE).get('/memberships').set('Authorization', ownerAuth())).body;
+    expect(
+      after.find((m: { membershipId: string }) => m.membershipId === vale.membershipId),
+    ).toMatchObject({
+      status: 'INACTIVE',
+      bajaAt: expect.any(String),
+    });
+    const usuario = await prisma.usuario.findUnique({ where: { email: email() } });
+    expect(usuario?.activo).toBe(false);
+  });
 });

@@ -26,6 +26,12 @@ export class ApprovedDossierGuard implements CanActivate {
       return true;
     }
 
+    if (user.estadoLegajo === 'RECHAZADO') {
+      // OR-B4-060: the Owner sent it back with a reason; correcting it sends it again.
+      throw new ForbiddenException(
+        'Tu legajo fue rechazado — revisá el motivo en Mi legajo, corregilo y esperá la aprobación.',
+      );
+    }
     if (user.estadoLegajo === 'PENDIENTE') {
       throw new ForbiddenException(
         'Tu legajo todavía no fue aprobado por el dueño — completalo y esperá la aprobación antes de operar.',

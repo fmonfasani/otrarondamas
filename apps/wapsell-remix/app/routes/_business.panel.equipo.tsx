@@ -17,6 +17,7 @@ import {
   ROLE_LABELS,
   STATUS_INFO,
   canChangeStatus,
+  canRemove,
   dossierInfo,
   formatCuil,
   handOverTargets,
@@ -24,6 +25,7 @@ import {
   invitationActions,
   invitationState,
   roleOptionsFor,
+  teamOrder,
   looksLikeEmail,
   missingSentence,
   type Invitation,
@@ -183,6 +185,41 @@ export async function action({ request }: ActionFunctionArgs) {
         { method: 'POST', body: JSON.stringify({ aMembershipId: to }) },
       );
       return json<ActionData>({ ok: true, intent, message: handOverSentence(moved) });
+    }
+    if (intent === 'reject') {
+      // OR-B4-060 — the dossier goes back to the person with a reason.
+      const motivo = String(form.get('motivo') ?? '').trim();
+      if (motivo.length < 5) {
+        return json<ActionData>(
+          { ok: false, intent, message: 'Escribí qué tiene que corregir (al menos 5 letras).' },
+          { status: 400 },
+        );
+      }
+      await apiRequest(token, `/legajo/${id('usuarioId')}/rechazar`, {
+        method: 'PATCH',
+        body: JSON.stringify({ motivo }),
+      });
+      return json<ActionData>({
+        ok: true,
+        intent,
+        message:
+          'Legajo rechazado. La persona ve el motivo en Mi legajo; cuando lo corrija vuelve a revisión.',
+      });
+    }
+    if (intent === 'remove') {
+      // OR-B4-060 — removal for good (logical); pending work goes to someone else first.
+      const to = String(form.get('aMembershipId') ?? '');
+      const done = await apiRequest<{ chats: number; entregas: number }>(
+        token,
+        `/memberships/${id('membershipId')}/baja`,
+        { method: 'POST', body: JSON.stringify(to ? { aMembershipId: to } : {}) },
+      );
+      const moved = done.chats || done.entregas ? ` ${handOverSentence(done)}` : '';
+      return json<ActionData>({
+        ok: true,
+        intent,
+        message: `Dado de baja: ya no puede entrar. Su historial queda guardado.${moved}`,
+      });
     }
     if (intent === 'cancel-invite') {
       await apiRequest(token, `/invitaciones/${id('invitationId')}/anular`, { method: 'POST' });
@@ -402,7 +439,7 @@ function TeamTable({
             </tr>
           </thead>
           <tbody>
-            {team.map((member) => {
+            {teamOrder(team).map((member) => {
               const status = STATUS_INFO[member.status] ?? { label: member.status, tone: 'muted' };
               const dossier = dossierInfo(member.estadoLegajo);
               return (
@@ -433,6 +470,9 @@ function TeamTable({
                         </span>
                       )}
                     </span>
+                    {member.estadoLegajo === 'RECHAZADO' && member.rechazoMotivo && (
+                      <small className="ws-meta">Rechazado: {member.rechazoMotivo}</small>
+                    )}
                     {member.role !== 'OWNER' && member.identidad?.estado === 'VERIFICADA' && (
                       <small className="ws-meta">
                         ARCA: {member.identidad.nombreArca} · CUIL{' '}
@@ -499,7 +539,20 @@ function MemberTools({
   const canHandOver = !member.isViewer && canChangeStatus(member, viewerRole) && targets.length > 0;
   const canSuspend = canChangeStatus(member, viewerRole);
   const canResetMfa = viewerRole === 'OWNER' && member.role !== 'OWNER' && !member.isViewer;
-  if (roles.length === 0 && !canHandOver && !canSuspend && !canResetMfa) return null;
+  const canReject =
+    member.estadoLegajo === 'PENDIENTE' && Boolean(member.usuarioId) && member.role !== 'OWNER';
+  const removable = canRemove(member, viewerRole);
+  if (member.status === 'INACTIVE') return null;
+  if (
+    roles.length === 0 &&
+    !canHandOver &&
+    !canSuspend &&
+    !canResetMfa &&
+    !canReject &&
+    !removable
+  ) {
+    return null;
+  }
   return (
     <details className="ws-team__more">
       <summary className="ws-button ws-button--outline ws-button--auto">Más acciones</summary>
@@ -625,6 +678,68 @@ function MemberTools({
               disabled={busy}
             >
               Pasar chats y entregas
+            </button>
+          </Form>
+        )}
+        {canReject && (
+          <Form method="post" className="ws-team__inline">
+            <input type="hidden" name="intent" value="reject" />
+            <input type="hidden" name="usuarioId" value={member.usuarioId ?? ''} />
+            <label className="ws-team__grow">
+              <span>Qué tiene que corregir</span>
+              <input
+                name="motivo"
+                required
+                minLength={5}
+                maxLength={500}
+                placeholder="Ej.: la foto del DNI no se lee"
+              />
+            </label>
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Rechazar legajo
+            </button>
+          </Form>
+        )}
+        {removable && (
+          <Form
+            method="post"
+            className="ws-team__inline ws-team__danger"
+            onSubmit={(event) => {
+              if (
+                !window.confirm(
+                  `¿Dar de baja a ${member.nombre}? Deja de poder entrar y no se puede reactivar. Su historial queda guardado.`,
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input type="hidden" name="intent" value="remove" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            {targets.length > 0 && (
+              <label>
+                <span>Si tiene trabajo pendiente, pasárselo a</span>
+                <select name="aMembershipId" defaultValue="">
+                  <option value="">Nadie (no tiene pendientes)</option>
+                  {targets.map((t) => (
+                    <option key={t.membershipId} value={t.membershipId}>
+                      {t.isViewer ? `${t.nombre} (vos)` : t.nombre} ·{' '}
+                      {ROLE_LABELS[t.role] ?? t.role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Dar de baja
             </button>
           </Form>
         )}

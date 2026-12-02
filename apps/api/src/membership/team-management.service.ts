@@ -15,6 +15,10 @@ import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
 
 export type AssignableRole = (typeof INVITABLE_ROLES)[number];
 
+type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
+type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
+type Member = Awaited<ReturnType<TeamManagementService['target']>>;
+
 /** Deliveries handed to a courier that have not left yet: they can go to someone else. */
 const HANDED_OVER = ['ASIGNADO'] as const;
 /** Deliveries already on the street: the goods are with that person, they stay with them. */
@@ -148,97 +152,182 @@ export class TeamManagementService {
     if (to.status !== MembershipStatus.ACTIVE) {
       throw new BadRequestException('El traspaso va a alguien con acceso activo');
     }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction((tx) => this.moveWork(tx, context.businessId, auth.id, from, to));
+  }
+
+  /**
+   * Moves the assigned chats and the deliveries not yet on the way from one person to another,
+   * inside the caller's transaction, and audits it (EQUIPO_TRASPASO).
+   */
+  private async moveWork(tx: Tx, businessId: string, actorId: string, from: Member, to: Member) {
+    const context = { businessId };
+    const auth = { id: actorId };
     const fromUsuario = from.User.usuarioId;
     const toUsuario = to.User.usuarioId;
-    const db = this.prismaFactory.forCompany(context.businessId);
-
-    const moved = await db.$transaction(async (tx) => {
-      const conversations = await tx.conversation.findMany({
-        where: { businessId: context.businessId, assignedUserId: from.userId },
-        select: { id: true, createdAt: true },
+    const conversations = await tx.conversation.findMany({
+      where: { businessId: context.businessId, assignedUserId: from.userId },
+      select: { id: true, createdAt: true },
+    });
+    for (const conversation of conversations) {
+      const present = await tx.conversationParticipant.findFirst({
+        where: {
+          conversationId: conversation.id,
+          businessId: context.businessId,
+          userId: to.userId,
+          leftAt: null,
+          removedAt: null,
+        },
+        select: { id: true },
       });
-      for (const conversation of conversations) {
-        const present = await tx.conversationParticipant.findFirst({
-          where: {
+      if (!present) {
+        await tx.conversationParticipant.create({
+          data: {
             conversationId: conversation.id,
             businessId: context.businessId,
             userId: to.userId,
+            // The whole history, like the person who had the chat before (inbox.service).
+            joinedAt: conversation.createdAt,
+          },
+        });
+      }
+      // The previous person leaves the chat unless they read every chat anyway.
+      if (!hasCanonicalPermission(from.role, 'MESSAGING_MANAGE')) {
+        await tx.conversationParticipant.updateMany({
+          where: {
+            conversationId: conversation.id,
+            businessId: context.businessId,
+            userId: from.userId,
+            isAdmin: false,
             leftAt: null,
             removedAt: null,
           },
-          select: { id: true },
-        });
-        if (!present) {
-          await tx.conversationParticipant.create({
-            data: {
-              conversationId: conversation.id,
-              businessId: context.businessId,
-              userId: to.userId,
-              // The whole history, like the person who had the chat before (inbox.service).
-              joinedAt: conversation.createdAt,
-            },
-          });
-        }
-        // The previous person leaves the chat unless they read every chat anyway.
-        if (!hasCanonicalPermission(from.role, 'MESSAGING_MANAGE')) {
-          await tx.conversationParticipant.updateMany({
-            where: {
-              conversationId: conversation.id,
-              businessId: context.businessId,
-              userId: from.userId,
-              isAdmin: false,
-              leftAt: null,
-              removedAt: null,
-            },
-            data: { removedAt: new Date() },
-          });
-        }
-      }
-      if (conversations.length) {
-        await tx.conversation.updateMany({
-          where: { businessId: context.businessId, assignedUserId: from.userId },
-          data: { assignedUserId: to.userId, assignedAt: new Date() },
+          data: { removedAt: new Date() },
         });
       }
+    }
+    if (conversations.length) {
+      await tx.conversation.updateMany({
+        where: { businessId: context.businessId, assignedUserId: from.userId },
+        data: { assignedUserId: to.userId, assignedAt: new Date() },
+      });
+    }
 
-      let deliveries = 0;
-      if (fromUsuario) {
-        const waiting = await tx.pedido.count({
+    let deliveries = 0;
+    if (fromUsuario) {
+      const waiting = await tx.pedido.count({
+        where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
+      });
+      if (waiting) {
+        const courier = toUsuario
+          ? await tx.usuario.findFirst({
+              where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
+              select: { id: true },
+            })
+          : null;
+        if (!courier) {
+          throw new BadRequestException(
+            'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
+          );
+        }
+        const result = await tx.pedido.updateMany({
           where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
+          data: { repartidorId: courier.id },
         });
-        if (waiting) {
-          const courier = toUsuario
-            ? await tx.usuario.findFirst({
-                where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
-                select: { id: true },
-              })
-            : null;
-          if (!courier) {
-            throw new BadRequestException(
-              'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
-            );
-          }
-          const result = await tx.pedido.updateMany({
-            where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
-            data: { repartidorId: courier.id },
-          });
-          deliveries = result.count;
-        }
+        deliveries = result.count;
       }
+    }
 
+    await recordAudit(tx, context.businessId, auth.id, {
+      accion: 'EQUIPO_TRASPASO',
+      entidad: 'Membership',
+      entidadId: from.id,
+      antes: { nombre: from.User.nombre },
+      despues: {
+        a: to.User.nombre,
+        chats: conversations.length,
+        entregas: deliveries,
+      },
+    });
+    return { chats: conversations.length, entregas: deliveries };
+  }
+
+  /**
+   * OR-B4-060 — removes a person from the team for good (logical: the Membership becomes
+   * INACTIVE with the date, the account stops working, the history stays). Their pending work
+   * goes to `toMembershipId` first; with deliveries already on the way it waits until they end.
+   * Never an Owner, never yourself; only the Owner removes an Admin. Not reversible from here.
+   */
+  async remove(auth: AuthenticatedUser, membershipId: string, toMembershipId?: string) {
+    const context = await this.managerContext(auth);
+    const from = await this.target(context.businessId, membershipId);
+    if (from.id === context.membershipId) {
+      throw new ConflictException('No podés darte de baja a vos mismo');
+    }
+    if (from.role === 'OWNER') {
+      throw new ForbiddenException('Al Owner no se lo da de baja desde el equipo');
+    }
+    if (from.role === 'ADMIN' && context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner da de baja a un Administrador');
+    }
+    if (from.status === MembershipStatus.INACTIVE) {
+      throw new ConflictException('Esa persona ya fue dada de baja');
+    }
+    const pending = await this.pending(auth, membershipId);
+    if (pending.entregasEnCamino > 0) {
+      throw new ConflictException(
+        `Tiene ${pending.entregasEnCamino} ${pending.entregasEnCamino === 1 ? 'entrega' : 'entregas'} en camino: esperá a que termine antes de darla de baja`,
+      );
+    }
+    const hasWork = pending.chats > 0 || pending.entregas > 0;
+    if (hasWork && !toMembershipId) {
+      throw new ConflictException(
+        'Tiene chats o entregas pendientes: elegí a quién se los pasás antes de darla de baja',
+      );
+    }
+    let to: Member | null = null;
+    if (hasWork && toMembershipId) {
+      if (toMembershipId === membershipId) {
+        throw new BadRequestException('Elegí a otra persona para el traspaso');
+      }
+      to = await this.target(context.businessId, toMembershipId);
+      if (to.status !== MembershipStatus.ACTIVE) {
+        throw new BadRequestException('El traspaso va a alguien con acceso activo');
+      }
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction(async (tx) => {
+      const moved = to
+        ? await this.moveWork(tx, context.businessId, auth.id, from, to)
+        : { chats: 0, entregas: 0 };
+      const changed = await tx.membership.updateMany({
+        where: { id: from.id, businessId: context.businessId, status: from.status },
+        data: { status: MembershipStatus.INACTIVE, bajaAt: new Date() },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('La persona cambió mientras la dabas de baja; recargá');
+      }
+      // The legacy account stops working too (PermissionsGuard refuses inactive accounts).
+      if (from.User.usuarioId) {
+        await tx.usuario.updateMany({
+          where: { id: from.User.usuarioId, empresaId: context.businessId },
+          data: { activo: false },
+        });
+      }
       await recordAudit(tx, context.businessId, auth.id, {
-        accion: 'EQUIPO_TRASPASO',
+        accion: 'EQUIPO_BAJA',
         entidad: 'Membership',
         entidadId: from.id,
-        antes: { nombre: from.User.nombre },
+        antes: { nombre: from.User.nombre, rol: from.role, estado: from.status },
         despues: {
-          a: to.User.nombre,
-          chats: conversations.length,
-          entregas: deliveries,
+          nombre: from.User.nombre,
+          email: from.User.email,
+          estado: 'INACTIVE',
+          traspasoA: to?.User.nombre ?? null,
+          ...moved,
         },
       });
-      return { chats: conversations.length, entregas: deliveries };
+      return { membershipId: from.id, status: 'INACTIVE' as const, ...moved };
     });
-    return moved;
   }
 }
