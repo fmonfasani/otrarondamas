@@ -7,39 +7,39 @@ const sections = (role?: string) => navGroups('es', role).map((group) => group.l
 describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Owner every section, in the Owner-approved order, with Ajustes at the bottom', () => {
     expect(sections('OWNER')).toEqual([
-      'Inicio', 'Mensajería', 'Pedidos', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarela de pagos', 'Reportes', 'Ajustes',
+      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes', 'Ajustes',
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
-      'Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
+      'Configuración · Mercado Pago y CUIT', 'Historial', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
     ]);
   });
 
   it('hides from the Admin only the payment account and the brand', () => {
-    expect(sections('ADMIN')).not.toContain('Pasarela de pagos');
+    expect(sections('ADMIN')).not.toContain('Pasarelas de pago');
     expect(labels('ADMIN')).not.toContain('Tu marca'); // BRAND_MANAGE: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
   });
 
   it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
-    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Historial', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(22);
+    expect(labels()).toHaveLength(23);
   });
 
   it('links a section to its first screen the role can open', () => {
