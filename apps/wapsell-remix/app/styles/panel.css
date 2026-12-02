@@ -1273,3 +1273,4 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-panel .ws-chip--secondary { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
 .ws-panel .ws-chip--primary { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
 .ws-panel .ws-chip--muted { background: var(--background-subtle); border-color: var(--border-default); color: var(--text-secondary); }
+.ws-table--team td:first-child { min-width: 240px; }
