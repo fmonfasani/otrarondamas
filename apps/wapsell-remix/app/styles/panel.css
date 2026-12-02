@@ -1248,3 +1248,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 @media (min-width: 1100px) { .ws-panel .ws-columns:has(.ws-table--list) { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); } }
 @media (max-width: 1280px) { .ws-kpi { gap: 12px; padding: 16px; } .ws-kpi__icon { width: 40px; height: 40px; } }
 .ws-kpi__value { overflow: hidden; text-overflow: ellipsis; }
+
+/* DS 2.0 §5-E: primary action in terracota 600 with white text (contrast validated: 4.55:1). */
+.ws-panel .ws-button--primary { background: var(--action-primary-600); color: var(--surface-card); }
+.ws-panel .ws-button--primary:hover:not(:disabled) { background: var(--action-primary-strong); }
+.ws-panel .ws-button--primary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+/* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
+.ws-pill--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+.ws-chip--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }

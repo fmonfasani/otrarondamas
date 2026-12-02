@@ -247,6 +247,7 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: #fff; text-decoration:
 .account-chip--warning { background: #fff4e0; color: #8a5a00; }
 .account-chip--success { background: #eaf6ee; color: #17633a; }
 .account-chip--primary { background: #fff0ed; color: #9b3026; }
+.account-chip--danger { background: #fff0ed; color: #9b3026; }
 @media (max-width: 650px) {
   .header-actions > a.account-link { display: inline; font-size: 12px; }
   .header-actions > a.cart-trigger { display: flex; }

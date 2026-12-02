@@ -38,8 +38,8 @@ export const ORDER_STATES: Record<OrderState, { label: string; tone: string }> =
   EN_CAMINO: { label: 'En camino', tone: 'secondary' },
   ENTREGADO: { label: 'Entregado', tone: 'success' },
   PARCIALMENTE_ENTREGADO: { label: 'Entrega parcial', tone: 'warning' },
-  ENTREGA_FALLIDA: { label: 'Entrega fallida', tone: 'primary' },
-  CANCELADO: { label: 'Cancelado', tone: 'muted' },
+  ENTREGA_FALLIDA: { label: 'Entrega fallida', tone: 'danger' },
+  CANCELADO: { label: 'Cancelado', tone: 'danger' },
 };
 
 export function orderState(state: string) {

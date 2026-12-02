@@ -20,6 +20,8 @@
   /* DS 2.0 §2: when an anchor fails contrast, use a darker tone of the same family (OKLCH). */
   --text-secondary: color-mix(in oklch, #77746d 82%, #141413);
   --action-primary-strong: color-mix(in oklch, var(--action-primary) 74%, #141413);
+  /* Terracota 600 (OKLCH): the primary button's fill under white text, 4.55:1 (WCAG AA). */
+  --action-primary-600: color-mix(in oklch, var(--action-primary) 80%, #141413);
   /* Semantic tints (icon containers, badges): a hint, never the only signal. */
   --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
   --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
