@@ -74,10 +74,17 @@ function allGroups(): NavGroup[] {
       icon: ShoppingCart,
       tabs: [
         { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
-        { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
         { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
         { to: `${base}/pedidos/entregas`, label: 'Entregas', icon: Truck },
-        { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw },
+      ],
+    },
+    {
+      key: 'ventas',
+      label: 'Ventas',
+      icon: ShoppingCart,
+      tabs: [
+        { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
+        { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
       ],
     },
     { key: 'caja', label: 'Caja', icon: Wallet, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
