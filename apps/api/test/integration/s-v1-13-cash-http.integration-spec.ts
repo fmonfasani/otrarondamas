@@ -909,16 +909,18 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   // ------------------------------------------------------------------ reverse direction: B operates, A untouched
 
-  it('CH-29: simetría — B (claim A) muta solo B: movimiento, autorización de arqueo y cierre; A no se toca', async () => {
+  it('CH-29: simetría — B (claim A) rechaza movimiento tras arqueo y autoriza/cierra solo B; A no se toca', async () => {
     const auth = bearer(legacyUserB.id, companyA.id);
     const beforeA = await snapshotCash(companyA.id);
+    const beforeB = await snapshotCash(companyB.id);
 
     const movement = await call('post', '/caja/movimientos', auth, {
       tipo: 'Retiro',
       monto: 50,
-    }).expect(201);
-    expect(movement.body.cajaId).toBe(cashB.id);
-    expect(movement.body.usuarioId).toBe(legacyUserB.id);
+    }).expect(400);
+    expect(movement.body.message).toBe('La caja no está abierta para registrar movimientos');
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
+    expect(await snapshotCash(companyA.id)).toBe(beforeA);
 
     const blocked = await call('post', '/caja/cierre', auth).expect(400);
     expect(blocked.body.message).toMatch(/supera el umbral y no tiene autorización/);
