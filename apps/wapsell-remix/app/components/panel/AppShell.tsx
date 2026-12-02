@@ -20,6 +20,7 @@ import {
   Palette,
   Percent,
   Radio,
+  Receipt,
   RotateCcw,
   Settings,
   ShoppingBag,
@@ -84,6 +85,7 @@ function allGroups(): NavGroup[] {
       icon: ShoppingCart,
       tabs: [
         { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
+        { to: `${base}/ventas/historial`, label: 'Historial', icon: Receipt, roles: SELLING },
         { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
       ],
     },
