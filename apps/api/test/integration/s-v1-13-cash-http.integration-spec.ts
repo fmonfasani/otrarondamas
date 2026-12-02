@@ -619,6 +619,20 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(cash.estado).toBe('EN_ARQUEO');
   });
 
+  it('CH-17b: una caja en arqueo rechaza movimientos ordinarios y no persiste cambios', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id);
+    const before = await snapshotCash(companyA.id);
+
+    const res = await call('post', '/caja/movimientos', auth, {
+      tipo: 'Gasto',
+      monto: 1,
+      descripcion: 'Debe rechazarse después del arqueo',
+    }).expect(400);
+
+    expect(res.body.message).toBe('La caja no está abierta para registrar movimientos');
+    expect(await snapshotCash(companyA.id)).toBe(before);
+  });
+
   it('CH-18: cierre con caja.gastos → 201; A queda CERRADA; B no se toca', async () => {
     const auth = bearer(legacyUserA.id, companyB.id);
     const beforeB = await snapshotCash(companyB.id);
