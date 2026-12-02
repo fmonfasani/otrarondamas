@@ -7,7 +7,10 @@ import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
 import type { Product } from '~/utils/catalog';
 import type { DeliveryPanel } from '~/utils/envios';
+import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import type { loader as businessLoader } from './_business';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Inicio · Wapsell' }];
 
@@ -90,16 +93,26 @@ export default function DashboardHome() {
   const base = `/panel`;
   const open = data.cash?.caja.estado === 'ABIERTA';
   const value = (n: number | null) => (n === null ? '—' : n);
+  const kpis: Kpi[] = [
+    { icon: ShoppingBag, tone: 'orange', value: value(data.pendingOrders), label: 'Pedidos por confirmar', to: `${base}/pedidos?estado=RECIBIDO` },
+    {
+      icon: Wallet,
+      tone: open ? 'green' : 'neutral',
+      value: data.cash ? (open ? formatMoney(data.cash.aperturaVigente?.montoInicial) : 'Cerrada') : '—',
+      label: data.cash?.caja.nombre ?? 'Caja',
+      note: open && data.cash?.aperturaVigente ? `Abierta desde ${formatDateTime(data.cash.aperturaVigente.fechaApertura)}` : undefined,
+    },
+    { icon: AlertTriangle, tone: 'red', value: value(data.alertCount), label: 'Alertas de stock', note: 'Stock bajo y lotes por vencer' },
+    { icon: Users, tone: 'blue', value: value(data.customerCount), label: 'Clientes' },
+  ];
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Hola, {firstName(layout?.user.nombre ?? '')}.</h1>
-          <p className="ws-page__lead">Esto es lo que necesita tu atención hoy.</p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title={`Hola, ${firstName(layout?.user.nombre ?? '')}.`}
+        lead="Esto es lo que necesita tu atención hoy."
+      />
 
       {data.cuitNotice ? (
         <p className="ws-alert" role="status">
@@ -112,47 +125,7 @@ export default function DashboardHome() {
 
       {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 
-      <div className="ws-stats">
-        <Link className="ws-stat" to={`${base}/pedidos?estado=RECIBIDO`}>
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--warning"><ShoppingBag size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">{value(data.pendingOrders)}</span>
-          <span className="ws-stat__label">Pedidos por confirmar</span>
-        </Link>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className={`ws-stat__symbol ${open ? 'ws-chip--success' : 'ws-chip--muted'}`}>
-              <Wallet size={20} aria-hidden="true" />
-            </span>
-            {open && <span className="ws-chip ws-chip--success">Abierta</span>}
-          </span>
-          <span className="ws-stat__value">
-            {data.cash ? (open ? formatMoney(data.cash.aperturaVigente?.montoInicial) : 'Cerrada') : '—'}
-          </span>
-          <span className="ws-stat__label">{data.cash?.caja.nombre ?? 'Caja'}</span>
-          {open && data.cash?.aperturaVigente && (
-            <span className="ws-stat__hint">
-              Abierta desde {formatDateTime(data.cash.aperturaVigente.fechaApertura)}
-            </span>
-          )}
-        </div>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--primary"><AlertTriangle size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">{value(data.alertCount)}</span>
-          <span className="ws-stat__label">Alertas de stock</span>
-          <span className="ws-stat__hint">Stock bajo y lotes por vencer</span>
-        </div>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--secondary"><Users size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">{value(data.customerCount)}</span>
-          <span className="ws-stat__label">Clientes</span>
-        </div>
-      </div>
+      <KpiCards items={kpis} label="Resumen de hoy" />
 
       <section className="ws-card" aria-labelledby="recent-orders">
         <div className="ws-card__head">
@@ -178,7 +151,7 @@ export default function DashboardHome() {
                   </span>
                   <span className="ws-list__aside">
                     {formatMoney(order.total)}
-                    <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
+                    <StatusPill tone={state.tone}>{state.label}</StatusPill>
                   </span>
                 </Link>
               );

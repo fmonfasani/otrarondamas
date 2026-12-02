@@ -12,6 +12,9 @@ import { RecoveryCodes } from '~/components/auth/RecoveryCodes';
 import { formatDateTime } from '~/utils/format';
 import { PasswordField } from '~/components/auth/PasswordField';
 import { passwordChangeFrom } from '~/utils/settings';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Mi perfil · Wapsell' }];
 
@@ -156,15 +159,7 @@ export default function Perfil() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">MI CUENTA</p>
-          <h1 className="ws-page__title">Mi perfil</h1>
-          <p className="ws-page__lead">
-            {me.rol} en {me.negocio} · {me.email}
-          </p>
-        </div>
-      </div>
+      <PageHeader eyebrow="Mi cuenta" title="Mi perfil" lead={`${me.rol} en ${me.negocio} · ${me.email}`} />
       <div className="ws-columns ws-columns--even">
         <section className="ws-card" aria-labelledby="name-title">
           <h2 id="name-title" className="ws-card__title">
