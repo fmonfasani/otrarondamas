@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
+import { BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
@@ -337,5 +338,54 @@ export class PlatformAdminService {
         },
       ]),
     );
+  }
+
+  /**
+   * DSM-WAPSELL-001 Stage 2 — the token definitions (code) with the published value and, when a
+   * draft is open, its value. Read-only in this stage.
+   */
+  async designRegistry() {
+    const [published, draft] = await Promise.all([
+      this.prisma.designTokenVersion.findFirst({ where: { status: 'PUBLISHED' } }),
+      this.prisma.designTokenVersion.findFirst({ where: { status: 'DRAFT' } }),
+    ]);
+    const valuesOf = (v: { tokens: Prisma.JsonValue } | null) =>
+      (v?.tokens ?? {}) as Record<string, string>;
+    const pub = valuesOf(published);
+    const dra = valuesOf(draft);
+    return {
+      baselineHash: BASELINE_HASH,
+      published: published && { number: published.number, cssHash: published.cssHash, publishedAt: published.publishedAt },
+      draft: draft && { number: draft.number, createdAt: draft.createdAt },
+      tokens: REGISTRY.map((t) => ({
+        ...t,
+        baseline: t.value,
+        published: pub[t.cssVar] ?? null,
+        draft: draft ? (dra[t.cssVar] ?? null) : undefined,
+      })),
+    };
+  }
+
+  /** DSM-WAPSELL-001 Stage 2 — version history, newest first, with how many keys each changed. */
+  async designVersions() {
+    const versions = await this.prisma.designTokenVersion.findMany({ orderBy: { number: 'desc' } });
+    const ordered = [...versions].reverse();
+    return versions.map((v) => {
+      const prev = ordered[ordered.findIndex((o) => o.number === v.number) - 1];
+      const now = v.tokens as Record<string, string>;
+      const before = (prev?.tokens ?? {}) as Record<string, string>;
+      const changed = prev ? Object.keys(now).filter((k) => now[k] !== before[k]).length : 0;
+      return {
+        number: v.number,
+        status: v.status,
+        isBaseline: v.isBaseline,
+        note: v.note,
+        cssHash: v.cssHash,
+        createdById: v.createdById,
+        createdAt: v.createdAt,
+        publishedAt: v.publishedAt,
+        changedKeys: changed,
+      };
+    });
   }
 }

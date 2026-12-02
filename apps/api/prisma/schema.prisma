@@ -2574,3 +2574,28 @@ model PerformanceMinute {
   /// The slowest routes of the minute: [{ ruta, cantidad, p95Ms, promedioMs, errores }].
   routes     Json
 }
+
+/// DSM-WAPSELL-001 §12.1 (D-16) — one immutable snapshot of the design token values. Global,
+/// platform-level: no business column and no RLS; wapsell_app has no access (grants.sql), only
+/// the platform-admin path reads it. Definitions live in code (design-tokens.registry.ts).
+model DesignTokenVersion {
+  id            String                   @id @default(uuid())
+  number        Int                      @unique
+  status        DesignTokenVersionStatus
+  isBaseline    Boolean                  @default(false)
+  /// { "--action-primary": "#d97757", ... } — CSS variable name → value.
+  tokens        Json
+  cssHash       String
+  note          String?
+  /// Usuario.id of the platform admin; null for the seeded baseline.
+  createdById   String?
+  createdAt     DateTime                 @default(now())
+  publishedById String?
+  publishedAt   DateTime?
+}
+
+enum DesignTokenVersionStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}

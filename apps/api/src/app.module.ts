@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { DesignSystemModule } from './design-system/design-system.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { I18nModule } from './i18n/i18n.module';
 import { AuthModule } from './auth/auth.module';
@@ -53,6 +54,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
 @Module({
   imports: [
     PrismaModule,
+    DesignSystemModule,
     BusinessModule,
     // P13-1: Internationalization (i18n) - Multi-language support
     I18nModule,
