@@ -50,13 +50,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getCurrentUser(token),
     apiRequest<Dossier>(token, '/legajo/mi-legajo'),
     settle(
-      apiRequest<{ completo: boolean; faltantes: string[] }>(token, '/legajo/mi-legajo/estado'),
+      apiRequest<{
+        completo: boolean;
+        faltantes: string[];
+        estadoLegajo?: string | null;
+        rechazoMotivo?: string | null;
+      }>(token, '/legajo/mi-legajo/estado'),
     ),
   ]);
   const { DocumentoLegajo, ...data } = dossier;
   return json({
     rol: (user?.rol as string) ?? '',
-    estadoLegajo: (user?.estadoLegajo as string | null) ?? null,
+    // OR-B4-060: the API's current state wins over the session (a rejection shows right away).
+    estadoLegajo: status?.estadoLegajo ?? (user?.estadoLegajo as string | null) ?? null,
+    rechazoMotivo: status?.rechazoMotivo ?? null,
     data,
     documents: DocumentoLegajo.map(({ id, tipo, nombreArchivo, vencimiento, createdAt }) => ({
       id,
@@ -145,12 +152,13 @@ function identityDetail(
 }
 
 export default function MyDossier() {
-  const { rol, estadoLegajo, data, documents, missing } = useLoaderData<typeof loader>();
+  const { rol, estadoLegajo, rechazoMotivo, data, documents, missing } =
+    useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const fields = dossierFieldsFor(rol);
-  const progress = dossierProgress(estadoLegajo, missing);
+  const progress = dossierProgress(estadoLegajo, missing, rechazoMotivo);
   const needsDocuments = rol !== 'OWNER';
   const identity = needsDocuments ? identityInfo(data.identidadEstado) : null;
 
@@ -174,7 +182,9 @@ export default function MyDossier() {
         </p>
       )}
       {progress.hint && (
-        <p className={missing.length ? 'ws-alert' : 'ws-notice'}>{progress.hint}</p>
+        <p className={missing.length || estadoLegajo === 'RECHAZADO' ? 'ws-alert' : 'ws-notice'}>
+          {progress.hint}
+        </p>
       )}
 
       <section className="ws-card" aria-labelledby="data-title">

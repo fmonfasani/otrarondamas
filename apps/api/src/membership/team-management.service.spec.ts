@@ -235,4 +235,103 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
+
+  describe('remove (baja)', () => {
+    const to = member({
+      id: 'membership-to',
+      userId: 'user-to',
+      User: { nombre: 'Lucas', email: 'l@x.test', usuarioId: 'legacy-to' },
+    });
+    const noWork = () => {
+      db.conversation.count.mockResolvedValue(0);
+      db.pedido.count.mockResolvedValue(0);
+    };
+
+    it('removes someone without pending work: INACTIVE, account off, audited', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      noWork();
+      db.membership.updateMany.mockResolvedValue({ count: 1 });
+      await expect(service.remove(auth, 'membership-target')).resolves.toEqual({
+        membershipId: 'membership-target',
+        status: 'INACTIVE',
+        chats: 0,
+        entregas: 0,
+      });
+      expect(db.membership.updateMany).toHaveBeenCalledWith({
+        where: { id: 'membership-target', businessId: 'business-a', status: 'ACTIVE' },
+        data: { status: 'INACTIVE', bajaAt: expect.any(Date) },
+      });
+      expect(db.usuario.updateMany).toHaveBeenCalledWith({
+        where: { id: 'legacy-target', empresaId: 'business-a' },
+        data: { activo: false },
+      });
+      expect(db.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ accion: 'EQUIPO_BAJA', entidadId: 'membership-target' }),
+      });
+    });
+
+    it('asks who receives the pending work first', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      db.conversation.count.mockResolvedValue(2);
+      db.pedido.count.mockResolvedValue(0);
+      await expect(service.remove(auth, 'membership-target')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(db.membership.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('hands the work over and removes in the same transaction', async () => {
+      db.membership.findFirst
+        .mockResolvedValueOnce(member())
+        .mockResolvedValueOnce(member())
+        .mockResolvedValueOnce(to);
+      db.conversation.count.mockResolvedValue(1);
+      db.pedido.count.mockResolvedValue(0);
+      db.conversation.findMany.mockResolvedValue([{ id: 'conv-1', createdAt: new Date(0) }]);
+      db.conversationParticipant.findFirst.mockResolvedValue({ id: 'p' });
+      db.membership.updateMany.mockResolvedValue({ count: 1 });
+      await expect(
+        service.remove(auth, 'membership-target', 'membership-to'),
+      ).resolves.toMatchObject({
+        status: 'INACTIVE',
+        chats: 1,
+      });
+      expect(db.conversation.updateMany).toHaveBeenCalledWith({
+        where: { businessId: 'business-a', assignedUserId: 'user-target' },
+        data: { assignedUserId: 'user-to', assignedAt: expect.any(Date) },
+      });
+    });
+
+    it('waits while a delivery is on the way', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      db.conversation.count.mockResolvedValue(0);
+      db.pedido.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+      await expect(
+        service.remove(auth, 'membership-target', 'membership-to'),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('never removes an Owner or yourself; only the Owner removes an Admin', async () => {
+      db.membership.findFirst.mockResolvedValueOnce(member({ role: 'OWNER' }));
+      await expect(service.remove(auth, 'membership-target')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      db.membership.findFirst.mockResolvedValueOnce(member({ id: 'membership-actor' }));
+      await expect(service.remove(auth, 'membership-actor')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValueOnce(member({ role: 'ADMIN' }));
+      await expect(service.remove(auth, 'membership-target')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('does not remove twice', async () => {
+      db.membership.findFirst.mockResolvedValue(member({ status: 'INACTIVE' }));
+      await expect(service.remove(auth, 'membership-target')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
 });

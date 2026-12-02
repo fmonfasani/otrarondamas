@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { MembershipRevocationService } from './membership-revocation.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { TeamManagementService } from './team-management.service';
-import { ChangeRoleDto, HandOverDto } from './dto/team-management.dto';
+import { ChangeRoleDto, HandOverDto, RemoveMemberDto } from './dto/team-management.dto';
 
 @ApiTags('memberships')
 @ApiBearerAuth()
@@ -63,5 +63,17 @@ export class MembershipController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.teamManagement.handOver(user, membershipId, dto.aMembershipId);
+  }
+
+  /** OR-B4-060: removes a person for good (logical), handing their pending work first. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/baja')
+  @HttpCode(HttpStatus.OK)
+  remove(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: RemoveMemberDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.remove(user, membershipId, dto.aMembershipId);
   }
 }

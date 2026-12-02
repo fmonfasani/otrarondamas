@@ -164,6 +164,17 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * OR-B4-060: a rejected dossier goes back to waiting for the Owner as soon as the person
+   * corrects something (data or a document). The reason stays visible until it is approved.
+   */
+  async resubmitIfRejected(userId: string) {
+    await this.prisma.usuario.updateMany({
+      where: { id: userId, estadoLegajo: 'RECHAZADO' },
+      data: { estadoLegajo: 'PENDIENTE' },
+    });
+  }
+
   async updateForUser(userId: string, dto: UpdateDossierDto) {
     const dossier = await this.getOrCreateForUser(userId);
     const newDni = dto.dni !== undefined && onlyDigits(dto.dni) !== onlyDigits(dossier.dni);
@@ -188,6 +199,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
       },
       include: { DocumentoLegajo: true },
     });
+    await this.resubmitIfRejected(userId);
     if (newDni && dossier.dni) {
       await this.prisma.usuario.updateMany({
         where: { id: userId, estadoLegajo: 'APROBADO' },

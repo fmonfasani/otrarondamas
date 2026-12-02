@@ -18,7 +18,7 @@ export type UserRole =
   | 'ASISTENTE_LOCAL' // transitional alias of VENDEDOR until 2026-12-31 (OR-B4-027)
   | 'PROVEEDOR'
   | 'REPARTIDOR';
-export type DossierStatus = 'PENDIENTE' | 'APROBADO';
+export type DossierStatus = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
 
 export interface EmpresaInJwt {
   id: string;

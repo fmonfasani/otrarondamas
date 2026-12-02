@@ -8,8 +8,12 @@ export type TeamMember = {
   email: string;
   role: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | string;
-  estadoLegajo: 'PENDIENTE' | 'APROBADO' | string | null;
+  estadoLegajo: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | string | null;
   since: string;
+  /** OR-B4-060: when the person was removed from the team (status INACTIVE). */
+  bajaAt?: string | null;
+  /** OR-B4-060: why the dossier was sent back; only sent to whoever approves dossiers. */
+  rechazoMotivo?: string | null;
   isViewer: boolean;
   /** OR-B4-059: only sent to whoever approves dossiers. */
   identidad?: IdentityCheck | null;
@@ -88,13 +92,14 @@ export const ROLE_LABELS: Record<string, string> = {
 export const STATUS_INFO: Record<string, { label: string; tone: string }> = {
   ACTIVE: { label: 'Activo', tone: 'success' },
   SUSPENDED: { label: 'Suspendido', tone: 'warning' },
-  INACTIVE: { label: 'Inactivo', tone: 'muted' },
+  INACTIVE: { label: 'Dado de baja', tone: 'muted' },
 };
 
 /** Dossier state (RF-17): a pending person can sign in but not operate. */
 export function dossierInfo(state: string | null) {
   if (state === 'PENDIENTE') return { label: 'Legajo pendiente', tone: 'warning' };
   if (state === 'APROBADO') return { label: 'Legajo aprobado', tone: 'success' };
+  if (state === 'RECHAZADO') return { label: 'Legajo rechazado', tone: 'danger' };
   return { label: 'Sin legajo', tone: 'muted' };
 }
 
@@ -153,6 +158,24 @@ export function handOverTargets(team: readonly TeamMember[], from: TeamMember) {
 export function invitationActions(invitation: Invitation, now = new Date()) {
   if (invitation.usadaEn) return { resend: false, cancel: false };
   return { resend: true, cancel: new Date(invitation.expiraEn) > now };
+}
+
+/**
+ * Whether the viewer can remove this person for good (API rules mirrored, OR-B4-060): never
+ * yourself, never an Owner, only the Owner removes an Admin, and not someone already removed.
+ */
+export function canRemove(member: TeamMember, viewerRole: string | null) {
+  if (member.isViewer || member.role === 'OWNER' || member.status === 'INACTIVE') return false;
+  if (viewerRole !== 'OWNER' && viewerRole !== 'ADMIN') return false;
+  return member.role !== 'ADMIN' || viewerRole === 'OWNER';
+}
+
+/** People removed from the team go last; the rest keep their order. */
+export function teamOrder(team: readonly TeamMember[]) {
+  return [
+    ...team.filter((m) => m.status !== 'INACTIVE'),
+    ...team.filter((m) => m.status === 'INACTIVE'),
+  ];
 }
 
 export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -224,8 +247,16 @@ export function dossierFieldsFor(role: string): DossierField[] {
 }
 
 /** State chip and next step of the person's own dossier. */
-export function dossierProgress(state: string | null, missing: string[]) {
+export function dossierProgress(state: string | null, missing: string[], reason?: string | null) {
   if (state === 'APROBADO') return { label: 'Legajo aprobado', tone: 'success', hint: '' };
+  if (state === 'RECHAZADO') {
+    // OR-B4-060: the Owner sent it back; saving a correction sends it again.
+    return {
+      label: 'Legajo rechazado',
+      tone: 'danger',
+      hint: `El Owner te pidió corregir esto: «${reason || 'sin motivo'}». Cuando lo corrijas y guardes, vuelve a revisión.`,
+    };
+  }
   if (missing.length > 0) {
     const sentence = missingSentence(missing).replace(
       'Todavía no se puede aprobar. Le falta cargar:',

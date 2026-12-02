@@ -800,6 +800,9 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-team__inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); }
 .ws-team__inline label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--text-secondary); }
 .ws-team__inline select { max-width: 100%; padding: var(--space-8) var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); font: inherit; font-size: 14px; color: var(--text-primary); background: transparent; }
+.ws-team__grow { flex: 1 1 220px; }
+.ws-team__grow input { width: 100%; padding: var(--space-8) var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); font: inherit; font-size: 14px; }
+.ws-team__danger { padding-top: var(--space-12); border-top: 1px solid var(--border-default); }
 .ws-team__invite-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8); }
 .ws-copy { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
 .ws-copy input { flex: 1; min-width: 0; padding: var(--space-8) var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); font: inherit; font-size: 12px; }

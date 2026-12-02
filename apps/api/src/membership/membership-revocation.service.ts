@@ -47,6 +47,7 @@ export class MembershipRevocationService {
         role: true,
         status: true,
         createdAt: true,
+        bajaAt: true,
         User: { select: { id: true, nombre: true, email: true, usuarioId: true } },
       },
     });
@@ -68,6 +69,8 @@ export class MembershipRevocationService {
         cuil: string | null;
       }
     >();
+    // OR-B4-060: why a dossier was sent back, also only for whoever approves dossiers.
+    const rejectionOf = new Map<string, string | null>();
     if (hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
       const dossiers = await this.prisma.legajo.findMany({
         where: { usuarioId: { in: legacyIds }, empresaId: context.businessId },
@@ -77,6 +80,7 @@ export class MembershipRevocationService {
           identidadMotivo: true,
           identidadNombre: true,
           cuil: true,
+          rechazoMotivo: true,
         },
       });
       for (const d of dossiers) {
@@ -87,6 +91,7 @@ export class MembershipRevocationService {
           nombreArca: d.identidadNombre,
           cuil: d.cuil,
         });
+        rejectionOf.set(d.usuarioId, d.rechazoMotivo);
       }
     }
     return memberships.map((m) => ({
@@ -99,9 +104,13 @@ export class MembershipRevocationService {
       status: m.status,
       estadoLegajo: m.User.usuarioId ? (dossierOf.get(m.User.usuarioId) ?? null) : null,
       ...(hasCanonicalPermission(context.role, 'USERS_MANAGE')
-        ? { identidad: (m.User.usuarioId && identityOf.get(m.User.usuarioId)) || null }
+        ? {
+            identidad: (m.User.usuarioId && identityOf.get(m.User.usuarioId)) || null,
+            rechazoMotivo: (m.User.usuarioId && rejectionOf.get(m.User.usuarioId)) || null,
+          }
         : {}),
       since: m.createdAt,
+      bajaAt: m.bajaAt,
       isViewer: m.id === context.membershipId,
     }));
   }

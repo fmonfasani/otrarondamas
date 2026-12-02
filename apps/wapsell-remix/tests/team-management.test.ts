@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, stubApi } from './helpers/route';
 import { action as teamAction, handOverSentence } from '../app/routes/_business.panel.equipo';
-import { handOverTargets, invitationActions, roleOptionsFor, type TeamMember } from '../app/utils/team';
+import {
+  canRemove,
+  dossierInfo,
+  dossierProgress,
+  handOverTargets,
+  invitationActions,
+  roleOptionsFor,
+  teamOrder,
+  type TeamMember,
+} from '../app/utils/team';
 
 const member = (overrides: Partial<TeamMember>): TeamMember => ({
   membershipId: 'm-1',
@@ -102,5 +111,64 @@ describe('Equipo route — team management actions', () => {
     const response = await postTo(teamAction, 'equipo', [['intent', 'resend-invite'], ['invitationId', 'i-1']]);
     await expect(response.json()).resolves.toMatchObject({ ok: true, emailSent: false, link: 'https://app.test/es/auth/activar?token=new' });
     expect(api.mock.calls[0]).toEqual(['http://api.test/invitaciones/i-1/reenviar', expect.objectContaining({ method: 'POST' })]);
+  });
+});
+
+describe('removal and rejection (OR-B4-060 stage A-2)', () => {
+  let api: ReturnType<typeof stubApi>;
+  beforeEach(() => {
+    api = stubApi('OWNER');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('removes nobody who is you, an Owner, already removed, or an Admin unless you are the Owner', () => {
+    expect(canRemove(member({}), 'OWNER')).toBe(true);
+    expect(canRemove(member({}), 'ADMIN')).toBe(true);
+    expect(canRemove(member({ isViewer: true }), 'OWNER')).toBe(false);
+    expect(canRemove(member({ role: 'OWNER' }), 'OWNER')).toBe(false);
+    expect(canRemove(member({ status: 'INACTIVE' }), 'OWNER')).toBe(false);
+    expect(canRemove(member({ role: 'ADMIN' }), 'ADMIN')).toBe(false);
+    expect(canRemove(member({}), 'VENDEDOR')).toBe(false);
+  });
+
+  it('lists removed people last', () => {
+    const team = [member({ membershipId: 'a', status: 'INACTIVE' }), member({ membershipId: 'b' })];
+    expect(teamOrder(team).map((m) => m.membershipId)).toEqual(['b', 'a']);
+  });
+
+  it('shows a rejected dossier with its reason', () => {
+    expect(dossierInfo('RECHAZADO')).toEqual({ label: 'Legajo rechazado', tone: 'danger' });
+    expect(dossierProgress('RECHAZADO', [], 'La foto no se lee')).toMatchObject({
+      label: 'Legajo rechazado',
+      hint: expect.stringContaining('La foto no se lee'),
+    });
+  });
+
+  it('rejects a dossier with a reason', async () => {
+    api.mockResolvedValueOnce(ok({ rechazado: true }));
+    const response = await postTo(teamAction, 'equipo', [['intent', 'reject'], ['usuarioId', 'us-1'], ['motivo', 'La foto del DNI no se lee']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true });
+    expect(api.mock.calls[0]).toEqual(['http://api.test/legajo/us-1/rechazar', expect.objectContaining({ method: 'PATCH' })]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ motivo: 'La foto del DNI no se lee' });
+  });
+
+  it('asks for a real reason before calling the API', async () => {
+    const response = await postTo(teamAction, 'equipo', [['intent', 'reject'], ['usuarioId', 'us-1'], ['motivo', 'no']]);
+    expect(response.status).toBe(400);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it('removes a person, handing the work over when chosen', async () => {
+    api.mockResolvedValueOnce(ok({ status: 'INACTIVE', chats: 1, entregas: 0 }));
+    const response = await postTo(teamAction, 'equipo', [['intent', 'remove'], ['membershipId', 'm-1'], ['aMembershipId', 'm-2']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, message: expect.stringContaining('1 chat') });
+    expect(api.mock.calls[0]).toEqual(['http://api.test/memberships/m-1/baja', expect.objectContaining({ method: 'POST' })]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
+  });
+
+  it('removes without a hand-over when nobody is chosen', async () => {
+    api.mockResolvedValueOnce(ok({ status: 'INACTIVE', chats: 0, entregas: 0 }));
+    await postTo(teamAction, 'equipo', [['intent', 'remove'], ['membershipId', 'm-1'], ['aMembershipId', '']]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({});
   });
 });
