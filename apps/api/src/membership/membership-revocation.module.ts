@@ -3,11 +3,12 @@ import { BusinessContextModule } from '../business-context/business-context.modu
 import { PrismaModule } from '../prisma/prisma.module';
 import { MembershipController } from './membership.controller';
 import { MembershipRevocationService } from './membership-revocation.service';
+import { TeamManagementService } from './team-management.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule],
   controllers: [MembershipController],
-  providers: [MembershipRevocationService],
+  providers: [MembershipRevocationService, TeamManagementService],
   exports: [MembershipRevocationService],
 })
 export class MembershipRevocationModule {}

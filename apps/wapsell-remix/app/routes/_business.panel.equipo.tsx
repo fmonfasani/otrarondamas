@@ -19,8 +19,11 @@ import {
   canChangeStatus,
   dossierInfo,
   formatCuil,
+  handOverTargets,
   identityInfo,
+  invitationActions,
   invitationState,
+  roleOptionsFor,
   looksLikeEmail,
   missingSentence,
   type Invitation,
@@ -31,7 +34,10 @@ export const meta: MetaFunction = () => [{ title: 'Equipo · Wapsell' }];
 export const handle = { pageHeader: true };
 
 /** The cards: active people, dossiers waiting for approval, pending invitations and suspended access. */
-export function teamKpis(team: ReadonlyArray<{ status: string; estadoLegajo: string | null }>, invitations: number) {
+export function teamKpis(
+  team: ReadonlyArray<{ status: string; estadoLegajo: string | null }>,
+  invitations: number,
+) {
   return {
     active: team.filter((m) => m.status === 'ACTIVE').length,
     pendingDossiers: team.filter((m) => m.estadoLegajo === 'PENDIENTE').length,
@@ -70,7 +76,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 type ActionData =
-  | { ok: true; intent: 'invite'; message: string; link: string; emailSent: boolean }
+  | {
+      ok: true;
+      intent: 'invite' | 'resend-invite';
+      message: string;
+      link: string;
+      emailSent: boolean;
+    }
   | { ok: boolean; intent: string; message: string };
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -139,6 +151,63 @@ export async function action({ request }: ActionFunctionArgs) {
         message: intent === 'suspend' ? 'Acceso suspendido.' : 'Acceso reactivado.',
       });
     }
+    if (intent === 'role') {
+      // OR-B4-060 — change a person's role; it applies on their next request.
+      const rol = String(form.get('rol') ?? '');
+      if (!INVITABLE_ROLES.some((r) => r.value === rol)) {
+        return json<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
+      }
+      await apiRequest(token, `/memberships/${id('membershipId')}/rol`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rol }),
+      });
+      const label = INVITABLE_ROLES.find((r) => r.value === rol)?.label ?? rol;
+      return json<ActionData>({
+        ok: true,
+        intent,
+        message: `Listo: ahora es ${label}. Ya puede hacer lo de su nuevo rol.`,
+      });
+    }
+    if (intent === 'handover') {
+      // OR-B4-060 — their chats and the deliveries not yet on the way go to someone else.
+      const to = String(form.get('aMembershipId') ?? '');
+      if (!to) {
+        return json<ActionData>(
+          { ok: false, intent, message: 'Elegí a quién le pasás el trabajo.' },
+          { status: 400 },
+        );
+      }
+      const moved = await apiRequest<{ chats: number; entregas: number }>(
+        token,
+        `/memberships/${id('membershipId')}/traspaso`,
+        { method: 'POST', body: JSON.stringify({ aMembershipId: to }) },
+      );
+      return json<ActionData>({ ok: true, intent, message: handOverSentence(moved) });
+    }
+    if (intent === 'cancel-invite') {
+      await apiRequest(token, `/invitaciones/${id('invitationId')}/anular`, { method: 'POST' });
+      return json<ActionData>({
+        ok: true,
+        intent,
+        message: 'Invitación anulada: el link ya no sirve.',
+      });
+    }
+    if (intent === 'resend-invite') {
+      const result = await apiRequest<{ linkActivacion: string; emailEnviado: boolean }>(
+        token,
+        `/invitaciones/${id('invitationId')}/reenviar`,
+        { method: 'POST' },
+      );
+      return json<ActionData>({
+        ok: true,
+        intent: 'resend-invite',
+        message: result.emailEnviado
+          ? 'Invitación reenviada con un link nuevo (vence en 7 días). El link anterior ya no sirve.'
+          : 'Generamos un link nuevo, pero no pudimos mandar el email. Copialo y mandáselo.',
+        link: result.linkActivacion,
+        emailSent: result.emailEnviado,
+      });
+    }
     if (intent === 'mfa-reset') {
       // OR-B4-044 — the Owner resets a teammate's second factor (lost phone).
       const done = await apiRequest<{ reseteado: boolean }>(
@@ -165,6 +234,17 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+/** What a hand-over moved, in words. */
+export function handOverSentence(moved: { chats: number; entregas: number }) {
+  const parts: string[] = [];
+  if (moved.chats) parts.push(`${moved.chats} ${moved.chats === 1 ? 'chat' : 'chats'}`);
+  if (moved.entregas) {
+    parts.push(`${moved.entregas} ${moved.entregas === 1 ? 'entrega' : 'entregas'}`);
+  }
+  if (parts.length === 0) return 'No tenía chats ni entregas pendientes para pasar.';
+  return `Listo: pasamos ${parts.join(' y ')}. Las entregas que ya están en camino siguen con quien las lleva.`;
+}
+
 export default function Equipo() {
   const { team, invitations, canManage, denied } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -180,7 +260,10 @@ export default function Equipo() {
       </div>
     );
   }
-  const kpis = teamKpis(team, canManage ? invitations.length : 0);
+  const kpis = teamKpis(
+    team,
+    canManage ? invitations.filter((i) => invitationState(i).label === 'Pendiente').length : 0,
+  );
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
@@ -192,8 +275,18 @@ export default function Equipo() {
         label="Tu equipo"
         items={[
           { icon: Users, tone: 'blue', value: kpis.active, label: 'Personas activas' },
-          { icon: FileClock, tone: 'yellow', value: kpis.pendingDossiers, label: 'Legajos por aprobar' },
-          { icon: MailPlus, tone: 'green', value: kpis.invitations, label: 'Invitaciones pendientes' },
+          {
+            icon: FileClock,
+            tone: 'yellow',
+            value: kpis.pendingDossiers,
+            label: 'Legajos por aprobar',
+          },
+          {
+            icon: MailPlus,
+            tone: 'green',
+            value: kpis.invitations,
+            label: 'Invitaciones pendientes',
+          },
           { icon: UserX, tone: 'red', value: kpis.suspended, label: 'Suspendidos' },
         ]}
       />
@@ -299,145 +392,250 @@ function TeamTable({
         {team.length} {team.length === 1 ? 'persona' : 'personas'}
       </h2>
       <div className="ws-table-wrap">
-      <table className="ws-table ws-table--list ws-table--team">
-        <thead>
-          <tr>
-            <th>Persona</th>
-            <th>Rol</th>
-            <th>Estado</th>
-            {canManage && <th aria-label="Acciones" />}
-          </tr>
-        </thead>
-        <tbody>
-          {team.map((member) => {
-            const status = STATUS_INFO[member.status] ?? { label: member.status, tone: 'muted' };
-            const dossier = dossierInfo(member.estadoLegajo);
-            return (
-              <tr key={member.membershipId}>
-                <td>
-                  <span className="ws-person">
-                    <span className="ws-person__avatar" aria-hidden="true">
-                      {initials(member.nombre)}
-                    </span>
-                    <span className="ws-person__text">
-                      <b>{member.isViewer ? `${member.nombre} (vos)` : member.nombre}</b>
-                      <small>{member.email}</small>
-                    </span>
-                  </span>
-                </td>
-                <td>{ROLE_LABELS[member.role] ?? member.role}</td>
-                <td>
-                  <span className="ws-team__chips">
-                    <span className={`ws-chip ws-chip--${status.tone}`}>{status.label}</span>
-                    {member.role !== 'OWNER' && (
-                      <span className={`ws-chip ws-chip--${dossier.tone}`}>{dossier.label}</span>
-                    )}
-                    {member.role !== 'OWNER' && identityInfo(member.identidad?.estado) && (
-                      <span
-                        className={`ws-chip ws-chip--${identityInfo(member.identidad?.estado)?.tone}`}
-                      >
-                        {identityInfo(member.identidad?.estado)?.label}
+        <table className="ws-table ws-table--list ws-table--team">
+          <thead>
+            <tr>
+              <th>Persona</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              {canManage && <th aria-label="Acciones" />}
+            </tr>
+          </thead>
+          <tbody>
+            {team.map((member) => {
+              const status = STATUS_INFO[member.status] ?? { label: member.status, tone: 'muted' };
+              const dossier = dossierInfo(member.estadoLegajo);
+              return (
+                <tr key={member.membershipId}>
+                  <td>
+                    <span className="ws-person">
+                      <span className="ws-person__avatar" aria-hidden="true">
+                        {initials(member.nombre)}
                       </span>
-                    )}
-                  </span>
-                  {member.role !== 'OWNER' && member.identidad?.estado === 'VERIFICADA' && (
-                    <small className="ws-meta">
-                      ARCA: {member.identidad.nombreArca} · CUIL {formatCuil(member.identidad.cuil)}
-                    </small>
-                  )}
-                  {member.role !== 'OWNER' &&
-                    member.identidad?.motivo &&
-                    member.identidad.estado !== 'PENDIENTE' &&
-                    member.identidad.estado !== 'VERIFICADA' && (
+                      <span className="ws-person__text">
+                        <b>{member.isViewer ? `${member.nombre} (vos)` : member.nombre}</b>
+                        <small>{member.email}</small>
+                      </span>
+                    </span>
+                  </td>
+                  <td>{ROLE_LABELS[member.role] ?? member.role}</td>
+                  <td>
+                    <span className="ws-team__chips">
+                      <span className={`ws-chip ws-chip--${status.tone}`}>{status.label}</span>
+                      {member.role !== 'OWNER' && (
+                        <span className={`ws-chip ws-chip--${dossier.tone}`}>{dossier.label}</span>
+                      )}
+                      {member.role !== 'OWNER' && identityInfo(member.identidad?.estado) && (
+                        <span
+                          className={`ws-chip ws-chip--${identityInfo(member.identidad?.estado)?.tone}`}
+                        >
+                          {identityInfo(member.identidad?.estado)?.label}
+                        </span>
+                      )}
+                    </span>
+                    {member.role !== 'OWNER' && member.identidad?.estado === 'VERIFICADA' && (
                       <small className="ws-meta">
-                        {member.identidad.motivo}
-                        {member.identidad.nombreArca
-                          ? ` En ARCA figura: ${member.identidad.nombreArca}.`
-                          : ''}
+                        ARCA: {member.identidad.nombreArca} · CUIL{' '}
+                        {formatCuil(member.identidad.cuil)}
                       </small>
                     )}
-                </td>
-                {canManage && (
-                  <td className="ws-team__actions">
-                    {member.estadoLegajo === 'PENDIENTE' && member.usuarioId && (
-                      <Form method="post">
-                        <input type="hidden" name="intent" value="approve" />
-                        <input type="hidden" name="usuarioId" value={member.usuarioId} />
-                        <button
-                          className="ws-button ws-button--outline ws-button--auto"
-                          type="submit"
-                          disabled={busy}
-                        >
-                          Aprobar legajo
-                        </button>
-                      </Form>
-                    )}
-                    {canChangeStatus(member, viewerRole) && (
-                      <Form
-                        method="post"
-                        onSubmit={(event) => {
-                          if (
-                            member.status === 'ACTIVE' &&
-                            !window.confirm(
-                              `¿Suspender a ${member.nombre}? No va a poder ingresar hasta que lo reactives.`,
-                            )
-                          ) {
-                            event.preventDefault();
-                          }
-                        }}
-                      >
-                        <input
-                          type="hidden"
-                          name="intent"
-                          value={member.status === 'ACTIVE' ? 'suspend' : 'reactivate'}
-                        />
-                        <input type="hidden" name="membershipId" value={member.membershipId} />
-                        <button
-                          className="ws-button ws-button--outline ws-button--auto"
-                          type="submit"
-                          disabled={busy}
-                        >
-                          {member.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}
-                        </button>
-                      </Form>
-                    )}
-                    {viewerRole === 'OWNER' && member.role !== 'OWNER' && !member.isViewer && (
-                      <Form
-                        method="post"
-                        onSubmit={(event) => {
-                          if (
-                            !window.confirm(
-                              `¿Resetear la verificación en dos pasos de ${member.nombre}? Va a tener que configurarla otra vez al ingresar.`,
-                            )
-                          ) {
-                            event.preventDefault();
-                          }
-                        }}
-                      >
-                        <input type="hidden" name="intent" value="mfa-reset" />
-                        <input type="hidden" name="membershipId" value={member.membershipId} />
-                        <button
-                          className="ws-button ws-button--outline ws-button--auto"
-                          type="submit"
-                          disabled={busy}
-                        >
-                          Resetear verificación
-                        </button>
-                      </Form>
-                    )}
+                    {member.role !== 'OWNER' &&
+                      member.identidad?.motivo &&
+                      member.identidad.estado !== 'PENDIENTE' &&
+                      member.identidad.estado !== 'VERIFICADA' && (
+                        <small className="ws-meta">
+                          {member.identidad.motivo}
+                          {member.identidad.nombreArca
+                            ? ` En ARCA figura: ${member.identidad.nombreArca}.`
+                            : ''}
+                        </small>
+                      )}
                   </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  {canManage && (
+                    <td className="ws-team__actions">
+                      {member.estadoLegajo === 'PENDIENTE' && member.usuarioId && (
+                        <Form method="post">
+                          <input type="hidden" name="intent" value="approve" />
+                          <input type="hidden" name="usuarioId" value={member.usuarioId} />
+                          <button
+                            className="ws-button ws-button--outline ws-button--auto"
+                            type="submit"
+                            disabled={busy}
+                          >
+                            Aprobar legajo
+                          </button>
+                        </Form>
+                      )}
+                      <MemberTools
+                        member={member}
+                        team={team}
+                        viewerRole={viewerRole}
+                        busy={busy}
+                      />
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );
 }
 
+/**
+ * OR-B4-060: change the role and hand over the pending work, folded under «Más acciones» so the
+ * row stays short.
+ */
+function MemberTools({
+  member,
+  team,
+  viewerRole,
+  busy,
+}: Readonly<{ member: TeamMember; team: TeamMember[]; viewerRole: string | null; busy: boolean }>) {
+  const roles = roleOptionsFor(member, viewerRole);
+  const targets = handOverTargets(team, member);
+  const canHandOver = !member.isViewer && canChangeStatus(member, viewerRole) && targets.length > 0;
+  const canSuspend = canChangeStatus(member, viewerRole);
+  const canResetMfa = viewerRole === 'OWNER' && member.role !== 'OWNER' && !member.isViewer;
+  if (roles.length === 0 && !canHandOver && !canSuspend && !canResetMfa) return null;
+  return (
+    <details className="ws-team__more">
+      <summary className="ws-button ws-button--outline ws-button--auto">Más acciones</summary>
+      <div className="ws-team__more-body">
+        {canSuspend && (
+          <Form
+            method="post"
+            onSubmit={(event) => {
+              if (
+                member.status === 'ACTIVE' &&
+                !window.confirm(
+                  `¿Suspender a ${member.nombre}? No va a poder ingresar hasta que lo reactives.`,
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input
+              type="hidden"
+              name="intent"
+              value={member.status === 'ACTIVE' ? 'suspend' : 'reactivate'}
+            />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              {member.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}
+            </button>
+          </Form>
+        )}
+        {canResetMfa && (
+          <Form
+            method="post"
+            onSubmit={(event) => {
+              if (
+                !window.confirm(
+                  `¿Resetear la verificación en dos pasos de ${member.nombre}? Va a tener que configurarla otra vez al ingresar.`,
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input type="hidden" name="intent" value="mfa-reset" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Resetear verificación
+            </button>
+          </Form>
+        )}
+        {roles.length > 0 && (
+          <Form
+            method="post"
+            className="ws-team__inline"
+            onSubmit={(event) => {
+              const chosen = new FormData(event.currentTarget).get('rol');
+              const label = ROLE_LABELS[String(chosen)] ?? chosen;
+              if (!window.confirm(`¿Cambiar el rol de ${member.nombre} a ${label}?`)) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input type="hidden" name="intent" value="role" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <label>
+              <span>Rol</span>
+              <select name="rol" defaultValue={member.role}>
+                {roles.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Cambiar rol
+            </button>
+          </Form>
+        )}
+        {canHandOver && (
+          <Form
+            method="post"
+            className="ws-team__inline"
+            onSubmit={(event) => {
+              if (
+                !window.confirm(
+                  `¿Pasar los chats y las entregas pendientes de ${member.nombre} a la persona elegida?`,
+                )
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input type="hidden" name="intent" value="handover" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <label>
+              <span>Pasar su trabajo a</span>
+              <select name="aMembershipId" defaultValue="" required>
+                <option value="" disabled>
+                  Elegí a alguien
+                </option>
+                {targets.map((t) => (
+                  <option key={t.membershipId} value={t.membershipId}>
+                    {t.isViewer ? `${t.nombre} (vos)` : t.nombre} · {ROLE_LABELS[t.role] ?? t.role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Pasar chats y entregas
+            </button>
+          </Form>
+        )}
+      </div>
+    </details>
+  );
+}
+
 function InvitationsCard({ invitations }: Readonly<{ invitations: Invitation[] }>) {
+  const navigation = useNavigation();
+  const busy = navigation.state !== 'idle';
   return (
     <section className="ws-card" aria-labelledby="invitations-title">
       <h2 id="invitations-title" className="ws-card__title">
@@ -455,11 +653,62 @@ function InvitationsCard({ invitations }: Readonly<{ invitations: Invitation[] }
                   {formatDateTime(invitation.createdAt)}
                 </small>
               </span>
-              <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
+              <span className="ws-team__invite-actions">
+                <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
+                <InvitationButtons invitation={invitation} busy={busy} />
+              </span>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+function InvitationButtons({
+  invitation,
+  busy,
+}: Readonly<{ invitation: Invitation; busy: boolean }>) {
+  const can = invitationActions(invitation);
+  return (
+    <>
+      {can.resend && (
+        <Form method="post">
+          <input type="hidden" name="intent" value="resend-invite" />
+          <input type="hidden" name="invitationId" value={invitation.id} />
+          <button
+            className="ws-button ws-button--outline ws-button--auto"
+            type="submit"
+            disabled={busy}
+          >
+            Reenviar
+          </button>
+        </Form>
+      )}
+      {can.cancel && (
+        <Form
+          method="post"
+          onSubmit={(event) => {
+            if (
+              !window.confirm(
+                `¿Anular la invitación a ${invitation.email}? El link deja de servir.`,
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="intent" value="cancel-invite" />
+          <input type="hidden" name="invitationId" value={invitation.id} />
+          <button
+            className="ws-button ws-button--outline ws-button--auto"
+            type="submit"
+            disabled={busy}
+          >
+            Anular
+          </button>
+        </Form>
+      )}
+    </>
   );
 }

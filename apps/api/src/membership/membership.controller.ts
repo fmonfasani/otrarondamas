@@ -1,15 +1,20 @@
-import { Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { MembershipRevocationService } from './membership-revocation.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
+import { TeamManagementService } from './team-management.service';
+import { ChangeRoleDto, HandOverDto } from './dto/team-management.dto';
 
 @ApiTags('memberships')
 @ApiBearerAuth()
 @Controller('memberships')
 export class MembershipController {
-  constructor(private readonly membershipRevocation: MembershipRevocationService) {}
+  constructor(
+    private readonly membershipRevocation: MembershipRevocationService,
+    private readonly teamManagement: TeamManagementService,
+  ) {}
 
   /** The Business's team (Equipo screen). */
   @CanonicalPermission('USERS_VIEW')
@@ -28,5 +33,35 @@ export class MembershipController {
   @Patch(':membershipId/reactivate')
   reactivate(@Param('membershipId') membershipId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.membershipRevocation.reactivateMembership(user, membershipId);
+  }
+
+  /** OR-B4-060: changes a person's role (never to or from Owner). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/rol')
+  changeRole(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: ChangeRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.changeRole(user, membershipId, dto.rol);
+  }
+
+  /** OR-B4-060: what the person still has in their hands (chats and deliveries). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Get(':membershipId/pendientes')
+  pending(@Param('membershipId') membershipId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.teamManagement.pending(user, membershipId);
+  }
+
+  /** OR-B4-060: hands the person's chats and deliveries not yet on the way to someone else. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/traspaso')
+  @HttpCode(HttpStatus.OK)
+  handOver(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: HandOverDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.handOver(user, membershipId, dto.aMembershipId);
   }
 }

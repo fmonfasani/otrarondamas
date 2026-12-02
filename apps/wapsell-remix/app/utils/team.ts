@@ -132,6 +132,29 @@ export function canChangeStatus(member: TeamMember, viewerRole: string | null) {
   return true;
 }
 
+/**
+ * The roles the viewer can give this person (API rules mirrored, OR-B4-060): never your own
+ * role, never an Owner's, never the Owner role, and only the Owner gives or takes Admin.
+ * Empty when the role cannot be changed.
+ */
+export function roleOptionsFor(member: TeamMember, viewerRole: string | null) {
+  if (member.isViewer || member.role === 'OWNER') return [];
+  if (viewerRole !== 'OWNER' && viewerRole !== 'ADMIN') return [];
+  if (member.role === 'ADMIN' && viewerRole !== 'OWNER') return [];
+  return INVITABLE_ROLES.filter((r) => r.value !== 'ADMIN' || viewerRole === 'OWNER');
+}
+
+/** Who can receive a person's pending work: someone else with active access. */
+export function handOverTargets(team: readonly TeamMember[], from: TeamMember) {
+  return team.filter((m) => m.membershipId !== from.membershipId && m.status === 'ACTIVE');
+}
+
+/** What can be done with an invitation: resend it if unused, cancel it only while pending. */
+export function invitationActions(invitation: Invitation, now = new Date()) {
+  if (invitation.usadaEn) return { resend: false, cancel: false };
+  return { resend: true, cancel: new Date(invitation.expiraEn) > now };
+}
+
 export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 /**
