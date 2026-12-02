@@ -21,6 +21,8 @@
   --text-secondary: color-mix(in oklch, #77746d 82%, #141413);
 
   --action-primary-strong: color-mix(in oklch, var(--action-primary) 70%, #141413);
+  /* Terracota 600 (OKLCH): the panel's primary button fill under white text, ≥4.5:1 (WCAG AA, tested). */
+  --action-primary-600: color-mix(in oklch, var(--action-primary) 76%, #141413);
 
   /* DS 2.0 §2.1 semantic roles (aliases of the anchors above; components use these). */
   --background-canvas: var(--background-default);

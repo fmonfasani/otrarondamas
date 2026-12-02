@@ -101,6 +101,8 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
   it('the primary action keeps its label readable', () => {
     expect(contrast(t('on-action-primary'), t('action-primary'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#ffffff', t('action-primary-strong'))).toBeGreaterThanOrEqual(4.5);
+    // The panel's primary button: white on terracota 600 (it vanished once when the registry was redone).
+    expect(contrast(t('surface-card'), t('action-primary-600'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(BACKGROUNDS)('terracota text (links, highlights) uses the strong tone on %s', (bg) => {

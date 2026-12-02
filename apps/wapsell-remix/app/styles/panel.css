@@ -1256,3 +1256,20 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 /* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
 .ws-pill--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
 .ws-chip--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+
+/* Person cell (DS 2.0 Avatar + name + secondary line). */
+.ws-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.ws-person__avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--tone-yellow-bg); color: var(--text-primary); font-size: 12px; font-weight: 600; }
+.ws-person__text { display: flex; flex-direction: column; min-width: 0; }
+.ws-person__text b { font-weight: 600; }
+.ws-person__text small { color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.ws-pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.ws-table--list tr.is-selected td { background: var(--background-subtle); }
+
+/* DS 2.0 §2.3/§5-C: state chips are soft tints with legible dark text, not full fills
+   (selected filters keep the soft blue: «Azul: filtros seleccionados»). */
+.ws-panel .ws-chip--success { background: var(--tone-green-bg); color: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary)); }
+.ws-panel .ws-chip--warning { background: var(--tone-yellow-bg); color: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary)); }
+.ws-panel .ws-chip--secondary { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
+.ws-panel .ws-chip--primary { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+.ws-panel .ws-chip--muted { background: var(--background-subtle); border-color: var(--border-default); color: var(--text-secondary); }
