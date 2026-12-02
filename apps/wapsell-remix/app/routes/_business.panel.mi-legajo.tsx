@@ -10,6 +10,7 @@ import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/re
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
+import { SectionTabs } from '~/components/panel/PageParts';
 import {
   DOCUMENT_TYPES,
   IDENTITY_CONSENT,
@@ -22,6 +23,7 @@ import {
 } from '~/utils/team';
 
 export const meta: MetaFunction = () => [{ title: 'Mi legajo · Wapsell' }];
+export const handle = { pageHeader: true };
 
 interface Dossier {
   dni: string | null;
@@ -154,7 +156,7 @@ export default function MyDossier() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">TUS DATOS</p>
           <h1 className="ws-page__title">Mi legajo</h1>
@@ -164,6 +166,7 @@ export default function MyDossier() {
         </div>
         <span className={`ws-chip ws-chip--${progress.tone}`}>{progress.label}</span>
       </div>
+      <SectionTabs />
 
       {result && (
         <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>

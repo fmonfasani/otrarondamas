@@ -9,6 +9,9 @@ import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
+import { FileClock, MailPlus, UserX, Users } from 'lucide-react';
+import { KpiCards, PageHeader } from '~/components/panel/PageParts';
+import { initials } from '~/components/panel/AppShell';
 import {
   INVITABLE_ROLES,
   ROLE_LABELS,
@@ -25,6 +28,17 @@ import {
 } from '~/utils/team';
 
 export const meta: MetaFunction = () => [{ title: 'Equipo · Wapsell' }];
+export const handle = { pageHeader: true };
+
+/** The cards: active people, dossiers waiting for approval, pending invitations and suspended access. */
+export function teamKpis(team: ReadonlyArray<{ status: string; estadoLegajo: string | null }>, invitations: number) {
+  return {
+    active: team.filter((m) => m.status === 'ACTIVE').length,
+    pendingDossiers: team.filter((m) => m.estadoLegajo === 'PENDIENTE').length,
+    invitations,
+    suspended: team.filter((m) => m.status === 'SUSPENDED').length,
+  };
+}
 
 /**
  * Equipo — who works in the Business: invite with a role, see pending invitations,
@@ -158,25 +172,31 @@ export default function Equipo() {
 
   if (denied) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Equipo</h1>
+      <div className="ws-page ws-page--wide">
+        <PageHeader eyebrow="Colaboradores" title="Equipo" />
         <p className="ws-alert" role="alert">
           Solo el Owner y los administradores ven el equipo.
         </p>
       </div>
     );
   }
+  const kpis = teamKpis(team, canManage ? invitations.length : 0);
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">PERSONAS</p>
-          <h1 className="ws-page__title">Equipo</h1>
-          <p className="ws-page__lead">
-            Invitá a quienes trabajan con vos y elegí qué puede hacer cada uno.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Colaboradores"
+        title="Equipo"
+        lead="Invitá a quienes trabajan con vos, elegí qué puede hacer cada uno y aprobá sus legajos."
+      />
+      <KpiCards
+        label="Tu equipo"
+        items={[
+          { icon: Users, tone: 'blue', value: kpis.active, label: 'Personas activas' },
+          { icon: FileClock, tone: 'yellow', value: kpis.pendingDossiers, label: 'Legajos por aprobar' },
+          { icon: MailPlus, tone: 'green', value: kpis.invitations, label: 'Invitaciones pendientes' },
+          { icon: UserX, tone: 'red', value: kpis.suspended, label: 'Suspendidos' },
+        ]}
+      />
       {result && (
         <div className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
           <p>{result.message}</p>
@@ -278,7 +298,8 @@ function TeamTable({
       <h2 id="team-title" className="ws-card__title">
         {team.length} {team.length === 1 ? 'persona' : 'personas'}
       </h2>
-      <table className="ws-table ws-table--team">
+      <div className="ws-table-wrap">
+      <table className="ws-table ws-table--list ws-table--team">
         <thead>
           <tr>
             <th>Persona</th>
@@ -294,8 +315,15 @@ function TeamTable({
             return (
               <tr key={member.membershipId}>
                 <td>
-                  <b>{member.isViewer ? `${member.nombre} (vos)` : member.nombre}</b>
-                  <small className="ws-team__email">{member.email}</small>
+                  <span className="ws-person">
+                    <span className="ws-person__avatar" aria-hidden="true">
+                      {initials(member.nombre)}
+                    </span>
+                    <span className="ws-person__text">
+                      <b>{member.isViewer ? `${member.nombre} (vos)` : member.nombre}</b>
+                      <small>{member.email}</small>
+                    </span>
+                  </span>
                 </td>
                 <td>{ROLE_LABELS[member.role] ?? member.role}</td>
                 <td>
@@ -404,6 +432,7 @@ function TeamTable({
           })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
