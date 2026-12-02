@@ -1274,3 +1274,23 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-panel .ws-chip--primary { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
 .ws-panel .ws-chip--muted { background: var(--background-subtle); border-color: var(--border-default); color: var(--text-secondary); }
 .ws-table--team td:first-child { min-width: 240px; }
+
+/* Mensajería: the customer's cart always in view under «Información del cliente» (Owner's
+   mockup, DS 2.0 card: white surface, thin border; one terracota action). */
+.ws-inbox__side { display: none; }
+@media (min-width: 1024px) {
+  .ws-inbox:has(.ws-inbox__side) { grid-template-columns: 278px minmax(0, 1fr) 300px; }
+  .ws-inbox__side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-left: 1px solid var(--border-default); background: var(--surface-card); }
+  .ws-inbox__side .ws-inbox__context { display: flex; overflow: visible; border-left: 0; }
+}
+.ws-cartcard { margin: 0 16px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-card); background: var(--surface-card); }
+.ws-cartcard > summary { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; cursor: pointer; list-style: none; }
+.ws-cartcard > summary::-webkit-details-marker { display: none; }
+.ws-cartcard__title { font-size: 15px; font-weight: 600; }
+.ws-cartcard[open] .ws-cartcard__chevron { transform: rotate(180deg); }
+.ws-cartcard .ws-orderbar { flex-direction: column; align-items: stretch; padding: 0 16px 16px; border-top: 0; }
+.ws-cartcard .ws-orderbar__summary { flex: none; }
+.ws-cartcard .ws-orderbar ul { padding-left: 0; list-style: none; }
+.ws-cartcard .ws-orderbar li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-cartcard .ws-orderbar li small { margin-left: auto; }
+.ws-cartcard .ws-orderbar form, .ws-cartcard .ws-orderbar .ws-button { width: 100%; }

@@ -603,6 +603,8 @@ export default function MessagesPage() {
           labels={data.labels}
           canManage={data.canManage}
           team={data.team}
+          cart={data.cart && customerOf(data.selected) ? data.cart : null}
+          canEditCart={data.canEditCart}
         />
       )}
     </div>
@@ -1574,6 +1576,8 @@ function ContextPanel({
   labels,
   canManage,
   team,
+  cart,
+  canEditCart,
 }: {
   conversation: Conversation;
   customer: Customer | null;
@@ -1581,12 +1585,16 @@ function ContextPanel({
   labels: CustomerLabel[];
   canManage: boolean;
   team: TeamMember[];
+  /** The customer's cart in this chat (null when the chat has no customer or it could not load). */
+  cart: ConversationCart | null;
+  canEditCart: boolean;
 }) {
   const customerParticipant = customerOf(conversation);
   const staff = conversation.participants.filter((p) => p.kind === 'STAFF');
   const change = useFetcher<ActionData>();
   const mine = new Set((conversation.etiquetas ?? []).map((l) => l.id));
   return (
+    <div className="ws-inbox__side">
     <aside className="ws-inbox__context" aria-label="Contexto de la conversación">
       {customerParticipant ? (
         <>
@@ -1693,6 +1701,25 @@ function ContextPanel({
         </ul>
       </div>
     </aside>
+    {cart ? <CartCard conversation={conversation} cart={cart} canEdit={canEditCart} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The customer's cart, always in view next to the chat (Owner's mockup, DS 2.0): what is in it,
+ * one more or one less of each product, and «Mandar para pagar» (OR-B4-055: the customer gets
+ * the link to pay in the chat). Same actions as the composer's «Carrito y crear pedido».
+ */
+function CartCard({ conversation, cart, canEdit }: Readonly<{ conversation: Conversation; cart: ConversationCart; canEdit: boolean }>) {
+  return (
+    <details className="ws-cartcard" open>
+      <summary>
+        <span className="ws-cartcard__title">Carrito del cliente</span>
+        <ChevronDown size={18} aria-hidden="true" className="ws-cartcard__chevron" />
+      </summary>
+      <OrderBar conversation={conversation} cart={cart} lang="es" canEdit={canEdit} />
+    </details>
   );
 }
 
