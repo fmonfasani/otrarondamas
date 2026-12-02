@@ -4,8 +4,11 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
 import { PERIODS, barHeights, dayLabel, methodName, periodFrom, variationText, type ReportSummary } from '~/utils/reports';
+import { CircleDollarSign, Receipt, RotateCcw, TrendingUp } from 'lucide-react';
+import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Reportes · Wapsell' }];
+export const handle = { pageHeader: true };
 
 /**
  * Reportes (OR-B4-036) — what the Business sold in a period, net of returns: counter sales
@@ -29,16 +32,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 }
 
-function Stat({ label, value, hint }: Readonly<{ label: string; value: string; hint?: string | null }>) {
-  return (
-    <div className="ws-stat ws-stat--static">
-      <span className="ws-stat__value">{value}</span>
-      <span className="ws-stat__label">{label}</span>
-      {hint ? <span className="ws-stat__hint">{hint}</span> : null}
-    </div>
-  );
-}
-
 export default function Reportes() {
   const { period, report, error } = useLoaderData<typeof loader>();
   const [params] = useSearchParams();
@@ -46,15 +39,16 @@ export default function Reportes() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">NEGOCIO</p>
+          <p className="ws-page__eyebrow">REPORTES</p>
           <h1 className="ws-page__title">Reportes</h1>
           <p className="ws-page__lead">
             Lo vendido en el mostrador y los pedidos de la tienda pagados o entregados, menos las devoluciones.
           </p>
         </div>
       </div>
+      <SectionTabs />
 
       <div className="ws-report-filters">
         <nav className="ws-inbox__filters" aria-label="Período">
@@ -80,20 +74,29 @@ export default function Reportes() {
       {error && <p className="ws-alert" role="alert">{error}</p>}
       {report && (
         <>
-          <div className="ws-stats">
-            <Stat
-              label="Neto del período"
-              value={formatMoney(report.neto)}
-              hint={
-                variationText(report.anterior.variacion)
+          <KpiCards
+            label="El período"
+            items={[
+              {
+                icon: TrendingUp,
+                tone: 'green',
+                value: formatMoney(report.neto),
+                label: 'Neto del período',
+                note: variationText(report.anterior.variacion)
                   ? `${variationText(report.anterior.variacion)} contra el período anterior (${formatMoney(report.anterior.neto)})`
-                  : 'Sin ventas en el período anterior para comparar'
-              }
-            />
-            <Stat label="Vendido" value={formatMoney(report.vendido)} hint={`${report.operaciones} ${report.operaciones === 1 ? 'operación' : 'operaciones'}`} />
-            <Stat label="Devoluciones" value={formatMoney(report.devoluciones)} hint="Reembolsos y créditos de cambios" />
-            <Stat label="Ticket promedio" value={formatMoney(report.ticketPromedio)} />
-          </div>
+                  : 'Sin ventas en el período anterior para comparar',
+              },
+              {
+                icon: CircleDollarSign,
+                tone: 'blue',
+                value: formatMoney(report.vendido),
+                label: 'Vendido',
+                note: `${report.operaciones} ${report.operaciones === 1 ? 'operación' : 'operaciones'}`,
+              },
+              { icon: RotateCcw, tone: 'red', value: formatMoney(report.devoluciones), label: 'Devoluciones', note: 'Reembolsos y créditos de cambios' },
+              { icon: Receipt, tone: 'orange', value: formatMoney(report.ticketPromedio), label: 'Ticket promedio' },
+            ]}
+          />
 
           <section className="ws-card" aria-labelledby="days-title">
             <h2 id="days-title" className="ws-card__title">Vendido por día</h2>
