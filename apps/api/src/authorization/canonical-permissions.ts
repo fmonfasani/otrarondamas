@@ -86,6 +86,8 @@ export const PLATFORM_PERMISSIONS = [
   'PLATFORM_BUSINESSES_VIEW',
   'PLATFORM_BUSINESSES_MANAGE',
   'PLATFORM_SUPPORT_ACCESS',
+  /** DSM-WAPSELL-001 §12.2 (D-18, Owner 2026-12-02): manage the global design tokens. */
+  'PLATFORM_DESIGN_MANAGE',
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
