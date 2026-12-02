@@ -105,4 +105,4 @@ jobs:
           printf 'Running %d integration test files (post-merge full regression):\n' "${#test_files[@]}"
           printf '  %s\n' "${test_files[@]}"
 
-          npm run test:integration -- --maxWorkers=50% "${test_files[@]}"
+          npm run test:integration -- --maxWorkers=2 --workerIdleMemoryLimit=512MB "${test_files[@]}"
