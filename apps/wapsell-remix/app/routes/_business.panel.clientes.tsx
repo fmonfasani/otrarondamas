@@ -1,6 +1,9 @@
 import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
-import { MessagesSquare, Plus, Search, X } from 'lucide-react';
+import { Crown, Eye, MessagesSquare, Plus, Repeat, Store, UserPlus, Users, X } from 'lucide-react';
+import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { initials } from '~/components/panel/AppShell';
+import { inPeriod, paginate } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
@@ -8,6 +11,7 @@ import type { Conversation } from '~/utils/messaging';
 import type { loader as businessLoader } from './_business';
 
 export const meta: MetaFunction = () => [{ title: 'Clientes · Wapsell' }];
+export const handle = { pageHeader: true };
 
 export interface Customer {
   id: string;
@@ -37,6 +41,32 @@ function Notice({ result, saved }: { result?: { ok: boolean; message: string }; 
   if (result) return <output className="ws-success-note">{result.message}</output>;
   if (saved) return <output className="ws-success-note">Cliente guardado.</output>;
   return null;
+}
+
+const LEVEL_FILTERS = [
+  { value: '', label: 'Todos los niveles' },
+  { value: 'NUEVO', label: 'Nuevos' },
+  { value: 'FRECUENTE', label: 'Frecuentes' },
+  { value: 'VIP', label: 'VIP' },
+  { value: 'MAYORISTA', label: 'Mayoristas' },
+];
+
+/** The cards: how many customers, new in 30 days, frequent, VIP and wholesale. */
+export function customerKpis(customers: ReadonlyArray<Pick<Customer, 'nivel' | 'esMayorista' | 'createdAt'>>, now = new Date()) {
+  return {
+    total: customers.length,
+    recent: customers.filter((c) => !Number.isNaN(Date.parse(c.createdAt)) && inPeriod(c.createdAt, '30d', now)).length,
+    frequent: customers.filter((c) => c.nivel === 'FRECUENTE').length,
+    vip: customers.filter((c) => c.nivel === 'VIP').length,
+    wholesale: customers.filter((c) => c.esMayorista).length,
+  };
+}
+
+/** Whether a customer matches the level filter (wholesale is its own filter). */
+export function matchesLevel(c: Pick<Customer, 'nivel' | 'esMayorista'>, level: string): boolean {
+  if (!level) return true;
+  if (level === 'MAYORISTA') return Boolean(c.esMayorista);
+  return (c.nivel ?? 'NUEVO') === level;
 }
 
 export const LEVELS: Record<string, { label: string; tone: string }> = {
@@ -88,14 +118,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const query = url.searchParams.get('q')?.trim() ?? '';
   const selectedId = url.searchParams.get('c');
+  const nivel = LEVEL_FILTERS.some((f) => f.value === url.searchParams.get('nivel')) ? url.searchParams.get('nivel') ?? '' : '';
   const [customers, selected, orders] = await Promise.all([
     settle(apiRequest<Customer[]>(token, query ? `/clientes?search=${encodeURIComponent(query)}` : '/clientes')),
     selectedId ? settle(apiRequest<Customer>(token, `/clientes/${encodeURIComponent(selectedId)}`)) : null,
     selectedId ? settle(apiRequest<Order[]>(token, '/pedidos')) : null,
   ]);
+  const all = customers ?? [];
   return json({
     available: customers !== null,
-    customers: customers ?? [],
+    kpis: customerKpis(all),
+    page: paginate(all.filter((c) => matchesLevel(c, nivel)), url.searchParams.get('pagina')),
+    nivel,
     selected,
     selectedId,
     orders: selectedId ? (orders ?? []).filter((o) => o.clienteId === selectedId).slice(0, 10) : [],
@@ -164,8 +198,8 @@ export default function CustomersPage() {
 
   if (!data.available) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Clientes</h1>
+      <div className="ws-page ws-page--wide">
+        <PageHeader eyebrow="Clientes" title="Clientes" />
         <p className="ws-alert" role="alert">No pudimos cargar los clientes. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -173,54 +207,83 @@ export default function CustomersPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Clientes</h1>
-          <p className="ws-page__lead">{data.customers.length} {data.customers.length === 1 ? 'cliente' : 'clientes'}{query ? ` para "${query}"` : ''}.</p>
-        </div>
-        {can.manage && (
-          <Link className="ws-button ws-button--primary ws-button--auto" to={withQuery({ nuevo: '1' })}>
-            <Plus size={16} aria-hidden="true" /> Nuevo cliente
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Clientes"
+        title="Clientes"
+        lead="Las personas que te compran: su contacto, su nivel, sus pedidos y un atajo para escribirles."
+        action={
+          can.manage ? (
+            <Link className="ws-button ws-button--primary ws-button--auto" to={withQuery({ nuevo: '1' })}>
+              <Plus size={18} aria-hidden="true" /> Nuevo cliente
+            </Link>
+          ) : undefined
+        }
+      />
+
+      <KpiCards
+        label="Clientes"
+        items={[
+          { icon: Users, tone: 'blue', value: data.kpis.total, label: 'Clientes' },
+          { icon: UserPlus, tone: 'green', value: data.kpis.recent, label: 'Nuevos', note: 'últimos 30 días' },
+          { icon: Repeat, tone: 'orange', value: data.kpis.frequent, label: 'Frecuentes', to: '?nivel=FRECUENTE' },
+          { icon: Crown, tone: 'yellow', value: data.kpis.vip, label: 'VIP', to: '?nivel=VIP' },
+          { icon: Store, tone: 'neutral', value: data.kpis.wholesale, label: 'Mayoristas', to: '?nivel=MAYORISTA' },
+        ]}
+      />
 
       <Notice result={result} saved={saved} />
 
       <div className={`ws-catalog ws-catalog--two${creating || data.selected ? ' has-editor' : ''}`}>
-        <section className="ws-card" aria-label="Clientes">
-          <Form method="get" className="ws-inbox__search" role="search">
-            <Search size={16} aria-hidden="true" />
-            <input name="q" defaultValue={query} placeholder="Buscar por nombre o email" aria-label="Buscar clientes" />
-          </Form>
-          {data.customers.length === 0 ? (
+        <section className="ws-card ws-card--table" aria-label="Clientes">
+          <FilterBar
+            search={{ placeholder: 'Buscar por nombre o email…', value: query }}
+            selects={[{ name: 'nivel', label: 'Nivel', icon: Crown, value: data.nivel, options: LEVEL_FILTERS }]}
+          />
+          {data.page.total === 0 ? (
             <div className="ws-empty">
-              <b>{query ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay clientes.'}</b>
-              {!query && 'Agrégalos a mano o se registran solos al comprar en tu tienda.'}
+              <b>{query || data.nivel ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay clientes.'}</b>{' '}
+              {!query && !data.nivel && 'Agregalos a mano o se registran solos al comprar en tu tienda.'}
             </div>
           ) : (
             <div className="ws-table-wrap">
-              <table className="ws-table ws-table--customers">
+              <table className="ws-table ws-table--list">
                 <thead>
                   <tr>
                     <th>Cliente</th>
-                    <th>Contacto</th>
+                    <th>Teléfono</th>
                     <th>Nivel</th>
+                    <th>Cliente desde</th>
+                    <th className="is-actions">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.customers.map((customer) => {
+                  {data.page.rows.map((customer) => {
                     const level = LEVELS[customer.nivel ?? 'NUEVO'];
                     return (
                       <tr key={customer.id} className={customer.id === data.selectedId ? 'is-selected' : undefined}>
                         <td>
-                          <Link className="ws-catalog__name" to={withQuery({ c: customer.id })}>{customer.nombre}</Link>
+                          <span className="ws-person">
+                            <span className="ws-person__avatar" aria-hidden="true">
+                              {initials(customer.nombre)}
+                            </span>
+                            <span className="ws-person__text">
+                              <b>{customer.nombre}</b>
+                              <small>{customer.email ?? 'Sin email'}</small>
+                            </span>
+                          </span>
                         </td>
-                        <td>{[customer.telefono, customer.email].filter(Boolean).join(' · ') || '—'}</td>
+                        <td>{customer.telefono ?? '—'}</td>
                         <td>
-                          <span className={`ws-chip ws-chip--${level.tone}`}>{level.label}</span>
-                          {customer.esMayorista && <span className="ws-chip ws-chip--secondary">Mayorista</span>}
+                          <span className="ws-pills">
+                            <StatusPill tone={level.tone}>{level.label}</StatusPill>
+                            {customer.esMayorista ? <StatusPill tone="secondary">Mayorista</StatusPill> : null}
+                          </span>
+                        </td>
+                        <td>{new Date(customer.createdAt).toLocaleDateString('es-AR')}</td>
+                        <td className="is-actions">
+                          <Link className="ws-icon-link" to={withQuery({ c: customer.id })} aria-label={`Ver a ${customer.nombre}`} title="Ver cliente">
+                            <Eye size={18} aria-hidden="true" />
+                          </Link>
                         </td>
                       </tr>
                     );
@@ -229,6 +292,7 @@ export default function CustomersPage() {
               </table>
             </div>
           )}
+          <Pagination page={data.page} noun={data.page.total === 1 ? 'cliente' : 'clientes'} />
         </section>
 
         {(creating || data.selected) && (
