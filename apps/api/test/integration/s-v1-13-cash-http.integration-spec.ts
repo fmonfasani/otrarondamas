@@ -653,6 +653,32 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await call('post', '/caja/cierre', auth).expect(400); // no open shift anymore
   });
 
+  it('CH-18b: movimiento concurrente con arqueo queda serializado y reflejado en el efectivo esperado', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id, []);
+    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+
+    const [movement, count] = await Promise.all([
+      call('post', '/caja/movimientos', auth, {
+        tipo: 'Ingreso',
+        monto: 10,
+        descripcion: 'Movimiento concurrente al arqueo',
+      }),
+      call('post', '/caja/arqueo', auth, {
+        usuarioEntranteId: legacyUserA2.id,
+        efectivoContado: 1010,
+      }),
+    ]);
+
+    expect([201, 400]).toContain(movement.status);
+    expect(count.status).toBe(201);
+    // If the movement wins the Caja row lock, it must be included in the
+    // count. If the count wins, the movement must be rejected afterward.
+    expect(Number(count.body.arqueo.efectivoEsperado)).toBe(
+      movement.status === 201 ? 1010 : 1000,
+    );
+    await call('post', '/caja/cierre', auth).expect(201);
+  });
+
   // ------------------------------------------------------------------ cycle 2 on A: authorization + isolation
 
   it('CH-19: arqueo con diferencia > 5000 requiere autorización y bloquea el cierre', async () => {
