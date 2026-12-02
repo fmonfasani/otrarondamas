@@ -5,6 +5,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import { PerformanceCollector } from './performance/performance.collector';
 import { routeKey } from './performance/performance-math';
+import { PrometheusMetricsService } from './observability/prometheus-metrics.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -12,16 +13,15 @@ async function bootstrap() {
 
   // Rendimiento: how long each request takes, by its route pattern (never ids, data or who).
   const performance = app.get(PerformanceCollector);
+  const prometheusMetrics = app.get(PrometheusMetricsService);
   app.use((req: Request, res: Response, next: NextFunction) => {
     const started = process.hrtime.bigint();
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - started) / 1e6;
       const pattern = (req.route as { path?: string } | undefined)?.path;
-      performance.record(
-        routeKey(req.method, pattern ? `${req.baseUrl}${pattern}` : undefined),
-        res.statusCode,
-        ms,
-      );
+      const route = pattern ? `${req.baseUrl}${pattern}` : undefined;
+      performance.record(routeKey(req.method, route), res.statusCode, ms);
+      prometheusMetrics.observeHttpRequest(req.method, route ?? 'unmatched', res.statusCode, ms / 1000);
     });
     next();
   });

@@ -219,6 +219,8 @@ services:
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-es-AR}
       SUPPORTED_LOCALES: ${SUPPORTED_LOCALES:-es-AR,en-US,pt-BR}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      PROMETHEUS_METRICS_ENABLED: 'true'
+      PROMETHEUS_METRICS_TOKEN_FILE: /run/secrets/prometheus_metrics_token
       LOG_FORMAT: json
       LOG_DIR: /app/logs
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://localhost:3002}
@@ -227,6 +229,7 @@ services:
     volumes:
       - logs_api:/app/logs
       - assets_data:/data/assets
+      - /opt/wapsell/secrets/prometheus_metrics_token:/run/secrets/prometheus_metrics_token:ro
     ports:
       - "127.0.0.1:3000:${API_PORT:-3000}"
     networks:
