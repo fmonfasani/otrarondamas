@@ -125,6 +125,22 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
     const stylesheets = ['wapsell.css', 'panel.css', 'landing.css', 'chat.css'].map((f) =>
       readFileSync(join(__dirname, '../app/styles', f), 'utf8'),
     );
-    for (const sheet of stylesheets) expect(sheet).not.toMatch(/(?<![-\w])color:\s*var\(--text-muted\)/);
+    for (const sheet of stylesheets) expect(sheet).not.toMatch(/(?<![-\w])color:\s*var\(--text-muted[,)]/);
+  });
+
+  it.each(BACKGROUNDS)('success text (stock in, «pagado») is readable on %s', (bg) => {
+    expect(contrast(t('status-success-strong'), t(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['gris', 'rojo', 'naranja', 'amarillo', 'verde', 'celeste', 'azul', 'violeta'])(
+    'the %s conversation label keeps its text readable',
+    (name) => {
+      expect(contrast(t(`label-${name}-ink`), t(`label-${name}-bg`))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it('the panel takes every color from the registry (no hard-coded colors)', () => {
+    const panel = readFileSync(join(__dirname, '../app/styles/panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(panel.match(/#[0-9a-fA-F]{3,8}/g) ?? []).toEqual([]);
   });
 });
