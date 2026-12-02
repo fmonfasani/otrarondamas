@@ -124,8 +124,8 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
   it('decorative tokens are never offered as text', () => {
     // --text-muted (#b0aea5) is for borders and disabled marks only; text uses --text-secondary.
     expect(contrast(t('text-muted'), t('background-default'))).toBeLessThan(4.5);
-    const stylesheets = ['wapsell.css', 'panel.css', 'landing.css', 'chat.css'].map((f) =>
-      readFileSync(join(__dirname, '../app/styles', f), 'utf8'),
+    const stylesheets = ['styles/wapsell.css', 'styles/panel.css', 'styles/landing.css', 'styles/chat.css', 'app.css'].map((f) =>
+      readFileSync(join(__dirname, '../app', f), 'utf8'),
     );
     for (const sheet of stylesheets) expect(sheet).not.toMatch(/(?<![-\w])color:\s*var\(--text-muted[,)]/);
   });
@@ -144,5 +144,16 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
   it('the panel takes every color from the registry (no hard-coded colors)', () => {
     const panel = readFileSync(join(__dirname, '../app/styles/panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(panel.match(/#[0-9a-fA-F]{3,8}/g) ?? []).toEqual([]);
+  });
+
+  it.each(['success', 'danger', 'warning', 'info'])('%s said in text is readable on its tint and on the canvas', (state) => {
+    expect(contrast(t(`status-${state}-strong`), t(`status-${state}-bg`))).toBeGreaterThanOrEqual(4.5);
+    for (const bg of BACKGROUNDS) expect(contrast(t(`status-${state}-strong`), t(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the store takes its colors from the registry (only translucent shadows stay as hex)', () => {
+    const store = readFileSync(join(__dirname, '../app/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const opaque = (store.match(/#[0-9a-fA-F]{3,8}/g) ?? []).filter((h) => h.length !== 5 && h.length !== 9);
+    expect(opaque).toEqual([]);
   });
 });
