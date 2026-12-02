@@ -89,14 +89,14 @@ export class CashRegisterService {
 
   async registerMovement(dto: RegisterMovementDto, companyId: string, userId: string) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
-    if (cashRegister.estado !== 'ABIERTA') {
-      throw new BadRequestException('La caja no está abierta para registrar movimientos');
-    }
     const opening = await this.getCurrentOpening(companyId, cashRegister.id);
     if (!opening) {
       throw new BadRequestException(
         'No hay una apertura de caja vigente para registrar movimientos',
       );
+    }
+    if (cashRegister.estado !== 'ABIERTA') {
+      throw new BadRequestException('La caja no está abierta para registrar movimientos');
     }
 
     const db = this.prismaFactory.forCompany(companyId);
