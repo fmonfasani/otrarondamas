@@ -92,6 +92,9 @@ export class ReportsService {
         where: {
           empresaId: companyId,
           estado: { not: 'ANULADA' },
+          // OR-B4-056: a delivered order also becomes a sale (sharing its payment); the order
+          // already counts here, on the day it was paid, so its sale would count it twice.
+          pedidoId: null,
           createdAt: { gte: from, lt: to },
         },
         select: {

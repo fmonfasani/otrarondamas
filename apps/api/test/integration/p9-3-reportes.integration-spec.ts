@@ -25,6 +25,8 @@ describe('P9-3 — reportes', () => {
   let suffix: number;
   let company: { id: string };
   let other: { id: string };
+  /** Businesses a single case creates for itself, cleaned up with the rest. */
+  const extraCompanies: string[] = [];
   const people: Record<string, { usuarioId: string; auth: string }> = {};
   let customer: { id: string };
   let product: { id: string; nombre: string };
@@ -180,7 +182,7 @@ describe('P9-3 — reportes', () => {
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
-    const companies = [company.id, other.id];
+    const companies = [company.id, other.id, ...extraCompanies];
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
@@ -227,6 +229,73 @@ describe('P9-3 — reportes', () => {
       anterior: { neto: 10, operaciones: 1, variacion: 800 },
     });
     expect(res.body.porDia).toEqual([{ dia: today, vendido: 100, devoluciones: 10, neto: 90 }]);
+  });
+
+  it('a delivered order and the sale it becomes (OR-B4-056) count once, with one payment', async () => {
+    const shop = await prisma.empresa.create({
+      data: { nombre: `P9-3 c ${suffix}`, slug: `p9-3-c-${suffix}`, configuracion: {} },
+      select: { id: true },
+    });
+    extraCompanies.push(shop.id);
+    await person('OWNER', shop.id, 'deliveredOwner');
+    const item = await createStoreProduct(prisma, shop.id, 'P9-3', 'C', suffix);
+    const buyer = await prisma.cliente.create({
+      data: {
+        empresaId: shop.id,
+        nombre: 'Clienta online',
+        email: `p9-3-c-${suffix}@example.test`,
+      },
+      select: { id: true },
+    });
+    const delivered = await prisma.pedido.create({
+      data: {
+        empresaId: shop.id,
+        clienteId: buyer.id,
+        canalOrigen: 'web',
+        estado: 'ENTREGADO',
+        total: 70,
+        PedidoItem: { create: [{ productoId: item.id, cantidad: 7, precioUnitario: 10 }] },
+      },
+    });
+    const payment = await prisma.pago.create({
+      data: {
+        empresaId: shop.id,
+        pedidoId: delivered.id,
+        medio: 'mercadopago',
+        monto: 70,
+        estado: 'APROBADO',
+      },
+    });
+    // As OrdersService does on delivery: the sale is born from the order and takes its payment.
+    const born = await prisma.venta.create({
+      data: {
+        empresaId: shop.id,
+        usuarioId: people.deliveredOwner.usuarioId,
+        clienteId: buyer.id,
+        pedidoId: delivered.id,
+        canal: 'online',
+        total: 70,
+        numero: 1,
+        estado: 'CONFIRMADA',
+      },
+    });
+    await prisma.ventaItem.create({
+      data: {
+        empresaId: shop.id,
+        ventaId: born.id,
+        productoId: item.id,
+        cantidad: 7,
+        precioUnitario: 10,
+      },
+    });
+    await prisma.pago.update({ where: { id: payment.id }, data: { ventaId: born.id } });
+
+    const res = await summary(people.deliveredOwner.auth).expect(200);
+    expect(res.body).toMatchObject({ vendido: 70, operaciones: 1, neto: 70 });
+    expect(res.body.porMedio).toEqual([{ medio: 'mercadopago', monto: 70 }]);
+    expect(res.body.productos).toEqual([
+      { productoId: item.id, nombre: item.nombre, cantidad: 7, vendido: 70 },
+    ]);
   });
 
   it('breaks it down by channel, payment method and product over the same set', async () => {
