@@ -19,7 +19,8 @@
 - No user, business, tenant, email, phone, payment, query-string or request-body labels.
 - Unknown HTTP methods are collapsed to `OTHER`; unsafe or unregistered route values are collapsed to `unmatched`.
 - Route labels use Nest/Express route patterns, not concrete request paths.
-- Prometheus remains on the monitoring network; API is reached through the existing private Wapsell network. No public API metrics port is exposed.
+- Prometheus remains on the monitoring network; API is reached through the existing private Wapsell network. No host port is added for metrics.
+- The public Nginx API virtual host explicitly returns HTTP 404 for the exact `/metrics` path. Prometheus must scrape the API container directly over the private Docker network; it must not use the public hostname.
 
 ## 3. Metrics contract
 
@@ -58,11 +59,13 @@ Do not paste the token into chat, a .env file committed to Git, a dashboard, or 
 2. Create the secret file above.
 3. Validate the monitoring Compose project and the Wapsell Compose project with `docker compose config`.
 4. Confirm both Compose projects attach to the same external network `wapsell_wapsell-network`.
-5. Deploy API and Prometheus configuration in a controlled maintenance window; no blind restart.
-6. Verify from the Prometheus container that `api:3000/health` is reachable and that the metrics endpoint returns 401 without a token and Prometheus exposition with the token.
-7. Verify Prometheus target `wapsell-api` is UP and query request rate, 5xx ratio and p95 latency.
-8. Confirm no public route or reverse-proxy location exposes `/metrics`.
-9. Record API/Prometheus versions, scrape health and rollback evidence.
+5. Confirm the API container listens on port 3000 internally; Prometheus currently targets `api:3000`. If `API_PORT` overrides the internal port, align the scrape target before deployment.
+6. Deploy API, Nginx and Prometheus configuration in a controlled maintenance window; no blind restart.
+7. Verify from the Prometheus container that `api:3000/health` is reachable and that the metrics endpoint returns 401 without a token and Prometheus exposition with the token.
+8. Verify from outside the VPS that `https://api.wapsell.com/metrics` returns 404, including with an Authorization header.
+9. Verify Prometheus target `wapsell-api` is UP and query request rate, 5xx ratio and p95 latency.
+10. Confirm no public route or reverse-proxy location exposes `/metrics`.
+11. Record API/Prometheus versions, scrape health and rollback evidence.
 
 ## 6. Rollback
 
