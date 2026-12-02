@@ -95,6 +95,9 @@ export class CashRegisterService {
         'No hay una apertura de caja vigente para registrar movimientos',
       );
     }
+    if (cashRegister.estado !== 'ABIERTA') {
+      throw new BadRequestException('La caja no está abierta para registrar movimientos');
+    }
 
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
