@@ -1,31 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { areaCount, areaLevel, type RoleCatalog } from '~/utils/roles';
+import { areaCount, areaLevel, type Level, type RoleCatalog } from '~/utils/roles';
 
+const perm = (codigo: string, nivel: Level, roles: string[]) => ({
+  codigo,
+  nivel,
+  nombre: codigo,
+  sensible: false,
+  roles,
+});
 const area: RoleCatalog['areas'][number] = {
   id: 'pedidos',
   nombre: 'Pedidos y ventas',
   permisos: [
-    {
-      codigo: 'ORDERS_VIEW',
-      nivel: 'LEER',
-      nombre: 'Ver',
-      sensible: false,
-      roles: ['OWNER', 'VENDEDOR'],
-    },
-    {
-      codigo: 'SALES_CREATE',
-      nivel: 'ESCRIBIR',
-      nombre: 'Vender',
-      sensible: false,
-      roles: ['OWNER', 'VENDEDOR'],
-    },
-    {
-      codigo: 'ORDER_CANCEL',
-      nivel: 'BORRAR',
-      nombre: 'Cancelar',
-      sensible: true,
-      roles: ['OWNER'],
-    },
+    perm('ORDERS_VIEW', 'LEER', ['OWNER', 'VENDEDOR']),
+    perm('SALES_CREATE', 'ESCRIBIR', ['OWNER', 'VENDEDOR']),
+    perm('ORDER_CANCEL', 'BORRAR', ['OWNER']),
   ],
 };
 
