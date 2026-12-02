@@ -39,7 +39,10 @@ function stepTimes(
 const COURIER_STEPS: readonly string[] = ['EN_CAMINO', 'ENTREGADO', 'ENTREGA_FALLIDA'];
 
 /** Fase 3: the orders on the live board — every one still to be accepted, made or delivered. */
-export const BOARD_STATES = [
+export /** Entregas (panel): the most recent deliveries read at once. */
+const DELIVERIES_LIMIT = 500;
+
+const BOARD_STATES = [
   'RECIBIDO',
   'CONFIRMADO',
   'EN_PREPARACION',
@@ -132,6 +135,50 @@ export class OrdersService {
         })),
       })),
     };
+  }
+
+  /**
+   * Entregas (panel) — the Business's home deliveries, newest first: who takes each one, where
+   * it goes, and when it left and arrived. Read-only; only this Business's orders (forCompany).
+   * Never the delivery code or the customer's credentials.
+   */
+  async deliveries(companyId: string, take = DELIVERIES_LIMIT) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const orders = await db.pedido.findMany({
+      where: { tipoEntrega: 'ENVIO' },
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(Math.max(1, take), DELIVERIES_LIMIT),
+      select: {
+        id: true,
+        numero: true,
+        estado: true,
+        createdAt: true,
+        total: true,
+        costoEnvio: true,
+        direccionEntrega: true,
+        kmEntrega: true,
+        repartidorId: true,
+        salioAt: true,
+        entregadoAt: true,
+        Cliente: { select: { nombre: true } },
+        Repartidor: { select: { nombre: true } },
+      },
+    });
+    return orders.map((order) => ({
+      id: order.id,
+      numero: order.numero,
+      estado: order.estado,
+      createdAt: order.createdAt,
+      total: order.total,
+      costoEnvio: order.costoEnvio,
+      direccion: order.direccionEntrega,
+      km: order.kmEntrega,
+      cliente: order.Cliente?.nombre ?? null,
+      repartidorId: order.repartidorId,
+      repartidor: order.Repartidor?.nombre ?? null,
+      salioAt: order.salioAt,
+      entregadoAt: order.entregadoAt,
+    }));
   }
 
   /**

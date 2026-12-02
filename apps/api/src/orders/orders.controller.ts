@@ -90,6 +90,14 @@ export class OrdersController {
     return this.ordersService.board(await this.resolveCompanyIdFromContext(user));
   }
 
+  /** Entregas (panel) — the Business's home deliveries: courier, address, departure and arrival. */
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('ORDERS_VIEW')
+  @Get('entregas')
+  async deliveriesList(@CurrentUser() user: AuthenticatedUser) {
+    return this.ordersService.deliveries(await this.resolveCompanyIdFromContext(user));
+  }
+
   /** Fase 5 — who can carry an order (couriers first), and how many each is carrying now. */
   @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_MANAGE')
