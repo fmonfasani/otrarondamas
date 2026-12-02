@@ -67,18 +67,8 @@ const CANONICAL_ROLE: Record<string, string> = { ASISTENTE_LOCAL: 'VENDEDOR' };
 function allGroups(): NavGroup[] {
   const base = '/panel';
   return [
-    {
-      key: 'inicio',
-      label: 'Inicio',
-      icon: House,
-      tabs: [{ to: base, label: 'Inicio', icon: House, end: true }],
-    },
-    {
-      key: 'mensajeria',
-      label: 'Mensajería',
-      icon: MessageSquare,
-      tabs: [{ to: `${base}/mensajes`, label: 'Mensajes', icon: MessageSquare }],
-    },
+    { key: 'inicio', label: 'Inicio', icon: House, tabs: [{ to: base, label: 'Inicio', icon: House, end: true }] },
+    { key: 'mensajeria', label: 'Mensajería', icon: MessageSquare, tabs: [{ to: `${base}/mensajes`, label: 'Mensajes', icon: MessageSquare }] },
     {
       key: 'pedidos',
       label: 'Pedidos',
@@ -91,18 +81,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw },
       ],
     },
-    {
-      key: 'caja',
-      label: 'Caja',
-      icon: Wallet,
-      tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }],
-    },
-    {
-      key: 'clientes',
-      label: 'Clientes',
-      icon: Users,
-      tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }],
-    },
+    { key: 'caja', label: 'Caja', icon: Wallet, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
+    { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
     {
       key: 'inventario',
       label: 'Gestión de Inventario',
@@ -130,9 +110,7 @@ function allGroups(): NavGroup[] {
       key: 'pagos',
       label: 'Pasarela de pagos',
       icon: CreditCard,
-      tabs: [
-        { to: `${base}/cobros`, label: 'Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] },
-      ],
+      tabs: [{ to: `${base}/cobros`, label: 'Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
     },
     {
       key: 'reportes',
@@ -167,20 +145,10 @@ export function navGroups(_lang: string, role?: string): NavGroup[] {
   const canonical = CANONICAL_ROLE[role] ?? role;
   // Fase 5 (OR-B4-054): a courier only carries their own deliveries.
   if (canonical === 'REPARTIDOR') {
-    return [
-      {
-        key: 'entregas',
-        label: 'Mis entregas',
-        icon: Bike,
-        tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }],
-      },
-    ];
+    return [{ key: 'entregas', label: 'Mis entregas', icon: Bike, tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }] }];
   }
   return groups
-    .map((group) => ({
-      ...group,
-      tabs: group.tabs.filter((tab) => !tab.roles || tab.roles.includes(canonical)),
-    }))
+    .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => !tab.roles || tab.roles.includes(canonical)) }))
     .filter((group) => group.tabs.length > 0);
 }
 
@@ -195,15 +163,11 @@ function matches(item: NavItem, pathname: string): boolean {
 }
 
 /** The section and screen the path belongs to (the most specific screen wins). */
-export function activeNav(
-  groups: NavGroup[],
-  pathname: string,
-): { group?: NavGroup; tab?: NavItem } {
+export function activeNav(groups: NavGroup[], pathname: string): { group?: NavGroup; tab?: NavItem } {
   let best: { group?: NavGroup; tab?: NavItem } = {};
   for (const group of groups) {
     for (const tab of group.tabs) {
-      if (matches(tab, pathname) && (!best.tab || tab.to.length > best.tab.to.length))
-        best = { group, tab };
+      if (matches(tab, pathname) && (!best.tab || tab.to.length > best.tab.to.length)) best = { group, tab };
     }
   }
   return best;
@@ -228,9 +192,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return (
-    (parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')
-  ).toUpperCase();
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
 const RAIL_KEY = 'ws-panel-rail';
@@ -255,10 +217,7 @@ export function AppShell({
 }) {
   const groups = useMemo(() => navGroups(lang, user.rol), [lang, user.rol]);
   const { pathname } = useLocation();
-  const { group: currentGroup = groups[0], tab: currentTab } = useMemo(
-    () => activeNav(groups, pathname),
-    [groups, pathname],
-  );
+  const { group: currentGroup = groups[0], tab: currentTab } = useMemo(() => activeNav(groups, pathname), [groups, pathname]);
   const [collapsed, toggle] = useRailState();
   const ownHeader = useOwnHeader();
   const sectionTabs = useMemo(
@@ -273,12 +232,7 @@ export function AppShell({
   const footer = groups.filter((group) => group.footer);
   const hasMessages = groups.some((group) => group.key === 'mensajeria');
   const renderGroup = (group: NavGroup) => (
-    <RailLink
-      key={group.key}
-      group={group}
-      active={group.key === currentGroup?.key}
-      unread={unread}
-    />
+    <RailLink key={group.key} group={group} active={group.key === currentGroup?.key} unread={unread} />
   );
 
   return (
@@ -293,28 +247,17 @@ export function AppShell({
             aria-label={collapsed ? 'Abrir menú' : 'Cerrar menú'}
             title={collapsed ? 'Abrir menú' : 'Cerrar menú'}
           >
-            {collapsed ? (
-              <Menu size={20} aria-hidden="true" />
-            ) : (
-              <ChevronsLeft size={20} aria-hidden="true" />
-            )}
+            {collapsed ? <Menu size={20} aria-hidden="true" /> : <ChevronsLeft size={20} aria-hidden="true" />}
           </button>
           <Logo variant="dark" href={groups[0].tabs[0].to} />
         </div>
         <span className="ws-panel__workspace">
-          {user.empresaNombre} /{' '}
-          {currentTab && currentGroup && currentGroup.tabs.length > 1
-            ? currentTab.label
-            : currentGroup?.label}
+          {user.empresaNombre} / {currentTab && currentGroup && currentGroup.tabs.length > 1 ? currentTab.label : currentGroup?.label}
           <ChevronDown size={14} aria-hidden="true" />
         </span>
         <div className="ws-panel__account">
           {hasMessages ? (
-            <Link
-              to="/panel/mensajes"
-              className="ws-panel__bell"
-              aria-label={unread > 0 ? `Avisos: ${unread} sin leer` : 'Avisos'}
-            >
+            <Link to="/panel/mensajes" className="ws-panel__bell" aria-label={unread > 0 ? `Avisos: ${unread} sin leer` : 'Avisos'}>
               <Bell size={20} aria-hidden="true" />
               {unread > 0 ? <span className="ws-panel__bell-dot" aria-hidden="true" /> : null}
             </Link>
@@ -357,11 +300,7 @@ export function AppShell({
           {footer.map(renderGroup)}
         </nav>
         <main className="ws-panel__main">
-          <DossierNotice
-            standing={user.dossier ?? 'ok'}
-            lang={lang}
-            onDossierPage={pathname.endsWith('/mi-legajo')}
-          />
+          <DossierNotice standing={user.dossier ?? 'ok'} lang={lang} onDossierPage={pathname.endsWith('/mi-legajo')} />
           {/* A page with its own header (handle.pageHeader) places the tabs under it. */}
           {sectionTabs && !ownHeader ? sectionTabs : null}
           <SectionTabsContext.Provider value={sectionTabs}>{children}</SectionTabsContext.Provider>
@@ -395,17 +334,11 @@ function useRailState(): [boolean, () => void] {
 
 /** Whether the current page draws its own header (and so places the section tabs itself). */
 function useOwnHeader(): boolean {
-  return useMatches().some(
-    (match) => (match.handle as { pageHeader?: boolean } | undefined)?.pageHeader === true,
-  );
+  return useMatches().some((match) => (match.handle as { pageHeader?: boolean } | undefined)?.pageHeader === true);
 }
 
 /** One section in the side menu (unread count on Mensajería). */
-function RailLink({
-  group,
-  active,
-  unread,
-}: Readonly<{ group: NavGroup; active: boolean; unread: number }>) {
+function RailLink({ group, active, unread }: Readonly<{ group: NavGroup; active: boolean; unread: number }>) {
   return (
     <Link
       to={group.tabs[0].to}
@@ -425,22 +358,13 @@ function RailLink({
 }
 
 /** The screens of the current section, as tabs (from the Wapsell panel mockups). */
-export function PanelTabs({
-  tabs,
-  current,
-  label,
-}: Readonly<{ tabs: NavItem[]; current: NavItem; label: string }>) {
+export function PanelTabs({ tabs, current, label }: Readonly<{ tabs: NavItem[]; current: NavItem; label: string }>) {
   return (
     <nav className="ws-sectabs" aria-label={label}>
       {tabs.map((tab) => {
         const active = tab.to === current.to;
         return (
-          <Link
-            key={tab.to}
-            to={tab.to}
-            className={`ws-sectabs__tab${active ? ' is-active' : ''}`}
-            aria-current={active ? 'page' : undefined}
-          >
+          <Link key={tab.to} to={tab.to} className={`ws-sectabs__tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
             <tab.icon size={18} aria-hidden="true" />
             <span>{tab.label}</span>
           </Link>
@@ -451,17 +375,12 @@ export function PanelTabs({
 }
 
 /** Why the panel cannot load data for a person whose dossier is not approved yet. */
-function DossierNotice({
-  standing,
-  onDossierPage,
-}: Readonly<{ standing: string; lang: string; onDossierPage: boolean }>) {
+function DossierNotice({ standing, onDossierPage }: Readonly<{ standing: string; lang: string; onDossierPage: boolean }>) {
   if (standing === 'pending' && !onDossierPage) {
     return (
       <p className="ws-alert ws-dossier-notice" role="alert">
         Todavía no podés operar: completá tu legajo y esperá que el Owner lo apruebe.{' '}
-        <Link className="ws-link" to={`/panel/mi-legajo`}>
-          Completar mi legajo
-        </Link>
+        <Link className="ws-link" to={`/panel/mi-legajo`}>Completar mi legajo</Link>
       </p>
     );
   }
@@ -470,9 +389,7 @@ function DossierNotice({
       <div className="ws-notice ws-dossier-notice" role="status">
         Tu legajo ya fue aprobado. Cerrá sesión y volvé a ingresar para empezar a operar.{' '}
         <Form method="post" action="/logout" className="ws-dossier-notice__form">
-          <button type="submit" className="ws-link">
-            Cerrar sesión
-          </button>
+          <button type="submit" className="ws-link">Cerrar sesión</button>
         </Form>
       </div>
     );
