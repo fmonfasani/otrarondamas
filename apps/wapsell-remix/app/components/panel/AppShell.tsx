@@ -76,6 +76,7 @@ function allGroups(): NavGroup[] {
         { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
         { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
         { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
+        { to: `${base}/pedidos/entregas`, label: 'Entregas', icon: Truck },
         { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw },
       ],
     },

@@ -11,7 +11,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Devoluciones', 'Caja', 'Clientes',
+      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
       'Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
     ]);
@@ -27,19 +27,19 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
     expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Devoluciones', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(21);
+    expect(labels()).toHaveLength(22);
   });
 
   it('links a section to its first screen the role can open', () => {
@@ -57,6 +57,7 @@ describe('active section and tab', () => {
 
   it('picks the most specific screen', () => {
     expect(at('/panel/pedidos/vivo')).toEqual(['Pedidos', 'Pedidos en vivo']);
+    expect(at('/panel/pedidos/entregas')).toEqual(['Pedidos', 'Entregas']);
     expect(at('/panel/pedidos/abc-123')).toEqual(['Pedidos', 'Pedidos']);
     expect(at('/panel/mercaderia/ofertas')).toEqual(['Gestión de Inventario', 'Ofertas']);
     expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Mercadería']);

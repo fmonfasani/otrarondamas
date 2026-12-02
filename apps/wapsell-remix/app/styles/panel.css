@@ -1239,3 +1239,6 @@ a.ws-kpi:hover { border-color: var(--text-muted); }
 }
 
 .ws-link--icon { display: inline-flex; align-items: center; gap: 4px; }
+
+.ws-cell-icon { display: inline-flex; align-items: center; gap: 8px; }
+.ws-cell-icon svg { flex: 0 0 auto; opacity: 0.7; }
