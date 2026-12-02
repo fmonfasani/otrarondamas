@@ -19,7 +19,29 @@
   --background-subtle: #f3f1ec;
   /* DS 2.0 §2: when an anchor fails contrast, use a darker tone of the same family (OKLCH). */
   --text-secondary: color-mix(in oklch, #77746d 82%, #141413);
-  --action-primary-strong: color-mix(in oklch, var(--action-primary) 74%, #141413);
+  --action-primary-strong: color-mix(in oklch, var(--action-primary) 70%, #141413);
+
+  /* DS 2.0 §2.1 semantic roles (aliases of the anchors above; components use these). */
+  --background-canvas: var(--background-default);
+  --surface-default: var(--surface-card);
+  --surface-raised: var(--surface-card);
+  --surface-sunken: var(--background-subtle);
+  --text-tertiary: var(--text-secondary);
+  /* Disabled marks and decorative lines only: below AA on purpose, never body text. */
+  --text-disabled: var(--text-muted);
+  --border-subtle: color-mix(in oklch, var(--border-default) 50%, var(--surface-card));
+  --border-strong: #77746d;
+  --border-focus: color-mix(in oklch, var(--action-secondary) 70%, #141413);
+  /* Primary action: terracota fill with ink label (5.9:1), or the strong tone with white. */
+  --on-action-primary: var(--text-primary);
+  --action-primary-hover: color-mix(in oklch, var(--action-primary) 92%, #141413);
+  --action-info-subtle: var(--tone-blue-bg);
+  --action-danger-subtle: var(--tone-red-bg);
+  --status-success-bg: var(--tone-green-bg); --status-success-fg: var(--tone-green-fg);
+  --status-warning-bg: var(--tone-yellow-bg); --status-warning-fg: var(--tone-yellow-fg);
+  --status-info-bg: var(--tone-blue-bg); --status-info-fg: var(--tone-blue-fg);
+  --status-danger-bg: var(--tone-red-bg); --status-danger-fg: var(--tone-red-fg);
+
   /* Semantic tints (icon containers, badges): a hint, never the only signal. */
   --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
   --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
@@ -348,7 +370,7 @@
   font-size: 14px;
   line-height: normal;
 }
-.ws-field__control input::placeholder { color: var(--text-muted); }
+.ws-field__control input::placeholder { color: var(--text-secondary); }
 .ws-field__toggle {
   display: flex;
   flex-shrink: 0;

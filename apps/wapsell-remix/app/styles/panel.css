@@ -457,7 +457,7 @@
 .ws-conv__time { flex-shrink: 0; font-size: 10px; }
 .ws-conv__last { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 /* E1 — «escribiendo…» in the inbox row and the chat header. */
-.ws-typing { color: var(--action-primary); font-style: italic; }
+.ws-typing { color: var(--action-primary-strong); font-style: italic; }
 /* E2 — an unread conversation in the inbox, and the ticks of one's own messages. */
 .ws-conv.is-unread .ws-conv__name, .ws-conv.is-unread .ws-conv__last { font-weight: 700; color: var(--text-primary); }
 .ws-conv__last-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-width: 0; }
@@ -631,7 +631,7 @@
 .ws-catalog__store textarea { flex: 1 0 0; min-width: 1px; width: 100%; border: 0; outline: 0; padding: 0; background: transparent; resize: vertical; color: var(--text-primary); font: inherit; font-size: 14px; line-height: 1.45; }
 .ws-chip svg { vertical-align: -1px; }
 /* OR-B4-046 stage C1: markup, and the price to review after a new cost (D10). */
-.ws-catalog__markup { margin: calc(-1 * var(--space-4)) 0 0; font-size: 13px; color: var(--text-muted); }
+.ws-catalog__markup { margin: calc(-1 * var(--space-4)) 0 0; font-size: 13px; color: var(--text-secondary); }
 .ws-catalog__markup.is-loss { color: var(--text-primary); font-weight: 600; }
 .ws-catalog__suggested { display: grid; gap: var(--space-8); padding: var(--space-12); border-radius: var(--radius-control); background: var(--feedback-warning); color: var(--text-primary); }
 .ws-catalog__suggested h3 { margin: 0; font-size: 15px; }
@@ -648,7 +648,7 @@
 .ws-bulkprice__how { display: grid; gap: var(--space-8); margin: 0; padding: 0; border: 0; min-width: 0; }
 .ws-bulkprice > .ws-button { justify-self: start; }
 .ws-bulkprice__loss { font-weight: 600; }
-.ws-table--bulkprice tr.is-muted td { color: var(--text-muted); }
+.ws-table--bulkprice tr.is-muted td { color: var(--text-secondary); }
 /* OR-B4-046 §4.4 (stage C3): offers. */
 .ws-pos__price { display: inline-flex; flex-direction: column; align-items: flex-end; }
 .ws-pos__offer { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
@@ -659,9 +659,9 @@
 .ws-offer__list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border: 1px solid var(--text-muted); border-radius: var(--radius-control); background: var(--surface-card); }
 .ws-offer__list li + li { border-top: 1px solid var(--background-default); }
 .ws-offer__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); cursor: pointer; }
-.ws-offer__item small { color: var(--text-muted); }
+.ws-offer__item small { color: var(--text-secondary); }
 .ws-offer > .ws-button { justify-self: start; }
-.ws-table--offers tr.is-muted td { color: var(--text-muted); }
+.ws-table--offers tr.is-muted td { color: var(--text-secondary); }
 /* OR-B4-052 (stage D1): a supplier's record and the products it provides. */
 a.ws-list__row { color: inherit; text-decoration: none; border-radius: var(--radius-control); }
 a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-default); }
@@ -942,7 +942,7 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-table--sheet tr.is-lot td { border-top-style: dashed; }
 .ws-sheet__name, .ws-sheet__lot { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-sheet__name small, .ws-sheet__lot small { font-size: 11px; }
-.ws-sheet__none { color: var(--text-muted); }
+.ws-sheet__none { color: var(--text-secondary); }
 .ws-sheet-input {
   box-sizing: border-box;
   width: 100%;
@@ -1224,7 +1224,7 @@ a.ws-kpi:hover { border-color: var(--text-muted); }
   border-radius: var(--radius-control); font-size: 15px; font-weight: 600; text-decoration: none;
 }
 .ws-pager__num:hover, .ws-pager__step:hover:not(.is-off) { background: var(--background-default); }
-.ws-pager__num.is-current { background: var(--tone-red-bg); color: var(--action-primary); }
+.ws-pager__num.is-current { background: var(--tone-red-bg); color: var(--action-primary-strong); }
 .ws-pager__step.is-off { opacity: 0.35; }
 
 @media (max-width: 720px) {
