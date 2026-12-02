@@ -39,7 +39,7 @@ services:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
       - /opt/wapsell/secrets/prometheus_metrics_token:/run/secrets/prometheus_metrics_token:ro
-    networks: [monitoring]
+    networks: [monitoring, wapsell]
     mem_limit: 512m
 
   grafana:
