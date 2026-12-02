@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readRootTokens } from './css-root';
@@ -42,6 +43,19 @@ describe('DSM Stage 1 — token registry', () => {
   ])('rejects %p', (value) => {
     expect(typeOf(value)).toBeNull();
     expect(() => generateCss([{ ...REGISTRY[0], value }])).toThrow();
+  });
+
+  it('Stage 2: the seeded Baseline (version 1) holds the registry values and its hash', () => {
+    const sql = readFileSync(
+      resolve(process.cwd(), 'prisma/migrations/20261202030000_design_token_versions/migration.sql'),
+      'utf8',
+    );
+    const seed = /VALUES \('dsm-baseline-v1', 1, 'PUBLISHED', true, '(\{.*\})'::jsonb, '([0-9a-f]{16})'/.exec(sql);
+    expect(seed).not.toBeNull();
+    const tokens = JSON.parse(seed![1].replace(/''/g, "'")) as Record<string, string>;
+    expect(Object.keys(tokens)).toHaveLength(REGISTRY.length);
+    const css = generateCss(REGISTRY.map((t) => ({ ...t, value: tokens[t.cssVar] })));
+    expect(createHash('sha256').update(css).digest('hex').slice(0, 16)).toBe(seed![2]);
   });
 
   it('rejects an alias to an unknown token', () => {

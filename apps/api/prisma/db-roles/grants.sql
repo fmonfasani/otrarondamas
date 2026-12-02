@@ -20,3 +20,7 @@ REVOKE DELETE ON "AuditLog" FROM wapsell_app;
 
 -- Global catalogs: read-only inside a business; they change through migrations.
 REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapability" FROM wapsell_app;
+
+-- Design System Manager (DSM-WAPSELL-001 §12.1, D-16/D-17): platform-level, no business column.
+-- Only the platform-admin path (wapsell_system) reads or writes it; never inside a business.
+REVOKE ALL ON "DesignTokenVersion" FROM wapsell_app;

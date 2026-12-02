@@ -117,4 +117,18 @@ export class PlatformAdminController {
   businessDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.platform.businessDetail(id, user.id);
   }
+
+  /** DSM-WAPSELL-001 Stage 2 — design tokens: definitions + published/draft values. */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Get('design-system/registry')
+  designRegistry() {
+    return this.platform.designRegistry();
+  }
+
+  /** DSM-WAPSELL-001 Stage 2 — design token version history. */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Get('design-system/versions')
+  designVersions() {
+    return this.platform.designVersions();
+  }
 }
