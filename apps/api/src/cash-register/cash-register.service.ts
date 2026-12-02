@@ -100,17 +100,19 @@ export class CashRegisterService {
       const lockedCashRegister = await tx.caja.findUnique({
         where: { empresaId: companyId },
       });
-      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
-        throw new BadRequestException('La caja no está abierta para registrar movimientos');
-      }
-      const opening = await tx.aperturaCaja.findFirst({
-        where: { cajaId: lockedCashRegister.id, fechaCierre: null },
-        orderBy: { fechaApertura: 'desc' },
-      });
+      const opening = lockedCashRegister
+        ? await tx.aperturaCaja.findFirst({
+            where: { cajaId: lockedCashRegister.id, fechaCierre: null },
+            orderBy: { fechaApertura: 'desc' },
+          })
+        : null;
       if (!opening) {
         throw new BadRequestException(
           'No hay una apertura de caja vigente para registrar movimientos',
         );
+      }
+      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
+        throw new BadRequestException('La caja no está abierta para registrar movimientos');
       }
 
       const movement = await tx.movimientoCaja.create({
@@ -182,15 +184,17 @@ export class CashRegisterService {
       const lockedCashRegister = await tx.caja.findUnique({
         where: { empresaId: companyId },
       });
-      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
-        throw new BadRequestException('La caja no está abierta para arquear');
-      }
-      const opening = await tx.aperturaCaja.findFirst({
-        where: { cajaId: lockedCashRegister.id, fechaCierre: null },
-        orderBy: { fechaApertura: 'desc' },
-      });
+      const opening = lockedCashRegister
+        ? await tx.aperturaCaja.findFirst({
+            where: { cajaId: lockedCashRegister.id, fechaCierre: null },
+            orderBy: { fechaApertura: 'desc' },
+          })
+        : null;
       if (!opening) {
         throw new BadRequestException('No hay una apertura de caja vigente para arquear');
+      }
+      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
+        throw new BadRequestException('La caja no está abierta para arquear');
       }
 
       const movements = await tx.movimientoCaja.findMany({
