@@ -15,6 +15,9 @@ import {
   stockNote,
 } from '~/utils/orders';
 import type { loader as businessLoader } from './_business';
+import { PageHeader, StatusPill } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Pedido · Wapsell' }];
 
@@ -142,16 +145,12 @@ export default function OrderPage() {
       <Link className="ws-back" to={`/panel/pedidos`}>
         <ArrowLeft size={16} aria-hidden="true" /> Pedidos
       </Link>
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">
-            PEDIDO{order.numero ? ` N° ${order.numero}` : ''} · {order.canalOrigen.toUpperCase()}
-          </p>
-          <h1 className="ws-page__title">{order.Cliente.nombre}</h1>
-          <p className="ws-page__lead">{formatDateTime(order.createdAt)}</p>
-        </div>
-        <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
-      </div>
+      <PageHeader
+        eyebrow={`Pedido${order.numero ? ` N° ${order.numero}` : ''} · ${order.canalOrigen}`}
+        title={order.Cliente.nombre}
+        lead={formatDateTime(order.createdAt)}
+        action={<StatusPill tone={state.tone}>{state.label}</StatusPill>}
+      />
 
       {order.estado === 'RECIBIDO' && order.aceptarAntes ? (
         <p className="ws-alert">

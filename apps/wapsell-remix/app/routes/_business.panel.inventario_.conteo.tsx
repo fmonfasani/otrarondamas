@@ -15,6 +15,9 @@ import {
   type CountSheet,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Conteo físico · Wapsell' }];
 
@@ -102,19 +105,16 @@ export default function StockCountPage() {
   }, [result]);
 
   const head = (
-    <div className="ws-page__head">
-      <div className="ws-page__titles">
-        <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-        <h1 className="ws-page__title">Conteo físico</h1>
-        <p className="ws-page__lead">
-          Contá lo que hay y escribilo. Wapsell te muestra la diferencia con el sistema y, al confirmar, deja el stock como lo
-          contaste. Lo que dejes vacío no se toca, así podés contar por partes.
-        </p>
-      </div>
-      <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario">
-        <ArrowLeft size={16} aria-hidden="true" /> Inventario
-      </Link>
-    </div>
+    <PageHeader
+      eyebrow={layout?.user.empresaNombre}
+      title="Conteo físico"
+      lead="Contá lo que hay y escribilo. Wapsell te muestra la diferencia con el sistema y, al confirmar, deja el stock como lo contaste. Lo que dejes vacío no se toca, así podés contar por partes."
+      action={
+        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario">
+          <ArrowLeft size={16} aria-hidden="true" /> Inventario
+        </Link>
+      }
+    />
   );
 
   if (!data.sheet) {

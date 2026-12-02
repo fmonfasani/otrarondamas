@@ -4,6 +4,9 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
 import { fieldName, valueText, type AuditDetail } from '~/utils/audit';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Movimiento · Auditoría · Wapsell' }];
 
@@ -32,15 +35,11 @@ export default function AuditEntry() {
       <Link className="ws-link" to={`/panel/auditoria`}>
         ← Auditoría
       </Link>
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{entry.temaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">{entry.nombre}</h1>
-          <p className="ws-page__lead">
-            {who} · {formatDateTime(entry.fecha)}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow={entry.temaNombre.toUpperCase()}
+        title={entry.nombre}
+        lead={<>{who} · {formatDateTime(entry.fecha)}</>}
+      />
       <section className="ws-card ws-audit-detail">
         {(entry.sobre || entry.motivo || entry.autorizado) && (
           <dl className="ws-audit-facts">

@@ -11,6 +11,9 @@ import {
   type OpeningSheet,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Carga inicial · Wapsell' }];
 
@@ -57,19 +60,16 @@ export default function OpeningStockPage() {
   const [searchParams] = useSearchParams();
 
   const head = (
-    <div className="ws-page__head">
-      <div className="ws-page__titles">
-        <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-        <h1 className="ws-page__title">Carga inicial</h1>
-        <p className="ws-page__lead">
-          El stock con el que arrancás, sin inventar una compra. Aparecen los productos que todavía no tuvieron ventas, compras,
-          ajustes ni conteos; después, su stock se corrige con un conteo físico.
-        </p>
-      </div>
-      <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario">
-        <ArrowLeft size={16} aria-hidden="true" /> Inventario
-      </Link>
-    </div>
+    <PageHeader
+      eyebrow={layout?.user.empresaNombre}
+      title="Carga inicial"
+      lead="El stock con el que arrancás, sin inventar una compra. Aparecen los productos que todavía no tuvieron ventas, compras, ajustes ni conteos; después, su stock se corrige con un conteo físico."
+      action={
+        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario">
+          <ArrowLeft size={16} aria-hidden="true" /> Inventario
+        </Link>
+      }
+    />
   );
 
   if (!data.sheet) {
