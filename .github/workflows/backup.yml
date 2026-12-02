@@ -2,8 +2,10 @@ name: Production PostgreSQL Backup
 
 on:
   schedule:
-    # Daily at 02:00 UTC (23:00 Argentina, previous calendar day)
+    # Daily backup at 02:00 UTC (23:00 Argentina, previous calendar day)
     - cron: '0 2 * * *'
+    # Weekly isolated restore drill, Sunday at 04:00 UTC (01:00 Argentina)
+    - cron: '0 4 * * 0'
   workflow_dispatch:
     inputs:
       verify_restore:
@@ -47,7 +49,7 @@ jobs:
       - name: Create and verify production backup
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
-          RESTORE_TEST: ${{ github.event_name == 'schedule' || inputs.verify_restore }}
+          RESTORE_TEST: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.verify_restore) }}
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USER }}
