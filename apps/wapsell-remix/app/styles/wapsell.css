@@ -47,10 +47,6 @@
 
   /* Success as text (counts, «pagado», stock in): the green family, dark enough for AA. */
   --status-success-strong: color-mix(in oklch, var(--tone-green-fg) 62%, #141413);
-  /* The same for the other states, when the state is said in text (the store's order card, stock, errors). */
-  --status-danger-strong: color-mix(in oklch, var(--tone-red-fg) 62%, #141413);
-  --status-warning-strong: color-mix(in oklch, var(--tone-yellow-fg) 62%, #141413);
-  --status-info-strong: color-mix(in oklch, var(--tone-blue-fg) 62%, #141413);
   /* Conversation labels: categories the Business picks (8, kept as they were); ink passes AA on its tint. */
   --label-gris-bg: #eceff1; --label-gris-ink: #37474f; --label-gris-dot: #8a959b;
   --label-rojo-bg: #fde3e1; --label-rojo-ink: #9b1c16; --label-rojo-dot: #e0453b;

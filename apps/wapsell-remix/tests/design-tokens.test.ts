@@ -12,6 +12,10 @@ const css = readFileSync(join(__dirname, '../app/styles/wapsell.css'), 'utf8');
 const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
 const tokens = new Map<string, string>();
 for (const m of root.matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens.set(m[1], m[2].trim());
+// The store's own state tones (app.css :root), built from registry tokens.
+const store = readFileSync(join(__dirname, '../app/app.css'), 'utf8');
+const storeRoot = store.slice(store.indexOf(':root'), store.indexOf('}', store.indexOf(':root')));
+for (const m of storeRoot.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--(status-[\w-]+-strong):\s*([^;]+);/g)) tokens.set(m[1], m[2].trim());
 
 type Rgb = [number, number, number];
 
