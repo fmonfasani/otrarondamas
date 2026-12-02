@@ -1,6 +1,6 @@
 import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
-import { Percent, Plus, Search, Star, Tag, X } from 'lucide-react';
+import { EyeOff, Package, Percent, Plus, Search, Star, Store, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -26,8 +26,10 @@ import {
   type ProductPhoto,
 } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
+import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Mercadería · Wapsell' }];
+export const handle = { pageHeader: true };
 
 /** Products a single «publish many» request may carry (the API takes up to 500). */
 const MAX_PICKED = 500;
@@ -220,7 +222,7 @@ export default function MercaderiaPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Mercadería</h1>
@@ -249,6 +251,20 @@ export default function MercaderiaPage() {
           )}
         </div>
       </div>
+      <SectionTabs />
+      {hasCategories ? (
+        <KpiCards
+          label="Tu mercadería"
+          items={[
+            { icon: Package, tone: 'blue', value: data.activeCount, label: 'Productos activos' },
+            { icon: Store, tone: 'green', value: data.published, label: 'En la tienda', to: hrefWith({ tienda: 'publicados', p: null }) },
+            { icon: EyeOff, tone: 'neutral', value: Math.max(0, data.activeCount - data.published), label: 'Sin publicar', to: hrefWith({ tienda: 'sin-publicar', p: null }) },
+            ...(can.changePrices
+              ? [{ icon: Percent, tone: 'orange' as const, value: data.toReview, label: 'Precio a revisar', note: 'entraron con otro costo', to: hrefWith({ precio: 'revisar', p: null, nuevo: null }) }]
+              : []),
+          ]}
+        />
+      ) : null}
 
       {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
       {saved && !result && <p className="ws-success-note" role="status">Producto guardado.</p>}

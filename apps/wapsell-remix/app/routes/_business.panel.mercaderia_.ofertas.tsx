@@ -17,8 +17,10 @@ import {
   type Offer,
 } from '~/utils/offers';
 import type { loader as businessLoader } from './_business';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Ofertas · Wapsell' }];
+export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -76,7 +78,7 @@ export default function OffersPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Ofertas</h1>
@@ -89,6 +91,7 @@ export default function OffersPage() {
           <ArrowLeft size={16} aria-hidden="true" /> Mercadería
         </Link>
       </div>
+      <SectionTabs />
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
