@@ -21,8 +21,10 @@ import {
   type LogoShape,
 } from '~/utils/marca';
 import type { loader as businessLoader } from './_business';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Tu marca · Wapsell' }];
+export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -107,13 +109,14 @@ export default function BrandPage() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">TU MARCA</p>
+          <p className="ws-page__eyebrow">AJUSTES · TU MARCA</p>
           <h1 className="ws-page__title">Una tienda que se ve como tu negocio.</h1>
           <p className="ws-page__lead">Elegí tus colores, poné tu logo o armá uno simple, y decidí qué llevan tus comprobantes.</p>
         </div>
       </div>
+      <SectionTabs />
 
       {result && (
         <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>

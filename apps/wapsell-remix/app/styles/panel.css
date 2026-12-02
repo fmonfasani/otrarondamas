@@ -558,7 +558,7 @@
   background: var(--surface-card);
   cursor: pointer;
 }
-.ws-check:has(input:checked) { border-color: var(--text-primary); background: var(--action-secondary); }
+.ws-check:has(input:checked) { border-color: var(--action-secondary); background: var(--tone-blue-bg); } /* DS 2.0: selected = soft blue */
 .ws-check span { display: flex; flex-direction: column; gap: 2px; line-height: normal; }
 .ws-check b { font-size: 13px; font-weight: 600; }
 .ws-check small { font-size: 11px; }

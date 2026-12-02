@@ -3,8 +3,10 @@ import { Form, useActionData, useLoaderData, useNavigation, useSearchParams } fr
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Cobros · Wapsell' }];
+export const handle = { pageHeader: true };
 
 interface MercadoPagoStatus {
   available: boolean;
@@ -113,13 +115,14 @@ export default function Cobros() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">PAGOS ONLINE</p>
+          <p className="ws-page__eyebrow">PASARELA DE PAGOS</p>
           <h1 className="ws-page__title">Cobros</h1>
           <p className="ws-page__lead">Validá el CUIT del negocio y conectá la cuenta de Mercado Pago donde querés recibir lo que pagan tus clientes.</p>
         </div>
       </div>
+      <SectionTabs />
 
       {notice ? <output className={notice.ok ? 'ws-notice' : 'ws-alert'}>{notice.text}</output> : null}
       {result?.message ? <output className={result.ok ? 'ws-notice' : 'ws-alert'}>{result.message}</output> : null}

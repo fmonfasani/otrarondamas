@@ -29,6 +29,7 @@ import { parsePoint, type GeorefCandidate, type LocationPanel } from '~/utils/ma
 import { mapTiles } from '~/services/map.server';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const links = () => [
   { rel: 'stylesheet', href: maplibreStyles },
@@ -48,6 +49,7 @@ const COLOR_NAMES: Record<(typeof LABEL_COLORS)[number], string> = {
 };
 
 export const meta: MetaFunction = () => [{ title: 'Ajustes · Wapsell' }];
+export const handle = { pageHeader: true };
 
 /**
  * Ajustes — the Business's name and contact details (the Owner edits them; the store shows
@@ -190,13 +192,14 @@ export default function Ajustes() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">NEGOCIO</p>
+          <p className="ws-page__eyebrow">AJUSTES</p>
           <h1 className="ws-page__title">Ajustes</h1>
           <p className="ws-page__lead">Los datos de {business.nombre} y cómo trabaja.</p>
         </div>
       </div>
+      <SectionTabs />
 
       <section className="ws-card" aria-labelledby="business-title">
         <h2 id="business-title" className="ws-card__title">Datos del negocio</h2>

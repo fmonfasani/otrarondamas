@@ -4,8 +4,10 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
 import { auditQuery, hasFilters, type AuditList } from '~/utils/audit';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Auditoría · Wapsell' }];
+export const handle = { pageHeader: true };
 
 /**
  * Auditoría — who did what in the Business, and what changed (OR-B4-041). The Owner sees
@@ -37,9 +39,9 @@ export default function Auditoria() {
   const pageHref = (page: number) => `?${auditQuery(search, { page: String(page) })}`;
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">CONTROL</p>
+          <p className="ws-page__eyebrow">REPORTES</p>
           <h1 className="ws-page__title">Auditoría</h1>
           <p className="ws-page__lead">
             {list?.todo
@@ -57,6 +59,7 @@ export default function Auditoria() {
           </a>
         )}
       </div>
+      <SectionTabs />
 
       <Form method="get" className="ws-audit-filters" aria-label="Filtrar movimientos">
         <label className="ws-field">
