@@ -15,6 +15,17 @@
   --surface-card: #fffefd;
   --feedback-success: #a8db85;
   --feedback-warning: #f5e07a;
+  --border-default: #e8e4dc;
+  --background-subtle: #f3f1ec;
+  /* DS 2.0 §2: when an anchor fails contrast, use a darker tone of the same family (OKLCH). */
+  --text-secondary: color-mix(in oklch, #77746d 82%, #141413);
+  --action-primary-strong: color-mix(in oklch, var(--action-primary) 74%, #141413);
+  /* Semantic tints (icon containers, badges): a hint, never the only signal. */
+  --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
+  --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
+  --tone-green-bg: #eef7e8; --tone-green-fg: #4f9a3a;
+  --tone-red-bg: #fcebe6; --tone-red-fg: #d9573f;
+  --tone-yellow-bg: #fdf6dc; --tone-yellow-fg: #b98a12;
 
   --space-0: 0px;
   --space-4: 4px;

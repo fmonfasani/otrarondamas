@@ -18,7 +18,7 @@ export function FinalCtaSection() {
       <footer className="lp-footer">
         <div className="lp-inner lp-footer__main">
           <div className="lp-footer__brand">
-            <Logo variant="light" />
+            <Logo variant="dark" />
             <p>Vendé en tu local, por chat y online, desde un solo lugar.</p>
           </div>
           <nav className="lp-footer__links" aria-label="Navegación del pie">

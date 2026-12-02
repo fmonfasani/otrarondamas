@@ -1,6 +1,7 @@
 import { ImageUp, Palette, Store } from 'lucide-react';
 
-const COLORS = ['#f26b1d', '#141413', '#3b82f6', '#22c55e', '#8b5cf6'];
+// Store palettes offered in Tu marca (apps/api/src/negocio/marca.ts) — the Business Brand Theme, not Wapsell's own.
+const COLORS = ['#c2410c', '#0f766e', '#1d4ed8', '#6d28d9', '#262626'];
 
 /** Owner decision 2026-11-30: each store carries its own logo and colors on Wapsell's design system. */
 export function BrandSection() {

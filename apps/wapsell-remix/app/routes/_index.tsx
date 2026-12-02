@@ -2,7 +2,8 @@ import type { LinksFunction, MetaFunction } from '@remix-run/node';
 import landingStyles from '../styles/landing.css?url';
 import { HeroSection } from '~/components/landing/HeroSection';
 import { StartSection } from '~/components/landing/StartSection';
-import { ModulesSection } from '~/components/landing/ModulesSection';
+import { FeatureCarousel } from '~/components/landing/FeatureCarousel';
+import { FeatureMarquee } from '~/components/landing/FeatureMarquee';
 import { AiSection } from '~/components/landing/AiSection';
 import { BrandSection } from '~/components/landing/BrandSection';
 import { FaqSection } from '~/components/landing/FaqSection';
@@ -32,8 +33,11 @@ export default function LandingPage() {
     <div className="lp">
       <HeroSection />
       <main>
+        <div id="funciones">
+          <FeatureCarousel />
+          <FeatureMarquee />
+        </div>
         <StartSection />
-        <ModulesSection />
         <AiSection />
         <BrandSection />
         <FaqSection />
