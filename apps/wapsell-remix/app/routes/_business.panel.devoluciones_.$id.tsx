@@ -23,6 +23,9 @@ import {
   returnState,
   type CustomerReturn,
 } from '~/utils/returns';
+import { PageHeader, StatusPill } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Devolución · Wapsell' }];
 
@@ -147,17 +150,12 @@ export default function ReturnPage() {
       <Link className="ws-back" to={`/panel/devoluciones`}>
         <ArrowLeft size={16} aria-hidden="true" /> Devoluciones
       </Link>
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">DEVOLUCIÓN {returnNumber(found)}</p>
-          <h1 className="ws-page__title">{found.cliente.nombre}</h1>
-          <p className="ws-page__lead">
-            De la <Link className="ws-link" to={`/panel/ventas/${found.ventaId}`}>venta {found.ventaNumero ? `#${found.ventaNumero}` : ''}</Link> del{' '}
-            {formatDateTime(found.ventaFecha)}
-          </p>
-        </div>
-        <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
-      </div>
+      <PageHeader
+        eyebrow={`Devolución ${returnNumber(found)}`}
+        title={found.cliente.nombre}
+        lead={<>De la <Link className="ws-link" to={`/panel/ventas/${found.ventaId}`}>venta {found.ventaNumero ? `#${found.ventaNumero}` : ''}</Link> del {formatDateTime(found.ventaFecha)}</>}
+        action={<StatusPill tone={state.tone}>{state.label}</StatusPill>}
+      />
 
       {params.get('nueva') === '1' && !result && <p className="ws-notice" role="status">Devolución registrada. {state.next}</p>}
       {result && (

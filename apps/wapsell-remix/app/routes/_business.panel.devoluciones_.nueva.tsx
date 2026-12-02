@@ -6,6 +6,9 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { RETURN_REASONS, canManageReturns, returnItemsFrom, returnWindow, returnedBySaleItem, type CustomerReturn } from '~/utils/returns';
 import { saleNumber } from '~/utils/sales';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
 
 export const meta: MetaFunction = () => [{ title: 'Nueva devolución · Wapsell' }];
 
@@ -101,16 +104,11 @@ export default function NewReturn() {
       <Link className="ws-back" to={`/panel/ventas/${sale.id}`}>
         <ArrowLeft size={16} aria-hidden="true" /> Venta {saleNumber(sale)}
       </Link>
-      <div className="ws-page__head">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">NUEVA DEVOLUCIÓN</p>
-          <h1 className="ws-page__title">{sale.Cliente?.nombre ?? 'Consumidor final'}</h1>
-          <p className="ws-page__lead">
-            Venta {saleNumber(sale)} del {formatDateTime(sale.createdAt)} ·{' '}
-            {window.open ? `quedan ${window.left} ${window.left === 1 ? 'día' : 'días'} para devolverla` : `pasaron más de ${window.limit} días`}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="NUEVA DEVOLUCIÓN"
+        title={sale.Cliente?.nombre ?? 'Consumidor final'}
+        lead={<>Venta {saleNumber(sale)} del {formatDateTime(sale.createdAt)} · {window.open ? `quedan ${window.left} ${window.left === 1 ? 'día' : 'días'} para devolverla` : `pasaron más de ${window.limit} días`}</>}
+      />
 
       {!window.open && !canOverride ? (
         <p className="ws-alert" role="alert">
