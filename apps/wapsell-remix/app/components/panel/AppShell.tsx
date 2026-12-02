@@ -113,9 +113,9 @@ function allGroups(): NavGroup[] {
     },
     {
       key: 'pagos',
-      label: 'Pasarela de pagos',
+      label: 'Pasarelas de pago',
       icon: CreditCard,
-      tabs: [{ to: `${base}/cobros`, label: 'Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
+      tabs: [{ to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
     },
     {
       key: 'reportes',
