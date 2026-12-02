@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
@@ -25,8 +25,22 @@ import {
   type Supplier,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
+import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Compras · Wapsell' }];
+export const handle = { pageHeader: true };
+
+/** The cards: purchases still to receive, drafts, and what was bought in the last 30 days. */
+export function purchaseKpis(purchases: ReadonlyArray<Pick<Purchase, 'estado' | 'total' | 'fechaOrden'>>, now = new Date()) {
+  const since = now.getTime() - 30 * 86_400_000;
+  return {
+    open: purchases.filter((p) => p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL').length,
+    drafts: purchases.filter((p) => p.estado === 'BORRADOR').length,
+    last30: purchases
+      .filter((p) => p.estado !== 'BORRADOR' && Date.parse(p.fechaOrden) >= since)
+      .reduce((sum, p) => sum + Number(p.total || 0), 0),
+  };
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -180,7 +194,7 @@ export default function PurchasesPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Compras</h1>
@@ -192,6 +206,18 @@ export default function PurchasesPage() {
           </Link>
         )}
       </div>
+      <SectionTabs />
+      {data.available ? (
+        <KpiCards
+          label="Tus compras"
+          items={[
+            { icon: Truck, tone: 'blue', value: purchaseKpis(data.purchases).open, label: 'Por recibir', note: 'emitidas o recibidas en parte' },
+            { icon: FileText, tone: 'neutral', value: purchaseKpis(data.purchases).drafts, label: 'Borradores' },
+            { icon: Users, tone: 'green', value: data.suppliers.length, label: 'Proveedores' },
+            { icon: CircleDollarSign, tone: 'orange', value: formatMoney(purchaseKpis(data.purchases).last30), label: 'Comprado', note: 'últimos 30 días' },
+          ]}
+        />
+      ) : null}
 
       {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
 

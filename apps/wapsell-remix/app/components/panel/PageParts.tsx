@@ -190,3 +190,8 @@ export function Pagination<T>({ page, noun }: Readonly<{ page: Page<T>; noun: st
 export function StatusPill({ tone, children }: Readonly<{ tone: string; children: ReactNode }>) {
   return <span className={`ws-pill ws-pill--${tone}`}>{children}</span>;
 }
+
+/** The current section's tabs, for a page that keeps its own header markup (place it right under it). */
+export function SectionTabs() {
+  return <>{useContext(SectionTabsContext)}</>;
+}

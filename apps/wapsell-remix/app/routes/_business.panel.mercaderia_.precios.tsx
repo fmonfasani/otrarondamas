@@ -15,8 +15,10 @@ import {
   type Product,
 } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
+import { SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Actualizar precios · Wapsell' }];
+export const handle = { pageHeader: true };
 
 type Supplier = { id: string; nombre: string };
 
@@ -95,7 +97,8 @@ export default function BulkPricesPage() {
   const changing = preview?.productos.filter((p) => p.cambia) ?? [];
 
   const head = (
-    <div className="ws-page__head">
+    <>
+    <div className="ws-page__head ws-page__head--wide">
       <div className="ws-page__titles">
         <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
         <h1 className="ws-page__title">Actualizar precios</h1>
@@ -108,6 +111,8 @@ export default function BulkPricesPage() {
         <ArrowLeft size={16} aria-hidden="true" /> Mercadería
       </Link>
     </div>
+      <SectionTabs />
+    </>
   );
 
   if (!can.changePrices) {

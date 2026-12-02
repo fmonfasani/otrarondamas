@@ -1,6 +1,6 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
-import { AlertTriangle, CalendarClock, ClipboardCheck, PackagePlus, Search, Truck, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, PackagePlus, Search, Truck, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
@@ -15,8 +15,10 @@ import {
   type StockRow,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
+import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Inventario · Wapsell' }];
+export const handle = { pageHeader: true };
 
 export const PAGE_SIZE = 200;
 
@@ -125,7 +127,7 @@ export default function InventoryPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head">
+      <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Inventario</h1>
@@ -151,28 +153,32 @@ export default function InventoryPage() {
           )}
         </div>
       </div>
+      <SectionTabs />
 
       {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
 
       {alerts && (
-        <div className="ws-stats">
-          <Link className="ws-stat" to={hrefWith({ bajo: '1', p: null })}>
-            <span className="ws-stat__top">
-              <span className="ws-stat__symbol ws-chip--warning"><AlertTriangle size={20} aria-hidden="true" /></span>
-            </span>
-            <span className="ws-stat__value">{alerts.stockBajo.length}</span>
-            <span className="ws-stat__label">Productos con stock bajo</span>
-            <span className="ws-stat__hint">Según el stock mínimo de cada producto</span>
-          </Link>
-          <div className="ws-stat">
-            <span className="ws-stat__top">
-              <span className="ws-stat__symbol ws-chip--primary"><CalendarClock size={20} aria-hidden="true" /></span>
-            </span>
-            <span className="ws-stat__value">{alerts.lotesPorVencer.length}</span>
-            <span className="ws-stat__label">Lotes por vencer o vencidos</span>
-            <span className="ws-stat__hint">Próximos {alerts.diasAnticipacion} días</span>
-          </div>
-        </div>
+        <KpiCards
+          label="Alertas de stock"
+          items={[
+            { icon: Boxes, tone: 'blue', value: data.total, label: 'Productos con stock' },
+            {
+              icon: AlertTriangle,
+              tone: 'red',
+              value: alerts.stockBajo.length,
+              label: 'Stock bajo',
+              note: 'según el mínimo de cada producto',
+              to: hrefWith({ bajo: '1', p: null }),
+            },
+            {
+              icon: CalendarClock,
+              tone: 'yellow',
+              value: alerts.lotesPorVencer.length,
+              label: 'Lotes por vencer',
+              note: `próximos ${alerts.diasAnticipacion} días`,
+            },
+          ]}
+        />
       )}
 
       {alerts && alerts.lotesPorVencer.length > 0 && (
