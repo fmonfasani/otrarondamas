@@ -792,6 +792,15 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-team__email { display: block; font-size: 12px; overflow-wrap: anywhere; }
 .ws-team__chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .ws-team__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); }
+/* OR-B4-060: role change and hand-over, folded under «Más acciones». */
+.ws-team__more { position: relative; }
+.ws-team__more > summary { list-style: none; cursor: pointer; }
+.ws-team__more > summary::-webkit-details-marker { display: none; }
+.ws-team__more-body { display: grid; gap: var(--space-12); margin-top: var(--space-8); padding: var(--space-12); border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-card); text-align: left; }
+.ws-team__inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); }
+.ws-team__inline label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--text-secondary); }
+.ws-team__inline select { max-width: 100%; padding: var(--space-8) var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); font: inherit; font-size: 14px; color: var(--text-primary); background: transparent; }
+.ws-team__invite-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8); }
 .ws-copy { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
 .ws-copy input { flex: 1; min-width: 0; padding: var(--space-8) var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); font: inherit; font-size: 12px; }
 @media (min-width: 1100px) { .ws-team { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); } .ws-team > :nth-child(3) { grid-column: 2; } }

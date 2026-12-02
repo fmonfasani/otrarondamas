@@ -77,34 +77,114 @@ export class InvitationsService {
       despues: { email: invitation.email, rol: invitation.rol },
     });
 
-    // The panel's activation page. Same base URL as the password-reset link: FRONTEND_URL
-    // was required here and is not set in production, so creating an invitation failed
-    // with a 500 after saving it.
+    const { link, sent } = await this.sendInvitation(
+      companyId,
+      invitation.email,
+      invitation.rol,
+      invitation.token,
+    );
+
+    return {
+      invitacion: invitation,
+      linkActivacion: link,
+      emailEnviado: sent,
+    };
+  }
+
+  /**
+   * Builds the activation link and mails it. Sending may fail (Resend not configured, quota
+   * limit, etc.) without that undoing the invitation: the link is returned so the owner can
+   * copy it and send it by hand (see EmailService).
+   */
+  private async sendInvitation(companyId: string, email: string, role: string, token: string) {
+    // The panel's activation page. Same base URL as the password-reset link.
     const activationLink = new URL('/es/auth/activar', webAppUrl());
-    activationLink.searchParams.set('token', invitation.token);
+    activationLink.searchParams.set('token', token);
     const business = await this.prisma.empresa.findUnique({
       where: { id: companyId },
       select: { nombre: true },
     });
     const businessName = business?.nombre ?? 'Wapsell';
-
-    // Sending may fail (Resend not configured, quota limit, etc.) without
-    // that preventing the invitation from being created — the link is still
-    // returned in the response so the owner can copy it and send it by hand if
-    // the email did not go out (see EmailService).
     const sent = await this.emailService.send(
-      dto.email,
+      email,
       `Te invitaron a ${businessName}`,
-      `<p>Te invitaron a sumarte a ${businessName} con el rol ${this.roleName(dto.rol)}.</p>
+      `<p>Te invitaron a sumarte a ${businessName} con el rol ${this.roleName(role as CreateInvitationDto['rol'])}.</p>
        <p><a href="${activationLink.toString()}">Activar mi cuenta</a></p>
        <p>Este link vence en ${INVITATION_EXPIRATION_DAYS} días.</p>`,
     );
+    return { link: activationLink.toString(), sent };
+  }
 
-    return {
-      invitacion: invitation,
-      linkActivacion: activationLink.toString(),
-      emailEnviado: sent,
-    };
+  /** A team invitation of this Business that was not used yet (never a wholesale one). */
+  private async openInvitation(companyId: string, invitationId: string) {
+    const invitation = await this.prisma.invitacion.findFirst({
+      where: { id: invitationId, empresaId: companyId, rol: { not: 'PROVEEDOR' } },
+    });
+    if (!invitation) throw new NotFoundException('Invitación no encontrada');
+    if (invitation.usadaEn) {
+      throw new BadRequestException('Esa invitación ya fue usada: la persona ya está en el equipo');
+    }
+    return invitation;
+  }
+
+  /**
+   * OR-B4-060: cancels an invitation. Logical: the row stays and expires now, so its link stops
+   * working; the audit trail says who cancelled it.
+   */
+  async cancel(companyId: string, actorId: string, invitationId: string) {
+    const invitation = await this.openInvitation(companyId, invitationId);
+    const now = new Date();
+    if (invitation.expiraEn <= now) {
+      throw new BadRequestException('Esa invitación ya no está vigente');
+    }
+    const result = await this.prisma.invitacion.updateMany({
+      where: { id: invitation.id, empresaId: companyId, usadaEn: null },
+      data: { expiraEn: now },
+    });
+    if (result.count !== 1)
+      throw new BadRequestException('La invitación cambió; recargá la página');
+    await recordAudit(this.prisma, companyId, actorId, {
+      accion: 'EQUIPO_INVITACION_ANULADA',
+      entidad: 'Invitacion',
+      entidadId: invitation.id,
+      antes: { email: invitation.email, rol: invitation.rol },
+    });
+    return { id: invitation.id, anulada: true };
+  }
+
+  /**
+   * OR-B4-060: sends an invitation again (pending or expired) with a new link and 7 more days.
+   * The previous link stops working because its token is replaced.
+   */
+  async resend(companyId: string, actorId: string, invitationId: string) {
+    const invitation = await this.openInvitation(companyId, invitationId);
+    const taken = await this.prisma.usuario.findUnique({ where: { email: invitation.email } });
+    if (taken) {
+      throw new BadRequestException(`Ya existe una cuenta con el email ${invitation.email}`);
+    }
+    const expiresIn = new Date();
+    expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
+    const token = crypto.randomBytes(32).toString('hex');
+    const result = await this.prisma.invitacion.updateMany({
+      where: { id: invitation.id, empresaId: companyId, usadaEn: null },
+      data: { token, expiraEn: expiresIn },
+    });
+    if (result.count !== 1)
+      throw new BadRequestException('La invitación cambió; recargá la página');
+    // The token never goes to the audit trail.
+    await recordAudit(this.prisma, companyId, actorId, {
+      accion: 'EQUIPO_INVITACION_REENVIADA',
+      entidad: 'Invitacion',
+      entidadId: invitation.id,
+      despues: { email: invitation.email, rol: invitation.rol },
+    });
+    const { link, sent } = await this.sendInvitation(
+      companyId,
+      invitation.email,
+      invitation.rol,
+      token,
+    );
+    return { id: invitation.id, expiraEn: expiresIn, linkActivacion: link, emailEnviado: sent };
   }
 
   /**
@@ -179,7 +259,15 @@ export class InvitationsService {
           role: role === 'ADMIN' ? 'admin' : 'user',
         },
       });
-      await tx.invitacion.update({ where: { id: invitation.id }, data: { usadaEn: new Date() } });
+      // Compare-and-set (OR-B4-060): an invitation cancelled or resent while this request was
+      // running is no longer valid; the whole activation rolls back.
+      const claimed = await tx.invitacion.updateMany({
+        where: { id: invitation.id, token: dto.token, usadaEn: null, expiraEn: { gt: new Date() } },
+        data: { usadaEn: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Esta invitación ya no es válida — pedí una nueva');
+      }
       await recordAudit(tx, invitation.empresaId, usuario.id, {
         accion: 'EQUIPO_ALTA',
         entidad: 'Usuario',
@@ -310,12 +398,12 @@ export class InvitationsService {
   }
 
   private roleName(role: CreateInvitationDto['rol']): string {
-    const names: Record<CreateInvitationDto['rol'], string> = {
+    const names: Record<string, string> = {
       ADMIN: 'Administrador',
       VENDEDOR: 'Vendedor',
       GESTOR_DE_STOCK: 'Gestor de stock',
       REPARTIDOR: 'Repartidor',
     };
-    return names[role];
+    return names[role] ?? role;
   }
 }

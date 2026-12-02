@@ -1,0 +1,238 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { TeamManagementService } from './team-management.service';
+
+describe('TeamManagementService (OR-B4-060, stage A)', () => {
+  const db = {
+    membership: { findFirst: jest.fn(), updateMany: jest.fn() },
+    usuario: { updateMany: jest.fn(), findFirst: jest.fn() },
+    userEmpresa: { updateMany: jest.fn() },
+    conversation: { count: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
+    conversationParticipant: { findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
+    pedido: { count: jest.fn(), updateMany: jest.fn() },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(db)),
+  };
+  const prismaFactory = { forCompany: jest.fn(() => db) };
+  const businessContext = { resolveForAuthenticatedUser: jest.fn() };
+  const auth = { id: 'legacy-actor', type: 'usuario' } as never;
+  const context = (role: string) => ({
+    businessId: 'business-a',
+    membershipId: 'membership-actor',
+    userId: 'user-actor',
+    role,
+  });
+  const member = (over: Record<string, unknown> = {}) => ({
+    id: 'membership-target',
+    userId: 'user-target',
+    role: 'VENDEDOR',
+    status: 'ACTIVE',
+    User: { nombre: 'Martina', email: 'm@x.test', usuarioId: 'legacy-target' },
+    ...over,
+  });
+  let service: TeamManagementService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new TeamManagementService(prismaFactory as never, businessContext as never);
+    businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('OWNER'));
+  });
+
+  describe('changeRole', () => {
+    it('changes the role in the Membership and the legacy account, and audits it', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      db.membership.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        service.changeRole(auth, 'membership-target', 'GESTOR_DE_STOCK'),
+      ).resolves.toEqual({
+        membershipId: 'membership-target',
+        role: 'GESTOR_DE_STOCK',
+      });
+      expect(prismaFactory.forCompany).toHaveBeenCalledWith('business-a');
+      expect(db.membership.updateMany).toHaveBeenCalledWith({
+        where: { id: 'membership-target', businessId: 'business-a', role: 'VENDEDOR' },
+        data: { role: 'GESTOR_DE_STOCK' },
+      });
+      expect(db.usuario.updateMany).toHaveBeenCalledWith({
+        where: { id: 'legacy-target', empresaId: 'business-a' },
+        data: { rol: 'GESTOR_DE_STOCK' },
+      });
+      expect(db.userEmpresa.updateMany).toHaveBeenCalledWith({
+        where: { usuarioId: 'legacy-target', empresaId: 'business-a' },
+        data: { role: 'user' },
+      });
+      expect(db.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          accion: 'EQUIPO_ROL_CAMBIADO',
+          entidadId: 'membership-target',
+        }),
+      });
+    });
+
+    it('refuses without USERS_MANAGE', async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('VENDEDOR'));
+      await expect(
+        service.changeRole(auth, 'membership-target', 'REPARTIDOR'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(db.membership.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('refuses a role that cannot be given from the team (Owner)', async () => {
+      await expect(
+        service.changeRole(auth, 'membership-target', 'OWNER' as never),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('does not find a person of another Business', async () => {
+      db.membership.findFirst.mockResolvedValue(null);
+      await expect(
+        service.changeRole(auth, 'membership-other', 'REPARTIDOR'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(db.membership.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'membership-other', businessId: 'business-a' } }),
+      );
+    });
+
+    it('refuses changing your own role', async () => {
+      db.membership.findFirst.mockResolvedValue(member({ id: 'membership-actor' }));
+      await expect(
+        service.changeRole(auth, 'membership-actor', 'REPARTIDOR'),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("never changes an Owner's role", async () => {
+      db.membership.findFirst.mockResolvedValue(member({ role: 'OWNER' }));
+      await expect(service.changeRole(auth, 'membership-target', 'ADMIN')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('only the Owner gives the Admin role', async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValue(member());
+      await expect(service.changeRole(auth, 'membership-target', 'ADMIN')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('only the Owner takes the Admin role away', async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValue(member({ role: 'ADMIN' }));
+      await expect(
+        service.changeRole(auth, 'membership-target', 'VENDEDOR'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('lets an Admin change a Vendedor into a Repartidor', async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValue(member());
+      db.membership.updateMany.mockResolvedValue({ count: 1 });
+      await expect(service.changeRole(auth, 'membership-target', 'REPARTIDOR')).resolves.toEqual({
+        membershipId: 'membership-target',
+        role: 'REPARTIDOR',
+      });
+    });
+
+    it('loses a concurrent change with a conflict', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      db.membership.updateMany.mockResolvedValue({ count: 0 });
+      await expect(
+        service.changeRole(auth, 'membership-target', 'REPARTIDOR'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(db.auditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pending', () => {
+    it('counts assigned chats, handed deliveries and deliveries on the way', async () => {
+      db.membership.findFirst.mockResolvedValue(member());
+      db.conversation.count.mockResolvedValue(3);
+      db.pedido.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+      await expect(service.pending(auth, 'membership-target')).resolves.toEqual({
+        chats: 3,
+        entregas: 2,
+        entregasEnCamino: 1,
+      });
+      expect(db.conversation.count).toHaveBeenCalledWith({
+        where: { businessId: 'business-a', assignedUserId: 'user-target' },
+      });
+    });
+  });
+
+  describe('handOver', () => {
+    const to = member({
+      id: 'membership-to',
+      userId: 'user-to',
+      User: { nombre: 'Lucas', email: 'l@x.test', usuarioId: 'legacy-to' },
+    });
+
+    it('moves the assigned chats and the deliveries not yet on the way', async () => {
+      db.membership.findFirst.mockResolvedValueOnce(member()).mockResolvedValueOnce(to);
+      db.conversation.findMany.mockResolvedValue([{ id: 'conv-1', createdAt: new Date(0) }]);
+      db.conversationParticipant.findFirst.mockResolvedValue(null);
+      db.pedido.count.mockResolvedValue(2);
+      db.usuario.findFirst.mockResolvedValue({ id: 'legacy-to' });
+      db.pedido.updateMany.mockResolvedValue({ count: 2 });
+
+      await expect(service.handOver(auth, 'membership-target', 'membership-to')).resolves.toEqual({
+        chats: 1,
+        entregas: 2,
+      });
+      expect(db.conversationParticipant.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ conversationId: 'conv-1', userId: 'user-to' }),
+      });
+      // A Vendedor does not read every chat: they leave the chat they no longer have.
+      expect(db.conversationParticipant.updateMany).toHaveBeenCalled();
+      expect(db.conversation.updateMany).toHaveBeenCalledWith({
+        where: { businessId: 'business-a', assignedUserId: 'user-target' },
+        data: { assignedUserId: 'user-to', assignedAt: expect.any(Date) },
+      });
+      expect(db.pedido.updateMany).toHaveBeenCalledWith({
+        where: { repartidorId: 'legacy-target', estado: { in: ['ASIGNADO'] } },
+        data: { repartidorId: 'legacy-to' },
+      });
+      expect(db.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ accion: 'EQUIPO_TRASPASO' }),
+      });
+    });
+
+    it('refuses handing over to the same person', async () => {
+      await expect(
+        service.handOver(auth, 'membership-target', 'membership-target'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('refuses handing over to someone suspended', async () => {
+      db.membership.findFirst
+        .mockResolvedValueOnce(member())
+        .mockResolvedValueOnce({ ...to, status: 'SUSPENDED' });
+      await expect(
+        service.handOver(auth, 'membership-target', 'membership-to'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('refuses giving deliveries to someone whose dossier is not approved', async () => {
+      db.membership.findFirst.mockResolvedValueOnce(member()).mockResolvedValueOnce(to);
+      db.conversation.findMany.mockResolvedValue([]);
+      db.pedido.count.mockResolvedValue(1);
+      db.usuario.findFirst.mockResolvedValue(null);
+      await expect(
+        service.handOver(auth, 'membership-target', 'membership-to'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(db.pedido.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("an Admin cannot move an Owner's work", async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValueOnce(member({ role: 'OWNER' }));
+      await expect(
+        service.handOver(auth, 'membership-target', 'membership-to'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+});

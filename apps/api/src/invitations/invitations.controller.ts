@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InvitationsService } from './invitations.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
@@ -61,6 +71,34 @@ export class InvitationsController {
         // no salió) y en el link que el email en sí ya contiene.
       },
     });
+  }
+
+  /** OR-B4-060: cancels a pending invitation (its link stops working). */
+  @ApiBearerAuth()
+  @RequirePermission('usuarios.gestionar')
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':id/anular')
+  @HttpCode(HttpStatus.OK)
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @ExtractBusinessContext() businessId: string,
+  ) {
+    return this.invitationsService.cancel(businessId, user.id, id);
+  }
+
+  /** OR-B4-060: sends an invitation again with a new link and 7 more days. */
+  @ApiBearerAuth()
+  @RequirePermission('usuarios.gestionar')
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':id/reenviar')
+  @HttpCode(HttpStatus.OK)
+  resend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @ExtractBusinessContext() businessId: string,
+  ) {
+    return this.invitationsService.resend(businessId, user.id, id);
   }
 
   @Public()

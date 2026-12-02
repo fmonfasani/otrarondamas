@@ -193,4 +193,101 @@ describe('S-V1-02 — team invitations end to end', () => {
       .set('Authorization', invitedAuth)
       .expect(200);
   });
+
+  // OR-B4-060 stage A: change role, hand over the pending work, cancel and resend invitations.
+  it('changes the role in the Membership and the legacy account; a Vendedor cannot', async () => {
+    const team = (await request(BASE).get('/memberships').set('Authorization', ownerAuth())).body;
+    const vale = team.find((m: { nombre: string }) => m.nombre === 'Vale Vendedora');
+    const me = team.find((m: { isViewer: boolean }) => m.isViewer);
+    await request(BASE)
+      .patch(`/memberships/${vale.membershipId}/rol`)
+      .set('Authorization', invitedAuth)
+      .send({ rol: 'GESTOR_DE_STOCK' })
+      .expect(403);
+    await request(BASE)
+      .patch(`/memberships/${vale.membershipId}/rol`)
+      .set('Authorization', ownerAuth())
+      .send({ rol: 'OWNER' })
+      .expect(400);
+    await request(BASE)
+      .patch(`/memberships/${me.membershipId}/rol`)
+      .set('Authorization', ownerAuth())
+      .send({ rol: 'ADMIN' })
+      .expect(409);
+    await request(BASE)
+      .patch(`/memberships/${vale.membershipId}/rol`)
+      .set('Authorization', ownerAuth())
+      .send({ rol: 'GESTOR_DE_STOCK' })
+      .expect(200);
+    const usuario = await prisma.usuario.findUnique({ where: { email: email() } });
+    expect(usuario?.rol).toBe('GESTOR_DE_STOCK');
+    const membership = await prisma.membership.findUnique({ where: { id: vale.membershipId } });
+    expect(membership?.role).toBe('GESTOR_DE_STOCK');
+    const audit = await prisma.auditLog.findFirst({
+      where: { empresaId: company.id, accion: 'EQUIPO_ROL_CAMBIADO' },
+    });
+    expect(audit?.entidadId).toBe(vale.membershipId);
+  });
+
+  it('reports and hands over the pending work (nothing to move here)', async () => {
+    const team = (await request(BASE).get('/memberships').set('Authorization', ownerAuth())).body;
+    const vale = team.find((m: { nombre: string }) => m.nombre === 'Vale Vendedora');
+    const me = team.find((m: { isViewer: boolean }) => m.isViewer);
+    const pending = await request(BASE)
+      .get(`/memberships/${vale.membershipId}/pendientes`)
+      .set('Authorization', ownerAuth())
+      .expect(200);
+    expect(pending.body).toEqual({ chats: 0, entregas: 0, entregasEnCamino: 0 });
+    const moved = await request(BASE)
+      .post(`/memberships/${vale.membershipId}/traspaso`)
+      .set('Authorization', ownerAuth())
+      .send({ aMembershipId: me.membershipId })
+      .expect(200);
+    expect(moved.body).toEqual({ chats: 0, entregas: 0 });
+    await request(BASE)
+      .post(`/memberships/${vale.membershipId}/traspaso`)
+      .set('Authorization', ownerAuth())
+      .send({ aMembershipId: 'not-a-uuid' })
+      .expect(400);
+  });
+
+  it('resends an invitation with a new link and cancels it; neither link activates', async () => {
+    const other = `s-v1-02-other-${suffix}@example.test`;
+    const created = await request(BASE)
+      .post('/invitaciones')
+      .set('Authorization', ownerAuth())
+      .send({ email: other, rol: 'REPARTIDOR' })
+      .expect(201);
+    const id = created.body.invitacion.id;
+    const firstToken = new URL(created.body.linkActivacion).searchParams.get('token');
+    const resent = await request(BASE)
+      .post(`/invitaciones/${id}/reenviar`)
+      .set('Authorization', ownerAuth())
+      .expect(200);
+    const secondToken = new URL(resent.body.linkActivacion).searchParams.get('token');
+    expect(secondToken).not.toBe(firstToken);
+    await request(BASE)
+      .post('/invitaciones/activar')
+      .send({ token: firstToken, nombre: 'X', password })
+      .expect(404);
+    await request(BASE)
+      .post(`/invitaciones/${id}/anular`)
+      .set('Authorization', invitedAuth)
+      .expect(403);
+    await request(BASE)
+      .post(`/invitaciones/${id}/anular`)
+      .set('Authorization', ownerAuth())
+      .expect(200);
+    await request(BASE)
+      .post('/invitaciones/activar')
+      .send({ token: secondToken, nombre: 'X', password })
+      .expect(400);
+    const actions = await prisma.auditLog.findMany({
+      where: { empresaId: company.id, entidadId: id },
+      select: { accion: true },
+    });
+    expect(actions.map((a) => a.accion)).toEqual(
+      expect.arrayContaining(['EQUIPO_INVITACION_REENVIADA', 'EQUIPO_INVITACION_ANULADA']),
+    );
+  });
 });
