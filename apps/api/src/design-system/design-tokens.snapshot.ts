@@ -114,4 +114,10 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["--badge-danger-fg", "color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary))"],
   ["--badge-muted-bg", "var(--background-subtle)"],
   ["--badge-muted-fg", "var(--text-secondary)"],
+  ["--tabs-padding-y", "12px"],
+  ["--tabs-padding-x", "16px"],
+  ["--tabs-font-size", "14px"],
+  ["--tabs-indicator-width", "3px"],
+  ["--tabs-indicator", "var(--action-primary)"],
+  ["--tabs-active-bg", "var(--surface-card)"],
 ];
