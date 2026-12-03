@@ -25,6 +25,8 @@ import {
   invitationActions,
   invitationState,
   roleOptionsFor,
+  grantableRoles,
+  canDelegateRoles,
   teamOrder,
   looksLikeEmail,
   missingSentence,
@@ -151,6 +153,21 @@ export async function action({ request }: ActionFunctionArgs) {
         ok: true,
         intent,
         message: intent === 'suspend' ? 'Acceso suspendido.' : 'Acceso reactivado.',
+      });
+    }
+    if (intent === 'delegate') {
+      // OR-B4-060 C2 — only the Owner lets an Administrador assign (lesser) roles.
+      const asignaRoles = String(form.get('asignaRoles')) === 'true';
+      await apiRequest(token, `/memberships/${id('membershipId')}/asigna-roles`, {
+        method: 'PATCH',
+        body: JSON.stringify({ asignaRoles }),
+      });
+      return json<ActionData>({
+        ok: true,
+        intent,
+        message: asignaRoles
+          ? 'Listo: ahora puede asignar roles menores e invitar.'
+          : 'Listo: ya no puede asignar roles ni invitar.',
       });
     }
     if (intent === 'role') {
@@ -285,7 +302,10 @@ export function handOverSentence(moved: { chats: number; entregas: number }) {
 export default function Equipo() {
   const { team, invitations, canManage, denied } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
-  const viewerRole = team.find((m) => m.isViewer)?.role ?? null;
+  const viewer = team.find((m) => m.isViewer);
+  const viewerRole = viewer?.role ?? null;
+  // OR-B4-060 C2: an Administrador assigns roles only when the Owner let them.
+  const viewerAssigns = viewerRole === 'OWNER' || Boolean(viewer?.asignaRoles);
 
   if (denied) {
     return (
@@ -334,8 +354,13 @@ export default function Equipo() {
         </div>
       )}
       <div className="ws-team">
-        {canManage && <InviteCard />}
-        <TeamTable team={team} canManage={canManage} viewerRole={viewerRole} />
+        {canManage && <InviteCard roles={grantableRoles(viewerRole, viewerAssigns)} />}
+        <TeamTable
+          team={team}
+          canManage={canManage}
+          viewerRole={viewerRole}
+          viewerAssigns={viewerAssigns}
+        />
         {canManage && invitations.length > 0 && <InvitationsCard invitations={invitations} />}
       </div>
     </div>
@@ -363,11 +388,27 @@ function CopyLink({ link }: Readonly<{ link: string }>) {
   );
 }
 
-function InviteCard() {
+function InviteCard({
+  roles,
+}: Readonly<{ roles: ReadonlyArray<(typeof INVITABLE_ROLES)[number]> }>) {
   const navigation = useNavigation();
-  const [rol, setRol] = useState<string>('VENDEDOR');
+  const [rol, setRol] = useState<string>(
+    roles.some((r) => r.value === 'VENDEDOR') ? 'VENDEDOR' : (roles[0]?.value ?? ''),
+  );
   const busy = navigation.state !== 'idle' && navigation.formData?.get('intent') === 'invite';
   const help = INVITABLE_ROLES.find((r) => r.value === rol)?.help;
+  if (roles.length === 0) {
+    return (
+      <section className="ws-card" aria-labelledby="invite-title">
+        <h2 id="invite-title" className="ws-card__title">
+          Invitar a alguien
+        </h2>
+        <p className="ws-notice">
+          Invitar es darle un rol a alguien. El Owner todavía no te habilitó para asignar roles.
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="ws-card" aria-labelledby="invite-title">
       <h2 id="invite-title" className="ws-card__title">
@@ -391,7 +432,7 @@ function InviteCard() {
           <span className="ws-field__label">Rol</span>
           <span className="ws-field__control">
             <select name="rol" value={rol} onChange={(event) => setRol(event.target.value)}>
-              {INVITABLE_ROLES.map((r) => (
+              {roles.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
                 </option>
@@ -420,7 +461,13 @@ function TeamTable({
   team,
   canManage,
   viewerRole,
-}: Readonly<{ team: TeamMember[]; canManage: boolean; viewerRole: string | null }>) {
+  viewerAssigns,
+}: Readonly<{
+  team: TeamMember[];
+  canManage: boolean;
+  viewerRole: string | null;
+  viewerAssigns: boolean;
+}>) {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   return (
@@ -510,6 +557,7 @@ function TeamTable({
                         member={member}
                         team={team}
                         viewerRole={viewerRole}
+                        viewerAssigns={viewerAssigns}
                         busy={busy}
                       />
                     </td>
@@ -532,9 +580,17 @@ function MemberTools({
   member,
   team,
   viewerRole,
+  viewerAssigns,
   busy,
-}: Readonly<{ member: TeamMember; team: TeamMember[]; viewerRole: string | null; busy: boolean }>) {
-  const roles = roleOptionsFor(member, viewerRole);
+}: Readonly<{
+  member: TeamMember;
+  team: TeamMember[];
+  viewerRole: string | null;
+  viewerAssigns: boolean;
+  busy: boolean;
+}>) {
+  const roles = roleOptionsFor(member, viewerRole, viewerAssigns);
+  const canDelegate = canDelegateRoles(member, viewerRole);
   const targets = handOverTargets(team, member);
   const canHandOver = !member.isViewer && canChangeStatus(member, viewerRole) && targets.length > 0;
   const canSuspend = canChangeStatus(member, viewerRole);
@@ -545,6 +601,7 @@ function MemberTools({
   if (member.status === 'INACTIVE') return null;
   if (
     roles.length === 0 &&
+    !canDelegate &&
     !canHandOver &&
     !canSuspend &&
     !canResetMfa &&
@@ -557,6 +614,25 @@ function MemberTools({
     <details className="ws-team__more">
       <summary className="ws-button ws-button--outline ws-button--auto">Más acciones</summary>
       <div className="ws-team__more-body">
+        {canDelegate && (
+          <Form method="post" className="ws-team__inline">
+            <input type="hidden" name="intent" value="delegate" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <input type="hidden" name="asignaRoles" value={member.asignaRoles ? 'false' : 'true'} />
+            <p className="ws-meta ws-team__grow">
+              {member.asignaRoles
+                ? 'Puede asignar roles (Vendedor, Gestor de stock, Repartidor) e invitar.'
+                : 'No puede asignar roles ni invitar.'}
+            </p>
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              {member.asignaRoles ? 'Quitar: asignar roles' : 'Permitir asignar roles'}
+            </button>
+          </Form>
+        )}
         {canSuspend && (
           <Form
             method="post"

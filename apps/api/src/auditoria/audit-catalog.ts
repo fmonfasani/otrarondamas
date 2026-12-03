@@ -61,6 +61,7 @@ export type AuditAction =
   | 'EQUIPO_ROL_CAMBIADO'
   | 'EQUIPO_TRASPASO'
   | 'EQUIPO_BAJA'
+  | 'EQUIPO_DELEGACION_ROLES'
   | 'LEGAJO_RECHAZADO'
   | 'EQUIPO_INVITACION_ANULADA'
   | 'EQUIPO_INVITACION_REENVIADA'
@@ -108,6 +109,10 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   EQUIPO_SUSPENDIDO: { tema: 'equipo', nombre: 'Suspendió a alguien del equipo' },
   EQUIPO_REACTIVADO: { tema: 'equipo', nombre: 'Reactivó a alguien del equipo' },
   EQUIPO_ROL_CAMBIADO: { tema: 'equipo', nombre: 'Cambió el rol de alguien del equipo' },
+  EQUIPO_DELEGACION_ROLES: {
+    tema: 'equipo',
+    nombre: 'Habilitó o quitó asignar roles a un Administrador',
+  },
   EQUIPO_BAJA: { tema: 'equipo', nombre: 'Dio de baja a alguien del equipo' },
   LEGAJO_RECHAZADO: { tema: 'equipo', nombre: 'Rechazó un legajo' },
   EQUIPO_TRASPASO: {

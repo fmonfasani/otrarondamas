@@ -890,6 +890,8 @@ model Membership {
   lastSeenAt              DateTime?
   /// OR-B4-060 — when the person was removed from the team (status INACTIVE).
   bajaAt                  DateTime?
+  /// OR-B4-060 C2 — the Owner let this Administrador assign (lesser) roles. Only the Owner sets it.
+  asignaRoles             Boolean                   @default(false)
   ConversationParticipant ConversationParticipant[]
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   User                    User                      @relation(fields: [userId], references: [id])

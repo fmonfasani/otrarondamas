@@ -56,7 +56,8 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
       expect(prismaFactory.forCompany).toHaveBeenCalledWith('business-a');
       expect(db.membership.updateMany).toHaveBeenCalledWith({
         where: { id: 'membership-target', businessId: 'business-a', role: 'VENDEDOR' },
-        data: { role: 'GESTOR_DE_STOCK' },
+        // Whoever is not Administrador never keeps the delegation to assign roles.
+        data: { role: 'GESTOR_DE_STOCK', asignaRoles: false },
       });
       expect(db.usuario.updateMany).toHaveBeenCalledWith({
         where: { id: 'legacy-target', empresaId: 'business-a' },
@@ -128,14 +129,36 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
-    it('lets an Admin change a Vendedor into a Repartidor', async () => {
+    // OR-B4-060 C2 (Owner 2026-12-03): an Admin assigns roles only when the Owner let them.
+    const adminWith = (asignaRoles: boolean) => {
       businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
-      db.membership.findFirst.mockResolvedValue(member());
+      db.membership.findFirst.mockImplementation(async (args: { where: { id: string } }) =>
+        args.where.id === 'membership-actor' ? { asignaRoles } : member(),
+      );
       db.membership.updateMany.mockResolvedValue({ count: 1 });
+    };
+
+    it('refuses an Admin the Owner did not let assign roles', async () => {
+      adminWith(false);
+      await expect(service.changeRole(auth, 'membership-target', 'REPARTIDOR')).rejects.toThrow(
+        'El Owner todavía no te habilitó para asignar roles',
+      );
+      expect(db.membership.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('lets an Admin the Owner let assign change a Vendedor into a Repartidor', async () => {
+      adminWith(true);
       await expect(service.changeRole(auth, 'membership-target', 'REPARTIDOR')).resolves.toEqual({
         membershipId: 'membership-target',
         role: 'REPARTIDOR',
       });
+    });
+
+    it('never lets a delegated Admin give the Admin role', async () => {
+      adminWith(true);
+      await expect(service.changeRole(auth, 'membership-target', 'ADMIN')).rejects.toThrow(
+        'Solo el Owner da el rol de Administrador',
+      );
     });
 
     it('loses a concurrent change with a conflict', async () => {
@@ -332,6 +355,43 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
       await expect(service.remove(auth, 'membership-target')).rejects.toBeInstanceOf(
         ConflictException,
       );
+    });
+  });
+
+  describe('setRoleDelegation (OR-B4-060 C2)', () => {
+    it('lets the Owner turn it on for an active Admin, and audits it', async () => {
+      db.membership.findFirst.mockResolvedValue(member({ role: 'ADMIN' }));
+      db.membership.updateMany.mockResolvedValue({ count: 1 });
+      await expect(service.setRoleDelegation(auth, 'membership-target', true)).resolves.toEqual({
+        membershipId: 'membership-target',
+        asignaRoles: true,
+      });
+      expect(db.membership.updateMany).toHaveBeenCalledWith({
+        where: { id: 'membership-target', businessId: 'business-a', role: 'ADMIN' },
+        data: { asignaRoles: true },
+      });
+      expect(db.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ accion: 'EQUIPO_DELEGACION_ROLES' }),
+      });
+    });
+
+    it('is only for the Owner', async () => {
+      businessContext.resolveForAuthenticatedUser.mockResolvedValue(context('ADMIN'));
+      db.membership.findFirst.mockResolvedValue(member({ role: 'ADMIN' }));
+      await expect(
+        service.setRoleDelegation(auth, 'membership-target', true),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('is only for an active Administrador', async () => {
+      db.membership.findFirst.mockResolvedValue(member({ role: 'VENDEDOR' }));
+      await expect(service.setRoleDelegation(auth, 'membership-target', true)).rejects.toThrow(
+        'Solo un Administrador puede asignar roles',
+      );
+      db.membership.findFirst.mockResolvedValue(member({ role: 'ADMIN', status: 'SUSPENDED' }));
+      await expect(
+        service.setRoleDelegation(auth, 'membership-target', true),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

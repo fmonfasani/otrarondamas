@@ -6,7 +6,12 @@ import { MembershipRevocationService } from './membership-revocation.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { TeamManagementService } from './team-management.service';
 import { roleCatalog } from '../authorization/role-catalog';
-import { ChangeRoleDto, HandOverDto, RemoveMemberDto } from './dto/team-management.dto';
+import {
+  ChangeRoleDto,
+  HandOverDto,
+  RemoveMemberDto,
+  RoleDelegationDto,
+} from './dto/team-management.dto';
 
 @ApiTags('memberships')
 @ApiBearerAuth()
@@ -83,5 +88,16 @@ export class MembershipController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.teamManagement.remove(user, membershipId, dto.aMembershipId);
+  }
+
+  /** OR-B4-060 C2: the Owner lets an Administrador assign lesser roles (or takes it back). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/asigna-roles')
+  setRoleDelegation(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: RoleDelegationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.setRoleDelegation(user, membershipId, dto.asignaRoles);
   }
 }

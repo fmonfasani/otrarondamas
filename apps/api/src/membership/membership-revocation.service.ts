@@ -48,6 +48,7 @@ export class MembershipRevocationService {
         status: true,
         createdAt: true,
         bajaAt: true,
+        asignaRoles: true,
         User: { select: { id: true, nombre: true, email: true, usuarioId: true } },
       },
     });
@@ -111,6 +112,8 @@ export class MembershipRevocationService {
         : {}),
       since: m.createdAt,
       bajaAt: m.bajaAt,
+      // OR-B4-060 C2: whether this Administrador may assign lesser roles (set by the Owner).
+      asignaRoles: m.role === 'ADMIN' && m.asignaRoles,
       isViewer: m.id === context.membershipId,
     }));
   }
