@@ -197,7 +197,7 @@ export class DeliveriesService {
     const order = await this.own(companyId, courierId, orderId, ['EN_CAMINO']);
     const db = this.prismaFactory.forCompany(companyId);
     const last = await db.posicionRepartidor.findFirst({
-      where: { pedidoId: orderId },
+      where: { pedidoId: orderId, usuarioId: courierId },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     });
