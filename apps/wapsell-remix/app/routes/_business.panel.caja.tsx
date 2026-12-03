@@ -250,7 +250,7 @@ export default function CashPage() {
                         <tr key={movement.id}>
                           <td>{formatDateTime(movement.createdAt)}</td>
                           <td>
-                            <StatusPill tone={out ? 'primary' : 'success'}>{movement.tipo}</StatusPill>
+                            <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
                           </td>
                           <td>{movement.descripcion ?? '—'}</td>
                           <td className="is-num ws-table__strong">

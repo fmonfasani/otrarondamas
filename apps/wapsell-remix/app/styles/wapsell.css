@@ -104,13 +104,20 @@
   --button-secondary-border: var(--action-secondary);
   --button-secondary-fg: var(--text-primary);
 
-  /* Tabs (§11.4): the panel section tabs. Links with aria-current, not an ARIA tablist. */
-  --tabs-padding-y: 12px;
-  --tabs-padding-x: 16px;
-  --tabs-font-size: 14px;
-  --tabs-indicator-width: 3px;
-  --tabs-indicator: var(--action-primary);
-  --tabs-active-bg: var(--surface-card);
+  /* Badge (§11.5): state chips and pills, a soft tint with legible text. Status tones are Core. */
+  --badge-chip-font-size: 11px;
+  --badge-pill-font-size: 12px;
+  --badge-dot-size: 6px;
+  --badge-success-bg: var(--tone-green-bg);
+  --badge-success-fg: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary));
+  --badge-warning-bg: var(--tone-yellow-bg);
+  --badge-warning-fg: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary));
+  --badge-info-bg: var(--tone-blue-bg);
+  --badge-info-fg: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary));
+  --badge-danger-bg: var(--tone-red-bg);
+  --badge-danger-fg: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary));
+  --badge-muted-bg: var(--background-subtle);
+  --badge-muted-fg: var(--text-secondary);
 }
 
 /* ---------------------------------------------------------------- Logo */

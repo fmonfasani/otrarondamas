@@ -454,7 +454,7 @@ function Gallery() {
         ]}
       />
       <div className="flex flex-wrap gap-2">
-        {(['primary', 'secondary', 'success', 'warning', 'muted'] as const).map((tone) => (
+        {(['danger', 'secondary', 'success', 'warning', 'muted'] as const).map((tone) => (
           <span key={tone} className={`ws-chip ws-chip--${tone}`}>{tone}</span>
         ))}
       </div>

@@ -268,7 +268,7 @@
   padding: 6px 10px;
   border-radius: var(--radius-pill);
   background: var(--background-default);
-  font-size: 11px;
+  font-size: var(--badge-chip-font-size);
   font-weight: 500;
   line-height: normal;
   white-space: nowrap;
@@ -276,7 +276,6 @@
 .ws-chip--success { background: var(--feedback-success); }
 .ws-chip--warning { background: var(--feedback-warning); }
 .ws-chip--secondary { background: var(--action-secondary); }
-.ws-chip--primary { background: var(--action-primary); }
 .ws-chip--muted { background: var(--background-default); border: 1px solid var(--text-muted); }
 
 .ws-card {
@@ -1223,14 +1222,13 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 /* DS 2.0 StatusBadge: compact pill, semantic tint, a dot and legible text (never color alone). */
 .ws-pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill);
-  background: var(--background-subtle); color: var(--text-primary); font-size: 12px; font-weight: 500; white-space: nowrap;
+  background: var(--background-subtle); color: var(--text-primary); font-size: var(--badge-pill-font-size); font-weight: 500; white-space: nowrap;
 }
-.ws-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.ws-pill--warning { background: var(--tone-yellow-bg); color: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary)); }
-.ws-pill--secondary { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
-.ws-pill--success { background: var(--tone-green-bg); color: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary)); }
-.ws-pill--primary { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
-.ws-pill--muted { background: var(--background-subtle); color: var(--text-secondary); }
+.ws-pill::before { content: ''; width: var(--badge-dot-size); height: var(--badge-dot-size); border-radius: 50%; background: currentColor; }
+.ws-pill--warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
+.ws-pill--secondary { background: var(--badge-info-bg); color: var(--badge-info-fg); }
+.ws-pill--success { background: var(--badge-success-bg); color: var(--badge-success-fg); }
+.ws-pill--muted { background: var(--badge-muted-bg); color: var(--badge-muted-fg); }
 
 .ws-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); padding-top: var(--space-8); }
 .ws-pager__count { font-size: 14px; }
@@ -1268,8 +1266,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-panel .ws-button--primary:hover:not(:disabled) { background: color-mix(in oklch, var(--button-primary-bg) 86%, var(--surface-card)); filter: none; }
 .ws-panel .ws-button--primary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 /* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
-.ws-pill--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
-.ws-chip--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+.ws-pill--danger { background: var(--badge-danger-bg); color: var(--badge-danger-fg); }
+.ws-chip--danger { background: var(--badge-danger-bg); color: var(--badge-danger-fg); }
 
 /* Person cell (DS 2.0 Avatar + name + secondary line). */
 .ws-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
@@ -1282,11 +1280,10 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 
 /* DS 2.0 §2.3/§5-C: state chips are soft tints with legible dark text, not full fills
    (selected filters keep the soft blue: «Azul: filtros seleccionados»). */
-.ws-panel .ws-chip--success { background: var(--tone-green-bg); color: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary)); }
-.ws-panel .ws-chip--warning { background: var(--tone-yellow-bg); color: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary)); }
-.ws-panel .ws-chip--secondary { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
-.ws-panel .ws-chip--primary { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
-.ws-panel .ws-chip--muted { background: var(--background-subtle); border-color: var(--border-default); color: var(--text-secondary); }
+.ws-panel .ws-chip--success { background: var(--badge-success-bg); color: var(--badge-success-fg); }
+.ws-panel .ws-chip--warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
+.ws-panel .ws-chip--secondary { background: var(--badge-info-bg); color: var(--badge-info-fg); }
+.ws-panel .ws-chip--muted { background: var(--badge-muted-bg); border-color: var(--border-default); color: var(--badge-muted-fg); }
 .ws-table--team td:first-child { min-width: 240px; }
 
 /* Mensajería: the customer's cart always in view under «Información del cliente» (Owner's

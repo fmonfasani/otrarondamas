@@ -205,7 +205,7 @@ export function Pagination<T>({ page, noun }: Readonly<{ page: Page<T>; noun: st
   );
 }
 
-/** A state pill with its tone (existing chip tones: warning, secondary, success, primary, muted). */
+/** A state pill with its tone: success, warning, secondary (info), danger or muted (D-09: «primary» was the red one). */
 export function StatusPill({ tone, children }: Readonly<{ tone: string; children: ReactNode }>) {
   return <span className={`ws-pill ws-pill--${tone}`}>{children}</span>;
 }
