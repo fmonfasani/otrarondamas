@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { notFoundPedido, validateAnswer } from '../pedidos-wapsell/pedidos-wapsell.service';
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
@@ -508,8 +509,11 @@ export class PlatformAdminService {
       values = this.applyOrBadRequest(effectiveValues(null), preset.changes);
       note = `Cargado desde el preestablecido «${preset.name}»`;
     } else if (source.version !== undefined) {
-      const version = await this.prisma.designTokenVersion.findUnique({ where: { number: source.version } });
-      if (!version || version.status === 'DRAFT') throw new NotFoundException('Versión no encontrada');
+      const version = await this.prisma.designTokenVersion.findUnique({
+        where: { number: source.version },
+      });
+      if (!version || version.status === 'DRAFT')
+        throw new NotFoundException('Versión no encontrada');
       values = effectiveValues(version.tokens as Record<string, unknown>);
       note = `Cargado desde la versión ${version.number}`;
     } else {
@@ -517,7 +521,8 @@ export class PlatformAdminService {
     }
     const { pub, dra } = await this.designState();
     const changes: Record<string, string> = {};
-    for (const t of REGISTRY) if (values[t.cssVar] !== (dra ?? pub)[t.cssVar]) changes[t.cssVar] = values[t.cssVar];
+    for (const t of REGISTRY)
+      if (values[t.cssVar] !== (dra ?? pub)[t.cssVar]) changes[t.cssVar] = values[t.cssVar];
     return this.designSaveDraft(changes, note, actorId);
   }
 
@@ -525,7 +530,11 @@ export class PlatformAdminService {
   async designPublish(actorId: string, codigo: string | undefined, now = new Date()) {
     const { published, draft, pub, dra } = await this.designState();
     if (!draft) throw new NotFoundException('No hay un borrador para publicar.');
-    this.assertPublishable(dra!, pub, 'El borrador no cumple los controles. Corregilo antes de publicar.');
+    this.assertPublishable(
+      dra!,
+      pub,
+      'El borrador no cumple los controles. Corregilo antes de publicar.',
+    );
     await this.designStepUp(actorId, codigo, now);
     await this.prisma.$transaction(async (tx) => {
       if (published)
@@ -535,7 +544,12 @@ export class PlatformAdminService {
         });
       await tx.designTokenVersion.update({
         where: { id: draft.id },
-        data: { status: 'PUBLISHED', cssHash: cssOf(dra!).hash, publishedById: actorId, publishedAt: now },
+        data: {
+          status: 'PUBLISHED',
+          cssHash: cssOf(dra!).hash,
+          publishedById: actorId,
+          publishedAt: now,
+        },
       });
     });
     this.publishedCss = null;
@@ -552,7 +566,9 @@ export class PlatformAdminService {
   ) {
     const { published, draft, pub } = await this.designState();
     if (draft)
-      throw new ConflictException('Hay un borrador abierto. Publicalo o descartalo antes de restaurar.');
+      throw new ConflictException(
+        'Hay un borrador abierto. Publicalo o descartalo antes de restaurar.',
+      );
     const source = await this.prisma.designTokenVersion.findUnique({ where: { number } });
     if (!source) throw new NotFoundException('Versión no encontrada');
     const values = effectiveValues(source.tokens as Record<string, unknown>);
@@ -591,8 +607,7 @@ export class PlatformAdminService {
     const report = reportOf(values, published);
     if (report.changed.length === 0)
       throw new BadRequestException('No cambia ningún valor de la versión publicada.');
-    if (report.failed.length > 0)
-      throw new UnprocessableEntityException(message);
+    if (report.failed.length > 0) throw new UnprocessableEntityException(message);
   }
 
   private applyOrBadRequest(base: Record<string, string>, changes: Record<string, unknown>) {
@@ -641,6 +656,60 @@ export class PlatformAdminService {
         valoresAnteriores: anteriores,
         valoresPosteriores: posteriores,
       },
+    });
+  }
+
+  /** OR-B4-060 C3 — every Business's «Pedidos a Wapsell», open ones first. */
+  async listPedidos(estado?: string) {
+    const where = estado ? { estado } : {};
+    const rows = await this.prisma.pedidoWapsell.findMany({
+      where,
+      orderBy: [{ cerradoAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: 200,
+      include: { Empresa: { select: { nombre: true, slug: true } } },
+    });
+    return rows.map(({ Empresa, ...pedido }) => ({ ...pedido, negocio: Empresa }));
+  }
+
+  /**
+   * OR-B4-060 C3 — Wapsell moves a request on and answers it. Closing needs an answer; a closed
+   * request is final. Written to the Business's audit log, so its Owner sees it was attended.
+   */
+  async answerPedido(
+    id: string,
+    estado: string,
+    respuesta: string | undefined,
+    actor: { id: string; nombre: string },
+  ) {
+    const current = await this.prisma.pedidoWapsell.findUnique({ where: { id } });
+    if (!current) notFoundPedido();
+    validateAnswer(current.estado, estado, respuesta);
+    const closing = estado === 'RESUELTO' || estado === 'RECHAZADO';
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.pedidoWapsell.updateMany({
+        where: { id, estado: current.estado },
+        data: {
+          estado,
+          respuesta: respuesta?.trim() || current.respuesta,
+          atendidoPor: actor.nombre,
+          cerradoAt: closing ? new Date() : null,
+        },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('El pedido cambió mientras lo atendías; recargá');
+      }
+      await tx.auditLog.create({
+        data: {
+          empresaId: current.empresaId,
+          usuarioId: actor.id,
+          accion: 'PLATFORM_PEDIDO_ATENDIDO',
+          entidadAfectada: 'PedidoWapsell',
+          entidadId: id,
+          valoresAnteriores: { estado: current.estado },
+          valoresPosteriores: { estado, respuesta: respuesta?.trim() ?? null },
+        },
+      });
+      return tx.pedidoWapsell.findUniqueOrThrow({ where: { id } });
     });
   }
 }

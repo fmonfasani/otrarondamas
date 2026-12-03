@@ -33,6 +33,7 @@ export const MODELS_WITH_COMPANY_ID = [
   'PosicionRepartidor',
   'PagoRepartidor',
   'RolNegocio', // OR-B4-060 stage C
+  'PedidoWapsell',
   'RolNegocioPermiso',
   'Pago',
   'Caja',

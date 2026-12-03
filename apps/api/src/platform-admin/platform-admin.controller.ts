@@ -6,12 +6,24 @@ import {
   HttpCode,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsEmail, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { AnswerPedidoWapsellDto } from '../pedidos-wapsell/dto/pedido-wapsell.dto';
+import {
+  IsEmail,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PlatformAdminGuard } from './platform-admin.guard';
@@ -221,5 +233,26 @@ export class PlatformAdminController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.platform.designRestore(number, user.id, dto.codigo);
+  }
+
+  /** OR-B4-060 C3 — «Pedidos a Wapsell» of every Business (`estado` filters). */
+  @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
+  @Get('pedidos')
+  listPedidos(@Query('estado') estado?: string) {
+    return this.platform.listPedidos(estado || undefined);
+  }
+
+  /** OR-B4-060 C3 — move a request on and answer it (closing needs an answer). */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Patch('pedidos/:id')
+  answerPedido(
+    @Param('id') id: string,
+    @Body() dto: AnswerPedidoWapsellDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.platform.answerPedido(id, dto.estado, dto.respuesta, {
+      id: user.id,
+      nombre: user.nombre,
+    });
   }
 }

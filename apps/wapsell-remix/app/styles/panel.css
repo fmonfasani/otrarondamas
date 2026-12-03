@@ -1317,3 +1317,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-level--borrar { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
 .ws-table--roles th[scope='row'] { text-align: left; font-weight: 500; }
 .ws-table--roles td { text-align: center; white-space: nowrap; }
+
+/* OR-B4-060 C3: «Pedidos a Wapsell». */
+.ws-requests { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.ws-requests__item { display: grid; gap: var(--space-4); padding: var(--space-12) 0; border-top: 1px solid var(--border-default); }
+.ws-requests__item:first-child { border-top: 0; }
+.ws-requests__item p { margin: 0; white-space: pre-line; }
+.ws-requests__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.ws-requests__answer { padding: var(--space-8) var(--space-12); border-radius: var(--radius-control); background: var(--background-default); }
