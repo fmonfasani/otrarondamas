@@ -167,7 +167,8 @@ describe('second factor at sign-in', () => {
     })) as Response;
     expect((await again.json()).clave).toBe('ABCD EFGH IJKL MNOP');
     expect(api).toHaveBeenCalledTimes(1); // no second secret
-  });
+    // Renders a real PNG QR: under a full parallel run it can pass the 5 s default.
+  }, 15_000);
 
   it('accepts six digits with spaces', () => {
     expect(sixDigits('123 456')).toBe(true);

@@ -28,6 +28,8 @@ describe('universal buyer (ADR-IDN-001/008)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.GOOGLE_LOGIN_ENABLED;
+    // Shared process.env: leaving it set changed other files' results (google-login).
+    delete process.env.API_PUBLIC_URL;
   });
 
   it('signs up with email: validates, then the API sends the verification link', async () => {

@@ -8,6 +8,8 @@ import { getSession } from '../app/services/auth.server';
 describe('sign in with Google', () => {
   beforeEach(() => {
     stubApi('OWNER');
+    // These tests check the default public API URL; another file may have set it.
+    delete process.env.API_PUBLIC_URL;
   });
   afterEach(() => vi.unstubAllGlobals());
   const at = (query: string) => ({
