@@ -162,6 +162,8 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   LOGOUT: { tema: 'accesos', nombre: 'Cerró sesión' },
   PLATFORM_VIEW: { tema: 'plataforma', nombre: 'Wapsell abrió el negocio' },
   PLATFORM_CREATE: { tema: 'plataforma', nombre: 'Wapsell creó el negocio' },
+  PLATFORM_ROL_DISENADO: { tema: 'plataforma', nombre: 'Wapsell diseñó un rol' },
+  PLATFORM_ROL_BAJA: { tema: 'plataforma', nombre: 'Wapsell dio de baja un rol' },
   PLATFORM_PEDIDO_ATENDIDO: { tema: 'plataforma', nombre: 'Wapsell atendió un pedido' },
   PEDIDO_WAPSELL_CREADO: { tema: 'plataforma', nombre: 'Hizo un pedido a Wapsell' },
 };
