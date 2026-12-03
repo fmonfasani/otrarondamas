@@ -1,15 +1,27 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
-import { BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
+import { BASELINE_CSS, BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
+import { MfaService } from '../auth/mfa/mfa.service';
+import {
+  DraftError,
+  STEP_UP_WINDOW_MS,
+  applyChanges,
+  cssOf,
+  diffOf,
+  effectiveValues,
+  reportOf,
+} from '../design-system/design-draft';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
@@ -37,6 +49,7 @@ export class PlatformAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordResetService,
+    private readonly mfa: MfaService,
   ) {}
 
   /** OR-B4-044 — whether this administrator's account has the second factor active. */
@@ -340,41 +353,73 @@ export class PlatformAdminService {
     );
   }
 
-  /**
-   * DSM-WAPSELL-001 Stage 2 — the token definitions (code) with the published value and, when a
-   * draft is open, its value. Read-only in this stage.
-   */
-  async designRegistry() {
+  // ------------------------------------------------- DSM-WAPSELL-001 (design system manager)
+
+  /** Published stylesheet cache; invalidated on publish/restore in this process (§9.5). */
+  private publishedCss: { css: string; hash: string; at: number } | null = null;
+  /** D-19 — when each administrator last confirmed a phone code for a design change. */
+  private readonly stepUps = new Map<string, number>();
+
+  private async designState() {
     const [published, draft] = await Promise.all([
       this.prisma.designTokenVersion.findFirst({ where: { status: 'PUBLISHED' } }),
       this.prisma.designTokenVersion.findFirst({ where: { status: 'DRAFT' } }),
     ]);
-    const valuesOf = (v: { tokens: Prisma.JsonValue } | null) =>
-      (v?.tokens ?? {}) as Record<string, string>;
-    const pub = valuesOf(published);
-    const dra = valuesOf(draft);
+    const pub = effectiveValues(published?.tokens as Record<string, unknown> | null);
+    const dra = draft ? effectiveValues(draft.tokens as Record<string, unknown>) : null;
+    return { published, draft, pub, dra };
+  }
+
+  /** The current published CSS for GET /design-system/tokens.css; baseline if the DB fails. */
+  async designPublishedCss(now = Date.now()): Promise<{ css: string; hash: string }> {
+    if (this.publishedCss && now - this.publishedCss.at < 60_000) return this.publishedCss;
+    try {
+      const published = await this.prisma.designTokenVersion.findFirst({
+        where: { status: 'PUBLISHED' },
+        select: { tokens: true },
+      });
+      const { css, hash } = cssOf(
+        effectiveValues(published?.tokens as Record<string, unknown> | null),
+      );
+      this.publishedCss = { css, hash, at: now };
+      return this.publishedCss;
+    } catch {
+      return { css: BASELINE_CSS, hash: BASELINE_HASH };
+    }
+  }
+
+  /** Stage 2 + 3 — definitions with baseline, published and draft values, and the draft report. */
+  async designRegistry() {
+    const { published, draft, pub, dra } = await this.designState();
     return {
       baselineHash: BASELINE_HASH,
-      published: published && { number: published.number, cssHash: published.cssHash, publishedAt: published.publishedAt },
-      draft: draft && { number: draft.number, createdAt: draft.createdAt },
+      published: published && {
+        number: published.number,
+        cssHash: published.cssHash,
+        publishedAt: published.publishedAt,
+      },
+      draft: draft && {
+        number: draft.number,
+        createdAt: draft.createdAt,
+        note: draft.note,
+        ...reportOf(dra!, pub),
+      },
       tokens: REGISTRY.map((t) => ({
         ...t,
         baseline: t.value,
-        published: pub[t.cssVar] ?? null,
-        draft: draft ? (dra[t.cssVar] ?? null) : undefined,
+        published: pub[t.cssVar],
+        draft: dra ? dra[t.cssVar] : undefined,
       })),
     };
   }
 
-  /** DSM-WAPSELL-001 Stage 2 — version history, newest first, with how many keys each changed. */
+  /** Version history, newest first, with how many keys each changed against the previous one. */
   async designVersions() {
     const versions = await this.prisma.designTokenVersion.findMany({ orderBy: { number: 'desc' } });
-    const ordered = [...versions].reverse();
-    return versions.map((v) => {
-      const prev = ordered[ordered.findIndex((o) => o.number === v.number) - 1];
-      const now = v.tokens as Record<string, string>;
-      const before = (prev?.tokens ?? {}) as Record<string, string>;
-      const changed = prev ? Object.keys(now).filter((k) => now[k] !== before[k]).length : 0;
+    return versions.map((v, i) => {
+      const prev = versions[i + 1];
+      const now = effectiveValues(v.tokens as Record<string, unknown>);
+      const before = prev ? effectiveValues(prev.tokens as Record<string, unknown>) : now;
       return {
         number: v.number,
         status: v.status,
@@ -384,8 +429,182 @@ export class PlatformAdminService {
         createdById: v.createdById,
         createdAt: v.createdAt,
         publishedAt: v.publishedAt,
-        changedKeys: changed,
+        changedKeys: Object.keys(diffOf(before, now).posteriores).length,
       };
+    });
+  }
+
+  /** Report for some changes over the current draft (or the published values), not saved. */
+  async designValidate(changes: Record<string, unknown>) {
+    const { pub, dra } = await this.designState();
+    return reportOf(this.applyOrBadRequest(dra ?? pub, changes), pub);
+  }
+
+  /** Creates or updates the single open draft. Saving is allowed even if a check fails. */
+  async designSaveDraft(
+    changes: Record<string, unknown>,
+    note: string | undefined,
+    actorId: string,
+  ) {
+    const { published, draft, pub, dra } = await this.designState();
+    const before = dra ?? pub;
+    const values = this.applyOrBadRequest(before, changes);
+    const data = {
+      tokens: values,
+      cssHash: cssOf(values).hash,
+      ...(note !== undefined ? { note: note.trim().slice(0, 300) || null } : {}),
+    };
+    try {
+      if (draft) {
+        await this.prisma.designTokenVersion.update({ where: { id: draft.id }, data });
+      } else {
+        const last = await this.prisma.designTokenVersion.aggregate({ _max: { number: true } });
+        await this.prisma.designTokenVersion.create({
+          data: {
+            ...data,
+            number: (last._max.number ?? published?.number ?? 0) + 1,
+            status: 'DRAFT',
+            createdById: actorId,
+          },
+        });
+      }
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Se abrió otro borrador al mismo tiempo. Recargá la página.');
+      throw error;
+    }
+    await this.designAudit(actorId, 'DESIGN_DRAFT_SAVE', draft?.id ?? null, before, values);
+    return this.designRegistry();
+  }
+
+  async designDiscardDraft(actorId: string) {
+    const { draft, pub, dra } = await this.designState();
+    if (!draft) throw new NotFoundException('No hay un borrador abierto.');
+    await this.prisma.designTokenVersion.delete({ where: { id: draft.id } });
+    await this.designAudit(actorId, 'DESIGN_DRAFT_DISCARD', draft.id, dra!, pub);
+    return this.designRegistry();
+  }
+
+  /** Publishes the draft: every check must pass (§13) and a recent phone code is needed (D-19). */
+  async designPublish(actorId: string, codigo: string | undefined, now = new Date()) {
+    const { published, draft, pub, dra } = await this.designState();
+    if (!draft) throw new NotFoundException('No hay un borrador para publicar.');
+    this.assertPublishable(dra!, pub, 'El borrador no cumple los controles. Corregilo antes de publicar.');
+    await this.designStepUp(actorId, codigo, now);
+    await this.prisma.$transaction(async (tx) => {
+      if (published)
+        await tx.designTokenVersion.update({
+          where: { id: published.id },
+          data: { status: 'SUPERSEDED' },
+        });
+      await tx.designTokenVersion.update({
+        where: { id: draft.id },
+        data: { status: 'PUBLISHED', cssHash: cssOf(dra!).hash, publishedById: actorId, publishedAt: now },
+      });
+    });
+    this.publishedCss = null;
+    await this.designAudit(actorId, 'DESIGN_PUBLISH', draft.id, pub, dra!);
+    return this.designRegistry();
+  }
+
+  /** Rollback = a new published version with the values of an older one (history stays). */
+  async designRestore(
+    number: number,
+    actorId: string,
+    codigo: string | undefined,
+    now = new Date(),
+  ) {
+    const { published, draft, pub } = await this.designState();
+    if (draft)
+      throw new ConflictException('Hay un borrador abierto. Publicalo o descartalo antes de restaurar.');
+    const source = await this.prisma.designTokenVersion.findUnique({ where: { number } });
+    if (!source) throw new NotFoundException('Versión no encontrada');
+    const values = effectiveValues(source.tokens as Record<string, unknown>);
+    this.assertPublishable(values, pub, 'Esa versión no cumple los controles actuales.');
+    await this.designStepUp(actorId, codigo, now);
+    const last = await this.prisma.designTokenVersion.aggregate({ _max: { number: true } });
+    const created = await this.prisma.$transaction(async (tx) => {
+      if (published)
+        await tx.designTokenVersion.update({
+          where: { id: published.id },
+          data: { status: 'SUPERSEDED' },
+        });
+      return tx.designTokenVersion.create({
+        data: {
+          number: (last._max.number ?? 0) + 1,
+          status: 'PUBLISHED',
+          tokens: values,
+          cssHash: cssOf(values).hash,
+          note: `Restaurada desde la versión ${number}`,
+          createdById: actorId,
+          publishedById: actorId,
+          publishedAt: now,
+        },
+      });
+    });
+    this.publishedCss = null;
+    await this.designAudit(actorId, 'DESIGN_RESTORE', created.id, pub, values);
+    return this.designRegistry();
+  }
+
+  private assertPublishable(
+    values: Record<string, string>,
+    published: Record<string, string>,
+    message: string,
+  ) {
+    const report = reportOf(values, published);
+    if (report.changed.length === 0)
+      throw new BadRequestException('No cambia ningún valor de la versión publicada.');
+    if (report.failed.length > 0)
+      throw new UnprocessableEntityException(message);
+  }
+
+  private applyOrBadRequest(base: Record<string, string>, changes: Record<string, unknown>) {
+    try {
+      return applyChanges(base, changes);
+    } catch (error) {
+      if (error instanceof DraftError)
+        throw new BadRequestException({ message: error.message, token: error.cssVar });
+      throw error;
+    }
+  }
+
+  /** D-19: a phone code confirmed in the last 10 minutes, or a new one now. */
+  private async designStepUp(actorId: string, codigo: string | undefined, now: Date) {
+    const last = this.stepUps.get(actorId);
+    if (!codigo && last !== undefined && now.getTime() - last < STEP_UP_WINDOW_MS) return;
+    if (!codigo)
+      throw new ForbiddenException(
+        'Para publicar, escribí el código de 6 números de tu app de autenticación',
+      );
+    await this.mfa.verify(actorId, { codigo }, false, now);
+    this.stepUps.set(actorId, now.getTime());
+  }
+
+  /** Written to the administrator's own Business audit log (the internal Wapsell one). */
+  private async designAudit(
+    actorId: string,
+    accion: string,
+    versionId: string | null,
+    before: Record<string, string>,
+    after: Record<string, string>,
+  ) {
+    const actor = await this.prisma.usuario.findUnique({
+      where: { id: actorId },
+      select: { empresaId: true },
+    });
+    if (!actor) return;
+    const { anteriores, posteriores } = diffOf(before, after);
+    await this.prisma.auditLog.create({
+      data: {
+        empresaId: actor.empresaId,
+        usuarioId: actorId,
+        accion,
+        entidadAfectada: 'DesignTokenVersion',
+        entidadId: versionId,
+        valoresAnteriores: anteriores,
+        valoresPosteriores: posteriores,
+      },
     });
   }
 }

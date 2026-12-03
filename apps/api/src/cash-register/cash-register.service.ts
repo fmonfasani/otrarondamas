@@ -89,22 +89,36 @@ export class CashRegisterService {
 
   async registerMovement(dto: RegisterMovementDto, companyId: string, userId: string) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
-    const opening = await this.getCurrentOpening(companyId, cashRegister.id);
-    if (!opening) {
-      throw new BadRequestException(
-        'No hay una apertura de caja vigente para registrar movimientos',
-      );
-    }
-    if (cashRegister.estado !== 'ABIERTA') {
-      throw new BadRequestException('La caja no está abierta para registrar movimientos');
-    }
-
     const db = this.prismaFactory.forCompany(companyId);
+
     return db.$transaction(async (tx) => {
+      // Serialize movement creation with cash count/closure on the Caja row.
+      // Without this lock, a movement could commit after the count snapshot
+      // but before EN_ARQUEO becomes visible.
+      await tx.$queryRaw`SELECT "id" FROM "Caja" WHERE "empresaId" = ${companyId} AND "id" = ${cashRegister.id} FOR UPDATE`;
+
+      const lockedCashRegister = await tx.caja.findUnique({
+        where: { empresaId: companyId },
+      });
+      const opening = lockedCashRegister
+        ? await tx.aperturaCaja.findFirst({
+            where: { cajaId: lockedCashRegister.id, fechaCierre: null },
+            orderBy: { fechaApertura: 'desc' },
+          })
+        : null;
+      if (!opening) {
+        throw new BadRequestException(
+          'No hay una apertura de caja vigente para registrar movimientos',
+        );
+      }
+      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
+        throw new BadRequestException('La caja no está abierta para registrar movimientos');
+      }
+
       const movement = await tx.movimientoCaja.create({
         data: {
           empresaId: companyId,
-          cajaId: cashRegister.id,
+          cajaId: lockedCashRegister.id,
           aperturaCajaId: opening.id,
           usuarioId: userId,
           tipo: dto.tipo,
@@ -152,68 +166,58 @@ export class CashRegisterService {
 
   async countCash(dto: RegisterCashCountDto, companyId: string, outgoingUserId: string) {
     if (dto.usuarioEntranteId === outgoingUserId) {
-      // RF-09: 'confirmed by outgoing and incoming seller' — two different
-      // people. A user cannot self-confirm the cash count (same principle that
-      // D-06 applies to Autorizacion: no agent/user authorizes themselves).
       throw new BadRequestException('El usuario entrante debe ser distinto del usuario saliente');
     }
 
     const cashRegister = await this.getCashRegisterForCompany(companyId);
-    const opening = await this.getCurrentOpening(companyId, cashRegister.id);
-    if (!opening) {
-      throw new BadRequestException('No hay una apertura de caja vigente para arquear');
-    }
-
     const db = this.prismaFactory.forCompany(companyId);
-
-    // Verify that the incoming user exists and belongs to the same company
-    // (Usuario is indeed covered by companyScopeExtension).
     const incomingUser = await db.usuario.findUnique({ where: { id: dto.usuarioEntranteId } });
     if (!incomingUser) {
       throw new NotFoundException('Usuario entrante no encontrado');
     }
 
-    const movements = await db.movimientoCaja.findMany({
-      where: { aperturaCajaId: opening.id },
-    });
-
-    // Expected cash computed from real system movements, not a number
-    // declared by the operator (see the payments -> MovimientoCaja connection
-    // in payments.service.ts): opening float + cash sale collections -
-    // expenses/withdrawals. 'DeudaCobro' is in the schema (RF-10) but there is
-    // no debt collection module yet — efectivoDeudasContado stays at 0, no
-    // value is invented.
-    const cashSales = sumByType(movements, ['Venta']);
-    const debtsCash = sumByType(movements, ['DeudaCobro']); // TODO: no debts module yet, always 0
-    // 'Egreso' (a manual cash-out offered in Caja) was missing here, so the count came out
-    // short; 'Devolucion' is a cash refund of a customer return (OR-B4-034).
-    const expensesAndWithdrawals = sumByType(movements, [
-      'Gasto',
-      'Retiro',
-      'Egreso',
-      'Devolucion',
-    ]);
-    const manualIncome = sumByType(movements, ['Ingreso']);
-
-    const expectedCash =
-      Number(opening.montoInicial) + cashSales + debtsCash + manualIncome - expensesAndWithdrawals;
-    const difference = dto.efectivoContado - expectedCash;
-
-    // D-05: reference threshold $5,000, strict '>' condition — NOT confirmed
-    // as a final decision (see the constant above). A cash count with a
-    // difference above the threshold is recorded with autorizacionId=null
-    // (blocked) instead of inventing an automatic authorization: that would
-    // explicitly violate D-06 ('no agent or automatic process can authorize
-    // itself'). No owner authorization mechanism is implemented yet (D-06
-    // still pending) — the cash count is created but marked as requiring that
-    // future authorization.
-    const requiresAuthorization = Math.abs(difference) > REFERENCE_DIFFERENCE_THRESHOLD;
-
     return db.$transaction(async (tx) => {
+      // The same row lock is used by registerMovement. Whichever operation
+      // acquires it first is reflected consistently in the count snapshot.
+      await tx.$queryRaw`SELECT "id" FROM "Caja" WHERE "empresaId" = ${companyId} AND "id" = ${cashRegister.id} FOR UPDATE`;
+
+      const lockedCashRegister = await tx.caja.findUnique({
+        where: { empresaId: companyId },
+      });
+      const opening = lockedCashRegister
+        ? await tx.aperturaCaja.findFirst({
+            where: { cajaId: lockedCashRegister.id, fechaCierre: null },
+            orderBy: { fechaApertura: 'desc' },
+          })
+        : null;
+      if (!opening) {
+        throw new BadRequestException('No hay una apertura de caja vigente para arquear');
+      }
+      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
+        throw new BadRequestException('La caja no está abierta para arquear');
+      }
+
+      const movements = await tx.movimientoCaja.findMany({
+        where: { aperturaCajaId: opening.id },
+      });
+      const cashSales = sumByType(movements, ['Venta']);
+      const debtsCash = sumByType(movements, ['DeudaCobro']);
+      const expensesAndWithdrawals = sumByType(movements, [
+        'Gasto',
+        'Retiro',
+        'Egreso',
+        'Devolucion',
+      ]);
+      const manualIncome = sumByType(movements, ['Ingreso']);
+      const expectedCash =
+        Number(opening.montoInicial) + cashSales + debtsCash + manualIncome - expensesAndWithdrawals;
+      const difference = dto.efectivoContado - expectedCash;
+      const requiresAuthorization = Math.abs(difference) > REFERENCE_DIFFERENCE_THRESHOLD;
+
       const cashCount = await tx.arqueoCaja.create({
         data: {
           empresaId: companyId,
-          cajaId: cashRegister.id,
+          cajaId: lockedCashRegister.id,
           aperturaCajaId: opening.id,
           usuarioId: outgoingUserId,
           usuarioEntranteId: dto.usuarioEntranteId,
@@ -224,14 +228,12 @@ export class CashRegisterService {
           efectivoEsperado: expectedCash,
           efectivoContado: dto.efectivoContado,
           diferencia: difference,
-          // autorizacionId queda null: no se genera ninguna
-          // Autorizacion automática. Si requiereAutorizacion es true,
-          // esto se refleja en la respuesta del endpoint, no en el
-          // registro en sí (el schema no tiene un campo booleano para
-          // eso — se calcula al leer).
         },
       });
-      await tx.caja.update({ where: { id: cashRegister.id }, data: { estado: 'EN_ARQUEO' } });
+      await tx.caja.update({
+        where: { id: lockedCashRegister.id },
+        data: { estado: 'EN_ARQUEO' },
+      });
       await recordAudit(tx, companyId, outgoingUserId, {
         accion: 'CAJA_ARQUEO',
         entidad: 'ArqueoCaja',

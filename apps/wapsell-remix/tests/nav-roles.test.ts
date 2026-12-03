@@ -12,7 +12,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes',
-      'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
+      'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
     ]);
   });
@@ -39,7 +39,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(22);
+    expect(labels()).toHaveLength(23);
   });
 
   it('links a section to its first screen the role can open', () => {

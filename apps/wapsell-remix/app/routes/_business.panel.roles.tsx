@@ -1,0 +1,138 @@
+import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { useLoaderData } from '@remix-run/react';
+import { requireAuth } from '~/services/auth.server';
+import { apiRequest } from '~/services/api.server';
+import { SectionTabs } from '~/components/panel/PageParts';
+import { LEVEL_LABELS, areaCount, areaLevel, type Level, type RoleCatalog } from '~/utils/roles';
+
+export const meta: MetaFunction = () => [{ title: 'Roles y permisos · Wapsell' }];
+export const handle = { pageHeader: true };
+
+/**
+ * Roles y permisos — OR-B4-060 stage B: what each role can do, by area and level. Read-only;
+ * the data is the same matrix the API decides with. Creating and editing roles is stage C.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const catalog = await apiRequest<RoleCatalog>(token, '/memberships/roles');
+  return json({ catalog });
+}
+
+type Catalog = RoleCatalog;
+type Role = Catalog['roles'][number];
+
+function LevelChip({ level }: { level: Level }) {
+  return <span className={`ws-level ws-level--${level.toLowerCase()}`}>{LEVEL_LABELS[level]}</span>;
+}
+
+/** One card with a table: a first column, optional extra columns, then one column per role. */
+function RoleTable<T extends { key: string; label: React.ReactNode }>(props: {
+  id: string;
+  title: string;
+  first: string;
+  extra?: { head: string; cell: (row: T) => React.ReactNode };
+  rows: T[];
+  roles: Role[];
+  cell: (row: T, role: Role) => React.ReactNode;
+}) {
+  const { id, title, first, extra, rows, roles, cell } = props;
+  return (
+    <section className="ws-card" aria-labelledby={id}>
+      <h2 id={id} className="ws-card__title">
+        {title}
+      </h2>
+      <div className="ws-table-wrap">
+        <table className="ws-table ws-table--roles">
+          <thead>
+            <tr>
+              <th>{first}</th>
+              {extra && <th>{extra.head}</th>}
+              {roles.map((r) => (
+                <th key={r.rol}>{r.nombre}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">{row.label}</th>
+                {extra && <td data-label={extra.head}>{extra.cell(row)}</td>}
+                {roles.map((r) => (
+                  <td key={r.rol} data-label={r.nombre}>
+                    {cell(row, r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const NONE = <span className="ws-meta">—</span>;
+
+export default function RolesPage() {
+  const { catalog } = useLoaderData<typeof loader>();
+  const { roles, areas } = catalog;
+  return (
+    <>
+      <SectionTabs />
+      <p className="ws-notice">
+        Esto es lo que hoy puede hacer cada rol. Por ahora no se puede cambiar: crear y editar roles
+        y perfiles llega en la próxima etapa. Borrar nunca elimina: deja el registro anulado.
+      </p>
+
+      <RoleTable
+        id="roles-summary"
+        title="Resumen por área"
+        first="Área"
+        roles={roles}
+        rows={areas.map((area) => ({ key: area.id, label: area.nombre, area }))}
+        cell={({ area }, r) => {
+          const level = areaLevel(area, r.rol);
+          if (!level) return NONE;
+          const count = areaCount(area, r.rol);
+          return (
+            <>
+              <LevelChip level={level} />{' '}
+              <small className="ws-meta">
+                {count.tiene} de {count.de}
+              </small>
+            </>
+          );
+        }}
+      />
+
+      {areas.map((area) => (
+        <RoleTable
+          key={area.id}
+          id={`area-${area.id}`}
+          title={area.nombre}
+          first="Permiso"
+          roles={roles}
+          extra={{ head: 'Nivel', cell: ({ p }) => <LevelChip level={p.nivel} /> }}
+          rows={area.permisos.map((p) => ({
+            key: p.codigo,
+            p,
+            label: (
+              <>
+                {p.nombre}
+                {p.sensible && <small className="ws-meta"> · sensible</small>}
+              </>
+            ),
+          }))}
+          cell={({ p }, r) => (p.roles.includes(r.rol) ? <span aria-label="Sí">✓</span> : NONE)}
+        />
+      ))}
+
+      {catalog.proximasPlantillas.length > 0 && (
+        <p className="ws-meta">
+          Próximas plantillas (llegan con la edición de roles):{' '}
+          {catalog.proximasPlantillas.join(', ')}.
+        </p>
+      )}
+    </>
+  );
+}
