@@ -12,6 +12,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { BusinessRolesDesignService } from './business-roles-design.service';
+import { CreateBusinessRoleDto, UpdateBusinessRoleDto } from './dto/business-role.dto';
 import { AnswerPedidoWapsellDto } from '../pedidos-wapsell/dto/pedido-wapsell.dto';
 import {
   IsEmail,
@@ -100,6 +102,7 @@ export class PlatformAdminController {
     private readonly platform: PlatformAdminService,
     private readonly insights: PlatformInsightsService,
     private readonly performance: PerformanceReportService,
+    private readonly roles: BusinessRolesDesignService,
   ) {}
 
   /**
@@ -254,5 +257,47 @@ export class PlatformAdminController {
       id: user.id,
       nombre: user.nombre,
     });
+  }
+
+  /** OR-B4-060 C3b — a Business's roles and the permission catalogue, for designing them. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
+  @Get('businesses/:id/roles')
+  businessRoles(@Param('id') id: string) {
+    return this.roles.list(id);
+  }
+
+  /** OR-B4-060 C3b — a new role for that Business (copied from another or a given set). */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Post('businesses/:id/roles')
+  createBusinessRole(
+    @Param('id') id: string,
+    @Body() dto: CreateBusinessRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.roles.create(id, dto, { id: user.id, nombre: user.nombre });
+  }
+
+  /** OR-B4-060 C3b — rename a role and replace its permissions (never the Owner's). */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Put('businesses/:id/roles/:rolId')
+  updateBusinessRole(
+    @Param('id') id: string,
+    @Param('rolId') rolId: string,
+    @Body() dto: UpdateBusinessRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.roles.update(id, rolId, dto, { id: user.id, nombre: user.nombre });
+  }
+
+  /** OR-B4-060 C3b — logical removal of a role designed on request. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Post('businesses/:id/roles/:rolId/baja')
+  @HttpCode(200)
+  removeBusinessRole(
+    @Param('id') id: string,
+    @Param('rolId') rolId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.roles.remove(id, rolId, { id: user.id, nombre: user.nombre });
   }
 }
