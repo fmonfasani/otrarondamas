@@ -1306,3 +1306,12 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-cartcard .ws-orderbar li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border-default); border-radius: var(--radius-control); }
 .ws-cartcard .ws-orderbar li small { margin-left: auto; }
 .ws-cartcard .ws-orderbar form, .ws-cartcard .ws-orderbar .ws-button { width: 100%; }
+
+/* OR-B4-060 stage B: Roles y permisos — level chips (DS 2.0 tones). */
+.ws-level { display: inline-block; padding: 2px var(--space-8); border-radius: var(--radius-control); font-size: 12px; font-weight: 600; }
+.ws-level--leer { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
+.ws-level--escribir { background: var(--tone-green-bg); color: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary)); }
+.ws-level--modificar { background: var(--tone-yellow-bg); color: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary)); }
+.ws-level--borrar { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+.ws-table--roles th[scope='row'] { text-align: left; font-weight: 500; }
+.ws-table--roles td { text-align: center; white-space: nowrap; }

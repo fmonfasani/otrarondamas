@@ -14,6 +14,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
       'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
+
     ]);
   });
 

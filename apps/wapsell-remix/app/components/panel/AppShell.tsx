@@ -32,6 +32,7 @@ import {
   UsersRound,
   Wallet,
   Warehouse,
+  ShieldCheck,
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
@@ -111,6 +112,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
         { to: `${base}/mi-legajo`, label: 'Mi legajo', icon: FileUser },
+        { to: `${base}/roles`, label: 'Roles y permisos', icon: ShieldCheck, roles: MANAGERS },
       ],
     },
     {

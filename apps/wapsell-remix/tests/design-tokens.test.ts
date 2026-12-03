@@ -16,6 +16,12 @@ for (const m of root.matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens.set(m[1], m[2].
 const store = readFileSync(join(__dirname, '../app/app.css'), 'utf8');
 const storeRoot = store.slice(store.indexOf(':root'), store.indexOf('}', store.indexOf(':root')));
 for (const m of storeRoot.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--(status-[\w-]+-strong):\s*([^;]+);/g)) tokens.set(m[1], m[2].trim());
+// The chat's own palette (chat.css :root): the Owner-approved colors (#270) plus registry tones.
+const chat = readFileSync(join(__dirname, '../app/styles/chat.css'), 'utf8');
+const chatRoot = chat.slice(chat.indexOf(':root'), chat.indexOf('}', chat.indexOf(':root')));
+for (const m of chatRoot.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--(chat-[\w-]+):\s*([^;]+);/g)) {
+  if (!m[2].startsWith('0 ')) tokens.set(m[1], m[2].trim());
+}
 
 type Rgb = [number, number, number];
 
@@ -147,7 +153,7 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
 
   it('the panel takes every color from the registry (no hard-coded colors)', () => {
     const panel = readFileSync(join(__dirname, '../app/styles/panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(panel.match(/#[0-9a-fA-F]{3,8}/g) ?? []).toEqual([]);
+    expect(panel.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
   });
 
   it.each(['success', 'danger', 'warning', 'info'])('%s said in text is readable on its tint and on the canvas', (state) => {
@@ -157,7 +163,31 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
 
   it('the store takes its colors from the registry (only translucent shadows stay as hex)', () => {
     const store = readFileSync(join(__dirname, '../app/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const opaque = (store.match(/#[0-9a-fA-F]{3,8}/g) ?? []).filter((h) => h.length !== 5 && h.length !== 9);
+    const opaque = (store.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).filter((h) => h.length !== 5 && h.length !== 9);
     expect(opaque).toEqual([]);
+  });
+
+  it('the chat keeps its text readable on both bubbles and its states', () => {
+    for (const bubble of ['chat-mine', 'chat-theirs']) expect(contrast(t('chat-ink'), t(bubble))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-meta'), t('chat-theirs'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-meta-mine'), t('chat-mine'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-read'), t('chat-theirs'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-author'), t('chat-theirs'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-danger'), t('status-danger-bg'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('chat-warning'), t('status-warning-bg'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t('surface-card'), t('chat-danger'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the chat takes every color outside its approved palette from the registry', () => {
+    const body = chat.slice(chat.indexOf('}', chat.indexOf(':root')) + 1).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(body.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+  });
+
+  it('explorar, the checkout and the light map take their colors from the registry', () => {
+    const sheet = (f: string) => readFileSync(join(__dirname, '../app/styles', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const f of ['explorer.css', 'checkout.css']) expect(sheet(f).match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+    // The dark map stays dark by the Owner's decision (OR-B4-054, tracking and courier screens).
+    const light = sheet('map.css').split('\n').filter((l) => !l.includes('oscuro'));
+    expect(light.join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
   });
 });
