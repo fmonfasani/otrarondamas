@@ -93,4 +93,10 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["--icon-container-radius", "var(--radius-control)"],
   ["--icon-container-neutral-bg", "var(--background-subtle)"],
   ["--icon-container-neutral-fg", "var(--text-primary)"],
+  ["--tabs-padding-y", "12px"],
+  ["--tabs-padding-x", "16px"],
+  ["--tabs-font-size", "14px"],
+  ["--tabs-indicator-width", "3px"],
+  ["--tabs-indicator", "var(--action-primary)"],
+  ["--tabs-active-bg", "var(--surface-card)"],
 ];

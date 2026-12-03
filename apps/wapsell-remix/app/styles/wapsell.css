@@ -93,6 +93,14 @@
   --icon-container-radius: var(--radius-control);
   --icon-container-neutral-bg: var(--background-subtle);
   --icon-container-neutral-fg: var(--text-primary);
+
+  /* Tabs (§11.4): the panel section tabs. Links with aria-current, not an ARIA tablist. */
+  --tabs-padding-y: 12px;
+  --tabs-padding-x: 16px;
+  --tabs-font-size: 14px;
+  --tabs-indicator-width: 3px;
+  --tabs-indicator: var(--action-primary);
+  --tabs-active-bg: var(--surface-card);
 }
 
 /* ---------------------------------------------------------------- Logo */
