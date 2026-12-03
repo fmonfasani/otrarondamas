@@ -215,7 +215,7 @@ describe('P25 — repartidores', () => {
   });
 
   it('rejects assigning a team member whose account is inactive', async () => {
-    const order = await ready();
+    const order = await ready(concurrencyProductId);
     await prisma.usuario.update({
       where: { id: staff.martin.usuarioId },
       data: { activo: false },
