@@ -3,12 +3,12 @@
 **Document ID:** WPS-ERP-TOBE-001  
 **Version:** 0.1  
 **Phase:** 1 — Functional and architectural specification  
-**Status:** DRAFT — FOR OWNER REVIEW  
+**Status:** APPROVED — OWNER AUTHORIZATION RECORDED 2026-12-03  
 **Baseline:** `main` at `08069162c4b6ba48a11c47c9bc95ae1c78f666b2`  
 **Date:** 2026-12-03  
 **Normative authority:** Owner Rulings and Decision Register; General SPEC v0.5 remains the approved normative parent until a later version is explicitly approved.
 
-> This blueprint reconciles current repository evidence with existing Owner decisions and proposes a target architecture. It does not amend the MVP, approve unresolved business policies, authorize schema changes, authorize external integrations, or authorize implementation. A proposed target is not an approved contract.
+> This blueprint reconciles repository evidence with Owner decisions and defines the approved target direction for Phase 2 specification work. Owner approval was recorded on 2026-12-03 in [PR #372](https://github.com/fmonfasani/otrarondamas/pull/372). It does not resolve the open decisions listed in §13 or authorize schema/API changes, migrations, external integrations, or production-code changes that depend on those unresolved decisions. A target direction is not, by itself, a detailed technical contract.
 
 ---
 
@@ -73,7 +73,7 @@ The target design follows these positions:
 1. **Modular Monolith remains the approved architectural direction.** Domain separation is logical and contractual; it does not require separate deployables.
 2. **Business is not synonymous with Legal Entity or Taxpayer.** The conceptual model must allow a Business to be associated with one or more legal entities/taxpayers in a future design.
 3. **Order and Sale are distinct.** An Order is the commercial process; a Sale is the economically confirmed operation.
-4. **A Sale is created at commercial confirmation, not at delivery.** This is Owner-ruled by OR-B2-013. The current implementation creates it at delivery; this is a verified AS-IS/TO-BE gap.
+4. **For an online Order, a Sale is created when the Order reaches `ENTREGADO`.** OR-B4-056 (2026-11-30, Owner-authored and merged in [PR #301](https://github.com/fmonfasani/otrarondamas/pull/301)) explicitly amends OR-B2-013. A POS sale may still originate directly from the counter transaction. The current implementation follows the online delivery trigger; the remaining work is to reconcile its cross-domain effects and ensure the canonical specifications reflect the amendment.
 5. **Fulfillment completion is not Sale, Payment or Cash completion.** Delivery is an operational event.
 6. **Payment lifecycle is independent from Sale lifecycle.** A Payment can be pending, approved, rejected, partially refunded or fully refunded without rewriting the Sale.
 7. **Cash impact depends on payment method and evidence/timing.** An approved Payment does not imply physical cash received or bank/provider settlement.
@@ -88,7 +88,7 @@ The target design follows these positions:
 | Authority | Approved direction | Consequence |
 |---|---|---|
 | OR-B2-012 | Order and Sale are distinct | Do not reuse one record as both |
-| OR-B2-013 | Sale begins at commercial confirmation, not delivery | Current delivery-triggered conversion requires reconciliation |
+| OR-B2-013 + OR-B4-056 | OR-B2-013's original trigger is amended for online Orders: Sale is created at `ENTREGADO`; POS may create a Sale directly. | Current online delivery-triggered conversion follows the later Owner ruling; reconcile downstream effects and canonical documentation |
 | OR-B2-014 | Stock is reserved at Order confirmation; physical decrement belongs to a specialized transaction flow | Reservation and physical stock issue are different facts |
 | OR-B2-015 | Confirmed Sale is immutable; corrections use cancellation, reversal or refund with traceability | Never edit confirmed historical Sale facts silently |
 | OR-B2-024 | Modular Monolith | No microservice migration implied |
@@ -99,6 +99,7 @@ The target design follows these positions:
 | OR-B4-043 | Fiscal capabilities after MVP | No ARCA electronic invoice implementation in this scope |
 | R8-PAY-002 | Payment lifecycle independent from Sale; partial payment valid; overpayment rejected by default; refunds/reversals explicit | Preserve Payment lifecycle and amount invariants |
 | R8-PAY-003 | Payment/Cash/AR effects are distinct; Cash effect depends on method and evidence | No universal Payment → cash movement rule |
+| OR-B4-056 | An online Order becomes a Sale at delivery; Sale copies order lines/prices, separates courier fee and links approved order payments; no stock movement occurs at Sale creation | Preserve delivery-time Sale creation and reconcile report/payment/courier effects |
 
 ---
 
@@ -287,7 +288,7 @@ ERP Core is a cross-cutting integration and governance capability, not a central
 
 ### 4.1 Conceptual flow
 
-`Cart → Order → Business Confirmation → Sale → Payment(s) → Fulfillment → Delivery`
+`Cart → Order → Business Confirmation (stock reservation) → Fulfillment → Delivery / Pickup → Sale creation (online Order) → Payment linkage / reconciliation`
 
 The sequence is conceptual, not a strict serial dependency. Payment and fulfillment may progress independently after their respective preconditions.
 
@@ -297,7 +298,7 @@ The sequence is conceptual, not a strict serial dependency. Payment and fulfillm
 |---|---|---|---|
 | 1 | Commerce | Customer submits Order | Order belongs to one Business and Customer |
 | 2 | Commerce | Business confirms Order | Authorized Business actor; confirmation is auditable |
-| 3 | Commerce | Sale is created from confirmed Order | One Sale per confirmed Order under the applicable idempotency key |
+| 3 | Commerce / Orders | On online Order delivery (`ENTREGADO`), create one Sale in the same transaction; POS creates Sale directly | One Sale per delivered Order; failed/cancelled/locked deliveries do not create Sales |
 | 4 | Inventory | Stock reservation | Reservation succeeds atomically with confirmation requirements |
 | 5 | Payments | Payment request / checkout | Amount equals the still-unpaid amount; Business provider account is used |
 | 6 | Payments | Provider confirms payment | Signed webhook, provider-side verification and idempotency |
@@ -312,18 +313,20 @@ The sequence is conceptual, not a strict serial dependency. Payment and fulfillm
 
 ### 4.3 Critical lifecycle distinction
 
-The current AS-IS implementation creates a Sale when a delivery is marked `ENTREGADO`. The approved TO-BE direction in OR-B2-013 says the Sale is created at commercial confirmation, without waiting for delivery.
+OR-B2-013 originally established a Sale-at-commercial-confirmation direction. The Owner later amended that rule for online Orders through OR-B4-056 (2026-11-30, [PR #301](https://github.com/fmonfasani/otrarondamas/pull/301)): the Sale is created when the Order reaches `ENTREGADO`, in the same transaction as delivery. The Sale copies the Order's lines and prices, keeps the delivery fee separate (100% courier allocation), links the Order's approved payments so the Sale is born paid, and performs no stock movement because stock already left through the Inventory flow. A delivered pickup follows the same Sale creation rule. Failed, cancelled or locked deliveries do not create a Sale. POS remains a direct Sale flow.
 
-This is a material gap, not a minor refactor. Before changing it, the specialized Commerce/Orders specification must define:
+The current `OrdersService.becomeSale` implementation and the `20261130010000_venta_al_entregar` migration implement this later ruling. This is not an AS-IS/TO-BE gap in the trigger; the remaining Phase 2 work is to reconcile the detailed contracts and verify downstream invariants.
 
-- Which actor performs commercial confirmation (the Owner ruling leaves the exact actor open).
+The specialized Commerce/Orders specification must still define or verify:
+
+- The exact actor and authorization for `ORDER_CONFIRM` (commercial confirmation reserves stock; it does not create the online Sale).
 - The exact confirmation preconditions and state transition.
-- How online payment after confirmation works for store/chat orders (OR-B4-032).
-- How cancellations before/after delivery affect Sale, stock, Payment and AR.
-- How a failed delivery/retry relates to an already confirmed Sale.
+- The relationship between approved online payments, delivery and the Sale's born-paid state (OR-B4-032 / OR-B4-056).
+- How cancellation before delivery and failed/retried delivery affect stock, Payment, Sale and AR.
+- How the courier fee is represented and reconciled without inflating product revenue.
 - How idempotency and historical data migration are handled.
 
-The E2E test must assert the approved business rule, not encode the current delivery-triggered implementation as the target.
+The E2E test must assert OR-B4-056 and the distinct POS path, not the superseded OR-B2-013 trigger.
 
 ---
 
@@ -659,7 +662,7 @@ An exception must remain visible until resolved; a green dashboard must not conc
 
 **Near-term MVP closure:**
 
-1. Reconcile the Sale-at-confirmation rule with the current delivered-order implementation.
+1. Reconcile OR-B4-056 across the Commerce SPEC, contracts, reporting, Payment linkage, courier-fee treatment and E2E tests.
 2. Reconcile `Pago` and `Payment` without destructive migration.
 3. Complete AR lifecycle, allocation and balance invariants.
 4. Approve method-specific Payment ↔ Cash effects.
@@ -683,7 +686,7 @@ The following must remain open until the Owner resolves them. Proposed direction
 
 | ID | Decision required | Recommendation for review | Why it matters |
 |---|---|---|---|
-| ERP-OD-001 | Actor authorized to commercially confirm an Order | Owner/Admin or explicitly delegated role; align with ORDER_CONFIRM | Sale creation and stock reservation trigger |
+| ERP-OD-001 | Actor authorized to commercially confirm an Order | Business-authorized actor under `ORDER_CONFIRM`; exact role/matrix must follow Authorization SPEC | Order confirmation and stock reservation trigger |
 | ERP-OD-002 | Exact Order/Sale state transitions and cancellation windows | Define one transition table per domain | Prevent inconsistent lifecycle and duplicate effects |
 | ERP-OD-003 | AR debt creation and credit policy | Create debt only from an explicitly approved credit/terms decision | Avoid treating every partial payment as debt |
 | ERP-OD-004 | AR due dates, aging and collection status | Business-configurable policy with auditable defaults | Defines operational receivables |
@@ -790,24 +793,24 @@ The future solution must demonstrate, at minimum:
 
 ### 16.2 Exit criteria
 
-Phase 1 is complete as a **draft blueprint** when the document has been reviewed for consistency against the current Owner Rulings, canonical specifications and repository evidence.
+Phase 1 is **approved as the target blueprint and Phase 2 planning baseline** by the Owner on 2026-12-03 (approval recorded in [PR #372](https://github.com/fmonfasani/otrarondamas/pull/372)). This approval does not close the open decisions in §13 and does not replace specialized technical contracts.
 
-It is not approved for implementation until:
+Before an implementation slice may change production behavior:
 
-1. The Owner reviews and resolves the applicable OPEN decisions.
-2. The Commerce, Payment, Cash and AR contracts are reconciled with those decisions.
-3. Fiscal and Accounting scope is explicitly confirmed as future or newly authorized scope.
-4. The Architecture baseline is updated/approved for any structural change.
-5. Each implementation slice has a Definition of Ready, acceptance tests, migration/rollback strategy and explicit authorization.
+1. Applicable Owner decisions and the latest amendments must be reconciled.
+2. The Commerce, Payment, Cash and AR contracts must define the affected behavior and invariants.
+3. Fiscal and Accounting remain after-MVP unless explicitly re-authorized by the Owner.
+4. Any structural architecture change requires an approved Architecture decision.
+5. Each implementation slice must have a Definition of Ready, acceptance tests, migration/rollback strategy where applicable, and traceability to an approved requirement.
 
 ### 16.3 Status
 
 `PHASE 0 = SOURCE / AS-IS AUDIT COMPLETED (static repository inspection)`  
-`PHASE 1 = DRAFT BLUEPRINT PREPARED — OWNER REVIEW REQUIRED`  
+`PHASE 1 = APPROVED BLUEPRINT — OWNER APPROVAL RECORDED 2026-12-03`  
 `GENERAL SPEC = unchanged`  
 `MVP SCOPE = unchanged`  
 `SCHEMA / API / MIGRATIONS = unchanged`  
-`IMPLEMENTATION AUTHORIZATION = NOT GRANTED BY THIS DOCUMENT`
+`PHASE 2 AUTHORIZATION = GRANTED — FUNCTIONAL CONTRACT RECONCILIATION AND DETAILED SPECIFICATIONS`
 
 ---
 
@@ -834,4 +837,4 @@ It is not approved for implementation until:
 
 | Version | Date | Status | Description |
 |---|---|---|---|
-| 0.1 | 2026-12-03 | DRAFT — FOR OWNER REVIEW | Initial ERP Core and financial-domain TO-BE blueprint based on Phase 0 repository audit and existing Owner Rulings. No implementation authorization. |
+| 0.1 | 2026-12-03 | APPROVED — OWNER AUTHORIZATION RECORDED | Initial ERP Core and financial-domain TO-BE blueprint; OR-B4-056 reconciliation; Phase 2 functional contract/specification work authorized. |
