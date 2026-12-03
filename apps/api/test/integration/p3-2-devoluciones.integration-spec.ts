@@ -159,6 +159,7 @@ describe('P3-2 — devoluciones', () => {
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cierreCaja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.aperturaCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.message.deleteMany({ where: { businessId: { in: companies } } });
