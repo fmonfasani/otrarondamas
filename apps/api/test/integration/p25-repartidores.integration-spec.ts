@@ -301,6 +301,15 @@ describe('P25 — repartidores', () => {
     await as('sofia', 'post', `/entregas/${order.id}/no-entregado`, {
       motivo: 'Prueba de concurrencia de PIN',
     }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
+
+    // Cancel the failed test order to release its still-active stock reservation.
+    await request(BASE)
+      .post(`/pedidos/${order.id}/cancel`)
+      .set('Authorization', bearer('owner'))
+      .send({ motivo: 'Cierre de prueba de concurrencia de PIN' })
+      .expect(200);
+    const closed = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(closed.estado).toBe('CANCELADO');
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
