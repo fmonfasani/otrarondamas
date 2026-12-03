@@ -1,5 +1,17 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { IsEmail, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PlatformAdminGuard } from './platform-admin.guard';
@@ -30,6 +42,23 @@ export class CreatePlatformBusinessDto {
   @IsEmail()
   @MaxLength(200)
   ownerEmail: string;
+}
+/** DSM Stage 3 — values are checked one by one against the registry by the service. */
+export class DesignDraftDto {
+  @IsObject()
+  changes: Record<string, string>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
+/** DSM Stage 3 (D-19) — the phone code, when the last one is older than 10 minutes. */
+export class DesignStepUpDto {
+  @IsOptional()
+  @Matches(/^\d{6}$/)
+  codigo?: string;
 }
 /* eslint-enable indent */
 
@@ -130,5 +159,46 @@ export class PlatformAdminController {
   @Get('design-system/versions')
   designVersions() {
     return this.platform.designVersions();
+  }
+
+  /** DSM Stage 3 — contrast and distance report for some changes, without saving. */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Post('design-system/draft/validate')
+  @HttpCode(200)
+  designValidate(@Body() dto: DesignDraftDto) {
+    return this.platform.designValidate(dto.changes);
+  }
+
+  /** DSM Stage 3 — create or update the single open draft. */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Put('design-system/draft')
+  designSaveDraft(@Body() dto: DesignDraftDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.platform.designSaveDraft(dto.changes, dto.note, user.id);
+  }
+
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Delete('design-system/draft')
+  designDiscardDraft(@CurrentUser() user: AuthenticatedUser) {
+    return this.platform.designDiscardDraft(user.id);
+  }
+
+  /** DSM Stage 3 — publish the draft (blocking checks + recent phone code, D-19). */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Post('design-system/draft/publish')
+  @HttpCode(200)
+  designPublish(@Body() dto: DesignStepUpDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.platform.designPublish(user.id, dto.codigo);
+  }
+
+  /** DSM Stage 3 — rollback as a new published version. */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Post('design-system/versions/:number/restore')
+  @HttpCode(200)
+  designRestore(
+    @Param('number', ParseIntPipe) number: number,
+    @Body() dto: DesignStepUpDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.platform.designRestore(number, user.id, dto.codigo);
   }
 }

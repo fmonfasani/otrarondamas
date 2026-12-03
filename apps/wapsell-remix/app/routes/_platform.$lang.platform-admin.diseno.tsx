@@ -1,18 +1,32 @@
-import { json, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData } from '@remix-run/react';
+import {
+  json,
+  type ActionFunctionArgs,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from '@remix-run/node';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import type { CSSProperties } from 'react';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest } from '~/services/api.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { numberText, platformRequest } from '~/utils/platform';
 import panelStyles from '../styles/panel.css?url';
 import {
   DESIGN_VIEWS,
   VERSION_STATUS_NAMES,
+  changesFromForm,
+  currentValue,
   editableName,
+  formatCheck,
   groupTokens,
   isPaintable,
   parseDesignView,
+  pickerHex,
+  previewStyle,
   type DesignRegistry,
+  type DesignToken,
   type DesignVersion,
 } from '~/utils/design-system';
 
@@ -22,8 +36,8 @@ export const meta: MetaFunction = () => [{ title: 'Diseño · Plataforma · Waps
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: panelStyles }];
 
 /**
- * DSM-WAPSELL-001 Stage 2 — Design System Manager, read-only: the registry with its published
- * values, the components that use them, and the version history. Editing comes in Stage 3.
+ * DSM-WAPSELL-001 — Design System Manager: the registry, a single draft with its contrast
+ * report, a side-by-side preview, publishing (with a recent phone code, D-19) and restoring.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -36,6 +50,64 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return json({ registry, versions, view, query: params.get('q') ?? '' });
 }
 
+type ActionResult = { ok?: string; error?: string; needCode?: boolean };
+
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const intent = String(form.get('intent') ?? '');
+  const codigo = String(form.get('codigo') ?? '').trim() || undefined;
+  const send = (path: string, method: string, body?: unknown) =>
+    apiRequest(token, `/platform-admin/design-system${path}`, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  try {
+    if (intent === 'save') {
+      const registry = await platformRequest<DesignRegistry>(token, '/design-system/registry');
+      const changes = changesFromForm(form, registry.tokens);
+      const note = String(form.get('note') ?? '');
+      if (Object.keys(changes).length === 0 && note === (registry.draft?.note ?? ''))
+        return json<ActionResult>({ error: 'No cambiaste ningún valor.' });
+      await send('/draft', 'PUT', { changes, note });
+      return json<ActionResult>({ ok: 'Borrador guardado.' });
+    }
+    if (intent === 'reset') {
+      const cssVar = String(form.get('token') ?? '');
+      const value = String(form.get('value') ?? '');
+      await send('/draft', 'PUT', { changes: { [cssVar]: value } });
+      return json<ActionResult>({ ok: `${cssVar} volvió al valor publicado.` });
+    }
+    if (intent === 'discard') {
+      await send('/draft', 'DELETE');
+      return json<ActionResult>({ ok: 'Borrador descartado.' });
+    }
+    if (intent === 'publish') {
+      await send('/draft/publish', 'POST', { codigo });
+      return json<ActionResult>({ ok: 'Publicado. Los paneles lo toman en la próxima página que abran.' });
+    }
+    if (intent === 'restore') {
+      const number = Number(form.get('number'));
+      await send(`/versions/${number}/restore`, 'POST', { codigo });
+      return json<ActionResult>({ ok: `Se restauró la versión ${number} como una versión nueva.` });
+    }
+    return json<ActionResult>({ error: 'Acción desconocida.' }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return json<ActionResult>(
+        {
+          error: error.message,
+          needCode: error.status === 403 && (intent === 'publish' || intent === 'restore'),
+        },
+        { status: error.status >= 500 ? 502 : 200 },
+      );
+    }
+    throw error;
+  }
+}
+
+const plural = (n: number, one: string, many: string) => `${numberText(n)} ${n === 1 ? one : many}`;
+
 const dateText = (iso: string | null) =>
   iso
     ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
@@ -43,12 +115,13 @@ const dateText = (iso: string | null) =>
 
 export default function PlatformDesign() {
   const { registry, versions, view, query } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
   const editable = registry.tokens.filter((t) => t.editable === true).length;
   const restricted = registry.tokens.filter((t) => t.editable === 'restricted').length;
   return (
     <PlatformShell
       title="Diseño"
-      subtitle="Los colores, tamaños y tipografías de Wapsell en un solo lugar. Por ahora solo para ver: la edición llega en la próxima etapa."
+      subtitle="Los colores, tamaños y tipografías de Wapsell en un solo lugar. Los cambios se preparan en un borrador y se publican con tu código."
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard label="Valores registrados" value={numberText(registry.tokens.length)} />
@@ -58,11 +131,28 @@ export default function PlatformDesign() {
           detail={registry.published ? `Desde ${dateText(registry.published.publishedAt)}` : 'Sin versión publicada'}
         />
         <MetricCard
-          label="Se podrán editar"
-          value={numberText(editable + restricted)}
-          detail={`${numberText(restricted)} con control de contraste obligatorio`}
+          label="Borrador"
+          value={registry.draft ? plural(registry.draft.changed.length, 'cambio', 'cambios') : 'Ninguno'}
+          detail={
+            registry.draft
+              ? registry.draft.failed.length
+                ? `${plural(registry.draft.failed.length, 'control', 'controles')} sin cumplir`
+                : 'Cumple todos los controles'
+              : `${numberText(editable + restricted)} valores se pueden editar`
+          }
         />
       </div>
+
+      {result?.ok && (
+        <p role="status" className="rounded-xl border border-[#cfe5c4] bg-[#eef7e8] px-4 py-3 text-sm text-[#2f5d22]">
+          {result.ok}
+        </p>
+      )}
+      {result?.error && (
+        <p role="alert" className="rounded-xl border border-[#e8b4a6] bg-[#fbeee9] px-4 py-3 text-sm text-[#9c3d27]">
+          {result.error}
+        </p>
+      )}
 
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Secciones de diseño">
         {DESIGN_VIEWS.map(([value, name]) => (
@@ -77,14 +167,45 @@ export default function PlatformDesign() {
             }`}
           >
             {name}
+            {value === 'editar' && registry.draft ? ` (${registry.draft.changed.length})` : ''}
           </Link>
         ))}
       </nav>
 
       {view === 'tokens' && <TokensView registry={registry} query={query} />}
-      {view === 'componentes' && <ComponentsView />}
-      {view === 'historial' && <HistoryView versions={versions} />}
+      {view === 'editar' && <DraftView registry={registry} query={query} needCode={!!result?.needCode} />}
+      {view === 'componentes' && <ComponentsView registry={registry} />}
+      {view === 'historial' && <HistoryView versions={versions} hasDraft={!!registry.draft} needCode={!!result?.needCode} />}
     </PlatformShell>
+  );
+}
+
+function Swatch({ t, value }: { t: DesignToken; value?: string }) {
+  return isPaintable(t) ? (
+    <span
+      aria-hidden="true"
+      className="block h-7 w-7 shrink-0 rounded-lg border border-[#e2ded6]"
+      style={value ? ({ [t.cssVar]: value, background: `var(${t.cssVar})` } as CSSProperties) : { background: `var(${t.cssVar})` }}
+    />
+  ) : (
+    <span className="w-7 shrink-0 text-xs text-[#96918a]">{t.type === 'dimension' ? 'px' : 'Aa'}</span>
+  );
+}
+
+function SearchBox({ view, query }: { view: string; query: string }) {
+  return (
+    <Form method="get" className="flex flex-wrap gap-2" role="search">
+      <input type="hidden" name="vista" value={view} />
+      <label className="sr-only" htmlFor="dsm-q">Buscar un valor</label>
+      <input
+        id="dsm-q"
+        name="q"
+        defaultValue={query}
+        placeholder="Buscar por nombre o valor (ej. action, #d97757)"
+        className="min-w-0 flex-1 rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm"
+      />
+      <button className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white">Buscar</button>
+    </Form>
   );
 }
 
@@ -92,20 +213,7 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
   const groups = groupTokens(registry.tokens, query);
   return (
     <>
-      <Form method="get" className="flex flex-wrap gap-2" role="search">
-        <input type="hidden" name="vista" value="tokens" />
-        <label className="sr-only" htmlFor="dsm-q">Buscar un valor</label>
-        <input
-          id="dsm-q"
-          name="q"
-          defaultValue={query}
-          placeholder="Buscar por nombre o valor (ej. action, #d97757)"
-          className="min-w-0 flex-1 rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm"
-        />
-        <button className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white">
-          Buscar
-        </button>
-      </Form>
+      <SearchBox view="tokens" query={query} />
       {groups.length === 0 ? (
         <p className="rounded-2xl border border-[#e8e4dc] bg-white px-6 py-10 text-center text-sm text-[#96918a]">
           Ningún valor coincide con «{query}».
@@ -129,24 +237,12 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
                 <tbody>
                   {g.items.map((t) => (
                     <tr key={t.cssVar} className="border-t border-[#f0ece4]">
-                      <td className="py-2 pr-3">
-                        {isPaintable(t) ? (
-                          <span
-                            aria-hidden="true"
-                            className="block h-7 w-7 rounded-lg border border-[#e2ded6]"
-                            style={{ background: `var(${t.cssVar})` }}
-                          />
-                        ) : (
-                          <span className="text-xs text-[#96918a]">{t.type === 'dimension' ? 'px' : 'Aa'}</span>
-                        )}
-                      </td>
+                      <td className="py-2 pr-3"><Swatch t={t} value={t.published ?? undefined} /></td>
                       <td className="py-2 pr-3 font-mono text-xs text-[#34312c]">{t.cssVar}</td>
                       <td className="py-2 pr-3 font-mono text-xs text-[#615c55]">
                         {t.published ?? t.baseline}
                         {t.published !== null && t.published !== t.baseline && (
-                          <span className="ml-2 rounded-full bg-[#fbf5e4] px-2 py-0.5 text-[#7a5a12]">
-                            distinto del código
-                          </span>
+                          <span className="ml-2 rounded-full bg-[#fbf5e4] px-2 py-0.5 text-[#7a5a12]">distinto del código</span>
                         )}
                       </td>
                       <td className="py-2 pr-3 text-xs text-[#615c55]">
@@ -167,13 +263,177 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
   );
 }
 
-/** The real panel components (panel.css), with sample data: what a change would touch. */
-function ComponentsView() {
+function CodeField({ id }: { id: string }) {
   return (
-    <div className="ws-panel" style={{ minHeight: 'auto', borderRadius: 16, padding: 20, gap: 20 }}>
-      <p className="text-sm text-[#615c55]">
-        Así se ven hoy los componentes del panel de cada negocio, con datos de ejemplo.
-      </p>
+    <label className="flex flex-col gap-1 text-sm text-[#615c55]" htmlFor={id}>
+      Código de tu app de autenticación
+      <input
+        id={id}
+        name="codigo"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        required
+        className="w-40 rounded-xl border border-[#e2ded6] bg-white px-3 py-2 font-mono text-base tracking-widest"
+      />
+    </label>
+  );
+}
+
+function DraftView({ registry, query, needCode }: { registry: DesignRegistry; query: string; needCode: boolean }) {
+  const busy = useNavigation().state !== 'idle';
+  const draft = registry.draft;
+  const failedTokens = new Set(draft?.failed.flatMap((c) => c.tokens) ?? []);
+  const groups = groupTokens(
+    registry.tokens.filter((t) => t.editable !== false),
+    query,
+  );
+  return (
+    <>
+      <section className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm" aria-labelledby="dsm-draft">
+        <h2 id="dsm-draft" className="font-semibold text-[#34312c]">
+          {draft ? `Borrador (versión ${draft.number})` : 'Todavía no hay borrador'}
+        </h2>
+        <p className="mt-1 text-sm text-[#615c55]">
+          {draft
+            ? `${plural(draft.changed.length, 'valor distinto', 'valores distintos')} de la versión publicada. Nadie lo ve hasta que lo publiques.`
+            : 'Cambiá uno o más valores abajo y guardá: se crea un borrador que nadie ve hasta que lo publiques.'}
+        </p>
+        {draft && draft.failed.length > 0 && (
+          <div role="alert" className="mt-4 rounded-xl border border-[#e8b4a6] bg-[#fbeee9] p-4 text-sm text-[#9c3d27]">
+            <p className="font-semibold">No se puede publicar: estos controles no se cumplen</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {draft.failed.map((c) => (
+                <li key={c.id}>
+                  {c.label} — {formatCheck(c)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {draft && draft.failed.length === 0 && draft.changed.length > 0 && (
+          <p className="mt-4 rounded-xl border border-[#cfe5c4] bg-[#eef7e8] px-4 py-3 text-sm text-[#2f5d22]">
+            Cumple los {numberText(draft.checks.length)} controles de contraste y distinción de colores.
+          </p>
+        )}
+        {draft && (
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <Form method="post" className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="intent" value="publish" />
+              {needCode && <CodeField id="dsm-code-publish" />}
+              <button
+                disabled={busy || !draft.publishable}
+                className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white disabled:opacity-40"
+              >
+                Publicar
+              </button>
+            </Form>
+            <Form method="post">
+              <input type="hidden" name="intent" value="discard" />
+              <button disabled={busy} className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm text-[#615c55]">
+                Descartar borrador
+              </button>
+            </Form>
+            <Link to="?vista=componentes" className="px-2 py-2 text-sm text-[#615c55] underline underline-offset-2">
+              Ver cómo queda
+            </Link>
+          </div>
+        )}
+      </section>
+
+      <SearchBox view="editar" query={query} />
+
+      <Form method="post" className="flex flex-col gap-4">
+        <input type="hidden" name="intent" value="save" />
+        {groups.map((g) => (
+          <fieldset key={g.family} className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
+            <legend className="px-1 font-semibold text-[#34312c]">{g.name}</legend>
+            <ul className="divide-y divide-[#f0ece4]">
+              {g.items.map((t) => {
+                const value = currentValue(t);
+                const hex = pickerHex(value);
+                const changed = draft?.changed.includes(t.cssVar);
+                return (
+                  <li key={t.cssVar} className="flex flex-wrap items-center gap-3 py-2">
+                    <Swatch t={t} value={value} />
+                    <label htmlFor={`v-${t.cssVar}`} className="min-w-0 flex-1 font-mono text-xs text-[#34312c]">
+                      {t.cssVar}
+                      {t.impact === 'critical' && <span className="ml-2 font-sans text-[#9c3d27]">crítico</span>}
+                      {failedTokens.has(t.cssVar) && <span className="ml-2 font-sans text-[#9c3d27]">· no cumple</span>}
+                      {changed && <span className="ml-2 font-sans text-[#7a5a12]">· cambiado (publicado: {t.published})</span>}
+                    </label>
+                    {hex && t.type === 'color' && (
+                      <input
+                        type="color"
+                        aria-label={`Elegir color para ${t.cssVar}`}
+                        defaultValue={hex}
+                        className="h-8 w-10 cursor-pointer rounded border border-[#e2ded6] bg-white"
+                        onChange={(e) => {
+                          const text = document.getElementById(`v-${t.cssVar}`) as HTMLInputElement | null;
+                          if (text) text.value = e.currentTarget.value;
+                        }}
+                      />
+                    )}
+                    <input
+                      id={`v-${t.cssVar}`}
+                      name={`v:${t.cssVar}`}
+                      defaultValue={value}
+                      spellCheck={false}
+                      maxLength={120}
+                      className="w-full rounded-lg border border-[#e2ded6] bg-white px-3 py-1.5 font-mono text-xs sm:w-80"
+                    />
+                    {changed && t.published && (
+                      <button
+                        type="submit"
+                        form={`reset-${t.cssVar}`}
+                        className="text-xs text-[#615c55] underline underline-offset-2"
+                      >
+                        Volver al publicado
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        ))}
+        <label className="flex flex-col gap-1 text-sm text-[#615c55]" htmlFor="dsm-note">
+          Nota de la versión (opcional)
+          <input
+            id="dsm-note"
+            name="note"
+            maxLength={300}
+            defaultValue={draft?.note ?? ''}
+            className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm"
+          />
+        </label>
+        <div className="sticky bottom-0 flex flex-wrap gap-3 border-t border-[#e8e4dc] bg-[#f7f6f2] py-3">
+          <button disabled={busy} className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white disabled:opacity-40">
+            Guardar borrador
+          </button>
+          <span className="self-center text-xs text-[#96918a]">
+            Se guarda aunque algún control no se cumpla; solo no se puede publicar.
+          </span>
+        </div>
+      </Form>
+      {registry.tokens
+        .filter((t) => draft?.changed.includes(t.cssVar) && t.published)
+        .map((t) => (
+          <Form key={t.cssVar} id={`reset-${t.cssVar}`} method="post" hidden>
+            <input type="hidden" name="intent" value="reset" />
+            <input type="hidden" name="token" value={t.cssVar} />
+            <input type="hidden" name="value" value={t.published ?? ''} />
+          </Form>
+        ))}
+    </>
+  );
+}
+
+/** The real panel components (panel.css), with sample data. */
+function Gallery() {
+  return (
+    <>
       <div className="ws-stats">
         <div className="ws-stat">
           <span className="ws-stat__top">
@@ -214,11 +474,41 @@ function ComponentsView() {
         <button type="button" className="ws-button ws-button--primary">Botón principal</button>
         <button type="button" className="ws-button ws-button--secondary">Botón secundario</button>
       </div>
-    </div>
+    </>
   );
 }
 
-function HistoryView({ versions }: { versions: DesignVersion[] }) {
+/** §9.4 — the same gallery with the published values and, if any, the draft's: side by side. */
+function ComponentsView({ registry }: { registry: DesignRegistry }) {
+  const frame = { minHeight: 'auto', borderRadius: 16, padding: 20, gap: 20 };
+  const panes: Array<[string, Record<string, string>]> = [
+    ['Publicado', previewStyle(registry.tokens, (t) => t.published)],
+    ...(registry.draft
+      ? ([['Borrador', previewStyle(registry.tokens, (t) => t.draft)]] as Array<[string, Record<string, string>]>)
+      : []),
+  ];
+  return (
+    <>
+      <p className="text-sm text-[#615c55]">
+        Los componentes del panel de cada negocio, con datos de ejemplo.
+        {registry.draft ? ' A la izquierda lo publicado, a la derecha el borrador.' : ' No hay borrador para comparar.'}
+      </p>
+      <div className={`grid gap-4 ${panes.length > 1 ? 'xl:grid-cols-2' : ''}`}>
+        {panes.map(([name, vars]) => (
+          <section key={name} aria-label={name} className="flex min-w-0 flex-col gap-2">
+            <h2 className="text-sm font-semibold text-[#34312c]">{name}</h2>
+            <div data-dsm-preview className="ws-panel" style={{ ...frame, ...vars } as CSSProperties}>
+              <Gallery />
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function HistoryView({ versions, hasDraft, needCode }: { versions: DesignVersion[]; hasDraft: boolean; needCode: boolean }) {
+  const busy = useNavigation().state !== 'idle';
   return (
     <ul className="space-y-3">
       {versions.map((v) => (
@@ -235,8 +525,22 @@ function HistoryView({ versions }: { versions: DesignVersion[] }) {
           <p className="mt-1 text-sm text-[#615c55]">{v.note ?? 'Sin nota'}</p>
           <p className="mt-1 text-xs text-[#96918a]">
             {v.publishedAt ? `Publicada ${dateText(v.publishedAt)}` : `Creada ${dateText(v.createdAt)}`}
-            {!v.isBaseline && ` · ${numberText(v.changedKeys)} valores cambiados`}
+            {!v.isBaseline && ` · ${plural(v.changedKeys, 'valor cambiado', 'valores cambiados')}`}
           </p>
+          {v.status === 'SUPERSEDED' && (
+            <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="intent" value="restore" />
+              <input type="hidden" name="number" value={v.number} />
+              {needCode && <CodeField id={`dsm-code-${v.number}`} />}
+              <button
+                disabled={busy || hasDraft}
+                title={hasDraft ? 'Publicá o descartá el borrador antes de restaurar' : undefined}
+                className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm text-[#34312c] disabled:opacity-40"
+              >
+                Restaurar esta versión
+              </button>
+            </Form>
+          )}
         </li>
       ))}
     </ul>

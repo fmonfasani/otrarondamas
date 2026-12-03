@@ -21,6 +21,8 @@ export const links: LinksFunction = () => [
   },
   { rel: "stylesheet", href: styles },
   { rel: "stylesheet", href: wapsellStyles },
+  // DSM-WAPSELL-001: the published design tokens, right after the bundled ones (values only).
+  { rel: "stylesheet", href: "/design-tokens.css" },
   // Paquete 2: the chat's one look, for the store and the panel.
   { rel: "stylesheet", href: chatStyles },
 ];

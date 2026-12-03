@@ -10,5 +10,6 @@ import { PlatformInsightsService } from './platform-insights.service';
   imports: [PrismaModule, AuthModule],
   controllers: [PlatformAdminController],
   providers: [PlatformAdminGuard, PlatformAdminService, PlatformInsightsService],
+  exports: [PlatformAdminService],
 })
 export class PlatformAdminModule {}

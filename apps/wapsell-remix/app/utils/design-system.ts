@@ -15,7 +15,7 @@ export interface DesignToken {
 export interface DesignRegistry {
   baselineHash: string;
   published: { number: number; cssHash: string; publishedAt: string | null } | null;
-  draft: { number: number; createdAt: string } | null;
+  draft: DesignDraft | null;
   tokens: DesignToken[];
 }
 
@@ -30,14 +30,15 @@ export interface DesignVersion {
   changedKeys: number;
 }
 
-export type DesignView = 'tokens' | 'componentes' | 'historial';
+export type DesignView = 'tokens' | 'editar' | 'componentes' | 'historial';
 export const DESIGN_VIEWS: Array<[DesignView, string]> = [
   ['tokens', 'Valores'],
+  ['editar', 'Borrador'],
   ['componentes', 'Componentes'],
   ['historial', 'Historial'],
 ];
 export const parseDesignView = (value: string | null): DesignView =>
-  value === 'componentes' || value === 'historial' ? value : 'tokens';
+  value === 'editar' || value === 'componentes' || value === 'historial' ? value : 'tokens';
 
 const FAMILY_NAMES: Record<string, string> = {
   action: 'Acciones',
@@ -87,3 +88,62 @@ export const VERSION_STATUS_NAMES: Record<DesignVersion['status'], string> = {
 /** A value the browser can paint as a swatch (colors and references to colors). */
 export const isPaintable = (t: DesignToken) =>
   t.type === 'color' || t.type === 'color-mix' || (t.type === 'alias' && !/^--(space|radius|font)-/.test(t.cssVar));
+
+// ------------------------------------------------------------------ Stage 3: draft and publish
+
+export interface DesignCheck {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  ok: boolean;
+  tokens: string[];
+}
+
+export interface DesignDraft {
+  number: number;
+  createdAt: string;
+  note: string | null;
+  checks: DesignCheck[];
+  failed: DesignCheck[];
+  changed: string[];
+  publishable: boolean;
+}
+
+/** The value a token has in the editor: the draft's if one is open, else the published one. */
+export const currentValue = (t: DesignToken) => t.draft ?? t.published ?? t.baseline;
+
+/**
+ * Only the fields that change something: `v:<cssVar>` inputs whose trimmed value differs from
+ * the current one, for tokens that may be edited. The API validates every value again.
+ */
+export function changesFromForm(form: FormData, tokens: DesignToken[]): Record<string, string> {
+  const changes: Record<string, string> = {};
+  for (const t of tokens) {
+    if (t.editable === false) continue;
+    const raw = form.get(`v:${t.cssVar}`);
+    if (typeof raw !== 'string') continue;
+    const value = raw.trim();
+    if (value && value !== currentValue(t)) changes[t.cssVar] = value;
+  }
+  return changes;
+}
+
+/** Inline custom properties to preview a set of values inside one container (§9.4). */
+export function previewStyle(tokens: DesignToken[], pick: (t: DesignToken) => string | null | undefined) {
+  const style: Record<string, string> = {};
+  for (const t of tokens) {
+    const v = pick(t);
+    if (v) style[t.cssVar] = v;
+  }
+  return style;
+}
+
+/** A plain hex the native color picker can show; null for mixes and references. */
+export const pickerHex = (value: string) =>
+  /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : /^#[0-9a-f]{3}$/i.test(value)
+    ? `#${[...value.slice(1)].map((c) => c + c).join('')}`.toLowerCase()
+    : null;
+
+export const formatCheck = (c: DesignCheck) =>
+  c.id.startsWith('status:') ? `distancia ${c.value} (mínimo ${c.min})` : `${c.value}:1 (mínimo ${c.min}:1)`;
