@@ -21,123 +21,87 @@ export type Level = (typeof LEVELS)[number];
 interface AreaDef {
   id: string;
   label: string;
-  permissions: ReadonlyArray<readonly [Permission, Level, string]>;
+  permissions: Array<readonly [Permission, Level, string]>;
 }
 
-/** Every catalogue permission appears exactly once (checked by role-catalog.spec.ts). */
-export const AREAS: readonly AreaDef[] = [
-  {
-    id: 'equipo',
-    label: 'Equipo',
-    permissions: [
-      ['USERS_VIEW', 'LEER', 'Ver el equipo y sus legajos'],
-      [
-        'USERS_MANAGE',
-        'MODIFICAR',
-        'Invitar, cambiar roles, suspender, aprobar legajos y dar de baja',
-      ],
-    ],
-  },
-  {
-    id: 'clientes',
-    label: 'Clientes',
-    permissions: [
-      ['CUSTOMERS_VIEW', 'LEER', 'Ver clientes'],
-      ['CUSTOMERS_MANAGE', 'MODIFICAR', 'Cargar y corregir clientes'],
-    ],
-  },
-  {
-    id: 'precios',
-    label: 'Precios y productos',
-    permissions: [
-      ['CATALOG_VIEW', 'LEER', 'Ver la mercadería'],
-      ['CATALOG_MANAGE', 'ESCRIBIR', 'Cargar productos, fotos y publicaciones'],
-      ['PRICING_CHANGE', 'MODIFICAR', 'Cambiar precios'],
-      ['PROMOTIONS_MANAGE', 'MODIFICAR', 'Crear y terminar ofertas'],
-    ],
-  },
-  {
-    id: 'pedidos',
-    label: 'Pedidos y ventas',
-    permissions: [
-      ['ORDERS_VIEW', 'LEER', 'Ver pedidos'],
-      ['SALES_VIEW', 'LEER', 'Ver ventas'],
-      ['RETURNS_VIEW', 'LEER', 'Ver devoluciones'],
-      ['SALES_CREATE', 'ESCRIBIR', 'Vender en el mostrador'],
-      ['ORDERS_MANAGE', 'MODIFICAR', 'Mover pedidos de estado (preparar, enviar)'],
-      ['ORDER_CONFIRM', 'MODIFICAR', 'Confirmar pedidos'],
-      ['RETURNS_RECEIVE', 'MODIFICAR', 'Recibir y revisar productos devueltos'],
-      ['REFUNDS_MANAGE', 'MODIFICAR', 'Resolver devoluciones con dinero'],
-      ['ORDER_CANCEL', 'BORRAR', 'Cancelar pedidos (queda registrado)'],
-      ['SALES_CANCEL', 'BORRAR', 'Anular ventas (queda registrado)'],
-    ],
-  },
-  {
-    id: 'inventario',
-    label: 'Stock y compras',
-    permissions: [
-      ['INVENTORY_VIEW', 'LEER', 'Ver el stock'],
-      ['PURCHASES_VIEW', 'LEER', 'Ver compras y proveedores'],
-      ['INVENTORY_MOVE', 'ESCRIBIR', 'Registrar entradas y salidas de stock'],
-      ['PURCHASES_MANAGE', 'ESCRIBIR', 'Cargar compras y órdenes a proveedores'],
-      ['INVENTORY_ADJUST', 'MODIFICAR', 'Ajustar el stock (conteos)'],
-    ],
-  },
-  {
-    id: 'caja',
-    label: 'Caja',
-    permissions: [
-      ['CASH_VIEW', 'LEER', 'Ver la caja'],
-      ['CASH_OPEN', 'ESCRIBIR', 'Abrir la caja'],
-      ['CASH_CLOSE', 'ESCRIBIR', 'Cerrar la caja'],
-      ['CASH_EXPENSE', 'ESCRIBIR', 'Anotar gastos'],
-      ['CASH_ADJUST', 'MODIFICAR', 'Corregir diferencias de caja'],
-      ['CASH_WITHDRAW', 'MODIFICAR', 'Retirar dinero de la caja'],
-    ],
-  },
-  {
-    id: 'cobros',
-    label: 'Cobros',
-    permissions: [
-      ['PAYMENTS_VIEW', 'LEER', 'Ver cobros'],
-      ['RECEIVABLES_VIEW', 'LEER', 'Ver cuentas corrientes'],
-      ['PAYMENTS_REGISTER', 'ESCRIBIR', 'Registrar cobros'],
-      ['RECEIVABLES_MANAGE', 'MODIFICAR', 'Gestionar cuentas corrientes'],
-      ['PAYMENTS_REFUND', 'MODIFICAR', 'Devolver dinero cobrado'],
-      ['PAYMENTS_CONFIGURE', 'MODIFICAR', 'Conectar Mercado Pago y el CUIT'],
-    ],
-  },
-  {
-    id: 'mensajeria',
-    label: 'Mensajería',
-    permissions: [
-      ['MESSAGING_USE', 'ESCRIBIR', 'Atender chats'],
-      ['MESSAGING_MANAGE', 'MODIFICAR', 'Asignar y reasignar chats'],
-    ],
-  },
-  {
-    id: 'repartos',
-    label: 'Repartos',
-    permissions: [
-      ['DELIVERIES_OWN', 'ESCRIBIR', 'Llevar los pedidos que le asignan'],
-      ['COURIER_PAYOUTS', 'MODIFICAR', 'Pagar a los repartidores'],
-    ],
-  },
-  {
-    id: 'tienda',
-    label: 'Tienda y marca',
-    permissions: [['BRAND_MANAGE', 'MODIFICAR', 'Cambiar logo, colores y datos de la tienda']],
-  },
-  {
-    id: 'reportes',
-    label: 'Reportes y auditoría',
-    permissions: [
-      ['REPORTS_VIEW', 'LEER', 'Ver reportes'],
-      ['AUDIT_VIEW_OWN', 'LEER', 'Ver lo que hizo uno mismo'],
-      ['AUDIT_VIEW_ALL', 'LEER', 'Ver lo que hizo todo el negocio'],
-    ],
-  },
-];
+/**
+ * Areas and their permissions, one per line: `# id | Area` starts an area, then
+ * `PERMISSION | LEVEL | what it lets you do`. Every catalogue permission appears exactly once
+ * (checked by role-catalog.spec.ts).
+ */
+const TABLE = `
+# equipo | Equipo
+USERS_VIEW | LEER | Ver el equipo y sus legajos
+USERS_MANAGE | MODIFICAR | Invitar, cambiar roles, suspender, aprobar legajos y dar de baja
+# clientes | Clientes
+CUSTOMERS_VIEW | LEER | Ver clientes
+CUSTOMERS_MANAGE | MODIFICAR | Cargar y corregir clientes
+# precios | Precios y productos
+CATALOG_VIEW | LEER | Ver la mercadería
+CATALOG_MANAGE | ESCRIBIR | Cargar productos, fotos y publicaciones
+PRICING_CHANGE | MODIFICAR | Cambiar precios
+PROMOTIONS_MANAGE | MODIFICAR | Crear y terminar ofertas
+# pedidos | Pedidos y ventas
+ORDERS_VIEW | LEER | Ver pedidos
+SALES_VIEW | LEER | Ver ventas
+RETURNS_VIEW | LEER | Ver devoluciones
+SALES_CREATE | ESCRIBIR | Vender en el mostrador
+ORDERS_MANAGE | MODIFICAR | Mover pedidos de estado (preparar, enviar)
+ORDER_CONFIRM | MODIFICAR | Confirmar pedidos
+RETURNS_RECEIVE | MODIFICAR | Recibir y revisar productos devueltos
+REFUNDS_MANAGE | MODIFICAR | Resolver devoluciones con dinero
+ORDER_CANCEL | BORRAR | Cancelar pedidos (queda registrado)
+SALES_CANCEL | BORRAR | Anular ventas (queda registrado)
+# inventario | Stock y compras
+INVENTORY_VIEW | LEER | Ver el stock
+PURCHASES_VIEW | LEER | Ver compras y proveedores
+INVENTORY_MOVE | ESCRIBIR | Registrar entradas y salidas de stock
+PURCHASES_MANAGE | ESCRIBIR | Cargar compras y órdenes a proveedores
+INVENTORY_ADJUST | MODIFICAR | Ajustar el stock (conteos)
+# caja | Caja
+CASH_VIEW | LEER | Ver la caja
+CASH_OPEN | ESCRIBIR | Abrir la caja
+CASH_CLOSE | ESCRIBIR | Cerrar la caja
+CASH_EXPENSE | ESCRIBIR | Anotar gastos
+CASH_ADJUST | MODIFICAR | Corregir diferencias de caja
+CASH_WITHDRAW | MODIFICAR | Retirar dinero de la caja
+# cobros | Cobros
+PAYMENTS_VIEW | LEER | Ver cobros
+RECEIVABLES_VIEW | LEER | Ver cuentas corrientes
+PAYMENTS_REGISTER | ESCRIBIR | Registrar cobros
+RECEIVABLES_MANAGE | MODIFICAR | Gestionar cuentas corrientes
+PAYMENTS_REFUND | MODIFICAR | Devolver dinero cobrado
+PAYMENTS_CONFIGURE | MODIFICAR | Conectar Mercado Pago y el CUIT
+# mensajeria | Mensajería
+MESSAGING_USE | ESCRIBIR | Atender chats
+MESSAGING_MANAGE | MODIFICAR | Asignar y reasignar chats
+# repartos | Repartos
+DELIVERIES_OWN | ESCRIBIR | Llevar los pedidos que le asignan
+COURIER_PAYOUTS | MODIFICAR | Pagar a los repartidores
+# tienda | Tienda y marca
+BRAND_MANAGE | MODIFICAR | Cambiar logo, colores y datos de la tienda
+# reportes | Reportes y auditoría
+REPORTS_VIEW | LEER | Ver reportes
+AUDIT_VIEW_OWN | LEER | Ver lo que hizo uno mismo
+AUDIT_VIEW_ALL | LEER | Ver lo que hizo todo el negocio
+`;
+
+function parseAreas(text: string): AreaDef[] {
+  const areas: AreaDef[] = [];
+  for (const raw of text.split(String.fromCharCode(10))) {
+    const line = raw.trim();
+    if (!line) continue;
+    const [first, second, third] = line.replace(/^# /, '').split(' | ');
+    if (line.startsWith('# ')) {
+      areas.push({ id: first, label: second, permissions: [] });
+    } else {
+      areas[areas.length - 1].permissions.push([first as Permission, second as Level, third]);
+    }
+  }
+  return areas;
+}
+
+export const AREAS: readonly AreaDef[] = parseAreas(TABLE);
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   OWNER: 'Owner',
