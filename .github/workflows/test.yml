@@ -1,10 +1,8 @@
 name: Jest Tests
 
 on:
-  push:
-    branches:
-      - 'feat/**'
-      - 'hotfix/**'
+  # Required check "test (22)" on pull requests; a push to the PR branch already
+  # triggers pull_request, so a push trigger here only ran the same suite twice.
   pull_request:
     branches:
       - main
@@ -56,7 +54,3 @@ jobs:
         if: always()
         run: |
           echo "Test suite completed. Review results above."
-
-      - name: Check test coverage (informative)
-        run: npm test -- --coverage --collectCoverageFrom="src/**/*.ts" || true
-        continue-on-error: true

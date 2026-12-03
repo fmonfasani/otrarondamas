@@ -50,7 +50,6 @@ jobs:
   # Stage 2: Build
   build:
     name: Build Application
-    needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -75,7 +74,6 @@ jobs:
   # Stage 3: Tests (optional, can be skipped)
   test:
     name: Run Tests
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event.inputs.skip_tests != 'true'
@@ -103,7 +101,6 @@ jobs:
   # Stage 4: Security Scan (optional)
   security:
     name: Security Scan
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -123,7 +120,9 @@ jobs:
   # Stage 5: Deploy to Hetzner
   deploy:
     name: Deploy to Hetzner VPS
-    needs: [quality, build, test, security]
+    # Quality, build, tests and audit run side by side; tests and audit are
+    # informative (continue-on-error), so the deploy waits only for quality and build.
+    needs: [quality, build]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
