@@ -673,10 +673,33 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(count.status).toBe(201);
     // If the movement wins the Caja row lock, it must be included in the
     // count. If the count wins, the movement must be rejected afterward.
-    expect(Number(count.body.arqueo.efectivoEsperado)).toBe(
-      movement.status === 201 ? 1010 : 1000,
-    );
+    expect(Number(count.body.arqueo.efectivoEsperado)).toBe(movement.status === 201 ? 1010 : 1000);
     await call('post', '/caja/cierre', auth).expect(201);
+  });
+
+  it('CH-18c: en arqueo no entran movimientos, se puede volver a arquear y después cerrar', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id, []);
+    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 990,
+    }).expect(201);
+
+    // EN_ARQUEO: closed to movements (manual, and cash from sales or refunds — cash-lock.ts).
+    await call('post', '/caja/movimientos', auth, {
+      tipo: 'Ingreso',
+      monto: 10,
+      descripcion: 'Después del arqueo',
+    }).expect(400);
+
+    // A recount is still possible and the closing uses the latest one.
+    const recount = await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 1000,
+    }).expect(201);
+    expect(Number(recount.body.arqueo.diferencia)).toBe(0);
+    const closing = await call('post', '/caja/cierre', auth).expect(201);
+    expect(Number(closing.body.montoFinal)).toBe(1000);
   });
 
   // ------------------------------------------------------------------ cycle 2 on A: authorization + isolation

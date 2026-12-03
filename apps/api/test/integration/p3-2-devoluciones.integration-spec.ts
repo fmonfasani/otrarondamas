@@ -159,6 +159,7 @@ describe('P3-2 — devoluciones', () => {
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cierreCaja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.aperturaCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.message.deleteMany({ where: { businessId: { in: companies } } });
@@ -393,6 +394,21 @@ describe('P3-2 — devoluciones', () => {
     // 1000 opening + 40 cash sales (3 + 1 units at 10) − 20 cash refund − 50 Egreso
     expect(Number(res.body.arqueo.efectivoEsperado)).toBe(970);
     expect(Number(res.body.arqueo.diferencia)).toBe(0);
+
+    // After the count the register only accepts the closing (cash-lock.ts): no cash comes in.
+    const refused = await request(BASE)
+      .post('/caja/movimientos')
+      .set('Authorization', people.owner.auth)
+      .send({ tipo: 'Ingreso', monto: 5, descripcion: 'Después del arqueo' })
+      .expect(400);
+    expect(refused.body.message).toMatch(/no está abierta/);
+    // The real flow: close this shift and open the next one for the tests that follow.
+    await request(BASE).post('/caja/cierre').set('Authorization', people.owner.auth).expect(201);
+    await request(BASE)
+      .post('/caja/apertura')
+      .set('Authorization', people.owner.auth)
+      .send({ montoInicial: 1000 })
+      .expect(201);
   });
 
   it('keeps every Business’s returns to itself', async () => {
