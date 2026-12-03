@@ -200,7 +200,7 @@ export class OrdersService {
     const showPath = ['EN_CAMINO', 'ENTREGADO'].includes(order.estado);
     const path = showPath
       ? await db.posicionRepartidor.findMany({
-          where: { pedidoId: order.id },
+          where: { pedidoId: order.id, usuarioId: order.repartidorId ?? '' },
           orderBy: { createdAt: 'desc' },
           take: 300,
           select: { lat: true, lng: true },

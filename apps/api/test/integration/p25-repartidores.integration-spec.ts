@@ -32,18 +32,20 @@ describe('P25 — repartidores', () => {
   let suffix: number;
   let shop: { id: string; slug: string };
   let productId: string;
+  let concurrencyProductId: string;
+  let retryProductId: string;
   let customerId: string;
   const staff: Record<string, { usuarioId: string; userId: string; token: string }> = {};
 
   const bearer = (key: string) => `Bearer ${staff[key].token}`;
   const customerAuth = () => `Bearer ${signCustomerToken(customerId, shop.id)}`;
-  const delivery = async () =>
+  const delivery = async (selectedProductId = productId) =>
     (
       await placePaidOrder(BASE, mp, prisma, {
         slug: shop.slug,
         companyId: shop.id,
         auth: customerAuth(),
-        items: [{ productoId: productId, cantidad: 1 }],
+        items: [{ productoId: selectedProductId, cantidad: 1 }],
         entrega: {
           tipo: 'ENVIO',
           direccion: 'Av. Pellegrini 1234',
@@ -57,8 +59,8 @@ describe('P25 — repartidores', () => {
       .patch(`/pedidos/${orderId}/estado`)
       .set('Authorization', bearer(key))
       .send({ estado });
-  const ready = async () => {
-    const order = await delivery();
+  const ready = async (selectedProductId = productId) => {
+    const order = await delivery(selectedProductId);
     await request(BASE)
       .patch(`/pedidos/${order.id}/estado`)
       .set('Authorization', bearer('owner'))
@@ -125,6 +127,9 @@ describe('P25 — repartidores', () => {
       select: { id: true, slug: true },
     });
     productId = (await createStoreProduct(prisma, shop.id, 'P25', 'A', suffix)).id;
+    // Isolate the concurrent PIN test from stock reservations in the other scenarios.
+    concurrencyProductId = (await createStoreProduct(prisma, shop.id, 'P25', 'B', suffix)).id;
+    retryProductId = (await createStoreProduct(prisma, shop.id, 'P25', 'C', suffix)).id;
     customerId = (
       await prisma.cliente.create({
         data: {
@@ -139,6 +144,7 @@ describe('P25 — repartidores', () => {
     await createStaff('owner', 'OWNER');
     await createStaff('martin', 'REPARTIDOR');
     await createStaff('lucas', 'REPARTIDOR');
+    await createStaff('sofia', 'REPARTIDOR');
     await mp.start();
     await mp.connect(prisma, shop.id);
     server = spawnApi({ PORT, ...mp.env(BASE) });
@@ -210,6 +216,27 @@ describe('P25 — repartidores', () => {
     await request(BASE).get('/entregas/mias').set('Authorization', customerAuth()).expect(403);
   });
 
+  it('rejects assigning a team member whose account is inactive', async () => {
+    const order = await ready(concurrencyProductId);
+    await prisma.usuario.update({
+      where: { id: staff.martin.usuarioId },
+      data: { activo: false },
+    });
+
+    await assign(order.id, 'martin').expect(400);
+
+    const unchanged = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(unchanged.estado).toBe('LISTO');
+    expect(unchanged.repartidorId).toBeNull();
+    expect(unchanged.codigoEntrega).toBeNull();
+
+    // Restore the shared fixture for the following scenarios.
+    await prisma.usuario.update({
+      where: { id: staff.martin.usuarioId },
+      data: { activo: true },
+    });
+  });
+
   it('the courier goes out, shares where they are, and delivers only with the right code', async () => {
     const order = await ready();
     await assign(order.id, 'martin').expect(200);
@@ -252,6 +279,34 @@ describe('P25 — repartidores', () => {
     const done = await track(order.id);
     expect(done.body).toMatchObject({ estado: 'ENTREGADO', codigoEntrega: null });
     expect(done.body.entregadoAt).toBeTruthy();
+  });
+
+  it('caps wrong PIN attempts at five under concurrent requests', async () => {
+    const order = await ready(concurrencyProductId);
+    await assign(order.id, 'sofia').expect(200);
+    await as('sofia', 'post', `/entregas/${order.id}/salgo`).expect(200);
+
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+    const wrong = code === '1111' ? '2222' : '1111';
+    const attempts = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        as('sofia', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }),
+      ),
+    );
+
+    expect(attempts.filter((response) => response.status === 400)).toHaveLength(5);
+    expect(attempts.filter((response) => response.status === 423)).toHaveLength(3);
+    const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(saved.intentosCodigo).toBe(5);
+    expect(saved.estado).toBe('EN_CAMINO');
+
+    await as('sofia', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
+    // Return the goods so this scenario does not leak stock into the following cases.
+    await as('sofia', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'Prueba de concurrencia de PIN',
+    }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
+
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
@@ -410,4 +465,63 @@ describe('P25 — repartidores', () => {
     expect(sales.map((s) => s.pedidoId).sort()).toEqual(delivered.map((d) => d.id).sort());
     expect(delivered.length).toBe(3);
   }, 60000);
+
+  it('reassigns a failed delivery to another courier and completes the retry once', async () => {
+    const order = await ready(retryProductId);
+    await assign(order.id, 'martin').expect(200);
+    const originalCode = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    const oldPosition = north(1.8);
+    await as('martin', 'post', `/entregas/${order.id}/posicion`, oldPosition).expect(200, {
+      guardada: true,
+    });
+    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'Domicilio sin respuesta',
+    }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
+
+    await assign(order.id, 'lucas').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(404);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    const newPosition = north(0.8);
+    await as('lucas', 'post', `/entregas/${order.id}/posicion`, newPosition).expect(200, {
+      guardada: true,
+    });
+    const customerTracking = await track(order.id);
+    expect(customerTracking.body.recorrido).toHaveLength(1);
+    expect(customerTracking.body.recorrido[0].lat).toBeCloseTo(newPosition.lat, 9);
+    expect(customerTracking.body.recorrido[0].lng).toBeCloseTo(newPosition.lng, 9);
+    // Keep the first attempt for audit/retention, but never mix it into the active courier's map.
+    expect(
+      await prisma.posicionRepartidor.count({ where: { pedidoId: order.id } }),
+    ).toBe(2);
+
+    const current = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(current.codigoEntrega).toBe(originalCode);
+    await as('lucas', 'post', `/entregas/${order.id}/entregar`, {
+      codigo: originalCode,
+    }).expect(200, { id: order.id, estado: 'ENTREGADO' });
+
+    const stockMovements = await prisma.movimientoStock.findMany({
+      where: { empresaId: shop.id, referenciaId: order.id },
+      select: { tipoMovimiento: true, cantidad: true },
+    });
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(2);
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Entrada')).toHaveLength(1);
+    const netStockExit = stockMovements.reduce(
+      (total, movement) =>
+        total + (movement.tipoMovimiento === 'Salida' ? 1 : -1) * Number(movement.cantidad),
+      0,
+    );
+    expect(netStockExit).toBe(1);
+
+    expect(await prisma.venta.count({ where: { pedidoId: order.id } })).toBe(1);
+    expect(
+      await prisma.pedido.count({
+        where: { id: order.id, estado: 'ENTREGADO', repartidorId: staff.lucas.usuarioId },
+      }),
+    ).toBe(1);
+  }, 60000);
+
 });
