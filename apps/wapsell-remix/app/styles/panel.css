@@ -1262,8 +1262,10 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-kpi__value { overflow: hidden; text-overflow: ellipsis; }
 
 /* DS 2.0 §5-E: primary action in terracota 600 with white text (contrast validated: 4.55:1). */
-.ws-panel .ws-button--primary { background: var(--action-primary-600); color: var(--surface-card); }
-.ws-panel .ws-button--primary:hover:not(:disabled) { background: var(--action-primary-strong); }
+/* Primary button: coral with dark text, as everywhere (Owner 2026-12-03). The hover lightens
+   the coral so the dark text keeps 4.5:1. */
+.ws-panel .ws-button--primary { background: var(--action-primary); color: var(--on-action-primary); }
+.ws-panel .ws-button--primary:hover:not(:disabled) { background: color-mix(in oklch, var(--action-primary) 86%, var(--surface-card)); filter: none; }
 .ws-panel .ws-button--primary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 /* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
 .ws-pill--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }

@@ -6,7 +6,12 @@
  */
 
 .lp {
-  --lp-action: var(--action-primary-strong);
+  --lp-action: var(--action-primary-strong); /* text and icons on light backgrounds */
+  /* Buttons: coral with dark text (white on coral does not reach 4.5:1). Hover lightens it,
+     so the dark text keeps its contrast. */
+  --lp-button: var(--action-primary);
+  --lp-on-button: var(--on-action-primary);
+  --lp-button-hover: color-mix(in oklch, var(--action-primary) 86%, var(--surface-card));
   --lp-accent: var(--action-primary);
   --lp-accent-soft: color-mix(in oklch, var(--action-primary) 14%, var(--surface-card));
   --lp-canvas: var(--background-default);
@@ -36,8 +41,8 @@
   transition: background-color .15s ease;
 }
 .lp-btn--lg { min-height: 52px; padding: 14px 24px; font-size: 16px; }
-.lp-btn--primary { background: var(--lp-action); color: #fff !important; }
-.lp-btn--primary:hover { background: color-mix(in oklch, var(--lp-action) 88%, #141413); }
+.lp-btn--primary { background: var(--lp-button); color: var(--lp-on-button) !important; }
+.lp-btn--primary:hover { background: var(--lp-button-hover); }
 .lp-btn--outline, .lp-btn--ghost { background: var(--lp-card); border-color: var(--lp-line); color: var(--lp-ink); }
 .lp-btn--outline:hover, .lp-btn--ghost:hover { background: var(--lp-subtle); }
 .lp-btn:focus-visible, .lp a:focus-visible, .lp button:focus-visible, .lp summary:focus-visible {
@@ -81,7 +86,7 @@
   color: var(--lp-muted); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
 .fc__tab:hover { color: var(--lp-ink); background: var(--lp-subtle); }
-.fc__tab.is-on { background: var(--lp-action); border-color: var(--lp-action); color: #fff; }
+.fc__tab.is-on { background: var(--lp-button); border-color: var(--lp-button); color: var(--lp-on-button); }
 
 .fc__stage {
   --fc-bg: var(--lp-accent-soft); --fc-fg: var(--lp-action);
@@ -153,7 +158,7 @@
 .fc-prod { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--lp-line); border-radius: var(--radius-card); animation: fc-rise .4s both ease-out; }
 .fc-prod i { aspect-ratio: 4 / 3; border-radius: var(--radius-control); background: var(--lp-subtle); }
 .fc-prod small { color: var(--lp-muted); }
-.fc-prod span { margin-top: 4px; padding: 6px; border-radius: var(--radius-button); background: var(--lp-action); color: #fff; font-weight: 600; text-align: center; font-size: 12px; }
+.fc-prod span { margin-top: 4px; padding: 6px; border-radius: var(--radius-button); background: var(--lp-button); color: var(--lp-on-button); font-weight: 600; text-align: center; font-size: 12px; }
 
 .fc-chat { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
 .fc-msg { align-self: flex-start; max-width: 85%; padding: 8px 12px; border-radius: var(--radius-card); border-bottom-left-radius: 4px; background: var(--lp-subtle); animation: fc-rise .4s .8s both ease-out; }
@@ -166,7 +171,7 @@
 .fc-choice { display: flex; flex-wrap: wrap; gap: 6px; }
 .fc-choice span { padding: 6px 12px; border: 1px solid var(--lp-line); border-radius: var(--radius-button); font-weight: 500; }
 .fc-choice .is-on { background: var(--tone-blue-bg); border-color: var(--tone-blue-fg); }
-.fc-primary { padding: 10px; border-radius: var(--radius-button); background: var(--lp-action); color: #fff; font-weight: 600; text-align: center; }
+.fc-primary { padding: 10px; border-radius: var(--radius-button); background: var(--lp-button); color: var(--lp-on-button); font-weight: 600; text-align: center; }
 
 .fc-alert { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-control); animation: fc-rise .4s both ease-out; }
 .fc-alert--warn { background: var(--tone-yellow-bg); }
