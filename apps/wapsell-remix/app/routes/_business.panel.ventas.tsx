@@ -169,7 +169,7 @@ export default function Ventas() {
   const { lang = 'es' } = useParams();
   if (data.kind !== 'page') return null;
   const header = (
-    <PageHeader eyebrow="Pedidos" title="Ventas" lead="Ventas de mostrador: cargá los productos, cobrá y listo. El stock se descuenta solo." />
+    <PageHeader eyebrow="Ventas" title="Ventas" lead="Ventas de mostrador: cargá los productos, cobrá y listo. El stock se descuenta solo." />
   );
   if (!data.sales) {
     return (
