@@ -13,16 +13,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  api-verification:
+  api-suite:
     # Authorization cut-over (OR-B4-026, step 2): the whole suite runs with the legacy
-    # guards deciding (shadow, the required "api-verification" check) and with the
-    # canonical role matrix deciding (enforce). The shadow job keeps the exact name the
-    # branch protection requires.
-    name: ${{ matrix.authz_mode == 'shadow' && 'api-verification' || format('api-verification ({0})', matrix.authz_mode) }}
+    # guards deciding (shadow) and with the canonical role matrix deciding (enforce).
+    # The integration suites are split in 3 shards, each on its own runner and database,
+    # so the gate takes about a third of the time. The jobs at the end of this file
+    # gather the shards under the exact names the branch protection requires.
+    name: B4 ${{ matrix.authz_mode }} ${{ matrix.shard }}/3
     strategy:
       fail-fast: false
       matrix:
         authz_mode: [shadow, enforce]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -109,13 +111,14 @@ jobs:
       # CI-specific Jest scripts intentionally do not regenerate Prisma Client:
       # the client was generated once above, before build and both test stages.
       - name: Run API unit tests
+        if: matrix.shard == 1
         run: |
           mkdir -p apps/api/test-results
           npm run test:ci --workspace=@otrarondamas/api -- --runInBand --json --outputFile=test-results/unit.json
 
       # Every integration suite runs here except the explicit quarantine below,
-      # so a new suite is gated by default. One Jest process (--runInBand)
-      # avoids repeated ts-jest startup and shared-DB races.
+      # so a new suite is gated by default. Each shard is one Jest process
+      # (--runInBand) on its own database: no repeated ts-jest startup, no shared-DB races.
       #
       # QUARANTINE: suites still red on main, each waiting on an owner decision.
       # Remove an entry only together with the change that makes it green;
@@ -147,17 +150,76 @@ jobs:
             exit 1
           fi
 
-          printf 'Running %d API integration test files in one Jest process (%d quarantined):\n' \
-            "${#test_files[@]}" "${#quarantine[@]}"
-          printf '  %s\n' "${test_files[@]}"
-          npm run test:integration:ci -- --runInBand --json --outputFile=test-results/integration.json "${test_files[@]}"
+          printf 'Shard %s/3 of %d API integration test files (%d quarantined)\n' \
+            "${{ matrix.shard }}" "${#test_files[@]}" "${#quarantine[@]}"
+          npm run test:integration:ci -- --runInBand --shard=${{ matrix.shard }}/3 \
+            --json --outputFile=test-results/integration.json "${test_files[@]}"
 
       # Preserve machine-readable Jest output even when a suite fails.
       - name: Upload B4 test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: b4-test-reports-${{ matrix.authz_mode }}
+          name: b4-test-reports-${{ matrix.authz_mode }}-${{ matrix.shard }}
           path: apps/api/test-results/*.json
           if-no-files-found: ignore
           retention-days: 7
+
+      # The gathering jobs below read one status file per shard; a shard that never
+      # gets here (cancelled, crashed) leaves no file and counts as failed.
+      - name: Record shard status
+        if: always()
+        run: |
+          mkdir -p b4-status
+          echo "${{ job.status }}" > "b4-status/${{ matrix.authz_mode }}-${{ matrix.shard }}"
+      - name: Upload shard status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b4-status-${{ matrix.authz_mode }}-${{ matrix.shard }}
+          path: b4-status/
+          retention-days: 1
+
+  # Required check (branch protection): passes only if the 3 shadow shards passed.
+  api-verification:
+    name: api-verification
+    needs: api-suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: b4-status-shadow-*
+          path: b4-status
+          merge-multiple: true
+      - name: Every shadow shard passed
+        run: |
+          for shard in 1 2 3; do
+            status="$(cat "b4-status/shadow-${shard}" 2>/dev/null || echo missing)"
+            echo "shadow ${shard}/3: ${status}"
+            [ "$status" = "success" ] || failed=1
+          done
+          [ -z "$failed" ]
+
+  # Same for the canonical role matrix (not required yet, kept visible).
+  api-verification-enforce:
+    name: api-verification (enforce)
+    needs: api-suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: b4-status-enforce-*
+          path: b4-status
+          merge-multiple: true
+      - name: Every enforce shard passed
+        run: |
+          for shard in 1 2 3; do
+            status="$(cat "b4-status/enforce-${shard}" 2>/dev/null || echo missing)"
+            echo "enforce ${shard}/3: ${status}"
+            [ "$status" = "success" ] || failed=1
+          done
+          [ -z "$failed" ]
