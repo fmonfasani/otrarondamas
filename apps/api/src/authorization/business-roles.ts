@@ -41,6 +41,11 @@ export function businessRolesShadowEnabled(env: NodeJS.ProcessEnv = process.env)
 
 const CACHE_MS = 60_000;
 
+function outcome(allowed: boolean | null) {
+  if (allowed === null) return 'NO_ROLE_ROWS';
+  return allowed ? 'ALLOW' : 'DENY';
+}
+
 export interface BusinessRoleShadowInput {
   businessId: string | null | undefined;
   legacyRole: string | null | undefined;
@@ -85,11 +90,7 @@ export class BusinessRolesShadow {
     const roles = await this.rolesOf(businessId);
     const held = roles.get(role);
     const required = evaluation.required;
-    const businessAllowed = held
-      ? evaluation.ambiguous
-        ? required.some((p) => held.has(p))
-        : required.every((p) => held.has(p))
-      : null;
+    const businessAllowed = held ? this.holds(held, required, evaluation.ambiguous) : null;
     const currentAllowed = evaluation.decision === 'ALLOW';
     if (businessAllowed === currentAllowed) return null;
 
@@ -100,10 +101,15 @@ export class BusinessRolesShadow {
       role,
       required,
       current: currentAllowed ? 'ALLOW' : 'DENY',
-      business: businessAllowed === null ? 'NO_ROLE_ROWS' : businessAllowed ? 'ALLOW' : 'DENY',
+      business: outcome(businessAllowed),
     };
     this.logger.warn(JSON.stringify(divergence));
     return divergence;
+  }
+
+  /** A legacy code that covered several operations is allowed by any of them (as the engine does). */
+  private holds(held: Set<string>, required: readonly string[], ambiguous: boolean) {
+    return ambiguous ? required.some((p) => held.has(p)) : required.every((p) => held.has(p));
   }
 
   private async rolesOf(businessId: string) {

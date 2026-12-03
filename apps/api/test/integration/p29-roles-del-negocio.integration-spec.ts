@@ -75,7 +75,10 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
     for (const t of ROLE_TEMPLATES) {
       const row = roles.find((r) => r.codigo === t.codigo);
       expect(row).toMatchObject({ nombre: t.nombre, base: t.base, fijo: t.fijo, plantilla: true });
-      expect(row?.Permisos.map((p) => p.permiso).sort()).toEqual([...t.permisos].sort());
+      const byName = (a: string, b: string) => a.localeCompare(b);
+      expect(row?.Permisos.map((p) => p.permiso).sort(byName)).toEqual(
+        [...t.permisos].sort(byName),
+      );
     }
   });
 
@@ -90,24 +93,22 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
   it('the shadow finds no difference for any role and permission, reading inside the Business', async () => {
     const id = ids[0];
     const shadow = new BusinessRolesShadow(scoped);
-    const divergences = [];
-    for (const role of ROLES) {
-      for (const code of PERMISSIONS) {
-        const evaluation = evaluate({
-          code,
-          legacyRole: role,
-          active: true,
-          declared: code as Permission,
-        });
-        const d = await shadow.compare({
+    const checks = ROLES.flatMap((role) =>
+      PERMISSIONS.map((code) =>
+        shadow.compare({
           businessId: id,
           legacyRole: role,
           principalId: 'p29',
-          evaluation,
-        });
-        if (d) divergences.push(d);
-      }
-    }
+          evaluation: evaluate({
+            code,
+            legacyRole: role,
+            active: true,
+            declared: code as Permission,
+          }),
+        }),
+      ),
+    );
+    const divergences = (await Promise.all(checks)).filter(Boolean);
     expect(divergences).toEqual([]);
   });
 
