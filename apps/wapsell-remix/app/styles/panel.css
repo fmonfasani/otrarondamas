@@ -1264,8 +1264,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 /* DS 2.0 §5-E: primary action in terracota 600 with white text (contrast validated: 4.55:1). */
 /* Primary button: coral with dark text, as everywhere (Owner 2026-12-03). The hover lightens
    the coral so the dark text keeps 4.5:1. */
-.ws-panel .ws-button--primary { background: var(--action-primary); color: var(--on-action-primary); }
-.ws-panel .ws-button--primary:hover:not(:disabled) { background: color-mix(in oklch, var(--action-primary) 86%, var(--surface-card)); filter: none; }
+.ws-panel .ws-button--primary { background: var(--button-primary-bg); color: var(--button-primary-fg); }
+.ws-panel .ws-button--primary:hover:not(:disabled) { background: color-mix(in oklch, var(--button-primary-bg) 86%, var(--surface-card)); filter: none; }
 .ws-panel .ws-button--primary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 /* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
 .ws-pill--danger { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
@@ -1317,3 +1317,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-level--borrar { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
 .ws-table--roles th[scope='row'] { text-align: left; font-weight: 500; }
 .ws-table--roles td { text-align: center; white-space: nowrap; }
+
+/* OR-B4-060 C3: «Pedidos a Wapsell». */
+.ws-requests { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.ws-requests__item { display: grid; gap: var(--space-4); padding: var(--space-12) 0; border-top: 1px solid var(--border-default); }
+.ws-requests__item:first-child { border-top: 0; }
+.ws-requests__item p { margin: 0; white-space: pre-line; }
+.ws-requests__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.ws-requests__answer { padding: var(--space-8) var(--space-12); border-radius: var(--radius-control); background: var(--background-default); }

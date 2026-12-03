@@ -62,6 +62,7 @@ export type AuditAction =
   | 'EQUIPO_TRASPASO'
   | 'EQUIPO_BAJA'
   | 'EQUIPO_DELEGACION_ROLES'
+  | 'PEDIDO_WAPSELL_CREADO'
   | 'LEGAJO_RECHAZADO'
   | 'EQUIPO_INVITACION_ANULADA'
   | 'EQUIPO_INVITACION_REENVIADA'
@@ -161,6 +162,8 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   LOGOUT: { tema: 'accesos', nombre: 'Cerró sesión' },
   PLATFORM_VIEW: { tema: 'plataforma', nombre: 'Wapsell abrió el negocio' },
   PLATFORM_CREATE: { tema: 'plataforma', nombre: 'Wapsell creó el negocio' },
+  PLATFORM_PEDIDO_ATENDIDO: { tema: 'plataforma', nombre: 'Wapsell atendió un pedido' },
+  PEDIDO_WAPSELL_CREADO: { tema: 'plataforma', nombre: 'Hizo un pedido a Wapsell' },
 };
 
 /** Generic CREATE/UPDATE are read by what they touched. */

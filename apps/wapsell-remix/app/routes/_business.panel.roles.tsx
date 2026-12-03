@@ -1,5 +1,5 @@
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { useLoaderData } from '@remix-run/react';
+import { Link, useLoaderData } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest } from '~/services/api.server';
 import { SectionTabs } from '~/components/panel/PageParts';
@@ -79,6 +79,13 @@ export default function RolesPage() {
   return (
     <>
       <SectionTabs />
+      <p className="ws-meta">
+        ¿Necesitás que un rol haga otra cosa, o un rol nuevo?{' '}
+        <Link className="ws-link" to="/panel/pedidos-wapsell">
+          Pedíselo a Wapsell
+        </Link>
+        .
+      </p>
       <p className="ws-notice">
         Esto es lo que hoy puede hacer cada rol. Por ahora no se puede cambiar: crear y editar roles
         y perfiles llega en la próxima etapa. Borrar nunca elimina: deja el registro anulado.
