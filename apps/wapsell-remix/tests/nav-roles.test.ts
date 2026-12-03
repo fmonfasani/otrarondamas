@@ -11,9 +11,9 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Caja', 'Clientes',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Fotos', 'Compras', 'Equipo', 'Mi legajo',
-      'Configuración · Mercado Pago y CUIT', 'Historial', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
+      'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca',
     ]);
   });
 
@@ -27,7 +27,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
     expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Ventas', 'Pedidos en vivo', 'Entregas', 'Devoluciones', 'Historial', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
