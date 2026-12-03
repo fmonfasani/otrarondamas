@@ -96,7 +96,6 @@ export class DeliveriesService {
           id: courierId,
           activo: true,
           estadoLegajo: 'APROBADO',
-          rol: 'REPARTIDOR',
         },
         select: { id: true, nombre: true },
       });
@@ -252,7 +251,11 @@ export class DeliveriesService {
         throw new ConflictException('El código cambió mientras lo validabas. Intentá nuevamente.');
       }
 
-      const left = Math.max(0, CODE_ATTEMPTS - order.intentosCodigo - 1);
+      const latest = await db.pedido.findUnique({
+        where: { id: orderId },
+        select: { intentosCodigo: true },
+      });
+      const left = Math.max(0, CODE_ATTEMPTS - (latest?.intentosCodigo ?? CODE_ATTEMPTS));
       throw new BadRequestException(
         left > 0 ? `El código no coincide. Te quedan ${left} intentos.` : 'El código no coincide y se agotaron los intentos.',
       );
