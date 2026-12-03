@@ -142,6 +142,15 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
   for (const tone of ['blue', 'green', 'red', 'yellow', 'orange']) {
     pairs.push([`badge-${tone}`, `Texto sobre fondo ${TONE_NAMES[tone]}`, '--text-primary', `--tone-${tone}-bg`, 4.5]);
   }
+  for (const [badge, name] of [
+    ['success', 'éxito'],
+    ['warning', 'aviso'],
+    ['info', 'información'],
+    ['danger', 'error'],
+    ['muted', 'neutra'],
+  ]) {
+    pairs.push([`badge-${badge}`, `Texto de la etiqueta de ${name}`, `--badge-${badge}-fg`, `--badge-${badge}-bg`, 4.5]);
+  }
   pairs.push(['strong-on-red', 'Destacado sobre fondo rojo', '--action-primary-strong', '--tone-red-bg', 4.5]);
   for (const name of LABELS) {
     pairs.push([`label-${name}`, `Etiqueta ${name}`, `--label-${name}-ink`, `--label-${name}-bg`, 4.5]);
