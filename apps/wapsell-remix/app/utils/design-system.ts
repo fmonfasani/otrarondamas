@@ -66,6 +66,7 @@ const FAMILY_NAMES: Record<string, string> = {
   label: 'Etiquetas de estado',
   font: 'Tipografía',
   metric: 'Tarjetas de métricas',
+  icon: 'Contenedor de íconos',
 };
 
 /** Groups by family (first part of the name), keeping the registry order. */
