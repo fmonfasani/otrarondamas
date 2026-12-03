@@ -22,6 +22,8 @@ describe('store «Continuar con Google» (ADR-IDN-007)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.GOOGLE_LOGIN_ENABLED;
+    // Shared process.env: leaving it set changed other files' results (google-login).
+    delete process.env.API_PUBLIC_URL;
   });
 
   const start = async (path = '/tienda/demo/cuenta/google?volver=carrito') => {
