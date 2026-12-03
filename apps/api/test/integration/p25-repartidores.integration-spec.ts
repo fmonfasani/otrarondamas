@@ -33,6 +33,7 @@ describe('P25 — repartidores', () => {
   let shop: { id: string; slug: string };
   let productId: string;
   let concurrencyProductId: string;
+  let retryProductId: string;
   let customerId: string;
   const staff: Record<string, { usuarioId: string; userId: string; token: string }> = {};
 
@@ -128,6 +129,7 @@ describe('P25 — repartidores', () => {
     productId = (await createStoreProduct(prisma, shop.id, 'P25', 'A', suffix)).id;
     // Isolate the concurrent PIN test from stock reservations in the other scenarios.
     concurrencyProductId = (await createStoreProduct(prisma, shop.id, 'P25', 'B', suffix)).id;
+    retryProductId = (await createStoreProduct(prisma, shop.id, 'P25', 'C', suffix)).id;
     customerId = (
       await prisma.cliente.create({
         data: {
@@ -465,7 +467,7 @@ describe('P25 — repartidores', () => {
   }, 60000);
 
   it('reassigns a failed delivery to another courier and completes the retry once', async () => {
-    const order = await ready();
+    const order = await ready(retryProductId);
     await assign(order.id, 'martin').expect(200);
     const originalCode = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
       .codigoEntrega as string;
