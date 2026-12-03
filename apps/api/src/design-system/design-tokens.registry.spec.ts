@@ -29,7 +29,9 @@ describe('DSM Stage 1 — token registry', () => {
     expect(t('--border-focus')).toMatchObject({ impact: 'critical', editable: 'restricted' });
     expect(t('--status-danger-fg')).toMatchObject({ impact: 'critical' });
     expect(t('--space-16')).toMatchObject({ editable: false });
-    expect(t('--action-primary')).toMatchObject({ type: 'color', editable: true });
+    expect(t('--action-primary')).toMatchObject({ type: 'color', kind: 'color', editable: true });
+    expect(t('--metric-card-gap')).toMatchObject({ type: 'alias', kind: 'dimension', editable: true });
+    expect(t('--font-sans')).toMatchObject({ kind: 'font' });
   });
 
   it.each([
@@ -53,8 +55,11 @@ describe('DSM Stage 1 — token registry', () => {
     const seed = /VALUES \('dsm-baseline-v1', 1, 'PUBLISHED', true, '(\{.*\})'::jsonb, '([0-9a-f]{16})'/.exec(sql);
     expect(seed).not.toBeNull();
     const tokens = JSON.parse(seed![1].replace(/''/g, "'")) as Record<string, string>;
-    expect(Object.keys(tokens)).toHaveLength(REGISTRY.length);
-    const css = generateCss(REGISTRY.map((t) => ({ ...t, value: tokens[t.cssVar] })));
+    // Version 1 is a snapshot of its day: every key it holds is still in the registry; tokens added
+    // later are not in it and take their registry value (effectiveValues).
+    const seeded = REGISTRY.filter((t) => t.cssVar in tokens);
+    expect(seeded).toHaveLength(Object.keys(tokens).length);
+    const css = generateCss(seeded.map((t) => ({ ...t, value: tokens[t.cssVar] })));
     expect(createHash('sha256').update(css).digest('hex').slice(0, 16)).toBe(seed![2]);
   });
 

@@ -80,6 +80,14 @@
   --radius-button: 999px;
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* MetricCard (DSM-WAPSELL-001 §11.1): desktop size of the panel's metric cards. The narrow
+     screens (≤1280px, ≤720px) keep their own steps in panel.css. */
+  --metric-card-padding: 20px;
+  --metric-card-gap: var(--space-16);
+  --metric-card-icon-size: 48px;
+  --metric-card-label-size: 14px;
+  --metric-card-note-size: 12px;
 }
 
 /* ---------------------------------------------------------------- Logo */

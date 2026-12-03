@@ -11,6 +11,7 @@ import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
+import { KpiCards } from '~/components/panel/PageParts';
 import { numberText, platformRequest } from '~/utils/platform';
 import panelStyles from '../styles/panel.css?url';
 import {
@@ -430,41 +431,19 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
   );
 }
 
-/** The real panel components (panel.css), with sample data. */
+/** The real panel components (MetricCard via KpiCards, chips, buttons), with sample data. */
 function Gallery() {
   return (
     <>
-      <div className="ws-stats">
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--warning"><ShoppingBag size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">3</span>
-          <span className="ws-stat__label">Pedidos por confirmar</span>
-        </div>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--success"><Wallet size={20} aria-hidden="true" /></span>
-            <span className="ws-chip ws-chip--success">Abierta</span>
-          </span>
-          <span className="ws-stat__value">$ 25.000</span>
-          <span className="ws-stat__label">Caja</span>
-        </div>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--primary"><AlertTriangle size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">2</span>
-          <span className="ws-stat__label">Alertas de stock</span>
-        </div>
-        <div className="ws-stat">
-          <span className="ws-stat__top">
-            <span className="ws-stat__symbol ws-chip--secondary"><Users size={20} aria-hidden="true" /></span>
-          </span>
-          <span className="ws-stat__value">48</span>
-          <span className="ws-stat__label">Clientes</span>
-        </div>
-      </div>
+      <KpiCards
+        label="Tarjetas de ejemplo"
+        items={[
+          { icon: ShoppingBag, tone: 'orange', value: 3, label: 'Pedidos por confirmar', to: '#' },
+          { icon: Wallet, tone: 'green', value: '$ 25.000', label: 'Caja', note: 'Abierta desde las 9:00' },
+          { icon: AlertTriangle, tone: 'red', value: 2, label: 'Alertas de stock', note: 'Stock bajo y lotes por vencer' },
+          { icon: Users, tone: 'blue', value: 48, label: 'Clientes', delta: { text: '+12% vs. mes anterior', trend: 'up' } },
+        ]}
+      />
       <div className="flex flex-wrap gap-2">
         {(['primary', 'secondary', 'success', 'warning', 'muted'] as const).map((tone) => (
           <span key={tone} className={`ws-chip ws-chip--${tone}`}>{tone}</span>

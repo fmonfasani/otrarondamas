@@ -16,6 +16,7 @@ const tok = (cssVar: string, type: DesignToken['type'], published = '#fff'): Des
   key: cssVar.slice(2).replace(/-/g, '.'),
   cssVar,
   type,
+  kind: type === 'dimension' ? 'dimension' : type === 'font-family' ? 'font' : 'color',
   layer: 'primitive',
   impact: 'medium',
   editable: true,
@@ -58,6 +59,7 @@ describe('DSM Stage 3 — editor helpers', () => {
     key: cssVar.slice(2),
     cssVar,
     type: 'color',
+    kind: 'color',
     layer: 'primitive',
     impact: 'medium',
     editable: true,
@@ -70,7 +72,7 @@ describe('DSM Stage 3 — editor helpers', () => {
     const tokens = [
       t('--a'),
       t('--b', { draft: '#222222' }),
-      t('--space-16', { type: 'dimension', editable: false, published: '16px', baseline: '16px' }),
+      t('--space-16', { type: 'dimension', kind: 'dimension', editable: false, published: '16px', baseline: '16px' }),
     ];
     const form = new FormData();
     form.set('v:--a', ' #111111 ');

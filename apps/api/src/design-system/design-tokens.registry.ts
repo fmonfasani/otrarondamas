@@ -9,12 +9,15 @@ import { BASELINE_TOKENS } from './design-tokens.snapshot';
 export type TokenType = 'color' | 'color-mix' | 'alias' | 'dimension' | 'font-family';
 export type TokenLayer = 'primitive' | 'semantic';
 export type TokenImpact = 'low' | 'medium' | 'critical';
+/** What the value is once references are followed: drafts may only keep the same kind. */
+export type TokenKind = 'color' | 'dimension' | 'font';
 
 export interface TokenDefinition {
   key: string;
   cssVar: string;
   value: string;
   type: TokenType;
+  kind: TokenKind;
   layer: TokenLayer;
   impact: TokenImpact;
   /** false = fixed scale; 'restricted' = needs contrast checks before publishing (§13). */
@@ -41,7 +44,7 @@ export function typeOf(value: string): TokenType | null {
 const CRITICAL = [/^--text-/, /^--border-focus$/, /^--status-/, /^--on-action-/];
 const FIXED = [/^--space-/];
 
-function define(cssVar: string, value: string): TokenDefinition {
+function define(cssVar: string, value: string): Omit<TokenDefinition, 'kind'> {
   const type = typeOf(value);
   if (!type) throw new Error(`Token ${cssVar} has a value outside the allowed grammar: ${value}`);
   const critical = CRITICAL.some((r) => r.test(cssVar));
@@ -56,7 +59,26 @@ function define(cssVar: string, value: string): TokenDefinition {
   };
 }
 
-export const REGISTRY: readonly TokenDefinition[] = BASELINE_TOKENS.map(([n, v]) => define(n, v));
+/** The kind of a value, following var() references through the given values. */
+export function kindOf(value: string, values: ReadonlyMap<string, string>, depth = 0): TokenKind | null {
+  const type = typeOf(value);
+  if (type === 'color' || type === 'color-mix') return 'color';
+  if (type === 'dimension') return 'dimension';
+  if (type === 'font-family') return 'font';
+  if (type === 'alias' && depth < 10) {
+    const target = values.get(value.slice(4, -1));
+    return target === undefined ? null : kindOf(target, values, depth + 1);
+  }
+  return null;
+}
+
+const BASELINE_VALUES = new Map(BASELINE_TOKENS.map(([n, v]) => [n, v] as [string, string]));
+
+export const REGISTRY: readonly TokenDefinition[] = BASELINE_TOKENS.map(([n, v]) => {
+  const kind = kindOf(v, BASELINE_VALUES);
+  if (!kind) throw new Error(`Token ${n} does not resolve to a color, a size or a font`);
+  return { ...define(n, v), kind };
+});
 
 /** `:root{--a:b;…}` built only from validated values; aliases must point at known tokens. */
 export function generateCss(tokens: readonly TokenDefinition[] = REGISTRY): string {
