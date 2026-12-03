@@ -94,15 +94,23 @@
   --icon-container-neutral-bg: var(--background-subtle);
   --icon-container-neutral-fg: var(--text-primary);
 
-  /* Button (§11.3): shape and the colors of the two variants. The panel keeps its own hover. */
+  /* Button (§11.3): shape and colors of the primary and secondary variants. */
   --button-min-height: 48px;
   --button-radius: var(--radius-button);
   --button-font-size: 14px;
-  --button-primary-bg: var(--action-primary);
-  --button-primary-fg: var(--on-action-primary);
+  --button-primary-bg: var(--action-primary-600);
+  --button-primary-fg: var(--surface-card);
   --button-secondary-bg: var(--action-info-subtle);
   --button-secondary-border: var(--action-secondary);
   --button-secondary-fg: var(--text-primary);
+
+  /* Tabs (§11.4): the panel section tabs. Links with aria-current, not an ARIA tablist. */
+  --tabs-padding-y: 12px;
+  --tabs-padding-x: 16px;
+  --tabs-font-size: 14px;
+  --tabs-indicator-width: 3px;
+  --tabs-indicator: var(--action-primary);
+  --tabs-active-bg: var(--surface-card);
 }
 
 /* ---------------------------------------------------------------- Logo */
