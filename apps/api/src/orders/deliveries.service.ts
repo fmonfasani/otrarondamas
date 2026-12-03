@@ -92,7 +92,12 @@ export class DeliveriesService {
         throw new ConflictException('Se asigna cuando el pedido está listo para salir.');
       }
       const courier = await tx.usuario.findFirst({
-        where: { id: courierId, activo: true, estadoLegajo: 'APROBADO' },
+        where: {
+          id: courierId,
+          activo: true,
+          estadoLegajo: 'APROBADO',
+          rol: 'REPARTIDOR',
+        },
         select: { id: true, nombre: true },
       });
       if (!courier) throw new BadRequestException('Esa persona no puede llevar pedidos de este negocio.');
@@ -217,12 +222,37 @@ export class DeliveriesService {
       );
     }
     if (!sameCode(code.trim(), order.codigoEntrega)) {
-      const updated = await this.prismaFactory.forCompany(companyId).pedido.update({
-        where: { id: orderId },
+      const db = this.prismaFactory.forCompany(companyId);
+      // Atomically claim one of the remaining attempts. A read-then-increment
+      // allows concurrent requests to exceed the configured limit.
+      const updated = await db.pedido.updateMany({
+        where: {
+          id: orderId,
+          estado: 'EN_CAMINO',
+          codigoEntrega: order.codigoEntrega,
+          intentosCodigo: { lt: CODE_ATTEMPTS },
+        },
         data: { intentosCodigo: { increment: 1 } },
-        select: { intentosCodigo: true },
       });
-      const left = Math.max(0, CODE_ATTEMPTS - updated.intentosCodigo);
+
+      if (updated.count !== 1) {
+        const current = await db.pedido.findUnique({
+          where: { id: orderId },
+          select: { estado: true, intentosCodigo: true },
+        });
+        if (!current || current.estado !== 'EN_CAMINO') {
+          throw new ConflictException('La entrega ya no está en camino.');
+        }
+        if (current.intentosCodigo >= CODE_ATTEMPTS) {
+          throw new HttpException(
+            'Se agotaron los intentos. Pedile al cliente que mire el código en su seguimiento, o marcá que no se pudo entregar.',
+            HttpStatus.LOCKED,
+          );
+        }
+        throw new ConflictException('El código cambió mientras lo validabas. Intentá nuevamente.');
+      }
+
+      const left = Math.max(0, CODE_ATTEMPTS - order.intentosCodigo - 1);
       throw new BadRequestException(
         left > 0 ? `El código no coincide. Te quedan ${left} intentos.` : 'El código no coincide y se agotaron los intentos.',
       );
