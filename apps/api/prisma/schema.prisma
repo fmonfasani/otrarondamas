@@ -1055,6 +1055,8 @@ model Pago {
   montoRecibido   Decimal?          @db.Decimal(18, 2)
   vuelto          Decimal?          @db.Decimal(18, 2)
   referencia      String?
+  /// A retried payment with the same key returns the first one (unique per Business).
+  idempotencyKey  String?
   AplicacionPago  AplicacionPago[]
   ReembolsoPedido ReembolsoPedido[]
   CuentaCorriente CuentaCorriente?  @relation(fields: [empresaId, deudaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1065,6 +1067,7 @@ model Pago {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([empresaId, id])
+  @@unique([empresaId, idempotencyKey])
 }
 
 model PagoProveedor {

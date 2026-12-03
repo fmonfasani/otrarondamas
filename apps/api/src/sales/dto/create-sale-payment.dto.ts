@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsPositive, IsString, Length } from 'class-validator';
 
 const VALID_METHODS = ['efectivo', 'transferencia', 'QR'] as const;
 
@@ -22,4 +22,10 @@ export class CreateSalePaymentDto {
   @IsOptional()
   @IsString()
   referencia?: string;
+
+  // Same key again (double click, network retry) → the first payment is returned, not a new one.
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  idempotencyKey?: string;
 }

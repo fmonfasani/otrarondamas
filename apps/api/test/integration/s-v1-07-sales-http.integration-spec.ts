@@ -861,6 +861,45 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(movements.every((m) => m.aperturaCajaId === openingA.id)).toBe(true);
   });
 
+  it('SV7-H-14d: misma idempotencyKey → el mismo Pago, una sola vez; en otra venta → 409', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const saleA = await mkSale(companyA.id, legacyUserA.id, productA.id);
+    const otherSale = await mkSale(companyA.id, legacyUserA.id, productA.id);
+    const auth = bearer(legacyUserA.id, companyA.id);
+    const key = `retry-${saleA.id}`;
+    const pay = (saleId: string) =>
+      request(BASE)
+        .post(`/ventas/${saleId}/pagos`)
+        .set('Authorization', auth)
+        .send({ medio: 'transferencia', monto: 7, idempotencyKey: key });
+
+    // A double click: both at once, and a later retry.
+    const [first, second] = await Promise.all([pay(saleA.id), pay(saleA.id)]);
+    const retry = await pay(saleA.id);
+    expect([first.status, second.status, retry.status]).toEqual([201, 201, 201]);
+    expect(new Set([first.body.pago.id, second.body.pago.id, retry.body.pago.id]).size).toBe(1);
+    expect(retry.body.saldo).toBe('13');
+    expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(1);
+
+    const reused = await pay(otherSale.id).expect(409);
+    expect(reused.body.message).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await prisma.pago.count({ where: { ventaId: otherSale.id } })).toBe(0);
+  });
+
+  it('SV7-H-14e: dos cobros distintos simultáneos nunca suman más que la venta', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const saleA = await mkSale(companyA.id, legacyUserA.id, productA.id); // total 20
+    const auth = bearer(legacyUserA.id, companyA.id);
+    const pay = () =>
+      request(BASE)
+        .post(`/ventas/${saleA.id}/pagos`)
+        .set('Authorization', auth)
+        .send({ medio: 'transferencia', monto: 15 });
+    const statuses = (await Promise.all([pay(), pay()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 400]);
+    expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(1);
+  });
+
   it('SV7-H-15: POST /ventas/:id/pagos sobrepago → 400 PAGO_EXCEDE_SALDO; venta anulada → 409 VENTA_ANULADA', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const saleA = await mkSale(companyA.id, legacyUserA.id, productA.id);

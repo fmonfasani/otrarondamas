@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
 import { useState } from 'react';
@@ -44,7 +45,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       settle(apiRequest<Brand>(token, '/negocio/marca')),
       settle(apiRequest<{ nombre: string; telefono: string; direccion: string }>(token, '/negocio')),
     ]);
-    return json({ sale, brand, business });
+    // A new key per page load: a double submit of this form sends the same one (one payment).
+    return json({ sale, brand, business, payKey: randomUUID() });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -60,7 +62,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const sale = await apiRequest<SaleDetail>(token, `/ventas/${id}`);
     const payment = paymentFrom(form, Number(sale.saldo));
     if (!payment.ok) return json({ ok: false, message: payment.message }, { status: 400 });
-    await apiRequest(token, `/ventas/${id}/pagos`, { method: 'POST', body: JSON.stringify(paymentBody(payment)) });
+    const key = String(form.get('idempotencyKey') ?? '') || undefined;
+    await apiRequest(token, `/ventas/${id}/pagos`, { method: 'POST', body: JSON.stringify(paymentBody(payment, key)) });
     return json({ ok: true, message: 'Pago registrado.' });
   } catch (error) {
     if (error instanceof ApiError) return json({ ok: false, message: saleErrorMessage(error.message) }, { status: error.status });
@@ -69,7 +72,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function SalePage() {
-  const { sale, brand, business } = useLoaderData<typeof loader>();
+  const { sale, brand, business, payKey } = useLoaderData<typeof loader>();
   const docs = brand?.documentos;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -206,6 +209,7 @@ export default function SalePage() {
         <section className="ws-card ws-no-print" aria-labelledby="pay-title">
           <h2 id="pay-title" className="ws-card__title">Cobrar {formatMoney(balance)}</h2>
           <Form method="post" className="ws-pos__checkout">
+            <input type="hidden" name="idempotencyKey" value={payKey} />
             <fieldset className="ws-pos__methods">
               <legend>Cómo paga</legend>
               {PAYMENT_METHODS.map((m) => (

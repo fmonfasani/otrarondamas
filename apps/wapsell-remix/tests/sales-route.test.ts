@@ -81,7 +81,12 @@ describe('sales routes', () => {
       idempotencyKey: 'key-1',
     });
     expect(api.mock.calls[2][0]).toBe('http://api.test/ventas/venta-1/pagos');
-    expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({ medio: 'transferencia', monto: 2200, referencia: 'OP-9' });
+    expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({
+      idempotencyKey: 'key-1-pago', // derived from the sale's key: a resubmit charges once
+      medio: 'transferencia',
+      monto: 2200,
+      referencia: 'OP-9',
+    });
   });
 
   it('sends to the sale to finish charging when the payment fails after the sale', async () => {
