@@ -29,6 +29,31 @@ const member = (overrides: Partial<TeamMember>): TeamMember => ({
 });
 const values = (list: ReadonlyArray<{ value: string }>) => list.map((r) => r.value);
 
+/** Posts a hand-over style action for m-1 → m-2 and checks the call and the message. */
+const movesWork = async (
+  api: ReturnType<typeof stubApi>,
+  intent: string,
+  path: string,
+  answer: object,
+  message: string,
+) => {
+  api.mockResolvedValueOnce(ok(answer));
+  const response = await postTo(teamAction, 'equipo', [
+    ['intent', intent],
+    ['membershipId', 'm-1'],
+    ['aMembershipId', 'm-2'],
+  ]);
+  await expect(response.json()).resolves.toMatchObject({
+    ok: true,
+    message: expect.stringContaining(message),
+  });
+  expect(api.mock.calls[0]).toEqual([
+    `http://api.test/memberships/m-1/${path}`,
+    expect.objectContaining({ method: 'POST' }),
+  ]);
+  expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
+};
+
 describe('team management helpers (OR-B4-060)', () => {
   it('offers every role to the Owner; to an Admin only lesser roles, once the Owner allowed it', () => {
     expect(values(roleOptionsFor(member({}), 'OWNER'))).toContain('ADMIN');
@@ -132,21 +157,7 @@ describe('Equipo route — team management actions', () => {
   });
 
   it('hands over the pending work', async () => {
-    api.mockResolvedValueOnce(ok({ chats: 2, entregas: 1 }));
-    const response = await postTo(teamAction, 'equipo', [
-      ['intent', 'handover'],
-      ['membershipId', 'm-1'],
-      ['aMembershipId', 'm-2'],
-    ]);
-    await expect(response.json()).resolves.toMatchObject({
-      ok: true,
-      message: expect.stringContaining('2 chats y 1 entrega'),
-    });
-    expect(api.mock.calls[0]).toEqual([
-      'http://api.test/memberships/m-1/traspaso',
-      expect.objectContaining({ method: 'POST' }),
-    ]);
-    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
+    await movesWork(api, 'handover', 'traspaso', { chats: 2, entregas: 1 }, '2 chats y 1 entrega');
   });
 
   it('asks who receives the work before calling the API', async () => {
@@ -248,21 +259,7 @@ describe('removal and rejection (OR-B4-060 stage A-2)', () => {
   });
 
   it('removes a person, handing the work over when chosen', async () => {
-    api.mockResolvedValueOnce(ok({ status: 'INACTIVE', chats: 1, entregas: 0 }));
-    const response = await postTo(teamAction, 'equipo', [
-      ['intent', 'remove'],
-      ['membershipId', 'm-1'],
-      ['aMembershipId', 'm-2'],
-    ]);
-    await expect(response.json()).resolves.toMatchObject({
-      ok: true,
-      message: expect.stringContaining('1 chat'),
-    });
-    expect(api.mock.calls[0]).toEqual([
-      'http://api.test/memberships/m-1/baja',
-      expect.objectContaining({ method: 'POST' }),
-    ]);
-    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
+    await movesWork(api, 'remove', 'baja', { status: 'INACTIVE', chats: 1, entregas: 0 }, '1 chat');
   });
 
   it('removes without a hand-over when nobody is chosen', async () => {

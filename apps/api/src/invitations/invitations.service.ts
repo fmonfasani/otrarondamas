@@ -44,6 +44,22 @@ export class InvitationsService {
     private readonly authCustomerService: AuthCustomerService,
   ) {}
 
+  /**
+   * Refuses a second pending invitation for the same email in the Business and returns when a
+   * new one expires (shared by staff and wholesale invitations).
+   */
+  private async newInvitationExpiry(companyId: string, email: string) {
+    const invitationPending = await this.prisma.invitacion.findFirst({
+      where: { empresaId: companyId, email, usadaEn: null, expiraEn: { gt: new Date() } },
+    });
+    if (invitationPending) {
+      throw new BadRequestException(`Ya hay una invitación pendiente para ${email}`);
+    }
+    const expiresIn = new Date();
+    expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
+    return expiresIn;
+  }
+
   async create(companyId: string, invitedById: string, dto: CreateInvitationDto) {
     // OR-B4-060 C2: inviting with a role is giving that role — same rule as changing one.
     const inviter = await this.prisma.membership.findFirst({
@@ -60,20 +76,7 @@ export class InvitationsService {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);
     }
 
-    const invitationPending = await this.prisma.invitacion.findFirst({
-      where: {
-        empresaId: companyId,
-        email: dto.email,
-        usadaEn: null,
-        expiraEn: { gt: new Date() },
-      },
-    });
-    if (invitationPending) {
-      throw new BadRequestException(`Ya hay una invitación pendiente para ${dto.email}`);
-    }
-
-    const expiresIn = new Date();
-    expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
+    const expiresIn = await this.newInvitationExpiry(companyId, dto.email);
 
     const invitation = await this.prisma.invitacion.create({
       data: {
@@ -317,20 +320,7 @@ export class InvitationsService {
       throw new BadRequestException(`Ya existe un cliente con el email ${dto.email}`);
     }
 
-    const invitationPending = await this.prisma.invitacion.findFirst({
-      where: {
-        empresaId: companyId,
-        email: dto.email,
-        usadaEn: null,
-        expiraEn: { gt: new Date() },
-      },
-    });
-    if (invitationPending) {
-      throw new BadRequestException(`Ya hay una invitación pendiente para ${dto.email}`);
-    }
-
-    const expiresIn = new Date();
-    expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
+    const expiresIn = await this.newInvitationExpiry(companyId, dto.email);
 
     // 'PROVEEDOR' as a role placeholder — the schema requires a UserRole but
     // for the wholesaler the real discriminator is the activation endpoint.
