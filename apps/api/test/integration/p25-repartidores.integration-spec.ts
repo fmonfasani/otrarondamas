@@ -139,6 +139,7 @@ describe('P25 — repartidores', () => {
     await createStaff('owner', 'OWNER');
     await createStaff('martin', 'REPARTIDOR');
     await createStaff('lucas', 'REPARTIDOR');
+    await createStaff('sofia', 'REPARTIDOR');
     await mp.start();
     await mp.connect(prisma, shop.id);
     server = spawnApi({ PORT, ...mp.env(BASE) });
@@ -277,15 +278,15 @@ describe('P25 — repartidores', () => {
 
   it('caps wrong PIN attempts at five under concurrent requests', async () => {
     const order = await ready();
-    await assign(order.id, 'martin').expect(200);
-    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    await assign(order.id, 'sofia').expect(200);
+    await as('sofia', 'post', `/entregas/${order.id}/salgo`).expect(200);
 
     const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
       .codigoEntrega as string;
     const wrong = code === '1111' ? '2222' : '1111';
     const attempts = await Promise.all(
       Array.from({ length: 8 }, () =>
-        as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }),
+        as('sofia', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }),
       ),
     );
 
@@ -295,7 +296,11 @@ describe('P25 — repartidores', () => {
     expect(saved.intentosCodigo).toBe(5);
     expect(saved.estado).toBe('EN_CAMINO');
 
-    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
+    await as('sofia', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
+    // Return the goods so this scenario does not leak stock into the following cases.
+    await as('sofia', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'Prueba de concurrencia de PIN',
+    }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
