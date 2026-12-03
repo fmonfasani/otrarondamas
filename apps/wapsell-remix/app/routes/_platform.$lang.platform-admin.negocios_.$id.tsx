@@ -27,6 +27,12 @@ export default function PlatformBusiness() {
       <Link to={`/${lang}/platform-admin/negocios`} className="text-sm text-[color:var(--text-secondary)] underline">
         ← Negocios
       </Link>
+      <Link
+        to={`/${lang}/platform-admin/negocios/${b.id}/roles`}
+        className="ml-4 text-sm font-medium text-[color:var(--action-primary-strong)] underline"
+      >
+        Roles del negocio
+      </Link>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Vendido en 30 días"
