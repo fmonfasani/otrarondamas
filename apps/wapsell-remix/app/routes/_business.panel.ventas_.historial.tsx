@@ -44,7 +44,7 @@ interface SalesResponse {
 }
 
 function dateOnly(value: string | null): string {
-  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return '';
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
   const parsed = new Date(`${value}T12:00:00-03:00`);
   return Number.isNaN(parsed.getTime()) ? '' : value;
 }
@@ -55,7 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const desde = dateOnly(params.get('desde'));
   const hasta = dateOnly(params.get('hasta'));
   const numeroRaw = params.get('numero') ?? '';
-  const numero = /^\\d+$/.test(numeroRaw) && Number(numeroRaw) > 0 ? Number(numeroRaw) : undefined;
+  const numero = /^\d+$/.test(numeroRaw) && Number(numeroRaw) > 0 ? Number(numeroRaw) : undefined;
   const clienteId = params.get('clienteId') ?? '';
   const estadoCobro = COLLECTION_OPTIONS.some((option) => option.value === params.get('estadoCobro'))
     ? params.get('estadoCobro') ?? ''
