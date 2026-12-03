@@ -12,6 +12,8 @@ export type TeamMember = {
   since: string;
   /** OR-B4-060: when the person was removed from the team (status INACTIVE). */
   bajaAt?: string | null;
+  /** OR-B4-060 C2: this Administrador may assign lesser roles (the Owner turned it on). */
+  asignaRoles?: boolean;
   /** OR-B4-060: why the dossier was sent back; only sent to whoever approves dossiers. */
   rechazoMotivo?: string | null;
   isViewer: boolean;
@@ -142,11 +144,30 @@ export function canChangeStatus(member: TeamMember, viewerRole: string | null) {
  * role, never an Owner's, never the Owner role, and only the Owner gives or takes Admin.
  * Empty when the role cannot be changed.
  */
-export function roleOptionsFor(member: TeamMember, viewerRole: string | null) {
+export function roleOptionsFor(
+  member: TeamMember,
+  viewerRole: string | null,
+  viewerAssigns = false,
+) {
   if (member.isViewer || member.role === 'OWNER') return [];
-  if (viewerRole !== 'OWNER' && viewerRole !== 'ADMIN') return [];
   if (member.role === 'ADMIN' && viewerRole !== 'OWNER') return [];
-  return INVITABLE_ROLES.filter((r) => r.value !== 'ADMIN' || viewerRole === 'OWNER');
+  return grantableRoles(viewerRole, viewerAssigns);
+}
+
+/**
+ * OR-B4-060 C2 (Owner 2026-12-03), the API's rule mirrored: the Owner gives any of today's roles;
+ * an Administrador only when the Owner let them, and only lesser roles; nobody else.
+ */
+export function grantableRoles(viewerRole: string | null, viewerAssigns: boolean) {
+  if (viewerRole === 'OWNER') return [...INVITABLE_ROLES];
+  if (viewerRole === 'ADMIN' && viewerAssigns)
+    return INVITABLE_ROLES.filter((r) => r.value !== 'ADMIN');
+  return [];
+}
+
+/** Whether the viewer (the Owner) can turn «Puede asignar roles» on or off for this person. */
+export function canDelegateRoles(member: TeamMember, viewerRole: string | null) {
+  return viewerRole === 'OWNER' && member.role === 'ADMIN' && member.status === 'ACTIVE';
 }
 
 /** Who can receive a person's pending work: someone else with active access. */

@@ -129,7 +129,7 @@ export default function RolesPage() {
 
       {catalog.proximasPlantillas.length > 0 && (
         <p className="ws-meta">
-          Próximas plantillas (llegan con la edición de roles):{' '}
+          Plantillas nuevas, disponibles con el encendido de los roles nuevos:{' '}
           {catalog.proximasPlantillas.join(', ')}.
         </p>
       )}

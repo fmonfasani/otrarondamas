@@ -11,6 +11,7 @@ import { BusinessContextService } from '../business-context/business-context.ser
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { grantRefusal } from './role-grants';
 import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
 
 export type AssignableRole = (typeof INVITABLE_ROLES)[number];
@@ -46,6 +47,56 @@ export class TeamManagementService {
     return context;
   }
 
+  /** The acting manager, as grantRefusal needs them (role + Owner's delegation). */
+  private async granter(context: {
+    businessId: string;
+    membershipId: string | null;
+    role: string | null;
+  }) {
+    const own = context.membershipId
+      ? await this.prismaFactory.forCompany(context.businessId).membership.findFirst({
+          where: { id: context.membershipId, businessId: context.businessId },
+          select: { asignaRoles: true },
+        })
+      : null;
+    return { role: context.role ?? '', asignaRoles: own?.asignaRoles ?? false };
+  }
+
+  /**
+   * OR-B4-060 C2 — the Owner lets an Administrador assign (lesser) roles, or takes it back.
+   * Only the Owner; only on an active Administrador; audited (EQUIPO_DELEGACION_ROLES).
+   */
+  async setRoleDelegation(auth: AuthenticatedUser, membershipId: string, asignaRoles: boolean) {
+    const context = await this.managerContext(auth);
+    if (context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner habilita a un Administrador para asignar roles');
+    }
+    const member = await this.target(context.businessId, membershipId);
+    if (member.role !== 'ADMIN') {
+      throw new BadRequestException('Solo un Administrador puede asignar roles');
+    }
+    if (member.status !== MembershipStatus.ACTIVE) {
+      throw new ConflictException('Esa persona no tiene acceso activo');
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction(async (tx) => {
+      const changed = await tx.membership.updateMany({
+        where: { id: member.id, businessId: context.businessId, role: 'ADMIN' },
+        data: { asignaRoles },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('La persona cambió mientras la editabas; recargá');
+      }
+      await recordAudit(tx, context.businessId, auth.id, {
+        accion: 'EQUIPO_DELEGACION_ROLES',
+        entidad: 'Membership',
+        entidadId: member.id,
+        despues: { nombre: member.User.nombre, asignaRoles },
+      });
+      return { membershipId: member.id, asignaRoles };
+    });
+  }
+
   private async target(businessId: string, membershipId: string) {
     const db = this.prismaFactory.forCompany(businessId);
     const member = await db.membership.findFirst({
@@ -75,8 +126,11 @@ export class TeamManagementService {
     if (member.role === 'OWNER') {
       throw new ForbiddenException('El rol del Owner no se cambia desde el equipo');
     }
-    if ((member.role === 'ADMIN' || role === 'ADMIN') && context.role !== 'OWNER') {
-      throw new ForbiddenException('Solo el Owner da o quita el rol de Administrador');
+    // OR-B4-060 C2: the Owner, or an Administrador the Owner let assign (lesser roles only).
+    const refusal = grantRefusal(await this.granter(context), role);
+    if (refusal) throw new ForbiddenException(refusal);
+    if (member.role === 'ADMIN' && context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner quita el rol de Administrador');
     }
     if (member.role === role) {
       throw new ConflictException('Esa persona ya tiene ese rol');
@@ -86,7 +140,8 @@ export class TeamManagementService {
       // Compare-and-set: a concurrent change of the same person loses with a conflict.
       const changed = await tx.membership.updateMany({
         where: { id: member.id, businessId: context.businessId, role: member.role },
-        data: { role },
+        // Whoever stops being Administrador loses the delegation to assign roles.
+        data: role === 'ADMIN' ? { role } : { role, asignaRoles: false },
       });
       if (changed.count !== 1) {
         throw new ConflictException(

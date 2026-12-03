@@ -8,6 +8,8 @@ import {
   handOverTargets,
   invitationActions,
   roleOptionsFor,
+  grantableRoles,
+  canDelegateRoles,
   teamOrder,
   type TeamMember,
 } from '../app/utils/team';
@@ -28,10 +30,30 @@ const member = (overrides: Partial<TeamMember>): TeamMember => ({
 const values = (list: ReadonlyArray<{ value: string }>) => list.map((r) => r.value);
 
 describe('team management helpers (OR-B4-060)', () => {
-  it('offers every role to the Owner, and no Admin role to an Admin', () => {
+  it('offers every role to the Owner; to an Admin only lesser roles, once the Owner allowed it', () => {
     expect(values(roleOptionsFor(member({}), 'OWNER'))).toContain('ADMIN');
-    expect(values(roleOptionsFor(member({}), 'ADMIN'))).not.toContain('ADMIN');
-    expect(values(roleOptionsFor(member({}), 'ADMIN'))).toContain('REPARTIDOR');
+    // OR-B4-060 C2 (Owner 2026-12-03): an Admin assigns nothing until the Owner lets them.
+    expect(roleOptionsFor(member({}), 'ADMIN')).toEqual([]);
+    expect(values(roleOptionsFor(member({}), 'ADMIN', true))).not.toContain('ADMIN');
+    expect(values(roleOptionsFor(member({}), 'ADMIN', true))).toContain('REPARTIDOR');
+  });
+
+  it('invites with the same rule (inviting is giving a role)', () => {
+    expect(values(grantableRoles('OWNER', false))).toContain('ADMIN');
+    expect(grantableRoles('ADMIN', false)).toEqual([]);
+    expect(values(grantableRoles('ADMIN', true))).toEqual([
+      'VENDEDOR',
+      'GESTOR_DE_STOCK',
+      'REPARTIDOR',
+    ]);
+    expect(grantableRoles('VENDEDOR', true)).toEqual([]);
+  });
+
+  it('only the Owner turns «Puede asignar roles» on, and only for an active Admin', () => {
+    expect(canDelegateRoles(member({ role: 'ADMIN' }), 'OWNER')).toBe(true);
+    expect(canDelegateRoles(member({ role: 'ADMIN' }), 'ADMIN')).toBe(false);
+    expect(canDelegateRoles(member({ role: 'VENDEDOR' }), 'OWNER')).toBe(false);
+    expect(canDelegateRoles(member({ role: 'ADMIN', status: 'SUSPENDED' }), 'OWNER')).toBe(false);
   });
 
   it('never changes your own role, an Owner, or an Admin unless you are the Owner', () => {
@@ -54,9 +76,18 @@ describe('team management helpers (OR-B4-060)', () => {
   it('resends unused invitations and cancels only pending ones', () => {
     const now = new Date('2026-11-12T12:00:00Z');
     const base = { id: 'i', email: 'a@b.c', rol: 'VENDEDOR', createdAt: '2026-11-10T00:00:00Z' };
-    expect(invitationActions({ ...base, expiraEn: '2026-11-15T00:00:00Z', usadaEn: null }, now)).toEqual({ resend: true, cancel: true });
-    expect(invitationActions({ ...base, expiraEn: '2026-11-11T00:00:00Z', usadaEn: null }, now)).toEqual({ resend: true, cancel: false });
-    expect(invitationActions({ ...base, expiraEn: '2026-11-15T00:00:00Z', usadaEn: '2026-11-11T00:00:00Z' }, now)).toEqual({ resend: false, cancel: false });
+    expect(
+      invitationActions({ ...base, expiraEn: '2026-11-15T00:00:00Z', usadaEn: null }, now),
+    ).toEqual({ resend: true, cancel: true });
+    expect(
+      invitationActions({ ...base, expiraEn: '2026-11-11T00:00:00Z', usadaEn: null }, now),
+    ).toEqual({ resend: true, cancel: false });
+    expect(
+      invitationActions(
+        { ...base, expiraEn: '2026-11-15T00:00:00Z', usadaEn: '2026-11-11T00:00:00Z' },
+        now,
+      ),
+    ).toEqual({ resend: false, cancel: false });
   });
 
   it('says what a hand-over moved', () => {
@@ -74,43 +105,88 @@ describe('Equipo route — team management actions', () => {
 
   it('changes a role', async () => {
     api.mockResolvedValueOnce(ok({ membershipId: 'm-1', role: 'REPARTIDOR' }));
-    const response = await postTo(teamAction, 'equipo', [['intent', 'role'], ['membershipId', 'm-1'], ['rol', 'REPARTIDOR']]);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, message: expect.stringContaining('Repartidor') });
-    expect(api.mock.calls[0]).toEqual(['http://api.test/memberships/m-1/rol', expect.objectContaining({ method: 'PATCH' })]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'role'],
+      ['membershipId', 'm-1'],
+      ['rol', 'REPARTIDOR'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      message: expect.stringContaining('Repartidor'),
+    });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/memberships/m-1/rol',
+      expect.objectContaining({ method: 'PATCH' }),
+    ]);
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ rol: 'REPARTIDOR' });
   });
 
   it('does not send the Owner role', async () => {
-    const response = await postTo(teamAction, 'equipo', [['intent', 'role'], ['membershipId', 'm-1'], ['rol', 'OWNER']]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'role'],
+      ['membershipId', 'm-1'],
+      ['rol', 'OWNER'],
+    ]);
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
   });
 
   it('hands over the pending work', async () => {
     api.mockResolvedValueOnce(ok({ chats: 2, entregas: 1 }));
-    const response = await postTo(teamAction, 'equipo', [['intent', 'handover'], ['membershipId', 'm-1'], ['aMembershipId', 'm-2']]);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, message: expect.stringContaining('2 chats y 1 entrega') });
-    expect(api.mock.calls[0]).toEqual(['http://api.test/memberships/m-1/traspaso', expect.objectContaining({ method: 'POST' })]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'handover'],
+      ['membershipId', 'm-1'],
+      ['aMembershipId', 'm-2'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      message: expect.stringContaining('2 chats y 1 entrega'),
+    });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/memberships/m-1/traspaso',
+      expect.objectContaining({ method: 'POST' }),
+    ]);
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
   });
 
   it('asks who receives the work before calling the API', async () => {
-    const response = await postTo(teamAction, 'equipo', [['intent', 'handover'], ['membershipId', 'm-1']]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'handover'],
+      ['membershipId', 'm-1'],
+    ]);
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
   });
 
   it('cancels an invitation', async () => {
     api.mockResolvedValueOnce(ok({ id: 'i-1', anulada: true }));
-    await postTo(teamAction, 'equipo', [['intent', 'cancel-invite'], ['invitationId', 'i-1']]);
-    expect(api.mock.calls[0]).toEqual(['http://api.test/invitaciones/i-1/anular', expect.objectContaining({ method: 'POST' })]);
+    await postTo(teamAction, 'equipo', [
+      ['intent', 'cancel-invite'],
+      ['invitationId', 'i-1'],
+    ]);
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/invitaciones/i-1/anular',
+      expect.objectContaining({ method: 'POST' }),
+    ]);
   });
 
   it('resends an invitation and offers the new link when the email did not go out', async () => {
-    api.mockResolvedValueOnce(ok({ linkActivacion: 'https://app.test/es/auth/activar?token=new', emailEnviado: false }));
-    const response = await postTo(teamAction, 'equipo', [['intent', 'resend-invite'], ['invitationId', 'i-1']]);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, emailSent: false, link: 'https://app.test/es/auth/activar?token=new' });
-    expect(api.mock.calls[0]).toEqual(['http://api.test/invitaciones/i-1/reenviar', expect.objectContaining({ method: 'POST' })]);
+    api.mockResolvedValueOnce(
+      ok({ linkActivacion: 'https://app.test/es/auth/activar?token=new', emailEnviado: false }),
+    );
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'resend-invite'],
+      ['invitationId', 'i-1'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      emailSent: false,
+      link: 'https://app.test/es/auth/activar?token=new',
+    });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/invitaciones/i-1/reenviar',
+      expect.objectContaining({ method: 'POST' }),
+    ]);
   });
 });
 
@@ -146,29 +222,56 @@ describe('removal and rejection (OR-B4-060 stage A-2)', () => {
 
   it('rejects a dossier with a reason', async () => {
     api.mockResolvedValueOnce(ok({ rechazado: true }));
-    const response = await postTo(teamAction, 'equipo', [['intent', 'reject'], ['usuarioId', 'us-1'], ['motivo', 'La foto del DNI no se lee']]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'reject'],
+      ['usuarioId', 'us-1'],
+      ['motivo', 'La foto del DNI no se lee'],
+    ]);
     await expect(response.json()).resolves.toMatchObject({ ok: true });
-    expect(api.mock.calls[0]).toEqual(['http://api.test/legajo/us-1/rechazar', expect.objectContaining({ method: 'PATCH' })]);
-    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ motivo: 'La foto del DNI no se lee' });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/legajo/us-1/rechazar',
+      expect.objectContaining({ method: 'PATCH' }),
+    ]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
+      motivo: 'La foto del DNI no se lee',
+    });
   });
 
   it('asks for a real reason before calling the API', async () => {
-    const response = await postTo(teamAction, 'equipo', [['intent', 'reject'], ['usuarioId', 'us-1'], ['motivo', 'no']]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'reject'],
+      ['usuarioId', 'us-1'],
+      ['motivo', 'no'],
+    ]);
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
   });
 
   it('removes a person, handing the work over when chosen', async () => {
     api.mockResolvedValueOnce(ok({ status: 'INACTIVE', chats: 1, entregas: 0 }));
-    const response = await postTo(teamAction, 'equipo', [['intent', 'remove'], ['membershipId', 'm-1'], ['aMembershipId', 'm-2']]);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, message: expect.stringContaining('1 chat') });
-    expect(api.mock.calls[0]).toEqual(['http://api.test/memberships/m-1/baja', expect.objectContaining({ method: 'POST' })]);
+    const response = await postTo(teamAction, 'equipo', [
+      ['intent', 'remove'],
+      ['membershipId', 'm-1'],
+      ['aMembershipId', 'm-2'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      message: expect.stringContaining('1 chat'),
+    });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/memberships/m-1/baja',
+      expect.objectContaining({ method: 'POST' }),
+    ]);
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ aMembershipId: 'm-2' });
   });
 
   it('removes without a hand-over when nobody is chosen', async () => {
     api.mockResolvedValueOnce(ok({ status: 'INACTIVE', chats: 0, entregas: 0 }));
-    await postTo(teamAction, 'equipo', [['intent', 'remove'], ['membershipId', 'm-1'], ['aMembershipId', '']]);
+    await postTo(teamAction, 'equipo', [
+      ['intent', 'remove'],
+      ['membershipId', 'm-1'],
+      ['aMembershipId', ''],
+    ]);
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({});
   });
 });

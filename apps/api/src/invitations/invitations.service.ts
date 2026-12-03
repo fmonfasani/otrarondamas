@@ -1,9 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { MembershipStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { grantRefusal } from '../membership/role-grants';
 import { EmailService } from '../email/email.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCustomerService } from '../auth/auth.customer.service';
@@ -39,6 +45,16 @@ export class InvitationsService {
   ) {}
 
   async create(companyId: string, invitedById: string, dto: CreateInvitationDto) {
+    // OR-B4-060 C2: inviting with a role is giving that role — same rule as changing one.
+    const inviter = await this.prisma.membership.findFirst({
+      where: { businessId: companyId, User: { usuarioId: invitedById } },
+      select: { role: true, asignaRoles: true },
+    });
+    const refusal = grantRefusal(
+      { role: inviter?.role ?? '', asignaRoles: inviter?.asignaRoles ?? false },
+      dto.rol,
+    );
+    if (refusal) throw new ForbiddenException(refusal);
     const alreadyExists = await this.prisma.usuario.findUnique({ where: { email: dto.email } });
     if (alreadyExists) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);

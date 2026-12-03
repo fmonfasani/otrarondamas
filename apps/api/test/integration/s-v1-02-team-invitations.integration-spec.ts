@@ -370,4 +370,78 @@ describe('S-V1-02 — team invitations end to end', () => {
     const usuario = await prisma.usuario.findUnique({ where: { email: email() } });
     expect(usuario?.activo).toBe(false);
   });
+
+  // OR-B4-060 C2 (Owner 2026-12-03): an Administrador gives roles (inviting or changing one) only
+  // when the Owner let them, and only lesser roles.
+  it('an Admin invites only once the Owner allows it, and never as Administrador', async () => {
+    const adminLegacy = await prisma.usuario.create({
+      data: {
+        empresaId: company.id,
+        nombre: 'Ana Admin',
+        email: `s-v1-02-admin-${suffix}@example.test`,
+        activo: true,
+        rol: 'ADMIN',
+        estadoLegajo: 'APROBADO',
+      },
+      select: { id: true },
+    });
+    const adminUser = await prisma.user.create({
+      data: {
+        email: `s-v1-02-admin-user-${suffix}@example.test`,
+        nombre: 'Ana Admin',
+        usuarioId: adminLegacy.id,
+      },
+      select: { id: true },
+    });
+    const adminMembership = await prisma.membership.create({
+      data: { userId: adminUser.id, businessId: company.id, role: 'ADMIN', status: 'ACTIVE' },
+      select: { id: true },
+    });
+    await seedUsuarioPermissions(prisma, [adminLegacy.id], ['usuarios.gestionar']);
+    const adminAuth = `Bearer ${signStaffToken({
+      sub: adminLegacy.id,
+      email: `s-v1-02-admin-${suffix}@example.test`,
+      nombre: 'Ana Admin',
+      empresaId: company.id,
+      permisos: [],
+    })}`;
+    const invite = (rol: string, n: number) =>
+      request(BASE)
+        .post('/invitaciones')
+        .set('Authorization', adminAuth)
+        .send({ email: `s-v1-02-by-admin-${n}-${suffix}@example.test`, rol });
+
+    const before = await invite('VENDEDOR', 1).expect(403);
+    expect(before.body.message).toMatch(/no te habilitó/);
+    // The Admin cannot turn it on for themselves.
+    await request(BASE)
+      .patch(`/memberships/${adminMembership.id}/asigna-roles`)
+      .set('Authorization', adminAuth)
+      .send({ asignaRoles: true })
+      .expect(403);
+
+    await request(BASE)
+      .patch(`/memberships/${adminMembership.id}/asigna-roles`)
+      .set('Authorization', ownerAuth())
+      .send({ asignaRoles: true })
+      .expect(200);
+    const team = (await request(BASE).get('/memberships').set('Authorization', ownerAuth())).body;
+    expect(
+      team.find((m: { membershipId: string }) => m.membershipId === adminMembership.id),
+    ).toMatchObject({ asignaRoles: true });
+
+    await invite('ADMIN', 2).expect(403);
+    await invite('VENDEDOR', 3).expect(201);
+
+    await request(BASE)
+      .patch(`/memberships/${adminMembership.id}/asigna-roles`)
+      .set('Authorization', ownerAuth())
+      .send({ asignaRoles: false })
+      .expect(200);
+    await invite('REPARTIDOR', 4).expect(403);
+    const audits = await prisma.auditLog.count({
+      where: { empresaId: company.id, accion: 'EQUIPO_DELEGACION_ROLES' },
+    });
+    expect(audits).toBe(2);
+  });
 });
