@@ -210,12 +210,14 @@ describe('P25 — repartidores', () => {
     await request(BASE).get('/entregas/mias').set('Authorization', customerAuth()).expect(403);
   });
 
-  it('rejects assigning an approved but non-courier team member', async () => {
+  it('rejects assigning a team member whose account is inactive', async () => {
     const order = await ready();
+    await prisma.usuario.update({
+      where: { id: staff.martin.usuarioId },
+      data: { activo: false },
+    });
 
-    // An OWNER is active and has an approved dossier, but must not be eligible
-    // for courier assignment merely because they belong to the same Business.
-    await assign(order.id, 'owner').expect(400);
+    await assign(order.id, 'martin').expect(400);
 
     const unchanged = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
     expect(unchanged.estado).toBe('LISTO');
