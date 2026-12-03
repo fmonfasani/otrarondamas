@@ -473,6 +473,10 @@ describe('P25 — repartidores', () => {
       .codigoEntrega as string;
 
     await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    const oldPosition = north(1.8);
+    await as('martin', 'post', `/entregas/${order.id}/posicion`, oldPosition).expect(200, {
+      guardada: true,
+    });
     await as('martin', 'post', `/entregas/${order.id}/no-entregado`, {
       motivo: 'Domicilio sin respuesta',
     }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
@@ -480,6 +484,18 @@ describe('P25 — repartidores', () => {
     await assign(order.id, 'lucas').expect(200);
     await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(404);
     await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    const newPosition = north(0.8);
+    await as('lucas', 'post', `/entregas/${order.id}/posicion`, newPosition).expect(200, {
+      guardada: true,
+    });
+    const customerTracking = await track(order.id);
+    expect(customerTracking.body.recorrido).toHaveLength(1);
+    expect(customerTracking.body.recorrido[0].lat).toBeCloseTo(newPosition.lat, 9);
+    expect(customerTracking.body.recorrido[0].lng).toBeCloseTo(newPosition.lng, 9);
+    // Keep the first attempt for audit/retention, but never mix it into the active courier's map.
+    expect(
+      await prisma.posicionRepartidor.count({ where: { pedidoId: order.id } }),
+    ).toBe(2);
 
     const current = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
     expect(current.codigoEntrega).toBe(originalCode);
