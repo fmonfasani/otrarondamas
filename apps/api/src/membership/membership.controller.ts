@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { MembershipRevocationService } from './membership-revocation.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { TeamManagementService } from './team-management.service';
+import { roleCatalog } from '../authorization/role-catalog';
 import { ChangeRoleDto, HandOverDto, RemoveMemberDto } from './dto/team-management.dto';
 
 @ApiTags('memberships')
@@ -15,6 +16,13 @@ export class MembershipController {
     private readonly membershipRevocation: MembershipRevocationService,
     private readonly teamManagement: TeamManagementService,
   ) {}
+
+  /** OR-B4-060 stage B: what each role can do, by area and level (read-only). */
+  @CanonicalPermission('USERS_VIEW')
+  @Get('roles')
+  roles() {
+    return roleCatalog();
+  }
 
   /** The Business's team (Equipo screen). */
   @CanonicalPermission('USERS_VIEW')
