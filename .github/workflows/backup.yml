@@ -1,3 +1,24 @@
+# Production PostgreSQL backup — procedure
+#
+# What it does (on the production host, over SSH; never on pull-request events):
+#   1. `pg_dump --format=custom` of the `wapsell-postgres` container (docker-compose.wapsell.yml)
+#      into /opt/wapsell/backups/production/wapsell-prod-<UTC timestamp>.dump, written as
+#      `.part` first and renamed only after it is non-empty and `pg_restore --list` reads it.
+#   2. Stores `<dump>.toc` (the archive catalog) and `<dump>.sha256`, all mode 600.
+#   3. Weekly (Sunday 04:00 UTC) or on demand: restores the dump into a throwaway
+#      postgres:16 container with no network, 2 GB RAM and 1 CPU, checks that tables exist, and
+#      removes the container together with its data volume.
+#   4. Deletes only this workflow's own files (`wapsell-prod-*.dump*`) older than 30 days.
+#   Slack notices are best-effort (continue-on-error): they never block or fail the backup.
+#
+# Manual restore (operator, outside this workflow):
+#   sha256sum -c <dump>.sha256
+#   pg_restore --no-owner --no-privileges -d <target database> <dump>
+#   Restore into an isolated database first; never over the live one without an approved plan.
+#
+# Production PostgreSQL is postgres:16-alpine; the restore drill uses 16.10. A dump from a
+# newer 16.x minor still restores with a 16.x pg_restore; a major upgrade needs this pin moved.
+
 name: Production PostgreSQL Backup
 
 on:
@@ -73,7 +94,7 @@ jobs:
 
             cleanup() {
               rm -f "${PART_FILE}"
-              docker rm -f "${RESTORE_CONTAINER}" >/dev/null 2>&1 || true
+              docker rm -f -v "${RESTORE_CONTAINER}" >/dev/null 2>&1 || true
             }
             trap cleanup EXIT
 
@@ -103,6 +124,8 @@ jobs:
 
             if [ "${RESTORE_TEST:-false}" = "true" ]; then
               echo "Running isolated restore test (temporary container, no network)..."
+              # The restored copy lives only in this container's anonymous data volume:
+              # every removal uses -v, so no copy of production data stays on the disk.
               docker run -d --name "${RESTORE_CONTAINER}" \
                 --network none --memory 2g --cpus 1 \
                 -e POSTGRES_PASSWORD=temporary-only \
@@ -127,7 +150,7 @@ jobs:
                 "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")"
               test "${TABLE_COUNT}" -gt 0
               echo "Isolated restore succeeded; restored tables: ${TABLE_COUNT}"
-              docker rm -f "${RESTORE_CONTAINER}" >/dev/null
+              docker rm -f -v "${RESTORE_CONTAINER}" >/dev/null
             else
               echo "Full restore test not requested; archive/catalog checks passed."
             fi
