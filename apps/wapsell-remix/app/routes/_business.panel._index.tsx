@@ -170,7 +170,7 @@ function FirstSteps({ steps, welcome }: Readonly<{ steps: OnboardingStep[]; welc
     <section className="ws-card ws-first-steps" aria-labelledby="first-steps">
       <div className="ws-card__head">
         <h2 id="first-steps" className="ws-card__title">{welcome ? '¡Tu negocio ya está creado! Empezá a vender en 15 minutos' : 'Empezá a vender en 15 minutos'}</h2>
-        <span className="ws-chip ws-chip--primary">{progress.done} de {progress.total}</span>
+        <span className="ws-chip ws-chip--danger">{progress.done} de {progress.total}</span>
       </div>
       <div
         className="ws-first-steps__bar"

@@ -29,7 +29,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value'];
 export const COLLECTION_STATES: Record<string, { label: string; tone: string }> = {
   COBRADA: { label: 'Cobrada', tone: 'success' },
   PARCIAL: { label: 'Cobro parcial', tone: 'warning' },
-  PENDIENTE: { label: 'Sin cobrar', tone: 'primary' },
+  PENDIENTE: { label: 'Sin cobrar', tone: 'danger' },
 };
 
 const MAX_LINES = 100;

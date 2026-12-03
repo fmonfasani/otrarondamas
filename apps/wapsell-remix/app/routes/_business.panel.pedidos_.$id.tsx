@@ -58,7 +58,7 @@ const PAYMENT_STATES: Record<string, { label: string; tone: string }> = {
   APROBADO: { label: 'Aprobado', tone: 'success' },
   PENDIENTE: { label: 'Pendiente', tone: 'warning' },
   EN_PROCESO: { label: 'En proceso', tone: 'warning' },
-  RECHAZADO: { label: 'Rechazado', tone: 'primary' },
+  RECHAZADO: { label: 'Rechazado', tone: 'danger' },
   CANCELADO: { label: 'Cancelado', tone: 'muted' },
   REEMBOLSADO_PARCIAL: { label: 'Reembolso parcial', tone: 'muted' },
   REEMBOLSADO_TOTAL: { label: 'Reembolsado', tone: 'muted' },

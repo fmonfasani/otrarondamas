@@ -276,7 +276,6 @@
 .ws-chip--success { background: var(--feedback-success); }
 .ws-chip--warning { background: var(--feedback-warning); }
 .ws-chip--secondary { background: var(--action-secondary); }
-.ws-chip--primary { background: var(--action-primary); }
 .ws-chip--muted { background: var(--background-default); border: 1px solid var(--text-muted); }
 
 .ws-card {
@@ -1229,7 +1228,6 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-pill--warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
 .ws-pill--secondary { background: var(--badge-info-bg); color: var(--badge-info-fg); }
 .ws-pill--success { background: var(--badge-success-bg); color: var(--badge-success-fg); }
-.ws-pill--primary { background: var(--badge-danger-bg); color: var(--badge-danger-fg); }
 .ws-pill--muted { background: var(--badge-muted-bg); color: var(--badge-muted-fg); }
 
 .ws-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); padding-top: var(--space-8); }
@@ -1285,7 +1283,6 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-panel .ws-chip--success { background: var(--badge-success-bg); color: var(--badge-success-fg); }
 .ws-panel .ws-chip--warning { background: var(--badge-warning-bg); color: var(--badge-warning-fg); }
 .ws-panel .ws-chip--secondary { background: var(--badge-info-bg); color: var(--badge-info-fg); }
-.ws-panel .ws-chip--primary { background: var(--badge-danger-bg); color: var(--badge-danger-fg); }
 .ws-panel .ws-chip--muted { background: var(--badge-muted-bg); border-color: var(--border-default); color: var(--badge-muted-fg); }
 .ws-table--team td:first-child { min-width: 240px; }
 
