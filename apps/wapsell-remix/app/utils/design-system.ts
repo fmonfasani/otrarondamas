@@ -18,7 +18,16 @@ export interface DesignRegistry {
   baselineHash: string;
   published: { number: number; cssHash: string; publishedAt: string | null } | null;
   draft: DesignDraft | null;
+  /** Preset looks that can be loaded into the draft (Owner, 2026-12-03). */
+  presets: DesignPreset[];
   tokens: DesignToken[];
+}
+
+export interface DesignPreset {
+  id: string;
+  name: string;
+  description: string;
+  changedKeys: number;
 }
 
 export interface DesignVersion {

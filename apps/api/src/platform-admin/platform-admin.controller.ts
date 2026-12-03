@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsEmail, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PlatformAdminGuard } from './platform-admin.guard';
@@ -52,6 +52,19 @@ export class DesignDraftDto {
   @IsString()
   @MaxLength(300)
   note?: string;
+}
+
+/** DSM — what to load into the draft: a version number or a preset id. */
+export class DesignLoadDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  version?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  preset?: string;
 }
 
 /** DSM Stage 3 (D-19) — the phone code, when the last one is older than 10 minutes. */
@@ -180,6 +193,14 @@ export class PlatformAdminController {
   @Delete('design-system/draft')
   designDiscardDraft(@CurrentUser() user: AuthenticatedUser) {
     return this.platform.designDiscardDraft(user.id);
+  }
+
+  /** DSM — load a version or a preset into the draft (never publishes). */
+  @CanonicalPermission('PLATFORM_DESIGN_MANAGE')
+  @Post('design-system/draft/load')
+  @HttpCode(200)
+  designLoadDraft(@Body() dto: DesignLoadDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.platform.designLoadDraft(dto, user.id);
   }
 
   /** DSM Stage 3 — publish the draft (blocking checks + recent phone code, D-19). */
