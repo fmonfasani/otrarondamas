@@ -67,7 +67,8 @@ const FAMILY_NAMES: Record<string, string> = {
   font: 'Tipografía',
   metric: 'Tarjetas de métricas',
   icon: 'Contenedor de íconos',
-  badge: 'Etiquetas de estado',
+  button: 'Botones',
+  badge: 'Chips y píldoras',
 };
 
 /** Groups by family (first part of the name), keeping the registry order. */
