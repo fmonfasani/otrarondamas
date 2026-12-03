@@ -9,6 +9,7 @@ import { AuthJwtModule } from './auth-jwt.module';
 import { GoogleStrategy } from './google.strategy';
 import { PermissionsGuard } from './guards/permissions.guard';
 import { AuthorizationGuard } from './guards/authorization.guard';
+import { BusinessRolesShadow } from '../authorization/business-roles';
 import { PrismaModule } from '../prisma/prisma.module';
 import { MembershipModule } from '../membership/membership.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
@@ -59,6 +60,7 @@ import { CompradorController } from './comprador/comprador.controller';
     CompradorService,
     GoogleStrategy,
     PermissionsGuard,
+    BusinessRolesShadow,
     AuthorizationGuard,
   ],
   // AuthService exported: AuthorizationsService (D-06) injects it to
@@ -66,6 +68,7 @@ import { CompradorController } from './comprador/comprador.controller';
   exports: [
     AuthJwtModule,
     PermissionsGuard,
+    BusinessRolesShadow,
     AuthorizationGuard,
     AuthService,
     AuthCustomerService,

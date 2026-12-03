@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { ensureRoleTemplates } from '../authorization/business-roles';
 
 export type NewBusiness = {
   nombre: string;
@@ -29,6 +30,8 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
   const caja =
     (await tx.caja.findUnique({ where: { empresaId: empresa.id } })) ??
     (await tx.caja.create({ data: { empresaId: empresa.id, fondoFijo: input.fondoFijo ?? 0 } }));
+  // OR-B4-060 stage C: every Business starts with the 8 role templates.
+  await ensureRoleTemplates(tx, empresa.id);
 
   let usuario = await tx.usuario.findUnique({ where: { email: ownerEmail } });
   if (usuario && usuario.empresaId !== empresa.id) {

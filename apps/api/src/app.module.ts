@@ -49,6 +49,7 @@ import { ExplorerModule } from './explorer/explorer.module';
 // import { SeoModule } from './seo/seo.module'; // TODO: Fix service imports
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
+import { BusinessRolesShadow } from './authorization/business-roles';
 import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
 
 @Module({
@@ -119,6 +120,8 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
   controllers: [AppController],
   providers: [
     AppService,
+    // OR-B4-060 C1: the global PermissionsGuard compares with each Business's role rows.
+    BusinessRolesShadow,
     // Global guards, in this order: authentication first (populates
     // request.user from the JWT), then permission authorization
     // (@RequirePermission, reads the already populated request.user). See

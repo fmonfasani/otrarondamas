@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -11,6 +12,7 @@ import { PERMISSION_KEY } from '../decorators/require-permission.decorator';
 import { CAPABILITY_KEY } from '../decorators/authorize.decorator';
 import type { AuthenticatedUser } from '../auth.types';
 import { authzEngineMode, decide, shadowCompare } from '../../authorization/authorization-engine';
+import { BusinessRolesShadow } from '../../authorization/business-roles';
 import {
   isPolicyMarker,
   readCanonicalRequirement,
@@ -34,6 +36,8 @@ export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
+    // OR-B4-060 C1: compares with the Business's own role rows; never decides.
+    @Optional() private readonly businessRoles?: BusinessRolesShadow,
   ) {}
 
   /**
@@ -105,6 +109,12 @@ export class PermissionsGuard implements CanActivate {
       declared,
       request,
     });
+    this.businessRoles?.observe({
+      businessId: user.empresaId,
+      legacyRole: currentUser.rol,
+      principalId: user.id,
+      evaluation,
+    });
     if (!allowed) {
       const required = evaluation?.required.length
         ? evaluation.required.join(', ')
@@ -156,7 +166,7 @@ export class PermissionsGuard implements CanActivate {
     );
     // #161: in `shadow` mode the legacy assignment decides and the engine logs; in
     // `enforce` mode (cut-over, OR-B4-026) the role matrix decides.
-    const { allowed } = decide({
+    const { allowed, evaluation } = decide({
       source: 'RequirePermission',
       code: requiredPermission,
       principalId: user.id,
@@ -165,6 +175,12 @@ export class PermissionsGuard implements CanActivate {
       legacyAllowed: currentPermissions.includes(requiredPermission),
       declared: readCanonicalRequirement(context),
       request,
+    });
+    this.businessRoles?.observe({
+      businessId: user.empresaId,
+      legacyRole: currentUser.rol,
+      principalId: user.id,
+      evaluation,
     });
 
     if (!allowed) {

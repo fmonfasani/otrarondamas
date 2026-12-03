@@ -70,6 +70,9 @@ describe('P17-3 — comprador universal', () => {
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarios } } });
     await prisma.userEmpresa.deleteMany({ where: { empresaId: businessId } });
     await prisma.caja.deleteMany({ where: { empresaId: businessId } });
+    // OR-B4-060: every Business now starts with its role templates.
+    await prisma.rolNegocioPermiso.deleteMany({ where: { empresaId: businessId } });
+    await prisma.rolNegocio.deleteMany({ where: { empresaId: businessId } });
     await prisma.membership.deleteMany({ where: { businessId } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarios } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });

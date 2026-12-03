@@ -5,6 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -18,6 +19,7 @@ import {
   decide,
 } from '../../authorization/authorization-engine';
 import { readCanonicalRequirement } from '../../authorization/canonical-permission.decorator';
+import { BusinessRolesShadow } from '../../authorization/business-roles';
 
 /**
  * Hierarchical capability authorization (Phase 2 P1-2).
@@ -45,6 +47,7 @@ export class AuthorizationGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
     private readonly businessContextService: BusinessContextService,
+    @Optional() private readonly businessRoles?: BusinessRolesShadow,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -117,8 +120,8 @@ export class AuthorizationGuard implements CanActivate {
     // #161: `shadow` = RoleTemplate/CapabilityGrant decide and the engine logs;
     // `enforce` (cut-over, OR-B4-026) = the role matrix decides, overrides are ignored (AUTH-04).
     const mode = authzEngineMode();
-    const judge = (legacyAllowed: boolean) =>
-      decide(
+    const judge = (legacyAllowed: boolean) => {
+      const { allowed, evaluation } = decide(
         {
           source: 'Authorize',
           code: requiredCapability,
@@ -130,7 +133,16 @@ export class AuthorizationGuard implements CanActivate {
           request,
         },
         mode,
-      ).allowed;
+      );
+      // OR-B4-060 C1: compares with the Business's own role rows; never decides.
+      this.businessRoles?.observe({
+        businessId: businessContext.businessId,
+        legacyRole: membership.role,
+        principalId: membership.id,
+        evaluation,
+      });
+      return allowed;
+    };
 
     if (mode === 'enforce') {
       const legacyAllowed = this.legacyCapabilities(membership).has(requiredCapability);
