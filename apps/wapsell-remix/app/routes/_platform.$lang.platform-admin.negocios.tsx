@@ -36,31 +36,31 @@ export default function PlatformBusinesses() {
             defaultValue={search}
             placeholder="Buscar por nombre o tienda"
             aria-label="Buscar negocios"
-            className="min-w-0 flex-1 rounded-xl border border-[#e2ded6] bg-white px-4 py-2.5 text-sm"
+            className="min-w-0 flex-1 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2.5 text-sm"
           />
           <button
             type="submit"
-            className="rounded-xl bg-[#211f1b] px-5 py-2.5 text-sm font-medium text-white"
+            className="rounded-xl bg-[color:var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[color:var(--background-default)]"
           >
             Buscar
           </button>
         </Form>
         <Link
           to={`/${lang}/platform-admin/negocios/nuevo`}
-          className="rounded-xl bg-[#d97757] px-5 py-2.5 text-sm font-semibold text-[#211f1b]"
+          className="rounded-xl bg-[color:var(--action-primary)] px-5 py-2.5 text-sm font-semibold text-[color:var(--text-primary)]"
         >
           Nuevo negocio
         </Link>
       </div>
-      <section className="overflow-hidden rounded-2xl border border-[#e8e4dc] bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] shadow-sm">
         {list.items.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-[#96918a]">
+          <p className="px-6 py-10 text-center text-sm text-[color:var(--text-secondary)]">
             No hay negocios{search ? ' con esa búsqueda' : ''}.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-[#faf9f6] text-xs uppercase tracking-wide text-[#96918a]">
+              <thead className="bg-[color:var(--background-default)] text-xs uppercase tracking-wide text-[color:var(--text-secondary)]">
                 <tr>
                   <th className="px-6 py-3 font-medium">Negocio</th>
                   <th className="px-4 py-3 font-medium">Owner</th>
@@ -71,29 +71,29 @@ export default function PlatformBusinesses() {
                   <th className="px-6 py-3 font-medium">Última actividad</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f0ede7]">
+              <tbody className="divide-y divide-[color:var(--border-default)]">
                 {list.items.map((b) => (
-                  <tr key={b.id} className="hover:bg-[#fcfbf8]">
+                  <tr key={b.id} className="hover:bg-[color:var(--background-default)]">
                     <td className="px-6 py-4">
                       <Link
                         to={`/${lang}/platform-admin/negocios/${b.id}`}
-                        className="font-medium text-[#34312c] underline-offset-2 hover:underline"
+                        className="font-medium text-[color:var(--text-primary)] underline-offset-2 hover:underline"
                       >
                         {b.nombre}
                       </Link>
-                      <span className="block text-xs text-[#96918a]">
+                      <span className="block text-xs text-[color:var(--text-secondary)]">
                         /tienda/{b.slug} · alta {new Date(b.createdAt).toLocaleDateString('es-AR')}
                         {b.cobraOnline ? ' · cobra online' : ''}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-[#615c55]">
+                    <td className="px-4 py-4 text-[color:var(--text-secondary)]">
                       {b.owner ? (
                         <>
                           {b.owner.nombre}
-                          <span className="block text-xs text-[#96918a]">{b.owner.email}</span>
+                          <span className="block text-xs text-[color:var(--text-secondary)]">{b.owner.email}</span>
                         </>
                       ) : (
-                        <span className="text-[#b0aaa1]">Sin Owner</span>
+                        <span className="text-[color:var(--text-secondary)]">Sin Owner</span>
                       )}
                     </td>
                     <td className="px-4 py-4 text-right tabular-nums">{b.equipo}</td>
@@ -102,7 +102,7 @@ export default function PlatformBusinesses() {
                     <td className="px-4 py-4 text-right tabular-nums">
                       {formatMoney(b.vendido30)}
                     </td>
-                    <td className="px-6 py-4 text-[#77736d]">{activityLabel(b.ultimaActividad)}</td>
+                    <td className="px-6 py-4 text-[color:var(--text-secondary)]">{activityLabel(b.ultimaActividad)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -117,7 +117,7 @@ export default function PlatformBusinesses() {
               Anterior
             </Link>
           ) : null}
-          <span className="text-[#77736d]">
+          <span className="text-[color:var(--text-secondary)]">
             Página {list.page} de {pages}
           </span>
           {list.page < pages ? (

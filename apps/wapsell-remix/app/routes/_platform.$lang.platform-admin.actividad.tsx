@@ -46,8 +46,8 @@ export default function PlatformActivity() {
             aria-current={n === months ? 'page' : undefined}
             className={`rounded-full border px-4 py-2 ${
               n === months
-                ? 'border-[#211f1b] bg-[#211f1b] text-white'
-                : 'border-[#e2ded6] bg-white text-[#615c55]'
+                ? 'border-[color:var(--text-primary)] bg-[color:var(--text-primary)] text-[color:var(--background-default)]'
+                : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'
             }`}
           >
             Últimos {n} meses
@@ -85,13 +85,13 @@ export default function PlatformActivity() {
           }
         />
       </div>
-      <section className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm sm:p-6">
         <h2 className="font-semibold">Vendido por mes</h2>
-        <p className="text-sm text-[#77736d]">
+        <p className="text-sm text-[color:var(--text-secondary)]">
           Pasá el mouse (o tocá) una barra para ver el monto.
         </p>
         <div
-          className="mt-6 flex h-48 items-end gap-2 border-b border-[#e8e4dc]"
+          className="mt-6 flex h-48 items-end gap-2 border-b border-[color:var(--border-default)]"
           role="group"
           aria-label="Vendido por mes; también en la tabla debajo"
         >
@@ -104,19 +104,19 @@ export default function PlatformActivity() {
             >
               <span
                 role="tooltip"
-                className={`pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-lg bg-[#211f1b] px-3 py-2 text-xs text-white shadow group-hover:block group-focus:block ${tooltipSide(i, meses.length)}`}
+                className={`pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded-lg bg-[color:var(--text-primary)] px-3 py-2 text-xs text-[color:var(--background-default)] shadow group-hover:block group-focus:block ${tooltipSide(i, meses.length)}`}
               >
                 <strong className="block">{monthLabel(m.mes)}</strong>
                 {formatMoney(m.vendido)} · {numberText(m.ventas + m.pedidos)} operaciones
               </span>
               <span
-                className="mx-auto w-full max-w-12 rounded-t bg-[#d97757] group-hover:bg-[#b85c4a]"
+                className="mx-auto w-full max-w-12 rounded-t bg-[color:var(--action-primary)] group-hover:bg-[color:var(--action-primary-hover)]"
                 style={{ height: `${heights[i]}%` }}
               />
             </button>
           ))}
         </div>
-        <div className="mt-2 flex gap-2 text-center text-xs text-[#96918a]" aria-hidden="true">
+        <div className="mt-2 flex gap-2 text-center text-xs text-[color:var(--text-secondary)]" aria-hidden="true">
           {meses.map((m) => (
             <span key={m.mes} className="flex-1 truncate">
               {monthLabel(m.mes).split(' ')[0]}
@@ -124,10 +124,10 @@ export default function PlatformActivity() {
           ))}
         </div>
       </section>
-      <section className="overflow-hidden rounded-2xl border border-[#e8e4dc] bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-[#faf9f6] text-xs uppercase tracking-wide text-[#96918a]">
+            <thead className="bg-[color:var(--background-default)] text-xs uppercase tracking-wide text-[color:var(--text-secondary)]">
               <tr>
                 <th className="px-6 py-3 font-medium">Mes</th>
                 <th className="px-4 py-3 text-right font-medium">Negocios nuevos</th>
@@ -138,7 +138,7 @@ export default function PlatformActivity() {
                 <th className="px-6 py-3 text-right font-medium">Mensajes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f0ede7]">
+            <tbody className="divide-y divide-[color:var(--border-default)]">
               {[...meses].reverse().map((m) => (
                 <tr key={m.mes}>
                   <td className="px-6 py-3 capitalize">{monthLabel(m.mes)}</td>

@@ -23,9 +23,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 const TONE: Record<Severity, string> = {
-  alta: 'border-[#e8b4a6] bg-[#fbeee9] text-[#9c3d27]',
-  media: 'border-[#ecd9a8] bg-[#fbf5e4] text-[#7a5a12]',
-  baja: 'border-[#e2ded6] bg-[#f7f6f2] text-[#615c55]',
+  alta: 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
+  media: 'border-[color:var(--status-warning-fg)] bg-[color:var(--status-warning-bg)] text-[color:var(--text-primary)]',
+  baja: 'border-[color:var(--border-default)] bg-[color:var(--background-default)] text-[color:var(--text-secondary)]',
 };
 const ICON: Record<Severity, string> = { alta: '!', media: '•', baja: 'i' };
 
@@ -68,8 +68,8 @@ export default function PlatformHealth() {
             aria-current={value === severity ? 'page' : undefined}
             className={`rounded-full border px-4 py-2 ${
               value === severity
-                ? 'border-[#211f1b] bg-[#211f1b] text-white'
-                : 'border-[#e2ded6] bg-white text-[#615c55]'
+                ? 'border-[color:var(--text-primary)] bg-[color:var(--text-primary)] text-[color:var(--background-default)]'
+                : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'
             }`}
           >
             {name}
@@ -77,21 +77,21 @@ export default function PlatformHealth() {
         ))}
       </nav>
       {items.length === 0 ? (
-        <p className="rounded-2xl border border-[#e8e4dc] bg-white px-6 py-10 text-center text-sm text-[#96918a]">
+        <p className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-6 py-10 text-center text-sm text-[color:var(--text-secondary)]">
           Ningún negocio necesita atención{severity ? ' de este tipo' : ''}. Todo en orden.
         </p>
       ) : (
         <ul className="space-y-3">
           {items.map((b) => (
-            <li key={b.id} className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
+            <li key={b.id} className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <Link
                   to={`/${lang}/platform-admin/negocios/${b.id}`}
-                  className="font-semibold text-[#34312c] underline-offset-2 hover:underline"
+                  className="font-semibold text-[color:var(--text-primary)] underline-offset-2 hover:underline"
                 >
                   {b.nombre}
                 </Link>
-                <span className="text-xs text-[#96918a]">/tienda/{b.slug}</span>
+                <span className="text-xs text-[color:var(--text-secondary)]">/tienda/{b.slug}</span>
               </div>
               <ul className="mt-3 space-y-2">
                 {b.alertas.map((a) => (
@@ -108,7 +108,7 @@ export default function PlatformHealth() {
                     <span className="min-w-0">
                       <span className="font-semibold">{SEVERITY_NAMES[a.severidad]}:</span>{' '}
                       {a.detalle}
-                      <span className="block text-[#615c55]">Qué hacer: {a.accion}</span>
+                      <span className="block text-[color:var(--text-secondary)]">Qué hacer: {a.accion}</span>
                     </span>
                   </li>
                 ))}

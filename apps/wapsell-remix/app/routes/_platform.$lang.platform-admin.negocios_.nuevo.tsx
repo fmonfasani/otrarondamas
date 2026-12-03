@@ -67,7 +67,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const field = 'w-full rounded-xl border border-[#e2ded6] bg-white px-4 py-2.5 text-sm';
+const field = 'w-full rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2.5 text-sm';
 
 export default function NewBusiness() {
   const { status } = useLoaderData<typeof loader>();
@@ -83,7 +83,7 @@ export default function NewBusiness() {
     const c = result.created;
     return (
       <PlatformShell title="Negocio creado" subtitle={c.nombre}>
-        <section className="max-w-2xl space-y-4 rounded-2xl border border-[#e8e4dc] bg-white p-6 shadow-sm">
+        <section className="max-w-2xl space-y-4 rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm">
           <p className="text-sm">
             Creamos <b>{c.nombre}</b> (tienda <code>/tienda/{c.slug}</code>) con{' '}
             <b>{c.owner.nombre}</b> como Owner.
@@ -93,15 +93,15 @@ export default function NewBusiness() {
               ? `Le mandamos un mail a ${c.owner.email} para que cree su contraseña.`
               : `El mail a ${c.owner.email} no salió. Pasale este enlace para que cree su contraseña:`}
           </p>
-          <div className="rounded-xl bg-[#f7f6f2] p-4">
-            <p className="text-xs text-[#77736d]">
+          <div className="rounded-xl bg-[color:var(--background-default)] p-4">
+            <p className="text-xs text-[color:var(--text-secondary)]">
               Enlace para crear la contraseña · sirve una vez · vence el{' '}
               {new Date(c.venceEl).toLocaleDateString('es-AR')}
             </p>
             <p className="mt-2 break-all font-mono text-xs">{c.enlace}</p>
             <button
               type="button"
-              className="mt-3 rounded-full border border-[#e2ded6] bg-white px-4 py-2 text-xs font-medium"
+              className="mt-3 rounded-full border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-xs font-medium"
               onClick={() => {
                 void navigator.clipboard?.writeText(c.enlace).then(() => setCopied(true));
               }}
@@ -109,14 +109,14 @@ export default function NewBusiness() {
               {copied ? 'Copiado' : 'Copiar enlace'}
             </button>
           </div>
-          <p className="text-xs text-[#96918a]">
+          <p className="text-xs text-[color:var(--text-secondary)]">
             Este enlace se muestra solo ahora. Si se pierde, el Owner puede usar «Olvidé mi
             contraseña».
           </p>
           <div className="flex gap-3 text-sm">
             <Link
               to={`/${lang}/platform-admin/negocios/${c.id}`}
-              className="font-medium text-[#b85c4a] underline"
+              className="font-medium text-[color:var(--action-primary-strong)] underline"
             >
               Ver el negocio
             </Link>
@@ -133,7 +133,7 @@ export default function NewBusiness() {
     return (
       <PlatformShell title="Nuevo negocio" subtitle="Necesita la verificación en dos pasos">
         <section
-          className="max-w-2xl space-y-3 rounded-2xl border border-[#ecd9a8] bg-[#fbf5e4] p-6 text-[#5c4510]"
+          className="max-w-2xl space-y-3 rounded-2xl border border-[color:var(--status-warning-fg)] bg-[color:var(--status-warning-bg)] p-6 text-[color:var(--text-primary)]"
           role="status"
         >
           <p className="font-semibold">
@@ -154,12 +154,12 @@ export default function NewBusiness() {
 
   return (
     <PlatformShell title="Nuevo negocio" subtitle="Da de alta un negocio con su Owner">
-      <Link to={`/${lang}/platform-admin/negocios`} className="text-sm text-[#77736d] underline">
+      <Link to={`/${lang}/platform-admin/negocios`} className="text-sm text-[color:var(--text-secondary)] underline">
         ← Negocios
       </Link>
       <Form
         method="post"
-        className="max-w-2xl space-y-5 rounded-2xl border border-[#e8e4dc] bg-white p-6 shadow-sm"
+        className="max-w-2xl space-y-5 rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm"
       >
         <fieldset className="space-y-4">
           <legend className="font-semibold">El negocio</legend>
@@ -181,7 +181,7 @@ export default function NewBusiness() {
           </label>
           <label className="block text-sm">
             Dirección de la tienda
-            <span className="mt-1 flex items-center gap-1 text-sm text-[#77736d]">
+            <span className="mt-1 flex items-center gap-1 text-sm text-[color:var(--text-secondary)]">
               app.wapsell.com/tienda/
               <input
                 name="slug"
@@ -197,7 +197,7 @@ export default function NewBusiness() {
                 }}
               />
             </span>
-            <small className="text-xs text-[#96918a]">
+            <small className="text-xs text-[color:var(--text-secondary)]">
               Minúsculas, números y guiones. Después no se cambia: los enlaces compartidos dependen
               de ella.
             </small>
@@ -224,20 +224,20 @@ export default function NewBusiness() {
               maxLength={200}
               className={`${field} mt-1`}
             />
-            <small className="text-xs text-[#96918a]">
+            <small className="text-xs text-[color:var(--text-secondary)]">
               Le llega un mail para crear su contraseña (vence en 7 días).
             </small>
           </label>
         </fieldset>
         {result && !result.ok ? (
-          <p role="alert" className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm text-[#8a2c1d]">
+          <p role="alert" className="rounded-xl bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--action-primary-strong)]">
             {result.message}
           </p>
         ) : null}
         <button
           type="submit"
           disabled={busy}
-          className="rounded-xl bg-[#211f1b] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+          className="rounded-xl bg-[color:var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[color:var(--background-default)] disabled:opacity-60"
         >
           {busy ? 'Creando…' : 'Crear negocio'}
         </button>
