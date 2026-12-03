@@ -32,6 +32,7 @@ jobs:
 
     steps:
       - name: Notify backup started
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         uses: slackapi/slack-github-action@v1
         with:
@@ -47,7 +48,9 @@ jobs:
               }]
             }
 
+      # The SSH action is privileged: keep its credentials out of pull-request runs.
       - name: Create and verify production backup
+        if: github.event_name != 'pull_request'
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           RESTORE_TEST: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.verify_restore) }}
@@ -137,7 +140,7 @@ jobs:
             echo "Backup directory usage: $(du -sh "${BACKUP_DIR}" | cut -f1)"
 
       - name: Notify backup success
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         continue-on-error: true
         uses: slackapi/slack-github-action@v1
         with:
@@ -154,7 +157,7 @@ jobs:
             }
 
       - name: Notify backup failure
-        if: failure()
+        if: failure() && github.event_name != 'pull_request'
         continue-on-error: true
         uses: slackapi/slack-github-action@v1
         with:
