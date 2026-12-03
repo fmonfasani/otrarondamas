@@ -1,8 +1,8 @@
 name: Post-Merge Verification
 
 on:
-  pull_request:
-    types: [closed]
+  # Nightly and on demand. Each merge was already gated by B4 on the same code, so
+  # running the full suite again on every merged PR only doubled the runner time.
   workflow_dispatch:
   # Nightly full regression on main, quarantined suites included, so drift
   # outside the B4 gate is caught within a day. 06:00 UTC = 03:00 ART.
