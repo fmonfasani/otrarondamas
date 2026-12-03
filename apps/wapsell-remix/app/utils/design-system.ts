@@ -4,6 +4,8 @@ export interface DesignToken {
   key: string;
   cssVar: string;
   type: 'color' | 'color-mix' | 'alias' | 'dimension' | 'font-family';
+  /** What the value is once references are followed. */
+  kind: 'color' | 'dimension' | 'font';
   layer: 'primitive' | 'semantic';
   impact: 'low' | 'medium' | 'critical';
   editable: boolean | 'restricted';
@@ -54,6 +56,7 @@ const FAMILY_NAMES: Record<string, string> = {
   feedback: 'Avisos',
   label: 'Etiquetas de estado',
   font: 'Tipografía',
+  metric: 'Tarjetas de métricas',
 };
 
 /** Groups by family (first part of the name), keeping the registry order. */
@@ -86,8 +89,7 @@ export const VERSION_STATUS_NAMES: Record<DesignVersion['status'], string> = {
 };
 
 /** A value the browser can paint as a swatch (colors and references to colors). */
-export const isPaintable = (t: DesignToken) =>
-  t.type === 'color' || t.type === 'color-mix' || (t.type === 'alias' && !/^--(space|radius|font)-/.test(t.cssVar));
+export const isPaintable = (t: DesignToken) => t.kind === 'color';
 
 // ------------------------------------------------------------------ Stage 3: draft and publish
 

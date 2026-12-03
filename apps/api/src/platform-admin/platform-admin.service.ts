@@ -395,7 +395,9 @@ export class PlatformAdminService {
       baselineHash: BASELINE_HASH,
       published: published && {
         number: published.number,
-        cssHash: published.cssHash,
+        // From the effective values (tokens added after this version take their registry value),
+        // so it always matches the ETag of tokens.css.
+        cssHash: cssOf(pub).hash,
         publishedAt: published.publishedAt,
       },
       draft: draft && {
@@ -425,7 +427,7 @@ export class PlatformAdminService {
         status: v.status,
         isBaseline: v.isBaseline,
         note: v.note,
-        cssHash: v.cssHash,
+        cssHash: cssOf(now).hash,
         createdById: v.createdById,
         createdAt: v.createdAt,
         publishedAt: v.publishedAt,

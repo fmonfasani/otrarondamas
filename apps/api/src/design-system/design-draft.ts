@@ -1,6 +1,16 @@
 import { createHash } from 'node:crypto';
 import { checkTokens, type CheckResult } from './design-contrast';
-import { REGISTRY, generateCss, typeOf, type TokenDefinition, type TokenType } from './design-tokens.registry';
+import {
+  REGISTRY,
+  generateCss,
+  kindOf,
+  typeOf,
+  type TokenDefinition,
+  type TokenKind,
+  type TokenType,
+} from './design-tokens.registry';
+
+const KIND_NAMES: Record<TokenKind, string> = { color: 'un color', dimension: 'una medida', font: 'una tipografía' };
 
 /**
  * DSM-WAPSELL-001 Stage 3 — pure rules of a draft: which changes are allowed, the effective
@@ -21,11 +31,12 @@ export class DraftError extends Error {
   }
 }
 
-/** The types a token may take: a color stays a color (hex, mix or reference); a size stays a size. */
+/** The types a token may take: a color stays a color (hex, mix or reference to a color); a size
+ *  stays a size (px or reference to a size); a font list stays a font list. */
 function allowedTypes(def: TokenDefinition): readonly TokenType[] {
-  return COLOR_TYPES.includes(def.type) && !/^--(space|radius|font)-/.test(def.cssVar)
-    ? COLOR_TYPES
-    : [def.type];
+  if (def.kind === 'color') return COLOR_TYPES;
+  if (def.kind === 'dimension') return ['dimension', 'alias'];
+  return ['font-family'];
 }
 
 /** Effective values of a stored version: registry baseline, overlaid with the stored values. */
@@ -62,6 +73,13 @@ export function applyChanges(
     if (type === 'alias' && value === `var(${cssVar})`)
       throw new DraftError(`${cssVar} no puede apuntarse a sí mismo.`, cssVar);
     next[cssVar] = value;
+  }
+  // Every reference must end in the same kind of value (a color never points at a size).
+  const all = new Map(Object.entries(next));
+  for (const [cssVar] of entries) {
+    const def = BY_VAR.get(cssVar)!;
+    if (kindOf(next[cssVar], all) !== def.kind)
+      throw new DraftError(`${cssVar} tiene que seguir siendo ${KIND_NAMES[def.kind]}.`, cssVar);
   }
   return next;
 }

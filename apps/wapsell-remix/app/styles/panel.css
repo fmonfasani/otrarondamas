@@ -1160,15 +1160,15 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 /* DS 2.0 MetricCard: white matte surface, thin neutral border, one tinted icon container;
    the color is a hint in the icon, never a full card fill. */
 .ws-kpi {
-  display: flex; align-items: flex-start; gap: var(--space-16);
-  min-width: 0; padding: 20px; border: 1px solid var(--border-default); border-radius: var(--radius-card);
+  display: flex; align-items: flex-start; gap: var(--metric-card-gap);
+  min-width: 0; padding: var(--metric-card-padding); border: 1px solid var(--border-default); border-radius: var(--radius-card);
   background: var(--surface-card); text-decoration: none; color: inherit;
 }
 a.ws-kpi:hover { border-color: var(--text-muted); }
 a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .ws-kpi__icon {
   display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
-  width: 48px; height: 48px; border-radius: var(--radius-control); background: var(--background-subtle);
+  width: var(--metric-card-icon-size); height: var(--metric-card-icon-size); border-radius: var(--radius-control); background: var(--background-subtle);
 }
 .ws-kpi__icon--blue { background: var(--tone-blue-bg); color: var(--tone-blue-fg); }
 .ws-kpi__icon--orange { background: var(--tone-orange-bg); color: var(--tone-orange-fg); }
@@ -1178,8 +1178,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-kpi__icon--neutral { color: var(--text-primary); }
 .ws-kpi__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-kpi__value { font-size: clamp(18px, 1.45vw, 24px); font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; white-space: nowrap; }
-.ws-kpi__label { font-size: 14px; color: var(--text-secondary); }
-.ws-kpi__note { font-size: 12px; color: var(--text-secondary); }
+.ws-kpi__label { font-size: var(--metric-card-label-size); color: var(--text-secondary); }
+.ws-kpi__note { font-size: var(--metric-card-note-size); color: var(--text-secondary); }
 .ws-kpi__delta {
   display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
   margin-top: 6px; padding: 3px 8px; border-radius: var(--radius-pill);

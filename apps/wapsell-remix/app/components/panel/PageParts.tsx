@@ -53,39 +53,47 @@ export interface Kpi {
   to?: string;
 }
 
+/**
+ * MetricCard (DSM-WAPSELL-001 §11.1): one card, a link when it has `to`. Sizes come from the
+ * --metric-card-* tokens; the tone tints only the icon container. Icon is decorative; value and
+ * label carry the meaning, and the delta has text, not only color.
+ */
+export function MetricCard({ kpi }: Readonly<{ kpi: Kpi }>) {
+  const body = (
+    <>
+      <span className={`ws-kpi__icon ws-kpi__icon--${kpi.tone}`} aria-hidden="true">
+        <kpi.icon size={22} />
+      </span>
+      <span className="ws-kpi__text">
+        <b className="ws-kpi__value">{kpi.value}</b>
+        <span className="ws-kpi__label">{kpi.label}</span>
+        {kpi.note ? <span className="ws-kpi__note">{kpi.note}</span> : null}
+        {kpi.delta ? (
+          <span className={`ws-kpi__delta ws-kpi__delta--${kpi.delta.trend}`}>
+            {kpi.delta.trend === 'up' ? <ArrowUp size={13} aria-hidden="true" /> : null}
+            {kpi.delta.trend === 'down' ? <ArrowDown size={13} aria-hidden="true" /> : null}
+            {kpi.delta.text}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  return kpi.to ? (
+    <Link to={kpi.to} className={`ws-kpi ws-kpi--${kpi.tone}`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={`ws-kpi ws-kpi--${kpi.tone}`}>{body}</div>
+  );
+}
+
+/** A row of MetricCards with an accessible name. */
 export function KpiCards({ items, label }: Readonly<{ items: Kpi[]; label: string }>) {
   return (
     <section className="ws-kpis" aria-label={label}>
-      {items.map((kpi) => {
-        const body = (
-          <>
-            <span className={`ws-kpi__icon ws-kpi__icon--${kpi.tone}`} aria-hidden="true">
-              <kpi.icon size={22} />
-            </span>
-            <span className="ws-kpi__text">
-              <b className="ws-kpi__value">{kpi.value}</b>
-              <span className="ws-kpi__label">{kpi.label}</span>
-              {kpi.note ? <span className="ws-kpi__note">{kpi.note}</span> : null}
-              {kpi.delta ? (
-                <span className={`ws-kpi__delta ws-kpi__delta--${kpi.delta.trend}`}>
-                  {kpi.delta.trend === 'up' ? <ArrowUp size={13} aria-hidden="true" /> : null}
-                  {kpi.delta.trend === 'down' ? <ArrowDown size={13} aria-hidden="true" /> : null}
-                  {kpi.delta.text}
-                </span>
-              ) : null}
-            </span>
-          </>
-        );
-        return kpi.to ? (
-          <Link key={kpi.label} to={kpi.to} className={`ws-kpi ws-kpi--${kpi.tone}`}>
-            {body}
-          </Link>
-        ) : (
-          <div key={kpi.label} className={`ws-kpi ws-kpi--${kpi.tone}`}>
-            {body}
-          </div>
-        );
-      })}
+      {items.map((kpi) => (
+        <MetricCard key={kpi.label} kpi={kpi} />
+      ))}
     </section>
   );
 }
