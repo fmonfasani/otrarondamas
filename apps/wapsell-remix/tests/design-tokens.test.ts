@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -189,5 +189,15 @@ describe('Design System 2.0 tokens — WCAG 2.2 AA', () => {
     // The dark map stays dark by the Owner's decision (OR-B4-054, tracking and courier screens).
     const light = sheet('map.css').split('\n').filter((l) => !l.includes('oscuro'));
     expect(light.join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
+  });
+
+  it('the platform admin takes its colors from the registry (no hex, no white/black classes)', () => {
+    const dirs = [join(__dirname, '../app/routes'), join(__dirname, '../app/components/platform')];
+    for (const dir of dirs) {
+      for (const f of readdirSync(dir).filter((n) => (n.startsWith('_platform') || dir.endsWith('platform')) && n.endsWith('.tsx'))) {
+        const code = readFileSync(join(dir, f), 'utf8');
+        expect([f, code.match(/-\[#[0-9a-fA-F]{3,8}\]|\b(?:bg|text|border)-(?:white|black)\b|color: '#[0-9a-fA-F]{3,8}'|stroke="#/g) ?? []]).toEqual([f, []]);
+      }
+    }
   });
 });

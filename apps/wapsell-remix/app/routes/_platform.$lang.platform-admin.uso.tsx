@@ -32,23 +32,23 @@ export default function PlatformAdoption() {
       {groups.map((g) => (
         <section
           key={g.title}
-          className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm sm:p-6"
+          className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm sm:p-6"
         >
           <h2 className="font-semibold">{g.title}</h2>
           <ul className="mt-5 space-y-5">
             {g.rows.map((f) => (
               <li key={f.clave}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="font-medium text-[#34312c]">{f.nombre}</span>
-                  <span className="whitespace-nowrap tabular-nums text-[#615c55]">
-                    <strong className="text-[#211f1b]">{f.porcentaje} %</strong> ·{' '}
+                  <span className="font-medium text-[color:var(--text-primary)]">{f.nombre}</span>
+                  <span className="whitespace-nowrap tabular-nums text-[color:var(--text-secondary)]">
+                    <strong className="text-[color:var(--text-primary)]">{f.porcentaje} %</strong> ·{' '}
                     {numberText(f.negocios)} {f.negocios === 1 ? 'negocio' : 'negocios'}
                   </span>
                 </div>
                 {/* The % is already in the text above; the bar is only visual. */}
-                <div className="mt-2 h-2 rounded-full bg-[#f0ede7]" aria-hidden="true" data-uso-bar>
+                <div className="mt-2 h-2 rounded-full bg-[color:var(--background-subtle)]" aria-hidden="true" data-uso-bar>
                   <div
-                    className="h-2 rounded-full bg-[#d97757]"
+                    className="h-2 rounded-full bg-[color:var(--action-primary)]"
                     style={{ width: `${f.porcentaje > 0 ? Math.max(2, f.porcentaje) : 0}%` }}
                   />
                 </div>
@@ -57,7 +57,7 @@ export default function PlatformAdoption() {
           </ul>
         </section>
       ))}
-      <p className="text-xs text-[#96918a]">
+      <p className="text-xs text-[color:var(--text-secondary)]">
         Una función baja te dice qué explicar mejor: por ejemplo, si pocos cobran online, conviene
         mostrarles cómo conectar Mercado Pago.
       </p>

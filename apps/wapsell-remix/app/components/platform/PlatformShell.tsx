@@ -21,15 +21,15 @@ export function PlatformShell({
   const { lang = 'es' } = useParams();
   const base = `/${lang}/platform-admin`;
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex whitespace-nowrap rounded-xl px-4 py-3 ${isActive ? 'bg-[#fbf0e9] font-semibold text-[#b85c4a]' : 'text-[#615c55] hover:bg-[#f7f6f2]'}`;
+    `flex whitespace-nowrap rounded-xl px-4 py-3 ${isActive ? 'bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--action-primary-strong)]' : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--background-default)]'}`;
   return (
-    <main className="min-h-screen bg-[#f7f6f2] text-[#211f1b]">
+    <main className="min-h-screen bg-[color:var(--background-default)] text-[color:var(--text-primary)]">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-[#e9e5dd] bg-white p-6 lg:flex lg:flex-col">
+        <aside className="hidden w-64 shrink-0 border-r border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 lg:flex lg:flex-col">
           <a href={base} className="text-2xl font-bold tracking-tight">
-            wapsell<span className="text-[#d97757]">.</span>
+            wapsell<span className="text-[color:var(--action-primary-strong)]">.</span>
           </a>
-          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#99938b]">
+          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--text-secondary)]">
             Plataforma
           </p>
           <nav className="mt-10 space-y-2 text-sm" aria-label="Plataforma">
@@ -39,22 +39,22 @@ export function PlatformShell({
               </NavLink>
             ))}
           </nav>
-          <div className="mt-auto rounded-xl bg-[#f7f6f2] p-4">
-            <p className="text-xs font-semibold text-[#615c55]">Solo lectura</p>
-            <p className="mt-1 text-xs text-[#99938b]">
+          <div className="mt-auto rounded-xl bg-[color:var(--background-default)] p-4">
+            <p className="text-xs font-semibold text-[color:var(--text-secondary)]">Solo lectura</p>
+            <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
               Totales por negocio, sin datos de sus clientes. Abrir o crear un negocio queda
               registrado en Auditoría.
             </p>
           </div>
         </aside>
         <section className="min-w-0 flex-1">
-          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e9e5dd] bg-white px-5 py-4 sm:px-8">
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-5 py-4 sm:px-8">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#99938b]">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[color:var(--text-secondary)]">
                 Wapsell · Plataforma
               </p>
               <h1 className="mt-1 text-lg font-semibold">{title}</h1>
-              {subtitle ? <p className="text-sm text-[#77736d]">{subtitle}</p> : null}
+              {subtitle ? <p className="text-sm text-[color:var(--text-secondary)]">{subtitle}</p> : null}
             </div>
             <nav
               className="order-last -mx-1 flex w-full gap-1 overflow-x-auto text-sm lg:hidden"
@@ -69,7 +69,7 @@ export function PlatformShell({
             <Form method="post" action="/logout" className="hidden sm:block">
               <button
                 type="submit"
-                className="rounded-full border border-[#e2ded6] px-4 py-2 text-xs font-medium text-[#615c55]"
+                className="rounded-full border border-[color:var(--border-default)] px-4 py-2 text-xs font-medium text-[color:var(--text-secondary)]"
               >
                 Cerrar sesión
               </button>
@@ -88,10 +88,10 @@ export function MetricCard({
   detail,
 }: Readonly<{ label: string; value: string; detail?: string }>) {
   return (
-    <article className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
-      <p className="text-sm font-medium text-[#77736d]">{label}</p>
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-[#211f1b]">{value}</p>
-      {detail ? <p className="mt-2 text-xs text-[#96918a]">{detail}</p> : null}
+    <article className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
+      <p className="text-sm font-medium text-[color:var(--text-secondary)]">{label}</p>
+      <p className="mt-3 text-3xl font-semibold tracking-tight text-[color:var(--text-primary)]">{value}</p>
+      {detail ? <p className="mt-2 text-xs text-[color:var(--text-secondary)]">{detail}</p> : null}
     </article>
   );
 }

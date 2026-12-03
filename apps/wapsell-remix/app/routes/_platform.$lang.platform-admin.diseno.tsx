@@ -145,12 +145,12 @@ export default function PlatformDesign() {
       </div>
 
       {result?.ok && (
-        <p role="status" className="rounded-xl border border-[#cfe5c4] bg-[#eef7e8] px-4 py-3 text-sm text-[#2f5d22]">
+        <p role="status" className="rounded-xl border border-[color:var(--status-success-fg)] bg-[color:var(--status-success-bg)] px-4 py-3 text-sm text-[color:var(--status-success-strong)]">
           {result.ok}
         </p>
       )}
       {result?.error && (
-        <p role="alert" className="rounded-xl border border-[#e8b4a6] bg-[#fbeee9] px-4 py-3 text-sm text-[#9c3d27]">
+        <p role="alert" className="rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--action-primary-strong)]">
           {result.error}
         </p>
       )}
@@ -163,8 +163,8 @@ export default function PlatformDesign() {
             aria-current={value === view ? 'page' : undefined}
             className={`rounded-full border px-4 py-2 ${
               value === view
-                ? 'border-[#211f1b] bg-[#211f1b] text-white'
-                : 'border-[#e2ded6] bg-white text-[#615c55]'
+                ? 'border-[color:var(--text-primary)] bg-[color:var(--text-primary)] text-[color:var(--background-default)]'
+                : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'
             }`}
           >
             {name}
@@ -185,11 +185,11 @@ function Swatch({ t, value }: { t: DesignToken; value?: string }) {
   return isPaintable(t) ? (
     <span
       aria-hidden="true"
-      className="block h-7 w-7 shrink-0 rounded-lg border border-[#e2ded6]"
+      className="block h-7 w-7 shrink-0 rounded-lg border border-[color:var(--border-default)]"
       style={value ? ({ [t.cssVar]: value, background: `var(${t.cssVar})` } as CSSProperties) : { background: `var(${t.cssVar})` }}
     />
   ) : (
-    <span className="w-7 shrink-0 text-xs text-[#96918a]">{t.type === 'dimension' ? 'px' : 'Aa'}</span>
+    <span className="w-7 shrink-0 text-xs text-[color:var(--text-secondary)]">{t.type === 'dimension' ? 'px' : 'Aa'}</span>
   );
 }
 
@@ -203,9 +203,9 @@ function SearchBox({ view, query }: { view: string; query: string }) {
         name="q"
         defaultValue={query}
         placeholder="Buscar por nombre o valor (ej. action, #d97757)"
-        className="min-w-0 flex-1 rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm"
+        className="min-w-0 flex-1 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm"
       />
-      <button className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white">Buscar</button>
+      <button className="rounded-xl border border-[color:var(--text-primary)] bg-[color:var(--text-primary)] px-4 py-2 text-sm text-[color:var(--background-default)]">Buscar</button>
     </Form>
   );
 }
@@ -216,18 +216,18 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
     <>
       <SearchBox view="tokens" query={query} />
       {groups.length === 0 ? (
-        <p className="rounded-2xl border border-[#e8e4dc] bg-white px-6 py-10 text-center text-sm text-[#96918a]">
+        <p className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-6 py-10 text-center text-sm text-[color:var(--text-secondary)]">
           Ningún valor coincide con «{query}».
         </p>
       ) : (
         groups.map((g) => (
-          <section key={g.family} className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
-            <h2 className="mb-3 font-semibold text-[#34312c]">
-              {g.name} <span className="text-sm font-normal text-[#96918a]">({g.items.length})</span>
+          <section key={g.family} className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
+            <h2 className="mb-3 font-semibold text-[color:var(--text-primary)]">
+              {g.name} <span className="text-sm font-normal text-[color:var(--text-secondary)]">({g.items.length})</span>
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="text-xs uppercase tracking-wide text-[#96918a]">
+                <thead className="text-xs uppercase tracking-wide text-[color:var(--text-secondary)]">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Muestra</th>
                     <th className="py-2 pr-3 font-medium">Nombre</th>
@@ -237,19 +237,19 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
                 </thead>
                 <tbody>
                   {g.items.map((t) => (
-                    <tr key={t.cssVar} className="border-t border-[#f0ece4]">
+                    <tr key={t.cssVar} className="border-t border-[color:var(--border-default)]">
                       <td className="py-2 pr-3"><Swatch t={t} value={t.published ?? undefined} /></td>
-                      <td className="py-2 pr-3 font-mono text-xs text-[#34312c]">{t.cssVar}</td>
-                      <td className="py-2 pr-3 font-mono text-xs text-[#615c55]">
+                      <td className="py-2 pr-3 font-mono text-xs text-[color:var(--text-primary)]">{t.cssVar}</td>
+                      <td className="py-2 pr-3 font-mono text-xs text-[color:var(--text-secondary)]">
                         {t.published ?? t.baseline}
                         {t.published !== null && t.published !== t.baseline && (
-                          <span className="ml-2 rounded-full bg-[#fbf5e4] px-2 py-0.5 text-[#7a5a12]">distinto del código</span>
+                          <span className="ml-2 rounded-full bg-[color:var(--status-warning-bg)] px-2 py-0.5 text-[color:var(--text-primary)]">distinto del código</span>
                         )}
                       </td>
-                      <td className="py-2 pr-3 text-xs text-[#615c55]">
+                      <td className="py-2 pr-3 text-xs text-[color:var(--text-secondary)]">
                         {editableName(t.editable)}
                         {t.impact === 'critical' && (
-                          <span className="ml-2 rounded-full bg-[#fbeee9] px-2 py-0.5 text-[#9c3d27]">crítico</span>
+                          <span className="ml-2 rounded-full bg-[color:var(--status-danger-bg)] px-2 py-0.5 text-[color:var(--action-primary-strong)]">crítico</span>
                         )}
                       </td>
                     </tr>
@@ -266,7 +266,7 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
 
 function CodeField({ id }: { id: string }) {
   return (
-    <label className="flex flex-col gap-1 text-sm text-[#615c55]" htmlFor={id}>
+    <label className="flex flex-col gap-1 text-sm text-[color:var(--text-secondary)]" htmlFor={id}>
       Código de tu app de autenticación
       <input
         id={id}
@@ -276,7 +276,7 @@ function CodeField({ id }: { id: string }) {
         pattern="[0-9]{6}"
         maxLength={6}
         required
-        className="w-40 rounded-xl border border-[#e2ded6] bg-white px-3 py-2 font-mono text-base tracking-widest"
+        className="w-40 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-2 font-mono text-base tracking-widest"
       />
     </label>
   );
@@ -292,17 +292,17 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
   );
   return (
     <>
-      <section className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm" aria-labelledby="dsm-draft">
-        <h2 id="dsm-draft" className="font-semibold text-[#34312c]">
+      <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm" aria-labelledby="dsm-draft">
+        <h2 id="dsm-draft" className="font-semibold text-[color:var(--text-primary)]">
           {draft ? `Borrador (versión ${draft.number})` : 'Todavía no hay borrador'}
         </h2>
-        <p className="mt-1 text-sm text-[#615c55]">
+        <p className="mt-1 text-sm text-[color:var(--text-secondary)]">
           {draft
             ? `${plural(draft.changed.length, 'valor distinto', 'valores distintos')} de la versión publicada. Nadie lo ve hasta que lo publiques.`
             : 'Cambiá uno o más valores abajo y guardá: se crea un borrador que nadie ve hasta que lo publiques.'}
         </p>
         {draft && draft.failed.length > 0 && (
-          <div role="alert" className="mt-4 rounded-xl border border-[#e8b4a6] bg-[#fbeee9] p-4 text-sm text-[#9c3d27]">
+          <div role="alert" className="mt-4 rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] p-4 text-sm text-[color:var(--action-primary-strong)]">
             <p className="font-semibold">No se puede publicar: estos controles no se cumplen</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {draft.failed.map((c) => (
@@ -314,7 +314,7 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
           </div>
         )}
         {draft && draft.failed.length === 0 && draft.changed.length > 0 && (
-          <p className="mt-4 rounded-xl border border-[#cfe5c4] bg-[#eef7e8] px-4 py-3 text-sm text-[#2f5d22]">
+          <p className="mt-4 rounded-xl border border-[color:var(--status-success-fg)] bg-[color:var(--status-success-bg)] px-4 py-3 text-sm text-[color:var(--status-success-strong)]">
             Cumple los {numberText(draft.checks.length)} controles de contraste y distinción de colores.
           </p>
         )}
@@ -325,18 +325,18 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
               {needCode && <CodeField id="dsm-code-publish" />}
               <button
                 disabled={busy || !draft.publishable}
-                className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white disabled:opacity-40"
+                className="rounded-xl border border-[color:var(--text-primary)] bg-[color:var(--text-primary)] px-4 py-2 text-sm text-[color:var(--background-default)] disabled:opacity-40"
               >
                 Publicar
               </button>
             </Form>
             <Form method="post">
               <input type="hidden" name="intent" value="discard" />
-              <button disabled={busy} className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm text-[#615c55]">
+              <button disabled={busy} className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm text-[color:var(--text-secondary)]">
                 Descartar borrador
               </button>
             </Form>
-            <Link to="?vista=componentes" className="px-2 py-2 text-sm text-[#615c55] underline underline-offset-2">
+            <Link to="?vista=componentes" className="px-2 py-2 text-sm text-[color:var(--text-secondary)] underline underline-offset-2">
               Ver cómo queda
             </Link>
           </div>
@@ -348,9 +348,9 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
       <Form method="post" className="flex flex-col gap-4">
         <input type="hidden" name="intent" value="save" />
         {groups.map((g) => (
-          <fieldset key={g.family} className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
-            <legend className="px-1 font-semibold text-[#34312c]">{g.name}</legend>
-            <ul className="divide-y divide-[#f0ece4]">
+          <fieldset key={g.family} className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
+            <legend className="px-1 font-semibold text-[color:var(--text-primary)]">{g.name}</legend>
+            <ul className="divide-y divide-[color:var(--border-default)]">
               {g.items.map((t) => {
                 const value = currentValue(t);
                 const hex = pickerHex(value);
@@ -358,18 +358,18 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
                 return (
                   <li key={t.cssVar} className="flex flex-wrap items-center gap-3 py-2">
                     <Swatch t={t} value={value} />
-                    <label htmlFor={`v-${t.cssVar}`} className="min-w-0 flex-1 font-mono text-xs text-[#34312c]">
+                    <label htmlFor={`v-${t.cssVar}`} className="min-w-0 flex-1 font-mono text-xs text-[color:var(--text-primary)]">
                       {t.cssVar}
-                      {t.impact === 'critical' && <span className="ml-2 font-sans text-[#9c3d27]">crítico</span>}
-                      {failedTokens.has(t.cssVar) && <span className="ml-2 font-sans text-[#9c3d27]">· no cumple</span>}
-                      {changed && <span className="ml-2 font-sans text-[#7a5a12]">· cambiado (publicado: {t.published})</span>}
+                      {t.impact === 'critical' && <span className="ml-2 font-sans text-[color:var(--action-primary-strong)]">crítico</span>}
+                      {failedTokens.has(t.cssVar) && <span className="ml-2 font-sans text-[color:var(--action-primary-strong)]">· no cumple</span>}
+                      {changed && <span className="ml-2 font-sans text-[color:var(--text-primary)]">· cambiado (publicado: {t.published})</span>}
                     </label>
                     {hex && t.type === 'color' && (
                       <input
                         type="color"
                         aria-label={`Elegir color para ${t.cssVar}`}
                         defaultValue={hex}
-                        className="h-8 w-10 cursor-pointer rounded border border-[#e2ded6] bg-white"
+                        className="h-8 w-10 cursor-pointer rounded border border-[color:var(--border-default)] bg-[color:var(--surface-card)]"
                         onChange={(e) => {
                           const text = document.getElementById(`v-${t.cssVar}`) as HTMLInputElement | null;
                           if (text) text.value = e.currentTarget.value;
@@ -382,13 +382,13 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
                       defaultValue={value}
                       spellCheck={false}
                       maxLength={120}
-                      className="w-full rounded-lg border border-[#e2ded6] bg-white px-3 py-1.5 font-mono text-xs sm:w-80"
+                      className="w-full rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-1.5 font-mono text-xs sm:w-80"
                     />
                     {changed && t.published && (
                       <button
                         type="submit"
                         form={`reset-${t.cssVar}`}
-                        className="text-xs text-[#615c55] underline underline-offset-2"
+                        className="text-xs text-[color:var(--text-secondary)] underline underline-offset-2"
                       >
                         Volver al publicado
                       </button>
@@ -399,21 +399,21 @@ function DraftView({ registry, query, needCode }: { registry: DesignRegistry; qu
             </ul>
           </fieldset>
         ))}
-        <label className="flex flex-col gap-1 text-sm text-[#615c55]" htmlFor="dsm-note">
+        <label className="flex flex-col gap-1 text-sm text-[color:var(--text-secondary)]" htmlFor="dsm-note">
           Nota de la versión (opcional)
           <input
             id="dsm-note"
             name="note"
             maxLength={300}
             defaultValue={draft?.note ?? ''}
-            className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm"
+            className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm"
           />
         </label>
-        <div className="sticky bottom-0 flex flex-wrap gap-3 border-t border-[#e8e4dc] bg-[#f7f6f2] py-3">
-          <button disabled={busy} className="rounded-xl border border-[#211f1b] bg-[#211f1b] px-4 py-2 text-sm text-white disabled:opacity-40">
+        <div className="sticky bottom-0 flex flex-wrap gap-3 border-t border-[color:var(--border-default)] bg-[color:var(--background-default)] py-3">
+          <button disabled={busy} className="rounded-xl border border-[color:var(--text-primary)] bg-[color:var(--text-primary)] px-4 py-2 text-sm text-[color:var(--background-default)] disabled:opacity-40">
             Guardar borrador
           </button>
-          <span className="self-center text-xs text-[#96918a]">
+          <span className="self-center text-xs text-[color:var(--text-secondary)]">
             Se guarda aunque algún control no se cumpla; solo no se puede publicar.
           </span>
         </div>
@@ -468,14 +468,14 @@ function ComponentsView({ registry }: { registry: DesignRegistry }) {
   ];
   return (
     <>
-      <p className="text-sm text-[#615c55]">
+      <p className="text-sm text-[color:var(--text-secondary)]">
         Los componentes del panel de cada negocio, con datos de ejemplo.
         {registry.draft ? ' A la izquierda lo publicado, a la derecha el borrador.' : ' No hay borrador para comparar.'}
       </p>
       <div className={`grid gap-4 ${panes.length > 1 ? 'xl:grid-cols-2' : ''}`}>
         {panes.map(([name, vars]) => (
           <section key={name} aria-label={name} className="flex min-w-0 flex-col gap-2">
-            <h2 className="text-sm font-semibold text-[#34312c]">{name}</h2>
+            <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">{name}</h2>
             <div data-dsm-preview className="ws-panel" style={{ ...frame, ...vars } as CSSProperties}>
               <Gallery />
             </div>
@@ -491,18 +491,18 @@ function HistoryView({ versions, hasDraft, needCode }: { versions: DesignVersion
   return (
     <ul className="space-y-3">
       {versions.map((v) => (
-        <li key={v.number} className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
+        <li key={v.number} className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-semibold text-[#34312c]">
+            <span className="font-semibold text-[color:var(--text-primary)]">
               Versión {v.number}
-              {v.isBaseline && <span className="ml-2 text-sm font-normal text-[#96918a]">(punto de partida)</span>}
+              {v.isBaseline && <span className="ml-2 text-sm font-normal text-[color:var(--text-secondary)]">(punto de partida)</span>}
             </span>
-            <span className="rounded-full border border-[#e2ded6] px-3 py-1 text-xs text-[#615c55]">
+            <span className="rounded-full border border-[color:var(--border-default)] px-3 py-1 text-xs text-[color:var(--text-secondary)]">
               {VERSION_STATUS_NAMES[v.status]}
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#615c55]">{v.note ?? 'Sin nota'}</p>
-          <p className="mt-1 text-xs text-[#96918a]">
+          <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{v.note ?? 'Sin nota'}</p>
+          <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
             {v.publishedAt ? `Publicada ${dateText(v.publishedAt)}` : `Creada ${dateText(v.createdAt)}`}
             {!v.isBaseline && ` · ${plural(v.changedKeys, 'valor cambiado', 'valores cambiados')}`}
           </p>
@@ -514,7 +514,7 @@ function HistoryView({ versions, hasDraft, needCode }: { versions: DesignVersion
               <button
                 disabled={busy || hasDraft}
                 title={hasDraft ? 'Publicá o descartá el borrador antes de restaurar' : undefined}
-                className="rounded-xl border border-[#e2ded6] bg-white px-4 py-2 text-sm text-[#34312c] disabled:opacity-40"
+                className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm text-[color:var(--text-primary)] disabled:opacity-40"
               >
                 Restaurar esta versión
               </button>

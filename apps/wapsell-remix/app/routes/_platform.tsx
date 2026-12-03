@@ -27,20 +27,20 @@ export function ErrorBoundary() {
   const denied = isRouteErrorResponse(error) && error.status === 403;
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] p-6 text-[#211f1b]">
-      <div className="max-w-md rounded-2xl border border-[#e8e4dc] bg-white p-8 text-center shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#99938b]">Wapsell · Plataforma</p>
+    <main className="flex min-h-screen items-center justify-center bg-[color:var(--background-default)] p-6 text-[color:var(--text-primary)]">
+      <div className="max-w-md rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-8 text-center shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--text-secondary)]">Wapsell · Plataforma</p>
         <h1 className="mt-3 text-xl font-semibold">
           {denied ? 'Sección reservada' : missing ? 'No encontrado' : 'No pudimos cargar la plataforma'}
         </h1>
-        <p className="mt-2 text-sm text-[#77736d]">
+        <p className="mt-2 text-sm text-[color:var(--text-secondary)]">
           {denied
             ? 'Esta sección es solo para el equipo administrador de Wapsell.'
             : missing
               ? 'Ese negocio no existe.'
               : 'Probá de nuevo en unos minutos.'}
         </p>
-        <a href="/panel" className="mt-6 inline-block text-sm font-medium text-[#b85c4a] underline">
+        <a href="/panel" className="mt-6 inline-block text-sm font-medium text-[color:var(--action-primary-strong)] underline">
           Ir a mi panel
         </a>
       </div>

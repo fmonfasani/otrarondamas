@@ -35,17 +35,17 @@ export function LineChart({
       .join(' ');
   if (labels.length === 0) {
     return (
-      <figure className="rounded-2xl border border-[#e8e4dc] bg-white p-5">
-        <figcaption className="text-sm font-medium text-[#77736d]">{title}</figcaption>
-        <p className="mt-6 text-sm text-[#99938b]">Todavía no hay minutos guardados en este rango.</p>
+      <figure className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5">
+        <figcaption className="text-sm font-medium text-[color:var(--text-secondary)]">{title}</figcaption>
+        <p className="mt-6 text-sm text-[color:var(--text-secondary)]">Todavía no hay minutos guardados en este rango.</p>
       </figure>
     );
   }
   return (
-    <figure className="rounded-2xl border border-[#e8e4dc] bg-white p-5">
+    <figure className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-[#77736d]">{title}</span>
-        <span className="flex flex-wrap gap-3 text-xs text-[#77736d]">
+        <span className="text-sm font-medium text-[color:var(--text-secondary)]">{title}</span>
+        <span className="flex flex-wrap gap-3 text-xs text-[color:var(--text-secondary)]">
           {series.map((s) => (
             <span key={s.name} className="inline-flex items-center gap-1">
               <i className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} /> {s.name}
@@ -61,13 +61,13 @@ export function LineChart({
         preserveAspectRatio="none"
       >
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1={pad.left} x2={width - pad.right} y1={y(max * f)} y2={y(max * f)} stroke="#efece6" strokeWidth="1" />
+          <line key={f} x1={pad.left} x2={width - pad.right} y1={y(max * f)} y2={y(max * f)} stroke="var(--border-default)" strokeWidth="1" />
         ))}
         {series.map((s) => (
           <path key={s.name} d={pathOf(s.values)} fill="none" stroke={s.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
-      <div className="mt-1 flex justify-between text-[11px] text-[#99938b]">
+      <div className="mt-1 flex justify-between text-[11px] text-[color:var(--text-secondary)]">
         <span>{labels[0]}</span>
         <span>máx. {format(max)}</span>
         <span>{labels.at(-1)}</span>

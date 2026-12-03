@@ -22,15 +22,15 @@ export default function PlatformAuditPage() {
       title="Auditoría de la plataforma"
       subtitle={`${numberText(audit.total)} ${audit.total === 1 ? 'registro' : 'registros'}: quién del equipo de Wapsell abrió o creó cada negocio`}
     >
-      <section className="overflow-hidden rounded-2xl border border-[#e8e4dc] bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] shadow-sm">
         {audit.items.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-[#96918a]">
+          <p className="px-6 py-10 text-center text-sm text-[color:var(--text-secondary)]">
             Todavía no hay movimientos.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-[#faf9f6] text-xs uppercase tracking-wide text-[#96918a]">
+              <thead className="bg-[color:var(--background-default)] text-xs uppercase tracking-wide text-[color:var(--text-secondary)]">
                 <tr>
                   <th className="px-6 py-3 font-medium">Cuándo</th>
                   <th className="px-4 py-3 font-medium">Quién</th>
@@ -38,10 +38,10 @@ export default function PlatformAuditPage() {
                   <th className="px-6 py-3 font-medium">Negocio</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f0ede7]">
+              <tbody className="divide-y divide-[color:var(--border-default)]">
                 {audit.items.map((r) => (
                   <tr key={r.id}>
-                    <td className="whitespace-nowrap px-6 py-3 text-[#615c55]">
+                    <td className="whitespace-nowrap px-6 py-3 text-[color:var(--text-secondary)]">
                       {new Date(r.fecha).toLocaleString('es-AR', {
                         timeZone: 'America/Argentina/Buenos_Aires',
                         dateStyle: 'short',
@@ -52,10 +52,10 @@ export default function PlatformAuditPage() {
                       {r.quien ? (
                         <>
                           {r.quien.nombre}
-                          <span className="block text-xs text-[#96918a]">{r.quien.email}</span>
+                          <span className="block text-xs text-[color:var(--text-secondary)]">{r.quien.email}</span>
                         </>
                       ) : (
-                        <span className="text-[#b0aaa1]">Desconocido</span>
+                        <span className="text-[color:var(--text-secondary)]">Desconocido</span>
                       )}
                     </td>
                     <td className="px-4 py-3">{AUDIT_ACTIONS[r.accion] ?? r.accion}</td>
@@ -74,7 +74,7 @@ export default function PlatformAuditPage() {
           </div>
         )}
       </section>
-      <p className="text-xs text-[#96918a]">
+      <p className="text-xs text-[color:var(--text-secondary)]">
         Cada negocio también ve en su propia auditoría cuando el equipo de Wapsell lo abrió.
       </p>
       {pages > 1 ? (
@@ -84,7 +84,7 @@ export default function PlatformAuditPage() {
               Anterior
             </Link>
           ) : null}
-          <span className="text-[#77736d]">
+          <span className="text-[color:var(--text-secondary)]">
             Página {audit.page} de {pages}
           </span>
           {audit.page < pages ? (

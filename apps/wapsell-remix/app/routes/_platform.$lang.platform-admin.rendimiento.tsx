@@ -33,20 +33,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 const TONES: Record<Light, string> = {
-  bien: 'bg-[#e6f4ea] text-[#1b5e30]',
-  ojo: 'bg-[#fbf5e4] text-[#7a5a12]',
-  problema: 'bg-[#fbeee9] text-[#9c3d27]',
+  bien: 'bg-[color:var(--status-success-bg)] text-[color:var(--status-success-strong)]',
+  ojo: 'bg-[color:var(--status-warning-bg)] text-[color:var(--text-primary)]',
+  problema: 'bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
 };
 
 function Gauge({ label, value, detail, light }: Readonly<{ label: string; value: string; detail?: string; light?: Light }>) {
   return (
-    <article className="rounded-2xl border border-[#e8e4dc] bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium text-[#77736d]">{label}</p>
+        <p className="text-sm font-medium text-[color:var(--text-secondary)]">{label}</p>
         {light ? <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONES[light]}`}>{LIGHT_WORDS[light]}</span> : null}
       </div>
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-[#211f1b]">{value}</p>
-      {detail ? <p className="mt-2 text-xs text-[#96918a]">{detail}</p> : null}
+      <p className="mt-3 text-3xl font-semibold tracking-tight text-[color:var(--text-primary)]">{value}</p>
+      {detail ? <p className="mt-2 text-xs text-[color:var(--text-secondary)]">{detail}</p> : null}
     </article>
   );
 }
@@ -77,12 +77,12 @@ export default function PlatformPerformance() {
             key={key}
             to={key === '1h' ? base : `${base}?rango=${key}`}
             aria-current={key === range ? 'true' : undefined}
-            className={`rounded-full border px-4 py-2 text-sm ${key === range ? 'border-[#d97757] bg-[#fbf0e9] font-semibold text-[#b85c4a]' : 'border-[#e2ded6] bg-white text-[#615c55]'}`}
+            className={`rounded-full border px-4 py-2 text-sm ${key === range ? 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--action-primary-strong)]' : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'}`}
           >
             {RANGE_NAMES[key]}
           </Link>
         ))}
-        {range === '1h' ? <span className="self-center text-xs text-[#99938b]">Se actualiza solo cada 15 segundos.</span> : null}
+        {range === '1h' ? <span className="self-center text-xs text-[color:var(--text-secondary)]">Se actualiza solo cada 15 segundos.</span> : null}
       </nav>
 
       <section aria-labelledby="now-title" className="space-y-3">
@@ -152,8 +152,8 @@ export default function PlatformPerformance() {
             labels={labels}
             format={timeText}
             series={[
-              { name: '95 %', color: '#d97757', values: report.serie.map((p) => p.p95Ms) },
-              { name: 'Mitad', color: '#4f7cac', values: report.serie.map((p) => p.p50Ms) },
+              { name: '95 %', color: 'var(--action-primary)', values: report.serie.map((p) => p.p95Ms) },
+              { name: 'Mitad', color: 'var(--tone-blue-fg)', values: report.serie.map((p) => p.p50Ms) },
             ]}
           />
           <LineChart
@@ -161,8 +161,8 @@ export default function PlatformPerformance() {
             labels={labels}
             format={(v) => numberText(Math.round(v))}
             series={[
-              { name: 'Pedidos', color: '#4f7cac', values: report.serie.map((p) => perMinute(p.requests, range)) },
-              { name: 'Errores', color: '#c0392b', values: report.serie.map((p) => perMinute(p.errors5xx, range)) },
+              { name: 'Pedidos', color: 'var(--tone-blue-fg)', values: report.serie.map((p) => perMinute(p.requests, range)) },
+              { name: 'Errores', color: 'var(--tone-red-fg)', values: report.serie.map((p) => perMinute(p.errors5xx, range)) },
             ]}
           />
           <LineChart
@@ -170,8 +170,8 @@ export default function PlatformPerformance() {
             labels={labels}
             format={(v) => `${Math.round(v)} %`}
             series={[
-              { name: 'Procesadores', color: '#d97757', values: report.serie.map((p) => Math.round((p.load1 / Math.max(1, now.cores)) * 100)) },
-              { name: 'Memoria', color: '#6b8f71', values: report.serie.map((p) => p.memPct) },
+              { name: 'Procesadores', color: 'var(--action-primary)', values: report.serie.map((p) => Math.round((p.load1 / Math.max(1, now.cores)) * 100)) },
+              { name: 'Memoria', color: 'var(--tone-green-fg)', values: report.serie.map((p) => p.memPct) },
             ]}
           />
           <LineChart
@@ -179,8 +179,8 @@ export default function PlatformPerformance() {
             labels={labels}
             format={(v) => numberText(Math.round(v))}
             series={[
-              { name: 'Mensajes', color: '#4f7cac', values: report.serie.map((p) => p.messages) },
-              { name: 'Conectados', color: '#6b8f71', values: report.serie.map((p) => p.online) },
+              { name: 'Mensajes', color: 'var(--tone-blue-fg)', values: report.serie.map((p) => p.messages) },
+              { name: 'Conectados', color: 'var(--tone-green-fg)', values: report.serie.map((p) => p.online) },
             ]}
           />
           <LineChart
@@ -188,24 +188,24 @@ export default function PlatformPerformance() {
             labels={labels}
             format={timeText}
             series={[
-              { name: 'Mitad', color: '#4f7cac', values: report.serie.map((p) => p.replyP50Ms) },
-              { name: '95 %', color: '#d97757', values: report.serie.map((p) => p.replyP95Ms) },
+              { name: 'Mitad', color: 'var(--tone-blue-fg)', values: report.serie.map((p) => p.replyP50Ms) },
+              { name: '95 %', color: 'var(--action-primary)', values: report.serie.map((p) => p.replyP95Ms) },
             ]}
           />
           <LineChart
             title="Base de datos"
             labels={labels}
             format={timeText}
-            series={[{ name: 'Pregunta mínima', color: '#6b8f71', values: report.serie.map((p) => p.dbPingMs) }]}
+            series={[{ name: 'Pregunta mínima', color: 'var(--tone-green-fg)', values: report.serie.map((p) => p.dbPingMs) }]}
           />
         </div>
       </section>
 
       <section aria-labelledby="routes-title" className="space-y-3">
         <h2 id="routes-title" className="text-base font-semibold">Lo más lento {range === '1h' ? 'de la última hora' : 'de las últimas 24 horas'}</h2>
-        <div className="overflow-x-auto rounded-2xl border border-[#e8e4dc] bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)]">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-[#efece6] text-xs uppercase tracking-wide text-[#99938b]">
+            <thead className="border-b border-[color:var(--border-default)] text-xs uppercase tracking-wide text-[color:var(--text-secondary)]">
               <tr>
                 <th scope="col" className="px-4 py-3">Ruta</th>
                 <th scope="col" className="px-4 py-3 text-right">Pedidos</th>
@@ -217,11 +217,11 @@ export default function PlatformPerformance() {
             <tbody>
               {report.rutas.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-[#99938b]">Todavía no hay minutos guardados.</td>
+                  <td colSpan={5} className="px-4 py-6 text-[color:var(--text-secondary)]">Todavía no hay minutos guardados.</td>
                 </tr>
               ) : (
                 report.rutas.map((r) => (
-                  <tr key={r.ruta} className="border-t border-[#f3f1ec]">
+                  <tr key={r.ruta} className="border-t border-[color:var(--border-default)]">
                     <td className="px-4 py-2 font-mono text-xs">{r.ruta}</td>
                     <td className="px-4 py-2 text-right">{numberText(r.cantidad)}</td>
                     <td className="px-4 py-2 text-right">{timeText(r.promedioMs)}</td>
@@ -235,7 +235,7 @@ export default function PlatformPerformance() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-[#99938b]">
+        <p className="text-xs text-[color:var(--text-secondary)]">
           Se guarda un resumen por minuto durante 30 días. Las rutas aparecen como patrón (sin datos de negocios ni de clientes).
         </p>
       </section>

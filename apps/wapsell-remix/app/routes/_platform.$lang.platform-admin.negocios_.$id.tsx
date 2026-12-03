@@ -24,7 +24,7 @@ export default function PlatformBusiness() {
   const sold30 = b.ultimos30.mostrador.total + b.ultimos30.tienda.total;
   return (
     <PlatformShell title={b.nombre} subtitle={`Alta ${new Date(b.createdAt).toLocaleDateString('es-AR')} · ${activityLabel(b.ultimaActividad)}`}>
-      <Link to={`/${lang}/platform-admin/negocios`} className="text-sm text-[#77736d] underline">
+      <Link to={`/${lang}/platform-admin/negocios`} className="text-sm text-[color:var(--text-secondary)] underline">
         ← Negocios
       </Link>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -38,40 +38,40 @@ export default function PlatformBusiness() {
         <MetricCard label="Clientes" value={numberText(b.clientes)} detail={`${numberText(b.pedidos)} pedidos desde el comienzo`} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-[#e8e4dc] bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm">
           <h2 className="font-semibold">Negocio</h2>
           <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-3 text-sm">
-            <dt className="text-[#96918a]">Owner</dt>
+            <dt className="text-[color:var(--text-secondary)]">Owner</dt>
             <dd>{b.owner ? `${b.owner.nombre} · ${b.owner.email}` : 'Sin Owner activo'}</dd>
-            <dt className="text-[#96918a]">Tienda</dt>
+            <dt className="text-[color:var(--text-secondary)]">Tienda</dt>
             <dd>
               <a href={store} target="_blank" rel="noreferrer" className="underline">{store.replace(/^https?:\/\//, '')}</a>
             </dd>
-            <dt className="text-[#96918a]">Teléfono</dt>
+            <dt className="text-[color:var(--text-secondary)]">Teléfono</dt>
             <dd>{b.telefono || '—'}</dd>
-            <dt className="text-[#96918a]">Dirección</dt>
+            <dt className="text-[color:var(--text-secondary)]">Dirección</dt>
             <dd>{b.direccion || '—'}</dd>
-            <dt className="text-[#96918a]">Cobros online</dt>
+            <dt className="text-[color:var(--text-secondary)]">Cobros online</dt>
             <dd>{b.cobraOnline ? 'Mercado Pago conectado' : 'No conectado'}</dd>
           </dl>
         </section>
-        <section className="rounded-2xl border border-[#e8e4dc] bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm">
           <h2 className="font-semibold">Uso</h2>
           <dl className="mt-4 grid grid-cols-[180px_1fr] gap-y-3 text-sm">
             {Object.entries(b.equipoPorRol).map(([role, count]) => (
               <div key={role} className="contents">
-                <dt className="text-[#96918a]">{ROLE_NAMES[role] ?? role}</dt>
+                <dt className="text-[color:var(--text-secondary)]">{ROLE_NAMES[role] ?? role}</dt>
                 <dd className="tabular-nums">{count}</dd>
               </div>
             ))}
-            <dt className="text-[#96918a]">Conversaciones</dt>
+            <dt className="text-[color:var(--text-secondary)]">Conversaciones</dt>
             <dd className="tabular-nums">{numberText(b.conversaciones)}</dd>
-            <dt className="text-[#96918a]">Devoluciones</dt>
+            <dt className="text-[color:var(--text-secondary)]">Devoluciones</dt>
             <dd className="tabular-nums">{numberText(b.devoluciones)}</dd>
           </dl>
         </section>
       </div>
-      <p className="text-xs text-[#96918a]">
+      <p className="text-xs text-[color:var(--text-secondary)]">
         Solo totales: los datos de los clientes de este negocio no se muestran en la plataforma. Esta consulta queda registrada en la
         auditoría del negocio.
       </p>
