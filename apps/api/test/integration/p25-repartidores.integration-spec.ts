@@ -210,6 +210,21 @@ describe('P25 — repartidores', () => {
     await request(BASE).get('/entregas/mias').set('Authorization', customerAuth()).expect(403);
   });
 
+  it('rejects assigning a team member whose account is inactive', async () => {
+    const order = await ready();
+    await prisma.usuario.update({
+      where: { id: staff.martin.usuarioId },
+      data: { activo: false },
+    });
+
+    await assign(order.id, 'martin').expect(400);
+
+    const unchanged = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(unchanged.estado).toBe('LISTO');
+    expect(unchanged.repartidorId).toBeNull();
+    expect(unchanged.codigoEntrega).toBeNull();
+  });
+
   it('the courier goes out, shares where they are, and delivers only with the right code', async () => {
     const order = await ready();
     await assign(order.id, 'martin').expect(200);
@@ -252,6 +267,29 @@ describe('P25 — repartidores', () => {
     const done = await track(order.id);
     expect(done.body).toMatchObject({ estado: 'ENTREGADO', codigoEntrega: null });
     expect(done.body.entregadoAt).toBeTruthy();
+  });
+
+  it('caps wrong PIN attempts at five under concurrent requests', async () => {
+    const order = await ready();
+    await assign(order.id, 'martin').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+
+    const code = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+    const wrong = code === '1111' ? '2222' : '1111';
+    const attempts = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: wrong }),
+      ),
+    );
+
+    expect(attempts.filter((response) => response.status === 400)).toHaveLength(5);
+    expect(attempts.filter((response) => response.status === 423)).toHaveLength(3);
+    const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(saved.intentosCodigo).toBe(5);
+    expect(saved.estado).toBe('EN_CAMINO');
+
+    await as('martin', 'post', `/entregas/${order.id}/entregar`, { codigo: code }).expect(423);
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
@@ -410,4 +448,47 @@ describe('P25 — repartidores', () => {
     expect(sales.map((s) => s.pedidoId).sort()).toEqual(delivered.map((d) => d.id).sort());
     expect(delivered.length).toBe(3);
   }, 60000);
+
+  it('reassigns a failed delivery to another courier and completes the retry once', async () => {
+    const order = await ready();
+    await assign(order.id, 'martin').expect(200);
+    const originalCode = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'Domicilio sin respuesta',
+    }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
+
+    await assign(order.id, 'lucas').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(404);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+
+    const current = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(current.codigoEntrega).toBe(originalCode);
+    await as('lucas', 'post', `/entregas/${order.id}/entregar`, {
+      codigo: originalCode,
+    }).expect(200, { id: order.id, estado: 'ENTREGADO' });
+
+    const stockMovements = await prisma.movimientoStock.findMany({
+      where: { empresaId: shop.id, referenciaId: order.id },
+      select: { tipoMovimiento: true, cantidad: true },
+    });
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(2);
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Entrada')).toHaveLength(1);
+    const netStockExit = stockMovements.reduce(
+      (total, movement) =>
+        total + (movement.tipoMovimiento === 'Salida' ? 1 : -1) * Number(movement.cantidad),
+      0,
+    );
+    expect(netStockExit).toBe(1);
+
+    expect(await prisma.venta.count({ where: { pedidoId: order.id } })).toBe(1);
+    expect(
+      await prisma.pedido.count({
+        where: { id: order.id, estado: 'ENTREGADO', repartidorId: staff.lucas.usuarioId },
+      }),
+    ).toBe(1);
+  }, 60000);
+
 });
