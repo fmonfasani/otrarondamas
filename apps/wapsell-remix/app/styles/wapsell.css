@@ -93,6 +93,16 @@
   --icon-container-radius: var(--radius-control);
   --icon-container-neutral-bg: var(--background-subtle);
   --icon-container-neutral-fg: var(--text-primary);
+
+  /* Button (§11.3): shape and the colors of the two variants. The panel keeps its own hover. */
+  --button-min-height: 48px;
+  --button-radius: var(--radius-button);
+  --button-font-size: 14px;
+  --button-primary-bg: var(--action-primary);
+  --button-primary-fg: var(--on-action-primary);
+  --button-secondary-bg: var(--action-info-subtle);
+  --button-secondary-border: var(--action-secondary);
+  --button-secondary-fg: var(--text-primary);
 }
 
 /* ---------------------------------------------------------------- Logo */
@@ -452,11 +462,11 @@
   justify-content: center;
   gap: var(--space-12);
   width: 100%;
-  min-height: 48px;
+  min-height: var(--button-min-height);
   padding: 14px var(--space-24);
-  border-radius: var(--radius-button);
+  border-radius: var(--button-radius);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--button-font-size);
   font-weight: 600;
   line-height: normal;
   text-decoration: none;
@@ -464,9 +474,9 @@
 }
 .ws-button img { width: 16px; height: 16px; display: block; }
 .ws-button--primary {
-  border: 1px solid var(--action-primary);
-  background: var(--action-primary);
-  color: var(--text-primary);
+  border: 1px solid var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
 }
 .ws-button--primary:hover { filter: brightness(0.96); }
 .ws-button:disabled { cursor: progress; opacity: 0.7; }
@@ -561,9 +571,9 @@
 
 .ws-button--secondary {
   /* Soft blue fill with the blue as its edge (Owner, 2026-12-03); both from the registry. */
-  border: 1px solid var(--action-secondary);
-  background: var(--action-info-subtle);
-  color: var(--text-primary);
+  border: 1px solid var(--button-secondary-border);
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
 }
 .ws-button--secondary:hover { filter: brightness(0.96); }
 

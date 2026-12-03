@@ -139,6 +139,8 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
   }
   pairs.push(['on-primary', 'Texto del botón principal', '--on-action-primary', '--action-primary', 4.5]);
   pairs.push(['panel-button', 'Botón principal del panel', '--surface-card', '--action-primary-600', 4.5]);
+  pairs.push(['button-primary', 'Texto del botón principal', '--button-primary-fg', '--button-primary-bg', 4.5]);
+  pairs.push(['button-secondary', 'Texto del botón secundario', '--button-secondary-fg', '--button-secondary-bg', 4.5]);
   for (const tone of ['blue', 'green', 'red', 'yellow', 'orange']) {
     pairs.push([`badge-${tone}`, `Texto sobre fondo ${TONE_NAMES[tone]}`, '--text-primary', `--tone-${tone}-bg`, 4.5]);
   }

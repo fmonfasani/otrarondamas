@@ -93,4 +93,12 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["--icon-container-radius", "var(--radius-control)"],
   ["--icon-container-neutral-bg", "var(--background-subtle)"],
   ["--icon-container-neutral-fg", "var(--text-primary)"],
+  ["--button-min-height", "48px"],
+  ["--button-radius", "var(--radius-button)"],
+  ["--button-font-size", "14px"],
+  ["--button-primary-bg", "var(--action-primary)"],
+  ["--button-primary-fg", "var(--on-action-primary)"],
+  ["--button-secondary-bg", "var(--action-info-subtle)"],
+  ["--button-secondary-border", "var(--action-secondary)"],
+  ["--button-secondary-fg", "var(--text-primary)"],
 ];
