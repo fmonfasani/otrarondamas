@@ -78,7 +78,7 @@ The operational Sale payment path in `SalesService.createPayment()`:
 
 The amount posted to Cash is the amount collected, not the cash handed over including change.
 
-Source: [SalesService](../../../../apps/api/src/sales/sales.service.ts), [CreateSalePaymentDto](../../../../apps/api/src/sales/dto/create-sale-payment.dto.ts).
+Source: [SalesService](../../../../../apps/api/src/sales/sales.service.ts), [CreateSalePaymentDto](../../../../../apps/api/src/sales/dto/create-sale-payment.dto.ts).
 
 ### 3.2 Gateway-oriented `Payment`
 
@@ -97,7 +97,7 @@ The service exposes provider intent creation, confirmation, refund and webhook h
 - records provider webhook events with a unique provider event ID;
 - updates `Payment` and `Refund` states through webhook handlers.
 
-Source: [PaymentService](../../../../apps/api/src/payments/payment.service.ts), [PaymentController](../../../../apps/api/src/payments/payment.controller.ts), [Payment README](../../../../apps/api/src/payments/README.md).
+Source: [PaymentService](../../../../../apps/api/src/payments/payment.service.ts), [PaymentController](../../../../../apps/api/src/payments/payment.controller.ts), [Payment README](../../../../../apps/api/src/payments/README.md).
 
 ### 3.3 The two payment models are not a single lifecycle
 
@@ -410,11 +410,11 @@ This reconciliation does not resolve:
 - [ADM-004 Payment/Sale/Cash trace](../../../06-SPECIFICATIONS/SPECIALIZED/04-ADM-004-PAYMENT-CASH-TRACE.md)
 - [TO-BE Sales / Payments / AR](../../../08-TOBE/07-SALES-PAYMENTS-AR.md)
 - [TO-BE Cash](../../../08-TOBE/08-CASH.md)
-- [SalesService](../../../../apps/api/src/sales/sales.service.ts)
-- [PaymentService](../../../../apps/api/src/payments/payment.service.ts)
-- [PaymentController](../../../../apps/api/src/payments/payment.controller.ts)
-- [CashRegisterService](../../../../apps/api/src/cash-register/cash-register.service.ts)
-- [Prisma schema](../../../../apps/api/prisma/schema.prisma)
+- [SalesService](../../../../../apps/api/src/sales/sales.service.ts)
+- [PaymentService](../../../../../apps/api/src/payments/payment.service.ts)
+- [PaymentController](../../../../../apps/api/src/payments/payment.controller.ts)
+- [CashRegisterService](../../../../../apps/api/src/cash-register/cash-register.service.ts)
+- [Prisma schema](../../../../../apps/api/prisma/schema.prisma)
 
 ---
 
