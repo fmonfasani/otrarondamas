@@ -32,18 +32,19 @@ describe('P25 — repartidores', () => {
   let suffix: number;
   let shop: { id: string; slug: string };
   let productId: string;
+  let concurrencyProductId: string;
   let customerId: string;
   const staff: Record<string, { usuarioId: string; userId: string; token: string }> = {};
 
   const bearer = (key: string) => `Bearer ${staff[key].token}`;
   const customerAuth = () => `Bearer ${signCustomerToken(customerId, shop.id)}`;
-  const delivery = async () =>
+  const delivery = async (selectedProductId = productId) =>
     (
       await placePaidOrder(BASE, mp, prisma, {
         slug: shop.slug,
         companyId: shop.id,
         auth: customerAuth(),
-        items: [{ productoId: productId, cantidad: 1 }],
+        items: [{ productoId: selectedProductId, cantidad: 1 }],
         entrega: {
           tipo: 'ENVIO',
           direccion: 'Av. Pellegrini 1234',
@@ -57,8 +58,8 @@ describe('P25 — repartidores', () => {
       .patch(`/pedidos/${orderId}/estado`)
       .set('Authorization', bearer(key))
       .send({ estado });
-  const ready = async () => {
-    const order = await delivery();
+  const ready = async (selectedProductId = productId) => {
+    const order = await delivery(selectedProductId);
     await request(BASE)
       .patch(`/pedidos/${order.id}/estado`)
       .set('Authorization', bearer('owner'))
@@ -125,6 +126,8 @@ describe('P25 — repartidores', () => {
       select: { id: true, slug: true },
     });
     productId = (await createStoreProduct(prisma, shop.id, 'P25', 'A', suffix)).id;
+    // Isolate the concurrent PIN test from stock reservations in the other scenarios.
+    concurrencyProductId = (await createStoreProduct(prisma, shop.id, 'P25', 'B', suffix)).id;
     customerId = (
       await prisma.cliente.create({
         data: {
@@ -277,7 +280,7 @@ describe('P25 — repartidores', () => {
   });
 
   it('caps wrong PIN attempts at five under concurrent requests', async () => {
-    const order = await ready();
+    const order = await ready(concurrencyProductId);
     await assign(order.id, 'sofia').expect(200);
     await as('sofia', 'post', `/entregas/${order.id}/salgo`).expect(200);
 
@@ -302,14 +305,6 @@ describe('P25 — repartidores', () => {
       motivo: 'Prueba de concurrencia de PIN',
     }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
 
-    // Cancel the failed test order to release its still-active stock reservation.
-    await request(BASE)
-      .post(`/pedidos/${order.id}/cancel`)
-      .set('Authorization', bearer('owner'))
-      .send({ motivo: 'Cierre de prueba de concurrencia de PIN' })
-      .expect(200);
-    const closed = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
-    expect(closed.estado).toBe('CANCELADO');
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
