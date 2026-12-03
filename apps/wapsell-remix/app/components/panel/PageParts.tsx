@@ -54,6 +54,19 @@ export interface Kpi {
 }
 
 /**
+ * IconContainer (DSM-WAPSELL-001 §11.2): the tinted square behind an icon. Decorative
+ * (aria-hidden): never the only sign of a status. Background and icon color come from separate
+ * tokens (--tone-<tone>-bg / -fg; neutral: --icon-container-neutral-bg / -fg).
+ */
+export function IconContainer({ icon: Icon, tone }: Readonly<{ icon: LucideIcon; tone: KpiTone }>) {
+  return (
+    <span className={`ws-kpi__icon ws-kpi__icon--${tone}`} aria-hidden="true">
+      <Icon size={22} />
+    </span>
+  );
+}
+
+/**
  * MetricCard (DSM-WAPSELL-001 §11.1): one card, a link when it has `to`. Sizes come from the
  * --metric-card-* tokens; the tone tints only the icon container. Icon is decorative; value and
  * label carry the meaning, and the delta has text, not only color.
@@ -61,9 +74,7 @@ export interface Kpi {
 export function MetricCard({ kpi }: Readonly<{ kpi: Kpi }>) {
   const body = (
     <>
-      <span className={`ws-kpi__icon ws-kpi__icon--${kpi.tone}`} aria-hidden="true">
-        <kpi.icon size={22} />
-      </span>
+      <IconContainer icon={kpi.icon} tone={kpi.tone} />
       <span className="ws-kpi__text">
         <b className="ws-kpi__value">{kpi.value}</b>
         <span className="ws-kpi__label">{kpi.label}</span>

@@ -90,4 +90,7 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["--metric-card-icon-size", "48px"],
   ["--metric-card-label-size", "14px"],
   ["--metric-card-note-size", "12px"],
+  ["--icon-container-radius", "var(--radius-control)"],
+  ["--icon-container-neutral-bg", "var(--background-subtle)"],
+  ["--icon-container-neutral-fg", "var(--text-primary)"],
 ];

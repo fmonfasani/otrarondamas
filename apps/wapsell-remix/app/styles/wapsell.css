@@ -88,6 +88,11 @@
   --metric-card-icon-size: 48px;
   --metric-card-label-size: 14px;
   --metric-card-note-size: 12px;
+
+  /* IconContainer (§11.2): the tinted square behind an icon. Tones use --tone-<name>-bg/-fg. */
+  --icon-container-radius: var(--radius-control);
+  --icon-container-neutral-bg: var(--background-subtle);
+  --icon-container-neutral-fg: var(--text-primary);
 }
 
 /* ---------------------------------------------------------------- Logo */

@@ -1168,14 +1168,14 @@ a.ws-kpi:hover { border-color: var(--text-muted); }
 a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .ws-kpi__icon {
   display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
-  width: var(--metric-card-icon-size); height: var(--metric-card-icon-size); border-radius: var(--radius-control); background: var(--background-subtle);
+  width: var(--metric-card-icon-size); height: var(--metric-card-icon-size); border-radius: var(--icon-container-radius); background: var(--icon-container-neutral-bg);
 }
 .ws-kpi__icon--blue { background: var(--tone-blue-bg); color: var(--tone-blue-fg); }
 .ws-kpi__icon--orange { background: var(--tone-orange-bg); color: var(--tone-orange-fg); }
 .ws-kpi__icon--green { background: var(--tone-green-bg); color: var(--tone-green-fg); }
 .ws-kpi__icon--red { background: var(--tone-red-bg); color: var(--tone-red-fg); }
 .ws-kpi__icon--yellow { background: var(--tone-yellow-bg); color: var(--tone-yellow-fg); }
-.ws-kpi__icon--neutral { color: var(--text-primary); }
+.ws-kpi__icon--neutral { color: var(--icon-container-neutral-fg); }
 .ws-kpi__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-kpi__value { font-size: clamp(18px, 1.45vw, 24px); font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; white-space: nowrap; }
 .ws-kpi__label { font-size: var(--metric-card-label-size); color: var(--text-secondary); }
