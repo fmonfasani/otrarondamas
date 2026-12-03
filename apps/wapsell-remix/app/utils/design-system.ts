@@ -69,6 +69,7 @@ const FAMILY_NAMES: Record<string, string> = {
   icon: 'Contenedor de íconos',
   button: 'Botones',
   badge: 'Chips y píldoras',
+  tabs: 'Pestañas',
 };
 
 /** Groups by family (first part of the name), keeping the registry order. */
