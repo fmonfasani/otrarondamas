@@ -153,6 +153,9 @@ describe('P14-1 — administración de la plataforma', () => {
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    // OR-B4-060: every Business now starts with its role templates.
+    await prisma.rolNegocioPermiso.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.rolNegocio.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });

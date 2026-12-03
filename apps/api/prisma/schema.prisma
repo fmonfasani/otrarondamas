@@ -703,6 +703,7 @@ model Empresa {
   PaymentIntent           PaymentIntent[]
   PaymentWebhook          PaymentWebhook[]
   Refund                  Refund[]
+  RolNegocio              RolNegocio[]
 }
 
 model AnalyticsEvent {
@@ -2601,4 +2602,43 @@ enum DesignTokenVersionStatus {
   DRAFT
   PUBLISHED
   SUPERSEDED
+}
+
+/// OR-B4-060 stage C — a Business's roles. Starts as the 8 templates (role-templates.ts);
+/// «the Owner assigns, Wapsell designs»: role contents change only from the platform admin.
+model RolNegocio {
+  id          String              @id @default(uuid())
+  empresaId   String
+  /// Stable code, unique per Business (the 5 existing roles keep their RolUsuario name).
+  codigo      String
+  nombre      String
+  descripcion String?
+  /// The existing role whose non-permission behaviour it keeps (RolUsuario).
+  base        RolUsuario
+  /// Copied from a Wapsell template (vs designed for this Business on request).
+  plantilla   Boolean             @default(true)
+  /// Owner: cannot be edited, copied or removed.
+  fijo        Boolean             @default(false)
+  activo      Boolean             @default(true)
+  /// Logical removal (never deleted).
+  bajaAt      DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  Empresa     Empresa             @relation(fields: [empresaId], references: [id])
+  Permisos    RolNegocioPermiso[]
+
+  @@unique([empresaId, codigo])
+  @@unique([empresaId, id])
+}
+
+/// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
+model RolNegocioPermiso {
+  empresaId String
+  rolId     String
+  permiso   String
+  createdAt DateTime   @default(now())
+  Rol       RolNegocio @relation(fields: [empresaId, rolId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([rolId, permiso])
+  @@index([empresaId])
 }
