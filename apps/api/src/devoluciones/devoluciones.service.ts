@@ -1,4 +1,5 @@
 import { valuationCost } from '../catalog/product-cost';
+import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import {
   BadRequestException,
   ConflictException,
@@ -868,16 +869,12 @@ export class DevolucionesService {
   }
 
   /** The open register's opening, or CAJA_CERRADA. */
-  private async openRegister(tx: Prisma.TransactionClient | PrismaService, companyId: string) {
-    const register = await tx.caja.findUnique({ where: { empresaId: companyId } });
-    const opening = register
-      ? await tx.aperturaCaja.findFirst({
-          where: { cajaId: register.id, fechaCierre: null },
-          orderBy: { fechaApertura: 'desc' },
-        })
-      : null;
-    if (!register || !opening) throw new ConflictException('CAJA_CERRADA');
-    return { cajaId: register.id, aperturaCajaId: opening.id };
+  private async openRegister(tx: Prisma.TransactionClient, companyId: string) {
+    // Same Caja lock as the shift count and closing (cash-lock.ts): after the count
+    // (EN_ARQUEO) the register only accepts the closing.
+    const register = await lockOpenRegisterForCash(tx, companyId);
+    if (!register) throw new ConflictException('CAJA_CERRADA');
+    return register;
   }
 
   /**

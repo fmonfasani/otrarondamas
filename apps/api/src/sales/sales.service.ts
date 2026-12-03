@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import { InventoryService } from '../inventory/inventory.service';
 import { reservedByProduct } from '../inventory/reservations';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -412,19 +413,16 @@ export class SalesService {
       // cash opening in the same transaction as Pago. Record the amount
       // collected (not montoRecibido, which includes change returned).
       if (dto.medio === 'efectivo') {
-        const cashRegister = await tx.caja.findUnique({ where: { empresaId: companyId } });
-        if (!cashRegister) throw new ConflictException('CAJA_CERRADA');
-        const opening = await tx.aperturaCaja.findFirst({
-          where: { cajaId: cashRegister.id, fechaCierre: null },
-          orderBy: { fechaApertura: 'desc' },
-        });
-        if (!opening) throw new ConflictException('CAJA_CERRADA');
+        // Same Caja lock as the shift count and closing (cash-lock.ts): after the count
+        // (EN_ARQUEO) the register only accepts the closing.
+        const register = await lockOpenRegisterForCash(tx, companyId);
+        if (!register) throw new ConflictException('CAJA_CERRADA');
 
         await tx.movimientoCaja.create({
           data: {
             empresaId: companyId,
-            cajaId: cashRegister.id,
-            aperturaCajaId: opening.id,
+            cajaId: register.cajaId,
+            aperturaCajaId: register.aperturaCajaId,
             usuarioId: userId,
             tipo: 'Venta',
             monto: amountDecimal,
