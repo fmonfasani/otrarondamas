@@ -448,4 +448,34 @@ describe('P25 — repartidores', () => {
     expect(sales.map((s) => s.pedidoId).sort()).toEqual(delivered.map((d) => d.id).sort());
     expect(delivered.length).toBe(3);
   }, 60000);
+
+  it('reassigns a failed delivery to another courier and completes the retry once', async () => {
+    const order = await ready();
+    await assign(order.id, 'martin').expect(200);
+    const originalCode = (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } }))
+      .codigoEntrega as string;
+
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/no-entregado`, {
+      motivo: 'Domicilio sin respuesta',
+    }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
+
+    await assign(order.id, 'lucas').expect(200);
+    await as('martin', 'post', `/entregas/${order.id}/salgo`).expect(404);
+    await as('lucas', 'post', `/entregas/${order.id}/salgo`).expect(200);
+
+    const current = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
+    expect(current.codigoEntrega).toBe(originalCode);
+    await as('lucas', 'post', `/entregas/${order.id}/entregar`, {
+      codigo: originalCode,
+    }).expect(200, { id: order.id, estado: 'ENTREGADO' });
+
+    expect(await prisma.venta.count({ where: { pedidoId: order.id } })).toBe(1);
+    expect(
+      await prisma.pedido.count({
+        where: { id: order.id, estado: 'ENTREGADO', repartidorId: staff.lucas.usuarioId },
+      }),
+    ).toBe(1);
+  }, 60000);
+
 });
