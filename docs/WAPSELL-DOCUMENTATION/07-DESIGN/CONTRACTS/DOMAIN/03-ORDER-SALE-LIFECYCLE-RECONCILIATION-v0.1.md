@@ -245,11 +245,11 @@ The already merged OR-B4-056 implementation remains the current accepted behavio
 - [Owner approval OR-B4 / incremental implementation authorization](../../../03-DECISIONS/54-OR-B4-SPEC-GENERAL-APPROVAL-2026-11-10.md)
 - [OR-B4-056 implementation PR #301](https://github.com/fmonfasani/otrarondamas/pull/301)
 - [Reporting deduplication PR #321](https://github.com/fmonfasani/otrarondamas/pull/321)
-- [Orders service](../../../../apps/api/src/orders/orders.service.ts)
-- [Order state transitions](../../../../apps/api/src/orders/order-states.ts)
-- [Sales service](../../../../apps/api/src/sales/sales.service.ts)
-- [Reporting service](../../../../apps/api/src/reports/reports.service.ts)
-- [Order delivery integration tests](../../../../apps/api/test/integration/p25-repartidores.integration-spec.ts)
+- [Orders service](../../../../../apps/api/src/orders/orders.service.ts)
+- [Order state transitions](../../../../../apps/api/src/orders/order-states.ts)
+- [Sales service](../../../../../apps/api/src/sales/sales.service.ts)
+- [Reporting service](../../../../../apps/api/src/reports/reports.service.ts)
+- [Order delivery integration tests](../../../../../apps/api/test/integration/p25-repartidores.integration-spec.ts)
 
 ---
 
