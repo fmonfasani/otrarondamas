@@ -1,213 +1,174 @@
-name: Daily Database Backup
+name: Production PostgreSQL Backup
 
 on:
   schedule:
-    # 2 AM UTC every day = 4 AM CET / 10 PM EST previous day
+    # Daily backup at 02:00 UTC (23:00 Argentina, previous calendar day)
     - cron: '0 2 * * *'
-  workflow_dispatch:  # Allow manual trigger
+    # Weekly isolated restore drill, Sunday at 04:00 UTC (01:00 Argentina)
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      verify_restore:
+        description: Restore the dump into an isolated temporary PostgreSQL container
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-postgres-backup
+  cancel-in-progress: false
 
 jobs:
   backup:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_OPS }}
+      SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
 
     steps:
-      - name: Notify Slack - Backup Started
-        uses: slackapi/slack-github-action@v1.24.0
+      - name: Notify backup started
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_OPS }}
           payload: |
             {
-              "text": "🔄 Database Backup Started",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Database Backup Started* 🔄\n*Environment:* Production\n*Triggered:* Scheduled (02:00 UTC)"
-                  }
+              "text": "Production PostgreSQL backup started",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup started*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
                 }
-              ]
+              }]
             }
 
-      - name: Backup Production Database
+      # The SSH action is privileged: keep its credentials out of pull-request runs.
+      - name: Create and verify production backup
+        if: github.event_name != 'pull_request'
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          RESTORE_TEST: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.verify_restore) }}
         with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT }}
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_SSH_PORT }}
+          envs: RESTORE_TEST
           script: |
-            set -e
+            set -Eeuo pipefail
+            umask 077
 
-            echo "=== Database Backup Started ==="
-            BACKUP_TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-            BACKUP_DIR="/backups/production"
-            BACKUP_FILE="${BACKUP_DIR}/backup-${BACKUP_TIMESTAMP}.sql.gz"
+            DB_CONTAINER="wapsell-postgres"
+            BACKUP_DIR="/opt/wapsell/backups/production"
+            TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+            BACKUP_FILE="${BACKUP_DIR}/wapsell-prod-${TIMESTAMP}.dump"
+            PART_FILE="${BACKUP_FILE}.part"
+            RESTORE_CONTAINER="wapsell-backup-restore-${TIMESTAMP}"
 
-            # Ensure backup directory exists
-            mkdir -p "${BACKUP_DIR}"
+            cleanup() {
+              rm -f "${PART_FILE}"
+              docker rm -f "${RESTORE_CONTAINER}" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
 
-            # Execute backup
-            echo "Creating backup: ${BACKUP_FILE}"
-            cd /opt/wapsell
+            echo "Checking production PostgreSQL container..."
+            docker inspect "${DB_CONTAINER}" >/dev/null
+            docker exec "${DB_CONTAINER}" sh -ec \
+              'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
-            # Backup with connection parameters
-            if docker-compose exec -T postgres pg_dump \
-              -U wapsell_user \
-              -d wapsell_prod \
-              --format=custom \
-              --verbose \
-              --compression=9 \
-              --exclude-schema=pg_* \
-              | gzip > "${BACKUP_FILE}"; then
-              echo "✅ Backup created successfully"
-            else
-              echo "❌ Backup failed"
-              exit 1
-            fi
+            install -d -m 700 "${BACKUP_DIR}"
+            echo "Creating custom-format database dump..."
+            docker exec "${DB_CONTAINER}" sh -ec \
+              'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-privileges' \
+              > "${PART_FILE}"
 
-            # Verify backup file size
-            BACKUP_SIZE=$(du -h "${BACKUP_FILE}" | cut -f1)
-            echo "Backup size: ${BACKUP_SIZE}"
+            test -s "${PART_FILE}"
+            docker exec -i "${DB_CONTAINER}" pg_restore --list < "${PART_FILE}" \
+              > "${BACKUP_FILE}.toc"
+            test -s "${BACKUP_FILE}.toc"
 
-            if [ ! -s "${BACKUP_FILE}" ]; then
-              echo "❌ Backup verification failed - empty file"
-              exit 1
-            fi
+            mv "${PART_FILE}" "${BACKUP_FILE}"
+            sha256sum "${BACKUP_FILE}" > "${BACKUP_FILE}.sha256"
+            chmod 600 "${BACKUP_FILE}" "${BACKUP_FILE}.sha256" "${BACKUP_FILE}.toc"
 
-            # Backup metadata
-            echo "Backup metadata:"
+            echo "Backup created and archive catalog validated:"
             ls -lh "${BACKUP_FILE}"
-            file "${BACKUP_FILE}"
+            sha256sum -c "${BACKUP_FILE}.sha256"
 
-            # Backup staging database as well
-            echo "Creating staging backup..."
-            STAGING_BACKUP="${BACKUP_DIR}/backup-staging-${BACKUP_TIMESTAMP}.sql.gz"
+            if [ "${RESTORE_TEST:-false}" = "true" ]; then
+              echo "Running isolated restore test (temporary container, no network)..."
+              docker run -d --name "${RESTORE_CONTAINER}" \
+                --network none --memory 2g --cpus 1 \
+                -e POSTGRES_PASSWORD=temporary-only \
+                -v "${BACKUP_FILE}:/tmp/production.dump:ro" \
+                postgres:16.10-alpine >/dev/null
 
-            if docker-compose -f /opt/wapsell-staging/docker-compose.yml exec -T postgres pg_dump \
-              -U wapsell_user \
-              -d wapsell_staging \
-              --format=custom \
-              --compression=9 \
-              | gzip > "${STAGING_BACKUP}"; then
-              echo "✅ Staging backup created successfully"
+              READY=0
+              for attempt in $(seq 1 60); do
+                if docker exec "${RESTORE_CONTAINER}" pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+                  READY=1
+                  break
+                fi
+                sleep 2
+              done
+              test "${READY}" = "1"
+
+              docker exec "${RESTORE_CONTAINER}" pg_restore \
+                --exit-on-error --no-owner --no-privileges \
+                -U postgres -d postgres /tmp/production.dump
+
+              TABLE_COUNT="$(docker exec "${RESTORE_CONTAINER}" psql -U postgres -d postgres -Atc \
+                "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")"
+              test "${TABLE_COUNT}" -gt 0
+              echo "Isolated restore succeeded; restored tables: ${TABLE_COUNT}"
+              docker rm -f "${RESTORE_CONTAINER}" >/dev/null
             else
-              echo "⚠️ Staging backup failed (non-critical)"
+              echo "Full restore test not requested; archive/catalog checks passed."
             fi
 
-            # Retention policy: keep last 30 days of backups
-            echo "Applying retention policy (keep last 30 days)..."
-            find "${BACKUP_DIR}" -name "backup-*.sql.gz" -mtime +30 -type f -delete
+            # Retain 30 days. Only files created by this workflow are eligible.
+            find "${BACKUP_DIR}" -maxdepth 1 -type f \
+              -name 'wapsell-prod-*.dump*' -mtime +30 -delete
 
-            echo "✅ Retention policy applied"
+            echo "Backup and verification completed."
+            echo "Backup directory usage: $(du -sh "${BACKUP_DIR}" | cut -f1)"
 
-            # List recent backups
-            echo "Recent backups:"
-            ls -lh "${BACKUP_DIR}" | tail -5
-
-            # Calculate total backup size
-            TOTAL_SIZE=$(du -sh "${BACKUP_DIR}" | cut -f1)
-            echo "Total backup size: ${TOTAL_SIZE}"
-
-            echo "✅ Database backup completed successfully"
-
-      - name: Backup PostgreSQL Configuration
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+      - name: Notify backup success
+        if: success() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT }}
-          script: |
-            set -e
-
-            echo "=== PostgreSQL Configuration Backup ==="
-            BACKUP_DIR="/backups/production/configs"
-            BACKUP_TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-
-            mkdir -p "${BACKUP_DIR}"
-
-            # Backup postgres.conf and pg_hba.conf
-            cd /opt/wapsell
-            docker-compose exec -T postgres pg_dump \
-              -U wapsell_user \
-              -d wapsell_prod \
-              --schema-only \
-              | gzip > "${BACKUP_DIR}/schema-${BACKUP_TIMESTAMP}.sql.gz"
-
-            echo "✅ PostgreSQL configuration backed up"
-
-      - name: Verify Backup Integrity
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT }}
-          script: |
-            set -e
-
-            echo "=== Verifying Backup Integrity ==="
-            BACKUP_DIR="/backups/production"
-            LATEST_BACKUP=$(ls -t "${BACKUP_DIR}"/backup-[0-9]*.sql.gz 2>/dev/null | head -1)
-
-            if [ -z "${LATEST_BACKUP}" ]; then
-              echo "❌ No backup files found"
-              exit 1
-            fi
-
-            echo "Verifying: ${LATEST_BACKUP}"
-
-            # Check if file is valid gzip
-            if gzip -t "${LATEST_BACKUP}"; then
-              echo "✅ Backup file integrity verified (valid gzip)"
-            else
-              echo "❌ Backup file is corrupted"
-              exit 1
-            fi
-
-            # Try to list tables (non-destructive test)
-            if gunzip -c "${LATEST_BACKUP}" | pg_restore -l 2>/dev/null | head -20; then
-              echo "✅ Backup contains valid PostgreSQL data"
-            else
-              echo "⚠️ Could not verify PostgreSQL data (may be expected)"
-            fi
-
-      - name: Notify Slack - Backup Success
-        if: success()
-        uses: slackapi/slack-github-action@v1.24.0
-        with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_OPS }}
           payload: |
             {
-              "text": "✅ Database Backup Completed Successfully",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Database Backup Completed Successfully* ✅\n*Environment:* Production\n*Status:* All backups verified\n*Retention:* Last 30 days retained"
-                  }
+              "text": "Production PostgreSQL backup completed",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup completed*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View verification logs>"
                 }
-              ]
+              }]
             }
 
-      - name: Notify Slack - Backup Failure
-        if: failure()
-        uses: slackapi/slack-github-action@v1.24.0
+      - name: Notify backup failure
+        if: failure() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_OPS }}
           payload: |
             {
-              "text": "❌ Database Backup Failed",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Database Backup Failed* ❌\n*Environment:* Production\n*Status:* Action required\n*Logs:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
-                  }
+              "text": "Production PostgreSQL backup failed",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup failed*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Inspect logs>"
                 }
-              ]
+              }]
             }
