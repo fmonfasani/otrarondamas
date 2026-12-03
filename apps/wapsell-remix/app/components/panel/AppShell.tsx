@@ -33,6 +33,7 @@ import {
   Wallet,
   Warehouse,
   ShieldCheck,
+  LifeBuoy,
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
@@ -138,6 +139,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
         { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
+        { to: `${base}/pedidos-wapsell`, label: 'Pedidos a Wapsell', icon: LifeBuoy, roles: ['OWNER'] },
       ],
     },
   ];

@@ -704,6 +704,7 @@ model Empresa {
   PaymentWebhook          PaymentWebhook[]
   Refund                  Refund[]
   RolNegocio              RolNegocio[]
+  PedidoWapsell           PedidoWapsell[]
 }
 
 model AnalyticsEvent {
@@ -2643,4 +2644,30 @@ model RolNegocioPermiso {
 
   @@id([rolId, permiso])
   @@index([empresaId])
+}
+
+/// OR-B4-060 C3 (Owner 2026-12-03) — «Pedidos a Wapsell»: what a Business asks Wapsell to do
+/// (a role change, a new role, anything else). Wapsell answers from the platform admin.
+model PedidoWapsell {
+  id          String    @id @default(uuid())
+  empresaId   String
+  /// CAMBIO_ROL | ROL_NUEVO | OTRO
+  tipo        String
+  asunto      String
+  detalle     String
+  /// ABIERTO | EN_CURSO | RESUELTO | RECHAZADO
+  estado      String    @default("ABIERTO")
+  /// Wapsell's answer, shown to the Owner.
+  respuesta   String?
+  /// The Owner (Usuario) who asked.
+  creadoPorId String?
+  /// Who at Wapsell answered last (id + name kept as text: they are not of this Business).
+  atendidoPor String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  cerradoAt   DateTime?
+  Empresa     Empresa   @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, id])
+  @@index([estado, createdAt])
 }
