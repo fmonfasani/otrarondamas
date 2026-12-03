@@ -12,6 +12,7 @@ import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
 import { BASELINE_CSS, BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
+import { DESIGN_PRESETS, PRESETS_BY_ID } from '../design-system/design-presets';
 import { MfaService } from '../auth/mfa/mfa.service';
 import {
   DraftError,
@@ -406,6 +407,12 @@ export class PlatformAdminService {
         note: draft.note,
         ...reportOf(dra!, pub),
       },
+      presets: DESIGN_PRESETS.map(({ id, name, description, changes }) => ({
+        id,
+        name,
+        description,
+        changedKeys: Object.keys(changes).length,
+      })),
       tokens: REGISTRY.map((t) => ({
         ...t,
         baseline: t.value,
@@ -485,6 +492,33 @@ export class PlatformAdminService {
     await this.prisma.designTokenVersion.delete({ where: { id: draft.id } });
     await this.designAudit(actorId, 'DESIGN_DRAFT_DISCARD', draft.id, dra!, pub);
     return this.designRegistry();
+  }
+
+  /**
+   * Loads a whole look into the draft (Owner, 2026-12-03): the values of any version, or of a
+   * preset over the registry baseline. It replaces the open draft, or opens one; nothing is
+   * published — publishing keeps its checks and phone code (D-19).
+   */
+  async designLoadDraft(source: { version?: number; preset?: string }, actorId: string) {
+    let values: Record<string, string>;
+    let note: string;
+    if (source.preset !== undefined) {
+      const preset = PRESETS_BY_ID.get(source.preset);
+      if (!preset) throw new NotFoundException('Ese preestablecido no existe.');
+      values = this.applyOrBadRequest(effectiveValues(null), preset.changes);
+      note = `Cargado desde el preestablecido «${preset.name}»`;
+    } else if (source.version !== undefined) {
+      const version = await this.prisma.designTokenVersion.findUnique({ where: { number: source.version } });
+      if (!version || version.status === 'DRAFT') throw new NotFoundException('Versión no encontrada');
+      values = effectiveValues(version.tokens as Record<string, unknown>);
+      note = `Cargado desde la versión ${version.number}`;
+    } else {
+      throw new BadRequestException('Elegí una versión o un preestablecido.');
+    }
+    const { pub, dra } = await this.designState();
+    const changes: Record<string, string> = {};
+    for (const t of REGISTRY) if (values[t.cssVar] !== (dra ?? pub)[t.cssVar]) changes[t.cssVar] = values[t.cssVar];
+    return this.designSaveDraft(changes, note, actorId);
   }
 
   /** Publishes the draft: every check must pass (§13) and a recent phone code is needed (D-19). */

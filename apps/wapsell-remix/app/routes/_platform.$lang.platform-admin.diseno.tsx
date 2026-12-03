@@ -28,6 +28,7 @@ import {
   previewStyle,
   type DesignRegistry,
   type DesignToken,
+  type DesignPreset,
   type DesignVersion,
 } from '~/utils/design-system';
 
@@ -86,6 +87,14 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'publish') {
       await send('/draft/publish', 'POST', { codigo });
       return json<ActionResult>({ ok: 'Publicado. Los paneles lo toman en la próxima página que abran.' });
+    }
+    if (intent === 'load') {
+      const preset = String(form.get('preset') ?? '');
+      const number = Number(form.get('number'));
+      await send('/draft/load', 'POST', preset ? { preset } : { version: number });
+      return json<ActionResult>({
+        ok: 'Cargado en el borrador. Miralo en «Ver cómo queda» y publicalo cuando te guste.',
+      });
     }
     if (intent === 'restore') {
       const number = Number(form.get('number'));
@@ -176,7 +185,7 @@ export default function PlatformDesign() {
       {view === 'tokens' && <TokensView registry={registry} query={query} />}
       {view === 'editar' && <DraftView registry={registry} query={query} needCode={!!result?.needCode} />}
       {view === 'componentes' && <ComponentsView registry={registry} />}
-      {view === 'historial' && <HistoryView versions={versions} hasDraft={!!registry.draft} needCode={!!result?.needCode} />}
+      {view === 'historial' && <HistoryView versions={versions} presets={registry.presets ?? []} hasDraft={!!registry.draft} needCode={!!result?.needCode} />}
     </PlatformShell>
   );
 }
@@ -486,42 +495,122 @@ function ComponentsView({ registry }: { registry: DesignRegistry }) {
   );
 }
 
-function HistoryView({ versions, hasDraft, needCode }: { versions: DesignVersion[]; hasDraft: boolean; needCode: boolean }) {
+function LoadButton({ hasDraft, children }: { hasDraft: boolean; children: string }) {
   const busy = useNavigation().state !== 'idle';
   return (
-    <ul className="space-y-3">
-      {versions.map((v) => (
-        <li key={v.number} className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-semibold text-[color:var(--text-primary)]">
-              Versión {v.number}
-              {v.isBaseline && <span className="ml-2 text-sm font-normal text-[color:var(--text-secondary)]">(punto de partida)</span>}
-            </span>
-            <span className="rounded-full border border-[color:var(--border-default)] px-3 py-1 text-xs text-[color:var(--text-secondary)]">
-              {VERSION_STATUS_NAMES[v.status]}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{v.note ?? 'Sin nota'}</p>
-          <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-            {v.publishedAt ? `Publicada ${dateText(v.publishedAt)}` : `Creada ${dateText(v.createdAt)}`}
-            {!v.isBaseline && ` · ${plural(v.changedKeys, 'valor cambiado', 'valores cambiados')}`}
+    <button
+      disabled={busy}
+      onClick={(event) => {
+        if (hasDraft && !window.confirm('Esto reemplaza el borrador abierto. ¿Seguimos?')) event.preventDefault();
+      }}
+      className="rounded-xl border border-[color:var(--text-primary)] bg-[color:var(--text-primary)] px-4 py-2 text-sm font-medium text-[color:var(--background-default)] disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * History plus presets (Owner, 2026-12-03): any version or preset loads into the draft with one
+ * click, where it is previewed, checked and published with the phone code as usual.
+ */
+function HistoryView({
+  versions,
+  presets,
+  hasDraft,
+  needCode,
+}: {
+  versions: DesignVersion[];
+  presets: DesignPreset[];
+  hasDraft: boolean;
+  needCode: boolean;
+}) {
+  const busy = useNavigation().state !== 'idle';
+  const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm';
+  return (
+    <div className="space-y-8">
+      <section aria-labelledby="dsm-presets" className="space-y-3">
+        <div>
+          <h2 id="dsm-presets" className="text-lg font-semibold text-[color:var(--text-primary)]">
+            Preestablecidos
+          </h2>
+          <p className="text-sm text-[color:var(--text-secondary)]">
+            Un clic los carga en el borrador; nada cambia en vivo hasta que publiques.
           </p>
-          {v.status === 'SUPERSEDED' && (
-            <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
-              <input type="hidden" name="intent" value="restore" />
-              <input type="hidden" name="number" value={v.number} />
-              {needCode && <CodeField id={`dsm-code-${v.number}`} />}
-              <button
-                disabled={busy || hasDraft}
-                title={hasDraft ? 'Publicá o descartá el borrador antes de restaurar' : undefined}
-                className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm text-[color:var(--text-primary)] disabled:opacity-40"
-              >
-                Restaurar esta versión
-              </button>
-            </Form>
-          )}
-        </li>
-      ))}
-    </ul>
+        </div>
+        <ul className="grid gap-3 md:grid-cols-3">
+          {presets.map((p) => (
+            <li key={p.id} className={`${card} flex flex-col gap-3`}>
+              <div>
+                <p className="font-semibold text-[color:var(--text-primary)]">{p.name}</p>
+                <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{p.description}</p>
+                <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+                  {p.changedKeys === 0 ? 'Los valores de origen' : plural(p.changedKeys, 'valor distinto', 'valores distintos')}
+                </p>
+              </div>
+              <Form method="post" className="mt-auto">
+                <input type="hidden" name="intent" value="load" />
+                <input type="hidden" name="preset" value={p.id} />
+                <LoadButton hasDraft={hasDraft}>Usar este</LoadButton>
+              </Form>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="dsm-versions" className="space-y-3">
+        <h2 id="dsm-versions" className="text-lg font-semibold text-[color:var(--text-primary)]">
+          Versiones
+        </h2>
+        <ul className="space-y-3">
+          {versions.map((v) => (
+            <li key={v.number} className={card}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-semibold text-[color:var(--text-primary)]">
+                  Versión {v.number}
+                  {v.isBaseline && <span className="ml-2 text-sm font-normal text-[color:var(--text-secondary)]">(punto de partida)</span>}
+                </span>
+                <span className="rounded-full border border-[color:var(--border-default)] px-3 py-1 text-xs text-[color:var(--text-secondary)]">
+                  {VERSION_STATUS_NAMES[v.status]}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{v.note ?? 'Sin nota'}</p>
+              <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+                {v.publishedAt ? `Publicada ${dateText(v.publishedAt)}` : `Creada ${dateText(v.createdAt)}`}
+                {!v.isBaseline && ` · ${plural(v.changedKeys, 'valor cambiado', 'valores cambiados')}`}
+              </p>
+              {v.status !== 'DRAFT' && (
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="load" />
+                    <input type="hidden" name="number" value={v.number} />
+                    <LoadButton hasDraft={hasDraft}>Cargar en el borrador</LoadButton>
+                  </Form>
+                  {v.status === 'SUPERSEDED' && (
+                    <Form method="post" className="flex flex-wrap items-end gap-3">
+                      <input type="hidden" name="intent" value="restore" />
+                      <input type="hidden" name="number" value={v.number} />
+                      {needCode && <CodeField id={`dsm-code-${v.number}`} />}
+                      <button
+                        disabled={busy || hasDraft}
+                        title={hasDraft ? 'Publicá o descartá el borrador antes de restaurar' : undefined}
+                        className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm text-[color:var(--text-primary)] disabled:opacity-40"
+                      >
+                        Restaurar esta versión
+                      </button>
+                    </Form>
+                  )}
+                </div>
+              )}
+              {v.status === 'DRAFT' && (
+                <Link to="?vista=editar" className="mt-3 inline-block text-sm font-medium text-[color:var(--action-primary-strong)] underline">
+                  Abrir el borrador
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
