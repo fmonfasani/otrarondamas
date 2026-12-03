@@ -120,6 +120,17 @@ export default function PlatformPedidos() {
                 ) : null}{' '}
                 · {tipoLabel(p.tipo)} · {formatDateTime(p.createdAt)}
                 {p.atendidoPor ? ` · atendido por ${p.atendidoPor}` : ''}
+                {p.empresaId && (p.tipo === 'CAMBIO_ROL' || p.tipo === 'ROL_NUEVO') ? (
+                  <>
+                    {' · '}
+                    <Link
+                      className="font-medium underline"
+                      to={`/${lang}/platform-admin/negocios/${p.empresaId}/roles`}
+                    >
+                      Diseñar sus roles
+                    </Link>
+                  </>
+                ) : null}
               </p>
               <p className="mt-3 whitespace-pre-line">{p.detalle}</p>
               {p.respuesta && (
