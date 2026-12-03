@@ -555,8 +555,9 @@
 .ws-delivery__hint { margin: 0; font-size: 12px; line-height: 1.6; }
 
 .ws-button--secondary {
+  /* Soft blue fill with the blue as its edge (Owner, 2026-12-03); both from the registry. */
   border: 1px solid var(--action-secondary);
-  background: var(--action-secondary);
+  background: var(--action-info-subtle);
   color: var(--text-primary);
 }
 .ws-button--secondary:hover { filter: brightness(0.96); }
