@@ -139,16 +139,18 @@ export async function action({ request }: ActionFunctionArgs) {
     const payment = paymentFrom(form, Number(quoted.total));
     if (!payment.ok) return json<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
 
+    const saleKey = String(form.get('idempotencyKey') ?? '');
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
-      body: JSON.stringify({ ...body, idempotencyKey: String(form.get('idempotencyKey') ?? '') || undefined }),
+      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined }),
     });
     const base = `/panel/ventas/${sale.id}`;
     try {
       // The sale's own total, in case prices changed between the quote and the sale.
       await apiRequest(token, `/ventas/${sale.id}/pagos`, {
         method: 'POST',
-        body: JSON.stringify({ ...paymentBody(payment), monto: Number(sale.total) }),
+        // Derived from the sale's key: a resubmitted checkout returns the same sale and payment.
+        body: JSON.stringify({ ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined), monto: Number(sale.total) }),
       });
     } catch (error) {
       // The sale exists (stock taken): finish charging it from its page.

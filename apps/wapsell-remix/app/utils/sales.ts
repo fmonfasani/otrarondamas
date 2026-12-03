@@ -110,8 +110,13 @@ export function paymentFrom(form: FormData, total: number): PaymentInput {
 }
 
 /** The JSON body of POST /ventas/:id/pagos for a valid payment. */
-export function paymentBody(payment: Extract<PaymentInput, { ok: true }>) {
+/**
+ * POST /ventas/:id/pagos body. `idempotencyKey`: the same key again (double click, retry)
+ * gets back the first payment instead of charging twice.
+ */
+export function paymentBody(payment: Extract<PaymentInput, { ok: true }>, idempotencyKey?: string) {
   return {
+    ...(idempotencyKey ? { idempotencyKey } : {}),
     medio: payment.medio,
     monto: payment.monto,
     ...(payment.montoRecibido === undefined ? {} : { montoRecibido: payment.montoRecibido }),
@@ -135,6 +140,7 @@ const CODES: Record<string, string> = {
   CLIENTE_NO_ENCONTRADO: 'Ese cliente no está disponible.',
   DESCUENTO_NO_AUTORIZADO: 'No se pueden aplicar descuentos manuales.',
   VENTA_ANULADA: 'La venta está anulada.',
+  IDEMPOTENCY_KEY_REUSED: 'Ese cobro ya se usó en otra venta. Recargá la página e intentá de nuevo.',
 };
 
 /** The API's answer, in words for the person at the counter (codes and product ids translated). */

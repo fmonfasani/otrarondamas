@@ -32,6 +32,9 @@ import { ListSalesDto } from './dto/list-sales.dto';
  *        blocked with closed cash register (D-VTA-07/A), derived balance
  *        in GET /ventas/:id.
  */
+/** The scoped client or its transaction: both expose the same scoped models. */
+type PaymentReader = Pick<ReturnType<CompanyScopedPrismaService['forCompany']>, 'pago' | 'venta'>;
+
 @Injectable()
 export class SalesService {
   constructor(
@@ -387,7 +390,67 @@ export class SalesService {
       }
     }
 
+    try {
+      return await this.recordPayment(db, sale, saleId, dto, companyId, userId, amountDecimal);
+    } catch (error) {
+      // Two requests with the same key at once: the unique index lets one win; return it.
+      if (
+        dto.idempotencyKey &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const replay = await this.paymentReplay(db, saleId, dto.idempotencyKey);
+        if (replay) return replay;
+      }
+      throw error;
+    }
+  }
+
+  /** The payment already recorded with this key for this sale, with the sale's current balance. */
+  private async paymentReplay(db: PaymentReader, saleId: string, key: string) {
+    const existing = await db.pago.findFirst({ where: { idempotencyKey: key } });
+    if (!existing) return null;
+    if (existing.ventaId !== saleId) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
+    return { pago: existing, saldo: (await this.saleBalance(db, saleId)).toString() };
+  }
+
+  private async saleBalance(db: PaymentReader, saleId: string) {
+    const sale = await db.venta.findUniqueOrThrow({
+      where: { id: saleId },
+      select: { total: true, costoEnvio: true },
+    });
+    const paid = await db.pago.aggregate({
+      where: { ventaId: saleId, estado: 'APROBADO' },
+      _sum: { monto: true },
+    });
+    return new Prisma.Decimal(sale.total.toString())
+      .plus(sale.costoEnvio)
+      .minus(paid._sum.monto ?? 0)
+      .toDecimalPlaces(2);
+  }
+
+  private async recordPayment(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    sale: { numero: number | null },
+    saleId: string,
+    dto: CreateSalePaymentDto,
+    companyId: string,
+    userId: string,
+    amountDecimal: Prisma.Decimal,
+  ) {
     return db.$transaction(async (tx) => {
+      // One payment at a time per sale: the balance is re-read under this lock, so two
+      // simultaneous payments can never add up to more than the sale.
+      await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "empresaId" = ${companyId} AND "id" = ${saleId} FOR UPDATE`;
+      if (dto.idempotencyKey) {
+        const replay = await this.paymentReplay(tx, saleId, dto.idempotencyKey);
+        if (replay) return replay;
+      }
+      const balance = await this.saleBalance(tx, saleId);
+      if (amountDecimal.greaterThan(balance.plus(new Prisma.Decimal('0.001')))) {
+        throw new BadRequestException('PAGO_EXCEDE_SALDO');
+      }
+
       const receivedAmount =
         dto.medio === 'efectivo' && dto.montoRecibido
           ? new Prisma.Decimal(dto.montoRecibido)
@@ -405,6 +468,7 @@ export class SalesService {
           montoRecibido: receivedAmount,
           vuelto: change,
           referencia: dto.referencia ?? null,
+          idempotencyKey: dto.idempotencyKey ?? null,
         },
       });
 
