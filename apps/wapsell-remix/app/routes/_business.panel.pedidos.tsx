@@ -125,7 +125,7 @@ export default function OrdersPage() {
           { icon: Clock, tone: 'orange', value: kpis.toConfirm, label: 'Por confirmar', to: '?estado=RECIBIDO&periodo=todo' },
           { icon: PackageOpen, tone: 'blue', value: kpis.preparing, label: 'En preparación' },
           { icon: Truck, tone: 'green', value: kpis.onTheWay, label: 'En camino', to: '?estado=EN_CAMINO&periodo=todo' },
-          { icon: CircleDollarSign, tone: 'red', value: formatMoney(kpis.soldToday), label: 'Vendido hoy', note: 'sin cancelados' },
+          { icon: CircleDollarSign, tone: 'green', value: formatMoney(kpis.soldToday), label: 'Vendido hoy', note: 'sin cancelados' },
         ]}
       />
 
