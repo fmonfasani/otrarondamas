@@ -223,6 +223,12 @@ describe('P25 — repartidores', () => {
     expect(unchanged.estado).toBe('LISTO');
     expect(unchanged.repartidorId).toBeNull();
     expect(unchanged.codigoEntrega).toBeNull();
+
+    // Restore the shared fixture for the following scenarios.
+    await prisma.usuario.update({
+      where: { id: staff.martin.usuarioId },
+      data: { activo: true },
+    });
   });
 
   it('the courier goes out, shares where they are, and delivers only with the right code', async () => {
