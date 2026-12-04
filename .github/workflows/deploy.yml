@@ -282,9 +282,7 @@ jobs:
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
           mkdir -p scripts
           for script in deploy-docker.sh deploy-web.sh; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$script" \\
-              -f ref="$DEPLOY_SHA" --jq '.content' \\
-              | tr -d '\\n' | base64 --decode > "scripts/$script"
+            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$script" -f ref="$DEPLOY_SHA" --jq '.content' | tr -d '\n' | base64 --decode > "scripts/$script"
             [[ -s "scripts/$script" ]] || { echo "Missing deployment script: $script"; exit 1; }
             bash -n "scripts/$script"
             chmod 700 "scripts/$script"
