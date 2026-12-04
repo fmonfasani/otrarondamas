@@ -73,7 +73,8 @@ jobs:
           # endpoint is unreliable in workflow_run token context.
           commit_data="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA")"
           [[ "$(jq -r '.sha' <<< "$commit_data")" == "$DEPLOY_SHA" ]] || { echo "Commit lookup did not return the deployment SHA"; exit 1; }
-          changed_files="$(jq -r '.files[]?.filename' <<< "$commit_data")"
+          [[ "$(jq -r '.files | type' <<< "$commit_data")" == "array" ]] || { echo "Commit response omitted its changed-file list"; exit 1; }
+          changed_files="$(jq -r '.files[].filename' <<< "$commit_data")"
           changed_file_count="$(jq -r '.files | length' <<< "$commit_data")"
           [[ "$changed_file_count" =~ ^[0-9]+$ ]] || { echo "Cannot determine changed-file count"; exit 1; }
 
