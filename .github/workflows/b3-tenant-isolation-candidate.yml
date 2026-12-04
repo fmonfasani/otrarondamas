@@ -6,7 +6,7 @@ on:
   # paths and blocks the merge forever (and a skipped workflow is visually
   # indistinguishable from a passing one). pull_request therefore has no path
   # filter; push keeps the filter to save runner minutes on unrelated pushes.
-  # `apps/api/test/integration/**` covers every current and future spec.
+  # `apps/api/**` covers API source, test, configuration and Prisma inputs.
   push:
     branches: [main, "b3/**", "chore/**"]
     paths:
