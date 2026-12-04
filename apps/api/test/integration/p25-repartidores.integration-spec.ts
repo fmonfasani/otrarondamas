@@ -189,7 +189,7 @@ describe('P25 — repartidores', () => {
       repartidorId: staff.martin.usuarioId,
     });
     const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
-    expect(saved.codigoEntrega).toMatch(/^\d{4}$/);
+    expect(saved.codigoEntrega).toMatch(/^\\d{4}$/);
     const tracked = await track(order.id);
     expect(tracked.body).toMatchObject({
       repartidor: 'martin',
@@ -306,7 +306,6 @@ describe('P25 — repartidores', () => {
     await as('sofia', 'post', `/entregas/${order.id}/no-entregado`, {
       motivo: 'Prueba de concurrencia de PIN',
     }).expect(200, { id: order.id, estado: 'ENTREGA_FALLIDA' });
-
   });
 
   it('five wrong codes lock the delivery: no code, no delivery', async () => {
@@ -523,5 +522,4 @@ describe('P25 — repartidores', () => {
       }),
     ).toBe(1);
   }, 60000);
-
 });
