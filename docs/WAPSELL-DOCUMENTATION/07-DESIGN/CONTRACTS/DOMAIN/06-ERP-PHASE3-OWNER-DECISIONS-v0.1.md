@@ -521,7 +521,7 @@ Evidence must identify commit SHA, command/test, environment and observed result
 
 ## 6. Owner response record
 
-All 15 options below were explicitly selected by the Owner in the Phase 3 decision review on **2026-12-03**. Empty additional observations mean no further constraint was supplied. These selections are recorded as functional Owner rulings; they do not authorize implementation by themselves.
+All 15 options below were explicitly selected by the Owner in the Phase 3 decision review on **2026-12-03**. Empty additional observations mean no further constraint was supplied. These selections are recorded as functional Owner rulings; they do not authorize implementation by themselves. Where a selection differs from a proposed default earlier in this document, the explicit Owner selection in this section prevails. In particular, P3-03 **B** supersedes the earlier non-binding proposal of A; Stripe may be selectively enabled for eligible Businesses outside LatAm under an explicit regional capability rule.
 
 | Decision ID | Owner ruling | Rationale / constraints recorded | Date | Authority reference |
 |---|---|---|---|---|
