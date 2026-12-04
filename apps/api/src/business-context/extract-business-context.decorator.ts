@@ -19,9 +19,7 @@ type RequestWithBusinessContext = {
  */
 export const ExtractBusinessContext = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): string => {
-    const request = ctx
-      .switchToHttp()
-      .getRequest<RequestWithBusinessContext>();
+    const request = ctx.switchToHttp().getRequest<RequestWithBusinessContext>();
 
     if (!request.businessContext?.businessId) {
       throw new InternalServerErrorException(
