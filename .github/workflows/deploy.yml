@@ -51,7 +51,7 @@ jobs:
             for attempt in $(seq 1 30); do
               result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b4-verification.yml/runs" \
                 -f branch=main -f event=push -F per_page=100 \
-                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | last | if . == null then \"missing\" else (.status + \":\" + (.conclusion // \"\")) end" 2>/dev/null || echo missing)"
+                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | if length == 0 then \"missing\" else (.[-1].status + \":\" + (.[-1].conclusion // \"\")) end" 2>/dev/null || echo missing)"
               echo "B4 status: $result"
               [[ "$result" == "completed:success" ]] && { b4_ok=true; break; }
               [[ "$result" == completed:* ]] && { echo "B4 did not pass for $DEPLOY_SHA"; exit 1; }
@@ -74,7 +74,7 @@ jobs:
             for attempt in $(seq 1 40); do
               result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b3-tenant-isolation-candidate.yml/runs" \
                 -f branch=main -f event=push -F per_page=100 \
-                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | last | if . == null then \"missing\" else (.status + \":\" + (.conclusion // \"\")) end" 2>/dev/null || echo missing)"
+                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | if length == 0 then \"missing\" else (.[-1].status + \":\" + (.[-1].conclusion // \"\")) end" 2>/dev/null || echo missing)"
               echo "B3 status: $result"
               [[ "$result" == "completed:success" ]] && { b3_ok=true; break; }
               [[ "$result" == completed:* ]] && { echo "B3 did not pass for $DEPLOY_SHA"; exit 1; }
