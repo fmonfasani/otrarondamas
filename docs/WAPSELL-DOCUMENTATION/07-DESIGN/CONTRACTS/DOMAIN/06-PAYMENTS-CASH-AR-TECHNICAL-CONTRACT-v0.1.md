@@ -290,7 +290,7 @@ For Mercado Pago:
 
 ### 6.3 Webhook ingress
 
-Provider callback routes are network-public but cryptographically authenticated. They must not require a Wapsell user JWT.
+Provider callback routes are network-public but cryptographically authenticated. They must not require a Wapsell user JWT, an authenticated user context, or the user-facing ApprovedDossierGuard. Exempt only the callback route from user-session guards; retain the provider-specific callback permission marker/route classification, signature verification, replay controls and rate limiting.
 
 Required processing:
 1. Receive raw request bytes and provider signature headers.
@@ -688,7 +688,7 @@ These are technical details not closed by the 15 functional choices:
 
 | ID | Open item | Required resolution |
 |---|---|---|
-| TECH-01 | Pago ↔ Payment cardinality and exact cross-reference constraints | Confirm one Pago to many provider attempts, winning-attempt uniqueness and legacy mapping |
+| TECH-01 | Pago ↔ Payment cardinality and exact cross-reference constraints | Confirm one Pago to many provider attempts, winning-attempt uniqueness, legacy mapping and Order-origin provider payments without creating a Sale before OR-B4-056 permits conversion |
 | TECH-02 | Provider routing eligibility | Business region source, Stripe enablement criteria, currency and Stripe account ownership/configuration |
 | TECH-03 | Provider callback readiness | Official signature scheme, raw-body capture, JWT exclusion mechanism, replay window and retry/quarantine policy |
 | TECH-04 | Bank transfer evidence | Accepted verification sources, who verifies and evidence retention |
