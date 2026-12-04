@@ -6,10 +6,11 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import type { AuditLogDto } from '../../audit/dto/audit-log.dto';
 
-type AuditLogExportEntry = AuditLogDto;
 import { ExtractBusinessContext } from '../../business-context/extract-business-context.decorator';
 import { AuditReportingService } from '../../audit/audit-reporting.service';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
+
+type AuditLogExportEntry = AuditLogDto;
 
 @Controller('admin/audit')
 @UseGuards(JwtAuthGuard, AuthorizationGuard)
@@ -59,7 +60,7 @@ export class AuditAdminController {
   @Authorize('audit.view')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   async exportAuditLogs(
-    @CurrentUser() user: any,
+    @CurrentUser() user: AuthenticatedUser,
     @ExtractBusinessContext() businessId: string,
     @Query('format') format: 'csv' | 'json' = 'json',
     @Query('accion') accion?: string,
