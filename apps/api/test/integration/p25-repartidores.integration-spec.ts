@@ -492,9 +492,7 @@ describe('P25 — repartidores', () => {
     expect(customerTracking.body.recorrido[0].lat).toBeCloseTo(newPosition.lat, 9);
     expect(customerTracking.body.recorrido[0].lng).toBeCloseTo(newPosition.lng, 9);
     // Keep the first attempt for audit/retention, but never mix it into the active courier's map.
-    expect(
-      await prisma.posicionRepartidor.count({ where: { pedidoId: order.id } }),
-    ).toBe(2);
+    expect(await prisma.posicionRepartidor.count({ where: { pedidoId: order.id } })).toBe(2);
 
     const current = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
     expect(current.codigoEntrega).toBe(originalCode);
@@ -506,8 +504,12 @@ describe('P25 — repartidores', () => {
       where: { empresaId: shop.id, referenciaId: order.id },
       select: { tipoMovimiento: true, cantidad: true },
     });
-    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(2);
-    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Entrada')).toHaveLength(1);
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(
+      2,
+    );
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Entrada')).toHaveLength(
+      1,
+    );
     const netStockExit = stockMovements.reduce(
       (total, movement) =>
         total + (movement.tipoMovimiento === 'Salida' ? 1 : -1) * Number(movement.cantidad),
