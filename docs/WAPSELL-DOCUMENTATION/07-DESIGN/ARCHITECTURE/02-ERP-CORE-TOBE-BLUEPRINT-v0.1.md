@@ -824,6 +824,8 @@ Before an implementation slice may change production behavior:
 - [Architecture Baseline](00-ARCHITECTURE-BASELINE-v0.1.md) — Modular Monolith direction and architectural open details; DRAFT / not approved.
 - [Commerce Contracts](../CONTRACTS/DOMAIN/02-COMMERCE-CONTRACTS.md) — Order/Sale and cross-domain boundaries; DRAFT / not approved.
 - [Payments & Cash Contracts](../CONTRACTS/DOMAIN/04-PAYMENTS-CASH-CONTRACTS.md) — Payment/Cash/AR conceptual boundaries and open details; DRAFT / not approved.
+- [Phase 3 Owner Decisions](../CONTRACTS/DOMAIN/06-ERP-PHASE3-OWNER-DECISIONS-v0.1.md) — 15 explicit functional selections recorded; technical contract remains pending.
+- [Payments, Cash & AR Technical Contract](../CONTRACTS/DOMAIN/06-PAYMENTS-CASH-AR-TECHNICAL-CONTRACT-v0.1.md) — technical translation of P3-01…P3-15; DRAFT / implementation not authorized.
 - [ADM-004 Balance Invariants](../../06-SPECIFICATIONS/SPECIALIZED/03-ADM-004-BALANCE-INVARIANTS.md) — proposed AR invariants; Owner/Finance approval required.
 - [Sales API implementation](../../../../apps/api/src/sales/sales.service.ts) — AS-IS evidence.
 - [Orders API implementation](../../../../apps/api/src/orders/orders.service.ts) — AS-IS order/delivery/Sale behavior.
