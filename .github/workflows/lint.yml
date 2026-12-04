@@ -60,6 +60,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
+      - name: Audit production API dependencies
+        run: npm audit --omit=dev --audit-level=moderate
       - name: Generate Prisma Client
         run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run ESLint
@@ -109,7 +111,9 @@ jobs:
           cache-dependency-path: apps/wapsell-remix/package-lock.json
       - name: Install locked frontend dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Audit frontend dependencies (PR advisory; deployment blocking)
+      - name: Audit production frontend dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Audit all frontend dependencies (PR advisory; deployment reports separately)
         id: frontend-audit
         continue-on-error: true
         run: |
