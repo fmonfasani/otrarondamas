@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   checks: read
   statuses: read
 
@@ -23,6 +24,7 @@ jobs:
     name: Analyze workflow failure
     if: github.event.workflow_run.conclusion == 'failure' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -155,29 +157,3 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-  retry-on-transient:
-    name: Auto-retry transient failures
-    if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
-      (contains(github.event.workflow_run.name, 'Verification') ||
-       contains(github.event.workflow_run.name, 'Candidate'))
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Check if database-related failure (auto-retry candidate)
-        id: should-retry
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          should_retry="false"
-          # Placeholder: in production, fetch logs and analyze
-          # For now, manual trigger of `workflow_dispatch` is recommended
-          echo "should_retry=$should_retry" >> "$GITHUB_OUTPUT"
-
-      - name: Trigger retry (manual approval in production)
-        if: steps.should-retry.outputs.should_retry == 'true'
-        run: |
-          echo "⚠️  Auto-retry disabled for safety. Manual retry via workflow_dispatch recommended."
-          echo "Run: gh workflow run b4-verification.yml -f ref=<branch>"
