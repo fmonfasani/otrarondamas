@@ -10,6 +10,8 @@
 
 > This document is an evidence-based reconciliation, not a new Owner ruling. It does not authorize schema/API changes, migrations, model consolidation, production integrations or accounting policy. Latest Owner Rulings and the approved General SPEC prevail. Open policies remain open.
 
+> **Phase 3 closure note (2026-12-03):** the functional selections P3-01 through P3-15 have since been explicitly recorded in [Phase 3 Owner Decisions v0.2](06-ERP-PHASE3-OWNER-DECISIONS-v0.1.md). This Phase 2 document remains the historical AS-IS evidence baseline; its earlier OPEN labels are superseded only where the Phase 3 Owner Decisions package records an explicit selection. Technical details remain governed by the [Payments, Cash & AR Technical Contract v0.1](06-PAYMENTS-CASH-AR-TECHNICAL-CONTRACT-v0.1.md), which is still DRAFT.
+
 ---
 
 ## 1. Executive summary

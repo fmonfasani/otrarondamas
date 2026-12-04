@@ -1232,3 +1232,34 @@ answer to what «Crear cuenta» creates: "Alta de negocio (Recomendado)". Amends
   (`NEGOCIO_REGISTRADO`); repeated email or business name is refused; the store address is derived and made unique.
 - Abuse limit: 20 sign-ups per hour platform-wide (sign-ups reach the API through the web server, so there is no visitor IP).
   Still open: per-visitor limits / CAPTCHA, terms acceptance checkbox, plans or billing for self-registered Businesses.
+
+---
+
+## Phase 3 Owner decision closure — Payments, Cash & Accounts Receivable — 2026-12-03
+
+**Status:** OWNER SELECTIONS RECORDED — TECHNICAL CONTRACT PENDING  
+**Authority:** [Phase 3 Owner Decisions v0.2](../07-DESIGN/CONTRACTS/DOMAIN/06-ERP-PHASE3-OWNER-DECISIONS-v0.1.md)  
+**Technical translation:** [Payments, Cash & AR Technical Contract v0.1](../07-DESIGN/CONTRACTS/DOMAIN/06-PAYMENTS-CASH-AR-TECHNICAL-CONTRACT-v0.1.md)
+
+The Owner explicitly selected all 15 functional options. The detailed selection, constraints and evidence are maintained in the linked Owner Decisions package. Canonical summary:
+
+| ID | Owner selection | Binding direction |
+|---|---|---|
+| P3-01 | A | Keep Pago and Payment separate with a durable common identity |
+| P3-02 | A | One canonical route/service for manual Sale collections |
+| P3-03 | B | Mercado Pago default; Stripe selectively enabled for eligible Businesses outside LatAm |
+| P3-04 | A | Public provider callbacks with signature, anti-replay and idempotency |
+| P3-05 | A | MVP methods: cash, bank transfer and Mercado Pago |
+| P3-06 | A | Method-specific evidence is required before approval |
+| P3-07 | A | Only explicitly designated credit Sales create Debt |
+| P3-08 | D | No credit limit in MVP; explicit due date and manual authorization |
+| P3-09 | A | Explicit Debt selection and allocation amounts |
+| P3-10 | A | Reject any amount that cannot be fully allocated; no implicit customer credit |
+| P3-11 | A | Only physical cash changes the physical Cash drawer |
+| P3-12 | C | Debt-detail and independent collection flows share one Payment identity |
+| P3-13 | B | Separate audited compensating adjustment; closed Cash shifts remain immutable |
+| P3-14 | B | Independent Refund records linked to original collections |
+| P3-15 | A | Read-only historical diagnostic before any correction or migration |
+
+**Authority boundary:** these selections close the functional option-selection step only. The technical contract remains DRAFT until its exit criteria and open technical decisions are reviewed. No schema/API/migration, permission cutover, provider activation, financial-data correction or production behavior is authorized by this register entry. P3-15 authorizes read-only diagnostic design only; any data repair or migration requires separate explicit authorization.
+
