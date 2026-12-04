@@ -225,7 +225,7 @@ jobs:
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
       needs.gates.result == 'success' &&
       needs.api-quality.result == 'success' &&
-      needs.needs.needs.security.result == 'success' &&
+      needs.security.result == 'success' &&
       needs.web-quality.result == 'success'
     environment:
       # Existing production environment protection/reviewers remain in force.
