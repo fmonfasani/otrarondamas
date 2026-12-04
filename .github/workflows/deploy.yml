@@ -82,7 +82,7 @@ jobs:
               sleep 20
             done
             [[ "$b4_ok" == true ]] || { echo "Timed out waiting for successful B4"; exit 1; }
-          else
+          elif [[ "$EVENT_NAME" == "workflow_run" ]]; then
             [[ "$B4_CONCLUSION" == "success" ]] || { echo "B4 did not pass"; exit 1; }
           fi
 
