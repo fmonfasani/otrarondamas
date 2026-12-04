@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   update-lockfiles:
-    if: ${{ !startsWith(github.event.head_commit.message, 'chore(deps): apply semver-compatible audit fixes') }}
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore(deps): apply semver-compatible audit fixes') }}"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
