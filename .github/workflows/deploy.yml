@@ -8,10 +8,8 @@ on:
       - B4 Verification Infrastructure
     types: [completed]
     branches: [main]
-  # Validate this workflow itself on PRs, but the deploy job is explicitly
-  # restricted to workflow_run/workflow_dispatch events.
-  pull_request:
-    branches: [main]
+  # Pull requests are validated by the dedicated CI workflows (B4, B3,
+  # lint/type-check, tests and Remix CI). This workflow is deployment-only.
   workflow_dispatch:
 
 # Start with no token permissions. Each job grants only what it requires.
@@ -33,8 +31,7 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.conclusion == 'success') ||
       (github.event_name == 'workflow_dispatch' &&
-       github.ref == 'refs/heads/main') ||
-      github.event_name == 'pull_request'
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -44,32 +41,13 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.sha }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
-          HEAD_BRANCH: ${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch || github.ref_name }}
           B4_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -Eeuo pipefail
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
           echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
-
-          # PR validation waits for both independent isolation suites on the
-          # exact PR head SHA. It never receives production secrets or deploys.
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            for workflow in b4-verification.yml b3-tenant-isolation-candidate.yml; do
-              passed=false
-              for attempt in $(seq 1 40); do
-                result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
-                  -f branch="$HEAD_BRANCH" -f event=pull_request -F per_page=100 \
-                  --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\")] | sort_by(.run_started_at) | if length == 0 then \"missing\" else (.[-1].status + \":\" + (.[-1].conclusion // \"\")) end" 2>/dev/null || echo missing)"
-                echo "$workflow status: $result"
-                [[ "$result" == "completed:success" ]] && { passed=true; break; }
-                [[ "$result" == completed:* ]] && { echo "$workflow did not pass for $DEPLOY_SHA"; exit 1; }
-                sleep 20
-              done
-              [[ "$passed" == true ]] || { echo "Timed out waiting for $workflow"; exit 1; }
-            done
-          fi
 
           # A manual dispatch must not bypass B4: require its successful run for
           # this exact commit, polling briefly if it is still being finalized.
