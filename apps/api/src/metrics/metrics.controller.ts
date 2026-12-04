@@ -306,17 +306,8 @@ export class MetricsController {
       this.cohortService.generateRetentionMatrix(businessId, 'monthly', 1),
     ]);
 
-    const channels = await this.metricsService.getChannelMetrics(
-      businessId,
-      startDate,
-      endDate,
-    );
-    const products = await this.metricsService.getProductMetrics(
-      businessId,
-      startDate,
-      endDate,
-      1,
-    );
+    const channels = await this.metricsService.getChannelMetrics(businessId, startDate, endDate);
+    const products = await this.metricsService.getProductMetrics(businessId, startDate, endDate, 1);
 
     // Calculate retention rates (D7, D30)
     let d7Retention = 0;
