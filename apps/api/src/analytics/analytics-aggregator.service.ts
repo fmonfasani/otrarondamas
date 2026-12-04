@@ -185,7 +185,10 @@ export class AnalyticsAggregatorService {
           });
         }
 
-        const group = grouped.get(key)!;
+        const group = grouped.get(key);
+        if (!group) {
+          throw new Error(`Aggregation group was not initialized: ${key}`);
+        }
         group.count += agg.count;
         group.uniqueUsers += agg.uniqueUsers; // Note: this is approximate (may overcount)
         if (agg.avgValue) {
@@ -290,7 +293,10 @@ export class AnalyticsAggregatorService {
           });
         }
 
-        const group = grouped.get(key)!;
+        const group = grouped.get(key);
+        if (!group) {
+          throw new Error(`Aggregation group was not initialized: ${key}`);
+        }
         group.count += agg.count;
         group.uniqueUsers += agg.uniqueUsers;
         if (agg.avgValue) {
