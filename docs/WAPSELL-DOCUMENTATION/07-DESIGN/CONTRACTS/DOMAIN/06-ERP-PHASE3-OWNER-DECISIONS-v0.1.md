@@ -1,15 +1,15 @@
 # Wapsell — Phase 3: Payments, Cash & AR Owner Decision Package
 
 **Document ID:** WPS-ERP-P3-OWNER-DECISIONS-001  
-**Version:** 0.1  
+**Version:** 0.2  
 **Phase:** 3 — Functional decision closure  
-**Status:** DRAFT — FOR OWNER REVIEW; NO DECISIONS APPROVED BY THIS DOCUMENT  
-**Date:** 2026-12-04  
+**Status:** OWNER DECISIONS RECORDED — TECHNICAL CONTRACT PENDING  
+**Date:** 2026-12-03  
 **Parent:** [ERP Core & Financial Domains TO-BE Blueprint v0.1](../ARCHITECTURE/02-ERP-CORE-TOBE-BLUEPRINT-v0.1.md)  
 **Supporting reconciliation:** [Phase 2 Payments, Cash & AR Reconciliation v0.1](05-PAYMENTS-CASH-AR-RECONCILIATION-v0.1.md)  
 **Normative authority:** Owner Rulings and Decision Register; General Wapsell SPEC v0.5 remains the approved normative parent.
 
-> This package converts the unresolved items from Phase 2 into explicit Owner decisions. It records alternatives, operational consequences, a proposed default for discussion, dependencies and acceptance criteria. A proposal is not an approved rule. No schema, API, migration, provider routing, permission, accounting policy or production behavior is authorized by this document.
+> This package records the Owner's explicit selections for all 15 Phase 3 decisions, together with alternatives, operational consequences, dependencies and acceptance criteria. These functional rulings close the decision-selection step only. They do not by themselves approve detailed technical contracts, schema/API changes, migrations, permission changes, accounting policy or production implementation. Existing Owner Rulings remain authoritative; any conflict must be resolved by an explicit amendment.
 
 ---
 
@@ -521,25 +521,27 @@ Evidence must identify commit SHA, command/test, environment and observed result
 
 ## 6. Owner response record
 
-For each item, record the selected option or an amended rule. Blank means **OPEN**.
+All 15 options below were explicitly selected by the Owner in the Phase 3 decision review on **2026-12-03**. Empty additional observations mean no further constraint was supplied. These selections are recorded as functional Owner rulings; they do not authorize implementation by themselves.
 
-| Decision ID | Owner selection / amendment | Rationale / constraints | Date | Authority reference |
+| Decision ID | Owner ruling | Rationale / constraints recorded | Date | Authority reference |
 |---|---|---|---|---|
-| P3-01 | OPEN | | | |
-| P3-02 | OPEN | | | |
-| P3-03 | OPEN | | | |
-| P3-04 | OPEN | | | |
-| P3-05 | OPEN | | | |
-| P3-06 | OPEN | | | |
-| P3-07 | OPEN | | | |
-| P3-08 | OPEN | | | |
-| P3-09 | OPEN | | | |
-| P3-10 | OPEN | | | |
-| P3-11 | OPEN | | | |
-| P3-12 | OPEN | | | |
-| P3-13 | OPEN | | | |
-| P3-14 | OPEN | | | |
-| P3-15 | OPEN | | | |
+| P3-01 | **A** — retain separate `Pago` and `Payment` records with an explicit durable cross-reference and defined responsibilities | No additional observations. Preserve separation; define canonical business identity and lifecycle ownership in the technical contract. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-02 | **A** — one canonical route and service for all manual Sale collections | No additional observations. Inventory consumers and preserve compatibility before retiring the duplicate handler. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-03 | **B** — Mercado Pago default; Stripe selectively enabled for eligible Businesses outside LatAm under an explicit regional capability rule | No additional observations. No implicit provider fallback; retain Business-owned credentials and Owner-only configuration. | 2026-12-03 | Owner decision — Phase 3 review; OR-B4-016/032/033 |
+| P3-04 | **A** — public provider callback with signature verification, timestamp/replay controls, idempotency and Business resolution from stored Payment | No additional observations. Never trust caller-supplied tenant identity. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-05 | **A** — controlled MVP catalogue: physical cash, bank transfer and Mercado Pago | No additional observations. Each method requires method-specific evidence and Cash/settlement classification. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-06 | **A** — approve manual payments according to verified, method-specific evidence | No additional observations. Cash may be approved immediately only with an open register and atomic Cash movement; transfer requires receipt verification; Mercado Pago requires authentic provider confirmation. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-07 | **A** — create AR Debt only for an explicitly designated credit Sale | No additional observations. An unpaid balance on a cash Sale does not by itself create Debt; remain consistent with OR-B4-056. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-08 | **D** — no credit limits in MVP; require an explicit due date and manual authorization | No additional observations. Credit-risk limits and automated evaluation are deferred. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-09 | **A** — operator explicitly selects Debt(s) and allocation amounts | No additional observations. Enforce unapplied Payment and outstanding Debt bounds plus concurrency safety. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-10 | **A** — reject amounts exceeding the allocatable outstanding balance | No additional observations. No implicit unapplied surplus or customer credit. | 2026-12-03 | Owner decision — Phase 3 review; R8-PAY-002 |
+| P3-11 | **A** — only physical cash changes the physical Cash drawer | No additional observations. Bank transfers and Mercado Pago are external collection/settlement flows; refunds affect the drawer only when cash physically leaves it. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-12 | **C** — support collection from Debt and independent Payment registration using one shared Payment identity | No additional observations. Both UX flows must use the same transactionally governed Payment/AR orchestration; allocation remains explicit per P3-09. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-13 | **B** — separate audited compensating adjustment referencing the closed shift; do not rewrite closed movements | No additional observations. Record original reference, reason, requester and approver. | 2026-12-03 | Owner decision — Phase 3 review; D-013 / C-CASH-003 |
+| P3-14 | **B** — create independent Refund records linked to the original Payment | No additional observations. Preserve original Payment; support partial/full refunds and coordinate actual Cash/AR/provider effects. | 2026-12-03 | Owner decision — Phase 3 review |
+| P3-15 | **A** — read-only historical diagnostic before any repair or migration | No additional observations. Any subsequent correction or migration requires measured exceptions and separate explicit authorization. | 2026-12-03 | Owner decision — Phase 3 review |
+
+**Decision status:** all 15 option selections are recorded. Technical details and acceptance criteria that were not resolved by the selected options remain open for the specialized contract. Phase 3 is not yet marked APPROVED.
 
 ---
 
@@ -555,7 +557,7 @@ Phase 3 may be marked **APPROVED** only when:
 - Open technical details are separated from functional decisions.
 - No schema/API/migration implementation is implied by approval of this package alone.
 
-Until then, status remains **DRAFT — FOR OWNER REVIEW**.
+Until the specialized contract and remaining exit criteria are completed, status remains **OWNER DECISIONS RECORDED — TECHNICAL CONTRACT PENDING**.
 
 ---
 
@@ -577,3 +579,4 @@ Until then, status remains **DRAFT — FOR OWNER REVIEW**.
 | Version | Date | Status | Description |
 |---|---|---|---|
 | 0.1 | 2026-12-04 | DRAFT — FOR OWNER REVIEW | Converts Phase 2 open items into 15 explicit Owner decisions with alternatives, proposed defaults, dependencies and acceptance criteria. |
+| 0.2 | 2026-12-03 | OWNER DECISIONS RECORDED — TECHNICAL CONTRACT PENDING | Records the Owner's explicit selections for P3-01 through P3-15; implementation and data changes remain unauthorized. |
