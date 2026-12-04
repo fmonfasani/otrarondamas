@@ -30,6 +30,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.conclusion == 'success') ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/main') ||
@@ -49,6 +50,7 @@ jobs:
           B4_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -Eeuo pipefail
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
           echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
 
           # PR validation waits for both independent isolation suites on the
@@ -269,9 +271,14 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
       SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
     steps:
+      # Deployment scripts are taken from the trusted default branch.
+      # The target application SHA is independently validated by the gates and
+      # passed to the remote deploy scripts; never checkout an event-controlled ref
+      # in this privileged job.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.gates.outputs.deploy_sha }}
+          ref: main
+          persist-credentials: false
 
       - name: Setup SSH
         env:
