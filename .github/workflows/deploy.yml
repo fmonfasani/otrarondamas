@@ -36,7 +36,18 @@ jobs:
     timeout-minutes: 25
     outputs:
       deploy_sha: ${{ steps.verify.outputs.deploy_sha }}
+      scripts_sha256: ${{ steps.scripts.outputs.sha256 }}
     steps:
+      # Unprivileged job: it may read the repository. The exact commit under review is
+      # checked out so the deploy scripts and the API helpers come from that commit.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            scripts
+
       - name: Verify B4 and applicable B3 runs
         id: verify
         env:
@@ -46,57 +57,57 @@ jobs:
           B4_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -Eeuo pipefail
-          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
+          source .github/scripts/gh-api.sh
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid deployment commit SHA"; exit 1; }
+          [[ "$(git rev-parse HEAD)" == "$DEPLOY_SHA" ]] || { echo "::error::Checkout is not the deployment commit"; exit 1; }
           echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
+          echo "### Deployment candidate \`$DEPLOY_SHA\`" >> "$GITHUB_STEP_SUMMARY"
 
-          # A manual dispatch must not bypass B4: require its successful run for
-          # this exact commit, polling briefly if it is still being finalized.
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            b4_ok=false
-            for attempt in $(seq 1 30); do
-              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs" \
-                -f branch=main -f event=push -f head_sha="$DEPLOY_SHA" -F per_page=100 \
-                --jq "[.workflow_runs[] | select(.path == \".github/workflows/b4-verification.yml\" and .head_branch == \"main\")] | sort_by(.run_started_at) | if length == 0 then \"missing\" else (.[-1].status + \":\" + (.[-1].conclusion // \"\")) end")
-              echo "B4 status: $result"
-              [[ "$result" == "completed:success" ]] && { b4_ok=true; break; }
-              [[ "$result" == completed:* ]] && { echo "B4 did not pass for $DEPLOY_SHA"; exit 1; }
-              sleep 20
-            done
-            [[ "$b4_ok" == true ]] || { echo "Timed out waiting for successful B4"; exit 1; }
-          elif [[ "$EVENT_NAME" == "workflow_run" ]]; then
-            [[ "$B4_CONCLUSION" == "success" ]] || { echo "B4 did not pass"; exit 1; }
+          # B4: a workflow_run event already carries its result; a manual dispatch must
+          # find a successful B4 push run for this exact commit (no bypass).
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            [[ "$B4_CONCLUSION" == "success" ]] || { echo "::error::B4 did not pass"; exit 1; }
+          else
+            wait_for_run .github/workflows/b4-verification.yml "$DEPLOY_SHA" 900
           fi
+          echo "- B4: passed" >> "$GITHUB_STEP_SUMMARY"
 
-          # B3 uses a push path filter. Require its run only when this commit
-          # changes one of the paths covered by that workflow.
-          # Read changed files directly from the deployment commit. The compare
-          # endpoint is unreliable in workflow_run token context.
-          commit_data="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA")"
-          [[ "$(jq -r '.sha' <<< "$commit_data")" == "$DEPLOY_SHA" ]] || { echo "Commit lookup did not return the deployment SHA"; exit 1; }
-          [[ "$(jq -r '.files | type' <<< "$commit_data")" == "array" ]] || { echo "Commit response omitted its changed-file list"; exit 1; }
+          # B3 runs on push only for its paths. Require it when this commit touches them.
+          commit_data="$(gh_get "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA")"
+          [[ "$(jq -r '.sha' <<< "$commit_data")" == "$DEPLOY_SHA" ]] || { echo "::error::Commit lookup did not return the deployment SHA"; exit 1; }
+          [[ "$(jq -r '.files | type' <<< "$commit_data")" == "array" ]] || { echo "::error::Commit response omitted its changed-file list"; exit 1; }
           changed_files="$(jq -r '.files[].filename' <<< "$commit_data")"
           changed_file_count="$(jq -r '.files | length' <<< "$commit_data")"
-          [[ "$changed_file_count" =~ ^[0-9]+$ ]] || { echo "Cannot determine changed-file count"; exit 1; }
 
           # GitHub caps commit file listings at 300. Fail closed at the cap.
           if (( changed_file_count >= 300 )) || grep -Eq '^(apps/api/src/|apps/api/test/integration/|apps/api/prisma/|apps/api/package.json$|apps/api/tsconfig.json$|apps/api/tsconfig.build.json$|package-lock.json$|.github/workflows/b4-verification.yml$|.github/workflows/b3-tenant-isolation-candidate.yml$)' <<< "$changed_files"; then
             echo "B3 is required for this change set."
-            b3_ok=false
-            for attempt in $(seq 1 40); do
-              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs" \
-                -f branch=main -f event=push -f head_sha="$DEPLOY_SHA" -F per_page=100 \
-                --jq "[.workflow_runs[] | select(.path == \".github/workflows/b3-tenant-isolation-candidate.yml\" and .head_branch == \"main\")] | sort_by(.run_started_at) | if length == 0 then \"missing\" else (.[-1].status + \":\" + (.[-1].conclusion // \"\")) end")
-              echo "B3 status: $result"
-              [[ "$result" == "completed:success" ]] && { b3_ok=true; break; }
-              [[ "$result" == completed:* ]] && { echo "B3 did not pass for $DEPLOY_SHA"; exit 1; }
-              sleep 30
-            done
-            [[ "$b3_ok" == true ]] || { echo "Timed out waiting for successful B3"; exit 1; }
+            # B3 (~3 min) normally finishes before B4 (~7 min); 15 min is a ceiling, not a wait.
+            wait_for_run .github/workflows/b3-tenant-isolation-candidate.yml "$DEPLOY_SHA" 900
+            echo "- B3: passed" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "B3 not applicable: no B3-scoped files changed."
+            echo "- B3: not applicable (no B3-scoped files)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          echo "B4 and all applicable cross-workflow gates passed for $DEPLOY_SHA."
+      # Hand the deploy scripts of this exact commit to the privileged job, with their
+      # hashes, so that job never checks out code nor reads files through the API.
+      - name: Package trusted deployment scripts
+        id: scripts
+        run: |
+          set -Eeuo pipefail
+          for script in deploy-docker.sh deploy-web.sh; do
+            [[ -s "scripts/$script" ]] || { echo "::error::Missing deployment script: $script"; exit 1; }
+            bash -n "scripts/$script"
+          done
+          echo "sha256=$(cat scripts/deploy-docker.sh scripts/deploy-web.sh | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deploy-scripts
+          path: |
+            scripts/deploy-docker.sh
+            scripts/deploy-web.sh
+          retention-days: 7
 
   api-quality:
     name: API lint and type check
@@ -298,20 +309,21 @@ jobs:
     steps:
       # Fetch only the deployment scripts from the exact trusted commit that
       # passed the gates. This privileged job never checks out a repository ref.
-      - name: Download trusted deployment scripts
+      # The scripts come from the gates job (same commit), checked against its hash.
+      - uses: actions/download-artifact@v4
+        with:
+          name: deploy-scripts
+          path: scripts
+      - name: Verify deployment scripts
         env:
-          GH_TOKEN: ${{ github.token }}
           DEPLOY_SHA: ${{ needs.gates.outputs.deploy_sha }}
+          EXPECTED: ${{ needs.gates.outputs.scripts_sha256 }}
         run: |
           set -Eeuo pipefail
-          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
-          mkdir -p scripts
-          for script in deploy-docker.sh deploy-web.sh; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$script" -f ref="$DEPLOY_SHA" --jq '.content' | tr -d '\n' | base64 --decode > "scripts/$script"
-            [[ -s "scripts/$script" ]] || { echo "Missing deployment script: $script"; exit 1; }
-            bash -n "scripts/$script"
-            chmod 700 "scripts/$script"
-          done
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid deployment commit SHA"; exit 1; }
+          got="$(cat scripts/deploy-docker.sh scripts/deploy-web.sh | sha256sum | cut -d' ' -f1)"
+          [[ -n "$EXPECTED" && "$got" == "$EXPECTED" ]] || { echo "::error::Deployment scripts do not match the gated commit"; exit 1; }
+          chmod 700 scripts/*.sh
 
       - name: Setup SSH
         env:

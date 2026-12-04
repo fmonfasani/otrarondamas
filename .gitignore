@@ -54,3 +54,6 @@ docs/Catalogos raw/
 # desarrollo local (LEGAJO_STORAGE_DIR) — nunca se commitean, mismo
 # criterio que cualquier dato personal/sensible real.
 apps/api/legajos-storage/
+
+# Local git worktrees (never commit them: they become orphan submodules)
+worktrees/
