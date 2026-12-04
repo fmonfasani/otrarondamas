@@ -153,3 +153,24 @@ If `SalesController` handles the route, its DTO and expected response are the in
 7. Existing GET `/ventas/:ventaId/pagos` behavior remains available.
 
 The connected GitHub interface provides source inspection and commit metadata, but does not execute the API or local test runner. These criteria remain unverified until an integration run is available.
+
+---
+
+## 12. Current-source revalidation — 2026-12-03
+
+**Baseline:** current repository main inspected for Phase 3 technical contract. This addendum supersedes the earlier route-collision observation only; it does not erase the historical source finding.
+
+Current source evidence:
+- `apps/api/src/payments/payments.controller.ts` declares `POST /ventas/:ventaId/pagos` and delegates to `SalesService.createPayment()` with `CreateSalePaymentDto`.
+- `apps/api/src/sales/sales.controller.ts` currently has no payment POST route.
+- `apps/api/src/payments/payment.controller.ts` declares provider operations under `/pagos`, including intent, confirmation, refund and provider webhook routes; it is not a second declaration of the manual Sale collection route.
+- `PaymentsModule` registers `PaymentsController` and `PaymentController`; `SalesModule` registers `SalesController`.
+
+**Updated finding:** current main source has one effective source declaration for manual Sale collection at `POST /ventas/:ventaId/pagos`. The earlier duplicate-handler concern is stale against this baseline. Preserve this route as canonical under P3-02 and add an HTTP integration test proving the route, POS DTO/response shape and cash atomicity.
+
+**Still open / not verified:** a live Nest route-table capture and execution of the HTTP integration test were not performed in this source-inspection task. This addendum makes no claim about production deployment or runtime behavior.
+
+The service-level cash invariant remains: the canonical SalesService path locks the Sale, rechecks balance, creates Pago and, for cash, creates exactly one Venta MovimientoCaja in the same transaction; a closed register rejects the operation. The generic provider PaymentService still has a separate provider lifecycle and requires the P3-01/P3-03 cross-reference and routing corrections specified in the Phase 3 technical contract.
+
+No application code, schema, migration or production data changed.
+
