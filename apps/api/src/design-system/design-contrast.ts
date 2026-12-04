@@ -156,8 +156,20 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
       bg,
       4.5,
     ]);
-    pairs.push([`focus/${bg}`, `Anillo de foco sobre ${on}`, '--border-focus', bg, 3]);
-    pairs.push([`border-strong/${bg}`, `Borde marcado sobre ${on}`, '--border-strong', bg, 3]);
+    pairs.push([
+      `focus/${bg}`,
+      `Anillo de foco sobre ${on}`,
+      '--border-focus',
+      bg,
+      3,
+    ]);
+    pairs.push([
+      `border-strong/${bg}`,
+      `Borde marcado sobre ${on}`,
+      '--border-strong',
+      bg,
+      3,
+    ]);
   }
   pairs.push([
     'on-primary',
@@ -219,7 +231,13 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
     4.5,
   ]);
   for (const name of LABELS) {
-    pairs.push([`label-${name}`, `Etiqueta ${name}`, `--label-${name}-ink`, `--label-${name}-bg`, 4.5]);
+    pairs.push([
+      `label-${name}`,
+      `Etiqueta ${name}`,
+      `--label-${name}-ink`,
+      `--label-${name}-bg`,
+      4.5,
+    ]);
   }
   return pairs;
 }
@@ -234,7 +252,14 @@ export function checkTokens(values: TokenValues): CheckResult[] {
     } catch {
       value = 0;
     }
-    results.push({ id: `contrast:${id}`, label, value: round(value), min, ok: value >= min, tokens: [fg, bg] });
+    results.push({
+      id: `contrast:${id}`,
+      label,
+      value: round(value),
+      min,
+      ok: value >= min,
+      tokens: [fg, bg],
+    });
   }
   for (let i = 0; i < STATUS.length; i++) {
     for (let j = i + 1; j < STATUS.length; j++) {
