@@ -97,6 +97,14 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -121,6 +129,14 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -140,6 +156,14 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -181,6 +205,14 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -200,6 +232,14 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -230,7 +270,19 @@ jobs:
     timeout-minutes: 50
     # Privileged deployment is allowed only from trusted repository events.
     # Never check out or execute a fork's code in a job with production secrets.
-    if: ${{ github.repository == 'fmonfasani/otrarondamas' && (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && needs.gates.result == 'success' && needs.api-quality.result == 'success' && needs.api-build.result == 'success' && needs.api-tests.result == 'success' && needs.security.result == 'success' && needs.web-quality.result == 'success' }}
+    if: >-
+      github.repository == 'fmonfasani/otrarondamas' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
+      needs.gates.result == 'success' &&
+      needs.api-quality.result == 'success' &&
+      needs.api-build.result == 'success' &&
+      needs.api-tests.result == 'success' &&
+      needs.security.result == 'success' &&
+      needs.web-quality.result == 'success'
     environment:
       # Existing production environment protection/reviewers remain in force.
       name: production
