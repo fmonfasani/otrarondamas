@@ -120,7 +120,9 @@ export class PerformanceCollector implements OnModuleInit, OnModuleDestroy {
       rssMb: round(process.memoryUsage().rss / 1024 / 1024),
       loopP99Ms: round((this.loop?.percentile(99) ?? 0) / 1e6),
       load1: round(os.loadavg()[0]),
-      cores: os.cpus().length,
+      // os.cpus() can be empty in constrained/containerized Linux environments.
+      // availableParallelism() reports the CPU capacity available to this process.
+      cores: getAvailableCores(),
       memPct: round(((memory.total - memory.available) / memory.total) * 100),
       memTotalGb: round(memory.total / 1024 ** 3),
       diskPct: disk ? round(((disk.blocks - disk.bavail) / disk.blocks) * 100) : 0,
@@ -261,4 +263,19 @@ async function availableMemory(): Promise<{ total: number; available: number }> 
     // Not Linux (local development): the operating system's numbers.
   }
   return { total: os.totalmem(), available: os.freemem() };
+}
+
+/** Number of CPUs available to this process, including container CPU quotas. */
+function getAvailableCores(): number {
+  try {
+    if (typeof os.availableParallelism === 'function') {
+      const available = os.availableParallelism();
+      if (Number.isFinite(available) && available > 0) return available;
+    }
+  } catch {
+    // Fall back for runtimes or environments that cannot report affinity.
+  }
+  const cpus = os.cpus().length;
+  if (cpus > 0) return cpus;
+  return 1;
 }

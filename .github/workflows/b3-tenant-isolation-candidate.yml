@@ -6,25 +6,27 @@ on:
   # paths and blocks the merge forever (and a skipped workflow is visually
   # indistinguishable from a passing one). pull_request therefore has no path
   # filter; push keeps the filter to save runner minutes on unrelated pushes.
-  # `apps/api/test/integration/**` covers every current and future spec.
+  # `apps/api/**` covers API source, test, configuration and Prisma inputs.
   push:
     branches: [main, "b3/**", "chore/**"]
     paths:
-      - "apps/api/src/**"
-      - "apps/api/test/integration/**"
-      - "apps/api/prisma/**"
-      - "apps/api/package.json"
-      - "apps/api/tsconfig.json"
-      - "apps/api/tsconfig.build.json"
+      - "apps/api/**"
+      - "package.json"
       - "package-lock.json"
+      - "tsconfig*.json"
+      - ".npmrc"
       - ".github/workflows/b4-verification.yml"
       - ".github/workflows/b3-tenant-isolation-candidate.yml"
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   b3-tenant-isolation:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:15-alpine

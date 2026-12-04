@@ -12,6 +12,9 @@ concurrency:
   group: b4-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   api-suite:
     # Authorization cut-over (OR-B4-026, step 2): the whole suite runs with the legacy
@@ -184,6 +187,7 @@ jobs:
   # Required check (branch protection): passes only if the 3 shadow shards passed.
   api-verification:
     name: api-verification
+    timeout-minutes: 5
     needs: api-suite
     if: always()
     runs-on: ubuntu-latest
@@ -206,6 +210,7 @@ jobs:
   # Same for the canonical role matrix (not required yet, kept visible).
   api-verification-enforce:
     name: api-verification (enforce)
+    timeout-minutes: 5
     needs: api-suite
     if: always()
     runs-on: ubuntu-latest

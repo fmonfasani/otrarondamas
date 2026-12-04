@@ -1,48 +1,171 @@
 name: Lint and Type Check (PR)
 
 on:
-  # Required status check on main: no path filter, or a PR outside these paths
-  # would wait forever for a check that never starts.
+  # This workflow owns the required "Lint and Type Check" status. Keep the
+  # workflow trigger unfiltered; individual expensive jobs are path-aware.
   pull_request:
     branches:
       - main
       - develop
 
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
+permissions: {}
+
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  lint:
-    name: Lint and Type Check
+  changes:
+    name: Detect changed areas
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      remix: ${{ steps.paths.outputs.remix }}
+    steps:
+      - name: Checkout PR merge commit and history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect Remix changes
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -Eeuo pipefail
+          changed_files="$(git diff --name-only "${BASE_SHA}...HEAD")"
+          if grep -Eq '^(apps/wapsell-remix/|\.github/workflows/(lint|deploy)\.yml$)' <<< "$changed_files"; then
+            echo "remix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "remix=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  api-quality:
+    name: API Lint and Type Check
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22.x'
-          cache: 'npm'
-
+          cache: npm
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
-
       - name: Generate Prisma Client
         run: npm run prisma:generate --workspace=@otrarondamas/api
-
       - name: Run ESLint
         run: npm run lint --workspace=@otrarondamas/api
-
       - name: TypeScript type check
-        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.build.json
+        run: ../../node_modules/.bin/tsc --noEmit -p tsconfig.build.json
         working-directory: apps/api
+  ci-scripts:
+    name: CI Script Verification
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Lint shell scripts
+        run: shellcheck -S warning .github/scripts/*.sh
+      - name: Verify GitHub API helpers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/gh-api.test.sh
 
-      - name: Comment on PR (if lint errors)
-        if: failure() && github.event_name == 'pull_request'
+  remix-quality:
+    name: Remix Quality Gates
+    permissions:
+      contents: read
+    needs: changes
+    if: needs.changes.outputs.remix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit frontend dependencies (PR advisory; deployment blocking)
+        id: frontend-audit
+        continue-on-error: true
+        run: |
+          set +e
+          npm audit --json > "$RUNNER_TEMP/remix-audit.json"
+          audit_status=$?
+          set -e
+          node -e 'const fs=require("node:fs"); const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const v=r.metadata?.vulnerabilities ?? {}; console.log("### Remix dependency audit"); console.log("- Critical: " + (v.critical ?? 0)); console.log("- High: " + (v.high ?? 0)); console.log("- Moderate: " + (v.moderate ?? 0)); console.log("- Low: " + (v.low ?? 0));' "$RUNNER_TEMP/remix-audit.json" >> "$GITHUB_STEP_SUMMARY"
+          exit "$audit_status"
+      - name: Explain deployment security gate
+        if: steps.frontend-audit.outcome == 'failure'
+        run: |
+          echo "Dependency vulnerabilities were reported. This PR signal is advisory while the existing dependency baseline is remediated." >> "$GITHUB_STEP_SUMMARY"
+          echo "The deployment workflow runs the frontend audit as a hard gate; production remains blocked until it passes." >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Frontend dependency audit failed; deploy.yml still blocks production deployment."
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Build Remix
+        run: npm run build
+
+  gate:
+    name: Lint and Type Check
+    needs: [changes, api-quality, ci-scripts, remix-quality]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      API_RESULT: ${{ needs.api-quality.result }}
+      CI_SCRIPTS_RESULT: ${{ needs.ci-scripts.result }}
+      REMIX_RESULT: ${{ needs.remix-quality.result }}
+    steps:
+      - name: Require every applicable quality gate
+        run: |
+          set -Eeuo pipefail
+          [[ "$CHANGES_RESULT" == "success" ]] || { echo "::error::Change detection did not pass"; exit 1; }
+          [[ "$API_RESULT" == "success" ]] || { echo "::error::API quality gate did not pass"; exit 1; }
+          [[ "$CI_SCRIPTS_RESULT" == "success" ]] || { echo "::error::CI script verification did not pass"; exit 1; }
+          [[ "$REMIX_RESULT" == "success" || "$REMIX_RESULT" == "skipped" ]] || { echo "::error::Remix quality gate did not pass"; exit 1; }
+          echo "All applicable quality gates passed."
+
+  comment-api-quality-failure:
+    name: Report API quality failure
+    needs: [api-quality]
+    if: always() && needs.api-quality.result == 'failure'
+    permissions:
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Comment on PR
         uses: actions/github-script@v7
         continue-on-error: true
         with:
@@ -52,8 +175,8 @@ jobs:
                 issue_number: context.issue.number,
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                body: '❌ Linting or type checking failed. Please review the errors above and fix them.'
+                body: '❌ API linting or type checking failed. Please review the workflow logs.'
               });
             } catch (error) {
-              core.warning(`Unable to comment on PR: ${error.message}`);
+              core.warning('Unable to comment on PR: ' + error.message);
             }
