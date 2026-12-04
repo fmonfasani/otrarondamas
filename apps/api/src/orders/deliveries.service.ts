@@ -6,8 +6,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
-  },
-     from '@nestjs/common';
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
