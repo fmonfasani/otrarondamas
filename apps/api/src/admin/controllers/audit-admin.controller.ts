@@ -3,9 +3,14 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AuthorizationGuard } from '../../auth/guards/authorization.guard';
 import { Authorize } from '../../auth/decorators/authorize.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../auth/auth.types';
+import type { AuditLogDto } from '../../audit/dto/audit-log.dto';
+
 import { ExtractBusinessContext } from '../../business-context/extract-business-context.decorator';
 import { AuditReportingService } from '../../audit/audit-reporting.service';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
+
+type AuditLogExportEntry = AuditLogDto;
 
 @Controller('admin/audit')
 @UseGuards(JwtAuthGuard, AuthorizationGuard)
@@ -16,7 +21,7 @@ export class AuditAdminController {
   @Authorize('audit.view')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   async getAuditLogs(
-    @CurrentUser() user: any,
+    @CurrentUser() user: AuthenticatedUser,
     @ExtractBusinessContext() businessId: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -55,7 +60,7 @@ export class AuditAdminController {
   @Authorize('audit.view')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   async exportAuditLogs(
-    @CurrentUser() user: any,
+    @CurrentUser() user: AuthenticatedUser,
     @ExtractBusinessContext() businessId: string,
     @Query('format') format: 'csv' | 'json' = 'json',
     @Query('accion') accion?: string,
@@ -79,7 +84,7 @@ export class AuditAdminController {
     }
   }
 
-  private convertToCSV(logs: any[]): string {
+  private convertToCSV(logs: AuditLogExportEntry[]): string {
     const headers = [
       'ID',
       'Empresa ID',

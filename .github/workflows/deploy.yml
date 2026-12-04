@@ -69,11 +69,17 @@ jobs:
 
           # B3 uses a push path filter. Require its run only when this commit
           # changes one of the paths covered by that workflow.
-          parent_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA" --jq '.parents[0].sha')"
-          [[ -n "$parent_sha" && "$parent_sha" != "null" ]] || { echo "Cannot determine deployment diff base"; exit 1; }
-          changed_files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$parent_sha...$DEPLOY_SHA" -F per_page=100 --jq '.files[].filename')"
+          # Read changed files directly from the deployment commit. The compare
+          # endpoint is unreliable in workflow_run token context.
+          commit_data="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA")"
+          [[ "$(jq -r '.sha' <<< "$commit_data")" == "$DEPLOY_SHA" ]] || { echo "Commit lookup did not return the deployment SHA"; exit 1; }
+          [[ "$(jq -r '.files | type' <<< "$commit_data")" == "array" ]] || { echo "Commit response omitted its changed-file list"; exit 1; }
+          changed_files="$(jq -r '.files[].filename' <<< "$commit_data")"
+          changed_file_count="$(jq -r '.files | length' <<< "$commit_data")"
+          [[ "$changed_file_count" =~ ^[0-9]+$ ]] || { echo "Cannot determine changed-file count"; exit 1; }
 
-          if grep -Eq '^(apps/api/src/|apps/api/test/integration/|apps/api/prisma/|apps/api/package.json$|apps/api/tsconfig.json$|apps/api/tsconfig.build.json$|package-lock.json$|.github/workflows/b4-verification.yml$|.github/workflows/b3-tenant-isolation-candidate.yml$)' <<< "$changed_files"; then
+          # GitHub caps commit file listings at 300. Fail closed at the cap.
+          if (( changed_file_count >= 300 )) || grep -Eq '^(apps/api/src/|apps/api/test/integration/|apps/api/prisma/|apps/api/package.json$|apps/api/tsconfig.json$|apps/api/tsconfig.build.json$|package-lock.json$|.github/workflows/b4-verification.yml$|.github/workflows/b3-tenant-isolation-candidate.yml$)' <<< "$changed_files"; then
             echo "B3 is required for this change set."
             b3_ok=false
             for attempt in $(seq 1 40); do
@@ -117,9 +123,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --prefer-offline --no-audit
       - run: npm run prisma:generate --workspace=@otrarondamas/api
-      - name: Run ESLint without modifying the checkout
-        run: ../../node_modules/.bin/eslint "{src,apps,libs,test}/**/*.ts"
-        working-directory: apps/api
+      - name: Run API lint (read-only)
+        run: npm run lint --workspace=@otrarondamas/api
       - name: TypeScript type check
         run: ../../node_modules/.bin/tsc -p tsconfig.build.json --noEmit
         working-directory: apps/api

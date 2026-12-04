@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsLatitude, IsLongitude, IsString, Length, Matches } from 'class-validator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -58,7 +67,10 @@ export class DeliveriesController {
   @CanonicalPermission('DELIVERIES_OWN')
   @Post(':id/salgo')
   @HttpCode(200)
-  async depart(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) {
+  async depart(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
     return this.deliveries.depart(await this.companyOf(user), user.id, id);
   }
 

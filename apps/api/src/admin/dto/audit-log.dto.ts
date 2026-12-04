@@ -7,8 +7,8 @@ export class AuditLogEntryDto {
   accion: string;
   entidadAfectada: string;
   entidadId?: string;
-  valoresAnteriores?: Record<string, any>;
-  valoresPosteriores?: Record<string, any>;
+  valoresAnteriores?: Record<string, unknown>;
+  valoresPosteriores?: Record<string, unknown>;
   motivo?: string;
 }
 

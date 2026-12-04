@@ -35,26 +35,23 @@ export class BusinessContextGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<RequestWithBusinessContext>();
+    const request = context.switchToHttp().getRequest<RequestWithBusinessContext>();
 
     if (!request.user) {
       throw new UnauthorizedException('Se requiere una identidad autenticada');
     }
 
     if (request.user.type === 'usuario') {
-      request.businessContext =
-        await this.businessContextService.resolveForAuthenticatedUser(request.user);
+      request.businessContext = await this.businessContextService.resolveForAuthenticatedUser(
+        request.user,
+      );
       return true;
     }
 
     if (request.user.type === 'cliente') {
-      request.businessContext =
-        await this.businessContextService.resolveForCustomer(request.user);
+      request.businessContext = await this.businessContextService.resolveForCustomer(request.user);
       return true;
     }
-
     throw new ForbiddenException('Tipo de identidad no habilitado para BusinessContext');
   }
 }

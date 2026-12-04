@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class AuditLogUserDto {
@@ -34,13 +35,13 @@ export class AuditLogDto {
   usuario?: AuditLogUserDto;
 
   @ApiProperty({ example: null, required: false })
-  valores_anteriores?: Record<string, unknown>;
+  valores_anteriores?: Prisma.JsonValue;
 
   @ApiProperty({
     example: { total: 150.5, items: 3, estado: 'CREADA' },
     required: false,
   })
-  valores_nuevos?: Record<string, unknown>;
+  valores_nuevos?: Prisma.JsonValue;
 
   @ApiProperty({
     example: 'Venta creada con 3 items, total $150.50',

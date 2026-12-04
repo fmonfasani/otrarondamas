@@ -184,15 +184,15 @@ describe('NotificationDigestService', () => {
     });
 
     it('should return not found when the digest belongs to another user or business', async () => {
-      const notFound = new Prisma.PrismaClientKnownRequestError(
-        'Record to update not found.',
-        { code: 'P2025', clientVersion: 'test' },
-      );
+      const notFound = new Prisma.PrismaClientKnownRequestError('Record to update not found.', {
+        code: 'P2025',
+        clientVersion: 'test',
+      });
       jest.spyOn(prisma.notificationDigest, 'update').mockRejectedValueOnce(notFound);
 
-      await expect(
-        service.markDigestAsOpened('user-2', 'biz-2', 'digest-1'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.markDigestAsOpened('user-2', 'biz-2', 'digest-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 

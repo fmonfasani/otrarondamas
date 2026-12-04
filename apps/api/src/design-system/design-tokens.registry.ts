@@ -60,7 +60,11 @@ function define(cssVar: string, value: string): Omit<TokenDefinition, 'kind'> {
 }
 
 /** The kind of a value, following var() references through the given values. */
-export function kindOf(value: string, values: ReadonlyMap<string, string>, depth = 0): TokenKind | null {
+export function kindOf(
+  value: string,
+  values: ReadonlyMap<string, string>,
+  depth = 0,
+): TokenKind | null {
   const type = typeOf(value);
   if (type === 'color' || type === 'color-mix') return 'color';
   if (type === 'dimension') return 'dimension';

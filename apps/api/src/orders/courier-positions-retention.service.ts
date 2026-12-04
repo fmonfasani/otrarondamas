@@ -20,7 +20,10 @@ export class CourierPositionsRetentionService implements OnModuleInit, OnModuleD
     this.sweep = setInterval(() => {
       void this.deleteOld().catch((error: unknown) =>
         this.logger.warn(
-          JSON.stringify({ event: 'positions.retention.failed', error: String(error).slice(0, 200) }),
+          JSON.stringify({
+            event: 'positions.retention.failed',
+            error: String(error).slice(0, 200),
+          }),
         ),
       );
     }, SWEEP_MS);

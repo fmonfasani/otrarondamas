@@ -21,7 +21,12 @@ async function bootstrap() {
       const pattern = (req.route as { path?: string } | undefined)?.path;
       const route = pattern ? `${req.baseUrl}${pattern}` : undefined;
       performance.record(routeKey(req.method, route), res.statusCode, ms);
-      prometheusMetrics.observeHttpRequest(req.method, route ?? 'unmatched', res.statusCode, ms / 1000);
+      prometheusMetrics.observeHttpRequest(
+        req.method,
+        route ?? 'unmatched',
+        res.statusCode,
+        ms / 1000,
+      );
     });
     next();
   });

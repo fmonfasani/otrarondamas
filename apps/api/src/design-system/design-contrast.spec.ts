@@ -15,7 +15,9 @@ describe('DSM Stage 3 — blocking checks (§13, D-20)', () => {
 
   it('the four status tones are apart in the baseline (D-20 threshold has room)', () => {
     const tones = ['success', 'warning', 'info', 'danger'].map((s) => `var(--status-${s}-fg)`);
-    const distances = tones.flatMap((a, i) => tones.slice(i + 1).map((b) => distanceOf(baseline, a, b)));
+    const distances = tones.flatMap((a, i) =>
+      tones.slice(i + 1).map((b) => distanceOf(baseline, a, b)),
+    );
     expect(Math.min(...distances)).toBeGreaterThan(MIN_STATUS_DISTANCE);
   });
 

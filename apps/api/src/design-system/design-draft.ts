@@ -10,7 +10,11 @@ import {
   type TokenType,
 } from './design-tokens.registry';
 
-const KIND_NAMES: Record<TokenKind, string> = { color: 'un color', dimension: 'una medida', font: 'una tipografía' };
+const KIND_NAMES: Record<TokenKind, string> = {
+  color: 'un color',
+  dimension: 'una medida',
+  font: 'una tipografía',
+};
 
 /**
  * DSM-WAPSELL-001 Stage 3 — pure rules of a draft: which changes are allowed, the effective
@@ -40,7 +44,9 @@ function allowedTypes(def: TokenDefinition): readonly TokenType[] {
 }
 
 /** Effective values of a stored version: registry baseline, overlaid with the stored values. */
-export function effectiveValues(stored: Readonly<Record<string, unknown>> | null): Record<string, string> {
+export function effectiveValues(
+  stored: Readonly<Record<string, unknown>> | null,
+): Record<string, string> {
   const values: Record<string, string> = {};
   for (const t of REGISTRY) {
     const v = stored?.[t.cssVar];
@@ -63,7 +69,8 @@ export function applyChanges(
   for (const [cssVar, raw] of entries) {
     const def = BY_VAR.get(cssVar);
     if (!def) throw new DraftError(`${cssVar} no existe en el registro.`, cssVar);
-    if (def.editable === false) throw new DraftError(`${cssVar} es fijo y no se puede cambiar.`, cssVar);
+    if (def.editable === false)
+      throw new DraftError(`${cssVar} es fijo y no se puede cambiar.`, cssVar);
     if (typeof raw !== 'string' || raw.length > MAX_VALUE_LENGTH)
       throw new DraftError(`Valor inválido para ${cssVar}.`, cssVar);
     const value = raw.trim();
@@ -92,7 +99,11 @@ export interface VersionCss {
 /** The stylesheet of a set of values (validated again by the generator). */
 export function cssOf(values: Readonly<Record<string, string>>): VersionCss {
   const css = generateCss(
-    REGISTRY.map((t) => ({ ...t, value: values[t.cssVar], type: typeOf(values[t.cssVar]) ?? t.type })),
+    REGISTRY.map((t) => ({
+      ...t,
+      value: values[t.cssVar],
+      type: typeOf(values[t.cssVar]) ?? t.type,
+    })),
   );
   return { css, hash: createHash('sha256').update(css).digest('hex').slice(0, 16) };
 }
@@ -116,7 +127,10 @@ export function reportOf(
 }
 
 /** Old/new of the changed keys, for the audit trail. */
-export function diffOf(before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>) {
+export function diffOf(
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+) {
   const anteriores: Record<string, string> = {};
   const posteriores: Record<string, string> = {};
   for (const t of REGISTRY) {

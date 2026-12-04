@@ -15,7 +15,13 @@ export function readRootTokens(css: string): Array<[string, string]> {
     if (i < 0) continue;
     const name = decl.slice(0, i).trim();
     if (!name.startsWith('--')) continue;
-    out.push([name, decl.slice(i + 1).trim().replace(/\s+/g, ' ')]);
+    out.push([
+      name,
+      decl
+        .slice(i + 1)
+        .trim()
+        .replace(/\s+/g, ' '),
+    ]);
   }
   return out;
 }

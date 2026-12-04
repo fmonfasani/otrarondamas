@@ -73,10 +73,7 @@ export class PaymentController {
    */
   @CanonicalPermission('PAYMENTS_VIEW')
   @Get(':id')
-  async getPaymentDetail(
-    @Param('id') paymentId: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  async getPaymentDetail(@Param('id') paymentId: string, @CurrentUser() user: AuthenticatedUser) {
     const empresaId = await this.resolveEmpresaId(user);
     return this.paymentService.getPaymentDetail(empresaId, paymentId);
   }

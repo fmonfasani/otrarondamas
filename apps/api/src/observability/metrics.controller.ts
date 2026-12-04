@@ -1,4 +1,11 @@
-import { Controller, Get, NotFoundException, Req, Res, UnauthorizedException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { PrometheusMetricsService } from './prometheus-metrics.service';

@@ -118,7 +118,13 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
         expect(roleHasPermission(role, 'COURIER_PAYOUTS')).toBe(false);
       }
       // A courier sees no orders list, customers, sales, cash or catalogue.
-      for (const p of ['ORDERS_VIEW', 'CUSTOMERS_VIEW', 'SALES_VIEW', 'CASH_VIEW', 'CATALOG_VIEW'] as const) {
+      for (const p of [
+        'ORDERS_VIEW',
+        'CUSTOMERS_VIEW',
+        'SALES_VIEW',
+        'CASH_VIEW',
+        'CATALOG_VIEW',
+      ] as const) {
         expect(roleHasPermission('REPARTIDOR', p)).toBe(false);
       }
     });
