@@ -189,7 +189,7 @@ describe('P25 — repartidores', () => {
       repartidorId: staff.martin.usuarioId,
     });
     const saved = await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } });
-    expect(saved.codigoEntrega).toMatch(/^\\d{4}$/);
+    expect(saved.codigoEntrega).toMatch(/^\d{4}$/);
     const tracked = await track(order.id);
     expect(tracked.body).toMatchObject({
       repartidor: 'martin',
