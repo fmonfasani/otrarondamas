@@ -1,7 +1,7 @@
 # Wapsell — Technical Contract: Payments, Cash & Accounts Receivable
 
 **Document ID:** WPS-FIN-PAY-CASH-AR-TECH-001  
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** DRAFT — TECHNICAL CONTRACT FOR REVIEW  
 **Date:** 2026-12-03  
 **Functional authority:** Phase 3 Owner Decisions v0.2 (P3-01 through P3-15)  
@@ -682,26 +682,55 @@ The first historical work is read-only.
 
 ---
 
-## 15. Open technical decisions before implementation
+## 15. Owner technical selections — 2026-12-03
 
-These are technical details not closed by the 15 functional choices:
+**Status:** all 12 technical option selections recorded. The selections establish the design direction; they do not constitute approval of the complete technical contract or authorize implementation.
 
-| ID | Open item | Required resolution |
+| ID | Owner selection | Binding technical direction |
 |---|---|---|
-| TECH-01 | Pago ↔ Payment cardinality and exact cross-reference constraints | Confirm one Pago to many provider attempts, winning-attempt uniqueness, legacy mapping and Order-origin provider payments without creating a Sale before OR-B4-056 permits conversion |
-| TECH-02 | Provider routing eligibility | Business region source, Stripe enablement criteria, currency and Stripe account ownership/configuration |
-| TECH-03 | Provider callback readiness | Official signature scheme, raw-body capture, JWT exclusion mechanism, replay window and retry/quarantine policy |
-| TECH-04 | Bank transfer evidence | Accepted verification sources, who verifies and evidence retention |
-| TECH-05 | AR credit command | Explicit financed amount, one Debt vs installments, due-date timezone and authorization matrix |
-| TECH-06 | Async AR allocation reservation | Reservation schema, expiry, late provider success and release policy |
-| TECH-07 | AR ledger/reversal | Immutable application/reversal representation and projection recalculation |
-| TECH-08 | Refund/return mapping | Relationship among Pago, Payment, Refund, DevolucionCliente and Reembolso; split refund semantics |
-| TECH-09 | Cash adjustments | Canonical permissions, approval thresholds and segregation of duties |
-| TECH-10 | Typed source references | Safe polymorphic source design for MovimientoCaja and Refund |
-| TECH-11 | API DTO/versioning | Final AR route names, response contracts, compatibility and deprecation plan |
-| TECH-12 | Legacy historical mapping | Read-only diagnostic output, exception categories and measurable mapping coverage |
+| TECH-01 | A | One Pago is the canonical collection identity and may own multiple Payment provider attempts. At most one attempt may win; retries retain the Pago identity. Order-origin collections must not create Sale before OR-B4-056 permits conversion. |
+| TECH-02 | A | Business region is determined by its legal country in Business master data. Mercado Pago remains default; Stripe requires an explicitly eligible country, supported currency and enabled Business-owned account. |
+| TECH-03 | A | Persist provider callbacks in an inbox; verify official signatures against raw body; enforce provider-scoped event identity, anti-replay, idempotency, controlled retries and quarantine. Exclude user JWT/ApprovedDossier only at the webhook route boundary. |
+| TECH-04 | A | Bank transfers remain pending until an authorized operator verifies actual receipt against home banking or a bank statement. An uploaded receipt alone is insufficient. |
+| TECH-05 | A | One Debt per explicitly authorized credit Sale, with an explicit financed amount and one due date. Installment schedules are outside MVP. |
+| TECH-06 | A | Reserve allocated Debt amounts before asynchronous provider collection. Expired reservations are released only after reliable confirmation that the provider attempt cannot complete; uncertain/late outcomes go to reconciliation. |
+| TECH-07 | A | Use an immutable application ledger. Reversals are compensating records linked to original applications; partial reversal is allowed within the unapplied remainder. Refund remains separate. |
+| TECH-08 | A | Each financial Refund is linked to its original Pago and optionally its provider Payment, and to the relevant return orchestration when applicable. Split refunds follow original collection components/methods. |
+| TECH-09 | A | Every closed-shift adjustment requires a second-person approval; requester cannot approve own adjustment. Closed shifts and original movements remain immutable. Ordinary adjustment thresholds remain configurable. |
+| TECH-10 | A | Use explicit typed relations and database foreign keys for supported financial source types, with constraints guaranteeing exactly one valid origin and Business consistency. |
+| TECH-11 | A | Extend existing APIs compatibly. Preserve current canonical routes; version only when an incompatible contract change is necessary. Document contracts in OpenAPI/Swagger. |
+| TECH-12 | A | Run an integral read-only diagnostic across all financial domains, grouped by Business and period, with anomaly classification, coverage metrics and reproducible evidence. No repair or migration. |
 
-These items must be resolved in the technical design review or explicitly deferred with corresponding MVP restrictions. They must not be silently decided in implementation.
+### 15.1 Implementation constraints derived from the selections
+
+- **TECH-01:** model one-to-many Pago-to-Payment attempts; enforce one successful economic winner per Pago through a concurrency-safe invariant. A retry must reuse the same Pago. Preserve Order-origin identity until the approved Order-to-Sale conversion trigger; do not fabricate a Sale to satisfy the current Payment.saleId requirement.
+- **TECH-02:** use the legal country stored in Business master data as the region source. The exact eligible-country allowlist, supported currencies, Stripe account ownership model and Stripe configuration permission still require a detailed provider capability specification. Do not infer these from IP or Owner residence.
+- **TECH-03:** acknowledge callback receipt only after durable inbox persistence. Process asynchronously or through a recoverable worker; define provider-specific signature/timestamp verification from official documentation. A valid signature does not bypass Business, amount, currency, account and Payment/Pago matching.
+- **TECH-04:** capture verifier, verification timestamp, bank reference and evidence locator/retention metadata. The exact evidence retention period and canonical authorization permission must be reconciled with the approved security/authorization policy.
+- **TECH-05:** create exactly one Debt for the financed portion of a credit Sale. Due date is a Business-local calendar date. No installment schedule or automatic credit limit.
+- **TECH-06:** reservations must be concurrency-safe and must not be counted as settled applications. Expiry alone is not sufficient to release a reservation while provider outcome remains uncertain.
+- **TECH-07:** derive authoritative outstanding balances from Debt, applications and compensating reversals. Cached balance fields are projections and must be reconcilable.
+- **TECH-08:** distinguish commercial return status from each financial refund execution. Prevent duplicate outflow across Reembolso, Refund and Cash movement; enforce refundable remainder under lock.
+- **TECH-09:** enforce segregation of duties for all closed-shift adjustments. A physical cash correction is posted as a new movement in an open shift; an absent open shift must not cause historical mutation.
+- **TECH-10:** use explicit nullable foreign keys plus a database constraint (or an equivalent normalized source relation) to enforce exactly one valid source. Composite Business-scoped references are required. The final relation set must be enumerated before migration.
+- **TECH-11:** preserve existing POS/provider contracts and use additive DTO/route evolution. Contract tests must cover existing clients before any deprecation.
+- **TECH-12:** diagnostic must cover Pago, Payment/provider events, Cash movements, Debt, applications/reversals, Refund/returns and balance projections. It must report MATCHED, AMBIGUOUS, ORPHAN, INCONSISTENT and UNMAPPABLE outcomes, grouped by Business and period, with snapshot/commit/query version metadata. It is read-only in every environment; production execution requires separate environment/snapshot access approval.
+
+### 15.2 Remaining specification work
+
+The Owner selections close the option choices, not every implementation parameter. Before implementation, the design package must still specify:
+
+- provider-specific country/currency eligibility and Stripe account authorization;
+- official provider signature algorithms, timestamp tolerances, retry limits and quarantine operations;
+- bank evidence retention, verifier permissions and audit fields;
+- reservation timeout values and provider-specific terminal-state evidence;
+- exact reversal/refund state transitions and partial-refund aggregation;
+- cash-adjustment thresholds, roles and canonical permission identifiers;
+- complete typed source relation inventory and migration constraints;
+- DTO schemas, error contracts and OpenAPI compatibility tests;
+- diagnostic query definitions, coverage denominators and approved snapshot environment.
+
+These are detailed technical specifications, not invitations to infer behavior during implementation. Any unresolved item that changes a financial invariant, permission, API contract, schema or production data requires explicit review before implementation.
 
 ---
 
@@ -764,3 +793,4 @@ Approval of this document does not itself authorize schema/API implementation. I
 | Version | Date | Status | Description |
 |---|---|---|---|
 | 0.1 | 2026-12-03 | DRAFT — TECHNICAL CONTRACT FOR REVIEW | Converts all 15 Phase 3 Owner selections into technical boundaries, state semantics, transaction invariants, API candidates, security, AR/Cash/refund contracts, diagnostics and implementation gates. |
+| 0.2 | 2026-12-03 | DRAFT — TECHNICAL CONTRACT FOR REVIEW | Records the Owner's 12 TECH selections and their binding design directions; retains detailed specification and implementation gates. |
