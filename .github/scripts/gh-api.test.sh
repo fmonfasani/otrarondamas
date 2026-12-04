@@ -2,12 +2,13 @@
 # Self-test of .github/scripts/gh-api.sh against the real GitHub API (read-only).
 # Pinned facts: commit 14b5124d (PR #383 merge) has successful B3 and B4 push runs on main.
 set -Euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 source .github/scripts/gh-api.sh
 export GH_POLL_INTERVAL=1 GH_API_BASE_DELAY=1
 KNOWN=14b5124d9ff892e476d1abe5ae84f89fbcb1696b
 fail=0
-check() { # name expected actual
+check() { # name expected-pattern actual
+  # shellcheck disable=SC2053 # $2 is a glob pattern on purpose
   if [[ "$3" == $2 ]]; then echo "ok   - $1 ($3)"; else echo "FAIL - $1: expected $2, got $3"; fail=1; fi
 }
 
