@@ -83,7 +83,11 @@ export function resolveColor(values: TokenValues, value: string, depth = 0): Rgb
   const mix = /^color-mix\(in oklch,\s*(.+?)\s+(\d+)%,\s*(.+)\)$/.exec(v);
   if (mix) {
     const p = Number(mix[2]) / 100;
-    return mixOklch(resolveColor(values, mix[1], depth + 1), resolveColor(values, mix[3], depth + 1), p);
+    return mixOklch(
+      resolveColor(values, mix[1], depth + 1),
+      resolveColor(values, mix[3], depth + 1),
+      p,
+    );
   }
   throw new Error(`Not a color: ${v}`);
 }
@@ -131,8 +135,20 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
   for (const bg of BACKGROUNDS) {
     const on = BG_NAMES[bg];
     pairs.push([`text-primary/${bg}`, `Texto principal sobre ${on}`, '--text-primary', bg, 4.5]);
-    pairs.push([`text-secondary/${bg}`, `Texto secundario sobre ${on}`, '--text-secondary', bg, 4.5]);
-    pairs.push([`primary-strong/${bg}`, `Enlaces y destacados sobre ${on}`, '--action-primary-strong', bg, 4.5]);
+    pairs.push([
+      `text-secondary/${bg}`,
+      `Texto secundario sobre ${on}`,
+      '--text-secondary',
+      bg,
+      4.5,
+    ]);
+    pairs.push([
+      `primary-strong/${bg}`,
+      `Enlaces y destacados sobre ${on}`,
+      '--action-primary-strong',
+      bg,
+      4.5,
+    ]);
     pairs.push([`success-strong/${bg}`, `Texto de éxito sobre ${on}`, '--status-success-strong', bg, 4.5]);
     pairs.push([`focus/${bg}`, `Anillo de foco sobre ${on}`, '--border-focus', bg, 3]);
     pairs.push([`border-strong/${bg}`, `Borde marcado sobre ${on}`, '--border-strong', bg, 3]);
