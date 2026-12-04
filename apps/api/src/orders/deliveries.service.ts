@@ -82,8 +82,7 @@ export class DeliveriesService {
 
   /** The store gives a delivery to a team member; the customer's code is made the first time. */
   async assign(companyId: string, orderId: string, courierId: string, actorId: string) {
-    const db = this.prismaFactory.forCompany(companyId);
-    const order = await db.$transaction(async (tx) => {
+    const order = await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
       const current = await tx.pedido.findUnique({ where: { id: orderId } });
       if (!current) throw new NotFoundException('Pedido no encontrado');
       if (current.tipoEntrega !== 'ENVIO') {
