@@ -67,7 +67,8 @@ export class AnalyticsAggregatorService {
           });
         }
 
-        const group = grouped.get(key)!;
+        const group = grouped.get(key);
+        if (!group) throw new Error(`Aggregation group was not initialized: ${key}`);
         group.count += 1;
         if (event.userId) {
           group.userIds.add(event.userId);
