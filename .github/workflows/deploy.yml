@@ -140,81 +140,8 @@ jobs:
         run: ../../node_modules/.bin/tsc -p tsconfig.build.json --noEmit
         working-directory: apps/api
 
-  api-build:
-    name: API production build
-    permissions:
-      contents: read
-    needs: [gates]
-    if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
-      needs.gates.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ needs.gates.outputs.deploy_sha }}
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22.x'
-          cache: npm
-      - run: npm ci --ignore-scripts --prefer-offline --no-audit
-      - run: npm run prisma:generate --workspace=@otrarondamas/api
-      - run: npm run build --workspace=@otrarondamas/api
-
-  api-tests:
-    name: API unit tests
-    permissions:
-      contents: read
-    needs: [gates]
-    if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
-      needs.gates.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_DB: test_db
-          POSTGRES_USER: test_user
-          POSTGRES_PASSWORD: test_password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ needs.gates.outputs.deploy_sha }}
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22.x'
-          cache: npm
-      - run: npm ci --ignore-scripts --prefer-offline --no-audit
-      - run: npm run prisma:generate --workspace=@otrarondamas/api
-      - name: Run API unit tests
-        run: npm run test:ci --workspace=@otrarondamas/api -- --runInBand
-        env:
-          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
-          NODE_ENV: test
-          JWT_SECRET: ci-only-jwt-secret
-          GOOGLE_CLIENT_ID: ci-only-client-id
-          GOOGLE_CLIENT_SECRET: ci-only-client-secret
-          GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
+  # B4 already builds the API and runs its unit suite for this exact SHA.
+  # Keep release validation focused on checks not covered by the completed B4 gate.
 
   security:
     name: Dependency security audit
@@ -283,7 +210,7 @@ jobs:
     permissions:
       contents: read
       deployments: write
-    needs: [gates, api-quality, api-build, api-tests, security, web-quality]
+    needs: [gates, api-quality, security, web-quality]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     # Privileged deployment is allowed only from trusted repository events.
@@ -297,8 +224,6 @@ jobs:
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
       needs.gates.result == 'success' &&
       needs.api-quality.result == 'success' &&
-      needs.api-build.result == 'success' &&
-      needs.api-tests.result == 'success' &&
       needs.security.result == 'success' &&
       needs.web-quality.result == 'success'
     environment:
