@@ -45,7 +45,9 @@ describe('DSM Stage 3 — draft rules', () => {
   });
 
   it('keeps the kind: a color never points at a size, a size never becomes a color', () => {
-    expect(() => applyChanges(base, { '--action-secondary': 'var(--radius-card)' })).toThrow(/un color/);
+    expect(() => applyChanges(base, { '--action-secondary': 'var(--radius-card)' })).toThrow(
+      /un color/,
+    );
     expect(() => applyChanges(base, { '--metric-card-gap': 'var(--action-primary)' })).toThrow(
       /una medida/,
     );
@@ -53,9 +55,9 @@ describe('DSM Stage 3 — draft rules', () => {
     expect(
       applyChanges(base, { '--metric-card-gap': 'var(--space-12)' })['--metric-card-gap'],
     ).toBe('var(--space-12)');
-    expect(
-      applyChanges(base, { '--metric-card-padding': '18px' })['--metric-card-padding'],
-    ).toBe('18px');
+    expect(applyChanges(base, { '--metric-card-padding': '18px' })['--metric-card-padding']).toBe(
+      '18px',
+    );
   });
 
   it('reports changed keys and blocks an unreadable draft', () => {
