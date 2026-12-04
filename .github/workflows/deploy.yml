@@ -1,175 +1,255 @@
 name: Deploy to Hetzner
 
 on:
-  push:
-    branches:
-      - main
+  # Production deployment starts only after B4 has completed successfully on main.
+  # The gate job also waits for B3 when the pushed files fall within its scope.
+  workflow_run:
+    workflows:
+      - B4 Verification Infrastructure
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      skip_tests:
-        description: 'Skip tests (use only in emergencies)'
-        required: false
-        default: 'false'
+
+permissions:
+  contents: read
+  actions: read
+  deployments: write
 
 concurrency:
-  group: deployment
+  group: production-deployment
   cancel-in-progress: false
 
 jobs:
-  # Stage 1: Code Quality
-  quality:
-    name: Code Quality Checks
+  gates:
+    name: Verify all pre-deployment gates
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    outputs:
+      deploy_sha: ${{ steps.verify.outputs.deploy_sha }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - name: Verify B4 and applicable B3 runs
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          B4_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -Eeuo pipefail
+          echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+          # A manual dispatch must not bypass B4: require its successful run for
+          # this exact commit, polling briefly if it is still being finalized.
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            b4_ok=false
+            for attempt in $(seq 1 30); do
+              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b4-verification.yml/runs" \
+                -f head_sha="$DEPLOY_SHA" -f event=push -f per_page=20 \
+                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | last | if . == null then \"missing\" else (.status + \":\" + (.conclusion // \"\")) end" 2>/dev/null || echo missing)"
+              echo "B4 status: $result"
+              [[ "$result" == "completed:success" ]] && { b4_ok=true; break; }
+              [[ "$result" == completed:* ]] && { echo "B4 did not pass for $DEPLOY_SHA"; exit 1; }
+              sleep 20
+            done
+            [[ "$b4_ok" == true ]] || { echo "Timed out waiting for successful B4"; exit 1; }
+          else
+            [[ "$B4_CONCLUSION" == "success" ]] || { echo "B4 did not pass"; exit 1; }
+          fi
+
+          # B3 uses a push path filter. Require its run only when this commit
+          # changes one of the paths covered by that workflow.
+          parent_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA" --jq '.parents[0].sha')"
+          [[ -n "$parent_sha" && "$parent_sha" != "null" ]] || { echo "Cannot determine deployment diff base"; exit 1; }
+          changed_files="$(gh api "repos/$GITHUB_REPOSITORY/compare/$parent_sha...$DEPLOY_SHA" --jq '.files[].filename')"
+
+          if grep -Eq '^(apps/api/src/|apps/api/test/integration/|apps/api/prisma/|apps/api/package.json$|apps/api/tsconfig.json$|apps/api/tsconfig.build.json$|package-lock.json$|.github/workflows/b4-verification.yml$|.github/workflows/b3-tenant-isolation-candidate.yml$)' <<< "$changed_files"; then
+            echo "B3 is required for this change set."
+            b3_ok=false
+            for attempt in $(seq 1 40); do
+              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b3-tenant-isolation-candidate.yml/runs" \
+                -f head_sha="$DEPLOY_SHA" -f event=push -f per_page=20 \
+                --jq "[.workflow_runs[] | select(.head_sha == \"$DEPLOY_SHA\" and .head_branch == \"main\")] | sort_by(.run_started_at) | last | if . == null then \"missing\" else (.status + \":\" + (.conclusion // \"\")) end" 2>/dev/null || echo missing)"
+              echo "B3 status: $result"
+              [[ "$result" == "completed:success" ]] && { b3_ok=true; break; }
+              [[ "$result" == completed:* ]] && { echo "B3 did not pass for $DEPLOY_SHA"; exit 1; }
+              sleep 30
+            done
+            [[ "$b3_ok" == true ]] || { echo "Timed out waiting for successful B3"; exit 1; }
+          else
+            echo "B3 not applicable: no B3-scoped files changed."
+          fi
+
+          echo "B4 and all applicable cross-workflow gates passed for $DEPLOY_SHA."
+
+  api-quality:
+    name: API lint and type check
+    needs: [gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
         with:
           node-version: '22.x'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
-
-      - name: Run ESLint
-        run: npm run lint --workspace=@otrarondamas/api
-
-      - name: Generate Prisma Client
-        run: npm run prisma:generate --workspace=@otrarondamas/api
-
-      # Production code only (the same tsconfig `nest build` uses). Test files
-      # are type-checked by nothing today and carry ~190 known errors; they
-      # are tracked separately and must not block the deploy gate.
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - run: npm run prisma:generate --workspace=@otrarondamas/api
+      - run: npm run lint --workspace=@otrarondamas/api
       - name: TypeScript type check
         run: ../../node_modules/.bin/tsc -p tsconfig.build.json --noEmit
         working-directory: apps/api
 
-  # Stage 2: Build
-  build:
-    name: Build Application
+  api-build:
+    name: API production build
+    needs: [gates]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
         with:
           node-version: '22.x'
-          cache: 'npm'
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - run: npm run prisma:generate --workspace=@otrarondamas/api
+      - run: npm run build --workspace=@otrarondamas/api
 
-      - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
-
-      - name: Generate Prisma Client
-        run: npm run prisma:generate --workspace=@otrarondamas/api
-
-      - name: Build application
-        run: npm run build --workspace=@otrarondamas/api
-
-  # Stage 3: Tests (optional, can be skipped)
-  test:
-    name: Run Tests
+  api-tests:
+    name: API unit and integration tests
+    needs: [gates]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: github.event.inputs.skip_tests != 'true'
-    continue-on-error: true
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: otrarondamas
+        ports:
+          - 5500:5432
+        options: >-
+          --health-cmd "pg_isready -U user -d otrarondamas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://user:password@localhost:5500/otrarondamas?schema=public
+      JWT_SECRET: ci-only-jwt-secret
+      GOOGLE_CLIENT_ID: ci-only-client-id
+      GOOGLE_CLIENT_SECRET: ci-only-client-secret
+      GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
         with:
           node-version: '22.x'
-          cache: 'npm'
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - run: npm run prisma:generate --workspace=@otrarondamas/api
+      - name: Apply test database migrations
+        run: npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      - name: Run API tests
+        run: npm run test --workspace=@otrarondamas/api -- --runInBand
 
-      - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
-
-      - name: Generate Prisma Client
-        run: npm run prisma:generate --workspace=@otrarondamas/api
-
-      - name: Run unit tests
-        run: npm run test --workspace=@otrarondamas/api
-        continue-on-error: true
-
-  # Stage 4: Security Scan (optional)
   security:
-    name: Security Scan
+    name: Dependency security audit
+    needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
         with:
           node-version: '22.x'
-
-      - name: Run npm audit
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - name: Block deployment on moderate or higher vulnerabilities
         run: npm audit --audit-level=moderate
-        continue-on-error: true
 
-  # Stage 5: Deploy to Hetzner
-  deploy:
-    name: Deploy to Hetzner VPS
-    # Quality, build, tests and audit run side by side; tests and audit are
-    # informative (continue-on-error), so the deploy waits only for quality and build.
-    needs: [quality, build]
+  web-quality:
+    name: Remix storefront quality gates
+    needs: [gates]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    # Required reviewers on this environment make every production deploy a manual approval.
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    name: Deploy API and web to Hetzner
+    needs: [gates, api-quality, api-build, api-tests, security, web-quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    if: ${{ needs.gates.result == 'success' && needs.api-quality.result == 'success' && needs.api-build.result == 'success' && needs.api-tests.result == 'success' && needs.security.result == 'success' && needs.web-quality.result == 'success' }}
     environment:
+      # Existing production environment protection/reviewers remain in force.
       name: production
       url: https://app.wapsell.com
     env:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
       SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
 
-      # Secrets reach the shell through env, never expanded into the script.
       - name: Setup SSH
         env:
           SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
           SSH_HOST: ${{ secrets.HETZNER_HOST }}
           SSH_PORT: ${{ secrets.HETZNER_SSH_PORT }}
         run: |
+          set -Eeuo pipefail
           mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
-      # Production runs on Docker Compose (/opt/wapsell). The script rebuilds
-      # the API image for this commit, syncs the schema without data loss,
-      # boot-tests the image in isolation and only then swaps the container,
-      # rolling back automatically if it does not become healthy.
       - name: Deploy API image
         env:
           SSH_HOST: ${{ secrets.HETZNER_HOST }}
           SSH_PORT: ${{ secrets.HETZNER_SSH_PORT }}
           SSH_USER: ${{ secrets.HETZNER_USER }}
-          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_SHA: ${{ needs.gates.outputs.deploy_sha }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"             "bash -s -- $DEPLOY_SHA" < scripts/deploy-docker.sh
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "bash -s -- $DEPLOY_SHA" < scripts/deploy-docker.sh
 
-      # Web app (Remix) at https://app.wapsell.com: same build → isolated boot test →
-      # swap with rollback, after the API it talks to is up.
       - name: Deploy web image
         env:
           SSH_HOST: ${{ secrets.HETZNER_HOST }}
           SSH_PORT: ${{ secrets.HETZNER_SSH_PORT }}
           SSH_USER: ${{ secrets.HETZNER_USER }}
-          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_SHA: ${{ needs.gates.outputs.deploy_sha }}
         run: |
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
             "bash -s -- $DEPLOY_SHA" < scripts/deploy-web.sh
@@ -180,16 +260,11 @@ jobs:
         with:
           payload: |
             {
-              "text": "✅ Deployment successful",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Deployment Successful* ✅\n*Repository:* ${{ github.repository }}\n*Branch:* main\n*Commit:* ${{ github.sha }}\n*Author:* ${{ github.actor }}"
-                  }
-                }
-              ]
+              "text": "Deployment successful",
+              "blocks": [{
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": "*Deployment successful*\n*Repository:* ${{ github.repository }}\n*Commit:* ${{ needs.gates.outputs.deploy_sha }}"}
+              }]
             }
 
       - name: Slack notification (failure)
@@ -198,14 +273,9 @@ jobs:
         with:
           payload: |
             {
-              "text": "❌ Deployment failed",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Deployment Failed* ❌\n*Repository:* ${{ github.repository }}\n*Branch:* main\n*Commit:* ${{ github.sha }}\n*Author:* ${{ github.actor }}\n*Action:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View details>"
-                  }
-                }
-              ]
+              "text": "Deployment failed",
+              "blocks": [{
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": "*Deployment failed*\n*Repository:* ${{ github.repository }}\n*Commit:* ${{ needs.gates.outputs.deploy_sha }}\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View logs>"}
+              }]
             }
