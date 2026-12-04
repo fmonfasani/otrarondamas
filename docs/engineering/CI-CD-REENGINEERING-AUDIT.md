@@ -29,7 +29,9 @@ PR #385's pull-request checks completed successfully:
 - Lint and Type Check: run `47260206405`
 - CI scripts self-test: run `47260206315`
 
-The post-merge B4 push run for baseline commit `f0b68c1` was run `47337383754`. At the time of this audit snapshot it was still executing its six shadow/enforce shards. Its final result and any subsequent deploy workflow must be checked before declaring the post-merge path verified.
+The post-merge B4 push run for baseline commit `f0b68c1` was run `47337383754` and completed successfully across all six shadow/enforce shards, including both aggregation jobs.
+
+The resulting deployment workflow run was `47338633629`. Its exact-SHA gate, API lint/typecheck, API build, API unit tests and Remix quality checks passed. The dependency security audit failed, so the deploy job was skipped. No production deployment occurred. The audit reported **26 vulnerabilities: 13 moderate, 12 high and 1 critical**. Findings included `cross-spawn` (critical), `engine.io`, `lodash`, `minimatch` and `ws` (high), plus `esbuild`, `glob`, `qs` and `uuid` (moderate). Several are fixable with non-forced `npm audit fix`; the reported `uuid` and `ws` fixes require force/breaking changes. Do not use `npm audit fix --force` to bypass compatibility review.
 
 ### Branch protection
 
