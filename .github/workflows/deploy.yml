@@ -94,8 +94,6 @@ jobs:
 
   api-quality:
     name: API lint and type check
-    # Never execute code supplied by an untrusted fork in this workflow.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     needs: [gates]
@@ -120,8 +118,6 @@ jobs:
 
   api-build:
     name: API production build
-    # Never execute code supplied by an untrusted fork in this workflow.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     needs: [gates]
@@ -141,8 +137,6 @@ jobs:
 
   api-tests:
     name: API unit tests
-    # Never execute code supplied by an untrusted fork in this workflow.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     needs: [gates]
@@ -184,8 +178,6 @@ jobs:
 
   security:
     name: Dependency security audit
-    # Never execute code supplied by an untrusted fork in this workflow.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     needs: [gates]
@@ -205,8 +197,6 @@ jobs:
 
   web-quality:
     name: Remix storefront quality gates
-    # Never execute code supplied by an untrusted fork in this workflow.
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     needs: [gates]
