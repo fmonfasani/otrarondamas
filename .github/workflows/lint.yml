@@ -35,7 +35,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -Eeuo pipefail
-          if git diff --name-only "${BASE_SHA}...HEAD" | grep -q '^apps/wapsell-remix/'; then
+          changed_files="$(git diff --name-only "${BASE_SHA}...HEAD")"
+          if grep -Eq '^(apps/wapsell-remix/|\.github/workflows/(lint|deploy)\.yml$)' <<< "$changed_files"; then
             echo "remix=true" >> "$GITHUB_OUTPUT"
           else
             echo "remix=false" >> "$GITHUB_OUTPUT"
