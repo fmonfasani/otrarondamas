@@ -112,19 +112,19 @@ The scripts provide useful preflight checks and component-level rollback. Howeve
 ### P0 — Resolved in PR #385; verify post-merge
 
 **GitHub API read requests were sent as POST.**  
-The old gate used `gh api PATH -f ...` without `--method GET`. The new `gh_get` helper forces GET and reports error classes instead of turning every failure into `missing`. PR #385 also added a real-API self-test. The post-merge B4 run and subsequent deploy-gate run still need final verification.
+The old gate used `gh api PATH -f ...` without `--method GET`. The new `gh_get` helper forces GET and reports error classes instead of turning every failure into `missing`. PR #385 also added a real-API self-test. The post-merge B4 run and deploy gate were verified: B4 passed, the exact-SHA gate passed, and the deployment stopped only at the dependency security audit.
 
 ### P1 — Required frontend and CI-helper checks
 
 Before Phase 1, Remix quality and CI helper tests ran in separate workflows that were not required branch-protection contexts. A failed helper self-test could therefore be visible without blocking a merge. Frontend CI also used `npm install` and cached against `package.json`, rather than using the lockfile reproducibly.
 
-**Phase 1 change:** fold API lint/typecheck, CI helper self-test, and path-aware Remix quality/audit into one workflow whose final aggregator retains the existing required check name `Lint and Type Check`. Use `npm ci` and the frontend lockfile. The aggregate fails if any applicable sub-gate fails.
+**Phase 1 change:** fold API lint/typecheck, CI helper self-test, and path-aware Remix functional quality (typecheck, lint, tests and build) into one workflow whose final aggregator retains the existing required check name `Lint and Type Check`. Use `npm ci` and the frontend lockfile. The frontend audit is surfaced with vulnerability counts in PR validation, but it is not part of the required quality aggregate while the existing dependency baseline is remediated. The same audit remains a hard gate in the deployment workflow.
 
 ### P1 — Dependency security coverage
 
 The deployment security job runs root-level `npm audit`. The Remix app is not a root workspace, and the frontend quality job previously disabled install-time audit without running a separate frontend audit.
 
-**Phase 1 change:** explicitly run `npm audit --audit-level=moderate` against the Remix lockfile in PR validation and in the deployment quality gate.
+**Phase 1 change:** run the Remix audit in PR validation and report its counts/warnings; run it again as a hard gate in the deployment quality job. The root workspace audit also remains a hard deployment gate. This preserves production protection without making the CI-consolidation PR impossible to merge solely because of pre-existing dependency debt.
 
 ### P1 — Deployment artifact provenance and repeat builds
 
@@ -214,8 +214,8 @@ The current event-driven `workflow_run` trigger plus exact-SHA helper is accepta
 
 This audit is paired with a Phase 1 branch that:
 
-- consolidates API lint/typecheck, CI helper self-tests and conditional Remix quality into the existing required `Lint and Type Check` check;
-- uses `npm ci` and the frontend lockfile, and audits frontend dependencies;
+- consolidates API lint/typecheck, CI helper self-tests and conditional Remix functional quality into the existing required `Lint and Type Check` check;
+- uses `npm ci` and the frontend lockfile; surfaces frontend dependency audit findings in PRs and enforces them before deployment;
 - aligns B3 path detection and the deployment gate's B3 applicability check;
 - adds explicit least-privilege permissions and timeouts to B3, B4, and Jest;
 - aligns nightly post-merge verification to Node 22;

@@ -22,7 +22,7 @@ The required PR status checks on `main` are currently:
 - `b3-tenant-isolation`
 - `test (22)`
 
-The Phase 1 consolidation keeps the required `Lint and Type Check` context and makes it aggregate API lint/typecheck, CI helper verification, and Remix quality/security checks when Remix files change.
+The Phase 1 consolidation keeps the required `Lint and Type Check` context and makes it aggregate API lint/typecheck, CI helper verification, and Remix typecheck/lint/tests/build when Remix files or the related workflow change. The frontend dependency audit is visible in PR validation with a warning, while the deployment workflow enforces the same audit as a hard gate.
 
 B3 is required for every PR. On pushes to `main`, B3 runs only when its scoped paths change. B4 runs on PRs and pushes to `main`; it executes shadow and enforce modes in three shards each. The shadow aggregate is required today; enforce is visible but not required until the authorization cut-over decision is approved.
 
