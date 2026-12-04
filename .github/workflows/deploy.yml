@@ -167,8 +167,10 @@ jobs:
           node-version: '22.x'
           cache: npm
       - run: npm ci --ignore-scripts --prefer-offline --no-audit
-      - name: Block deployment on moderate or higher vulnerabilities
-        run: npm audit --audit-level=moderate
+      # Production gate: build/test tooling is audited separately in PR CI.
+      # Only shipped runtime dependencies block a release.
+      - name: Block deployment on production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=moderate
 
   web-quality:
     name: Remix storefront quality gates
@@ -198,8 +200,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/wapsell-remix/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Audit frontend dependencies
-        run: npm audit --audit-level=moderate
+      # The full dependency tree is reported by PR CI; only runtime dependencies
+      # are a hard deployment gate so vulnerable build tooling does not block releases.
+      - name: Audit production frontend dependencies
+        run: npm audit --omit=dev --audit-level=moderate
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
