@@ -220,8 +220,12 @@ export class AnalyticsDashboardService {
       include: { Producto: true },
     });
 
-    // Aggregate by product
-    const productMap: Record<string, { product: any; revenue: number; quantity: number }> = {};
+    // Both relations resolve to the same Prisma Producto model.
+    type ProductRecord = (typeof ventaItems)[number]['Producto'];
+    const productMap: Record<
+      string,
+      { product: ProductRecord; revenue: number; quantity: number }
+    > = {};
 
     for (const item of ventaItems) {
       if (!productMap[item.productoId]) {
