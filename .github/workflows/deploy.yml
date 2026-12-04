@@ -14,10 +14,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  actions: read
-  deployments: write
+# Start with no token permissions. Each job grants only what it requires.
+permissions: {}
 
 concurrency:
   group: production-deployment
@@ -26,6 +24,9 @@ concurrency:
 jobs:
   gates:
     name: Verify all pre-deployment gates
+    permissions:
+      contents: read
+      actions: read
     if: >-
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_branch == 'main' &&
@@ -113,6 +114,10 @@ jobs:
 
   api-quality:
     name: API lint and type check
+    # Never execute code supplied by an untrusted fork in this workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
     needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -124,7 +129,7 @@ jobs:
         with:
           node-version: '22.x'
           cache: npm
-      - run: npm ci --prefer-offline --no-audit
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit
       - run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run ESLint without modifying the checkout
         run: ../../node_modules/.bin/eslint "{src,apps,libs,test}/**/*.ts"
@@ -135,6 +140,10 @@ jobs:
 
   api-build:
     name: API production build
+    # Never execute code supplied by an untrusted fork in this workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
     needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -146,12 +155,16 @@ jobs:
         with:
           node-version: '22.x'
           cache: npm
-      - run: npm ci --prefer-offline --no-audit
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit
       - run: npm run prisma:generate --workspace=@otrarondamas/api
       - run: npm run build --workspace=@otrarondamas/api
 
   api-tests:
     name: API unit tests
+    # Never execute code supplied by an untrusted fork in this workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
     needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -177,7 +190,7 @@ jobs:
         with:
           node-version: '22.x'
           cache: npm
-      - run: npm ci --prefer-offline --no-audit
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit
       - run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run API unit tests
         run: npm run test:ci --workspace=@otrarondamas/api -- --runInBand
@@ -191,6 +204,10 @@ jobs:
 
   security:
     name: Dependency security audit
+    # Never execute code supplied by an untrusted fork in this workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
     needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -202,12 +219,16 @@ jobs:
         with:
           node-version: '22.x'
           cache: npm
-      - run: npm ci --prefer-offline --no-audit
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit
       - name: Block deployment on moderate or higher vulnerabilities
         run: npm audit --audit-level=moderate
 
   web-quality:
     name: Remix storefront quality gates
+    # Never execute code supplied by an untrusted fork in this workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
     needs: [gates]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -223,7 +244,7 @@ jobs:
           node-version: '22.x'
           cache: npm
           cache-dependency-path: apps/wapsell-remix/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -231,6 +252,9 @@ jobs:
 
   deploy:
     name: Deploy API and web to Hetzner
+    permissions:
+      contents: read
+      deployments: write
     needs: [gates, api-quality, api-build, api-tests, security, web-quality]
     runs-on: ubuntu-latest
     timeout-minutes: 50
