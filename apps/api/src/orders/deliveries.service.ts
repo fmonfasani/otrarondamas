@@ -64,9 +64,7 @@ export class DeliveriesService {
         where: { activo: true, estadoLegajo: 'APROBADO' },
         select: { id: true, nombre: true, rol: true },
         orderBy: { nombre: 'asc' },
-          },
-    ,
-    ),
+      }),
       db.pedido.findMany({
         where: { estado: { in: [...CARRYING] }, repartidorId: { not: null } },
         select: { repartidorId: true },
@@ -204,7 +202,8 @@ export class DeliveriesService {
       courierId,
       {
         byCourier: true,
-    });
+      },
+    );
     await this.notices?.status(companyId, order, 'EN_CAMINO');
     return { id: order.id, estado: order.estado };
   }
@@ -288,7 +287,8 @@ export class DeliveriesService {
       courierId,
       {
         byCourier: true,
-    });
+      },
+    );
     await this.notices?.status(companyId, delivered, 'ENTREGADO');
     return { id: delivered.id, estado: delivered.estado };
   }
@@ -303,7 +303,8 @@ export class DeliveriesService {
       courierId,
       {
         byCourier: true,
-    });
+      },
+    );
     await recordAudit(this.prismaFactory.forCompany(companyId), companyId, courierId, {
       accion: 'ENTREGA_NO_REALIZADA',
       entidad: 'Pedido',
