@@ -49,8 +49,7 @@ export class BusinessContextGuard implements CanActivate {
     }
 
     if (request.user.type === 'cliente') {
-      request.businessContext =
-        await this.businessContextService.resolveForCustomer(request.user);
+      request.businessContext = await this.businessContextService.resolveForCustomer(request.user);
       return true;
     }
     throw new ForbiddenException('Tipo de identidad no habilitado para BusinessContext');
