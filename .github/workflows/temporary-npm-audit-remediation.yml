@@ -1,0 +1,62 @@
+name: Temporary non-breaking dependency remediation
+
+on:
+  push:
+    branches:
+      - security/nonbreaking-npm-audit
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-remediation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update-lockfiles:
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(deps): apply semver-compatible audit fixes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout remediation branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: true
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+      - name: Apply semver-compatible root workspace fixes
+        run: |
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          status=$?
+          set -e
+          echo "Root npm audit fix exit code: $status" >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply semver-compatible Remix fixes
+        working-directory: apps/wapsell-remix
+        run: |
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          status=$?
+          set -e
+          echo "Remix npm audit fix exit code: $status" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report remaining audit findings
+        run: |
+          set +e
+          npm audit --json > "$RUNNER_TEMP/root-audit.json"
+          (cd apps/wapsell-remix && npm audit --json > "$RUNNER_TEMP/remix-audit.json")
+          set -e
+          node -e 'const fs=require("node:fs"); for (const [name,file] of [["Root workspace",process.argv[1]],["Remix",process.argv[2]]]) { const report=JSON.parse(fs.readFileSync(file,"utf8")); const v=report.metadata?.vulnerabilities ?? {}; console.log(name + ": critical=" + (v.critical ?? 0) + ", high=" + (v.high ?? 0) + ", moderate=" + (v.moderate ?? 0) + ", low=" + (v.low ?? 0)); }' "$RUNNER_TEMP/root-audit.json" "$RUNNER_TEMP/remix-audit.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit lockfile-only changes
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- package-lock.json apps/wapsell-remix/package-lock.json; then
+            echo "No semver-compatible lockfile changes were available."
+            exit 0
+          fi
+          git add package-lock.json apps/wapsell-remix/package-lock.json
+          git commit -m "chore(deps): apply semver-compatible audit fixes"
+          git push origin HEAD:security/nonbreaking-npm-audit
