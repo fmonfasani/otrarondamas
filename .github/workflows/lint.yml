@@ -108,7 +108,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/wapsell-remix/package-lock.json
       - name: Install locked frontend dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit frontend dependencies (PR advisory; deployment blocking)
         id: frontend-audit
         continue-on-error: true
