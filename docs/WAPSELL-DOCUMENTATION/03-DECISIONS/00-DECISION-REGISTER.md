@@ -1263,3 +1263,28 @@ The Owner explicitly selected all 15 functional options. The detailed selection,
 
 **Authority boundary:** these selections close the functional option-selection step only. The technical contract remains DRAFT until its exit criteria and open technical decisions are reviewed. No schema/API/migration, permission cutover, provider activation, financial-data correction or production behavior is authorized by this register entry. P3-15 authorizes read-only diagnostic design only; any data repair or migration requires separate explicit authorization.
 
+
+## Payments, Cash & AR technical decision closure — 2026-12-03
+
+**Status:** 12 technical option selections recorded — consolidated contract remains DRAFT.  
+**Authority:** [Payments, Cash & AR Technical Contract v0.2](../07-DESIGN/CONTRACTS/DOMAIN/06-PAYMENTS-CASH-AR-TECHNICAL-CONTRACT-v0.1.md)  
+**Functional authority:** [Phase 3 Owner Decisions v0.2](../07-DESIGN/CONTRACTS/DOMAIN/06-ERP-PHASE3-OWNER-DECISIONS-v0.1.md)
+
+The Owner explicitly selected option A for TECH-01 through TECH-12, without additional observations:
+
+| ID | Selection | Recorded direction |
+|---|---|---|
+| TECH-01 | A | One Pago to multiple Payment provider attempts; one successful winner; stable Pago identity across retries; respect Order-to-Sale conversion boundary. |
+| TECH-02 | A | Business legal country in master data determines region/provider eligibility. |
+| TECH-03 | A | Durable webhook inbox, official signature verification, anti-replay, idempotency, retries and quarantine. |
+| TECH-04 | A | Authorized manual verification against home banking or bank statement before transfer approval. |
+| TECH-05 | A | One Debt per explicitly authorized credit Sale, financed amount and single due date; no installments in MVP. |
+| TECH-06 | A | Debt amount reservation for asynchronous collection; release only after reliable terminal provider outcome. |
+| TECH-07 | A | Immutable application ledger with compensating reversal records. |
+| TECH-08 | A | Independent financial Refund per original Pago, optionally linked to provider Payment and return workflow. |
+| TECH-09 | A | Second-person approval for every closed-shift adjustment; no self-approval; closed shifts immutable. |
+| TECH-10 | A | Explicit typed source relations with database foreign keys and exactly-one-origin integrity. |
+| TECH-11 | A | Backward-compatible API extension; version only for incompatible changes. |
+| TECH-12 | A | Integral read-only diagnostic across all financial domains, grouped by Business and period, with classifications and coverage metrics. |
+
+**Authority boundary:** these selections close the 12 technical option choices, but do not approve the complete technical contract, Prisma schema, migrations, API implementation, permission changes, provider activation, production diagnostic execution or financial-data repair. Remaining provider-specific, security, retention, threshold, timeout, schema and API parameters are enumerated in §15.2 of contract v0.2 and must be specified/reviewed before implementation. No financial data may be modified under this decision closure.
