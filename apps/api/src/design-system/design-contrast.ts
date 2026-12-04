@@ -149,16 +149,52 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
       bg,
       4.5,
     ]);
-    pairs.push([`success-strong/${bg}`, `Texto de éxito sobre ${on}`, '--status-success-strong', bg, 4.5]);
+    pairs.push([
+      `success-strong/${bg}`,
+      `Texto de éxito sobre ${on}`,
+      '--status-success-strong',
+      bg,
+      4.5,
+    ]);
     pairs.push([`focus/${bg}`, `Anillo de foco sobre ${on}`, '--border-focus', bg, 3]);
     pairs.push([`border-strong/${bg}`, `Borde marcado sobre ${on}`, '--border-strong', bg, 3]);
   }
-  pairs.push(['on-primary', 'Texto del botón principal', '--on-action-primary', '--action-primary', 4.5]);
-  pairs.push(['panel-button', 'Botón principal del panel', '--surface-card', '--action-primary-600', 4.5]);
-  pairs.push(['button-primary', 'Texto del botón principal', '--button-primary-fg', '--button-primary-bg', 4.5]);
-  pairs.push(['button-secondary', 'Texto del botón secundario', '--button-secondary-fg', '--button-secondary-bg', 4.5]);
+  pairs.push([
+    'on-primary',
+    'Texto del botón principal',
+    '--on-action-primary',
+    '--action-primary',
+    4.5,
+  ]);
+  pairs.push([
+    'panel-button',
+    'Botón principal del panel',
+    '--surface-card',
+    '--action-primary-600',
+    4.5,
+  ]);
+  pairs.push([
+    'button-primary',
+    'Texto del botón principal',
+    '--button-primary-fg',
+    '--button-primary-bg',
+    4.5,
+  ]);
+  pairs.push([
+    'button-secondary',
+    'Texto del botón secundario',
+    '--button-secondary-fg',
+    '--button-secondary-bg',
+    4.5,
+  ]);
   for (const tone of ['blue', 'green', 'red', 'yellow', 'orange']) {
-    pairs.push([`badge-${tone}`, `Texto sobre fondo ${TONE_NAMES[tone]}`, '--text-primary', `--tone-${tone}-bg`, 4.5]);
+    pairs.push([
+      `badge-${tone}`,
+      `Texto sobre fondo ${TONE_NAMES[tone]}`,
+      '--text-primary',
+      `--tone-${tone}-bg`,
+      4.5,
+    ]);
   }
   for (const [badge, name] of [
     ['success', 'éxito'],
@@ -167,9 +203,21 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
     ['danger', 'error'],
     ['muted', 'neutra'],
   ]) {
-    pairs.push([`badge-${badge}`, `Texto de la etiqueta de ${name}`, `--badge-${badge}-fg`, `--badge-${badge}-bg`, 4.5]);
+    pairs.push([
+      `badge-${badge}`,
+      `Texto de la etiqueta de ${name}`,
+      `--badge-${badge}-fg`,
+      `--badge-${badge}-bg`,
+      4.5,
+    ]);
   }
-  pairs.push(['strong-on-red', 'Destacado sobre fondo rojo', '--action-primary-strong', '--tone-red-bg', 4.5]);
+  pairs.push([
+    'strong-on-red',
+    'Destacado sobre fondo rojo',
+    '--action-primary-strong',
+    '--tone-red-bg',
+    4.5,
+  ]);
   for (const name of LABELS) {
     pairs.push([`label-${name}`, `Etiqueta ${name}`, `--label-${name}-ink`, `--label-${name}-bg`, 4.5]);
   }
