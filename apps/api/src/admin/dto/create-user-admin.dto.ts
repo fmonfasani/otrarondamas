@@ -1,5 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, IsOptional, IsUUID, IsEnum } from 'class-validator';
-import { RolUsuario } from '@prisma/client';
+import { IsEmail, IsNotEmpty, IsString, IsOptional, IsUUID } from 'class-validator';
 
 export class CreateUserAdminDto {
   @IsEmail()
