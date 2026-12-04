@@ -271,14 +271,24 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
       SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
     steps:
-      # Deployment scripts are taken from the trusted default branch.
-      # The target application SHA is independently validated by the gates and
-      # passed to the remote deploy scripts; never checkout an event-controlled ref
-      # in this privileged job.
-      - uses: actions/checkout@v5
-        with:
-          ref: main
-          persist-credentials: false
+      # Fetch only the deployment scripts from the exact trusted commit that
+      # passed the gates. This privileged job never checks out a repository ref.
+      - name: Download trusted deployment scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ needs.gates.outputs.deploy_sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment commit SHA"; exit 1; }
+          mkdir -p scripts
+          for script in deploy-docker.sh deploy-web.sh; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$script" \\
+              -f ref="$DEPLOY_SHA" --jq '.content' \\
+              | tr -d '\\n' | base64 --decode > "scripts/$script"
+            [[ -s "scripts/$script" ]] || { echo "Missing deployment script: $script"; exit 1; }
+            bash -n "scripts/$script"
+            chmod 700 "scripts/$script"
+          done
 
       - name: Setup SSH
         env:
