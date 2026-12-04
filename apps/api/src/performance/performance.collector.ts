@@ -277,6 +277,5 @@ function getAvailableCores(): number {
   }
   const cpus = os.cpus().length;
   if (cpus > 0) return cpus;
-  const fallback = os.totalmem() > 0 ? 1 : 1;
-  return fallback;
+  return 1;
 }
