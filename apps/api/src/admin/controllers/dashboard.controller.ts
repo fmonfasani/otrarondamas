@@ -14,7 +14,10 @@ export class DashboardController {
   @Get('kpis')
   @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
-  async getDashboardKPIs(@ExtractBusinessContext() businessId: string, @Query('period') period: string = '30d') {
+  async getDashboardKPIs(
+    @ExtractBusinessContext() businessId: string,
+    @Query('period') period: string = '30d',
+  ) {
     const validPeriods = ['7d', '30d', '90d'];
     if (!validPeriods.includes(period)) {
       throw new BadRequestException('Invalid period. Must be 7d, 30d, or 90d');
@@ -60,7 +63,10 @@ export class DashboardController {
   @Get('channel-breakdown')
   @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
-  async getChannelBreakdown(@ExtractBusinessContext() businessId: string, @Query('period') period: string = '30d') {
+  async getChannelBreakdown(
+    @ExtractBusinessContext() businessId: string,
+    @Query('period') period: string = '30d',
+  ) {
     if (!['7d', '30d', '90d'].includes(period)) {
       throw new BadRequestException('Invalid period. Must be 7d, 30d, or 90d');
     }
@@ -70,7 +76,10 @@ export class DashboardController {
   @Get('geographic-breakdown')
   @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
-  async getGeographicBreakdown(@ExtractBusinessContext() businessId: string, @Query('period') period: string = '30d') {
+  async getGeographicBreakdown(
+    @ExtractBusinessContext() businessId: string,
+    @Query('period') period: string = '30d',
+  ) {
     if (!['7d', '30d', '90d'].includes(period)) {
       throw new BadRequestException('Invalid period. Must be 7d, 30d, or 90d');
     }
