@@ -152,6 +152,7 @@ jobs:
           node-version: '22.x'
           cache: npm
       - run: npm ci --prefer-offline --no-audit
+      - run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run API unit tests
         run: npm run test:ci --workspace=@otrarondamas/api -- --runInBand
         env:
