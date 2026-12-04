@@ -158,6 +158,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
           NODE_ENV: test
+          JWT_SECRET: ci-only-jwt-secret
+          GOOGLE_CLIENT_ID: ci-only-client-id
+          GOOGLE_CLIENT_SECRET: ci-only-client-secret
+          GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
 
   security:
     name: Dependency security audit
