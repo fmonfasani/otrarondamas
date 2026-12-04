@@ -14,10 +14,7 @@ describe('companyScopeExtension tenant model registry', () => {
   });
 
   it('includes every Prisma model with a direct tenant identifier', () => {
-    const scopedModels = new Set<string>([
-      ...MODELS_WITH_COMPANY_ID,
-      ...MODELS_WITH_BUSINESS_ID,
-    ]);
+    const scopedModels = new Set<string>([...MODELS_WITH_COMPANY_ID, ...MODELS_WITH_BUSINESS_ID]);
     const globalModels = new Set<string>(GLOBAL_MODELS);
     const tenantOwnedModels = Prisma.dmmf.datamodel.models
       .filter(

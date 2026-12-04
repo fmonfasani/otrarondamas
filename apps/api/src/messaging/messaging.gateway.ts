@@ -179,7 +179,8 @@ export class MessagingGateway
     this.unsubscribeOrders = this.orderEvents?.onChanged(
       ({ businessId, orderId, nuevo, customerId, team }) => {
         // Ids only, to the team of that Business: the board reloads through HTTP.
-        if (team) this.namespace?.to(ordersRoom(businessId)).emit('orders.changed', { orderId, nuevo });
+        if (team)
+          this.namespace?.to(ordersRoom(businessId)).emit('orders.changed', { orderId, nuevo });
         // Fase 4: and to the customer whose order it is, for their tracking screen.
         const own = customerId ? actorRoom(businessId, { userId: null, customerId }) : null;
         if (own) this.namespace?.to(own).emit('orders.changed', { orderId, nuevo: false });

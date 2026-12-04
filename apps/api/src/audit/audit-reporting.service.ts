@@ -341,7 +341,9 @@ export class AuditReportingService {
    * Helper: Map AuditLog record to DTO
    */
   private mapAuditLogToDto(
-    log: Prisma.AuditLogGetPayload<{ include: { Usuario: { select: { id: true; nombre: true; email: true } } } }>,
+    log: Prisma.AuditLogGetPayload<{
+      include: { Usuario: { select: { id: true; nombre: true; email: true } } };
+    }>,
   ): AuditLogDto {
     return {
       id: log.id,

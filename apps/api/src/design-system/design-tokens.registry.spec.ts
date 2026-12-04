@@ -30,7 +30,11 @@ describe('DSM Stage 1 — token registry', () => {
     expect(t('--status-danger-fg')).toMatchObject({ impact: 'critical' });
     expect(t('--space-16')).toMatchObject({ editable: false });
     expect(t('--action-primary')).toMatchObject({ type: 'color', kind: 'color', editable: true });
-    expect(t('--metric-card-gap')).toMatchObject({ type: 'alias', kind: 'dimension', editable: true });
+    expect(t('--metric-card-gap')).toMatchObject({
+      type: 'alias',
+      kind: 'dimension',
+      editable: true,
+    });
     expect(t('--font-sans')).toMatchObject({ kind: 'font' });
   });
 
@@ -49,10 +53,16 @@ describe('DSM Stage 1 — token registry', () => {
 
   it('Stage 2: the seeded Baseline (version 1) holds the registry values and its hash', () => {
     const sql = readFileSync(
-      resolve(process.cwd(), 'prisma/migrations/20261202030000_design_token_versions/migration.sql'),
+      resolve(
+        process.cwd(),
+        'prisma/migrations/20261202030000_design_token_versions/migration.sql',
+      ),
       'utf8',
     );
-    const seed = /VALUES \('dsm-baseline-v1', 1, 'PUBLISHED', true, '(\{.*\})'::jsonb, '([0-9a-f]{16})'/.exec(sql);
+    const seed =
+      /VALUES \('dsm-baseline-v1', 1, 'PUBLISHED', true, '(\{.*\})'::jsonb, '([0-9a-f]{16})'/.exec(
+        sql,
+      );
     expect(seed).not.toBeNull();
     const tokens = JSON.parse(seed![1].replace(/''/g, "'")) as Record<string, string>;
     // Version 1 is a snapshot of its day: every key it holds is still in the registry; tokens added
@@ -64,6 +74,8 @@ describe('DSM Stage 1 — token registry', () => {
   });
 
   it('rejects an alias to an unknown token', () => {
-    expect(() => generateCss([{ ...REGISTRY[0], value: 'var(--nope)', type: 'alias' }])).toThrow(/unknown/);
+    expect(() => generateCss([{ ...REGISTRY[0], value: 'var(--nope)', type: 'alias' }])).toThrow(
+      /unknown/,
+    );
   });
 });

@@ -156,20 +156,8 @@ function contrastPairs(): Array<[string, string, string, string, number]> {
       bg,
       4.5,
     ]);
-    pairs.push([
-      `focus/${bg}`,
-      `Anillo de foco sobre ${on}`,
-      '--border-focus',
-      bg,
-      3,
-    ]);
-    pairs.push([
-      `border-strong/${bg}`,
-      `Borde marcado sobre ${on}`,
-      '--border-strong',
-      bg,
-      3,
-    ]);
+    pairs.push([`focus/${bg}`, `Anillo de foco sobre ${on}`, '--border-focus', bg, 3]);
+    pairs.push([`border-strong/${bg}`, `Borde marcado sobre ${on}`, '--border-strong', bg, 3]);
   }
   pairs.push([
     'on-primary',

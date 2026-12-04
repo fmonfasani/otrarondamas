@@ -9,10 +9,7 @@ describe('PaymentsModule routing registration', () => {
       MODULE_METADATA.CONTROLLERS,
       PaymentsModule,
     ) as unknown[];
-    const imports = Reflect.getMetadata(
-      MODULE_METADATA.IMPORTS,
-      PaymentsModule,
-    ) as unknown[];
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, PaymentsModule) as unknown[];
 
     expect(controllers).toContain(PaymentsController);
     expect(imports).toContain(SalesModule);

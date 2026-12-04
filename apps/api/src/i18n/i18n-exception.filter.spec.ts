@@ -1,9 +1,5 @@
 import { jest } from '@jest/globals';
-import {
-  ArgumentsHost,
-  BadRequestException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ArgumentsHost, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { I18nService } from './i18n.service';
 import { I18nExceptionFilter } from './i18n-exception.filter';
 

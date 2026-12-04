@@ -316,10 +316,7 @@ export class NotificationDigestService {
 
       return this.mapToResponse(updated);
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
         throw new NotFoundException('Digest not found');
       }
 

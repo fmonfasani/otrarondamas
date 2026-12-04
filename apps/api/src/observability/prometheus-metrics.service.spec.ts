@@ -8,7 +8,9 @@ describe('PrometheusMetricsService', () => {
   const oldTokenFile = process.env.PROMETHEUS_METRICS_TOKEN_FILE;
   let directory: string;
 
-  beforeEach(async () => { directory = await fs.mkdtemp(join(tmpdir(), 'wapsell-metrics-')); });
+  beforeEach(async () => {
+    directory = await fs.mkdtemp(join(tmpdir(), 'wapsell-metrics-'));
+  });
   afterEach(async () => {
     if (oldEnabled === undefined) delete process.env.PROMETHEUS_METRICS_ENABLED;
     else process.env.PROMETHEUS_METRICS_ENABLED = oldEnabled;
