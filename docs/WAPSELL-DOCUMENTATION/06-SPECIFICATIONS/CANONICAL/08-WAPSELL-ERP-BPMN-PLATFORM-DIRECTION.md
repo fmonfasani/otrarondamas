@@ -672,7 +672,7 @@ For every meaningful feature added:
 
 The direction in this document must be read alongside the existing canonical material:
 
-- [Repository README — current product/code distinction and operational baseline](../../../README.md)
+- [Repository README — current product/code distinction and operational baseline](../../../../README.md)
 - [AS-IS overview](../../04-ASIS/00-ASIS-OVERVIEW.md)
 - [AS-IS architecture](../../04-ASIS/02-ASIS-ARCHITECTURE.md)
 - [AS-IS data model](../../04-ASIS/03-ASIS-DATA.md)
@@ -681,7 +681,7 @@ The direction in this document must be read alongside the existing canonical mat
 - [Canonical Commerce Specification v0.3](02-COMMERCE-SPEC.md)
 - [Canonical Identity and Tenancy Specification](01-IDENTITY-AND-TENANCY-SPEC.md)
 - [Owner-approved authentication, authorization and tenancy directions](../../03-DECISIONS/53-AUTH-ARCHITECTURE-OWNER-APPROVAL-2026-11-04.md)
-- [Wapsell Block 1 Architecture Specification — draft, not approved](../../../07-DESIGN/ARCHITECTURE/06-BLOCK-1-ARCHITECTURE-SPEC-v0.1.md)
+- [Wapsell Block 1 Architecture Specification — draft, not approved](../../07-DESIGN/ARCHITECTURE/06-BLOCK-1-ARCHITECTURE-SPEC-v0.1.md)
 
 If this document conflicts with a later Owner Ruling or the canonical decision/specification authority, the conflict must be recorded and reconciled. This document does not silently override existing approved decisions.
 
