@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { useState } from 'react';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { commitSession, getSession } from '~/services/auth.server';
@@ -45,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       return redirect('/vender?error=google');
     }
   }
-  return json({
+  return data({
     catalog: await catalog(),
     google,
     googleEnabled: process.env.GOOGLE_LOGIN_ENABLED === '1',
@@ -59,14 +65,14 @@ export async function action({ request }: ActionFunctionArgs) {
   const persona: Persona = { nombre: field('nombre'), apellido: field('apellido'), email: field('email').toLowerCase() };
 
   if (field('intent') === 'paso1') {
-    if (persona.nombre.length < 2) return json({ step: 1, error: 'Escribí tu nombre.', persona }, { status: 400 });
-    if (persona.apellido.length < 2) return json({ step: 1, error: 'Escribí tu apellido.', persona }, { status: 400 });
-    if (!EMAIL.test(persona.email)) return json({ step: 1, error: 'Revisá el email.', persona }, { status: 400 });
-    return json({ step: 2, persona });
+    if (persona.nombre.length < 2) return data({ step: 1, error: 'Escribí tu nombre.', persona }, { status: 400 });
+    if (persona.apellido.length < 2) return data({ step: 1, error: 'Escribí tu apellido.', persona }, { status: 400 });
+    if (!EMAIL.test(persona.email)) return data({ step: 1, error: 'Revisá el email.', persona }, { status: 400 });
+    return data({ step: 2, persona });
   }
 
   const values = Object.fromEntries(BUSINESS_FIELDS.map((k) => [k, field(k)])) as BusinessValues;
-  const fail = (error: string, status = 400) => json({ step: 2, error, persona, values }, { status });
+  const fail = (error: string, status = 400) => data({ step: 2, error, persona, values }, { status });
   if ((values.nombreNegocio ?? '').length < 2) return fail('Escribí el nombre de tu negocio.');
   const profile = { ...values, cuit: values.cuit || undefined };
 
@@ -83,10 +89,10 @@ export async function action({ request }: ActionFunctionArgs) {
       return redirect('/es/auth/activar-mfa', { headers: { 'Set-Cookie': await commitSession(session) } });
     }
     if (persona.nombre.length < 2 || persona.apellido.length < 2 || !EMAIL.test(persona.email)) {
-      return json({ step: 1, error: 'Revisá tus datos.', persona }, { status: 400 });
+      return data({ step: 1, error: 'Revisá tus datos.', persona }, { status: 400 });
     }
     const done = await post<{ negocio: string; email: string; mailEnviado: boolean }>('', { ...persona, ...profile });
-    return json({ created: done });
+    return data({ created: done });
   } catch (error) {
     if (error instanceof ApiError) return fail(error.message, error.status);
     throw error;
