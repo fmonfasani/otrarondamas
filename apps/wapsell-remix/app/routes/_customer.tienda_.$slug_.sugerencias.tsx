@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { fetchSuggestions } from '~/services/store.server';
 import type { Suggestions } from '~/utils/store-browse';
 
@@ -11,10 +11,10 @@ const NONE: Suggestions = { productos: [], categorias: [] };
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const q = (new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 100);
-  if (q.length < 2) return json({ ...NONE, q });
+  if (q.length < 2) return data({ ...NONE, q });
   try {
-    return json({ ...(await fetchSuggestions(params.slug ?? '', q)), q });
+    return data({ ...(await fetchSuggestions(params.slug ?? '', q)), q });
   } catch {
-    return json({ ...NONE, q });
+    return data({ ...NONE, q });
   }
 }
