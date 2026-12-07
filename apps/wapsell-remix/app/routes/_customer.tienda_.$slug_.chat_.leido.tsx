@@ -1,4 +1,4 @@
-import type { ActionFunctionArgs } from '@remix-run/node';
+import type { ActionFunctionArgs } from 'react-router';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { getApiBaseUrl } from '~/services/api.server';
 
