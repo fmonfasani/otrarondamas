@@ -1,5 +1,12 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+} from 'react-router';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
@@ -29,7 +36,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
     settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')),
   ]);
-  return json({
+  return data({
     available: offers !== null,
     offers: offers ?? [],
     categories: hierarchy?.familias ?? [],
@@ -43,18 +50,18 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   try {
     if (intent === 'create') {
       const parsed = offerPayload(form);
       if (!parsed.ok) return fail(parsed.message);
       await apiRequest(token, '/ofertas', { method: 'POST', body: JSON.stringify(parsed.body) });
-      return json<ActionData>({ ok: true, message: `Oferta «${parsed.body.nombre}» creada.`, at: Date.now() });
+      return data<ActionData>({ ok: true, message: `Oferta «${parsed.body.nombre}» creada.`, at: Date.now() });
     }
     if (intent === 'end') {
       const id = String(form.get('ofertaId') ?? '');
       await apiRequest(token, `/ofertas/${encodeURIComponent(id)}/terminar`, { method: 'POST' });
-      return json<ActionData>({ ok: true, message: 'Oferta terminada: los precios vuelven a ser los de siempre.' });
+      return data<ActionData>({ ok: true, message: 'Oferta terminada: los precios vuelven a ser los de siempre.' });
     }
     return fail('Acción desconocida.');
   } catch (error) {
