@@ -1,10 +1,5 @@
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -60,7 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   try {
     const team = await apiRequest<TeamMember[]>(token, '/memberships');
     const invitations = await settle(apiRequest<Invitation[]>(token, '/invitaciones'));
-    return json({
+    return data({
       team,
       invitations: invitations ?? [],
       canManage: invitations !== null,
@@ -68,7 +63,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
-      return json({
+      return data({
         team: [] as TeamMember[],
         invitations: [] as Invitation[],
         canManage: false,
@@ -101,12 +96,12 @@ export async function action({ request }: ActionFunctionArgs) {
         .toLowerCase();
       const rol = String(form.get('rol') ?? '');
       if (!looksLikeEmail(email))
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Revisá el email.' },
           { status: 400 },
         );
       if (!INVITABLE_ROLES.some((r) => r.value === rol)) {
-        return json<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
+        return data<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
       }
       const result = await apiRequest<{ linkActivacion: string; emailEnviado: boolean }>(
         token,
@@ -116,7 +111,7 @@ export async function action({ request }: ActionFunctionArgs) {
           body: JSON.stringify({ email, rol }),
         },
       );
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent: 'invite',
         message: result.emailEnviado
@@ -135,13 +130,13 @@ export async function action({ request }: ActionFunctionArgs) {
         },
       );
       if (result.aprobado === false) {
-        return json<ActionData>({
+        return data<ActionData>({
           ok: false,
           intent,
           message: missingSentence(result.faltantes ?? []),
         });
       }
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: 'Legajo aprobado. Ya puede operar (tiene que volver a ingresar).',
@@ -149,7 +144,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'suspend' || intent === 'reactivate') {
       await apiRequest(token, `/memberships/${id('membershipId')}/${intent}`, { method: 'PATCH' });
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: intent === 'suspend' ? 'Acceso suspendido.' : 'Acceso reactivado.',
@@ -162,7 +157,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PATCH',
         body: JSON.stringify({ asignaRoles }),
       });
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: asignaRoles
@@ -174,14 +169,14 @@ export async function action({ request }: ActionFunctionArgs) {
       // OR-B4-060 — change a person's role; it applies on their next request.
       const rol = String(form.get('rol') ?? '');
       if (!INVITABLE_ROLES.some((r) => r.value === rol)) {
-        return json<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
+        return data<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
       }
       await apiRequest(token, `/memberships/${id('membershipId')}/rol`, {
         method: 'PATCH',
         body: JSON.stringify({ rol }),
       });
       const label = INVITABLE_ROLES.find((r) => r.value === rol)?.label ?? rol;
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: `Listo: ahora es ${label}. Ya puede hacer lo de su nuevo rol.`,
@@ -191,7 +186,7 @@ export async function action({ request }: ActionFunctionArgs) {
       // OR-B4-060 — their chats and the deliveries not yet on the way go to someone else.
       const to = String(form.get('aMembershipId') ?? '');
       if (!to) {
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Elegí a quién le pasás el trabajo.' },
           { status: 400 },
         );
@@ -201,13 +196,13 @@ export async function action({ request }: ActionFunctionArgs) {
         `/memberships/${id('membershipId')}/traspaso`,
         { method: 'POST', body: JSON.stringify({ aMembershipId: to }) },
       );
-      return json<ActionData>({ ok: true, intent, message: handOverSentence(moved) });
+      return data<ActionData>({ ok: true, intent, message: handOverSentence(moved) });
     }
     if (intent === 'reject') {
       // OR-B4-060 — the dossier goes back to the person with a reason.
       const motivo = String(form.get('motivo') ?? '').trim();
       if (motivo.length < 5) {
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Escribí qué tiene que corregir (al menos 5 letras).' },
           { status: 400 },
         );
@@ -216,7 +211,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PATCH',
         body: JSON.stringify({ motivo }),
       });
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message:
@@ -232,7 +227,7 @@ export async function action({ request }: ActionFunctionArgs) {
         { method: 'POST', body: JSON.stringify(to ? { aMembershipId: to } : {}) },
       );
       const moved = done.chats || done.entregas ? ` ${handOverSentence(done)}` : '';
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: `Dado de baja: ya no puede entrar. Su historial queda guardado.${moved}`,
@@ -240,7 +235,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'cancel-invite') {
       await apiRequest(token, `/invitaciones/${id('invitationId')}/anular`, { method: 'POST' });
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: 'Invitación anulada: el link ya no sirve.',
@@ -252,7 +247,7 @@ export async function action({ request }: ActionFunctionArgs) {
         `/invitaciones/${id('invitationId')}/reenviar`,
         { method: 'POST' },
       );
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent: 'resend-invite',
         message: result.emailEnviado
@@ -269,7 +264,7 @@ export async function action({ request }: ActionFunctionArgs) {
         `/auth/mfa/equipo/${id('membershipId')}/resetear`,
         { method: 'PATCH' },
       );
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         intent,
         message: done.reseteado
@@ -277,10 +272,10 @@ export async function action({ request }: ActionFunctionArgs) {
           : 'No tenía la verificación activada; no hubo nada que resetear.',
       });
     }
-    return json<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError)
-      return json<ActionData>(
+      return data<ActionData>(
         { ok: false, intent, message: error.message },
         { status: error.status },
       );
