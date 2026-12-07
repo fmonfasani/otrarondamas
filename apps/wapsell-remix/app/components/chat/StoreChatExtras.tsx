@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useFetcher } from '@remix-run/react';
+import { useFetcher } from 'react-router';
 import { Clock3, MapPin, Phone, Search, X } from 'lucide-react';
 import type { Suggestions } from '~/utils/store-browse';
 import { formatMoney } from '~/utils/format';
