@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { Briefcase, ShoppingBag } from 'lucide-react';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -40,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const login = await apiRequest<BuyerLogin>(token, '/auth/comprador/vinculo/entrar', { method: 'POST' });
     throw redirect(volver, { headers: { 'Set-Cookie': await buyerSignInCookie(request, login) } });
   }
-  return json({
+  return data({
     nombre: String(me?.nombre ?? ''),
     negocio: String(me?.empresaNombre ?? 'tu negocio'),
     link,
@@ -68,7 +74,7 @@ export async function action({ request }: ActionFunctionArgs) {
     headers.append('Set-Cookie', rememberChoice('cliente'));
     return redirect(volver, { headers });
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ error: error.message }, { status: error.status });
     throw error;
   }
 }
