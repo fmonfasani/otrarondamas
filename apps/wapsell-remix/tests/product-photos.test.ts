@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie } from './helpers/route';
+import { ok, sessionCookie, toResponse } from './helpers/route';
 import { action as photosAction } from '../app/routes/_business.panel.mercaderia_.fotos';
 import { loader as panelPhoto } from '../app/routes/_business.panel.mercaderia_.foto.$productoId.$fotoId';
 import { loader as storePhoto } from '../app/routes/_customer.tienda_.$slug_.foto.$productoId.$fotoId';
@@ -28,7 +28,7 @@ describe('product photos', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (body: FormData | URLSearchParams) =>
-    (photosAction as unknown as Handler)({
+    toResponse(await (photosAction as unknown as Handler)({
       request: new Request('http://app.test/panel/mercaderia/fotos', {
         method: 'POST',
         body,
@@ -36,7 +36,7 @@ describe('product photos', () => {
       }),
       params: {},
       context: {},
-    });
+    }));
 
   const photoForm = (pairs: Array<[string, string | File]>) => {
     const form = new FormData();
