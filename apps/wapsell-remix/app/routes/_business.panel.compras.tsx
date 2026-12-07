@@ -1,6 +1,20 @@
 import { useState } from 'react';
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -59,7 +73,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     supplierId ? settle(apiRequest<SupplierProduct[]>(token, `/proveedores/${encodeURIComponent(supplierId)}/productos`)) : null,
     tab === 'sugerencia' ? settle(apiRequest<SuggestionGroup[]>(token, '/sugerencia-compra')) : null,
   ]);
-  return json({
+  return data({
     available: purchases !== null && suppliers !== null,
     purchases: purchases ?? [],
     suppliers: suppliers ?? [],
@@ -86,21 +100,21 @@ export async function action({ request }: ActionFunctionArgs) {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   const base = `/panel/compras`;
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const text = (key: string) => String(form.get(key) ?? '').trim();
   try {
     if (intent === 'createSupplier') {
       const parsed = supplierBody(form, false);
       if (!parsed.ok) return fail(parsed.message);
       await apiRequest(token, '/proveedores', { method: 'POST', body: JSON.stringify(parsed.body) });
-      return json<ActionData>({ ok: true, message: `Proveedor "${parsed.body.nombre}" agregado.` });
+      return data<ActionData>({ ok: true, message: `Proveedor "${parsed.body.nombre}" agregado.` });
     }
     // OR-B4-052 (stage D1): the supplier's data, the products it provides and the suggestion.
     if (intent === 'updateSupplier') {
       const parsed = supplierBody(form, true);
       if (!parsed.ok) return fail(parsed.message);
       await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}`, { method: 'PATCH', body: JSON.stringify(parsed.body) });
-      return json<ActionData>({ ok: true, message: 'Datos del proveedor guardados.' });
+      return data<ActionData>({ ok: true, message: 'Datos del proveedor guardados.' });
     }
     if (intent === 'saveSupplierProduct') {
       const productoId = text('productoId');
@@ -116,13 +130,13 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PUT',
         body: JSON.stringify(body),
       });
-      return json<ActionData>({ ok: true, message: 'Producto del proveedor guardado.' });
+      return data<ActionData>({ ok: true, message: 'Producto del proveedor guardado.' });
     }
     if (intent === 'removeSupplierProduct') {
       await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}/productos/${encodeURIComponent(text('productoId'))}`, {
         method: 'DELETE',
       });
-      return json<ActionData>({ ok: true, message: 'Producto quitado del proveedor.' });
+      return data<ActionData>({ ok: true, message: 'Producto quitado del proveedor.' });
     }
     if (intent === 'draftFromSuggestion') {
       const parsed = suggestionItemsFrom(form);
@@ -149,7 +163,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'issue') {
       await apiRequest(token, `/compras/${encodeURIComponent(text('compraId'))}/emitir`, { method: 'POST' });
-      return json<ActionData>({ ok: true, message: 'Compra emitida. Cuando llegue la mercadería, regístrala acá.' });
+      return data<ActionData>({ ok: true, message: 'Compra emitida. Cuando llegue la mercadería, regístrala acá.' });
     }
     if (intent === 'receive') {
       const parsed = receiptItemsFrom(form);
@@ -158,7 +172,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ items: parsed.items, ...(text('observaciones') ? { observaciones: text('observaciones') } : {}) }),
       });
-      return json<ActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
+      return data<ActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
     return fail('Acción desconocida.');
   } catch (error) {
