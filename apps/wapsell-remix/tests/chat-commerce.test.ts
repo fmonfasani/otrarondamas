@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, sessionCookie, stubApi } from './helpers/route';
+import { formBody, ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as messagesAction } from '../app/routes/_business.panel.mensajes';
 import { action as chatAction } from '../app/routes/_customer.tienda_.$slug_.chat';
 import { signInCookie } from '../app/services/customer-session.server';
@@ -28,11 +28,11 @@ describe('Mensajes actions', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (pairs: Array<[string, string]>) =>
-    (await messagesAction({
+    toResponse(await runRoute(messagesAction, {
       request: new Request('http://app.test/panel/mensajes', { method: 'POST', body: formBody(pairs), headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
 
   it('shares a product with a new retry key', async () => {
     api.mockResolvedValueOnce(ok({}));
@@ -66,7 +66,7 @@ describe('store chat: add a shared product to the cart', () => {
   it('adds one unit to the customer’s saved cart', async () => {
     api.mockResolvedValueOnce(ok({ id: 'cart-1', CartItem: [] })).mockResolvedValueOnce(ok({}));
     const cookie = (await signInCookie(new Request('http://app.test/'), 'demo', { accessToken: 'customer-jwt', cliente: { nombre: 'Ana', email: 'a@t' } })).split(';')[0];
-    const response = (await chatAction({
+    const response = toResponse(await runRoute(chatAction, {
       request: new Request('http://app.test/tienda/demo/chat', {
         method: 'POST',
         body: formBody([['intent', 'cart-add'], ['productoId', 'p-1']]),
@@ -74,7 +74,7 @@ describe('store chat: add a shared product to the cart', () => {
       }),
       params: { slug: 'demo' },
       context: {},
-    })) as Response;
+    }));
     await expect(response.json()).resolves.toEqual({ ok: true, message: '', added: 'p-1' });
     expect(api.mock.calls[1][0]).toBe('http://api.test/cart/cart-1/items');
     expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ productoId: 'p-1', cantidad: 1 });
