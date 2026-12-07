@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie, stubApi } from './helpers/route';
+import { ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action } from '../app/routes/_business.panel.mi-legajo';
 import { sessionDossierState } from '../app/services/auth.server';
 import {
@@ -88,7 +88,7 @@ describe('Mi legajo route', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (form: FormData) =>
-    (await action({
+    toResponse(await runRoute(action, {
       request: new Request('http://app.test/panel/mi-legajo', {
         method: 'POST',
         body: form,
@@ -96,7 +96,7 @@ describe('Mi legajo route', () => {
       }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
 
   it('saves only the data that was filled in', async () => {
     api.mockResolvedValueOnce(ok({}));
