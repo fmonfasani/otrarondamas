@@ -1,4 +1,4 @@
-import { useFetcher } from '@remix-run/react';
+import { useFetcher } from 'react-router';
 import { useState } from 'react';
 import { WAPSELL_DELIVERY, feeExample, type DeliveryPanel } from '~/utils/envios';
 
