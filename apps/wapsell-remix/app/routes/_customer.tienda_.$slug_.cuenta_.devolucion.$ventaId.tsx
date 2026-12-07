@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -12,7 +18,7 @@ import { formatDateTime, formatMoney } from '~/utils/format';
  * /tienda/:slug/cuenta/devolucion/:ventaId. It reaches the Business «Por autorizar».
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [{ title: data ? `Pedir devolución | ${data.store.nombre}` : 'Devolución' }];
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: loaderData ? `Pedir devolución | ${loaderData.store.nombre}` : 'Devolución' }];
 
 async function purchaseFor(request: Request, slug: string, saleId: string) {
   const customer = await getStoreCustomer(request, slug);
@@ -28,7 +34,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const store = await fetchStore(slug);
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   const { customer, purchase } = await purchaseFor(request, slug, params.ventaId ?? '');
-  return json({ store, customerName: customer.nombre, purchase });
+  return data({ store, customerName: customer.nombre, purchase });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -37,7 +43,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const lines = purchase.items.map((i) => ({ ventaItemId: i.ventaItemId, nombre: i.producto, available: i.disponible }));
   const parsed = returnItemsFrom(form, lines);
-  if (!parsed.ok) return json({ message: parsed.message }, { status: 400 });
+  if (!parsed.ok) return data({ message: parsed.message }, { status: 400 });
   const comment = String(form.get('motivo_general') ?? '').trim();
   try {
     const created = await requestCustomerReturn(customer.jwt, slug, purchase.id, {
@@ -46,7 +52,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
     return redirect(`/tienda/${slug}/cuenta?devolucion=${created.numero ?? ''}`);
   } catch (error) {
-    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
     throw error;
   }
 }
