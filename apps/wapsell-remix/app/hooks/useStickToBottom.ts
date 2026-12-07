@@ -27,7 +27,7 @@ export function arrivedAfter<T extends ChatItem>(previousNewest: string | null, 
  * came in for the «↓ N nuevos» button.
  */
 export function useStickToBottom(
-  scroller: RefObject<HTMLElement>,
+  scroller: RefObject<HTMLElement | null>,
   items: ChatItem[],
   { extraBelow = false }: { extraBelow?: boolean } = {},
 ) {
