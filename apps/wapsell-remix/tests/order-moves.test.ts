@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, sessionCookie, stubApi } from './helpers/route';
+import { formBody, ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as orderAction } from '../app/routes/_business.panel.pedidos_.$id';
 import {
   CANCELLABLE_ORDER_STATES,
@@ -46,7 +46,7 @@ describe('order moves (#168, OR-B4-049)', () => {
 describe('order detail moves', () => {
   let api: ReturnType<typeof stubApi>;
   const post = async (pairs: Array<[string, string]>) =>
-    (await orderAction({
+    toResponse(await runRoute(orderAction, {
       request: new Request('http://app.test/panel/pedidos/o-1', {
         method: 'POST',
         body: formBody(pairs),
@@ -54,7 +54,7 @@ describe('order detail moves', () => {
       }),
       params: { lang: 'es', id: 'o-1' },
       context: {},
-    })) as Response;
+    }));
   beforeEach(() => {
     api = stubApi('GESTOR_DE_STOCK');
   });
