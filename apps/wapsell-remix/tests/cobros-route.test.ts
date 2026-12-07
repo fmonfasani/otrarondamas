@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, postTo, sessionCookie, stubApi } from './helpers/route';
+import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action, loader, CALLBACK_NOTICES, CUIT_STATES, cuitOutcome, type CuitStatus } from '../app/routes/_business.panel.cobros';
 
 describe('Cobros (Mercado Pago account, OR-B4-032/033)', () => {
@@ -10,11 +10,11 @@ describe('Cobros (Mercado Pago account, OR-B4-032/033)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const load = async () =>
-    (await loader({
+    toResponse(await runRoute(loader, {
       request: new Request('http://app.test/panel/cobros', { headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
 
   it('shows the connection status', async () => {
     api.mockResolvedValueOnce(ok({ available: true, connected: true, mercadoPagoUserId: '123', liveMode: true, connectedAt: null }));
@@ -74,11 +74,11 @@ describe('CUIT del negocio (OR-B4-058)', () => {
   it('loads the CUIT next to the Mercado Pago account', async () => {
     api.mockResolvedValueOnce(ok({ available: true, connected: false, mercadoPagoUserId: null, liveMode: null, connectedAt: null }));
     api.mockResolvedValueOnce(ok(cuit('VALIDADO')));
-    const response = (await loader({
+    const response = toResponse(await runRoute(loader, {
       request: new Request('http://app.test/panel/cobros', { headers: { Cookie: await sessionCookie() } }),
       params: {},
       context: {},
-    })) as Response;
+    }));
     const data = await response.json();
     expect(data.cuit.estado).toBe('VALIDADO');
     expect(api.mock.calls[1][0]).toBe('http://api.test/negocio/cuit');
