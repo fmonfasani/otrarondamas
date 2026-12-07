@@ -1,3 +1,4 @@
+import { runRoute } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { realtimeStream, type RealtimeSocket } from '../app/services/realtime.server';
@@ -144,7 +145,7 @@ describe('«escribiendo» from the panel', () => {
     const session = await getSession();
     session.set('jwt', 'jwt-token');
     const cookie = (await commitSession(session)).split(';')[0];
-    return panelTyping({
+    return runRoute(panelTyping, {
       request: new Request('http://app.test/panel/mensajes/escribiendo', {
         method: 'POST',
         body: new URLSearchParams([['conversationId', conversationId]]),
