@@ -1,6 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation, useParams, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useFetcher,
+  useLoaderData,
+  useNavigation,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { Archive, ArchiveRestore, BellOff, ChevronDown, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
 import { ArrowLeft, Bell, Camera, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
 import { initials } from '~/components/panel/AppShell';
@@ -190,7 +205,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       ])
     : [null, null];
 
-  return json({
+  return data({
     conversations: conversations ? sortByActivity(conversations) : null,
     selectedId,
     selected,
@@ -224,7 +239,7 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'send') {
       const conversationId = String(form.get('conversationId') ?? '');
       const content = String(form.get('content') ?? '').trim();
-      if (!conversationId || !content) return json<ActionData>({ ok: false, message: 'Escribe un mensaje.' }, { status: 400 });
+      if (!conversationId || !content) return data<ActionData>({ ok: false, message: 'Escribe un mensaje.' }, { status: 400 });
       // Paquete 1 F3: the screen's key, so «Reintentar» after a lost answer never duplicates.
       const clientMessageId = String(form.get('clientMessageId') ?? '') || crypto.randomUUID();
       // E4: answering one message quotes it above.
@@ -233,7 +248,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ clientMessageId, content, ...(replyToMessageId ? { replyToMessageId } : {}) }),
       });
-      return json<ActionData>({ ok: true });
+      return data<ActionData>({ ok: true });
     }
     // E4: one message — edit (15 min), delete for everyone (2 days), react, ⭐ and forward.
     if (['edit', 'delete', 'react', 'star', 'forward'].includes(String(intent))) {
@@ -242,7 +257,7 @@ export async function action({ request }: ActionFunctionArgs) {
       const path = `/messaging/conversations/${conversationId}/messages/${messageId}`;
       if (intent === 'edit') {
         const content = String(form.get('content') ?? '').trim();
-        if (!content) return json<ActionData>({ ok: false, message: 'Escribe un mensaje.' }, { status: 400 });
+        if (!content) return data<ActionData>({ ok: false, message: 'Escribe un mensaje.' }, { status: 400 });
         await apiRequest(token, path, { method: 'PATCH', body: JSON.stringify({ content }) });
       } else if (intent === 'delete') {
         await apiRequest(token, path, { method: 'DELETE' });
@@ -253,14 +268,14 @@ export async function action({ request }: ActionFunctionArgs) {
         await apiRequest(token, `${path}/star`, { method: form.get('on') === '1' ? 'PUT' : 'DELETE' });
       } else {
         const conversationIds = form.getAll('to').map(String).filter(Boolean);
-        if (conversationIds.length === 0) return json<ActionData>({ ok: false, message: 'Elegí a qué chat reenviarlo.' }, { status: 400 });
+        if (conversationIds.length === 0) return data<ActionData>({ ok: false, message: 'Elegí a qué chat reenviarlo.' }, { status: 400 });
         await apiRequest(token, `${path}/forward`, {
           method: 'POST',
           body: JSON.stringify({ clientMessageId: String(form.get('clientMessageId') ?? '') || crypto.randomUUID(), conversationIds }),
         });
-        return json<ActionData>({ ok: true, message: conversationIds.length === 1 ? 'Mensaje reenviado.' : `Reenviado a ${conversationIds.length} chats.` });
+        return data<ActionData>({ ok: true, message: conversationIds.length === 1 ? 'Mensaje reenviado.' : `Reenviado a ${conversationIds.length} chats.` });
       }
-      return json<ActionData>({ ok: true });
+      return data<ActionData>({ ok: true });
     }
     // E6a: this person's inbox (pin, archive, mute), who is in charge, and customer labels.
     if (['pin', 'archive', 'mute', 'assign', 'label'].includes(String(intent))) {
@@ -275,13 +290,13 @@ export async function action({ request }: ActionFunctionArgs) {
       } else if (intent === 'assign') {
         const userId = String(form.get('userId') ?? '');
         await apiRequest(token, `${chat}/asignado`, userId ? { method: 'PUT', body: JSON.stringify({ userId }) } : { method: 'DELETE' });
-        return json<ActionData>({ ok: true, message: userId ? 'Chat asignado.' : 'El chat quedó sin asignar.' });
+        return data<ActionData>({ ok: true, message: userId ? 'Chat asignado.' : 'El chat quedó sin asignar.' });
       } else {
         const customerId = encodeURIComponent(String(form.get('customerId') ?? ''));
         const labelId = encodeURIComponent(String(form.get('labelId') ?? ''));
         await apiRequest(token, `/messaging/clientes/${customerId}/etiquetas/${labelId}`, { method: on ? 'PUT' : 'DELETE' });
       }
-      return json<ActionData>({ ok: true });
+      return data<ActionData>({ ok: true });
     }
     if (intent === 'share-product') {
       const conversationId = String(form.get('conversationId') ?? '');
@@ -290,7 +305,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ clientMessageId: crypto.randomUUID(), productoId }),
       });
-      return json<ActionData>({ ok: true, message: 'Producto compartido.' });
+      return data<ActionData>({ ok: true, message: 'Producto compartido.' });
     }
     if (intent === 'cart-set') {
       const conversationId = String(form.get('conversationId') ?? '');
@@ -300,18 +315,18 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PUT',
         body: JSON.stringify({ productoId, cantidad }),
       });
-      return json<ActionData>({ ok: true, message: cantidad > 0 ? 'Carrito actualizado.' : 'Producto sacado del carrito.' });
+      return data<ActionData>({ ok: true, message: cantidad > 0 ? 'Carrito actualizado.' : 'Producto sacado del carrito.' });
     }
     if (intent === 'order') {
       const conversationId = String(form.get('conversationId') ?? '');
-      if (!conversationId) return json<ActionData>({ ok: false, message: 'Elegí una conversación.' }, { status: 400 });
+      if (!conversationId) return data<ActionData>({ ok: false, message: 'Elegí una conversación.' }, { status: 400 });
       // OR-B4-055: the customer gets the link to pay it in the chat; the order is born when paid.
       const sent = await apiRequest<{ total: string; costoEnvio: string }>(token, `/messaging/conversations/${encodeURIComponent(conversationId)}/orders`, {
         method: 'POST',
         body: JSON.stringify({}),
       });
       const amount = Number(sent.total) + Number(sent.costoEnvio ?? 0);
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         message: `Le mandamos al cliente el link para pagar ${formatMoney(amount)}. El pedido te llega cuando paga.`,
       });
@@ -321,19 +336,19 @@ export async function action({ request }: ActionFunctionArgs) {
       const customerId = String(form.get('customerId') ?? '');
       const participantCustomerIds = customerId ? [customerId] : [];
       const total = participantUserIds.length + participantCustomerIds.length;
-      if (total === 0) return json<ActionData>({ ok: false, message: 'Elige al menos una persona.' }, { status: 400 });
+      if (total === 0) return data<ActionData>({ ok: false, message: 'Elige al menos una persona.' }, { status: 400 });
       const created = await apiRequest<{ id: string }>(token, '/messaging/conversations', {
         method: 'POST',
         body: JSON.stringify({ type: total === 1 ? 'DIRECT' : 'GROUP', participantUserIds, participantCustomerIds }),
       });
       return redirect(`/panel/mensajes?c=${created.id}`);
     }
-    return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
     if (error instanceof Response) throw error;
     // Paquete 1 F3: the API did not answer — say so and keep the text for «Reintentar».
-    return json<ActionData>({ ok: false, message: 'No se pudo enviar. Revisá la conexión y reintentá.' }, { status: 503 });
+    return data<ActionData>({ ok: false, message: 'No se pudo enviar. Revisá la conexión y reintentá.' }, { status: 503 });
   }
 }
 
@@ -1125,7 +1140,7 @@ function Composer({
 }: Readonly<{
   conversation: Conversation;
   sender: ReturnType<typeof useFetcher<ActionData>>;
-  formRef: React.RefObject<HTMLFormElement>;
+  formRef: React.RefObject<HTMLFormElement | null>;
   cart: ConversationCart | null;
   canEditCart: boolean;
   quickReplies: QuickReply[];
