@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
@@ -82,7 +82,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     open ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve([] as Movement[]),
     open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve([] as StaffUser[]),
   ]);
-  return json({ status, movements: movements ?? [], staff: staff ?? [] });
+  return data({ status, movements: movements ?? [], staff: staff ?? [] });
 }
 
 type ActionData = { ok: boolean; message: string; count?: CashCount; requiereAutorizacion?: boolean };
@@ -97,32 +97,32 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case 'open': {
         const montoInicial = amount(form.get('montoInicial'));
-        if (!(montoInicial > 0)) return json<ActionData>({ ok: false, message: 'Ingresa un monto inicial mayor a cero.' }, { status: 400 });
+        if (!(montoInicial > 0)) return data<ActionData>({ ok: false, message: 'Ingresa un monto inicial mayor a cero.' }, { status: 400 });
         await apiRequest(token, '/caja/apertura', { method: 'POST', body: JSON.stringify({ montoInicial }) });
-        return json<ActionData>({ ok: true, message: 'Caja abierta.' });
+        return data<ActionData>({ ok: true, message: 'Caja abierta.' });
       }
       case 'movement': {
         const monto = amount(form.get('monto'));
         const tipo = String(form.get('tipo') ?? '');
         const descripcion = String(form.get('descripcion') ?? '').trim();
-        if (!(monto > 0)) return json<ActionData>({ ok: false, message: 'Ingresa un monto mayor a cero.' }, { status: 400 });
+        if (!(monto > 0)) return data<ActionData>({ ok: false, message: 'Ingresa un monto mayor a cero.' }, { status: 400 });
         await apiRequest(token, '/caja/movimientos', {
           method: 'POST',
           body: JSON.stringify({ tipo, monto, ...(descripcion ? { descripcion } : {}) }),
         });
-        return json<ActionData>({ ok: true, message: 'Movimiento registrado.' });
+        return data<ActionData>({ ok: true, message: 'Movimiento registrado.' });
       }
       case 'count': {
         const efectivoContado = amount(form.get('efectivoContado'));
         const usuarioEntranteId = String(form.get('usuarioEntranteId') ?? '');
         if (!(efectivoContado >= 0) || !usuarioEntranteId) {
-          return json<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
+          return data<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
         }
         const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
           method: 'POST',
           body: JSON.stringify({ usuarioEntranteId, efectivoContado }),
         });
-        return json<ActionData>({
+        return data<ActionData>({
           ok: true,
           message: 'Arqueo registrado.',
           count: answer.arqueo,
@@ -131,12 +131,12 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       case 'close':
         await apiRequest(token, '/caja/cierre', { method: 'POST' });
-        return json<ActionData>({ ok: true, message: 'Caja cerrada.' });
+        return data<ActionData>({ ok: true, message: 'Caja cerrada.' });
       default:
-        return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+        return data<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
     }
   } catch (error) {
-    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
