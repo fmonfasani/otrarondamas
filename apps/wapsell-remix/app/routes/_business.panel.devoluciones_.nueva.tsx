@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -52,7 +58,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       getCurrentUser(token),
     ]);
     const customers = sale.Cliente ? [] : ((await settle(apiRequest<Array<{ id: string; nombre: string }>>(token, '/clientes'))) ?? []);
-    return json({
+    return data({
       sale,
       lines,
       customers,
@@ -72,7 +78,7 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     const { lines } = await saleWithReturns(token, saleId);
     const parsed = returnItemsFrom(form, lines);
-    if (!parsed.ok) return json({ message: parsed.message }, { status: 400 });
+    if (!parsed.ok) return data({ message: parsed.message }, { status: 400 });
     const clienteId = String(form.get('clienteId') ?? '') || undefined;
     const motivoGeneral = String(form.get('motivo_general') ?? '').trim();
     const late = String(form.get('fuera_de_plazo') ?? '').trim();
@@ -88,7 +94,7 @@ export async function action({ request }: ActionFunctionArgs) {
     });
     return redirect(`/panel/devoluciones/${created.id}?nueva=1`);
   } catch (error) {
-    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
     throw error;
   }
 }
