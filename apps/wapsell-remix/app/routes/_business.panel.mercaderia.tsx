@@ -1,5 +1,19 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { EyeOff, Package, Percent, Plus, Search, Star, Store, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -63,7 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const active = (products ?? []).filter((p) => p.activo);
   const published = active.filter((p) => p.publicado).length;
 
-  return json({
+  return data({
     available: products !== null && hierarchy !== null,
     hierarchy: hierarchy ?? { familias: [], subfamilias: [], tipos: [], subtipos: [] },
     products: filtered.slice(0, PAGE_SIZE),
@@ -85,7 +99,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
   const base = `/panel/mercaderia`;
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
 
   try {
     if (intent === 'createCategory' || intent === 'createSubcategory') {
@@ -97,7 +111,7 @@ export async function action({ request }: ActionFunctionArgs) {
           ? '/catalogo/jerarquia/categorias'
           : `/catalogo/jerarquia/categorias/${encodeURIComponent(familiaId)}/subcategorias`;
       await apiRequest(token, path, { method: 'POST', body: JSON.stringify({ nombre }) });
-      return json<ActionData>({ ok: true, message: intent === 'createCategory' ? `Categoría "${nombre}" creada.` : `Subcategoría "${nombre}" creada.` });
+      return data<ActionData>({ ok: true, message: intent === 'createCategory' ? `Categoría "${nombre}" creada.` : `Subcategoría "${nombre}" creada.` });
     }
 
     if (intent === 'createProduct' || intent === 'updateProduct') {
@@ -132,7 +146,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ aplicar }),
       });
-      return json<ActionData>({ ok: true, message: reviewMessage(aplicar, saved.precioMinorista, formatMoney) });
+      return data<ActionData>({ ok: true, message: reviewMessage(aplicar, saved.precioMinorista, formatMoney) });
     }
 
     if (intent === 'toggleActive') {
@@ -142,7 +156,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PATCH',
         body: JSON.stringify({ activo }),
       });
-      return json<ActionData>({
+      return data<ActionData>({
         ok: true,
         message: activo ? 'Producto activado.' : 'Producto desactivado. Ya no se ofrece para la venta ni en la tienda.',
       });
@@ -159,7 +173,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify(ids.length ? { ids, publicado } : { familiaId, publicado }),
       });
-      return json<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado) });
+      return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado) });
     }
     return fail('Acción desconocida.');
   } catch (error) {
@@ -216,6 +230,7 @@ export default function MercaderiaPage() {
   const saved = searchParams.get('guardado') === '1';
   const photosResult = photosNotice(searchParams.get('fotos'));
   const categoryName = category ? data.hierarchy.familias.find((f) => f.id === category)?.nombre ?? 'la categoría' : null;
+  const statusLabel = status === 'activos' ? 'activos' : status === 'inactivos' ? 'inactivos' : '';
   const pickable = can.editProducts ? data.products.filter((p) => p.activo || p.publicado).map((p) => p.id) : [];
   const allPicked = pickable.length > 0 && pickable.every((id) => picked.includes(id));
   const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
@@ -228,7 +243,7 @@ export default function MercaderiaPage() {
           <h1 className="ws-page__title">Mercadería</h1>
           <p className="ws-page__lead">
             {data.total} {data.total === 1 ? 'producto' : 'productos'}
-            {status === 'activos' ? ' activos' : status === 'inactivos' ? ' inactivos' : ''}
+            {statusLabel ? ` ${statusLabel}` : ''}
             {categoryName ? ` en ${categoryName}` : ''}. Tu tienda muestra {data.published} de {data.activeCount}{' '}
             {data.activeCount === 1 ? 'producto activo' : 'productos activos'}.
           </p>
