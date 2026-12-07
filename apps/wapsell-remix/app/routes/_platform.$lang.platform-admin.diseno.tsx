@@ -1,18 +1,19 @@
+import { platformRequest } from '~/services/platform.server';
 import {
-  json,
+  data,
   type ActionFunctionArgs,
   type LinksFunction,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import type { CSSProperties } from 'react';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { KpiCards } from '~/components/panel/PageParts';
-import { numberText, platformRequest } from '~/utils/platform';
+import { numberText } from '~/utils/platform';
 import panelStyles from '../styles/panel.css?url';
 import {
   DESIGN_VIEWS,
@@ -49,7 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     platformRequest<DesignRegistry>(token, '/design-system/registry'),
     platformRequest<DesignVersion[]>(token, '/design-system/versions'),
   ]);
-  return json({ registry, versions, view, query: params.get('q') ?? '' });
+  return data({ registry, versions, view, query: params.get('q') ?? '' });
 }
 
 type ActionResult = { ok?: string; error?: string; needCode?: boolean };
@@ -70,41 +71,41 @@ export async function action({ request }: ActionFunctionArgs) {
       const changes = changesFromForm(form, registry.tokens);
       const note = String(form.get('note') ?? '');
       if (Object.keys(changes).length === 0 && note === (registry.draft?.note ?? ''))
-        return json<ActionResult>({ error: 'No cambiaste ningún valor.' });
+        return data<ActionResult>({ error: 'No cambiaste ningún valor.' });
       await send('/draft', 'PUT', { changes, note });
-      return json<ActionResult>({ ok: 'Borrador guardado.' });
+      return data<ActionResult>({ ok: 'Borrador guardado.' });
     }
     if (intent === 'reset') {
       const cssVar = String(form.get('token') ?? '');
       const value = String(form.get('value') ?? '');
       await send('/draft', 'PUT', { changes: { [cssVar]: value } });
-      return json<ActionResult>({ ok: `${cssVar} volvió al valor publicado.` });
+      return data<ActionResult>({ ok: `${cssVar} volvió al valor publicado.` });
     }
     if (intent === 'discard') {
       await send('/draft', 'DELETE');
-      return json<ActionResult>({ ok: 'Borrador descartado.' });
+      return data<ActionResult>({ ok: 'Borrador descartado.' });
     }
     if (intent === 'publish') {
       await send('/draft/publish', 'POST', { codigo });
-      return json<ActionResult>({ ok: 'Publicado. Los paneles lo toman en la próxima página que abran.' });
+      return data<ActionResult>({ ok: 'Publicado. Los paneles lo toman en la próxima página que abran.' });
     }
     if (intent === 'load') {
       const preset = String(form.get('preset') ?? '');
       const number = Number(form.get('number'));
       await send('/draft/load', 'POST', preset ? { preset } : { version: number });
-      return json<ActionResult>({
+      return data<ActionResult>({
         ok: 'Cargado en el borrador. Miralo en «Ver cómo queda» y publicalo cuando te guste.',
       });
     }
     if (intent === 'restore') {
       const number = Number(form.get('number'));
       await send(`/versions/${number}/restore`, 'POST', { codigo });
-      return json<ActionResult>({ ok: `Se restauró la versión ${number} como una versión nueva.` });
+      return data<ActionResult>({ ok: `Se restauró la versión ${number} como una versión nueva.` });
     }
-    return json<ActionResult>({ error: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionResult>({ error: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError) {
-      return json<ActionResult>(
+      return data<ActionResult>(
         {
           error: error.message,
           needCode: error.status === 403 && (intent === 'publish' || intent === 'restore'),
@@ -291,7 +292,7 @@ function CodeField({ id }: { id: string }) {
   );
 }
 
-function DraftView({ registry, query, needCode }: { registry: DesignRegistry; query: string; needCode: boolean }) {
+function DraftView({ registry, query, needCode }: Readonly<{ registry: DesignRegistry; query: string; needCode: boolean }>) {
   const busy = useNavigation().state !== 'idle';
   const draft = registry.draft;
   const failedTokens = new Set(draft?.failed.flatMap((c) => c.tokens) ?? []);
