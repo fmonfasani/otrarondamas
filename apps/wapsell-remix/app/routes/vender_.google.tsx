@@ -1,4 +1,4 @@
-import { redirect } from '@remix-run/node';
+import { redirect } from 'react-router';
 
 /**
  * «Continuar con Google» of «Vendé en Wapsell» (ADR-IDN-008): the API flow that, for a Google
