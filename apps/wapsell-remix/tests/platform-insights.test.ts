@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie, stubApi } from './helpers/route';
+import { ok, sessionCookie, stubApi, runRoute } from './helpers/route';
 import { loader as healthLoader } from '../app/routes/_platform.$lang.platform-admin.salud';
 import { loader as activityLoader } from '../app/routes/_platform.$lang.platform-admin.actividad';
 import { loader as adoptionLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
@@ -91,19 +91,19 @@ describe('platform insight routes', () => {
 
   it('are reserved for the Wapsell team, even for a Business Owner', async () => {
     api.mockResolvedValue(new Response(JSON.stringify({ message: 'No' }), { status: 403 }));
-    expect(await status(healthLoader(await args('/es/platform-admin/salud')))).toBe(403);
-    expect(await status(activityLoader(await args('/es/platform-admin/actividad')))).toBe(403);
-    expect(await status(adoptionLoader(await args('/es/platform-admin/uso')))).toBe(403);
-    expect(await status(auditLoader(await args('/es/platform-admin/auditoria')))).toBe(403);
+    expect(await status(runRoute(healthLoader, await args('/es/platform-admin/salud')))).toBe(403);
+    expect(await status(runRoute(activityLoader, await args('/es/platform-admin/actividad')))).toBe(403);
+    expect(await status(runRoute(adoptionLoader, await args('/es/platform-admin/uso')))).toBe(403);
+    expect(await status(runRoute(auditLoader, await args('/es/platform-admin/auditoria')))).toBe(403);
   });
 
   it('asks the API for the right period and page', async () => {
     api.mockImplementation(async () =>
       ok({ meses: [], total: 0, page: 3, pageSize: 50, items: [] }),
     );
-    await activityLoader(await args('/es/platform-admin/actividad?meses=12'));
-    await activityLoader(await args('/es/platform-admin/actividad?meses=99'));
-    await auditLoader(await args('/es/platform-admin/auditoria?page=3'));
+    await runRoute(activityLoader, await args('/es/platform-admin/actividad?meses=12'));
+    await runRoute(activityLoader, await args('/es/platform-admin/actividad?meses=99'));
+    await runRoute(auditLoader, await args('/es/platform-admin/auditoria?page=3'));
     expect(api.mock.calls.map((c) => c[0])).toEqual([
       'http://api.test/platform-admin/activity?months=12',
       'http://api.test/platform-admin/activity?months=6',
