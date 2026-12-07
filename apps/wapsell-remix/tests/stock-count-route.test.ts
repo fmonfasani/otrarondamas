@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, postTo, sessionCookie, stubApi } from './helpers/route';
+import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as countAction, loader as countLoader } from '../app/routes/_business.panel.inventario_.conteo';
 import { action as openingAction } from '../app/routes/_business.panel.inventario_.carga-inicial';
 import {
@@ -150,13 +150,13 @@ describe('opening stock and count routes', () => {
         ? ok({ familias: [{ id: 'f-1', nombre: 'Almacén', prefijo: 'ALM' }], subfamilias: [] })
         : ok({ hayMas: false, productos: [] }),
     );
-    const response = (await countLoader({
+    const response = toResponse(await runRoute(countLoader, {
       request: new Request('http://app.test/panel/inventario/conteo?q=yerba&familia=f-1', {
         headers: { Cookie: await sessionCookie() },
       }),
       params: {},
       context: {},
-    })) as Response;
+    }));
     await expect(response.json()).resolves.toEqual({
       sheet: { hayMas: false, productos: [] },
       families: [{ id: 'f-1', nombre: 'Almacén' }],
