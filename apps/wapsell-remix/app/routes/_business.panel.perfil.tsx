@@ -1,10 +1,6 @@
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import type { JSX } from 'react';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import QRCode from 'qrcode';
 import { commitSession, getCurrentUser, getSession, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -42,7 +38,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<MfaStatus>(token, '/auth/mfa')),
   ]);
   if (!user) throw new Response('No pudimos cargar tu perfil.', { status: 503 });
-  return json({
+  return data({
     mfa,
     nombre: String(user.nombre ?? ''),
     email: String(user.email ?? ''),
@@ -60,21 +56,21 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'profile') {
       const nombre = String(form.get('nombre') ?? '').trim();
       if (nombre.length < 2)
-        return json(
+        return data(
           { intent, ok: false, message: 'Tu nombre tiene que tener al menos 2 letras.' },
           { status: 400 },
         );
       await apiRequest(token, '/auth/me', { method: 'PATCH', body: JSON.stringify({ nombre }) });
-      return json({ intent, ok: true, message: 'Listo, guardamos tu nombre.' });
+      return data({ intent, ok: true, message: 'Listo, guardamos tu nombre.' });
     }
     if (intent === 'password') {
       const parsed = passwordChangeFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/auth/password/change', {
         method: 'POST',
         body: JSON.stringify({ actual: parsed.actual, nueva: parsed.nueva }),
       });
-      return json({
+      return data({
         intent,
         ok: true,
         message: 'Listo, cambiamos tu contraseña. La próxima vez entrá con la nueva.',
@@ -89,7 +85,7 @@ export async function action({ request }: ActionFunctionArgs) {
         { method: 'POST' },
       );
       const qr = await QRCode.toDataURL(enlace, { margin: 1, width: 400 });
-      return json({
+      return data({
         intent,
         ok: true,
         message: '',
@@ -98,7 +94,7 @@ export async function action({ request }: ActionFunctionArgs) {
       });
     }
     if (intent === 'mfa-confirm') {
-      const data = await apiRequest<{ accessToken: string; codigosRecuperacion: string[] }>(
+      const mfaResult = await apiRequest<{ accessToken: string; codigosRecuperacion: string[] }>(
         token,
         '/auth/mfa/confirmar',
         {
@@ -108,27 +104,27 @@ export async function action({ request }: ActionFunctionArgs) {
       );
       // The new session already passed the second factor (the old one stops working).
       const session = await getSession(request.headers.get('Cookie'));
-      session.set('jwt', data.accessToken);
-      return json(
+      session.set('jwt', mfaResult.accessToken);
+      return data(
         {
           intent,
           ok: true,
           message: 'Listo, la verificación en dos pasos quedó activa.',
-          codes: data.codigosRecuperacion,
+          codes: mfaResult.codigosRecuperacion,
         },
         { headers: { 'Set-Cookie': await commitSession(session) } },
       );
     }
     if (intent === 'mfa-codes') {
-      const data = await apiRequest<{ codigosRecuperacion: string[] }>(token, '/auth/mfa/codigos', {
+      const codesResult = await apiRequest<{ codigosRecuperacion: string[] }>(token, '/auth/mfa/codigos', {
         method: 'POST',
         body: JSON.stringify({ codigo: code }),
       });
-      return json({
+      return data({
         intent,
         ok: true,
         message: 'Estos son tus códigos nuevos; los anteriores ya no sirven.',
-        codes: data.codigosRecuperacion,
+        codes: codesResult.codigosRecuperacion,
       });
     }
     if (intent === 'mfa-off') {
@@ -136,12 +132,12 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ codigo: code }),
       });
-      return json({ intent, ok: true, message: 'Desactivaste la verificación en dos pasos.' });
+      return data({ intent, ok: true, message: 'Desactivaste la verificación en dos pasos.' });
     }
-    return json({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError)
-      return json({ intent, ok: false, message: error.message }, { status: error.status });
+      return data({ intent, ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
