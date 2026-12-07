@@ -1,4 +1,4 @@
-import { redirect } from '@remix-run/node';
+import { redirect } from 'react-router';
 
 /**
  * `/tienda` without a Business. Each Business's store lives at `/tienda/:slug`; the old
