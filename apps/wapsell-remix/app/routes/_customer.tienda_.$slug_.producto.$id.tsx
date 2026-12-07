@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useFetcher, useLoaderData, useSearchParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useState } from 'react';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
@@ -17,11 +17,11 @@ import { storePhotoSrc } from '~/utils/store-browse';
  * come with stage F.
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) =>
-  data
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
+  loaderData
     ? [
-        { title: `${data.product.nombre} | ${data.store.nombre}` },
-        { name: 'description', content: (data.product.descripcion ?? `${data.product.nombre} en ${data.store.nombre}.`).slice(0, 155) },
+        { title: `${loaderData.product.nombre} | ${loaderData.store.nombre}` },
+        { name: 'description', content: (loaderData.product.descripcion ?? `${loaderData.product.nombre} en ${loaderData.store.nombre}.`).slice(0, 155) },
       ]
     : [{ title: 'Producto no encontrado' }];
 
@@ -34,20 +34,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   if (!product) throw new Response('Producto no encontrado', { status: 404 });
   const customer = await getStoreCustomer(request, slug);
-  return json({ store, product, customer: customer ? { nombre: customer.nombre } : null });
+  return data({ store, product, customer: customer ? { nombre: customer.nombre } : null });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const slug = params.slug ?? '';
   const customer = await getStoreCustomer(request, slug);
-  if (!customer) return json({ ok: false, message: 'Ingresá a tu cuenta para guardar tu pedido.' }, { status: 401 });
+  if (!customer) return data({ ok: false, message: 'Ingresá a tu cuenta para guardar tu pedido.' }, { status: 401 });
   const form = await request.formData();
   const cantidad = Math.min(Math.max(Math.trunc(Number(form.get('cantidad')) || 1), 1), 99);
   try {
     await addToServerCart(customer.jwt, params.id ?? '', cantidad);
-    return json({ ok: true, message: '' });
+    return data({ ok: true, message: '' });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
