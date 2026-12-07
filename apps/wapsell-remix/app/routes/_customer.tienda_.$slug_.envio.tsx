@@ -1,6 +1,9 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { fetchDeliveryQuote } from '~/services/store.server';
 import { parsePoint } from '~/utils/map';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /** The fee depends only on the pin: saving an address elsewhere never asks for it again. */
 export const shouldRevalidate = () => false;
@@ -12,9 +15,9 @@ export const shouldRevalidate = () => false;
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const point = parsePoint(url.searchParams.get('lat'), url.searchParams.get('lng'));
-  if (!point) return json({ answer: null, problem: 'Ese punto no está en Argentina. Mové el pin a tu dirección.' }, { status: 400 });
+  if (!point) return data({ answer: null, problem: 'Ese punto no está en Argentina. Mové el pin a tu dirección.' }, { status: 400 });
   const answer = await fetchDeliveryQuote(params.slug ?? '', point.lat, point.lng).catch(() => null);
-  return json(
+  return data(
     { answer, problem: answer ? '' : 'No pudimos calcular el envío. Probá de nuevo en un ratito.' },
     { headers: { 'Cache-Control': 'private, max-age=60' } },
   );
