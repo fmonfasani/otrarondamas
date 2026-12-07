@@ -1,4 +1,4 @@
-import { type LoaderFunctionArgs } from '@remix-run/node';
+import { type LoaderFunctionArgs } from 'react-router';
 import { proxyFile } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 
