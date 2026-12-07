@@ -1,25 +1,21 @@
+import { parseFormData } from '@remix-run/form-data-parser';
+import { data } from 'react-router';
 import {
-  json,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
   type ActionFunctionArgs,
-} from '@remix-run/node';
+} from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiUpload } from '~/services/api.server';
 import { CHAT_UPLOAD_MAX_BYTES } from '~/utils/messaging';
 
-/** OR-B4-037 — the team sends a photo or PDF to a conversation (data only, no page). */
+/** OR-B4-037 — the team sends a photo or PDF to a conversation (JSON only, no page). */
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const form = await unstable_parseMultipartFormData(
-    request,
-    unstable_createMemoryUploadHandler({ maxPartSize: CHAT_UPLOAD_MAX_BYTES }),
-  ).catch(() => null);
-  if (!form) return json({ ok: false, message: 'El archivo es demasiado grande: fotos, videos y PDF hasta 10 MB.' }, { status: 413 });
+  const form = await parseFormData(request, { maxFileSize: CHAT_UPLOAD_MAX_BYTES, maxFiles: 1, maxTotalSize: CHAT_UPLOAD_MAX_BYTES + 1024 * 1024 }).catch(() => null);
+  if (!form) return data({ ok: false, message: 'El archivo es demasiado grande: fotos, videos y PDF hasta 10 MB.' }, { status: 413 });
   const conversationId = String(form.get('conversationId') ?? '');
   const file = form.get('archivo');
   if (!conversationId || !(file instanceof File) || file.size === 0) {
-    return json({ ok: false, message: 'Elegí una foto, un video o un PDF.' }, { status: 400 });
+    return data({ ok: false, message: 'Elegí una foto, un video o un PDF.' }, { status: 400 });
   }
   const upload = new FormData();
   upload.append('clientMessageId', crypto.randomUUID());
@@ -34,9 +30,9 @@ export async function action({ request }: ActionFunctionArgs) {
   upload.append('archivo', file, file.name);
   try {
     await apiUpload(token, `/messaging/conversations/${encodeURIComponent(conversationId)}/attachments`, upload);
-    return json({ ok: true, message: '' });
+    return data({ ok: true, message: '' });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
