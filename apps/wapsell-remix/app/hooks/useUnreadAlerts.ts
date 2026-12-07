@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useFetcher, useLocation, useNavigate } from '@remix-run/react';
+import { useFetcher, useLocation, useNavigate } from 'react-router';
 import { isNewer, NO_UNREAD, playChime, titleWithCount, type UnreadSummary } from '~/utils/alerts';
 import type { LiveSource } from './useLiveUpdates';
 
@@ -20,7 +20,7 @@ export function useUnreadAlerts(source: LiveSource): UnreadSummary {
   load.current = fetcher.load;
   const refresh = useCallback(() => load.current(SUMMARY_URL), []);
 
-  useEffect(() => refresh(), [refresh, location.key]);
+  useEffect(() => { void refresh(); }, [refresh, location.key]);
   useEffect(() => source.subscribe('cambio', refresh), [source, refresh]);
 
   const summary = fetcher.data ?? null;
