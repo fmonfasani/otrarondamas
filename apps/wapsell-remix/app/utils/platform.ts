@@ -1,5 +1,4 @@
 /** Shapes and helpers of Wapsell platform administration (OR-B4-038). */
-import { ApiError, apiRequest } from '~/services/api.server';
 
 export type PlatformOverview = {
   generatedAt: string;
