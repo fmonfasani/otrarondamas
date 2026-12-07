@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok } from './helpers/route';
+import { ok, toResponse } from './helpers/route';
 import { loader as storeLoader } from '../app/routes/_customer.tienda_.$slug';
 import { loader as moreLoader } from '../app/routes/_customer.tienda_.$slug_.listado';
 import { loader as suggestLoader } from '../app/routes/_customer.tienda_.$slug_.sugerencias';
@@ -86,12 +86,10 @@ describe('practical store routes', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const call = (handler: (args: never) => unknown, path: string, init: RequestInit = {}, params: Record<string, string> = { slug: 'demo' }) =>
-    (handler as (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => Promise<Response>)({
-      request: new Request(`http://app.test${path}`, init),
-      params,
-      context: {},
-    });
+  const call = async (handler: (args: never) => unknown, path: string, init: RequestInit = {}, params: Record<string, string> = { slug: 'demo' }) =>
+    toResponse(await (handler as (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown)({
+      request: new Request(`http://app.test${path}`, init), params, context: {},
+    }));
 
   it('asks the API for the listing with the cleaned filters of the address', async () => {
     api.mockImplementation(async (input) => {
