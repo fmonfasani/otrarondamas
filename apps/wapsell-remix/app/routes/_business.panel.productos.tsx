@@ -1,4 +1,4 @@
-import { redirect, type LoaderFunctionArgs } from '@remix-run/node';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 
 /**
  * The section is called Mercadería since OR-B4-046 (the Catálogo is what the store shows).
