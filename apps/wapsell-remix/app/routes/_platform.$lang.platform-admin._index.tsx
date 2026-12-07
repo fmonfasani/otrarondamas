@@ -1,8 +1,9 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams } from '@remix-run/react';
+import { platformRequest } from '~/services/platform.server';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
-import { numberText, platformRequest, type PlatformOverview } from '~/utils/platform';
+import { numberText, type PlatformOverview } from '~/utils/platform';
 import { formatDateTime } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Plataforma · Wapsell' }];
@@ -10,7 +11,7 @@ export const meta: MetaFunction = () => [{ title: 'Plataforma · Wapsell' }];
 /** Platform overview: how many Businesses, team members, customers and orders Wapsell has. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return json(await platformRequest<PlatformOverview>(token, '/overview'));
+  return data(await platformRequest<PlatformOverview>(token, '/overview'));
 }
 
 export default function PlatformOverviewPage() {
