@@ -1,12 +1,15 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from '@remix-run/node';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /** E3 — whether push is on, and the public key this browser subscribes with. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const settings = await settle(apiRequest<{ enabled: boolean; publicKey: string | null }>(token, '/messaging/conversations/push'));
-  return json(settings ?? { enabled: false, publicKey: null }, { headers: { 'Cache-Control': 'no-store' } });
+  return data(settings ?? { enabled: false, publicKey: null }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 /** E3 — this browser accepted notifications (POST) or stopped (DELETE). Body: the subscription JSON. */
