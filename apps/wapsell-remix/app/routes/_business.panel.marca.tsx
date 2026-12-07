@@ -1,12 +1,6 @@
-import {
-  json,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { parseFormData } from '@remix-run/form-data-parser';
+import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
 import { useState } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
@@ -28,7 +22,7 @@ export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return json(await apiRequest<BrandPanel>(token, '/negocio/marca'));
+  return data(await apiRequest<BrandPanel>(token, '/negocio/marca'));
 }
 
 type ActionResult = { ok: boolean; message: string };
@@ -37,12 +31,13 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const multipart = (request.headers.get('Content-Type') ?? '').includes('multipart/form-data');
   const form = multipart
-    ? await unstable_parseMultipartFormData(
-        request,
-        unstable_createMemoryUploadHandler({ maxPartSize: LOGO_UPLOAD_MAX_BYTES + 512 * 1024 }),
-      ).catch(() => null)
+    ? await parseFormData(request, {
+        maxFileSize: LOGO_UPLOAD_MAX_BYTES + 512 * 1024,
+        maxFiles: 1,
+        maxTotalSize: LOGO_UPLOAD_MAX_BYTES + 1024 * 1024,
+      }).catch(() => null)
     : await request.formData();
-  const answer = (ok: boolean, message: string) => json<ActionResult>({ ok, message }, { status: ok ? 200 : 400 });
+  const answer = (ok: boolean, message: string) => data<ActionResult>({ ok, message }, { status: ok ? 200 : 400 });
   if (!form) return answer(false, 'El logo puede pesar hasta 2 MB.');
   const intent = String(form.get('intent') ?? '');
   try {
