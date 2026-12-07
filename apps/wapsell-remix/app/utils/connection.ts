@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useSubmit, type ClientActionFunctionArgs } from '@remix-run/react';
+import { useSubmit, type ClientActionFunctionArgs } from 'react-router';
 
 /**
  * When the connection drops while a form is being sent (seen on 2026-11-27: the sign-in and the
