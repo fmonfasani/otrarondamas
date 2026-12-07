@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useFetcher, useLoaderData, type ShouldRevalidateFunction } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useFetcher, useLoaderData, type ShouldRevalidateFunction } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { CatalogControls } from '~/components/store/CatalogControls';
 import { StoreHeader } from '~/components/store/StoreHeader';
@@ -49,9 +49,9 @@ export const links = () => [
   { rel: 'stylesheet', href: checkoutStyles },
 ];
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `${data.store.nombre} | Tienda online` : 'Tienda no encontrada' },
-  { name: 'description', content: data ? `Explorá el catálogo de ${data.store.nombre} y hacé tu pedido.` : '' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `${loaderData.store.nombre} | Tienda online` : 'Tienda no encontrada' },
+  { name: 'description', content: loaderData ? `Explorá el catálogo de ${loaderData.store.nombre} y hacé tu pedido.` : '' },
 ];
 
 /** Saving the cart changes nothing on the page: no need to reload the catalog. */
@@ -84,14 +84,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     } catch (error) {
       // An expired or revoked customer session: continue as a visitor.
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-        return json(
+        return data(
           { store, ...catalog, query: query.toString(), customer: null, savedCart, tiles: mapTiles() },
           { headers: { 'Set-Cookie': await signOutCookie(request) } },
         );
       }
     }
   }
-  return json({ store, ...catalog, query: query.toString(), customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
+  return data({ store, ...catalog, query: query.toString(), customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -100,30 +100,30 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const intent = String(form.get('intent'));
   const customer = await getStoreCustomer(request, slug);
   if (!customer) {
-    return json({ intent, ok: false, message: 'Ingresá a tu cuenta para confirmar el pedido.' }, { status: 401 });
+    return data({ intent, ok: false, message: 'Ingresá a tu cuenta para confirmar el pedido.' }, { status: 401 });
   }
   const items = parseItems(form.get('items'));
-  if (!items) return json({ intent, ok: false, message: 'El carrito no es válido.' }, { status: 400 });
+  if (!items) return data({ intent, ok: false, message: 'El carrito no es válido.' }, { status: 400 });
   try {
     if (intent === 'sync') {
       await replaceServerCart(customer.jwt, items);
-      return json({ intent, ok: true, message: '' });
+      return data({ intent, ok: true, message: '' });
     }
     if (intent === 'order') {
-      if (!items.length) return json({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
+      if (!items.length) return data({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
       // OR-B4-054, fase 2b: delivery or pickup, checked again by the API (it computes the fee).
       const entrega = deliveryChoiceFrom(form.get('entrega'));
-      if (entrega === 'invalid') return json({ intent, ok: false, message: 'Revisá la dirección de entrega.' }, { status: 400 });
+      if (entrega === 'invalid') return data({ intent, ok: false, message: 'Revisá la dirección de entrega.' }, { status: 400 });
       // OR-B4-055: the cart closes into a checkout; the customer pays it in Mercado Pago and the
       // store's order is born with the approved payment.
       const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined);
-      return json({ intent, ok: true, message: 'Te llevamos a Mercado Pago para pagar…', pagar: placed.pagar });
+      return data({ intent, ok: true, message: 'Te llevamos a Mercado Pago para pagar…', pagar: placed.pagar });
     }
   } catch (error) {
-    if (error instanceof ApiError) return json({ intent, ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ intent, ok: false, message: error.message }, { status: error.status });
     throw error;
   }
-  return json({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
 }
 
 export default function Store() {
