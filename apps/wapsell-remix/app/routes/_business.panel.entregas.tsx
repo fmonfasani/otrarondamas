@@ -1,5 +1,11 @@
-import { json, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation, useRevalidator } from '@remix-run/react';
+import {
+  data,
+  type ActionFunctionArgs,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation, useRevalidator } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -29,10 +35,10 @@ type ActionData = { ok: boolean; message: string };
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    return json({ day: await apiRequest<CourierDay>(token, '/entregas/mias'), error: null as string | null, tiles: mapTiles() });
+    return data({ day: await apiRequest<CourierDay>(token, '/entregas/mias'), error: null as string | null, tiles: mapTiles() });
   } catch (error) {
     if (error instanceof ApiError) {
-      return json({ day: { negocio: '', aCobrar: { envios: 0, monto: '0' }, entregas: [] } as CourierDay, error: error.message, tiles: mapTiles() });
+      return data({ day: { negocio: '', aCobrar: { envios: 0, monto: '0' }, entregas: [] } as CourierDay, error: error.message, tiles: mapTiles() });
     }
     throw error;
   }
@@ -46,22 +52,22 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     if (intent === 'depart') {
       await apiRequest(token, `/entregas/${id}/salgo`, { method: 'POST' });
-      return json<ActionData>({ ok: true, message: 'Saliste. El cliente ya te ve en el mapa.' });
+      return data<ActionData>({ ok: true, message: 'Saliste. El cliente ya te ve en el mapa.' });
     }
     if (intent === 'deliver') {
       const codigo = String(form.get('codigo') ?? '').trim();
-      if (!isDeliveryCode(codigo)) return json<ActionData>({ ok: false, message: 'El código tiene 4 números.' }, { status: 400 });
+      if (!isDeliveryCode(codigo)) return data<ActionData>({ ok: false, message: 'El código tiene 4 números.' }, { status: 400 });
       await apiRequest(token, `/entregas/${id}/entregar`, { method: 'POST', body: JSON.stringify({ codigo }) });
-      return json<ActionData>({ ok: true, message: '¡Entregado! Gracias.' });
+      return data<ActionData>({ ok: true, message: '¡Entregado! Gracias.' });
     }
     if (intent === 'failed') {
       const motivo = String(form.get('motivo') ?? '').trim();
       await apiRequest(token, `/entregas/${id}/no-entregado`, { method: 'POST', body: JSON.stringify({ motivo }) });
-      return json<ActionData>({ ok: true, message: 'Listo. Volvé al local con el pedido.' });
+      return data<ActionData>({ ok: true, message: 'Listo. Volvé al local con el pedido.' });
     }
-    return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
@@ -149,10 +155,10 @@ export default function CourierPage() {
           />
           <div className="wc-courier__top">
             {onTheWay ? (
-              <span className={`wc-courier__pill ${sharing === 'on' ? 'is-on' : ''}`} role="status">
+              <output className={`wc-courier__pill ${sharing === 'on' ? 'is-on' : ''}`}>
                 <span aria-hidden="true" className="wc-courier__dot" />
                 {SHARING_TEXT[sharing]}
-              </span>
+              </output>
             ) : (
               <span className="wc-courier__pill">Para retirar en el local</span>
             )}
