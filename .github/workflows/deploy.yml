@@ -181,7 +181,15 @@ jobs:
     permissions:
       contents: read
     needs: [gates]
-    if: needs.gates.result == 'success'
+    # Same trust guard as `security`: only code from this repository's main, never a fork.
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success')) &&
+      (github.event_name != 'workflow_dispatch' ||
+       github.ref == 'refs/heads/main') &&
+      needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
