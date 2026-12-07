@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest } from '~/services/api.server';
 import { SectionTabs } from '~/components/panel/PageParts';
@@ -15,7 +15,7 @@ export const handle = { pageHeader: true };
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const catalog = await apiRequest<RoleCatalog>(token, '/memberships/roles');
-  return json({ catalog });
+  return data({ catalog });
 }
 
 type Catalog = RoleCatalog;
