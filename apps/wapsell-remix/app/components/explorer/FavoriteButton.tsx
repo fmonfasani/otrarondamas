@@ -1,4 +1,4 @@
-import { Link, useFetcher, useLocation } from '@remix-run/react';
+import { Link, useFetcher, useLocation } from 'react-router';
 import { Heart } from 'lucide-react';
 import { loginTo } from '~/utils/explorer';
 
