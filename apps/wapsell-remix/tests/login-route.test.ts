@@ -1,5 +1,7 @@
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REMEMBER_ME_MAX_AGE, action } from '../app/routes/$lang.auth.login';
+import { action } from '../app/routes/$lang.auth.login';
+import { REMEMBER_ME_MAX_AGE } from '../app/constants/auth';
 
 // Figma "Ingresar a Wapsell" (145:13208) wired to POST /auth/login.
 describe('Login route action', () => {
@@ -9,15 +11,15 @@ describe('Login route action', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const submit = (fields: Record<string, string>) =>
-    action({
+  const submit = async (fields: Record<string, string>) =>
+    toResponse(await runRoute(action, {
       request: new Request('http://app.test/es/auth/login', {
         method: 'POST',
         body: new URLSearchParams(fields),
       }),
       params: { lang: 'es' },
       context: {},
-    });
+    }));
 
   const apiLogin = () =>
     vi.mocked(fetch).mockResolvedValue(
