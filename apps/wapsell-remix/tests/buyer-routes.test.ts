@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody } from './helpers/route';
+import { formBody, toResponse } from './helpers/route';
 import { action as signupAction, loader as signupLoader } from '../app/routes/registro';
 import { loader as verifyLoader } from '../app/routes/registro_.verificar';
 import { loader as googleLoader } from '../app/routes/registro_.google';
@@ -10,7 +10,7 @@ import { buyerSignInCookie } from '../app/services/buyer-session.server';
 
 type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
 const call = async (handler: unknown, url: string, init: RequestInit = {}, params: Record<string, string> = {}) =>
-  (await (handler as Handler)({ request: new Request(`http://app.test${url}`, init), params, context: {} })) as Response;
+  toResponse(await (handler as Handler)({ request: new Request(`http://app.test${url}`, init), params, context: {} }));
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const buyerLogin = { accessToken: 'buyer-jwt', comprador: { nombre: 'Ana Pérez', email: 'ana@test' } };
 const buyerCookie = async () => (await buyerSignInCookie(new Request('http://app.test/'), buyerLogin)).split(';')[0];
