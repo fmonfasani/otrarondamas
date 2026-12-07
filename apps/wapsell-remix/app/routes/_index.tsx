@@ -1,4 +1,4 @@
-import type { LinksFunction, MetaFunction } from '@remix-run/node';
+import type { LinksFunction, MetaFunction } from 'react-router';
 import landingStyles from '../styles/landing.css?url';
 import { HeroSection } from '~/components/landing/HeroSection';
 import { StartSection } from '~/components/landing/StartSection';

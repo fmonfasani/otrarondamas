@@ -1,3 +1,4 @@
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action } from '../app/routes/_business.panel.mercaderia';
@@ -198,7 +199,7 @@ describe('catalog route', () => {
     const session = await getSession();
     session.set('jwt', 'jwt-token');
     const cookie = (await commitSession(session)).split(';')[0];
-    return action({
+    return toResponse(await runRoute(action, {
       request: new Request('http://app.test/panel/mercaderia', {
         method: 'POST',
         body: fields instanceof URLSearchParams ? fields : new URLSearchParams(fields),
@@ -206,7 +207,7 @@ describe('catalog route', () => {
       }),
       params: { lang: 'es' },
       context: {},
-    }) as Promise<Response>;
+    }));
   }
 
   beforeEach(() => {
@@ -332,7 +333,10 @@ describe('cost and price (stage C1)', () => {
 
 describe('old address of the section', () => {
   it('sends /panel/productos to Mercadería, keeping the filters', async () => {
-    const response = (await oldAddress({ request: new Request('http://app.test/panel/productos?cat=f-beb&p=p-1'), params: {}, context: {} })) as Response;
+    const response = (await runRoute(
+      oldAddress,
+      { request: new Request('http://app.test/panel/productos?cat=f-beb&p=p-1'), params: {}, context: {} }
+    )) as Response;
     expect(response.status).toBe(301);
     expect(response.headers.get('Location')).toBe('/panel/mercaderia?cat=f-beb&p=p-1');
   });

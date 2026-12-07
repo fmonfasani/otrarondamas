@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { CalendarDays, CircleDollarSign, Clock, Eye, PackageOpen, Radio, ShoppingBag, Store, Tag, Truck } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
@@ -92,7 +92,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       matchesSearch(q, order.numero, order.numero ? `N° ${order.numero}` : null, order.Cliente?.nombre, order.Cliente?.telefono),
   );
 
-  return json({
+  return data({
     page: paginate(filtered, params.get('pagina')),
     kpis,
     channels,

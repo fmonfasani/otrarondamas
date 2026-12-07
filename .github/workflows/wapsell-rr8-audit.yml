@@ -1,0 +1,31 @@
+name: Wapsell React Router 8 dependency audit
+
+on:
+  pull_request:
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - "apps/wapsell-remix/package-lock.json"
+      - "apps/wapsell-remix/vendor/**"
+      - ".github/workflows/wapsell-rr8-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --audit-level=moderate
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

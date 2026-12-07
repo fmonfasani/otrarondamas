@@ -1,5 +1,13 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -23,7 +31,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const sheet = await settle(
     apiRequest<OpeningSheet>(token, `/inventario/carga-inicial${query ? `?search=${encodeURIComponent(query)}` : ''}`),
   );
-  return json({ sheet });
+  return data({ sheet });
 }
 
 type ActionData = { ok: boolean; message: string; at?: number };
@@ -32,7 +40,7 @@ type ActionData = { ok: boolean; message: string; at?: number };
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const parsed = openingItemsFrom(form);
   if (!parsed.ok) return fail(parsed.message);
   try {
@@ -40,7 +48,7 @@ export async function action({ request }: ActionFunctionArgs) {
       method: 'POST',
       body: JSON.stringify({ items: parsed.items }),
     });
-    return json<ActionData>({ ok: true, message: openingMessage(result), at: Date.now() });
+    return data<ActionData>({ ok: true, message: openingMessage(result), at: Date.now() });
   } catch (error) {
     if (error instanceof ApiError) return fail(error.message, error.status);
     throw error;

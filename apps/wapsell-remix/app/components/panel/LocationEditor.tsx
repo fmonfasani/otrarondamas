@@ -1,4 +1,4 @@
-import { useFetcher } from '@remix-run/react';
+import { useFetcher } from 'react-router';
 import { useEffect, useState } from 'react';
 import { WapsellMap } from '~/components/map/WapsellMap';
 import { ARGENTINA_CENTER, type GeorefCandidate, type LatLng, type LocationPanel } from '~/utils/map';
@@ -144,14 +144,14 @@ export function LocationEditor({ data, tiles }: Readonly<{ data: LocationPanel; 
           <fieldset className="ws-location__privacy">
             <legend>¿Qué ven los clientes?</legend>
             <label className="ws-check">
-              <input type="radio" name="zona" value="false" checked={!zona} onChange={() => setZona(false)} />
+              <input type="radio" name="zona" value="false" aria-label="Mostrar el punto exacto" checked={!zona} onChange={() => setZona(false)} />
               <span>
                 <b>El punto exacto</b>
                 <small>Para un local a la calle: te encuentran en la puerta.</small>
               </span>
             </label>
             <label className="ws-check">
-              <input type="radio" name="zona" value="true" checked={zona} onChange={() => setZona(true)} />
+              <input type="radio" name="zona" value="true" aria-label="Mostrar solo la zona aproximada" checked={zona} onChange={() => setZona(true)} />
               <span>
                 <b>Solo la zona</b>
                 <small>Si vendés desde tu casa: se ve un círculo de unas cuadras, nunca tu dirección.</small>

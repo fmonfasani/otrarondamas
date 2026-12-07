@@ -1,11 +1,11 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from '@remix-run/react';
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
 import { getApiBaseUrl } from '~/services/api.server';
@@ -20,7 +20,7 @@ export const meta: MetaFunction = () => [{ title: 'Activar cuenta · Wapsell' }]
  * sign in but not operate.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  return json({ token: new URL(request.url).searchParams.get('token') ?? '' });
+  return data({ token: new URL(request.url).searchParams.get('token') ?? '' });
 }
 
 type ActionData = { error: string };
@@ -31,12 +31,12 @@ export async function action({ request }: ActionFunctionArgs) {
   const nombre = String(form.get('nombre') ?? '').trim();
   const password = String(form.get('password') ?? '');
   const confirm = String(form.get('confirm') ?? '');
-  if (!token) return json<ActionData>({ error: 'El enlace de invitación no es válido.' }, { status: 400 });
-  if (nombre.length < 2) return json<ActionData>({ error: 'Contanos tu nombre.' }, { status: 400 });
+  if (!token) return data<ActionData>({ error: 'El enlace de invitación no es válido.' }, { status: 400 });
+  if (nombre.length < 2) return data<ActionData>({ error: 'Contanos tu nombre.' }, { status: 400 });
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return json<ActionData>({ error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` }, { status: 400 });
+    return data<ActionData>({ error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` }, { status: 400 });
   }
-  if (password !== confirm) return json<ActionData>({ error: 'Las contraseñas no coinciden.' }, { status: 400 });
+  if (password !== confirm) return data<ActionData>({ error: 'Las contraseñas no coinciden.' }, { status: 400 });
 
   let response: Response;
   try {
@@ -46,13 +46,13 @@ export async function action({ request }: ActionFunctionArgs) {
       body: JSON.stringify({ token, nombre, password }),
     });
   } catch {
-    return json<ActionData>({ error: 'No pudimos conectarnos. Probá de nuevo en unos minutos.' }, { status: 503 });
+    return data<ActionData>({ error: 'No pudimos conectarnos. Probá de nuevo en unos minutos.' }, { status: 503 });
   }
   const payload = (await response.json().catch(() => ({}))) as { accessToken?: string; message?: string };
   if (!response.ok || !payload.accessToken) {
     const message =
       response.status === 404 ? 'El enlace de invitación no es válido.' : (payload.message ?? 'No pudimos activar la cuenta.');
-    return json<ActionData>({ error: message }, { status: response.status || 400 });
+    return data<ActionData>({ error: message }, { status: response.status || 400 });
   }
   const session = await getSession(request.headers.get('Cookie'));
   session.set('jwt', payload.accessToken);

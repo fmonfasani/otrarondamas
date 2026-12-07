@@ -1,5 +1,19 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -37,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         )
       : null,
   ]);
-  return json({
+  return data({
     categories: hierarchy?.familias ?? [],
     brands: brandsOf(products ?? []),
     suppliers: suppliers ?? [],
@@ -53,7 +67,7 @@ type ActionData = { ok: boolean; message: string };
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const parsed = bulkRuleFrom(new URLSearchParams([...form.entries()].map(([k, v]) => [k, String(v)])));
   if (!parsed?.ok) return fail(parsed?.message ?? 'Elegí la regla antes de aplicar.');
   const items = bulkItemsFrom(form);
@@ -128,15 +142,16 @@ export default function BulkPricesPage() {
     <div className="ws-page ws-page--wide">
       {head}
 
-      {result && (
-        <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
-          {result.message}
-        </p>
-      )}
+      {result &&
+        (result.ok ? (
+          <output className="ws-success-note">{result.message}</output>
+        ) : (
+          <p className="ws-alert" role="alert">{result.message}</p>
+        ))}
       {!result && searchParams.has('listo') && (
-        <p className="ws-success-note" role="status">
+        <output className="ws-success-note">
           {bulkMessage(Number(searchParams.get('listo')), value('regla'))}
-        </p>
+        </output>
       )}
 
       <section className="ws-card" aria-labelledby="bulk-rule">
@@ -250,6 +265,7 @@ export default function BulkPricesPage() {
                   <tbody>
                     {preview.productos.map((row) => {
                       const markup = row.precioNuevo !== null && row.costo > 0 ? Math.round(((row.precioNuevo - row.costo) / row.costo) * 100) : null;
+                      const markupClass = markup !== null && markup < 0 ? 'ws-bulkprice__loss' : undefined;
                       return (
                         <tr key={row.productoId} className={row.cambia ? undefined : 'is-muted'}>
                           <td className="ws-sheet__wide">
@@ -270,7 +286,7 @@ export default function BulkPricesPage() {
                             {row.precioNuevo === null ? <span className="ws-sheet__none">Sin costo</span> : <b>{formatMoney(row.precioNuevo)}</b>}
                           </td>
                           <td className="is-num" data-label="Ganancia">
-                            {markup === null ? '—' : <span className={markup < 0 ? 'ws-bulkprice__loss' : undefined}>{markup} %</span>}
+                            {markup === null ? '—' : <span className={markupClass}>{markup} %</span>}
                           </td>
                         </tr>
                       );

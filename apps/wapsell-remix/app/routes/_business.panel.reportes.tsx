@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData, useSearchParams } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
@@ -22,11 +22,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
       token,
       `/reportes/resumen?desde=${encodeURIComponent(period.desde)}&hasta=${encodeURIComponent(period.hasta)}`,
     );
-    return json({ period, report, error: null as string | null });
+    return data({ period, report, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError) {
       const message = error.status === 403 ? 'Los reportes son para el Owner y los administradores del negocio.' : error.message;
-      return json({ period, report: null, error: message });
+      return data({ period, report: null, error: message });
     }
     throw error;
   }

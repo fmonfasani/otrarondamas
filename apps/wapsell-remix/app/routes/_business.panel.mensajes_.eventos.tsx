@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from '@remix-run/node';
+import type { LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { realtimeStream } from '~/services/realtime.server';
 

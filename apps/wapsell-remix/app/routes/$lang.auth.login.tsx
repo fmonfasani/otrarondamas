@@ -1,10 +1,10 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
+} from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { LoginForm } from '~/components/auth/LoginForm';
 import { guardedClientAction } from '~/utils/connection';
@@ -28,8 +28,6 @@ function buyerDestination(redirectTo: string | null) {
 
 export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
 
-export { REMEMBER_ME_MAX_AGE } from '~/services/auth.server';
-
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getSession(request.headers.get('Cookie'));
   if (session.get('jwt')) {
@@ -37,7 +35,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return redirect(safeRedirectPath(redirectTo, `/panel`));
   }
   // «Ingresar con Google» only once Google OAuth is configured for this deployment.
-  return json({ google: process.env.GOOGLE_LOGIN_ENABLED === '1' });
+  return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1' });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -47,7 +45,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const remember = formData.get('remember') === '1';
 
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
-    return json(
+    return data(
       {
         error: 'Completa tu correo y tu contraseña.',
         email: typeof email === 'string' ? email : '',
@@ -79,7 +77,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
   } catch (error) {
     if (error instanceof Response) {
-      return json(
+      return data(
         { error: 'No pudimos conectarnos. Intenta de nuevo en unos minutos.', email },
         { status: 503 },
       );
@@ -91,7 +89,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         headers: { 'Set-Cookie': await buyerSignInCookie(request, buyer.data) },
       });
     }
-    return json({ error: 'El correo o la contraseña no son correctos.', email }, { status: 400 });
+    return data({ error: 'El correo o la contraseña no son correctos.', email }, { status: 400 });
   }
 }
 

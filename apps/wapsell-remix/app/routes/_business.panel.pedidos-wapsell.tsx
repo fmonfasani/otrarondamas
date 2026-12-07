@@ -1,10 +1,5 @@
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { SectionTabs } from '~/components/panel/PageParts';
@@ -28,10 +23,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
     const pedidos = await apiRequest<PedidoWapsell[]>(token, '/pedidos-wapsell');
-    return json({ pedidos, denied: false });
+    return data({ pedidos, denied: false });
   } catch (error) {
     if (error instanceof ApiError && error.status === 403)
-      return json({ pedidos: [], denied: true });
+      return data({ pedidos: [], denied: true });
     throw error;
   }
 }
@@ -39,16 +34,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const parsed = pedidoFrom(await request.formData());
-  if (!parsed.ok) return json({ ok: false, message: parsed.message }, { status: 400 });
+  if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
   try {
     await apiRequest(token, '/pedidos-wapsell', {
       method: 'POST',
       body: JSON.stringify(parsed.body),
     });
-    return json({ ok: true, message: 'Listo, Wapsell recibió tu pedido. Te respondemos acá.' });
+    return data({ ok: true, message: 'Listo, Wapsell recibió tu pedido. Te respondemos acá.' });
   } catch (error) {
     if (error instanceof ApiError)
-      return json({ ok: false, message: error.message }, { status: error.status });
+      return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

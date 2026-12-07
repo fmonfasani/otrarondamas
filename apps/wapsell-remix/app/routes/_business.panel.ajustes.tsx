@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import {
@@ -73,7 +73,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const chatLink = `${new URL(request.url).origin}/tienda/${business.slug}/chat`;
   const chatQr = await QRCode.toDataURL(chatLink, { margin: 1, width: 480 }).catch(() => null);
   const role = String(user?.rol ?? '');
-  return json({
+  return data({
     business,
     plazoDias: returns?.plazoDias ?? RETURN_WINDOW_DAYS,
     manageReturns: canManageReturns(role),
@@ -100,81 +100,81 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     if (intent === 'business') {
       const parsed = businessFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/negocio', { method: 'PATCH', body: JSON.stringify(parsed.data) });
-      return json({ intent, ok: true, message: 'Listo, guardamos los datos del negocio.' });
+      return data({ intent, ok: true, message: 'Listo, guardamos los datos del negocio.' });
     }
     // OR-B4-051 rule 1: the counter's discount for paying in cash / by transfer.
     if (intent === 'payment-discounts') {
       const parsed = paymentDiscountsFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/negocio/precios', { method: 'PATCH', body: JSON.stringify(parsed.body) });
-      return json({ intent, ok: true, message: paymentDiscountsMessage(parsed.body) });
+      return data({ intent, ok: true, message: paymentDiscountsMessage(parsed.body) });
     }
     // Marketplace step 4: find the address (Georef), confirm the pin, take it off the map.
     if (intent === 'location-find') {
       const direccion = String(form.get('direccion') ?? '').trim();
-      if (direccion.length < 3) return json({ intent, ok: false, message: 'Escribí la dirección del negocio.' }, { status: 400 });
+      if (direccion.length < 3) return data({ intent, ok: false, message: 'Escribí la dirección del negocio.' }, { status: 400 });
       const found = await apiRequest<{ candidatos: GeorefCandidate[] }>(token, '/negocio/ubicacion/buscar', {
         method: 'POST',
         body: JSON.stringify({ direccion, ciudad: String(form.get('ciudad') ?? '').trim() || undefined, provincia: String(form.get('provincia') ?? '').trim() || undefined }),
       });
-      return json({ intent, ok: true, candidatos: found.candidatos, message: '' });
+      return data({ intent, ok: true, candidatos: found.candidatos, message: '' });
     }
     if (intent === 'location-save') {
       const point = parsePoint(form.get('lat'), form.get('lng'));
-      if (!point) return json({ intent, ok: false, message: 'Ese punto no está en Argentina. Mové el pin a tu local.' }, { status: 400 });
+      if (!point) return data({ intent, ok: false, message: 'Ese punto no está en Argentina. Mové el pin a tu local.' }, { status: 400 });
       const zona = form.get('zona') === 'true';
       await apiRequest(token, '/negocio/ubicacion', {
         method: 'PUT',
         body: JSON.stringify({ ...point, zona, direccion: String(form.get('direccion') ?? '').slice(0, 200) }),
       });
-      return json({ intent, ok: true, message: zona ? 'Listo: en el mapa de Wapsell se ve la zona de tu negocio, no tu dirección.' : 'Listo: tu negocio ya está en el mapa de Wapsell.' });
+      return data({ intent, ok: true, message: zona ? 'Listo: en el mapa de Wapsell se ve la zona de tu negocio, no tu dirección.' : 'Listo: tu negocio ya está en el mapa de Wapsell.' });
     }
     if (intent === 'location-remove') {
       await apiRequest(token, '/negocio/ubicacion', { method: 'DELETE' });
-      return json({ intent, ok: true, message: 'Quitamos tu negocio del mapa de Wapsell.' });
+      return data({ intent, ok: true, message: 'Quitamos tu negocio del mapa de Wapsell.' });
     }
     // OR-B4-054: delivery and pickup.
     if (intent === 'delivery-save') {
       const parsed = deliveryFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/negocio/envios', { method: 'PUT', body: JSON.stringify(parsed.body) });
-      return json({ intent, ok: true, message: deliveryMessage(parsed.body) });
+      return data({ intent, ok: true, message: deliveryMessage(parsed.body) });
     }
     if (intent === 'returns') {
       const days = windowDaysFrom(form.get('plazoDias'));
-      if (days === null) return json({ intent, ok: false, message: 'El plazo tiene que ser de 1 a 365 días.' }, { status: 400 });
+      if (days === null) return data({ intent, ok: false, message: 'El plazo tiene que ser de 1 a 365 días.' }, { status: 400 });
       await apiRequest(token, '/devoluciones/ajustes', { method: 'PUT', body: JSON.stringify({ plazoDias: days }) });
-      return json({ intent, ok: true, message: `Listo: se aceptan devoluciones hasta ${days} días después de la venta.` });
+      return data({ intent, ok: true, message: `Listo: se aceptan devoluciones hasta ${days} días después de la venta.` });
     }
     if (intent === 'auto-replies') {
       const parsed = autoRepliesFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/messaging/automaticos', { method: 'PUT', body: JSON.stringify(parsed.value) });
-      return json({ intent, ok: true, message: 'Listo: guardamos los mensajes automáticos y el horario.' });
+      return data({ intent, ok: true, message: 'Listo: guardamos los mensajes automáticos y el horario.' });
     }
     if (intent === 'label-create') {
       const nombre = String(form.get('nombre') ?? '').trim();
       const color = String(form.get('color') ?? 'gris');
-      if (!nombre) return json({ intent, ok: false, message: 'Escribí el nombre de la etiqueta.' }, { status: 400 });
+      if (!nombre) return data({ intent, ok: false, message: 'Escribí el nombre de la etiqueta.' }, { status: 400 });
       await apiRequest(token, '/messaging/etiquetas', { method: 'POST', body: JSON.stringify({ nombre, color }) });
-      return json({ intent, ok: true, message: `Listo: etiqueta «${nombre}» creada.` });
+      return data({ intent, ok: true, message: `Listo: etiqueta «${nombre}» creada.` });
     }
     if (intent === 'label-delete') {
       const id = encodeURIComponent(String(form.get('labelId') ?? ''));
       await apiRequest(token, `/messaging/etiquetas/${id}`, { method: 'DELETE' });
-      return json({ intent: 'label-create', ok: true, message: 'Etiqueta borrada: ya no la tiene ningún cliente.' });
+      return data({ intent: 'label-create', ok: true, message: 'Etiqueta borrada: ya no la tiene ningún cliente.' });
     }
     if (intent === 'quick-replies') {
       const parsed = quickRepliesFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/messaging/conversations/quick-replies', { method: 'PUT', body: JSON.stringify({ items: parsed.items }) });
-      return json({ intent, ok: true, message: `Listo: ${parsed.items.length} respuestas rápidas guardadas.` });
+      return data({ intent, ok: true, message: `Listo: ${parsed.items.length} respuestas rápidas guardadas.` });
     }
-    return json({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json({ intent, ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ intent, ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

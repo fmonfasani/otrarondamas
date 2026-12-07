@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie, stubApi } from './helpers/route';
+import { ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { proxyFile } from '../app/services/api.server';
 import { action as uploadAction } from '../app/routes/_business.panel.mensajes_.adjuntar';
 import { fileAttachments, fileSize } from '../app/utils/messaging';
@@ -57,11 +57,11 @@ describe('panel upload', () => {
     const form = new FormData();
     form.append('conversationId', 'c-1');
     form.append('archivo', new File([new Uint8Array([0xff, 0xd8, 0xff])], 'foto.jpg', { type: 'image/jpeg' }));
-    const response = (await uploadAction({
+    const response = toResponse(await runRoute(uploadAction, {
       request: new Request('http://app.test/panel/mensajes/adjuntar', { method: 'POST', body: form, headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     await expect(response.json()).resolves.toEqual({ ok: true, message: '' });
     expect(api.mock.calls[0][0]).toBe('http://api.test/messaging/conversations/c-1/attachments');
     const sent = api.mock.calls[0][1]?.body as FormData;
@@ -72,11 +72,11 @@ describe('panel upload', () => {
   it('asks for a file when none came', async () => {
     const form = new FormData();
     form.append('conversationId', 'c-1');
-    const response = (await uploadAction({
+    const response = toResponse(await runRoute(uploadAction, {
       request: new Request('http://app.test/panel/mensajes/adjuntar', { method: 'POST', body: form, headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
   });

@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loader } from '../app/routes/_business';
-import { sessionCookie } from './helpers/route';
+import { sessionCookie, toResponse } from './helpers/route';
 
 type Loader = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => Promise<Response>;
 const run = async () => {
   try {
-    return await (loader as unknown as Loader)({
+    return toResponse(await (loader as unknown as Loader)({
       request: new Request('http://app.test/panel', { headers: { Cookie: await sessionCookie() } }),
       params: {},
       context: {},
-    });
+    }));
   } catch (thrown) {
     return thrown as Response;
   }

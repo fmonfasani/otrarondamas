@@ -1,5 +1,12 @@
-import { json, redirect, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from 'react-router';
 import { useEffect, useRef } from 'react';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -20,8 +27,8 @@ export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: trackingStyles },
 ];
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `Tu pedido | ${data.store.nombre}` : 'Tu pedido' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `Tu pedido | ${loaderData.store.nombre}` : 'Tu pedido' },
   { name: 'theme-color', content: '#0e1014' },
 ];
 
@@ -37,7 +44,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   try {
     const order = await fetchOrderTracking(customer.jwt, slug, id);
-    return json({ store, order, tiles: mapTiles(), ahora: Date.now() });
+    return data({ store, order, tiles: mapTiles(), ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError && [400, 404].includes(error.status)) throw new Response('Pedido no encontrado', { status: 404 });
     if (error instanceof ApiError && [401, 403].includes(error.status)) throw redirect(`/tienda/${slug}/cuenta`);
@@ -52,9 +59,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!customer) return redirect(`/tienda/${slug}/cuenta`);
   try {
     await cancelCustomerOrder(customer.jwt, slug, params.id ?? '');
-    return json({ message: null as string | null });
+    return data({ message: null as string | null });
   } catch (error) {
-    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
     throw error;
   }
 }

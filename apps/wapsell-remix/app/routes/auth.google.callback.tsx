@@ -1,10 +1,10 @@
-import { redirect, type LoaderFunctionArgs } from '@remix-run/node';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 import {
   commitSession,
   getCurrentUser,
   getSession,
-  REMEMBER_ME_MAX_AGE,
 } from '~/services/auth.server';
+import { REMEMBER_ME_MAX_AGE } from '~/constants/auth';
 
 /**
  * Where the API sends the browser back after Google:

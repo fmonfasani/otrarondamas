@@ -1,3 +1,4 @@
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action, cashState } from '../app/routes/_business.panel.caja';
@@ -7,7 +8,7 @@ async function post(fields: Record<string, string>) {
   const session = await getSession();
   session.set('jwt', 'jwt-token');
   const cookie = (await commitSession(session)).split(';')[0];
-  return action({
+  return toResponse(await runRoute(action, {
     request: new Request('http://app.test/panel/caja', {
       method: 'POST',
       body: new URLSearchParams(fields),
@@ -15,7 +16,7 @@ async function post(fields: Record<string, string>) {
     }),
     params: { lang: 'es' },
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 

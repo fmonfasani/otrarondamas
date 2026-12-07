@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { createCookie, redirect, type LoaderFunctionArgs } from '@remix-run/node';
+import { createCookie, redirect, type LoaderFunctionArgs } from 'react-router';
 import { getApiBaseUrl } from '~/services/api.server';
 import { signInCookie } from '~/services/customer-session.server';
 import { afterSignIn } from './_customer.tienda_.$slug_.cuenta';

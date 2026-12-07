@@ -1,5 +1,13 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
@@ -33,7 +41,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<CountSheet>(token, `/inventario/conteo${params.size ? `?${params}` : ''}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
   ]);
-  return json({
+  return data({
     sheet,
     families: (hierarchy?.familias ?? []).map((family) => ({ id: family.id, nombre: family.nombre })),
   });
@@ -45,7 +53,7 @@ type ActionData = { ok: boolean; message: string };
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const parsed = countItemsFrom(form);
   if (!parsed.ok) return fail(parsed.message);
   const nota = String(form.get('nota') ?? '').trim();
@@ -54,7 +62,7 @@ export async function action({ request }: ActionFunctionArgs) {
       method: 'POST',
       body: JSON.stringify({ ...(nota ? { nota } : {}), items: parsed.items }),
     });
-    return json<ActionData>({ ok: true, message: countMessage(result) });
+    return data<ActionData>({ ok: true, message: countMessage(result) });
   } catch (error) {
     if (error instanceof ApiError) return fail(error.message, error.status);
     throw error;

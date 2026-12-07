@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
+} from 'react-router';
 import {
   Form,
   Link,
@@ -14,7 +14,7 @@ import {
   useNavigation,
   useParams,
   type ShouldRevalidateFunction,
-} from '@remix-run/react';
+} from 'react-router';
 import QRCode from 'qrcode';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { guardedClientAction, useRetryOnCut } from '~/utils/connection';
@@ -23,6 +23,9 @@ import { RecoveryCodes } from '~/components/auth/RecoveryCodes';
 import { commitApiSession, commitSession, getSession, sessionFrom } from '~/services/auth.server';
 import { ApiError } from '~/services/api.server';
 import { deviceCookie, mfaPublicPost, sixDigits } from '~/services/mfa.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 export const meta: MetaFunction = () => [{ title: 'Activar verificación · Wapsell' }];
 
@@ -63,7 +66,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     headers.append('Set-Cookie', await commitSession(session));
   }
   const qr = await QRCode.toDataURL(enrolment.enlace, { margin: 1, width: 400 });
-  return json({ qr, clave: enrolment.clave.replaceAll(/(.{4})/g, '$1 ').trim() }, { headers });
+  return data({ qr, clave: enrolment.clave.replaceAll(/(.{4})/g, '$1 ').trim() }, { headers });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -74,10 +77,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const code = String(form.get('codigo') ?? '').replaceAll(/\s/g, '');
   if (!sixDigits(code)) {
-    return json({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
+    return data({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
   }
   try {
-    const data = await mfaPublicPost<Record<string, unknown>>('/activar/confirmar', {
+    const enrolResult = await mfaPublicPost<Record<string, unknown>>('/activar/confirmar', {
       ticket,
       codigo: code,
       recordar: form.get('recordar') === '1',
@@ -85,14 +88,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const headers = new Headers();
     headers.append(
       'Set-Cookie',
-      await commitApiSession(request, sessionFrom(data), session.get('mfaRemember') === true),
+      await commitApiSession(request, sessionFrom(enrolResult), session.get('mfaRemember') === true),
     );
-    if (typeof data.dispositivo === 'string') {
-      headers.append('Set-Cookie', await deviceCookie.serialize(data.dispositivo));
+    if (typeof enrolResult.dispositivo === 'string') {
+      headers.append('Set-Cookie', await deviceCookie.serialize(enrolResult.dispositivo));
     }
-    return json(
+    return data(
       {
-        codes: data.codigosRecuperacion as string[],
+        codes: enrolResult.codigosRecuperacion as string[],
         next: (session.get('mfaRedirect') as string | undefined) ?? `/panel`,
       },
       { headers },
@@ -101,7 +104,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (error instanceof ApiError) {
       if (error.status === 401 && /venció/.test(error.message))
         return redirect(`/${lang}/auth/login`);
-      return json({ error: error.message }, { status: error.status });
+      return data({ error: error.message }, { status: error.status });
     }
     throw error;
   }

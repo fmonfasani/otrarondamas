@@ -1,16 +1,12 @@
-import type { LinksFunction } from "@remix-run/node";
-import {
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-  useLocation,
-} from "@remix-run/react";
+import type { LinksFunction } from "react-router";
+import { mergeRouteHeaders } from "./utils/route-headers.server";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { useEffect } from "react";
 import styles from "./app.css?url";
 import wapsellStyles from "./styles/wapsell.css?url";
 import chatStyles from "./styles/chat.css?url";
+
+export const headers = mergeRouteHeaders;
 
 export const links: LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },

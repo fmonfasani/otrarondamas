@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { useState } from 'react';
 import { ArrowLeft, Printer, RotateCcw } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
@@ -46,7 +46,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       settle(apiRequest<{ nombre: string; telefono: string; direccion: string }>(token, '/negocio')),
     ]);
     // A new key per page load: a double submit of this form sends the same one (one payment).
-    return json({ sale, brand, business, payKey: randomUUID() });
+    return data({ sale, brand, business, payKey: randomUUID() });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -61,12 +61,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     const sale = await apiRequest<SaleDetail>(token, `/ventas/${id}`);
     const payment = paymentFrom(form, Number(sale.saldo));
-    if (!payment.ok) return json({ ok: false, message: payment.message }, { status: 400 });
+    if (!payment.ok) return data({ ok: false, message: payment.message }, { status: 400 });
     const key = String(form.get('idempotencyKey') ?? '') || undefined;
     await apiRequest(token, `/ventas/${id}/pagos`, { method: 'POST', body: JSON.stringify(paymentBody(payment, key)) });
-    return json({ ok: true, message: 'Pago registrado.' });
+    return data({ ok: true, message: 'Pago registrado.' });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: saleErrorMessage(error.message) }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: saleErrorMessage(error.message) }, { status: error.status });
     throw error;
   }
 }

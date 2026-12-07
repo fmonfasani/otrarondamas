@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, stubApi } from './helpers/route';
+import { formBody, ok, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as loginAction } from '../app/routes/$lang.auth.login';
 import {
   action as verifyAction,
@@ -34,7 +34,7 @@ describe('second factor at sign-in', () => {
 
   it('sends an Owner from the password to enrolling, keeping the ticket on the server', async () => {
     api.mockResolvedValueOnce(ok({ mfa: 'activar', ticket: 't-1' }));
-    const res = (await loginAction({
+    const res = toResponse(await runRoute(loginAction, {
       request: post('/es/auth/login?redirectTo=%2Fpanel%2Fcaja', [
         ['email', 'a@b.co'],
         ['password', 'x'],
@@ -42,7 +42,7 @@ describe('second factor at sign-in', () => {
       ]),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toBe('/es/auth/activar-mfa');
     const session = await getSession(res.headers.get('Set-Cookie'));
@@ -53,14 +53,14 @@ describe('second factor at sign-in', () => {
 
   it('sends someone with MFA to the code step', async () => {
     api.mockResolvedValueOnce(ok({ mfa: 'verificar', ticket: 't-2' }));
-    const res = (await loginAction({
+    const res = toResponse(await runRoute(loginAction, {
       request: post('/es/auth/login', [
         ['email', 'a@b.co'],
         ['password', 'x'],
       ]),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(res.headers.get('Location')).toBe('/es/auth/verificacion');
   });
 
@@ -79,7 +79,7 @@ describe('second factor at sign-in', () => {
       mfaStep: 'verificar',
       mfaRedirect: '/panel/pedidos',
     });
-    const res = (await verifyAction({
+    const res = toResponse(await runRoute(verifyAction, {
       request: post(
         '/es/auth/verificacion',
         [
@@ -90,7 +90,7 @@ describe('second factor at sign-in', () => {
       ),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
       ticket: 't-2',
       codigo: '123456',
@@ -109,11 +109,11 @@ describe('second factor at sign-in', () => {
     api.mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'El código no es correcto.' }), { status: 401 }),
     );
-    const wrong = (await verifyAction({
+    const wrong = toResponse(await runRoute(verifyAction, {
       request: post('/es/auth/verificacion', [['codigo', '000000']], cookie),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(await wrong.json()).toEqual({ error: 'El código no es correcto.' });
     api.mockResolvedValueOnce(
       new Response(
@@ -121,23 +121,23 @@ describe('second factor at sign-in', () => {
         { status: 401 },
       ),
     );
-    const expired = (await verifyAction({
+    const expired = toResponse(await runRoute(verifyAction, {
       request: post('/es/auth/verificacion', [['codigo', '000000']], cookie),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(expired.headers.get('Location')).toBe('/es/auth/login');
   });
 
   it('only shows the second-factor pages with a ticket', async () => {
     const req = new Request('http://app.test/es/auth/verificacion');
-    const a = (await verifyLoader({
+    const a = (await runRoute(verifyLoader, {
       request: req,
       params: { lang: 'es' },
       context: {},
     })) as Response;
     expect(a.headers.get('Location')).toBe('/es/auth/login');
-    const b = (await enrolLoader({
+    const b = (await runRoute(enrolLoader, {
       request: req,
       params: { lang: 'es' },
       context: {},
@@ -150,21 +150,21 @@ describe('second factor at sign-in', () => {
       ok({ clave: 'ABCDEFGHIJKLMNOP', enlace: 'otpauth://totp/Wapsell:a?secret=ABC' }),
     );
     const cookie = await cookieWith({ mfaTicket: 't-4', mfaStep: 'activar' });
-    const first = (await enrolLoader({
+    const first = toResponse(await runRoute(enrolLoader, {
       request: new Request('http://app.test/es/auth/activar-mfa', { headers: { Cookie: cookie } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     const body = await first.json();
     expect(body.qr.startsWith('data:image/png;base64,')).toBe(true);
     expect(body.clave).toBe('ABCD EFGH IJKL MNOP');
-    const again = (await enrolLoader({
+    const again = toResponse(await runRoute(enrolLoader, {
       request: new Request('http://app.test/es/auth/activar-mfa', {
         headers: { Cookie: (first.headers.get('Set-Cookie') ?? '').split(';')[0] },
       }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect((await again.json()).clave).toBe('ABCD EFGH IJKL MNOP');
     expect(api).toHaveBeenCalledTimes(1); // no second secret
     // Renders a real PNG QR: under a full parallel run it can pass the 5 s default.

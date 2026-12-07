@@ -1,7 +1,7 @@
-import { json, type LoaderFunction } from '@remix-run/node';
+import { type LoaderFunction } from 'react-router';
 
 export const loader: LoaderFunction = async () => {
-  return json({
+  return Response.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
   });

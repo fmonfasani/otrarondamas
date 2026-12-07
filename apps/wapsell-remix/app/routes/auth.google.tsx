@@ -1,4 +1,4 @@
-import { redirect } from '@remix-run/node';
+import { redirect } from 'react-router';
 
 /**
  * «Ingresar con Google»: hands the browser to the API, which talks to Google and comes back to

@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { fetchStoreCatalog } from '~/services/store.server';
 import { EMPTY_LISTING, listingQuery } from '~/utils/store-browse';
 
@@ -8,8 +8,8 @@ import { EMPTY_LISTING, listingQuery } from '~/utils/store-browse';
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
-    return json(await fetchStoreCatalog(params.slug ?? '', listingQuery(new URL(request.url))));
+    return data(await fetchStoreCatalog(params.slug ?? '', listingQuery(new URL(request.url))));
   } catch {
-    return json({ ...EMPTY_LISTING, error: 'No pudimos cargar más productos. Probá de nuevo.' });
+    return data({ ...EMPTY_LISTING, error: 'No pudimos cargar más productos. Probá de nuevo.' });
   }
 }

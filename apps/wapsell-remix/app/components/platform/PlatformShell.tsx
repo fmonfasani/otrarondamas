@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Form, NavLink, useParams } from '@remix-run/react';
+import { Form, NavLink, useParams } from 'react-router';
 
 const SECTIONS: Array<[string, string]> = [
   ['', 'Resumen'],

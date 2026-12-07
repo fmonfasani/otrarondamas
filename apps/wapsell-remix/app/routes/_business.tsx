@@ -1,15 +1,17 @@
-import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from '@remix-run/node';
-import { Outlet, useLoaderData, useParams } from '@remix-run/react';
-import panelStyles from '../styles/panel.css?url';
+import { data, redirect, type LinksFunction, type LoaderFunctionArgs } from 'react-router';
+import { Outlet, useLoaderData, useParams } from 'react-router';
+import { useEffect } from 'react';
 import { AppShell, type ShellUser } from '~/components/panel/AppShell';
-import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/auth.server';
-import { dossierStanding } from '~/utils/team';
 import { LiveContext, useLiveSource } from '~/hooks/useLiveUpdates';
 import { useUnreadAlerts } from '~/hooks/useUnreadAlerts';
-import { useEffect } from 'react';
+import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/auth.server';
 import { ensurePushSubscription } from '~/utils/push';
+import { dossierStanding } from '~/utils/team';
 import { playChime, unlockSound } from '~/utils/chime';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+import panelStyles from '../styles/panel.css?url';
 
+export const headers = mergeRouteHeaders;
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: panelStyles }];
 
 /**
@@ -30,7 +32,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rol: user.rol ?? '',
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
   };
-  return json({ user: shellUser });
+  return data({ user: shellUser });
 }
 
 export default function BusinessLayout() {

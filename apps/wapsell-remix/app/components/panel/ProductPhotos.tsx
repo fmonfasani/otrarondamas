@@ -1,4 +1,4 @@
-import { Form, useRevalidator } from '@remix-run/react';
+import { Form, useRevalidator } from 'react-router';
 import { useState, type FormEvent } from 'react';
 import { MAX_PHOTOS, PHOTO_MAX_SIDE, panelPhotoSrc, type ProductPhoto } from '~/utils/catalog';
 

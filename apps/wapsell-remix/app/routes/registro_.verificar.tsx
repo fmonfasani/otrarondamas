@@ -1,4 +1,4 @@
-import { redirect, type LoaderFunctionArgs } from '@remix-run/node';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 import { buyerApi, buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
 
 /**

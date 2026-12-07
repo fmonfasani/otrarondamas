@@ -1,5 +1,12 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+} from 'react-router';
 import { ArrowLeft, Check, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -68,7 +75,7 @@ const MEDIOS: Record<string, string> = { MERCADOPAGO: 'Mercado Pago' };
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    return json({ order: await apiRequest<OrderDetail>(token, `/pedidos/${encodeURIComponent(params.id ?? '')}`) });
+    return data({ order: await apiRequest<OrderDetail>(token, `/pedidos/${encodeURIComponent(params.id ?? '')}`) });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -88,19 +95,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
         method: 'PATCH',
         body: JSON.stringify({ estado: 'CONFIRMADO' }),
       });
-      return json<ActionData>({ ok: true, message: 'Pedido confirmado. El stock quedó reservado.' });
+      return data<ActionData>({ ok: true, message: 'Pedido confirmado. El stock quedó reservado.' });
     }
     if (intent === 'move') {
       // #168 / OR-B4-049: preparation, ready, on the way, delivered or failed delivery.
       const estado = String(form.get('estado') ?? '');
       if (!MOVABLE_STATES.has(estado)) {
-        return json<ActionData>({ ok: false, message: 'Ese cambio de estado no existe.' }, { status: 400 });
+        return data<ActionData>({ ok: false, message: 'Ese cambio de estado no existe.' }, { status: 400 });
       }
       await apiRequest(token, `/pedidos/${id}/estado`, {
         method: 'PATCH',
         body: JSON.stringify({ estado }),
       });
-      return json<ActionData>({ ok: true, message: moveMessage(estado) });
+      return data<ActionData>({ ok: true, message: moveMessage(estado) });
     }
     if (intent === 'cancel') {
       const motivo = String(form.get('motivo') ?? '').trim();
@@ -108,11 +115,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify(motivo ? { motivo } : {}),
       });
-      return json<ActionData>({ ok: true, message: 'Pedido cancelado.' });
+      return data<ActionData>({ ok: true, message: 'Pedido cancelado.' });
     }
-    return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

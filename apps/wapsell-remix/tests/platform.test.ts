@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, sessionCookie, stubApi } from './helpers/route';
+import { formBody, ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { loader as layoutLoader } from '../app/routes/_platform';
 import { loader as businessesLoader } from '../app/routes/_platform.$lang.platform-admin.negocios';
 import { loader as businessLoader } from '../app/routes/_platform.$lang.platform-admin.negocios_.$id';
+import { loader as adoptionLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
+import { loader as activityLoader } from '../app/routes/_platform.$lang.platform-admin.actividad';
+import { loader as auditLoader } from '../app/routes/_platform.$lang.platform-admin.auditoria';
 import { activityLabel, newBusinessFrom, slugFrom } from '../app/utils/platform';
 import {
   action as newBusinessAction,
@@ -46,16 +49,80 @@ describe('platform routes', () => {
     api.mockResolvedValue(
       new Response(JSON.stringify({ message: 'No tienes permisos' }), { status: 403 }),
     );
-    expect(await status(layoutLoader(await args('/es/platform-admin')))).toBe(403);
-    expect(await status(businessesLoader(await args('/es/platform-admin/negocios')))).toBe(403);
+    expect(await status(runRoute(layoutLoader, await args('/es/platform-admin')))).toBe(403);
+    expect(await status(runRoute(businessesLoader, await args('/es/platform-admin/negocios')))).toBe(403);
   });
 
   it('asks the API for the search and the page', async () => {
     api.mockResolvedValueOnce(ok({ total: 0, page: 2, pageSize: 50, items: [] }));
-    await businessesLoader(await args('/es/platform-admin/negocios?q=almac%C3%A9n&page=2'));
+    await runRoute(
+      businessesLoader,
+      await args('/es/platform-admin/negocios?q=almac%C3%A9n&page=2')
+    );
     expect(api.mock.calls[0][0]).toBe(
       'http://api.test/platform-admin/businesses?page=2&search=almac%C3%A9n',
     );
+  });
+
+  it('returns the platform audit page as plain Single Fetch data', async () => {
+    const audit = {
+      total: 1,
+      page: 2,
+      pageSize: 50,
+      items: [
+        {
+          id: 'audit-1',
+          fecha: '2026-12-06T10:00:00.000Z',
+          accion: 'PLATFORM_VIEW',
+          negocio: { id: 'business-1', nombre: 'Almacén Centro' },
+          quien: { nombre: 'Equipo Wapsell', email: 'equipo@wapsell.test' },
+        },
+      ],
+    };
+    api.mockResolvedValueOnce(ok(audit));
+
+    const loaded = await runRoute(auditLoader, await args('/es/platform-admin/auditoria?page=2'));
+
+    expect(loaded).toEqual({ audit });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/audit?page=2');
+  });
+
+  it('returns platform activity months as plain Single Fetch data', async () => {
+    const meses = [
+      {
+        mes: '2026-11',
+        vendido: 125000,
+        negociosActivos: 8,
+        negociosNuevos: 2,
+        mensajes: 15,
+        ventas: 10,
+        pedidos: 5,
+      },
+    ];
+    api.mockResolvedValueOnce(ok({ meses }));
+
+    const loaded = await runRoute(activityLoader, await args('/es/platform-admin/actividad?meses=12'));
+
+    expect(loaded).toEqual({ meses, months: 12 });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/activity?months=12');
+  });
+
+  it('returns the platform adoption report as plain Single Fetch data', async () => {
+    const report = {
+      negocios: 2,
+      funciones: [
+        { clave: 'catalogo', nombre: 'Catálogo', porcentaje: 50, negocios: 1, periodo: '30 días' },
+      ],
+    };
+    api.mockResolvedValueOnce(ok(report));
+
+    const loaded = await runRoute(adoptionLoader, await args('/es/platform-admin/uso'));
+
+    expect(loaded).toEqual({ report });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/adoption');
   });
 
   it('answers 404 for a Business that does not exist', async () => {
@@ -63,7 +130,7 @@ describe('platform routes', () => {
       new Response(JSON.stringify({ message: 'Negocio no encontrado' }), { status: 404 }),
     );
     expect(
-      await status(businessLoader(await args('/es/platform-admin/negocios/x', { id: 'x' }))),
+      await status(runRoute(businessLoader, await args('/es/platform-admin/negocios/x', { id: 'x' }))),
     ).toBe(404);
   });
 });
@@ -113,7 +180,7 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
         venceEl: '2026-11-23',
       }),
     );
-    const response = (await newBusinessAction({
+    const response = toResponse(await runRoute(newBusinessAction, {
       request: new Request('http://app.test/es/platform-admin/negocios/nuevo', {
         method: 'POST',
         body: formBody([
@@ -126,7 +193,7 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
       }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/businesses');
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
       nombre: 'Xy Negocio',
@@ -142,18 +209,18 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
     const api = stubApi('OWNER');
     const motivo = 'Crear negocios está en pausa hasta activar la verificación en dos pasos (MFA).';
     api.mockResolvedValueOnce(ok({ permitido: false, motivo }));
-    const loaded = (await newBusinessLoader({
+    const loaded = toResponse(await runRoute(newBusinessLoader, {
       request: new Request('http://app.test/es/platform-admin/negocios/nuevo', {
         headers: { Cookie: await sessionCookie() },
       }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/businesses/creation-status');
     await expect(loaded.json()).resolves.toEqual({ status: { permitido: false, motivo } });
 
     api.mockResolvedValueOnce(new Response(JSON.stringify({ message: motivo }), { status: 423 }));
-    const refused = (await newBusinessAction({
+    const refused = toResponse(await runRoute(newBusinessAction, {
       request: new Request('http://app.test/es/platform-admin/negocios/nuevo', {
         method: 'POST',
         body: formBody([
@@ -166,7 +233,7 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
       }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(refused.status).toBe(423);
     await expect(refused.json()).resolves.toEqual({ ok: false, message: motivo });
     vi.unstubAllGlobals();

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useRevalidator } from '@remix-run/react';
+import { useRevalidator } from 'react-router';
 import {
   parseSignal,
   POLL_MS,

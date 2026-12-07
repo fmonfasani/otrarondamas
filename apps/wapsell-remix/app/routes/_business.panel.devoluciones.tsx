@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { CalendarDays, CheckCircle2, CircleDollarSign, Clock, ExternalLink, Eye, PackageOpen, Plus, RotateCcw, Tag } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -86,19 +86,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
       matchesSearch(q, returnNumber(r), r.numero, r.ventaNumero, r.ventaNumero ? `#${r.ventaNumero}` : null, r.cliente.nombre),
   );
 
-  return json({ page: paginate(filtered, params.get('pagina')), kpis, filters: { estado, periodo, q }, error, plazoDias, manage });
+  return data({ page: paginate(filtered, params.get('pagina')), kpis, filters: { estado, periodo, q }, error, plazoDias, manage });
 }
 
 /** OR-B4-035 rule 4 — Owner/Admin change the Business's return window. */
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const days = windowDaysFrom((await request.formData()).get('plazoDias'));
-  if (days === null) return json({ ok: false, message: 'El plazo tiene que ser de 1 a 365 días.' }, { status: 400 });
+  if (days === null) return data({ ok: false, message: 'El plazo tiene que ser de 1 a 365 días.' }, { status: 400 });
   try {
     await apiRequest(token, '/devoluciones/ajustes', { method: 'PUT', body: JSON.stringify({ plazoDias: days }) });
-    return json({ ok: true, message: `Listo: se aceptan devoluciones hasta ${days} días después de la venta.` });
+    return data({ ok: true, message: `Listo: se aceptan devoluciones hasta ${days} días después de la venta.` });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

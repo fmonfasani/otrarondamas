@@ -1,3 +1,4 @@
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action, loader } from '../app/routes/_business.panel.mensajes';
@@ -21,7 +22,7 @@ async function cookie() {
   return (await commitSession(session)).split(';')[0];
 }
 async function post(fields: Array<[string, string]>) {
-  return action({
+  return toResponse(await runRoute(action, {
     request: new Request('http://app.test/panel/mensajes', {
       method: 'POST',
       body: new URLSearchParams(fields),
@@ -29,14 +30,14 @@ async function post(fields: Array<[string, string]>) {
     }),
     params: { lang: 'es' },
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 async function load(search = '') {
-  return loader({
+  return toResponse(await runRoute(loader, {
     request: new Request(`http://app.test/panel/mensajes${search}`, { headers: { Cookie: await cookie() } }),
     params: { lang: 'es' },
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 

@@ -1,8 +1,9 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams } from '@remix-run/react';
+import { platformRequest } from '~/services/platform.server';
+import { type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { AUDIT_ACTIONS, numberText, platformRequest, type PlatformAudit } from '~/utils/platform';
+import { AUDIT_ACTIONS, numberText, type PlatformAudit } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Auditoría · Plataforma · Wapsell' }];
 
@@ -10,7 +11,7 @@ export const meta: MetaFunction = () => [{ title: 'Auditoría · Plataforma · W
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const page = Math.max(1, Number(new URL(request.url).searchParams.get('page')) || 1);
-  return json({ audit: await platformRequest<PlatformAudit>(token, `/audit?page=${page}`) });
+  return { audit: await platformRequest<PlatformAudit>(token, `/audit?page=${page}`) };
 }
 
 export default function PlatformAuditPage() {

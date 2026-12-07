@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction, redirect } from '@remix-run/node';
-import { Link, useLoaderData, useRouteLoaderData } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
+import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
@@ -69,7 +69,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
     if (welcome || !onboardingProgress(steps).complete) firstSteps = { steps, welcome };
   }
-  return json({
+  return data({
     pendingOrders: orders?.filter((order) => order.estado === 'RECIBIDO').length ?? null,
     recentOrders: orders?.slice(0, 5) ?? null,
     cash,
@@ -137,7 +137,7 @@ export default function DashboardHome() {
         ) : data.recentOrders.length === 0 ? (
           <div className="ws-empty">
             <b>Todavía no hay pedidos.</b>
-            Cuando entre uno desde la tienda o un canal, lo vas a ver acá.
+            <p>Cuando entre uno desde la tienda o un canal, lo vas a ver acá.</p>
           </div>
         ) : (
           <div className="ws-list">

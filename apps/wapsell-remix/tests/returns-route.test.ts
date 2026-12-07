@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, sessionCookie, stubApi } from './helpers/route';
+import { formBody, ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as newAction } from '../app/routes/_business.panel.devoluciones_.nueva';
 import { action as detailAction } from '../app/routes/_business.panel.devoluciones_.$id';
 import {
@@ -168,11 +168,11 @@ describe('returns routes', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (handler: typeof newAction | typeof detailAction, path: string, pairs: Array<[string, string]>, id?: string) =>
-    (await handler({
+    toResponse(await runRoute(handler, {
       request: new Request(`http://app.test/panel/${path}`, { method: 'POST', body: formBody(pairs), headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es', ...(id ? { id } : {}) },
       context: {},
-    })) as Response;
+    }));
 
   const sale = { id: 'v-1', ventaItems: [{ id: 'vi-1', nombre: 'Yerba', cantidad: '3', precioUnitario: '10', descuentoFidelizacionPorcentaje: null }] };
 

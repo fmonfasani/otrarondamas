@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { Heart } from 'lucide-react';
 import { buyerApi, getBuyer } from '~/services/buyer-session.server';
 import { loginTo, type FavoriteProduct } from '~/utils/explorer';
@@ -23,7 +29,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!buyer) throw redirect(loginTo('/favoritos'));
   const result = await buyerApi<{ favoritos: FavoriteProduct[] }>('/favoritos', { jwt: buyer.jwt });
   if (!result.ok && result.status === 401) throw redirect(loginTo('/favoritos'));
-  return json(
+  return data(
     { favoritos: result.ok ? result.data.favoritos : [], failed: !result.ok, nombre: buyer.nombre },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
@@ -33,11 +39,11 @@ export async function action({ request }: ActionFunctionArgs) {
   const buyer = await getBuyer(request);
   const form = await request.formData();
   const productoId = String(form.get('productoId') ?? '');
-  if (!buyer) return json({ ok: false, message: 'Ingresá para guardar favoritos.' }, { status: 401 });
-  if (!UUID.test(productoId)) return json({ ok: false, message: 'Producto inválido.' }, { status: 400 });
+  if (!buyer) return data({ ok: false, message: 'Ingresá para guardar favoritos.' }, { status: 401 });
+  if (!UUID.test(productoId)) return data({ ok: false, message: 'Producto inválido.' }, { status: 400 });
   const on = form.get('favorito') === '1';
   const result = await buyerApi(`/favoritos/${productoId}`, { method: on ? 'PUT' : 'DELETE', jwt: buyer.jwt });
-  return json(result.ok ? { ok: true } : { ok: false, message: result.message }, { status: result.ok ? 200 : result.status });
+  return data(result.ok ? { ok: true } : { ok: false, message: result.message }, { status: result.ok ? 200 : result.status });
 }
 
 export default function Favoritos() {

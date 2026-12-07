@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
@@ -57,10 +63,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   try {
     const status = await apiRequest<MercadoPagoStatus>(token, '/cobros/mercadopago');
     const cuit = await settle(apiRequest<CuitStatus>(token, '/negocio/cuit'));
-    return json({ status, cuit, denied: false, error: null as string | null });
+    return data({ status, cuit, denied: false, error: null as string | null });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return json({ status: null, cuit: null, denied: true, error: null });
-    if (error instanceof ApiError) return json({ status: null, cuit: null, denied: false, error: error.message });
+    if (error instanceof ApiError && error.status === 403) return data({ status: null, cuit: null, denied: true, error: null });
+    if (error instanceof ApiError) return data({ status: null, cuit: null, denied: false, error: error.message });
     throw error;
   }
 }
@@ -83,11 +89,11 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PUT',
         body: JSON.stringify({ cuit: String(form.get('cuit') ?? '') }),
       });
-      return json({ ok: cuit.estado !== 'RECHAZADO', message: cuitOutcome(cuit) });
+      return data({ ok: cuit.estado !== 'RECHAZADO', message: cuitOutcome(cuit) });
     }
     if (intent === 'cuit-verify') {
       const cuit = await apiRequest<CuitStatus>(token, '/negocio/cuit/verificar', { method: 'POST' });
-      return json({ ok: cuit.estado !== 'RECHAZADO', message: cuitOutcome(cuit) });
+      return data({ ok: cuit.estado !== 'RECHAZADO', message: cuitOutcome(cuit) });
     }
     if (intent === 'connect') {
       const { url } = await apiRequest<{ url: string }>(token, '/cobros/mercadopago/conectar', { method: 'POST' });
@@ -95,11 +101,11 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'disconnect') {
       await apiRequest(token, '/cobros/mercadopago', { method: 'DELETE' });
-      return json({ ok: true, message: 'Desconectaste Mercado Pago. La tienda ya no ofrece pagar online.' });
+      return data({ ok: true, message: 'Desconectaste Mercado Pago. La tienda ya no ofrece pagar online.' });
     }
-    return json({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

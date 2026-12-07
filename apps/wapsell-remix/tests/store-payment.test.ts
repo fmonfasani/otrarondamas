@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok } from './helpers/route';
+import { formBody, ok, runRoute, toResponse } from './helpers/route';
 import { action as accountAction } from '../app/routes/_customer.tienda_.$slug_.cuenta';
 import { signInCookie } from '../app/services/customer-session.server';
 import { PAYMENT_RETURN, paymentOf } from '../app/utils/store';
@@ -39,11 +39,11 @@ describe('Mis pedidos: pay action', () => {
     const cookie = signedIn
       ? (await signInCookie(new Request('http://app.test/'), 'demo', { accessToken: 'customer-jwt', cliente: { nombre: 'Ana', email: 'a@t' } })).split(';')[0]
       : '';
-    return accountAction({
+    return toResponse(await runRoute(accountAction, {
       request: new Request('http://app.test/tienda/demo/cuenta', { method: 'POST', body: formBody(pairs), headers: cookie ? { Cookie: cookie } : {} }),
       params: { slug: 'demo' },
       context: {},
-    }) as Promise<Response>;
+    }));
   };
 
   it('sends the customer to the Mercado Pago checkout the API creates', async () => {

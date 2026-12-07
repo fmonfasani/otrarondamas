@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signInCookie, signOutCookie, storeAuth } from '~/services/customer-session.server';
@@ -26,8 +32,8 @@ import { isActive, orderToTrack } from '~/utils/tracking';
  * (OR-B4-035 rule 1) and sign out.
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `Mi cuenta | ${data.store.nombre}` : 'Tienda no encontrada' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `Mi cuenta | ${loaderData.store.nombre}` : 'Tienda no encontrada' },
 ];
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -40,18 +46,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const google = process.env.GOOGLE_LOGIN_ENABLED === '1';
   const buyerName = customer ? null : ((await getBuyer(request))?.nombre ?? null);
   const purchasesOf = (jwt: string) => fetchCustomerPurchases(jwt, slug).catch(() => [] as CustomerPurchase[]);
-  if (!customer) return json({ store, google, buyerName, customer: null, orders: [] as CustomerOrder[], purchases: [] as CustomerPurchase[], ordersError: null });
+  if (!customer) return data({ store, google, buyerName, customer: null, orders: [] as CustomerOrder[], purchases: [] as CustomerPurchase[], ordersError: null });
   try {
     const [orders, purchases] = await Promise.all([fetchCustomerOrders(customer.jwt, slug), purchasesOf(customer.jwt)]);
-    return json({ store, google, customer: { nombre: customer.nombre, email: customer.email }, orders, purchases, ordersError: null as string | null });
+    return data({ store, google, customer: { nombre: customer.nombre, email: customer.email }, orders, purchases, ordersError: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-      return json(
+      return data(
         { store, google, customer: null, orders: [] as CustomerOrder[], purchases: [] as CustomerPurchase[], ordersError: null },
         { headers: { 'Set-Cookie': await signOutCookie(request) } },
       );
     }
-    return json({
+    return data({
       store,
       google,
       customer: { nombre: customer.nombre, email: customer.email },
@@ -95,7 +101,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await cancelCustomerOrder(customer.jwt, slug, text('orderId'));
       return redirect(`/tienda/${slug}/cuenta?cancelado=1`);
     } catch (error) {
-      if (error instanceof ApiError) return json({ intent, message: error.message }, { status: error.status });
+      if (error instanceof ApiError) return data({ intent, message: error.message }, { status: error.status });
       throw error;
     }
   }
@@ -107,28 +113,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
       const { url } = await payOrder(customer.jwt, slug, text('orderId'));
       return redirect(url);
     } catch (error) {
-      if (error instanceof ApiError) return json({ intent, message: error.message }, { status: error.status });
+      if (error instanceof ApiError) return data({ intent, message: error.message }, { status: error.status });
       throw error;
     }
   }
 
   const email = text('email');
   const password = String(form.get('password') ?? '');
-  if (!email || !password) return json({ intent, message: 'Completá tu email y tu contraseña.' }, { status: 400 });
+  if (!email || !password) return data({ intent, message: 'Completá tu email y tu contraseña.' }, { status: 400 });
 
   let result;
   if (intent === 'register') {
     const nombre = text('nombre');
-    if (nombre.length < 2) return json({ intent, message: 'Contanos tu nombre.' }, { status: 400 });
-    if (password.length < 8) return json({ intent, message: 'La contraseña tiene que tener al menos 8 caracteres.' }, { status: 400 });
+    if (nombre.length < 2) return data({ intent, message: 'Contanos tu nombre.' }, { status: 400 });
+    if (password.length < 8) return data({ intent, message: 'La contraseña tiene que tener al menos 8 caracteres.' }, { status: 400 });
     result = await storeAuth(slug, 'registro', { nombre, email, password });
   } else if (intent === 'login') {
     result = await storeAuth(slug, 'login', { email, password });
   } else {
-    return json({ intent, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ intent, message: 'Acción desconocida.' }, { status: 400 });
   }
 
-  if (!result.ok) return json({ intent, message: result.message }, { status: 400 });
+  if (!result.ok) return data({ intent, message: result.message }, { status: 400 });
   return redirect(afterSignIn(slug, text('volver') || null), {
     headers: { 'Set-Cookie': await signInCookie(request, slug, result) },
   });

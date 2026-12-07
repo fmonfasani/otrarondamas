@@ -1,5 +1,5 @@
-import { json, redirect, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { data, redirect, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
@@ -22,7 +22,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
     return redirect('/cuenta?unida=1', { headers: { 'Set-Cookie': await buyerSignInCookie(request, login) } });
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message });
+    if (error instanceof ApiError) return data({ error: error.message });
     throw error;
   }
 }

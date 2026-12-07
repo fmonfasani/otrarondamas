@@ -1,4 +1,4 @@
-import { LoaderFunction } from '@remix-run/node';
+import { LoaderFunction } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 
 export const loader: LoaderFunction = async ({ request }) => {

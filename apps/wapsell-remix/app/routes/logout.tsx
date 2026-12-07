@@ -1,4 +1,4 @@
-import { redirect, type ActionFunction } from '@remix-run/node';
+import { redirect, type ActionFunction } from 'react-router';
 import { destroySession, getSession } from '~/services/auth.server';
 
 /**

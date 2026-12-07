@@ -1,10 +1,10 @@
+import { parseFormData } from '@remix-run/form-data-parser';
+import { data } from 'react-router';
 import {
-  json,
   redirect,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
+
   type ActionFunctionArgs,
-} from '@remix-run/node';
+} from 'react-router';
 import { ApiError, apiUpload } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { CHAT_UPLOAD_MAX_BYTES } from '~/utils/messaging';
@@ -14,13 +14,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const slug = params.slug ?? '';
   const customer = await getStoreCustomer(request, slug);
   if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=chat`);
-  const form = await unstable_parseMultipartFormData(
-    request,
-    unstable_createMemoryUploadHandler({ maxPartSize: CHAT_UPLOAD_MAX_BYTES }),
-  ).catch(() => null);
-  if (!form) return json({ ok: false, message: 'El archivo es demasiado grande: fotos, videos y PDF hasta 10 MB.' }, { status: 413 });
+  const form = await parseFormData(request, { maxFileSize: CHAT_UPLOAD_MAX_BYTES, maxFiles: 1, maxTotalSize: CHAT_UPLOAD_MAX_BYTES + 1024 * 1024 }).catch(() => null);
+  if (!form) return data({ ok: false, message: 'El archivo es demasiado grande: fotos, videos y PDF hasta 10 MB.' }, { status: 413 });
   const file = form.get('archivo');
-  if (!(file instanceof File) || file.size === 0) return json({ ok: false, message: 'Elegí una foto, un video o un PDF.' }, { status: 400 });
+  if (!(file instanceof File) || file.size === 0) return data({ ok: false, message: 'Elegí una foto, un video o un PDF.' }, { status: 400 });
   const upload = new FormData();
   upload.append('clientMessageId', crypto.randomUUID());
   // E5: a voice note from the microphone says so, with its length in seconds.
@@ -32,9 +29,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   upload.append('archivo', file, file.name);
   try {
     await apiUpload(customer.jwt, `/${encodeURIComponent(slug)}/tienda/chat/adjuntos`, upload);
-    return json({ ok: true, message: '' });
+    return data({ ok: true, message: '' });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

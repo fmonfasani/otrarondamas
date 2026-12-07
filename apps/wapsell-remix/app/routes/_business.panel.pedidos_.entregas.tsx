@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { CalendarDays, CheckCircle2, Clock, Eye, MapPin, Tag, Truck, User, XCircle } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
@@ -40,7 +40,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       inPeriod(d.createdAt, periodo, now) &&
       matchesSearch(q, d.numero, d.numero ? `N° ${d.numero}` : null, d.cliente, d.repartidor, d.direccion),
   );
-  return json({ page: paginate(filtered, params.get('pagina')), kpis: deliveryKpis(all, now), couriers, filters: { estado, periodo, repartidor, q }, error });
+  return data({ page: paginate(filtered, params.get('pagina')), kpis: deliveryKpis(all, now), couriers, filters: { estado, periodo, repartidor, q }, error });
 }
 
 export default function DeliveriesPage() {

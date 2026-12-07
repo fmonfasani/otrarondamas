@@ -1,16 +1,9 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams } from '@remix-run/react';
+import { platformRequest } from '~/services/platform.server';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
-import {
-  SEVERITY_NAMES,
-  filterHealth,
-  numberText,
-  parseSeverity,
-  platformRequest,
-  type HealthReport,
-  type Severity,
-} from '~/utils/platform';
+import { SEVERITY_NAMES, filterHealth, numberText, parseSeverity, type HealthReport, type Severity } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Salud de negocios · Plataforma · Wapsell' }];
 
@@ -19,7 +12,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const severity = parseSeverity(new URL(request.url).searchParams.get('nivel'));
   const report = await platformRequest<HealthReport>(token, '/health');
-  return json({ report, severity });
+  return data({ report, severity });
 }
 
 const TONE: Record<Severity, string> = {

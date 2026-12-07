@@ -1,12 +1,11 @@
+import { parseFormData } from '@remix-run/form-data-parser';
+import { data } from 'react-router';
 import {
-  json,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
@@ -40,7 +39,7 @@ interface Dossier {
 }
 
 /**
- * Mi legajo — RF-17: the staff member completes their data and uploads the required
+ * Mi legajo — RF-17: the staff member completes their json and uploads the required
  * documents; then the Owner approves it from Equipo. The file's server path is never sent
  * to the browser.
  */
@@ -58,13 +57,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
       }>(token, '/legajo/mi-legajo/estado'),
     ),
   ]);
-  const { DocumentoLegajo, ...data } = dossier;
-  return json({
+  const { DocumentoLegajo, ...json } = dossier;
+  return data({
     rol: (user?.rol as string) ?? '',
     // OR-B4-060: the API's current state wins over the session (a rejection shows right away).
     estadoLegajo: status?.estadoLegajo ?? (user?.estadoLegajo as string | null) ?? null,
     rechazoMotivo: status?.rechazoMotivo ?? null,
-    data,
+    json,
     documents: DocumentoLegajo.map(({ id, tipo, nombreArchivo, vencimiento, createdAt }) => ({
       id,
       tipo,
@@ -80,12 +79,9 @@ type ActionData = { ok: boolean; intent: string; message: string };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const form = await unstable_parseMultipartFormData(
-    request,
-    unstable_createMemoryUploadHandler({ maxPartSize: MAX_DOCUMENT_BYTES }),
-  ).catch(() => null);
+  const form = await parseFormData(request, { maxFileSize: MAX_DOCUMENT_BYTES, maxFiles: 1, maxTotalSize: MAX_DOCUMENT_BYTES + 1024 * 1024 }).catch(() => null);
   if (!form)
-    return json<ActionData>(
+    return data<ActionData>(
       { ok: false, intent: 'upload', message: 'El archivo supera los 10 MB.' },
       { status: 413 },
     );
@@ -99,24 +95,24 @@ export async function action({ request }: ActionFunctionArgs) {
         if (value) body[field.name] = value;
       }
       await apiRequest(token, '/legajo/mi-legajo', { method: 'PATCH', body: JSON.stringify(body) });
-      return json<ActionData>({ ok: true, intent, message: 'Datos guardados.' });
+      return data<ActionData>({ ok: true, intent, message: 'Datos guardados.' });
     }
     if (intent === 'upload') {
       const file = form.get('archivo');
       const tipo = String(form.get('tipo') ?? '');
       const vencimiento = String(form.get('vencimiento') ?? '');
       if (!(file instanceof File) || file.size === 0)
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Elegí el archivo.' },
           { status: 400 },
         );
       if (!DOCUMENT_TYPES.some((d) => d.value === tipo))
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Elegí qué documento es.' },
           { status: 400 },
         );
       if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimiento)) {
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Indicá hasta cuándo vale el documento.' },
           { status: 400 },
         );
@@ -126,12 +122,12 @@ export async function action({ request }: ActionFunctionArgs) {
       upload.append('vencimiento', vencimiento);
       upload.append('archivo', file, file.name);
       await apiUpload(token, '/legajo/mi-legajo/documentos', upload);
-      return json<ActionData>({ ok: true, intent, message: 'Documento subido.' });
+      return data<ActionData>({ ok: true, intent, message: 'Documento subido.' });
     }
-    return json<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError)
-      return json<ActionData>(
+      return data<ActionData>(
         { ok: false, intent, message: error.message },
         { status: error.status },
       );
@@ -141,18 +137,18 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** What Mi legajo says next to the identity check (OR-B4-059). */
 function identityDetail(
-  data: Pick<Dossier, 'identidadEstado' | 'identidadNombre' | 'identidadMotivo' | 'cuil'>,
+  json: Pick<Dossier, 'identidadEstado' | 'identidadNombre' | 'identidadMotivo' | 'cuil'>,
 ) {
-  if (data.identidadEstado === 'VERIFICADA') {
-    return `${data.identidadNombre ?? ''} · CUIL ${formatCuil(data.cuil ?? null) ?? ''}`;
+  if (json.identidadEstado === 'VERIFICADA') {
+    return `${json.identidadNombre ?? ''} · CUIL ${formatCuil(json.cuil ?? null) ?? ''}`;
   }
-  if (data.identidadEstado === 'PENDIENTE')
+  if (json.identidadEstado === 'PENDIENTE')
     return 'Lo estamos consultando con ARCA; tarda unos minutos.';
-  return data.identidadMotivo ?? '';
+  return json.identidadMotivo ?? '';
 }
 
 export default function MyDossier() {
-  const { rol, estadoLegajo, rechazoMotivo, data, documents, missing } =
+  const { rol, estadoLegajo, rechazoMotivo, json, documents, missing } =
     useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -160,7 +156,7 @@ export default function MyDossier() {
   const fields = dossierFieldsFor(rol);
   const progress = dossierProgress(estadoLegajo, missing, rechazoMotivo);
   const needsDocuments = rol !== 'OWNER';
-  const identity = needsDocuments ? identityInfo(data.identidadEstado) : null;
+  const identity = needsDocuments ? identityInfo(json.identidadEstado) : null;
 
   return (
     <div className="ws-page">
@@ -187,8 +183,8 @@ export default function MyDossier() {
         </p>
       )}
 
-      <section className="ws-card" aria-labelledby="data-title">
-        <h2 id="data-title" className="ws-card__title">
+      <section className="ws-card" aria-labelledby="json-title">
+        <h2 id="json-title" className="ws-card__title">
           Datos
         </h2>
         <Form method="post" encType="multipart/form-data" className="ws-pos__checkout">
@@ -199,7 +195,7 @@ export default function MyDossier() {
               <span className="ws-field__control">
                 <input
                   name={field.name}
-                  defaultValue={String(data[field.name as keyof typeof data] ?? '')}
+                  defaultValue={String(json[field.name as keyof typeof json] ?? '')}
                   inputMode={field.inputMode}
                   autoComplete={field.autoComplete}
                 />
@@ -212,7 +208,7 @@ export default function MyDossier() {
           {identity && (
             <output className="ws-meta">
               <span className={`ws-chip ws-chip--${identity.tone}`}>{identity.label}</span>{' '}
-              {identityDetail(data)}
+              {identityDetail(json)}
             </output>
           )}
           <button
