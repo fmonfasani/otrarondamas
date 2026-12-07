@@ -1,4 +1,4 @@
-import { Form, useFetcher, useNavigate } from '@remix-run/react';
+import { Form, useFetcher, useNavigate } from 'react-router';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { formatMoney } from '~/utils/format';
 import { productHref, type Suggestions } from '~/utils/store-browse';
