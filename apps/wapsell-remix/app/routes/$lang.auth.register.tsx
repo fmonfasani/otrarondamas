@@ -1,4 +1,4 @@
-import { redirect, type LoaderFunctionArgs } from '@remix-run/node';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 
 /**
  * ADR-IDN-008 — the business sign-up moved to «Vendé en Wapsell» (/vender, two steps).
