@@ -20,14 +20,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
-RUN npm install --legacy-peer-deps --prefer-offline
+COPY packages/design-system/package.json packages/design-system/package.json
+COPY packages/ui-kit/package.json packages/ui-kit/package.json
+# Reproducible and without third-party install scripts: `npm ci` installs exactly the
+# lockfile (every workspace manifest must be present for it to match) and
+# --ignore-scripts keeps packages from running code at install time. The only
+# install scripts the image needs are Prisma's (they fetch its engines: the query
+# engine for the client and the schema engine that `prisma migrate deploy` uses
+# from this builder image during the deploy), so they run explicitly, by name.
+RUN npm ci --ignore-scripts --prefer-offline \
+    && npm rebuild prisma @prisma/engines
 
 COPY packages/shared-types packages/shared-types
 COPY apps/api apps/api
 
 # shared-types se consume vía tsconfig paths (código .ts fuente), no hace
 # falta compilarlo a JS aparte para que la API lo use.
-RUN npx prisma generate --schema apps/api/prisma/schema.prisma
+RUN ./node_modules/.bin/prisma generate --schema apps/api/prisma/schema.prisma
 RUN npm run build --workspace=@otrarondamas/api
 
 # ---------------------------------------------------------------------------
@@ -41,7 +50,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl curl &&
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
-RUN npm install --omit=dev --legacy-peer-deps --prefer-offline
+COPY packages/design-system/package.json packages/design-system/package.json
+COPY packages/ui-kit/package.json packages/ui-kit/package.json
+# Runtime dependencies only, exactly as locked, no install scripts: the Prisma client
+# engine comes generated from the builder (node_modules/.prisma below).
+RUN npm ci --omit=dev --ignore-scripts --prefer-offline
 
 COPY --from=builder /repo/apps/api/dist apps/api/dist
 COPY --from=builder /repo/apps/api/esm-loader.mjs apps/api/esm-loader.mjs
