@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useNavigation, useParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { requestPasswordReset } from '~/services/password.server';
 
@@ -20,7 +20,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const resend = formData.get('intent') === 'resend';
 
   if (!email) {
-    return json<ActionData>(
+    return data<ActionData>(
       { step: 'request', error: 'Escribe el correo de tu cuenta.', email },
       { status: 400 },
     );
@@ -28,10 +28,10 @@ export async function action({ request }: ActionFunctionArgs) {
   const result = await requestPasswordReset(email);
   if ('error' in result) {
     return resend
-      ? json<ActionData>({ step: 'sent', email, resent: false, error: result.error }, { status: 503 })
-      : json<ActionData>({ step: 'request', error: result.error, email }, { status: 400 });
+      ? data<ActionData>({ step: 'sent', email, resent: false, error: result.error }, { status: 503 })
+      : data<ActionData>({ step: 'request', error: result.error, email }, { status: 400 });
   }
-  return json<ActionData>({ step: 'sent', email, resent: resend });
+  return data<ActionData>({ step: 'sent', email, resent: resend });
 }
 
 export default function RecoverPasswordPage() {
