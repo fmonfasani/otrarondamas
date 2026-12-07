@@ -167,8 +167,39 @@ jobs:
           node-version: '22.x'
           cache: npm
       - run: npm ci --ignore-scripts --prefer-offline --no-audit
-      - name: Block deployment on moderate or higher vulnerabilities
-        run: npm audit --audit-level=moderate
+      # Audit policy (.github/AUDIT-EXCEPTIONS.md): what reaches the production image
+      # blocks at moderate; any dependency (build, test and lint tooling included)
+      # blocks at high or critical. Lower findings in development tooling are
+      # reported by `security-report` and tracked as documented exceptions.
+      - name: Block deployment on moderate or higher vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Block deployment on high or critical vulnerabilities in any dependency
+        run: npm audit --audit-level=high
+
+  security-report:
+    name: Full dependency audit (informational)
+    permissions:
+      contents: read
+    needs: [gates]
+    if: needs.gates.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gates.outputs.deploy_sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit
+      - name: Report every finding, development tooling included (does not block)
+        run: |
+          if npm audit; then
+            echo "No dependency findings."
+          else
+            echo "::warning::Dependency findings below the blocking policy remain; each one must be listed in .github/AUDIT-EXCEPTIONS.md with its scope and review date."
+          fi
 
   web-quality:
     name: Remix storefront quality gates
