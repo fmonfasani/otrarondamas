@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -51,7 +51,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       found.estado === 'RECIBIDA' && search.length >= 2
         ? ((await settle(apiRequest<SearchProduct[]>(token, `/ventas/productos?search=${encodeURIComponent(search)}`))) ?? [])
         : [];
-    return json({ found, role: String(user?.rol ?? ''), method: paid[0]?.medio ?? null, paidBy, search, products });
+    return data({ found, role: String(user?.rol ?? ''), method: paid[0]?.medio ?? null, paidBy, search, products });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -69,58 +69,58 @@ export async function action({ request, params }: ActionFunctionArgs) {
         method: 'PUT',
         body: JSON.stringify({ condition: 'accepted', notes: String(form.get('notes') ?? '').trim() || undefined }),
       });
-      return json({ ok: true, message: 'Devolución autorizada.' });
+      return data({ ok: true, message: 'Devolución autorizada.' });
     }
     if (intent === 'receive') {
       const found = await apiRequest<CustomerReturn>(token, `/devoluciones/${id}`);
       const parsed = destinationsFrom(form, found.items);
-      if (!parsed.ok) return json({ ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
       const note = String(form.get('condition_check') ?? '').trim();
       await apiRequest(token, `/devoluciones/${id}/receive`, {
         method: 'PUT',
         body: JSON.stringify({ items: parsed.items, ...(note ? { condition_check: note } : {}) }),
       });
-      return json({ ok: true, message: 'Productos recibidos.' });
+      return data({ ok: true, message: 'Productos recibidos.' });
     }
     if (intent === 'refund-split') {
       const found = await apiRequest<CustomerReturn>(token, `/devoluciones/${id}`);
       const sale = await apiRequest<{ Pago: Array<{ medio: string; monto: string; estado: string }> }>(token, `/ventas/${encodeURIComponent(found.ventaId)}`);
       const parsed = splitsFrom(form, paidByMethod(sale.Pago));
-      if (!parsed.ok) return json({ ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, `/devoluciones/${id}/process-refund`, { method: 'PUT', body: JSON.stringify({ splits: parsed.splits }) });
-      return json({ ok: true, message: 'Reembolso registrado. La devolución terminó.' });
+      return data({ ok: true, message: 'Reembolso registrado. La devolución terminó.' });
     }
     if (intent === 'refund') {
       const found = await apiRequest<CustomerReturn>(token, `/devoluciones/${id}`);
       const parsed = refundAmountFrom(form, Number(found.montoReembolsable));
-      if (!parsed.ok) return json({ ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
       const notes = String(form.get('notes') ?? '').trim();
       await apiRequest(token, `/devoluciones/${id}/process-refund`, {
         method: 'PUT',
         body: JSON.stringify({ ...(notes ? { notes } : {}), ...(parsed.amount === undefined ? {} : { amount: parsed.amount }) }),
       });
-      return json({ ok: true, message: 'Reembolso registrado. La devolución terminó.' });
+      return data({ ok: true, message: 'Reembolso registrado. La devolución terminó.' });
     }
     if (intent === 'exchange') {
       const parsed = exchangeItemsFrom(form);
-      if (!parsed.ok) return json({ ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
       const medio = String(form.get('medio') ?? '');
       const done = await apiRequest<{ ventaNueva: { id: string; numero: number | null; diferencia: string; resto: string; pendiente: string } }>(
         token,
         `/devoluciones/${id}/exchange`,
         { method: 'PUT', body: JSON.stringify({ items: parsed.items, ...(medio ? { medio } : {}) }) },
       );
-      return json({ ok: true, message: exchangeSummary(done.ventaNueva), saleId: done.ventaNueva.id });
+      return data({ ok: true, message: exchangeSummary(done.ventaNueva), saleId: done.ventaNueva.id });
     }
     if (intent === 'cancel' || intent === 'reject') {
       const motivo = String(form.get('motivo') ?? '').trim();
-      if (!motivo) return json({ ok: false, message: 'Contá el motivo.' }, { status: 400 });
+      if (!motivo) return data({ ok: false, message: 'Contá el motivo.' }, { status: 400 });
       await apiRequest(token, `/devoluciones/${id}/${intent}`, { method: 'PUT', body: JSON.stringify({ motivo }) });
-      return json({ ok: true, message: intent === 'cancel' ? 'Devolución cancelada.' : 'Devolución rechazada: el producto vuelve al cliente.' });
+      return data({ ok: true, message: intent === 'cancel' ? 'Devolución cancelada.' : 'Devolución rechazada: el producto vuelve al cliente.' });
     }
-    return json({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: CODES[error.message] ?? error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: CODES[error.message] ?? error.message }, { status: error.status });
     throw error;
   }
 }
