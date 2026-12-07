@@ -1,5 +1,19 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { Crown, Eye, MessagesSquare, Plus, Repeat, Store, UserPlus, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { initials } from '~/components/panel/AppShell';
@@ -125,7 +139,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId ? settle(apiRequest<Order[]>(token, '/pedidos')) : null,
   ]);
   const all = customers ?? [];
-  return json({
+  return data({
     available: customers !== null,
     kpis: customerKpis(all),
     page: paginate(all.filter((c) => matchesLevel(c, nivel)), url.searchParams.get('pagina')),
@@ -142,7 +156,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   try {
     if (intent === 'create' || intent === 'update') {
       const parsed = customerBody(form, intent === 'update');
