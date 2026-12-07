@@ -86,7 +86,7 @@ describe('inventory helpers', () => {
 
 describe('inventory and purchases routes', () => {
   let api: ReturnType<typeof stubApi>;
-  const post = (handler: typeof inventoryAction, path: string, pairs: Array<[string, string]>) => postTo(handler, path, pairs);
+  const post = (handler: typeof inventoryAction | typeof purchasesAction, path: string, pairs: Array<[string, string]>) => postTo(handler, path, pairs);
   beforeEach(() => {
     api = stubApi('OWNER');
   });
