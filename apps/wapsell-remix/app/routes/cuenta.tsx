@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useLoaderData } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
 
@@ -20,7 +26,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const list = await buyerApi<Business[]>('/negocios');
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
-  return json({ buyer: me.data, businesses: list.ok ? list.data : null, welcome });
+  return data({ buyer: me.data, businesses: list.ok ? list.data : null, welcome });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
