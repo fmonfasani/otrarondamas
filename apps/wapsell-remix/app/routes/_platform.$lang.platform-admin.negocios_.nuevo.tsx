@@ -1,22 +1,11 @@
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import {
-  Form,
-  Link,
-  useActionData,
-  useLoaderData,
-  useNavigation,
-  useParams,
-} from '@remix-run/react';
+import { platformRequest } from '~/services/platform.server';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { newBusinessFrom, platformRequest, slugFrom } from '~/utils/platform';
+import { newBusinessFrom, slugFrom } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Nuevo negocio · Plataforma · Wapsell' }];
 
@@ -37,7 +26,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     token,
     '/businesses/creation-status',
   );
-  return json({ status });
+  return data({ status });
 }
 
 /**
@@ -48,20 +37,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const parsed = newBusinessFrom(await request.formData());
-  if (!parsed.ok) return json({ ok: false as const, message: parsed.message }, { status: 400 });
+  if (!parsed.ok) return data({ ok: false as const, message: parsed.message }, { status: 400 });
   try {
     const created = await apiRequest<Created>(token, '/platform-admin/businesses', {
       method: 'POST',
       body: JSON.stringify(parsed.data),
     });
-    return json({ ok: true as const, created });
+    return data({ ok: true as const, created });
   } catch (error) {
     if (error instanceof ApiError) {
       const message =
         error.status === 403
           ? 'Esta sección es solo para el equipo administrador de Wapsell.'
           : error.message;
-      return json({ ok: false as const, message }, { status: error.status });
+      return data({ ok: false as const, message }, { status: error.status });
     }
     throw error;
   }
