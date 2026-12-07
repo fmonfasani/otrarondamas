@@ -1,4 +1,4 @@
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { FavoriteButton } from './FavoriteButton';
 import { formatMoney } from '~/utils/format';
 import { productPhoto, storeCover, storeLine, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
