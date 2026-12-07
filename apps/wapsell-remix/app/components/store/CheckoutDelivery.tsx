@@ -1,4 +1,4 @@
-import { useFetcher } from '@remix-run/react';
+import { useFetcher } from 'react-router';
 import { useEffect, useState } from 'react';
 import { WapsellMap } from '~/components/map/WapsellMap';
 import { ARGENTINA_CENTER, type LatLng } from '~/utils/map';
