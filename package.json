@@ -50,5 +50,10 @@
   },
   "dependencies": {
     "twilio": "^6.2.0"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.1"
+    }
   }
 }
