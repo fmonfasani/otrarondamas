@@ -7,7 +7,7 @@ import {
   useNavigation,
   useParams,
   useSearchParams,
-} from '@remix-run/react';
+} from 'react-router';
 import { isCut, useRetryOnCut, type ConnectionCut } from '~/utils/connection';
 import { CutNotice } from './CutNotice';
 
