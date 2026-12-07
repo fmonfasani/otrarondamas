@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useFetcher, useLoaderData, useParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Link, useFetcher, useLoaderData, useParams } from 'react-router';
 import { useEffect, useState } from 'react';
 import { CircleDollarSign, Clock, Eye, Minus, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
@@ -60,9 +66,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const q = new URL(request.url).searchParams.get('q')?.trim() ?? '';
   if (q) {
-    if (q.length < 2) return json({ kind: 'search' as const, results: [] as SearchProduct[] });
+    if (q.length < 2) return data({ kind: 'search' as const, results: [] as SearchProduct[] });
     const results = await settle(apiRequest<SearchProduct[]>(token, `/ventas/productos?search=${encodeURIComponent(q)}`));
-    return json({ kind: 'search' as const, results: results ?? [] });
+    return data({ kind: 'search' as const, results: results ?? [] });
   }
   const todayStart = startOfTodayBA();
   const yesterdayStart = startOfTodayBA(new Date(Date.now() - 86_400_000));
@@ -73,7 +79,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<Customer[]>(token, '/clientes')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
   ]);
-  return json({
+  return data({
     kind: 'page' as const,
     sales: today,
     yesterdayCount: yesterday?.total ?? null,
@@ -98,6 +104,28 @@ async function todaySales(token: string, since: string): Promise<SaleRow[]> {
 
 type ActionData = { intent: string; ok: boolean; message?: string; total?: string; lineas?: QuoteLine[] };
 
+async function registerSalePayment(
+  token: string,
+  sale: { id: string; total: string },
+  payment: Extract<ReturnType<typeof paymentFrom>, { ok: true }>,
+  saleKey: string,
+) {
+  const base = `/panel/ventas/${sale.id}`;
+  try {
+    await apiRequest(token, `/ventas/${sale.id}/pagos`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined),
+        monto: Number(sale.total),
+      }),
+    });
+    return null;
+  } catch (error) {
+    const reason = error instanceof ApiError ? saleErrorMessage(error.message) : 'No pudimos registrar el pago.';
+    return redirect(`${base}?pago=pendiente&motivo=${encodeURIComponent(reason)}`);
+  }
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -110,7 +138,7 @@ export async function action({ request }: ActionFunctionArgs) {
       return [];
     }
   })();
-  if (!items) return json<ActionData>({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
+  if (!items) return data<ActionData>({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
   const clienteId = String(form.get('clienteId') ?? '') || undefined;
   // OR-B4-051 rule 1: the method the whole sale is paid with may carry a discount; the API prices it.
   const medioPago = String(form.get('medio') ?? '') || undefined;
@@ -122,9 +150,9 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify(body),
       });
-      return json<ActionData>({ intent, ok: true, total: quote.total, lineas: quote.lineas });
+      return data<ActionData>({ intent, ok: true, total: quote.total, lineas: quote.lineas });
     }
-    if (intent !== 'sell') return json<ActionData>({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    if (intent !== 'sell') return data<ActionData>({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
 
     const medio = String(form.get('medio') ?? '') as PaymentMethod;
     // Cash needs an open register; checked before the sale so stock is not taken for a sale
@@ -132,35 +160,26 @@ export async function action({ request }: ActionFunctionArgs) {
     if (medio === 'efectivo') {
       const cash = await apiRequest<CashStatus>(token, '/caja/estado');
       if (!cash.aperturaVigente) {
-        return json<ActionData>({ intent, ok: false, message: saleErrorMessage('CAJA_CERRADA') }, { status: 409 });
+        return data<ActionData>({ intent, ok: false, message: saleErrorMessage('CAJA_CERRADA') }, { status: 409 });
       }
     }
     const quoted = await apiRequest<{ total: string }>(token, '/ventas/cotizacion', { method: 'POST', body: JSON.stringify(body) });
     const payment = paymentFrom(form, Number(quoted.total));
-    if (!payment.ok) return json<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
+    if (!payment.ok) return data<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
 
     const saleKey = String(form.get('idempotencyKey') ?? '');
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
       body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined }),
     });
-    const base = `/panel/ventas/${sale.id}`;
-    try {
-      // The sale's own total, in case prices changed between the quote and the sale.
-      await apiRequest(token, `/ventas/${sale.id}/pagos`, {
-        method: 'POST',
-        // Derived from the sale's key: a resubmitted checkout returns the same sale and payment.
-        body: JSON.stringify({ ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined), monto: Number(sale.total) }),
-      });
-    } catch (error) {
-      // The sale exists (stock taken): finish charging it from its page.
-      const reason = error instanceof ApiError ? saleErrorMessage(error.message) : 'No pudimos registrar el pago.';
-      return redirect(`${base}?pago=pendiente&motivo=${encodeURIComponent(reason)}`);
-    }
-    return redirect(`${base}?nueva=1`);
+    // The sale's own total is used in case prices changed between the quote and the sale.
+    // A failed charge leaves the created sale available for payment from its detail page.
+    const paymentFailure = await registerSalePayment(token, sale, payment, saleKey);
+    if (paymentFailure) return paymentFailure;
+    return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
     if (error instanceof ApiError) {
-      return json<ActionData>({ intent, ok: false, message: saleErrorMessage(error.message, lines) }, { status: error.status });
+      return data<ActionData>({ intent, ok: false, message: saleErrorMessage(error.message, lines) }, { status: error.status });
     }
     throw error;
   }
