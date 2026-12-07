@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData, useSearchParams } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
@@ -22,10 +22,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       token,
       `/auditoria?${auditQuery(search, { page: String(page) })}`,
     );
-    return json({ list, error: null as string | null });
+    return data({ list, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && error.status === 400) {
-      return json({ list: null, error: error.message });
+      return data({ list: null, error: error.message });
     }
     throw error;
   }
