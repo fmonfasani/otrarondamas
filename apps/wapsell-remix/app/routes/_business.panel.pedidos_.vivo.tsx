@@ -1,5 +1,13 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteLoaderData } from '@remix-run/react';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRevalidator,
+  useRouteLoaderData,
+} from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bike, ChefHat, PackageCheck, Truck } from 'lucide-react';
 import { KpiCards, PageHeader } from '~/components/panel/PageParts';
@@ -51,10 +59,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       orEmpty(apiRequest<Courier[]>(token, '/pedidos/repartidores'), [] as Courier[]),
       orEmpty(apiRequest<CourierOwed[]>(token, '/pedidos/repartidores/a-pagar'), null as CourierOwed[] | null),
     ]);
-    return json({ board, couriers, owed, error: null as string | null, ahora: Date.now() });
+    return data({ board, couriers, owed, error: null as string | null, ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError) {
-      return json({ board: { pausadoHasta: null, pedidos: [] } as Board, couriers: [] as Courier[], owed: null as CourierOwed[] | null, error: error.message, ahora: Date.now() });
+      return data({ board: { pausadoHasta: null, pedidos: [] } as Board, couriers: [] as Courier[], owed: null as CourierOwed[] | null, error: error.message, ahora: Date.now() });
     }
     throw error;
   }
@@ -69,45 +77,45 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'accept') {
       const minutes = Number(form.get('minutos'));
       if (!PREPARATION_OPTIONS.includes(minutes as (typeof PREPARATION_OPTIONS)[number])) {
-        return json<ActionData>({ ok: false, message: 'Elegí 10, 20 o 30 minutos.' }, { status: 400 });
+        return data<ActionData>({ ok: false, message: 'Elegí 10, 20 o 30 minutos.' }, { status: 400 });
       }
       await apiRequest(token, `/pedidos/${id}/estado`, {
         method: 'PATCH',
         body: JSON.stringify({ estado: 'CONFIRMADO', minutosPreparacion: minutes }),
       });
-      return json<ActionData>({ ok: true, message: `Aceptado: listo en ${minutes} minutos. Le avisamos al cliente.` });
+      return data<ActionData>({ ok: true, message: `Aceptado: listo en ${minutes} minutos. Le avisamos al cliente.` });
     }
     if (intent === 'reject') {
       const motivo = String(form.get('motivo') ?? '').trim();
-      if (!motivo) return json<ActionData>({ ok: false, message: 'Contale al cliente por qué lo rechazás.' }, { status: 400 });
+      if (!motivo) return data<ActionData>({ ok: false, message: 'Contale al cliente por qué lo rechazás.' }, { status: 400 });
       await apiRequest(token, `/pedidos/${id}/cancel`, { method: 'POST', body: JSON.stringify({ motivo }) });
-      return json<ActionData>({ ok: true, message: 'Rechazado. Le devolvemos el dinero al cliente por Mercado Pago.' });
+      return data<ActionData>({ ok: true, message: 'Rechazado. Le devolvemos el dinero al cliente por Mercado Pago.' });
     }
     if (intent === 'move') {
       const estado = String(form.get('estado') ?? '');
-      if (!MOVABLE_STATES.has(estado)) return json<ActionData>({ ok: false, message: 'Ese cambio de estado no existe.' }, { status: 400 });
+      if (!MOVABLE_STATES.has(estado)) return data<ActionData>({ ok: false, message: 'Ese cambio de estado no existe.' }, { status: 400 });
       await apiRequest(token, `/pedidos/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) });
-      return json<ActionData>({ ok: true, message: 'Listo, actualizado.' });
+      return data<ActionData>({ ok: true, message: 'Listo, actualizado.' });
     }
     if (intent === 'assign') {
       const usuarioId = String(form.get('usuarioId') ?? '');
-      if (!usuarioId) return json<ActionData>({ ok: false, message: 'Elegí quién lo lleva.' }, { status: 400 });
+      if (!usuarioId) return data<ActionData>({ ok: false, message: 'Elegí quién lo lleva.' }, { status: 400 });
       await apiRequest(token, `/pedidos/${id}/repartidor`, { method: 'PUT', body: JSON.stringify({ usuarioId }) });
-      return json<ActionData>({ ok: true, message: 'Asignado. Le aparece en su pantalla de entregas.' });
+      return data<ActionData>({ ok: true, message: 'Asignado. Le aparece en su pantalla de entregas.' });
     }
     if (intent === 'payCourier') {
       const courier = encodeURIComponent(String(form.get('usuarioId') ?? ''));
       const paid = await apiRequest<{ envios: number; monto: string }>(token, `/pedidos/repartidores/${courier}/pagar`, { method: 'POST' });
-      return json<ActionData>({ ok: true, message: `Pagado: ${formatMoney(paid.monto)} de ${paid.envios} envíos.` });
+      return data<ActionData>({ ok: true, message: `Pagado: ${formatMoney(paid.monto)} de ${paid.envios} envíos.` });
     }
     if (intent === 'pause') {
       const minutos = form.get('minutos') === '30' ? 30 : 0;
       await apiRequest(token, '/pedidos/pausa', { method: 'PUT', body: JSON.stringify({ minutos }) });
-      return json<ActionData>({ ok: true, message: minutos ? 'Pausado: no entran pedidos nuevos por 30 minutos.' : 'Volviste a recibir pedidos.' });
+      return data<ActionData>({ ok: true, message: minutos ? 'Pausado: no entran pedidos nuevos por 30 minutos.' : 'Volviste a recibir pedidos.' });
     }
-    return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
-    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }
