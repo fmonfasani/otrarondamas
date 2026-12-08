@@ -7,6 +7,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { Card, DevNav, EstadoPill, Tag, control, field, primaryButton, secondaryButton } from '~/components/platform/DevParts';
 import { formatDateTime } from '~/utils/format';
+import { SeguimientoCard } from '~/components/platform/SeguimientoCard';
 import {
   ACTIVIDAD_ESTADOS,
   ALCANCES,
@@ -19,6 +20,7 @@ import {
   proyectoCode,
   ticketCode,
   type DevProyectoRow,
+  type DevSeguimiento,
   type DevTicketCanvas,
   type DevTicketEstado,
 } from '~/utils/desarrollo';
@@ -32,12 +34,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const id = params.id ?? '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Response('Ticket no encontrado', { status: 404 });
-  const [ticket, proyectos] = await Promise.all([
+  const [ticket, proyectos, seguimiento] = await Promise.all([
     platformRequest<DevTicketCanvas>(token, `/desarrollo/tickets/${id}`),
     platformRequest<DevProyectoRow[]>(token, '/desarrollo/proyectos'),
+    platformRequest<DevSeguimiento>(token, `/desarrollo/seguimiento?tipo=TICKET&id=${id}`),
   ]);
   return data({
     ticket,
+    seguimiento,
     proyectos: proyectos
       .filter((p) => !['FINALIZADO', 'CANCELADO'].includes(p.estado) || p.id === ticket.proyecto?.id)
       .map((p) => ({ id: p.id, numero: p.numero, nombre: p.nombre })),
@@ -162,7 +166,7 @@ function MoveForm({ ticket }: Readonly<{ ticket: DevTicketCanvas }>) {
 }
 
 export default function TicketCanvas() {
-  const { ticket, proyectos } = useLoaderData<typeof loader>();
+  const { ticket, proyectos, seguimiento } = useLoaderData<typeof loader>();
   const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const closed = ticket.siguientes.length === 0;
@@ -298,6 +302,8 @@ export default function TicketCanvas() {
               )}
             </Card>
           )}
+
+          <SeguimientoCard seguimiento={seguimiento} />
 
           <Card title="Comentarios">
             <ul className="grid gap-3">

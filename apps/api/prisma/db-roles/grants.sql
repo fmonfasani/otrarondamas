@@ -30,4 +30,5 @@ REVOKE ALL ON "DesignTokenVersion" FROM wapsell_app;
 -- DevEvento is append-only (its trigger refuses UPDATE and DELETE for every role).
 REVOKE ALL ON "DevTicket", "DevTicketComentario", "DevTicketActividad", "DevEvento" FROM wapsell_app;
 REVOKE ALL ON "DevCiclo", "DevPrograma", "DevProyecto", "DevProyectoCiclo", "DevHito", "DevEntregable" FROM wapsell_app;
+REVOKE ALL ON "DevDecision", "DevDecisionAfecta", "DevRiesgo", "DevDependencia" FROM wapsell_app;
 REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;
