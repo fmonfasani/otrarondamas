@@ -163,8 +163,9 @@ describe('P38 — Gestión de Desarrollo (transición de ciclos y releases)', ()
     await w.post(`/ciclos/${ciclo}/siguiente`, { nombre: `Otra vez ${suffix}` }).expect(409);
 
     const p = await w.get(`/proyectos/${sigue}`).expect(200);
-    expect(p.body.ciclos.map((c: { id: string }) => c.id).sort()).toEqual(
-      [ciclo, siguiente].sort(),
+    const byId = (a: string, b: string) => a.localeCompare(b);
+    expect(p.body.ciclos.map((c: { id: string }) => c.id).sort(byId)).toEqual(
+      [ciclo, siguiente].sort(byId),
     );
     const cancelled = await w.get(`/proyectos/${termina}`).expect(200);
     expect(cancelled.body.ciclos.map((c: { id: string }) => c.id)).toEqual([ciclo]);

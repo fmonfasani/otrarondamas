@@ -17,7 +17,7 @@ import type {
 
 type Tx = Prisma.TransactionClient;
 const pad = (n: number) => String(n).padStart(3, '0');
-const DONE = ['FINALIZADO', 'CANCELADO'];
+const DONE = new Set(['FINALIZADO', 'CANCELADO']);
 const CLOSED_TICKET = ['RESUELTO', 'CERRADO', 'RECHAZADO'];
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -86,7 +86,7 @@ export class LifecycleService {
         .filter((p) => p.DevProyecto.estado === 'CANCELADO')
         .map((p) => row(p.DevProyecto)),
       proyectosContinuan: proyectos
-        .filter((p) => !DONE.includes(p.DevProyecto.estado))
+        .filter((p) => !DONE.has(p.DevProyecto.estado))
         .map((p) => row(p.DevProyecto)),
       ticketsAbiertos,
       riesgosAbiertos,
@@ -142,7 +142,7 @@ export class LifecycleService {
   /** Called inside the cycle's close: the transition must say what was reached and learned. */
   async freezeOnClose(cicloId: string, tx: Tx) {
     const transicion = await tx.devTransicion.findUnique({ where: { cicloId } });
-    if (!transicion || !transicion.alcanzados.trim() || !transicion.aprendizajes.trim()) {
+    if (!transicion?.alcanzados.trim() || !transicion.aprendizajes.trim()) {
       throw new BadRequestException(
         'Para cerrar el ciclo, completá su transición: qué se alcanzó y qué se aprendió',
       );
@@ -171,7 +171,7 @@ export class LifecycleService {
     const t = ciclo.DevTransicion;
     if (!t) throw new ConflictException('Ese ciclo no tiene transición');
     if (t.siguienteCicloId) throw new ConflictException('Ese ciclo ya tiene su ciclo siguiente');
-    const continuan = ciclo.DevProyectoCiclo.filter((pc) => !DONE.includes(pc.DevProyecto.estado));
+    const continuan = ciclo.DevProyectoCiclo.filter((pc) => !DONE.has(pc.DevProyecto.estado));
     const diagnostico = [
       `Viene del Ciclo ${ciclo.numero} · ${ciclo.nombre}.`,
       t.parciales && `Parcialmente alcanzado: ${t.parciales}`,
