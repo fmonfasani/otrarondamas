@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { Card, EstadoPill, Tag, control, field, primaryButton, secondaryButton } from '~/components/platform/DevParts';
+import { Card, DevNav, EstadoPill, Tag, control, field, primaryButton, secondaryButton } from '~/components/platform/DevParts';
 import { formatDateTime } from '~/utils/format';
 import {
   ACTIVIDAD_ESTADOS,
@@ -16,7 +16,9 @@ import {
   describeEvent,
   estadoOf,
   moveNeeds,
+  proyectoCode,
   ticketCode,
+  type DevProyectoRow,
   type DevTicketCanvas,
   type DevTicketEstado,
 } from '~/utils/desarrollo';
@@ -30,8 +32,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const id = params.id ?? '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Response('Ticket no encontrado', { status: 404 });
-  const ticket = await platformRequest<DevTicketCanvas>(token, `/desarrollo/tickets/${id}`);
-  return data({ ticket });
+  const [ticket, proyectos] = await Promise.all([
+    platformRequest<DevTicketCanvas>(token, `/desarrollo/tickets/${id}`),
+    platformRequest<DevProyectoRow[]>(token, '/desarrollo/proyectos'),
+  ]);
+  return data({
+    ticket,
+    proyectos: proyectos
+      .filter((p) => !['FINALIZADO', 'CANCELADO'].includes(p.estado) || p.id === ticket.proyecto?.id)
+      .map((p) => ({ id: p.id, numero: p.numero, nombre: p.nombre })),
+  });
 }
 
 const BASE = '/platform-admin/desarrollo';
@@ -66,6 +76,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         fechaObjetivo: text('fechaObjetivo') ? `${text('fechaObjetivo')}T12:00:00-03:00` : '',
         criteriosAceptacion: text('criteriosAceptacion'),
         proximaAccion: text('proximaAccion'),
+        proyectoId: text('proyectoId'),
       });
       return data({ intent, ok: true, message: 'Cambios guardados.' });
     }
@@ -151,7 +162,7 @@ function MoveForm({ ticket }: Readonly<{ ticket: DevTicketCanvas }>) {
 }
 
 export default function TicketCanvas() {
-  const { ticket } = useLoaderData<typeof loader>();
+  const { ticket, proyectos } = useLoaderData<typeof loader>();
   const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const closed = ticket.siguientes.length === 0;
@@ -159,6 +170,7 @@ export default function TicketCanvas() {
 
   return (
     <PlatformShell title={`${ticketCode(ticket.numero)} · ${ticket.titulo}`} subtitle="Canvas de seguimiento">
+      <DevNav />
       <p>
         <Link to={`/${lang}/platform-admin/desarrollo`} className="text-sm underline">← Volver a los tickets</Link>
       </p>
@@ -175,6 +187,11 @@ export default function TicketCanvas() {
             <Tag>{ticket.severidad}</Tag>
           </div>
           {ticket.bloqueo && <p className="mt-3 text-sm font-medium text-[color:var(--action-primary-strong)]">Bloqueado: {ticket.bloqueo}</p>}
+          {ticket.proyecto && (
+            <p className="mt-3 text-sm"><b>Proyecto:</b>{' '}
+              <Link className="underline" to={`/${lang}/platform-admin/desarrollo/proyectos/${ticket.proyecto.id}`}>{proyectoCode(ticket.proyecto.numero)} · {ticket.proyecto.nombre}</Link>
+            </p>
+          )}
           <p className="mt-3 text-sm"><b>Próxima acción:</b> {ticket.proximaAccion ?? 'sin definir'}{ticket.responsable ? ` · ${ticket.responsable}` : ''}</p>
         </div>
         <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -217,6 +234,12 @@ export default function TicketCanvas() {
                 </label>
                 <label className="grid gap-1 text-sm">Responsable<input name="responsable" maxLength={120} defaultValue={ticket.responsable ?? ''} className={field} /></label>
                 <label className="grid gap-1 text-sm">Fecha objetivo<input type="date" name="fechaObjetivo" defaultValue={dateInput(ticket.fechaObjetivo)} className={field} /></label>
+                <label className="grid gap-1 text-sm md:col-span-2">Proyecto
+                  <select name="proyectoId" defaultValue={ticket.proyecto?.id ?? ''} className={field}>
+                    <option value="">Sin proyecto</option>
+                    {proyectos.map((p) => <option key={p.id} value={p.id}>{proyectoCode(p.numero)} · {p.nombre}</option>)}
+                  </select>
+                </label>
                 <label className="grid gap-1 text-sm md:col-span-2">Próxima acción<input name="proximaAccion" maxLength={300} defaultValue={ticket.proximaAccion ?? ''} className={field} /></label>
                 <div className="md:col-span-2"><button type="submit" className={primaryButton}>Guardar</button></div>
               </fieldset>

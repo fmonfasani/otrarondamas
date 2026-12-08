@@ -100,6 +100,10 @@ export class UpdateDevTicketDto {
   @IsString()
   @MaxLength(300)
   proximaAccion?: string;
+  /** Corte 2: the project of this ticket; '' unlinks it. */
+  @IsOptional()
+  @IsString()
+  proyectoId?: string;
 }
 
 export class MoveDevTicketDto {

@@ -32,6 +32,7 @@ const EDITABLE = [
   'fechaObjetivo',
   'criteriosAceptacion',
   'proximaAccion',
+  'proyectoId',
 ] as const;
 
 /** Required text fields keep '' when cleared; optional ones become null; the date is parsed. */
@@ -193,6 +194,7 @@ export class DevelopmentService {
       where: { id },
       include: {
         Empresa: { select: { nombre: true, slug: true } },
+        DevProyecto: { select: { id: true, numero: true, nombre: true } },
         PedidoWapsell: { select: { id: true, tipo: true, estado: true, respuesta: true } },
         DevTicketComentario: { orderBy: { createdAt: 'asc' } },
         DevTicketActividad: { orderBy: { createdAt: 'asc' } },
@@ -204,10 +206,18 @@ export class DevelopmentService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
-    const { Empresa, PedidoWapsell, DevTicketComentario, DevTicketActividad, ...rest } = ticket;
+    const {
+      Empresa,
+      DevProyecto,
+      PedidoWapsell,
+      DevTicketComentario,
+      DevTicketActividad,
+      ...rest
+    } = ticket;
     return {
       ...rest,
       negocio: Empresa,
+      proyecto: DevProyecto,
       pedido: PedidoWapsell,
       comentarios: DevTicketComentario,
       actividades: DevTicketActividad,
@@ -220,6 +230,12 @@ export class DevelopmentService {
     const current = await this.prisma.devTicket.findUnique({ where: { id } });
     if (!current) throw new NotFoundException('Ticket no encontrado');
     if (FINAL.includes(current.estado)) throw new ConflictException('El ticket está cerrado');
+    if (
+      dto.proyectoId &&
+      !(await this.prisma.devProyecto.count({ where: { id: dto.proyectoId } }))
+    ) {
+      throw new BadRequestException('Ese proyecto no existe');
+    }
     const data: Prisma.DevTicketUpdateInput = {};
     const antes: Record<string, unknown> = {};
     const despues: Record<string, unknown> = {};
@@ -241,7 +257,7 @@ export class DevelopmentService {
     await this.prisma.$transaction(async (tx) => {
       const changed = await tx.devTicket.updateMany({
         where: { id, updatedAt: current.updatedAt },
-        data: data as Prisma.DevTicketUpdateManyMutationInput,
+        data: data as Prisma.DevTicketUncheckedUpdateManyInput,
       });
       if (changed.count !== 1)
         throw new ConflictException('El ticket cambió mientras lo editabas; recargá');

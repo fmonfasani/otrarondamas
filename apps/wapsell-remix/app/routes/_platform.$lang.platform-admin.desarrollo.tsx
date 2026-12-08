@@ -10,7 +10,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } fr
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
-import { EstadoPill, Tag, control, field, primaryButton } from '~/components/platform/DevParts';
+import { DevNav, EstadoPill, Tag, control, field, primaryButton } from '~/components/platform/DevParts';
 import { formatDateTime } from '~/utils/format';
 import {
   ALCANCES,
@@ -98,6 +98,7 @@ export default function GestionDesarrollo() {
 
   return (
     <PlatformShell title="Gestión de Desarrollo" subtitle="Tickets de la evolución de Wapsell: internos y de los negocios">
+      <DevNav />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Abiertos" value={String(count(resumen.porEstado, OPEN))} detail={`${resumen.porEstado.BLOQUEADO ?? 0} bloqueados`} />
         <MetricCard label="De clientes / internos" value={`${resumen.porOrigen.CLIENTE ?? 0} / ${resumen.porOrigen.INTERNO ?? 0}`} />

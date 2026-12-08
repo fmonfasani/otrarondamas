@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NavLink, useParams } from 'react-router';
 import { estadoOf } from '~/utils/desarrollo';
 
 const TONES: Record<string, string> = {
@@ -9,9 +10,12 @@ const TONES: Record<string, string> = {
   danger: 'bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
 };
 
-/** The state of a ticket as a pill (Design System 2.0 status tokens). */
-export function EstadoPill({ estado }: Readonly<{ estado: string }>) {
-  const e = estadoOf(estado);
+/** A state as a pill (Design System 2.0 status tokens); tickets by default. */
+export function EstadoPill({
+  estado,
+  of = estadoOf,
+}: Readonly<{ estado: string; of?: (value: string) => { label: string; tone: string } }>) {
+  const e = of(estado);
   return (
     <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${TONES[e.tone]}`}>
       {e.label}
@@ -46,3 +50,32 @@ export const primaryButton =
   'rounded-full bg-[color:var(--action-primary)] px-5 py-2 text-sm font-semibold text-[color:var(--on-action-primary)] disabled:opacity-60';
 export const secondaryButton =
   'rounded-full border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold hover:bg-[color:var(--background-default)] disabled:opacity-60';
+
+const SECTIONS: Array<[string, string]> = [
+  ['', 'Tickets'],
+  ['/proyectos', 'Proyectos'],
+  ['/evolucion', 'Evolución'],
+  ['/roadmap', 'Roadmap'],
+];
+
+/** The sections of Gestión de Desarrollo. */
+export function DevNav() {
+  const { lang = 'es' } = useParams();
+  const base = `/${lang}/platform-admin/desarrollo`;
+  return (
+    <nav className="flex flex-wrap gap-1 border-b border-[color:var(--border-default)]" aria-label="Gestión de Desarrollo">
+      {SECTIONS.map(([path, name]) => (
+        <NavLink
+          key={path}
+          to={`${base}${path}`}
+          end={path === ''}
+          className={({ isActive }) =>
+            `-mb-px border-b-2 px-4 py-2 text-sm ${isActive ? 'border-[color:var(--action-primary)] font-semibold' : 'border-transparent text-[color:var(--text-secondary)]'}`
+          }
+        >
+          {name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
