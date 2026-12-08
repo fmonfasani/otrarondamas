@@ -1,6 +1,7 @@
 import { platformRequest } from '~/services/platform.server';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useParams } from 'react-router';
+import type { ReactNode } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { Card, DevNav, TonePill } from '~/components/platform/DevParts';
@@ -77,6 +78,35 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 const day = (value: string | null) => (value ? value.slice(0, 10) : '—');
 
+type Bar = ReturnType<typeof ganttBar>;
+
+function GanttRow({
+  label,
+  sub,
+  bar,
+  tone,
+  today,
+  children,
+}: Readonly<{ label: ReactNode; sub?: string; bar: Bar; tone: string; today: Bar; children?: ReactNode }>) {
+  return (
+    <div className="grid grid-cols-[16rem_1fr] items-center gap-3 border-b border-[color:var(--border-default)] py-2 last:border-0">
+      <div className="min-w-0 text-sm">
+        <div className="truncate">{label}</div>
+        {sub && <div className="truncate text-xs text-[color:var(--text-secondary)]">{sub}</div>}
+      </div>
+      <div className="relative h-6 rounded bg-[color:var(--background-subtle)]">
+        {today && <span className="absolute inset-y-0 w-px bg-[color:var(--action-primary-strong)]" style={{ left: `${today.left}%` }} aria-hidden="true" />}
+        {bar ? (
+          <span className={`absolute inset-y-1 rounded ${tone}`} style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
+        ) : (
+          <span className="absolute inset-0 grid place-items-center text-xs text-[color:var(--text-secondary)]">sin fechas</span>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function GanttView({ gantt, cerrados }: Readonly<{ gantt: Gantt; cerrados: boolean }>) {
   const { lang = 'es' } = useParams();
   const range = ganttRange([
@@ -88,19 +118,6 @@ function GanttView({ gantt, cerrados }: Readonly<{ gantt: Gantt; cerrados: boole
     return <p className="text-sm text-[color:var(--text-secondary)]">Todavía no hay fechas cargadas. Poné inicio y fecha objetivo en los proyectos para verlos acá.</p>;
   }
   const todayBar = ganttBar(range, new Date().toISOString(), null);
-  const Row = ({ label, sub, bar, tone, children }: Readonly<{ label: React.ReactNode; sub?: string; bar: ReturnType<typeof ganttBar>; tone: string; children?: React.ReactNode }>) => (
-    <div className="grid grid-cols-[16rem_1fr] items-center gap-3 border-b border-[color:var(--border-default)] py-2 last:border-0">
-      <div className="min-w-0 text-sm">
-        <div className="truncate">{label}</div>
-        {sub && <div className="truncate text-xs text-[color:var(--text-secondary)]">{sub}</div>}
-      </div>
-      <div className="relative h-6 rounded bg-[color:var(--background-subtle)]">
-        {todayBar && <span className="absolute inset-y-0 w-px bg-[color:var(--action-primary-strong)]" style={{ left: `${todayBar.left}%` }} aria-hidden="true" />}
-        {bar ? <span className={`absolute inset-y-1 rounded ${tone}`} style={{ left: `${bar.left}%`, width: `${bar.width}%` }} /> : <span className="absolute inset-0 grid place-items-center text-xs text-[color:var(--text-secondary)]">sin fechas</span>}
-        {children}
-      </div>
-    </div>
-  );
   return (
     <>
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--text-secondary)]">
@@ -110,23 +127,24 @@ function GanttView({ gantt, cerrados }: Readonly<{ gantt: Gantt; cerrados: boole
       <div className="overflow-x-auto">
         <div className="min-w-[760px]">
           {gantt.ciclos.map((c) => (
-            <Row key={c.id} label={<b>Ciclo {c.numero} · {c.nombre}</b>} sub={cicloEstadoOf(c.estado).label} tone="bg-[color:var(--status-info-bg)] border border-[color:var(--status-info-fg)]" bar={ganttBar(range, c.inicio, c.cierreReal ?? c.cierrePrevisto)} />
+            <GanttRow key={c.id} today={todayBar} label={<b>Ciclo {c.numero} · {c.nombre}</b>} sub={cicloEstadoOf(c.estado).label} tone="bg-[color:var(--status-info-bg)] border border-[color:var(--status-info-fg)]" bar={ganttBar(range, c.inicio, c.cierreReal ?? c.cierrePrevisto)} />
           ))}
           {gantt.proyectos.map((p) => (
-            <Row
+            <GanttRow
               key={p.id}
+              today={todayBar}
               label={<Link className="hover:underline" to={`/${lang}/platform-admin/desarrollo/proyectos/${p.id}`}>{p.codigo} · {p.nombre}</Link>}
-              sub={`${proyectoEstadoOf(p.estado).label} · ${p.avance}%${p.programa ? ` · ${p.programa}` : ''}`}
+              sub={[proyectoEstadoOf(p.estado).label, `${p.avance}%`, p.programa].filter(Boolean).join(' · ')}
               tone="bg-[color:var(--action-primary)]"
               bar={ganttBar(range, p.inicio, p.fin)}
             >
               {p.hitos.map((h) => {
                 const at = ganttBar(range, h.fechaReal ?? h.fechaPrevista, null);
                 return at ? (
-                  <span key={h.id} title={`${h.nombre} · ${day(h.fechaReal ?? h.fechaPrevista)}${h.fechaReal ? ' (cumplido)' : ''}`} className={`absolute top-0 -translate-x-1/2 text-sm ${h.fechaReal ? 'text-[color:var(--status-success-strong)]' : ''}`} style={{ left: `${at.left}%` }}>◆</span>
+                  <span key={h.id} title={[h.nombre, day(h.fechaReal ?? h.fechaPrevista), h.fechaReal ? '(cumplido)' : ''].filter(Boolean).join(' · ')} className={`absolute top-0 -translate-x-1/2 text-sm ${h.fechaReal ? 'text-[color:var(--status-success-strong)]' : ''}`} style={{ left: `${at.left}%` }}>◆</span>
                 ) : null;
               })}
-            </Row>
+            </GanttRow>
           ))}
         </div>
       </div>
@@ -162,13 +180,13 @@ function CalendarView({ calendario }: Readonly<{ calendario: Calendario }>) {
             <tr>{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => <th key={d} className="p-2 text-left text-[color:var(--text-secondary)]">{d}</th>)}</tr>
           </thead>
           <tbody>
-            {monthGrid(calendario.mes).map((week, i) => (
-              <tr key={i}>
+            {monthGrid(calendario.mes).map((week) => (
+              <tr key={`w${week.find((d) => d !== null)}`}>
                 {week.map((d, j) => (
-                  <td key={j} className="h-24 border border-[color:var(--border-default)] p-1 align-top">
+                  <td key={d ?? `blank-${week.find((x) => x !== null)}-${j}`} className="h-24 border border-[color:var(--border-default)] p-1 align-top">
                     {d && <div className="font-semibold">{d}</div>}
-                    {d && (byDay.get(d) ?? []).map((item, k) => (
-                      <Link key={k} to={href(item.ref)} title={`${CALENDARIO_TIPOS[item.tipo] ?? item.tipo}: ${item.titulo}`} className={`mt-1 block truncate rounded px-1 ${item.cumplido ? 'bg-[color:var(--status-success-bg)] line-through' : 'bg-[color:var(--status-warning-bg)]'}`}>
+                    {d && (byDay.get(d) ?? []).map((item) => (
+                      <Link key={`${item.tipo}-${item.ref.id}-${item.titulo}`} to={href(item.ref)} title={`${CALENDARIO_TIPOS[item.tipo] ?? item.tipo}: ${item.titulo}`} className={`mt-1 block truncate rounded px-1 ${item.cumplido ? 'bg-[color:var(--status-success-bg)] line-through' : 'bg-[color:var(--status-warning-bg)]'}`}>
                         {item.tipo === 'HITO' ? '◆ ' : ''}{item.titulo}
                       </Link>
                     ))}

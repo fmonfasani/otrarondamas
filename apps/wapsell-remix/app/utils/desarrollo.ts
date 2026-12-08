@@ -433,7 +433,7 @@ export function monthGrid(mes: string): Array<Array<number | null>> {
   const first = new Date(Date.UTC(y, m - 1, 1));
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const offset = (first.getUTCDay() + 6) % 7;
-  const cells: Array<number | null> = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  const cells: Array<number | null> = [...new Array<null>(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const weeks: Array<Array<number | null>> = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
@@ -475,7 +475,9 @@ export function describeAnyEvent(e: DevEvento & { entidad: string }): string {
   if (e.accion === 'CREADO') return `Creó ${nombre}`;
   if (e.accion === 'EDITADO') return `Editó ${nombre}`;
   if (e.accion === 'CAMBIO_ESTADO') {
-    return `Cambió el estado de ${nombre}: ${String(e.antes?.estado ?? '')} → ${String(e.despues?.estado ?? '')}`;
+    const from = typeof e.antes?.estado === 'string' ? e.antes.estado : '';
+    const to = typeof e.despues?.estado === 'string' ? e.despues.estado : '';
+    return `Cambió el estado de ${nombre}: ${from} → ${to}`;
   }
-  return `${e.accion.replace(/_/g, ' ').toLowerCase()} (${nombre})`;
+  return `${e.accion.replaceAll('_', ' ').toLowerCase()} (${nombre})`;
 }

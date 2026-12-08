@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 const pad = (n: number) => String(n).padStart(3, '0');
 const CLOSED_TICKET = ['RESUELTO', 'CERRADO', 'RECHAZADO'];
 const DONE_PROJECT = ['FINALIZADO', 'CANCELADO'];
-const ENTIDADES = [
+const ENTIDADES = new Set([
   'Ticket',
   'Proyecto',
   'Ciclo',
@@ -14,7 +14,7 @@ const ENTIDADES = [
   'Dependencia',
   'Proceso',
   'Componente',
-];
+]);
 
 export interface CalendarItem {
   fecha: Date;
@@ -151,13 +151,13 @@ export class PlanningService {
         cumplido: Boolean(c.cierreReal),
       })),
     ];
-    return { mes, items: items.sort((a, b) => a.fecha.getTime() - b.fecha.getTime()) };
+    items.sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
+    return { mes, items };
   }
 
   /** The append-only history, newest first, as one timeline across every element. */
-  async timeline(entidad?: string, take = 150) {
-    if (entidad && !ENTIDADES.includes(entidad))
-      throw new BadRequestException('Entidad desconocida');
+  timeline(entidad?: string, take = 150) {
+    if (entidad && !ENTIDADES.has(entidad)) throw new BadRequestException('Entidad desconocida');
     return this.prisma.devEvento.findMany({
       where: entidad ? { entidad } : {},
       orderBy: { createdAt: 'desc' },

@@ -129,9 +129,13 @@ describe('P37 — Gestión de Desarrollo (planificación)', () => {
     const tipos = cal.body.items
       .filter((i: { ref: { id: string } }) => [pry.body.id, t.body.id].includes(i.ref.id))
       .map((i: { tipo: string }) => i.tipo);
-    expect(tipos.sort()).toEqual(['HITO', 'PROYECTO_OBJETIVO', 'TICKET_OBJETIVO']);
+    expect([...tipos].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
+      'HITO',
+      'PROYECTO_OBJETIVO',
+      'TICKET_OBJETIVO',
+    ]);
     const fechas = cal.body.items.map((i: { fecha: string }) => i.fecha);
-    expect([...fechas].sort()).toEqual(fechas); // ordered by date
+    expect([...fechas].sort((a: string, b: string) => a.localeCompare(b))).toEqual(fechas); // ordered by date
     await w.get(`${P}/calendario?mes=2027-13`).expect(400);
     await w.get(`${P}/calendario?mes=enero`).expect(400);
 
