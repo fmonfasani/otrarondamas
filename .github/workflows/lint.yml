@@ -59,7 +59,13 @@ jobs:
           node-version: '22.x'
           cache: npm
       - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+      # Same audit policy as deploy.yml (.github/AUDIT-EXCEPTIONS.md), so a pull request
+      # that would block the deployment fails here, before the merge.
+      - name: Block on moderate or higher vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Block on high or critical vulnerabilities in any dependency
+        run: npm audit --audit-level=high
       - name: Generate Prisma Client
         run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run ESLint
@@ -109,22 +115,8 @@ jobs:
           cache-dependency-path: apps/wapsell-remix/package-lock.json
       - name: Install locked frontend dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Audit frontend dependencies (PR advisory; deployment blocking)
-        id: frontend-audit
-        continue-on-error: true
-        run: |
-          set +e
-          npm audit --json > "$RUNNER_TEMP/remix-audit.json"
-          audit_status=$?
-          set -e
-          node -e 'const fs=require("node:fs"); const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const v=r.metadata?.vulnerabilities ?? {}; console.log("### Remix dependency audit"); console.log("- Critical: " + (v.critical ?? 0)); console.log("- High: " + (v.high ?? 0)); console.log("- Moderate: " + (v.moderate ?? 0)); console.log("- Low: " + (v.low ?? 0));' "$RUNNER_TEMP/remix-audit.json" >> "$GITHUB_STEP_SUMMARY"
-          exit "$audit_status"
-      - name: Explain deployment security gate
-        if: steps.frontend-audit.outcome == 'failure'
-        run: |
-          echo "Dependency vulnerabilities were reported. This PR signal is advisory while the existing dependency baseline is remediated." >> "$GITHUB_STEP_SUMMARY"
-          echo "The deployment workflow runs the frontend audit as a hard gate; production remains blocked until it passes." >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning::Frontend dependency audit failed; deploy.yml still blocks production deployment."
+      - name: Audit frontend dependencies (blocking, same as deploy.yml)
+        run: npm audit --audit-level=moderate
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
