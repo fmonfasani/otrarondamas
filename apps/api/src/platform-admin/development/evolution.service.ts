@@ -23,6 +23,7 @@ import type {
   UpdateDevProyectoDto,
 } from './evolution.dto';
 import { cicloSiguientes, proyectoSiguientes } from './evolution-states';
+import { LifecycleService } from './lifecycle.service';
 
 type Tx = Prisma.TransactionClient;
 const DATE_FIELDS = new Set([
@@ -68,7 +69,10 @@ function same(a: unknown, b: unknown) {
  */
 @Injectable()
 export class EvolutionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly lifecycle: LifecycleService,
+  ) {}
 
   private event(
     tx: Tx,
@@ -180,7 +184,10 @@ export class EvolutionService {
   async updateCiclo(id: string, dto: UpdateDevCicloDto, actor: DevActor) {
     const current = await this.prisma.devCiclo.findUnique({ where: { id } });
     if (!current) throw new NotFoundException('Ciclo no encontrado');
-    if (current.estado === 'ARCHIVADO') throw new ConflictException('El ciclo está archivado');
+    // Corte 6: a closed cycle is history (its transition froze it); only open cycles are edited.
+    if (current.estado === 'CERRADO' || current.estado === 'ARCHIVADO') {
+      throw new ConflictException('El ciclo está cerrado');
+    }
     const { data, antes } = this.diff(current, dto);
     if (Object.keys(data).length > 0) {
       await this.prisma.$transaction(async (tx) => {
@@ -204,6 +211,8 @@ export class EvolutionService {
     const now = new Date();
     try {
       await this.prisma.$transaction(async (tx) => {
+        // Corte 6 (§3.5): closing needs the transition, and freezes its counts.
+        if (dto.estado === 'CERRADO') await this.lifecycle.freezeOnClose(id, tx);
         const changed = await tx.devCiclo.updateMany({
           where: { id, estado: current.estado },
           data: {
