@@ -11,7 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Public } from '../decorators/public.decorator';
 import { BuyerGoogleStartGuard } from '../guards/store-google-start.guard';
 import { CompradorService } from './comprador.service';
@@ -42,6 +42,11 @@ export class BuyerVerifyDto {
 export class LinkPasswordDto {
   @IsString() @MinLength(1) @MaxLength(200) password: string;
 }
+/** Google Play: deleting the buyer account. Password required when the account has one. */
+export class DeleteAccountDto {
+  @IsString() @MaxLength(20) confirmacion: string;
+  @IsOptional() @IsString() @MaxLength(200) password?: string;
+}
 /* eslint-enable indent */
 
 const bearer = (header: string | undefined) => {
@@ -59,6 +64,7 @@ const bearer = (header: string | undefined) => {
  *   GET  /auth/comprador/me                  who the buyer session is
  *   GET  /auth/comprador/negocios            businesses on Wapsell (public store data)
  *   POST /auth/comprador/negocio/:slug       enter one store → that store's customer session
+ *   POST /auth/comprador/eliminar-cuenta     delete the buyer account (Google Play requirement)
  * Buyer sessions are not accepted by the global JWT guard (they carry `typ`): these endpoints
  * are @Public and read the buyer token themselves.
  */
@@ -162,5 +168,12 @@ export class CompradorController {
     @Headers('authorization') authorization?: string,
   ) {
     return this.buyers.enterBusiness(bearer(authorization), businessSlug);
+  }
+
+  @Public()
+  @Post('eliminar-cuenta')
+  @HttpCode(HttpStatus.OK)
+  deleteAccount(@Body() dto: DeleteAccountDto, @Headers('authorization') authorization?: string) {
+    return this.buyers.deleteAccount(bearer(authorization), dto);
   }
 }
