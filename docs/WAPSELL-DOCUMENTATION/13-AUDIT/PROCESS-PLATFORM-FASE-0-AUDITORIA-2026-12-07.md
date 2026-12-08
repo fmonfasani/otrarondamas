@@ -681,3 +681,12 @@ SQL
 2. **Event log de pedidos desde `AuditLog`:** una vista o servicio de lectura que arme el log (caso, actividad, hora, actor), más el BPMN AS-IS de PR-01. Sin migraciones. **Hecho en PR #408** (junto con INV-1, INV-3 e INV-7).
 3. **Con D1 aprobada:** tabla `PedidoTransicion` (historial formal), auditoría de la creación (I-06), `CHECK` de montos (I-03), enums para los tipos de movimiento (I-02) y outbox.
 4. **Markov, ML, HMM y el Copilot:** se re-evalúan cuando haya volumen. Criterio propuesto: ≥ 500 pedidos cerrados en ≥ 3 meses.
+
+## Adenda 3 (2026-12-08) — Invariantes 2 y 4; las 5 y 6 no aplican
+
+**Implementadas** en `OrderIntegrityService` (solo lectura), con pruebas de integración en P29:
+
+- **INV-2:** los pagos `APROBADO` de una venta no superan `total + costoEnvio`, y todo pago aprobado de un pedido `ENTREGADO` está en la venta de ese pedido. Fuentes: `sales.service.ts` (`saleBalance`, `PAGO_EXCEDE_SALDO`) y `orders.service.ts` (`becomeSale` mueve los pagos a la venta).
+- **INV-4:** `Lote.cantidad` = Σ entradas − Σ salidas de `MovimientoStock` de ese lote. Revisé todos los caminos que modifican un lote: carga y conteo (`stock-entries.service.ts`), ajuste y venta (`inventory.service.ts`), compra y devolución a proveedor (`purchases.service.ts`), devolución de cliente (`devoluciones.service.ts`) y pedido (`orders.service.ts`). Todos escriben su movimiento.
+
+**Hallazgo I-08 — cuenta corriente sin implementar.** `Deuda`, `CuentaCorriente` y `AplicacionPago` existen en el schema, pero **ningún archivo de `apps/api/src` las lee ni las escribe** (`grep` de `.deuda.`, `.cuentaCorriente.` y `.aplicacionPago.` = 0). Las invariantes 5 y 6 no tienen comportamiento que verificar. El saldo de una venta se calcula al vuelo (`total + costoEnvio − pagos aprobados`). Que existan cuentas corrientes de clientes es una decisión de producto pendiente; mientras tanto, esas tablas son schema sin uso.
