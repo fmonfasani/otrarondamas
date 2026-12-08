@@ -27,6 +27,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     if (error instanceof ApiError && error.status === 400) {
       return data({ list: null, error: error.message });
     }
+    if (error instanceof ApiError && error.status === 403) {
+      return data({ list: null, error: 'Tu rol no tiene permiso para ver la auditoría del negocio.' });
+    }
     throw error;
   }
 }
