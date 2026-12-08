@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import { CompradorService, DELETED_CUSTOMER } from '../../src/auth/comprador/comprador.service';
@@ -18,7 +19,7 @@ describe('P30 — borrar la cuenta del comprador', () => {
   let delivered: string;
   let open: string;
   let message: string;
-  const password = 'clave-de-prueba-p30';
+  const password = randomBytes(9).toString('base64url');
 
   beforeAll(async () => {
     prisma = new PrismaService();
