@@ -122,6 +122,12 @@ ALTER TABLE "DevTicket" ADD CONSTRAINT "DevTicket_interno_check" CHECK ("origen"
 ALTER TABLE "DevTicketComentario" ADD CONSTRAINT "DevTicketComentario_visibilidad_check" CHECK ("visibilidad" IN ('INTERNA', 'CLIENTE'));
 ALTER TABLE "DevTicketActividad" ADD CONSTRAINT "DevTicketActividad_estado_check" CHECK ("estado" IN ('PENDIENTE', 'EN_CURSO', 'BLOQUEADA', 'HECHA', 'DESCARTADA'));
 
+-- Defense in depth (P18-10: every table with a business column has RLS): no Business ever sees a
+-- ticket, not even its own (it reads its PedidoWapsell). Only wapsell_system, which bypasses RLS,
+-- uses this table, from the platform admin. Not FORCEd, like every other table.
+ALTER TABLE "DevTicket" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY solo_plataforma ON "DevTicket" USING (false) WITH CHECK (false);
+
 -- The history is append-only: no role edits or deletes an event (spec §11).
 CREATE FUNCTION "dev_evento_append_only"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
