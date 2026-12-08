@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PR-01 Order to Cash — AS-IS (lo que hace el código hoy, no un diseño).
+  Baseline: otrarondamas origin/main bda668c2. Cada elemento cita su fuente en <documentation>.
+  Estado: AUDITORÍA. No es ejecutable ni autoriza cambios. Sin diagram interchange (BPMNDI):
+  bpmn.io lo abre con auto-layout (bpmn-auto-layout) o se dibuja en FASE 1.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="PR-01-AS-IS" targetNamespace="https://wapsell.com/bpmn/pr-01" exporter="manual" exporterVersion="0.1">
+  <bpmn:collaboration id="Collab_PR01">
+    <bpmn:participant id="P_Negocio" name="Wapsell — Pedido" processRef="Process_PR01" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_PR01" name="Order to Cash (AS-IS)" isExecutable="false">
+    <bpmn:laneSet id="Lanes">
+      <bpmn:lane id="L_Cliente" name="Cliente">
+        <bpmn:flowNodeRef>Start_Pedido</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_Negocio" name="Negocio (ORDER_CONFIRM / ORDERS_MANAGE / ORDER_CANCEL)">
+        <bpmn:flowNodeRef>T_Confirmar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Preparacion</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Preparar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Listo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Entrega</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_EntregarLocal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Asignar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_TrasFallo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Cancelar</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_Repartidor" name="Repartidor">
+        <bpmn:flowNodeRef>T_Salir</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Resultado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_EntregarCodigo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Fallida</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_Sistema" name="Sistema">
+        <bpmn:flowNodeRef>Timer_3min</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>S_Venta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Entregado</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Cancelado</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Pedido" name="Pedido recibido (RECIBIDO)">
+      <bpmn:documentation>store/store.service.ts:337, :594 (tx.pedido.create). Sin AuditLog (I-06).</bpmn:documentation>
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="T_Confirmar" name="Confirmar pedido (CONFIRMADO, reserva stock)">
+      <bpmn:documentation>orders.service.ts updateStatus → reserve(); order-states.ts NEXT_STATES.RECIBIDO</bpmn:documentation>
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Timer_3min" name="No aceptado a tiempo (aceptarAntes)" attachedToRef="T_Confirmar">
+      <bpmn:documentation>orders/order-deadline.service.ts (barrido: estado RECIBIDO y aceptarAntes &lt; now) → cancelOrder + reembolso (OR-B4-055)</bpmn:documentation>
+      <bpmn:outgoing>F_T</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TD_3min"><bpmn:timeDuration>PT3M</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:exclusiveGateway id="GW_Preparacion" name="¿Pasos de preparación?" default="F3b">
+      <bpmn:documentation>EN_PREPARACION y LISTO son opcionales (order-states.ts)</bpmn:documentation>
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3a</bpmn:outgoing>
+      <bpmn:outgoing>F3b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="T_Preparar" name="Preparar (EN_PREPARACION)">
+      <bpmn:incoming>F3a</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Listo" name="Marcar listo (LISTO)">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:incoming>F3b</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="GW_Entrega" name="¿Tipo de entrega?" default="F6a">
+      <bpmn:documentation>Pedido.tipoEntrega; si ENVIO, los pasos del repartidor no se aceptan por el cambio genérico (COURIER_STEPS)</bpmn:documentation>
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6a</bpmn:outgoing>
+      <bpmn:outgoing>F6b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="T_EntregarLocal" name="Entregar en el local (ENTREGADO, sale stock)">
+      <bpmn:documentation>stockLeaves(): el stock sale en el primero de EN_CAMINO / ENTREGADO</bpmn:documentation>
+      <bpmn:incoming>F6a</bpmn:incoming>
+      <bpmn:outgoing>F7a</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Asignar" name="Asignar repartidor (ASIGNADO)">
+      <bpmn:documentation>orders/deliveries.service.ts assign(); ASSIGNABLE_STATES derivado de NEXT_STATES (#400)</bpmn:documentation>
+      <bpmn:incoming>F6b</bpmn:incoming>
+      <bpmn:incoming>F11a</bpmn:incoming>
+      <bpmn:outgoing>F8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Salir" name="Salir con el pedido (EN_CAMINO, sale stock)">
+      <bpmn:documentation>deliveries.service.ts depart()</bpmn:documentation>
+      <bpmn:incoming>F8</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_Resultado" name="¿Se entregó?">
+      <bpmn:incoming>F9</bpmn:incoming>
+      <bpmn:outgoing>F10a</bpmn:outgoing>
+      <bpmn:outgoing>F10b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="T_EntregarCodigo" name="Entregar con código del cliente (ENTREGADO)">
+      <bpmn:documentation>deliveries.service.ts deliver(); 5 intentos de código (compare-and-set)</bpmn:documentation>
+      <bpmn:incoming>F10a</bpmn:incoming>
+      <bpmn:outgoing>F7b</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Fallida" name="Marcar no entregado (ENTREGA_FALLIDA, vuelve stock)">
+      <bpmn:documentation>deliveries.service.ts failed(); stockReturns(); nota ENTREGA_NO_REALIZADA con el motivo</bpmn:documentation>
+      <bpmn:incoming>F10b</bpmn:incoming>
+      <bpmn:outgoing>F11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_TrasFallo" name="¿Qué hace el negocio?">
+      <bpmn:documentation>NEXT_STATES.ENTREGA_FALLIDA = ASIGNADO, EN_CAMINO, ENTREGADO, CANCELADO</bpmn:documentation>
+      <bpmn:incoming>F11</bpmn:incoming>
+      <bpmn:outgoing>F11a</bpmn:outgoing>
+      <bpmn:outgoing>F11b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="S_Venta" name="Crear la venta del pedido">
+      <bpmn:documentation>orders.service.ts becomeSale() en la misma transacción; Venta @@unique([empresaId, pedidoId]) (INV-1)</bpmn:documentation>
+      <bpmn:incoming>F7a</bpmn:incoming>
+      <bpmn:incoming>F7b</bpmn:incoming>
+      <bpmn:outgoing>F12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Entregado" name="Entregado">
+      <bpmn:incoming>F12</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:userTask id="T_Cancelar" name="Cancelar (CANCELADO, libera reserva / devuelve stock)">
+      <bpmn:documentation>orders.service.ts cancelOrder(); CANCELLABLE_STATES = antes de que salga el stock o tras entrega fallida. También desde RECIBIDO..ASIGNADO (no dibujado por claridad).</bpmn:documentation>
+      <bpmn:incoming>F11b</bpmn:incoming>
+      <bpmn:incoming>F_T</bpmn:incoming>
+      <bpmn:outgoing>F13</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_Cancelado" name="Cancelado">
+      <bpmn:incoming>F13</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="F1" sourceRef="Start_Pedido" targetRef="T_Confirmar" />
+    <bpmn:sequenceFlow id="F2" sourceRef="T_Confirmar" targetRef="GW_Preparacion" />
+    <bpmn:sequenceFlow id="F3a" name="sí" sourceRef="GW_Preparacion" targetRef="T_Preparar" />
+    <bpmn:sequenceFlow id="F3b" name="no / directo" sourceRef="GW_Preparacion" targetRef="T_Listo" />
+    <bpmn:sequenceFlow id="F4" sourceRef="T_Preparar" targetRef="T_Listo" />
+    <bpmn:sequenceFlow id="F5" sourceRef="T_Listo" targetRef="GW_Entrega" />
+    <bpmn:sequenceFlow id="F6a" name="retiro" sourceRef="GW_Entrega" targetRef="T_EntregarLocal" />
+    <bpmn:sequenceFlow id="F6b" name="envío" sourceRef="GW_Entrega" targetRef="T_Asignar" />
+    <bpmn:sequenceFlow id="F7a" sourceRef="T_EntregarLocal" targetRef="S_Venta" />
+    <bpmn:sequenceFlow id="F8" sourceRef="T_Asignar" targetRef="T_Salir" />
+    <bpmn:sequenceFlow id="F9" sourceRef="T_Salir" targetRef="GW_Resultado" />
+    <bpmn:sequenceFlow id="F10a" name="sí" sourceRef="GW_Resultado" targetRef="T_EntregarCodigo" />
+    <bpmn:sequenceFlow id="F10b" name="no" sourceRef="GW_Resultado" targetRef="T_Fallida" />
+    <bpmn:sequenceFlow id="F7b" sourceRef="T_EntregarCodigo" targetRef="S_Venta" />
+    <bpmn:sequenceFlow id="F11" sourceRef="T_Fallida" targetRef="GW_TrasFallo" />
+    <bpmn:sequenceFlow id="F11a" name="reenviar" sourceRef="GW_TrasFallo" targetRef="T_Asignar" />
+    <bpmn:sequenceFlow id="F11b" name="cancelar" sourceRef="GW_TrasFallo" targetRef="T_Cancelar" />
+    <bpmn:sequenceFlow id="F_T" sourceRef="Timer_3min" targetRef="T_Cancelar" />
+    <bpmn:sequenceFlow id="F12" sourceRef="S_Venta" targetRef="End_Entregado" />
+    <bpmn:sequenceFlow id="F13" sourceRef="T_Cancelar" targetRef="End_Cancelado" />
+  </bpmn:process>
+</bpmn:definitions>
