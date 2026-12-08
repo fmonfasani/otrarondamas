@@ -206,8 +206,12 @@ describe('P25 — repartidores', () => {
       direccion: 'Av. Pellegrini 1234',
       intentosRestantes: 5,
     });
-    // Quoted: four digits alone may appear inside other values (a timestamp in a name).
-    expect(JSON.stringify(mine.body)).not.toContain(`"${saved.codigoEntrega}"`);
+    // Quoted: four digits alone may appear inside other values (a timestamp in a name). The
+    // delivery fee is left out: it is "4000", and the random code is "4000" once in 10 000 runs.
+    const visible = JSON.stringify(mine.body, (key, value) =>
+      key === 'costoEnvio' ? undefined : value,
+    );
+    expect(visible).not.toContain(`"${saved.codigoEntrega}"`);
     expect(job).not.toHaveProperty('codigoEntrega');
     // Lucas, another courier, never reaches it.
     expect((await as('lucas', 'get', '/entregas/mias').expect(200)).body.entregas).toHaveLength(0);
