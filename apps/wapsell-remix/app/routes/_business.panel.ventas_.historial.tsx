@@ -3,7 +3,7 @@ import { Form, Link, useLoaderData } from 'react-router';
 import { CalendarDays, Eye, Receipt, Search, Users } from 'lucide-react';
 import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
-import { apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { COLLECTION_STATES, saleNumber } from '~/utils/sales';
 
@@ -70,20 +70,32 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (clienteId) query.set('clienteId', clienteId);
   if (estadoCobro) query.set('estadoCobro', estadoCobro);
 
-  const [sales, customers] = await Promise.all([
-    apiRequest<SalesResponse>(token, `/ventas?${query.toString()}`),
-    settle(apiRequest<Customer[]>(token, '/clientes')),
-  ]);
+  const filters = { desde, hasta, numero: numeroRaw, clienteId, estadoCobro };
+  let sales: SalesResponse;
+  let customers: Customer[] | null;
+  try {
+    [sales, customers] = await Promise.all([
+      apiRequest<SalesResponse>(token, `/ventas?${query.toString()}`),
+      settle(apiRequest<Customer[]>(token, '/clientes')),
+    ]);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) {
+      const empty: SalesResponse = { data: [], total: 0, page: 1, pageSize: PAGE_SIZE };
+      return data({ sales: empty, customers: [] as Customer[], filters, denied: true });
+    }
+    throw error;
+  }
 
   return data({
     sales,
     customers: customers ?? [],
-    filters: { desde, hasta, numero: numeroRaw, clienteId, estadoCobro },
+    denied: false,
+    filters,
   });
 }
 
 export default function SalesHistory() {
-  const { sales, customers, filters } = useLoaderData<typeof loader>();
+  const { sales, customers, filters, denied } = useLoaderData<typeof loader>();
   const totalPages = Math.max(1, Math.ceil(sales.total / PAGE_SIZE));
   const page = Math.min(sales.page, totalPages);
   const pageData = {
@@ -103,6 +115,12 @@ export default function SalesHistory() {
         lead="Consultá operaciones anteriores, su estado de cobro y el detalle de cada venta."
         action={<Link className="ws-button ws-button--primary ws-button--auto" to="/panel/ventas">Nueva venta</Link>}
       />
+
+      {denied && (
+        <p className="ws-alert" role="alert">
+          Tu rol no tiene permiso para ver el historial de ventas.
+        </p>
+      )}
 
       <Form method="get" className="ws-filters" role="search">
         <label className="ws-filters__search">
