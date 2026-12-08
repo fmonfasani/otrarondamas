@@ -2703,6 +2703,8 @@ model DevTicket {
   bloqueo             String?
   empresaId           String?
   pedidoWapsellId     String?               @unique
+  /// Gestión de Desarrollo corte 2: the project this ticket belongs to (optional).
+  proyectoId          String?
   creadoPorId         String?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
@@ -2710,11 +2712,13 @@ model DevTicket {
   cerradoAt           DateTime?
   Empresa             Empresa?              @relation(fields: [empresaId], references: [id], onDelete: SetNull)
   PedidoWapsell       PedidoWapsell?        @relation(fields: [pedidoWapsellId], references: [id], onDelete: SetNull)
+  DevProyecto         DevProyecto?          @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
   DevTicketComentario DevTicketComentario[]
   DevTicketActividad  DevTicketActividad[]
 
   @@index([estado, updatedAt])
   @@index([origen, estado])
+  @@index([proyectoId])
 }
 
 model DevTicketComentario {
@@ -2760,4 +2764,118 @@ model DevEvento {
   createdAt   DateTime @default(now())
 
   @@index([entidad, entidadId, createdAt])
+}
+
+/// Gestión de Desarrollo corte 2 (GESTION-DESARROLLO-SPEC v0.1 §4-§5) — evolution cycles. They open
+/// and close; Wapsell's evolution goes on. At most one ACTIVO at a time (partial unique index).
+model DevCiclo {
+  id               String             @id @default(uuid())
+  numero           Int                @unique
+  nombre           String
+  diagnostico      String             @default("")
+  objetivos        String             @default("")
+  alcance          String             @default("")
+  /// PROPUESTO | PLANIFICADO | ACTIVO | EN_TRANSICION | CERRADO | ARCHIVADO
+  estado           String             @default("PROPUESTO")
+  responsable      String?
+  inicio           DateTime?
+  cierrePrevisto   DateTime?
+  cierreReal       DateTime?
+  resultados       String?
+  evaluacion       String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  DevProyectoCiclo DevProyectoCiclo[]
+}
+
+/// Long-term lines of evolution; they hold projects across cycles.
+model DevPrograma {
+  id          String        @id @default(uuid())
+  codigo      String        @unique
+  nombre      String
+  descripcion String        @default("")
+  responsable String?
+  /// ACTIVO | PAUSADO | CERRADO
+  estado      String        @default("ACTIVO")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  DevProyecto DevProyecto[]
+}
+
+model DevProyecto {
+  id                  String             @id @default(uuid())
+  numero              Int                @unique @default(autoincrement())
+  nombre              String
+  /// TRANSVERSAL | HORIZONTAL
+  tipo                String
+  programaId          String?
+  objetivo            String             @default("")
+  justificacion       String             @default("")
+  alcance             String             @default("")
+  exclusiones         String             @default("")
+  responsable         String?
+  /// P1-CRITICA | P2-ALTA | P3-MEDIA | P4-BAJA
+  prioridad           String             @default("P3-MEDIA")
+  estado              String             @default("IDEA")
+  /// The state a SUSPENDIDO project goes back to when it resumes.
+  estadoPrevio        String?
+  inicio              DateTime?
+  fechaObjetivo       DateTime?
+  finReal             DateTime?
+  avance              Int                @default(0)
+  criteriosAceptacion String             @default("")
+  resultado           String?
+  motivo              String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  DevPrograma         DevPrograma?       @relation(fields: [programaId], references: [id], onDelete: SetNull)
+  DevProyectoCiclo    DevProyectoCiclo[]
+  DevHito             DevHito[]
+  DevEntregable       DevEntregable[]
+  DevTicket           DevTicket[]
+
+  @@index([estado])
+}
+
+/// A project keeps its identity across cycles; each row says what scope it ran in that cycle.
+model DevProyectoCiclo {
+  proyectoId     String
+  cicloId        String
+  alcanceEnCiclo String      @default("")
+  DevProyecto    DevProyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  DevCiclo       DevCiclo    @relation(fields: [cicloId], references: [id], onDelete: Cascade)
+
+  @@id([proyectoId, cicloId])
+}
+
+model DevHito {
+  id            String          @id @default(uuid())
+  proyectoId    String
+  nombre        String
+  criterio      String          @default("")
+  fechaPrevista DateTime?
+  fechaReal     DateTime?
+  createdAt     DateTime        @default(now())
+  DevProyecto   DevProyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  DevEntregable DevEntregable[]
+
+  @@index([proyectoId])
+}
+
+model DevEntregable {
+  id          String      @id @default(uuid())
+  proyectoId  String
+  hitoId      String?
+  nombre      String
+  /// PENDIENTE | ENTREGADO | ACEPTADO | RECHAZADO | DESCARTADO
+  estado      String      @default("PENDIENTE")
+  evidencia   String?
+  aceptadoPor String?
+  aceptadoAt  DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  DevProyecto DevProyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  DevHito     DevHito?    @relation(fields: [hitoId], references: [id], onDelete: SetNull)
+
+  @@index([proyectoId])
 }

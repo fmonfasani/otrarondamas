@@ -49,6 +49,7 @@ export interface DevEvento {
 }
 
 export interface DevTicketCanvas extends DevTicket {
+  proyecto: { id: string; numero: number; nombre: string } | null;
   pedido: { id: string; tipo: string; estado: string; respuesta: string | null } | null;
   comentarios: Array<{ id: string; autorNombre: string; texto: string; visibilidad: 'INTERNA' | 'CLIENTE'; createdAt: string }>;
   actividades: Array<{ id: string; titulo: string; responsable: string | null; estado: string; vence: string | null }>;
@@ -138,4 +139,116 @@ export function describeEvent(e: DevEvento): string {
   }
   if (e.accion === 'COMENTARIO' && e.despues?.visibilidad === 'CLIENTE') return `${base} (visible para el negocio)`;
   return base;
+}
+
+// ---------------------------------------------------------------- corte 2: evolution
+
+export const PROYECTO_ESTADOS: ReadonlyArray<{ value: string; label: string; tone: Tone }> = [
+  { value: 'IDEA', label: 'Idea', tone: 'muted' },
+  { value: 'PROPUESTO', label: 'Propuesto', tone: 'muted' },
+  { value: 'EN_EVALUACION', label: 'En evaluación', tone: 'info' },
+  { value: 'APROBADO', label: 'Aprobado', tone: 'info' },
+  { value: 'PLANIFICADO', label: 'Planificado', tone: 'info' },
+  { value: 'EN_EJECUCION', label: 'En ejecución', tone: 'warning' },
+  { value: 'EN_VALIDACION', label: 'En validación', tone: 'warning' },
+  { value: 'EN_LIBERACION', label: 'En liberación', tone: 'warning' },
+  { value: 'FINALIZADO', label: 'Finalizado', tone: 'success' },
+  { value: 'CANCELADO', label: 'Cancelado', tone: 'muted' },
+  { value: 'SUSPENDIDO', label: 'Suspendido', tone: 'danger' },
+];
+
+export const CICLO_ESTADOS: ReadonlyArray<{ value: string; label: string; tone: Tone }> = [
+  { value: 'PROPUESTO', label: 'Propuesto', tone: 'muted' },
+  { value: 'PLANIFICADO', label: 'Planificado', tone: 'info' },
+  { value: 'ACTIVO', label: 'Activo', tone: 'success' },
+  { value: 'EN_TRANSICION', label: 'En transición', tone: 'warning' },
+  { value: 'CERRADO', label: 'Cerrado', tone: 'muted' },
+  { value: 'ARCHIVADO', label: 'Archivado', tone: 'muted' },
+];
+
+export const ENTREGABLE_ESTADOS = ['PENDIENTE', 'ENTREGADO', 'ACEPTADO', 'RECHAZADO', 'DESCARTADO'] as const;
+
+const find = (list: ReadonlyArray<{ value: string; label: string; tone: Tone }>, value: string) =>
+  list.find((e) => e.value === value) ?? { value, label: value, tone: 'muted' as Tone };
+export const proyectoEstadoOf = (value: string) => find(PROYECTO_ESTADOS, value);
+export const cicloEstadoOf = (value: string) => find(CICLO_ESTADOS, value);
+
+export const PROYECTO_KANBAN: ReadonlyArray<{ title: string; estados: string[] }> = [
+  { title: 'Ideas y propuestas', estados: ['IDEA', 'PROPUESTO', 'EN_EVALUACION'] },
+  { title: 'Aprobados', estados: ['APROBADO', 'PLANIFICADO'] },
+  { title: 'En ejecución', estados: ['EN_EJECUCION'] },
+  { title: 'Validación y liberación', estados: ['EN_VALIDACION', 'EN_LIBERACION'] },
+  { title: 'Suspendidos', estados: ['SUSPENDIDO'] },
+];
+
+export const proyectoCode = (numero: number) => `PRY-${String(numero).padStart(3, '0')}`;
+
+export interface DevProyectoRow {
+  id: string;
+  numero: number;
+  nombre: string;
+  tipo: 'TRANSVERSAL' | 'HORIZONTAL';
+  estado: string;
+  prioridad: string;
+  responsable: string | null;
+  avance: number;
+  inicio: string | null;
+  fechaObjetivo: string | null;
+  programa: { codigo: string; nombre: string } | null;
+  ciclos: Array<{ numero: number; nombre: string }>;
+  tickets: number;
+  updatedAt: string;
+}
+
+export interface DevCiclo {
+  id: string;
+  numero: number;
+  nombre: string;
+  diagnostico: string;
+  objetivos: string;
+  alcance: string;
+  estado: string;
+  responsable: string | null;
+  inicio: string | null;
+  cierrePrevisto: string | null;
+  cierreReal: string | null;
+  resultados: string | null;
+  evaluacion: string | null;
+  _count?: { DevProyectoCiclo: number };
+}
+
+export interface DevPrograma {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  responsable: string | null;
+  estado: string;
+  _count?: { DevProyecto: number };
+}
+
+/** What a project move needs from the person (the API enforces it too). */
+export const proyectoMoveNeedsMotivo = (to: string) => to === 'SUSPENDIDO' || to === 'CANCELADO';
+
+const ACCIONES_PROYECTO: Record<string, string> = {
+  CREADO: 'Creó el proyecto',
+  REANUDADO: 'Reanudó el proyecto',
+  CICLO: 'Lo sumó a un ciclo',
+  HITO_CREADO: 'Agregó un hito',
+  HITO_EDITADO: 'Actualizó un hito',
+  ENTREGABLE_CREADO: 'Agregó un entregable',
+  ENTREGABLE_ESTADO: 'Movió un entregable',
+};
+
+/** History line for projects and cycles (reuses the ticket wording where it fits). */
+export function describeEvolutionEvent(e: DevEvento): string {
+  if (e.accion === 'CAMBIO_ESTADO' || e.accion === 'REANUDADO') {
+    const label = (v: unknown) => proyectoEstadoOf(String(v ?? '')).label;
+    const head = e.accion === 'REANUDADO' ? ACCIONES_PROYECTO.REANUDADO : 'Cambió el estado';
+    return `${head}: ${label(e.antes?.estado)} → ${label(e.despues?.estado)}`;
+  }
+  const base = ACCIONES_PROYECTO[e.accion];
+  if (!base) return describeEvent(e);
+  const what = e.despues?.hito ?? e.despues?.entregable ?? (e.despues?.ciclo ? `ciclo ${String(e.despues.ciclo)}` : '');
+  return `${base}${what ? `: ${String(what)}` : ''}${e.despues?.estado ? ` (${String(e.despues.estado)})` : ''}`;
 }

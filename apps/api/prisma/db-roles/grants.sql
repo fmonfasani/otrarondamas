@@ -29,4 +29,5 @@ REVOKE ALL ON "DesignTokenVersion" FROM wapsell_app;
 -- Only the platform-admin path (wapsell_system) reads or writes it; never inside a business.
 -- DevEvento is append-only (its trigger refuses UPDATE and DELETE for every role).
 REVOKE ALL ON "DevTicket", "DevTicketComentario", "DevTicketActividad", "DevEvento" FROM wapsell_app;
+REVOKE ALL ON "DevCiclo", "DevPrograma", "DevProyecto", "DevProyectoCiclo", "DevHito", "DevEntregable" FROM wapsell_app;
 REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;
