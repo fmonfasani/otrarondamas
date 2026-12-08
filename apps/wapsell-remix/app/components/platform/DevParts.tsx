@@ -52,10 +52,12 @@ export const secondaryButton =
   'rounded-full border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold hover:bg-[color:var(--background-default)] disabled:opacity-60';
 
 const SECTIONS: Array<[string, string]> = [
+  ['/tablero', 'Dashboard'],
   ['', 'Tickets'],
   ['/proyectos', 'Proyectos'],
   ['/evolucion', 'Evolución'],
   ['/roadmap', 'Roadmap'],
+  ['/seguimiento', 'Seguimiento'],
 ];
 
 /** The sections of Gestión de Desarrollo. */
@@ -77,5 +79,15 @@ export function DevNav() {
         </NavLink>
       ))}
     </nav>
+  );
+}
+
+const PILL_TONES = TONES;
+/** A small colored count or label (criticality, decision state). */
+export function TonePill({ tone, children }: Readonly<{ tone: string; children: ReactNode }>) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${PILL_TONES[tone] ?? PILL_TONES.muted}`}>
+      {children}
+    </span>
   );
 }

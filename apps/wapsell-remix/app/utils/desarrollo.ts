@@ -252,3 +252,93 @@ export function describeEvolutionEvent(e: DevEvento): string {
   const what = e.despues?.hito ?? e.despues?.entregable ?? (e.despues?.ciclo ? `ciclo ${String(e.despues.ciclo)}` : '');
   return `${base}${what ? `: ${String(what)}` : ''}${e.despues?.estado ? ` (${String(e.despues.estado)})` : ''}`;
 }
+
+// ---------------------------------------------------------------- corte 3: tracking
+
+export type TipoEntidad = 'TICKET' | 'PROYECTO' | 'CICLO' | 'PROGRAMA';
+export const ENTIDAD_LABEL: Record<TipoEntidad, string> = {
+  TICKET: 'Ticket',
+  PROYECTO: 'Proyecto',
+  CICLO: 'Ciclo',
+  PROGRAMA: 'Programa',
+};
+export const NIVELES = ['ALTO', 'MEDIO', 'BAJO'] as const;
+export const RIESGO_ESTADOS = ['ABIERTO', 'MITIGANDO', 'MATERIALIZADO', 'CERRADO'] as const;
+export const DEPENDENCIA_TIPOS: ReadonlyArray<[string, string]> = [
+  ['BLOQUEA', 'está bloqueado por'],
+  ['REQUIERE', 'requiere'],
+  ['RELACIONADO', 'se relaciona con'],
+  ['DUPLICA', 'duplica a'],
+];
+
+export const DECISION_ESTADOS: ReadonlyArray<{ value: string; label: string; tone: Tone }> = [
+  { value: 'PROPUESTA', label: 'Propuesta', tone: 'warning' },
+  { value: 'APROBADA', label: 'Aprobada', tone: 'success' },
+  { value: 'RECHAZADA', label: 'Rechazada', tone: 'muted' },
+  { value: 'REEMPLAZADA', label: 'Reemplazada', tone: 'muted' },
+];
+export const decisionEstadoOf = (value: string) => find(DECISION_ESTADOS, value);
+export const decisionCode = (numero: number) => `DEC-${String(numero).padStart(3, '0')}`;
+export const riesgoCode = (numero: number, tipo: string) =>
+  `${tipo === 'BLOQUEO' ? 'BLQ' : 'RSK'}-${String(numero).padStart(3, '0')}`;
+
+/** Criticality 1..9 as a tone: 6+ is critical, 3-4 medium, below low. */
+export const criticidadTone = (c: number): Tone => (c >= 6 ? 'danger' : c >= 3 ? 'warning' : 'info');
+
+export interface DevDecisionRow {
+  id: string;
+  numero: number;
+  titulo: string;
+  contexto: string;
+  alternativas: string;
+  decision: string;
+  justificacion: string;
+  estado: string;
+  responsable: string | null;
+  fechaDecision: string | null;
+  reemplazadaPorId: string | null;
+  afecta: Array<{ tipoEntidad: TipoEntidad; entidadId: string; elemento: string }>;
+}
+
+export interface DevRiesgoRow {
+  id: string;
+  numero: number;
+  tipo: 'RIESGO' | 'BLOQUEO';
+  tipoEntidad: TipoEntidad;
+  entidadId: string;
+  elemento?: string;
+  descripcion: string;
+  probabilidad: string;
+  impacto: string;
+  criticidad: number;
+  mitigacion: string;
+  responsable: string | null;
+  estado: string;
+}
+
+export interface DevDependenciaRow {
+  id: string;
+  tipoOrigen: TipoEntidad;
+  origenId: string;
+  tipoDestino: TipoEntidad;
+  destinoId: string;
+  tipo: string;
+  descripcion: string;
+  estado: 'ABIERTA' | 'RESUELTA';
+  origen: string;
+  destino: string;
+}
+
+export interface DevSeguimiento {
+  decisiones: Array<{ id: string; numero: number; titulo: string; estado: string }>;
+  riesgos: DevRiesgoRow[];
+  dependencias: DevDependenciaRow[];
+}
+
+/** Where an element lives in the panel (cycles and programs live in Evolución). */
+export function elementoPath(lang: string, tipo: TipoEntidad, id: string) {
+  const base = `/${lang}/platform-admin/desarrollo`;
+  if (tipo === 'TICKET') return `${base}/${id}`;
+  if (tipo === 'PROYECTO') return `${base}/proyectos/${id}`;
+  return `${base}/evolucion`;
+}

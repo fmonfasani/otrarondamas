@@ -7,6 +7,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { Card, DevNav, EstadoPill, Tag, control, field, primaryButton, secondaryButton } from '~/components/platform/DevParts';
 import { formatDateTime } from '~/utils/format';
+import { SeguimientoCard } from '~/components/platform/SeguimientoCard';
 import {
   ALCANCES,
   ENTREGABLE_ESTADOS,
@@ -20,6 +21,7 @@ import {
   type DevCiclo,
   type DevEvento,
   type DevPrograma,
+  type DevSeguimiento,
 } from '~/utils/desarrollo';
 
 interface ProyectoCanvas {
@@ -60,12 +62,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const id = params.id ?? '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Response('Proyecto no encontrado', { status: 404 });
-  const [proyecto, programas, ciclos] = await Promise.all([
+  const [proyecto, programas, ciclos, seguimiento] = await Promise.all([
     platformRequest<ProyectoCanvas>(token, `/desarrollo/proyectos/${id}`),
     platformRequest<DevPrograma[]>(token, '/desarrollo/programas'),
     platformRequest<DevCiclo[]>(token, '/desarrollo/ciclos'),
+    platformRequest<DevSeguimiento>(token, `/desarrollo/seguimiento?tipo=PROYECTO&id=${id}`),
   ]);
-  return data({ proyecto, programas, ciclos: ciclos.filter((c) => c.estado !== 'CERRADO' && c.estado !== 'ARCHIVADO') });
+  return data({ proyecto, programas, seguimiento, ciclos: ciclos.filter((c) => c.estado !== 'CERRADO' && c.estado !== 'ARCHIVADO') });
 }
 
 const BASE = '/platform-admin/desarrollo';
@@ -180,7 +183,7 @@ function MoveForm({ proyecto }: Readonly<{ proyecto: ProyectoCanvas }>) {
 }
 
 export default function ProyectoCanvasPage() {
-  const { proyecto, programas, ciclos } = useLoaderData<typeof loader>();
+  const { proyecto, programas, ciclos, seguimiento } = useLoaderData<typeof loader>();
   const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const closed = proyecto.siguientes.length === 0;
@@ -334,6 +337,8 @@ export default function ProyectoCanvasPage() {
               </Form>
             )}
           </Card>
+
+          <SeguimientoCard seguimiento={seguimiento} />
 
           <Card title="Tickets del proyecto">
             <ul className="grid gap-2 text-sm">

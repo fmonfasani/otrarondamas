@@ -2879,3 +2879,80 @@ model DevEntregable {
 
   @@index([proyectoId])
 }
+
+/// Gestión de Desarrollo corte 3 (GESTION-DESARROLLO-SPEC v0.1 §11.5-§11.7) — decisions, with the
+/// elements they affect. «Elements» are tickets, projects, cycles and programs, by type and id.
+model DevDecision {
+  id                String              @id @default(uuid())
+  numero            Int                 @unique @default(autoincrement())
+  titulo            String
+  contexto          String              @default("")
+  alternativas      String              @default("")
+  decision          String              @default("")
+  justificacion     String              @default("")
+  /// PROPUESTA | APROBADA | RECHAZADA | REEMPLAZADA
+  estado            String              @default("PROPUESTA")
+  responsable       String?
+  fechaDecision     DateTime?
+  reemplazadaPorId  String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  DevDecisionAfecta DevDecisionAfecta[]
+
+  @@index([estado])
+}
+
+model DevDecisionAfecta {
+  decisionId  String
+  /// TICKET | PROYECTO | CICLO | PROGRAMA
+  tipoEntidad String
+  entidadId   String
+  DevDecision DevDecision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@id([decisionId, tipoEntidad, entidadId])
+  @@index([tipoEntidad, entidadId])
+}
+
+/// Risks and blockers of one element. Criticidad = probability × impact (1..9), stored for sorting.
+model DevRiesgo {
+  id           String    @id @default(uuid())
+  numero       Int       @unique @default(autoincrement())
+  /// RIESGO | BLOQUEO
+  tipo         String
+  tipoEntidad  String
+  entidadId    String
+  descripcion  String
+  /// ALTO | MEDIO | BAJO
+  probabilidad String
+  impacto      String
+  criticidad   Int
+  mitigacion   String    @default("")
+  responsable  String?
+  /// ABIERTO | MITIGANDO | MATERIALIZADO | CERRADO
+  estado       String    @default("ABIERTO")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  cerradoAt    DateTime?
+
+  @@index([tipoEntidad, entidadId])
+  @@index([estado, criticidad])
+}
+
+/// «origen» depends on «destino» (BLOQUEA: destino blocks origen; REQUIERE; RELACIONADO; DUPLICA).
+model DevDependencia {
+  id          String   @id @default(uuid())
+  tipoOrigen  String
+  origenId    String
+  tipoDestino String
+  destinoId   String
+  /// BLOQUEA | REQUIERE | RELACIONADO | DUPLICA
+  tipo        String
+  descripcion String   @default("")
+  /// ABIERTA | RESUELTA
+  estado      String   @default("ABIERTA")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tipoOrigen, origenId, tipoDestino, destinoId, tipo])
+  @@index([tipoDestino, destinoId])
+}
