@@ -342,3 +342,63 @@ export function elementoPath(lang: string, tipo: TipoEntidad, id: string) {
   if (tipo === 'PROYECTO') return `${base}/proyectos/${id}`;
   return `${base}/evolucion`;
 }
+
+// ---------------------------------------------------------------- corte 4: processes and architecture
+
+export const PROCESO_MADUREZ: ReadonlyArray<{ value: string; label: string; tone: Tone }> = [
+  { value: 'RELEVADO', label: 'Relevado', tone: 'muted' },
+  { value: 'MODELADO_ASIS', label: 'Modelado AS-IS', tone: 'info' },
+  { value: 'VERIFICADO', label: 'Verificado', tone: 'success' },
+  { value: 'TOBE_DISENADO', label: 'TO-BE diseñado', tone: 'info' },
+  { value: 'IMPLEMENTADO', label: 'Implementado', tone: 'warning' },
+  { value: 'AUTOMATIZADO', label: 'Automatizado', tone: 'success' },
+];
+export const procesoMadurezOf = (value: string) => find(PROCESO_MADUREZ, value);
+
+export const COMPONENTE_MADUREZ: ReadonlyArray<{ value: string; label: string; tone: Tone }> = [
+  { value: 'INEXISTENTE', label: 'Inexistente', tone: 'danger' },
+  { value: 'INICIAL', label: 'Inicial', tone: 'warning' },
+  { value: 'OPERATIVO', label: 'Operativo', tone: 'info' },
+  { value: 'ESTABLE', label: 'Estable', tone: 'success' },
+  { value: 'OPTIMIZADO', label: 'Optimizado', tone: 'success' },
+];
+export const componenteMadurezOf = (value: string) => find(COMPONENTE_MADUREZ, value);
+
+export const COMPONENTE_CAPAS: ReadonlyArray<[string, string]> = [
+  ['PLATAFORMA', 'Plataforma'],
+  ['SEGURIDAD', 'Seguridad'],
+  ['DATOS', 'Datos'],
+  ['ERP', 'ERP'],
+  ['BPMN', 'BPMN'],
+  ['FRONTEND', 'Frontend'],
+  ['INFRAESTRUCTURA', 'Infraestructura'],
+  ['TRANSVERSAL', 'Transversal'],
+];
+export const DEUDA_ESTADOS = ['ABIERTA', 'EN_CURSO', 'SALDADA'] as const;
+
+export interface DevProcesoRow {
+  id: string;
+  codigo: string;
+  nombre: string;
+  dominio: string;
+  objetivo: string;
+  madurez: string;
+  responsable: string | null;
+  ultimaVersion: { version: number; tipo: string; createdAt: string } | null;
+  componentes: number;
+  proyectos: number;
+}
+
+export interface DevComponenteRow {
+  id: string;
+  codigo: string;
+  nombre: string;
+  capa: string;
+  descripcion: string;
+  madurez: string;
+  modulos: string;
+  responsable: string | null;
+  deuda: Array<{ id: string; descripcion: string; impacto: string; estado: string }>;
+  dependeDe: Array<{ id: string; codigo: string; nombre: string }>;
+  procesos: number;
+}
