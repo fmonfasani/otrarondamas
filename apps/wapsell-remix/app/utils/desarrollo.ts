@@ -402,3 +402,80 @@ export interface DevComponenteRow {
   dependeDe: Array<{ id: string; codigo: string; nombre: string }>;
   procesos: number;
 }
+
+// ---------------------------------------------------------------- corte 5: planning
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** The span a Gantt covers: from the earliest start to the latest end, padded a few days. */
+export function ganttRange(dates: Array<string | null | undefined>, today = new Date()) {
+  const times = dates.filter((d): d is string => Boolean(d)).map((d) => new Date(d).getTime());
+  if (times.length === 0) return null;
+  const from = Math.min(...times, today.getTime()) - 3 * DAY_MS;
+  const to = Math.max(...times, today.getTime()) + 3 * DAY_MS;
+  return { from, to, days: Math.max(1, Math.round((to - from) / DAY_MS)) };
+}
+
+/** Left offset and width (in %) of a bar inside a Gantt range. */
+export function ganttBar(range: { from: number; to: number }, start: string | null, end: string | null) {
+  if (!start && !end) return null;
+  const s = new Date(start ?? (end as string)).getTime();
+  const e = new Date(end ?? (start as string)).getTime();
+  const span = range.to - range.from;
+  const left = ((Math.min(s, e) - range.from) / span) * 100;
+  const width = Math.max(((Math.abs(e - s) || DAY_MS) / span) * 100, 0.8);
+  return { left: Math.max(0, left), width: Math.min(width, 100 - Math.max(0, left)) };
+}
+
+/** Monday-first weeks of a month (YYYY-MM), with null for days outside it. */
+export function monthGrid(mes: string): Array<Array<number | null>> {
+  const [y, m] = mes.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const offset = (first.getUTCDay() + 6) % 7;
+  const cells: Array<number | null> = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const weeks: Array<Array<number | null>> = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/** The month before or after YYYY-MM. */
+export function shiftMonth(mes: string, delta: number) {
+  const [y, m] = mes.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export const CALENDARIO_TIPOS: Record<string, string> = {
+  HITO: 'Hito',
+  PROYECTO_OBJETIVO: 'Fecha objetivo de proyecto',
+  TICKET_OBJETIVO: 'Fecha objetivo de ticket',
+  ACTIVIDAD: 'Vencimiento de actividad',
+  CICLO_CIERRE: 'Cierre de ciclo',
+};
+
+const ENTIDAD_NOMBRE: Record<string, string> = {
+  Ticket: 'el ticket',
+  Proyecto: 'el proyecto',
+  Ciclo: 'el ciclo',
+  Programa: 'el programa',
+  Decision: 'la decisión',
+  Riesgo: 'el riesgo',
+  Dependencia: 'la dependencia',
+  Proceso: 'el proceso',
+  Componente: 'el componente',
+};
+
+/** One history line for any element of the timeline, worded for its own kind. */
+export function describeAnyEvent(e: DevEvento & { entidad: string }): string {
+  if (e.entidad === 'Ticket') return describeEvent(e);
+  if (e.entidad === 'Proyecto') return describeEvolutionEvent(e);
+  const nombre = ENTIDAD_NOMBRE[e.entidad] ?? e.entidad.toLowerCase();
+  if (e.accion === 'CREADO') return `Creó ${nombre}`;
+  if (e.accion === 'EDITADO') return `Editó ${nombre}`;
+  if (e.accion === 'CAMBIO_ESTADO') {
+    return `Cambió el estado de ${nombre}: ${String(e.antes?.estado ?? '')} → ${String(e.despues?.estado ?? '')}`;
+  }
+  return `${e.accion.replace(/_/g, ' ').toLowerCase()} (${nombre})`;
+}
