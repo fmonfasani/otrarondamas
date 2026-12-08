@@ -21,7 +21,9 @@ import {
   type DevCiclo,
   type DevEvento,
   type DevPrograma,
+  type DevProcesoRow,
   type DevSeguimiento,
+  procesoMadurezOf,
 } from '~/utils/desarrollo';
 
 interface ProyectoCanvas {
@@ -62,13 +64,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const id = params.id ?? '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Response('Proyecto no encontrado', { status: 404 });
-  const [proyecto, programas, ciclos, seguimiento] = await Promise.all([
+  const [proyecto, programas, ciclos, seguimiento, procesos, todosLosProcesos] = await Promise.all([
     platformRequest<ProyectoCanvas>(token, `/desarrollo/proyectos/${id}`),
     platformRequest<DevPrograma[]>(token, '/desarrollo/programas'),
     platformRequest<DevCiclo[]>(token, '/desarrollo/ciclos'),
     platformRequest<DevSeguimiento>(token, `/desarrollo/seguimiento?tipo=PROYECTO&id=${id}`),
+    platformRequest<Array<{ id: string; codigo: string; nombre: string; madurez: string }>>(token, `/desarrollo/proyectos/${id}/procesos`),
+    platformRequest<DevProcesoRow[]>(token, '/desarrollo/procesos'),
   ]);
-  return data({ proyecto, programas, seguimiento, ciclos: ciclos.filter((c) => c.estado !== 'CERRADO' && c.estado !== 'ARCHIVADO') });
+  return data({
+    proyecto,
+    programas,
+    seguimiento,
+    procesos,
+    procesosDisponibles: todosLosProcesos
+      .filter((p) => !procesos.some((q) => q.id === p.id))
+      .map((p) => ({ id: p.id, codigo: p.codigo, nombre: p.nombre })),
+    ciclos: ciclos.filter((c) => c.estado !== 'CERRADO' && c.estado !== 'ARCHIVADO') });
 }
 
 const BASE = '/platform-admin/desarrollo';
@@ -122,6 +134,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       case 'deliverable':
         await send(`/proyectos/${id}/entregables`, 'POST', { nombre: text('nombre'), hitoId: text('hitoId') || undefined });
         return ok('Entregable agregado.');
+      case 'process-link':
+        await send(`/proyectos/${id}/procesos/${encodeURIComponent(text('procesoId'))}`, 'PUT', {});
+        return ok('Proceso vinculado.');
+      case 'process-unlink':
+        await apiRequest(token, `${BASE}/proyectos/${id}/procesos/${encodeURIComponent(text('procesoId'))}`, { method: 'DELETE' });
+        return ok('Proceso desvinculado.');
       case 'deliverable-state':
         await send(`/entregables/${encodeURIComponent(text('entregableId'))}/estado`, 'POST', {
           estado: text('estado'),
@@ -183,7 +201,7 @@ function MoveForm({ proyecto }: Readonly<{ proyecto: ProyectoCanvas }>) {
 }
 
 export default function ProyectoCanvasPage() {
-  const { proyecto, programas, ciclos, seguimiento } = useLoaderData<typeof loader>();
+  const { proyecto, programas, ciclos, seguimiento, procesos, procesosDisponibles } = useLoaderData<typeof loader>();
   const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const closed = proyecto.siguientes.length === 0;
@@ -336,6 +354,38 @@ export default function ProyectoCanvasPage() {
                 <Notice intent="cycle" />
               </Form>
             )}
+          </Card>
+
+          <Card title="Procesos que mejora">
+            <ul className="grid gap-2 text-sm">
+              {procesos.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <Link className="hover:underline" to={`/${lang}/platform-admin/desarrollo/procesos/${p.id}`}>{p.codigo} · {p.nombre}</Link>{' '}
+                    <EstadoPill estado={p.madurez} of={procesoMadurezOf} />
+                  </span>
+                  {!closed && (
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="process-unlink" />
+                      <input type="hidden" name="procesoId" value={p.id} />
+                      <button type="submit" disabled={busy} className="text-xs underline">Quitar</button>
+                    </Form>
+                  )}
+                </li>
+              ))}
+              {procesos.length === 0 && <li className="text-[color:var(--text-secondary)]">No mejora ningún proceso registrado.</li>}
+            </ul>
+            {!closed && procesosDisponibles.length > 0 && (
+              <Form method="post" className="mt-3 flex flex-wrap gap-2">
+                <input type="hidden" name="intent" value="process-link" />
+                <select name="procesoId" required aria-label="Proceso" className={control} defaultValue="">
+                  <option value="" disabled>Vincular proceso…</option>
+                  {procesosDisponibles.map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.nombre}</option>)}
+                </select>
+                <button type="submit" disabled={busy} className={secondaryButton}>Vincular</button>
+              </Form>
+            )}
+            <Notice intent="process-link" /><Notice intent="process-unlink" />
           </Card>
 
           <SeguimientoCard seguimiento={seguimiento} />

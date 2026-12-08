@@ -2803,36 +2803,37 @@ model DevPrograma {
 }
 
 model DevProyecto {
-  id                  String             @id @default(uuid())
-  numero              Int                @unique @default(autoincrement())
+  id                  String               @id @default(uuid())
+  numero              Int                  @unique @default(autoincrement())
   nombre              String
   /// TRANSVERSAL | HORIZONTAL
   tipo                String
   programaId          String?
-  objetivo            String             @default("")
-  justificacion       String             @default("")
-  alcance             String             @default("")
-  exclusiones         String             @default("")
+  objetivo            String               @default("")
+  justificacion       String               @default("")
+  alcance             String               @default("")
+  exclusiones         String               @default("")
   responsable         String?
   /// P1-CRITICA | P2-ALTA | P3-MEDIA | P4-BAJA
-  prioridad           String             @default("P3-MEDIA")
-  estado              String             @default("IDEA")
+  prioridad           String               @default("P3-MEDIA")
+  estado              String               @default("IDEA")
   /// The state a SUSPENDIDO project goes back to when it resumes.
   estadoPrevio        String?
   inicio              DateTime?
   fechaObjetivo       DateTime?
   finReal             DateTime?
-  avance              Int                @default(0)
-  criteriosAceptacion String             @default("")
+  avance              Int                  @default(0)
+  criteriosAceptacion String               @default("")
   resultado           String?
   motivo              String?
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
-  DevPrograma         DevPrograma?       @relation(fields: [programaId], references: [id], onDelete: SetNull)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  DevPrograma         DevPrograma?         @relation(fields: [programaId], references: [id], onDelete: SetNull)
   DevProyectoCiclo    DevProyectoCiclo[]
   DevHito             DevHito[]
   DevEntregable       DevEntregable[]
   DevTicket           DevTicket[]
+  DevProyectoProceso  DevProyectoProceso[]
 
   @@index([estado])
 }
@@ -2955,4 +2956,109 @@ model DevDependencia {
 
   @@unique([tipoOrigen, origenId, tipoDestino, destinoId, tipo])
   @@index([tipoDestino, destinoId])
+}
+
+/// Gestión de Desarrollo corte 4 (GESTION-DESARROLLO-SPEC v0.1 §7) — the inventory of business
+/// processes and their BPMN 2.0 versions (AS-IS and TO-BE). Documentation and tracking only: the
+/// process engine is still decision D1/D2.
+model DevProceso {
+  id                   String                 @id @default(uuid())
+  /// PR-01, PR-02… (unique, uppercase)
+  codigo               String                 @unique
+  nombre               String
+  dominio              String                 @default("")
+  objetivo             String                 @default("")
+  eventoInicio         String                 @default("")
+  actores              String                 @default("")
+  modulos              String                 @default("")
+  /// RELEVADO | MODELADO_ASIS | VERIFICADO | TOBE_DISENADO | IMPLEMENTADO | AUTOMATIZADO
+  madurez              String                 @default("RELEVADO")
+  responsable          String?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  DevProcesoVersion    DevProcesoVersion[]
+  DevProcesoComponente DevProcesoComponente[]
+  DevProyectoProceso   DevProyectoProceso[]
+}
+
+/// An immutable BPMN 2.0 XML version of a process (a new version, never an edit).
+model DevProcesoVersion {
+  id          String     @id @default(uuid())
+  procesoId   String
+  version     Int
+  /// ASIS | TOBE
+  tipo        String
+  bpmnXml     String
+  hash        String
+  notas       String     @default("")
+  autorNombre String
+  createdAt   DateTime   @default(now())
+  DevProceso  DevProceso @relation(fields: [procesoId], references: [id], onDelete: Cascade)
+
+  @@unique([procesoId, version])
+}
+
+/// Gestión de Desarrollo corte 4 (§8) — Wapsell's structural components (not ticket natures).
+model DevComponente {
+  id                   String                     @id @default(uuid())
+  /// CMP-01… (unique, uppercase)
+  codigo               String                     @unique
+  nombre               String
+  /// PLATAFORMA | DATOS | SEGURIDAD | ERP | BPMN | INFRAESTRUCTURA | FRONTEND | TRANSVERSAL
+  capa                 String
+  descripcion          String                     @default("")
+  /// INEXISTENTE | INICIAL | OPERATIVO | ESTABLE | OPTIMIZADO
+  madurez              String                     @default("INICIAL")
+  modulos              String                     @default("")
+  responsable          String?
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  DevProcesoComponente DevProcesoComponente[]
+  DevDeudaTecnica      DevDeudaTecnica[]
+  DependeDe            DevComponenteDependencia[] @relation("ComponenteOrigen")
+  Dependientes         DevComponenteDependencia[] @relation("ComponenteDestino")
+}
+
+model DevComponenteDependencia {
+  origenId  String
+  destinoId String
+  Origen    DevComponente @relation("ComponenteOrigen", fields: [origenId], references: [id], onDelete: Cascade)
+  Destino   DevComponente @relation("ComponenteDestino", fields: [destinoId], references: [id], onDelete: Cascade)
+
+  @@id([origenId, destinoId])
+}
+
+model DevDeudaTecnica {
+  id            String        @id @default(uuid())
+  componenteId  String
+  descripcion   String
+  /// ALTO | MEDIO | BAJO
+  impacto       String
+  /// ABIERTA | EN_CURSO | SALDADA
+  estado        String        @default("ABIERTA")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  DevComponente DevComponente @relation(fields: [componenteId], references: [id], onDelete: Cascade)
+
+  @@index([componenteId])
+}
+
+/// Which components support which processes (the process × component matrix).
+model DevProcesoComponente {
+  procesoId     String
+  componenteId  String
+  DevProceso    DevProceso    @relation(fields: [procesoId], references: [id], onDelete: Cascade)
+  DevComponente DevComponente @relation(fields: [componenteId], references: [id], onDelete: Cascade)
+
+  @@id([procesoId, componenteId])
+}
+
+/// Which processes a project improves.
+model DevProyectoProceso {
+  proyectoId  String
+  procesoId   String
+  DevProyecto DevProyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  DevProceso  DevProceso  @relation(fields: [procesoId], references: [id], onDelete: Cascade)
+
+  @@id([proyectoId, procesoId])
 }
