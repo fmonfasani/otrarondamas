@@ -8,7 +8,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/actividad', 'Actividad'],
   ['/uso', 'Uso de funciones'],
   ['/negocios', 'Negocios'],
-  ['/pedidos', 'Pedidos'],
+  ['/desarrollo', 'Gestión de Desarrollo'],
   ['/auditoria', 'Auditoría'],
   ['/diseno', 'Diseño'],
 ];
@@ -41,10 +41,10 @@ export function PlatformShell({
             ))}
           </nav>
           <div className="mt-auto rounded-xl bg-[color:var(--background-default)] p-4">
-            <p className="text-xs font-semibold text-[color:var(--text-secondary)]">Solo lectura</p>
+            <p className="text-xs font-semibold text-[color:var(--text-secondary)]">Todo queda registrado</p>
             <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-              Totales por negocio, sin datos de sus clientes. Abrir o crear un negocio queda
-              registrado en Auditoría.
+              Totales por negocio, sin datos de sus clientes. Abrir o crear un negocio queda en
+              Auditoría; cada cambio de un ticket, en su historial.
             </p>
           </div>
         </aside>
