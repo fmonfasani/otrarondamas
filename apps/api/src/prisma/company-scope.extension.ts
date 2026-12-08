@@ -98,7 +98,12 @@ export const MODELS_WITH_COMPANY_ID = [
  * overrides, but the current authorization design explicitly treats them as
  * global (D-005); they must not be filtered to one company.
  */
-export const GLOBAL_MODELS = ['RoleTemplate'] as const;
+/**
+ * DevTicket (Gestión de Desarrollo, D-GD-1/D-GD-2) is platform-level: its nullable empresaId only
+ * says which Business a CLIENTE ticket is about. It is never read inside a business (wapsell_app
+ * has no access, db-roles/grants.sql); only the platform admin path uses it.
+ */
+export const GLOBAL_MODELS = ['RoleTemplate', 'DevTicket'] as const;
 
 export const MODELS_WITH_BUSINESS_ID = [
   'Cart',

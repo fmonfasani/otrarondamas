@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ticketEstadoForPedido } from './development/ticket-states';
 import { notFoundPedido, validateAnswer } from '../pedidos-wapsell/pedidos-wapsell.service';
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
@@ -709,6 +710,37 @@ export class PlatformAdminService {
           valoresPosteriores: { estado, respuesta: respuesta?.trim() ?? null },
         },
       });
+      // Gestión de Desarrollo (D-GD-2): the request's ticket follows it, so both stay in step.
+      const target = ticketEstadoForPedido(estado);
+      const ticket = await tx.devTicket.findUnique({ where: { pedidoWapsellId: id } });
+      if (
+        target &&
+        ticket &&
+        ticket.estado !== target &&
+        !['CERRADO', 'RECHAZADO'].includes(ticket.estado)
+      ) {
+        const now = new Date();
+        await tx.devTicket.update({
+          where: { id: ticket.id },
+          data: {
+            estado: target,
+            resolucion: respuesta?.trim() || ticket.resolucion,
+            resueltoAt: target === 'RESUELTO' ? now : ticket.resueltoAt,
+            cerradoAt: target === 'RECHAZADO' ? now : null,
+          },
+        });
+        await tx.devEvento.create({
+          data: {
+            entidad: 'Ticket',
+            entidadId: ticket.id,
+            accion: 'CAMBIO_ESTADO',
+            antes: { estado: ticket.estado },
+            despues: { estado: target, desde: 'pedidos' },
+            autorId: actor.id,
+            autorNombre: actor.nombre,
+          },
+        });
+      }
       return tx.pedidoWapsell.findUniqueOrThrow({ where: { id } });
     });
   }

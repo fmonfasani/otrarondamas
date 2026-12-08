@@ -705,6 +705,7 @@ model Empresa {
   Refund                  Refund[]
   RolNegocio              RolNegocio[]
   PedidoWapsell           PedidoWapsell[]
+  DevTicket               DevTicket[]
 }
 
 model AnalyticsEvent {
@@ -2649,25 +2650,114 @@ model RolNegocioPermiso {
 /// OR-B4-060 C3 (Owner 2026-12-03) — «Pedidos a Wapsell»: what a Business asks Wapsell to do
 /// (a role change, a new role, anything else). Wapsell answers from the platform admin.
 model PedidoWapsell {
-  id          String    @id @default(uuid())
+  id          String     @id @default(uuid())
   empresaId   String
   /// CAMBIO_ROL | ROL_NUEVO | OTRO
   tipo        String
   asunto      String
   detalle     String
   /// ABIERTO | EN_CURSO | RESUELTO | RECHAZADO
-  estado      String    @default("ABIERTO")
+  estado      String     @default("ABIERTO")
   /// Wapsell's answer, shown to the Owner.
   respuesta   String?
   /// The Owner (Usuario) who asked.
   creadoPorId String?
   /// Who at Wapsell answered last (id + name kept as text: they are not of this Business).
   atendidoPor String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
   cerradoAt   DateTime?
-  Empresa     Empresa   @relation(fields: [empresaId], references: [id])
+  Empresa     Empresa    @relation(fields: [empresaId], references: [id])
+  DevTicket   DevTicket?
 
   @@unique([empresaId, id])
   @@index([estado, createdAt])
+}
+
+/// Gestión de Desarrollo (GESTION-DESARROLLO-SPEC v0.1, corte 1) — tickets of Wapsell's own
+/// evolution. Platform-level: no RLS, wapsell_app has no access (db-roles/grants.sql); only the
+/// platform admin path reads or writes them. A CLIENTE ticket is linked to the PedidoWapsell its
+/// Owner made, which stays the Owner's only view (D-GD-2).
+model DevTicket {
+  id                  String                @id @default(uuid())
+  numero              Int                   @unique @default(autoincrement())
+  titulo              String
+  descripcion         String                @default("")
+  /// INTERNO | CLIENTE
+  origen              String
+  /// CORRECTIVO | EVOLUTIVO
+  naturaleza          String
+  /// TRANSVERSAL | HORIZONTAL
+  alcance             String
+  /// P1-CRITICA | P2-ALTA | P3-MEDIA | P4-BAJA
+  prioridad           String                @default("P3-MEDIA")
+  /// S1-BLOQUEANTE | S2-MAYOR | S3-MENOR | S4-COSMETICA
+  severidad           String                @default("S3-MENOR")
+  estado              String                @default("NUEVO")
+  responsable         String?
+  solicitante         String?
+  fechaObjetivo       DateTime?
+  criteriosAceptacion String                @default("")
+  proximaAccion       String?
+  resolucion          String?
+  bloqueo             String?
+  empresaId           String?
+  pedidoWapsellId     String?               @unique
+  creadoPorId         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  resueltoAt          DateTime?
+  cerradoAt           DateTime?
+  Empresa             Empresa?              @relation(fields: [empresaId], references: [id], onDelete: SetNull)
+  PedidoWapsell       PedidoWapsell?        @relation(fields: [pedidoWapsellId], references: [id], onDelete: SetNull)
+  DevTicketComentario DevTicketComentario[]
+  DevTicketActividad  DevTicketActividad[]
+
+  @@index([estado, updatedAt])
+  @@index([origen, estado])
+}
+
+model DevTicketComentario {
+  id          String    @id @default(uuid())
+  ticketId    String
+  autorId     String?
+  autorNombre String
+  texto       String
+  /// INTERNA | CLIENTE (only CLIENTE ones are ever shown to the Owner, as the answer)
+  visibilidad String    @default("INTERNA")
+  createdAt   DateTime  @default(now())
+  DevTicket   DevTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model DevTicketActividad {
+  id          String    @id @default(uuid())
+  ticketId    String
+  titulo      String
+  responsable String?
+  /// PENDIENTE | EN_CURSO | BLOQUEADA | HECHA | DESCARTADA
+  estado      String    @default("PENDIENTE")
+  vence       DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  DevTicket   DevTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+}
+
+/// Append-only history of Gestión de Desarrollo (a trigger refuses UPDATE and DELETE).
+model DevEvento {
+  id          String   @id @default(uuid())
+  entidad     String
+  entidadId   String
+  accion      String
+  antes       Json?
+  despues     Json?
+  motivo      String?
+  autorId     String?
+  autorNombre String
+  createdAt   DateTime @default(now())
+
+  @@index([entidad, entidadId, createdAt])
 }

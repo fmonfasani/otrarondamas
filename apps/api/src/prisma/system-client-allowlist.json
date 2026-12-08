@@ -57,6 +57,7 @@
     "payments/payment.service.ts",
     "performance/performance-report.service.ts",
     "performance/performance.collector.ts",
+    "platform-admin/development/development.service.ts",
     "platform-admin/platform-admin.service.ts",
     "platform-admin/platform-insights.service.ts",
     "refunds/refund-queue.service.ts",

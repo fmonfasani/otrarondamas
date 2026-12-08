@@ -24,3 +24,9 @@ REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapabil
 -- Design System Manager (DSM-WAPSELL-001 §12.1, D-16/D-17): platform-level, no business column.
 -- Only the platform-admin path (wapsell_system) reads or writes it; never inside a business.
 REVOKE ALL ON "DesignTokenVersion" FROM wapsell_app;
+
+-- Gestión de Desarrollo (GESTION-DESARROLLO-SPEC v0.1, D-GD-1): platform-level, no business column.
+-- Only the platform-admin path (wapsell_system) reads or writes it; never inside a business.
+-- DevEvento is append-only (its trigger refuses UPDATE and DELETE for every role).
+REVOKE ALL ON "DevTicket", "DevTicketComentario", "DevTicketActividad", "DevEvento" FROM wapsell_app;
+REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;
