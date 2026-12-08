@@ -175,7 +175,10 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     ).id;
 
     const found = (await integrity.check(company)).filter((v) => v.id === forged);
-    expect(found.map((v) => v.invariant).sort()).toEqual(['INV-1', 'INV-3']);
+    expect(found.map((v) => v.invariant).sort((a, b) => a.localeCompare(b))).toEqual([
+      'INV-1',
+      'INV-3',
+    ]);
 
     await prisma.pedidoItem.deleteMany({ where: { pedidoId: forged } });
     await prisma.pedido.delete({ where: { id: forged } });

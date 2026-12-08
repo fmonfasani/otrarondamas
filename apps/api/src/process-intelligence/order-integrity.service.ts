@@ -18,8 +18,20 @@ export interface Violation {
   detail: string;
 }
 
-const OUT: readonly EstadoPedido[] = ['EN_CAMINO', 'ENTREGADO'];
+const OUT: ReadonlySet<EstadoPedido> = new Set<EstadoPedido>(['EN_CAMINO', 'ENTREGADO']);
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+
+type Db = ReturnType<CompanyScopedPrismaService['forCompany']>;
+interface OrderFacts {
+  id: string;
+  estado: EstadoPedido;
+  Venta: { id: string } | null;
+  PedidoItem: { productoId: string; cantidad: unknown }[];
+}
+type PerProduct = Map<string, number>;
+
+const add = (map: PerProduct, productoId: string, amount: number) =>
+  map.set(productoId, round4((map.get(productoId) ?? 0) + amount));
 
 @Injectable()
 export class OrderIntegrityService {
@@ -27,9 +39,7 @@ export class OrderIntegrityService {
 
   async check(companyId: string): Promise<Violation[]> {
     const db = this.prismaFactory.forCompany(companyId);
-    const violations: Violation[] = [];
-
-    const orders = await db.pedido.findMany({
+    const orders: OrderFacts[] = await db.pedido.findMany({
       where: { empresaId: companyId },
       select: {
         id: true,
@@ -38,60 +48,60 @@ export class OrderIntegrityService {
         PedidoItem: { select: { productoId: true, cantidad: true } },
       },
     });
+    return [
+      ...this.saleOfDelivered(orders),
+      ...(await this.stockOut(db, companyId, orders)),
+      ...(await this.cashReferences(db, companyId)),
+    ];
+  }
 
-    // INV-1
+  /** INV-1: delivered ⇔ one sale. */
+  private saleOfDelivered(orders: OrderFacts[]): Violation[] {
+    const violations: Violation[] = [];
     for (const order of orders) {
-      const hasSale = Boolean(order.Venta);
-      if (order.estado === 'ENTREGADO' && !hasSale)
-        violations.push({ invariant: 'INV-1', id: order.id, detail: 'entregado sin venta' });
-      if (order.estado !== 'ENTREGADO' && hasSale)
-        violations.push({
-          invariant: 'INV-1',
-          id: order.id,
-          detail: `venta con pedido en ${order.estado}`,
-        });
+      const delivered = order.estado === 'ENTREGADO';
+      if (delivered === Boolean(order.Venta)) continue;
+      violations.push({
+        invariant: 'INV-1',
+        id: order.id,
+        detail: delivered ? 'entregado sin venta' : `venta con pedido en ${order.estado}`,
+      });
     }
+    return violations;
+  }
 
-    // INV-3
+  /** INV-3: what is out of the business per product matches the order's state. */
+  private async stockOut(db: Db, companyId: string, orders: OrderFacts[]): Promise<Violation[]> {
     const movements = await db.movimientoStock.findMany({
       where: { empresaId: companyId, referenciaId: { in: orders.map((o) => o.id) } },
       select: { referenciaId: true, productoId: true, tipoMovimiento: true, cantidad: true },
     });
-    const out = new Map<string, Map<string, number>>();
+    const out = new Map<string, PerProduct>();
     for (const m of movements) {
-      const ref = m.referenciaId;
-      if (!ref) continue;
-      const perProduct = out.get(ref) ?? new Map<string, number>();
-      const sign = m.tipoMovimiento === 'Salida' ? 1 : -1;
-      perProduct.set(
-        m.productoId,
-        round4((perProduct.get(m.productoId) ?? 0) + sign * Number(m.cantidad)),
-      );
-      out.set(ref, perProduct);
+      if (!m.referenciaId) continue;
+      const perProduct = out.get(m.referenciaId) ?? new Map<string, number>();
+      add(perProduct, m.productoId, (m.tipoMovimiento === 'Salida' ? 1 : -1) * Number(m.cantidad));
+      out.set(m.referenciaId, perProduct);
     }
-    for (const order of orders) {
-      const expected = new Map<string, number>();
-      if (OUT.includes(order.estado)) {
-        for (const item of order.PedidoItem)
-          expected.set(
-            item.productoId,
-            round4((expected.get(item.productoId) ?? 0) + Number(item.cantidad)),
-          );
-      }
-      const actual = out.get(order.id) ?? new Map<string, number>();
-      for (const productoId of new Set([...expected.keys(), ...actual.keys()])) {
-        const want = expected.get(productoId) ?? 0;
-        const got = actual.get(productoId) ?? 0;
-        if (want !== got)
-          violations.push({
-            invariant: 'INV-3',
-            id: order.id,
-            detail: `${order.estado}: producto ${productoId} afuera ${got}, esperado ${want}`,
-          });
-      }
-    }
+    return orders.flatMap((order) => this.stockMismatches(order, out.get(order.id) ?? new Map()));
+  }
 
-    // INV-7
+  private stockMismatches(order: OrderFacts, actual: PerProduct): Violation[] {
+    const expected: PerProduct = new Map();
+    if (OUT.has(order.estado))
+      for (const item of order.PedidoItem) add(expected, item.productoId, Number(item.cantidad));
+    const products = new Set([...expected.keys(), ...actual.keys()]);
+    return [...products]
+      .filter((p) => (expected.get(p) ?? 0) !== (actual.get(p) ?? 0))
+      .map((p) => ({
+        invariant: 'INV-3' as const,
+        id: order.id,
+        detail: `${order.estado}: producto ${p} afuera ${actual.get(p) ?? 0}, esperado ${expected.get(p) ?? 0}`,
+      }));
+  }
+
+  /** INV-7: cash movement references name a sale or a payment of this Business. */
+  private async cashReferences(db: Db, companyId: string): Promise<Violation[]> {
     const cash = await db.movimientoCaja.findMany({
       where: { empresaId: companyId, referenciaId: { not: null } },
       select: { id: true, referenciaId: true },
@@ -99,29 +109,23 @@ export class OrderIntegrityService {
     const referenced = cash.flatMap((c) =>
       c.referenciaId ? [{ id: c.id, ref: c.referenciaId }] : [],
     );
-    if (referenced.length) {
-      const refs = [...new Set(referenced.map((c) => c.ref))];
-      const [sales, payments] = await Promise.all([
-        db.venta.findMany({
-          where: { empresaId: companyId, id: { in: refs } },
-          select: { id: true },
-        }),
-        db.pago.findMany({
-          where: { empresaId: companyId, id: { in: refs } },
-          select: { id: true },
-        }),
-      ]);
-      const known = new Set([...sales, ...payments].map((r) => r.id));
-      for (const c of referenced)
-        if (!known.has(c.ref))
-          violations.push({
-            invariant: 'INV-7',
-            id: c.id,
-            detail: `referencia ${c.ref} no es una venta ni un pago del negocio`,
-          });
-    }
-
-    return violations;
+    if (!referenced.length) return [];
+    const refs = [...new Set(referenced.map((c) => c.ref))];
+    const [sales, payments] = await Promise.all([
+      db.venta.findMany({
+        where: { empresaId: companyId, id: { in: refs } },
+        select: { id: true },
+      }),
+      db.pago.findMany({ where: { empresaId: companyId, id: { in: refs } }, select: { id: true } }),
+    ]);
+    const known = new Set([...sales, ...payments].map((r) => r.id));
+    return referenced
+      .filter((c) => !known.has(c.ref))
+      .map((c) => ({
+        invariant: 'INV-7' as const,
+        id: c.id,
+        detail: `referencia ${c.ref} no es una venta ni un pago del negocio`,
+      }));
   }
 
   /** The Order to Cash event log of this Business (A2.3), read-only. */
