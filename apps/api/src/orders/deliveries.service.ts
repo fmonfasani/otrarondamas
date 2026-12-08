@@ -14,13 +14,13 @@ import { recordAudit } from '../auditoria/audit-catalog';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService } from './orders.service';
+import { ASSIGNABLE_STATES } from './order-states';
 
 /** After this many wrong codes the delivery locks: no code, no delivery (OR-B4-054 #5). */
 export const CODE_ATTEMPTS = 5;
 /** A courier's position is kept at most this often while carrying an order. */
 const POSITION_EVERY_MS = 5_000;
 /** Orders a courier may be given: ready, already given (to change who), or back after a failure. */
-const ASSIGNABLE = ['LISTO', 'ASIGNADO', 'ENTREGA_FALLIDA'] as const;
 /** The courier's own deliveries still to do. */
 const CARRYING = ['ASIGNADO', 'EN_CAMINO'] as const;
 
@@ -88,7 +88,7 @@ export class DeliveriesService {
       if (current.tipoEntrega !== 'ENVIO') {
         throw new BadRequestException('Este pedido se retira en el local: no lleva repartidor.');
       }
-      if (!(ASSIGNABLE as readonly string[]).includes(current.estado)) {
+      if (!ASSIGNABLE_STATES.includes(current.estado)) {
         throw new ConflictException('Se asigna cuando el pedido está listo para salir.');
       }
       const courier = await tx.usuario.findFirst({

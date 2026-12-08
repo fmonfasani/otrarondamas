@@ -8,18 +8,20 @@ import { EstadoPedido } from '@prisma/client';
  * - A failed delivery (ENTREGA_FALLIDA) brings the goods back, still reserved: the order is sent
  *   again, picked up, or cancelled.
  * - CANCELADO (ORDER_CANCEL) only before the stock leaves, or after a failed delivery; it is terminal.
- * - ASIGNADO and PARCIALMENTE_ENTREGADO are not reachable yet: they need the delivery person and the
- *   quantities delivered per item (the detailed fulfillment of R8-ORD-002 §14). An order already in
- *   ASIGNADO behaves like LISTO.
+ * - ASIGNADO (OR-B4-054) is reached only by giving a delivery to a courier
+ *   (DeliveriesService.assign), from LISTO, ASIGNADO (another courier) or ENTREGA_FALLIDA; the
+ *   generic status change does not accept it (ORDER_TRANSITIONS). An order in ASIGNADO behaves like LISTO.
+ * - PARCIALMENTE_ENTREGADO is not reachable yet: it needs the quantities delivered per item
+ *   (the detailed fulfillment of R8-ORD-002 §14).
  */
 export const NEXT_STATES: Readonly<Record<EstadoPedido, readonly EstadoPedido[]>> = {
   RECIBIDO: ['CONFIRMADO', 'CANCELADO'],
   CONFIRMADO: ['EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
   EN_PREPARACION: ['LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
-  LISTO: ['EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
-  ASIGNADO: ['EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
+  LISTO: ['ASIGNADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
+  ASIGNADO: ['ASIGNADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
   EN_CAMINO: ['ENTREGADO', 'ENTREGA_FALLIDA'],
-  ENTREGA_FALLIDA: ['EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
+  ENTREGA_FALLIDA: ['ASIGNADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
   ENTREGADO: [],
   PARCIALMENTE_ENTREGADO: [],
   CANCELADO: [],
@@ -29,6 +31,11 @@ export const NEXT_STATES: Readonly<Record<EstadoPedido, readonly EstadoPedido[]>
 export const CANCELLABLE_STATES: readonly EstadoPedido[] = (
   Object.keys(NEXT_STATES) as EstadoPedido[]
 ).filter((state) => NEXT_STATES[state].includes('CANCELADO'));
+
+/** OR-B4-054: the states a delivery can be given (or given again) to a courier from. */
+export const ASSIGNABLE_STATES: readonly EstadoPedido[] = (
+  Object.keys(NEXT_STATES) as EstadoPedido[]
+).filter((state) => NEXT_STATES[state].includes('ASIGNADO'));
 
 /** Once here, the order's stock is out of the business. */
 const OUT_STATES: readonly EstadoPedido[] = ['EN_CAMINO', 'ENTREGADO', 'PARCIALMENTE_ENTREGADO'];
