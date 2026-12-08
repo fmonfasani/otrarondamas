@@ -1,0 +1,186 @@
+import { InventoryService } from '../../src/inventory/inventory.service';
+import { OrdersService } from '../../src/orders/orders.service';
+import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { transitionCounts } from '../../src/process-intelligence/order-event-log';
+import { OrderIntegrityService } from '../../src/process-intelligence/order-integrity.service';
+import { deleteOrderSales } from './helpers/store-catalog.fixture';
+
+/**
+ * Process Platform, phase 0 addendum 2 (A2.2, A2.3): the Order to Cash invariants hold after the
+ * real flows (delivered, cancelled, failed delivery then cancelled), the checker catches a
+ * planted violation, and the event log rebuilt from AuditLog matches what happened.
+ */
+describe('P29 — invariantes del pedido y event log (Process Platform)', () => {
+  let prisma: PrismaService;
+  let orders: OrdersService;
+  let integrity: OrderIntegrityService;
+  let suffix: number;
+  let company: string;
+  let user: string;
+  let customer: string;
+  let product: string;
+
+  type Target = 'CONFIRMADO' | 'EN_CAMINO' | 'ENTREGADO' | 'ENTREGA_FALLIDA';
+  const move = (orderId: string, estado: Target) =>
+    orders.updateStatus(orderId, company, { estado }, user);
+
+  const order = async (cantidad: number) =>
+    (
+      await prisma.pedido.create({
+        data: {
+          empresaId: company,
+          clienteId: customer,
+          estado: 'RECIBIDO',
+          canalOrigen: 'web',
+          total: cantidad * 20,
+          PedidoItem: { create: [{ productoId: product, cantidad, precioUnitario: 20 }] },
+        },
+      })
+    ).id;
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    const scoped = new CompanyScopedPrismaService(prisma);
+    orders = new OrdersService(scoped, new InventoryService(scoped));
+    integrity = new OrderIntegrityService(scoped);
+    suffix = Date.now();
+    company = (
+      await prisma.empresa.create({
+        data: { nombre: `P29 ${suffix}`, slug: `p29-${suffix}`, configuracion: {} },
+      })
+    ).id;
+    user = (
+      await prisma.usuario.create({
+        data: { empresaId: company, nombre: 'P29', email: `p29-${suffix}@example.test` },
+      })
+    ).id;
+    customer = (
+      await prisma.cliente.create({
+        data: {
+          empresaId: company,
+          nombre: 'Cliente P29',
+          email: `cliente-p29-${suffix}@example.test`,
+        },
+      })
+    ).id;
+    const familia = await prisma.familia.create({
+      data: { empresaId: company, nombre: `P29 F ${suffix}`, prefijo: 'PF' },
+    });
+    const subfamilia = await prisma.subfamilia.create({
+      data: { empresaId: company, familiaId: familia.id, nombre: 'General', prefijo: 'GEN' },
+    });
+    const tipo = await prisma.tipo.create({
+      data: { empresaId: company, subfamiliaId: subfamilia.id, nombre: 'General', prefijo: 'GEN' },
+    });
+    const subtipo = await prisma.subtipo.create({
+      data: { empresaId: company, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
+    });
+    product = (
+      await prisma.producto.create({
+        data: {
+          empresaId: company,
+          nombre: `P29 Yerba ${suffix}`,
+          codigoInterno: `P29-${suffix}`,
+          familiaId: familia.id,
+          subfamiliaId: subfamilia.id,
+          tipoId: tipo.id,
+          subtipoId: subtipo.id,
+          unidadBase: 'UNIDAD',
+          costo: 10,
+          precioMinorista: 20,
+          publicado: true,
+        },
+      })
+    ).id;
+    await prisma.lote.create({
+      data: { empresaId: company, productoId: product, numeroLote: 'L-P29', cantidad: 20 },
+    });
+  });
+
+  afterAll(async () => {
+    const empresaId = company;
+    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
+    await prisma.pago.deleteMany({ where: { empresaId } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId } } });
+    await deleteOrderSales(prisma, [empresaId]);
+    await prisma.venta.deleteMany({ where: { empresaId } });
+    await prisma.pedidoItem.deleteMany({ where: { empresaId } });
+    await prisma.pedido.deleteMany({ where: { empresaId } });
+    await prisma.cliente.deleteMany({ where: { empresaId } });
+    await prisma.lote.deleteMany({ where: { empresaId } });
+    await prisma.producto.deleteMany({ where: { empresaId } });
+    await prisma.subtipo.deleteMany({ where: { empresaId } });
+    await prisma.tipo.deleteMany({ where: { empresaId } });
+    await prisma.subfamilia.deleteMany({ where: { empresaId } });
+    await prisma.familia.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.empresa.deleteMany({ where: { id: empresaId } });
+    await prisma.$disconnect();
+  });
+
+  it('the invariants hold after the real flows, and the event log tells what happened', async () => {
+    const delivered = await order(2);
+    await move(delivered, 'CONFIRMADO');
+    await move(delivered, 'EN_CAMINO');
+    await move(delivered, 'ENTREGADO');
+
+    const cancelled = await order(1);
+    await move(cancelled, 'CONFIRMADO');
+    await orders.cancelOrder(cancelled, company, user, 'El cliente ya no lo quiere');
+
+    const failed = await order(3);
+    await move(failed, 'CONFIRMADO');
+    await move(failed, 'EN_CAMINO');
+    await move(failed, 'ENTREGA_FALLIDA');
+    await orders.cancelOrder(failed, company, user, 'No se pudo entregar');
+
+    const pending = await order(1);
+
+    expect(await integrity.check(company)).toEqual([]);
+
+    const log = await integrity.eventLog(company);
+    const path = (id: string) => log.filter((e) => e.caseId === id).map((e) => e.activity);
+    expect(path(delivered)).toEqual(['RECIBIDO', 'CONFIRMADO', 'EN_CAMINO', 'ENTREGADO']);
+    expect(path(cancelled)).toEqual(['RECIBIDO', 'CONFIRMADO', 'CANCELADO']);
+    expect(path(failed)).toEqual([
+      'RECIBIDO',
+      'CONFIRMADO',
+      'EN_CAMINO',
+      'ENTREGA_FALLIDA',
+      'CANCELADO',
+    ]);
+    expect(path(pending)).toEqual(['RECIBIDO']);
+    expect(log.find((e) => e.caseId === cancelled && e.activity === 'CANCELADO')).toMatchObject({
+      motivo: 'El cliente ya no lo quiere',
+      actorId: user,
+    });
+    expect(transitionCounts(log).get('RECIBIDO->CONFIRMADO')).toBe(3);
+  });
+
+  it('catches an order marked delivered behind the services back', async () => {
+    const forged = (
+      await prisma.pedido.create({
+        data: {
+          empresaId: company,
+          clienteId: customer,
+          estado: 'ENTREGADO',
+          canalOrigen: 'web',
+          total: 20,
+          PedidoItem: { create: [{ productoId: product, cantidad: 1, precioUnitario: 20 }] },
+        },
+      })
+    ).id;
+
+    const found = (await integrity.check(company)).filter((v) => v.id === forged);
+    expect(found.map((v) => v.invariant).sort((a, b) => a.localeCompare(b))).toEqual([
+      'INV-1',
+      'INV-3',
+    ]);
+
+    await prisma.pedidoItem.deleteMany({ where: { pedidoId: forged } });
+    await prisma.pedido.delete({ where: { id: forged } });
+  });
+});
