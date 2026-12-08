@@ -60,6 +60,7 @@
     "platform-admin/development/architecture.service.ts",
     "platform-admin/development/development.service.ts",
     "platform-admin/development/evolution.service.ts",
+    "platform-admin/development/planning.service.ts",
     "platform-admin/development/tracking.service.ts",
     "platform-admin/platform-admin.service.ts",
     "platform-admin/platform-insights.service.ts",

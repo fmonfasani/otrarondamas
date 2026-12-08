@@ -11,6 +11,8 @@ import { TrackingController } from './development/tracking.controller';
 import { TrackingService } from './development/tracking.service';
 import { ArchitectureController } from './development/architecture.controller';
 import { ArchitectureService } from './development/architecture.service';
+import { PlanningController } from './development/planning.controller';
+import { PlanningService } from './development/planning.service';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
@@ -23,6 +25,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     EvolutionController,
     TrackingController,
     ArchitectureController,
+    PlanningController,
   ],
   providers: [
     BusinessRolesDesignService,
@@ -30,6 +33,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     EvolutionService,
     TrackingService,
     ArchitectureService,
+    PlanningService,
     PlatformAdminGuard,
     PlatformAdminService,
     PlatformInsightsService,
