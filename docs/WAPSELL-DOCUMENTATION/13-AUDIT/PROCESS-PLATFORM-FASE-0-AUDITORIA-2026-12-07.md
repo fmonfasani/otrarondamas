@@ -612,7 +612,7 @@ La salida de `docker ps` muestra: `coolify`, `coolify-db`, `coolify-redis` (crea
 | **I-04** | `Venta.idempotencyKey` es `@unique` **global**; en `Pago` es por empresa. | `schema.prisma` (`model Venta`) | Inconsistencia; si dos empresas generan la misma clave, la segunda falla. Bajo riesgo con UUID. |
 | **I-05** | El stock no se guarda como saldo; es la suma de `MovimientoStock` y `Lote.cantidad`. No hay invariante automatizada que compare ambas. | `schema.prisma` (sin columna de saldo; `Lote.cantidad`) | Divergencia lote ↔ movimientos sin detección. |
 | **I-06** | La creación del pedido (`store.service.ts:337`, `:594`) no escribe auditoría: el primer evento del ciclo se toma de `Pedido.createdAt`. | `grep recordAudit store/store.service.ts` = 0 | Hueco de trazabilidad: no queda quién ni por qué canal lo creó, salvo `canalOrigen`. |
-| **I-07** | Una entrega fallida deja **dos** registros: `PEDIDO_ESTADO` (por `updateStatus`) y `ENTREGA_NO_REALIZADA` (`deliveries.service.ts:308`). | código citado | Para Process Mining hay que deduplicar, o se cuentan dos eventos por cada fallo. |
+| **I-07** | ~~Una entrega fallida deja dos registros~~ **Corregido (2026-12-08):** la entrega fallida deja `PEDIDO_ESTADO` (la transición) y `ENTREGA_NO_REALIZADA` (`deliveries.service.ts:308`), pero este segundo **no lleva estado**, solo el motivo: es una nota, no una transición duplicada. | código citado | Ninguno de integridad. Para Process Mining, las filas sin estado se toman como notas (implementado en `order-event-log.ts`, PR #408). |
 
 **Invariantes propuestas** (consultas de verificación; con D1 podrían pasar a `CHECK` o a tests de integración):
 
@@ -628,7 +628,7 @@ La salida de `docker ps` muestra: `coolify`, `coolify-db`, `coolify-redis` (crea
 
 | Proceso | Caso | Eventos disponibles hoy | Veredicto |
 |---|---|---|---|
-| **Order to Cash (pedido)** | `Pedido.id` | Inicio = `Pedido.createdAt`; cada transición en `AuditLog` (`PEDIDO_ESTADO`, `PEDIDO_ASIGNADO`, `CANCELAR_ORDEN`, `ENTREGA_NO_REALIZADA`) con estado anterior y posterior, actor (`usuarioId`) y hora; además `aceptadoAt`, `listoAt`, `salioAt` y `entregadoAt` en la fila | **Suficiente sin tablas nuevas.** El log se reconstruye desde `AuditLog` (deduplicando I-07). |
+| **Order to Cash (pedido)** | `Pedido.id` | Inicio = `Pedido.createdAt`; cada transición en `AuditLog` (`PEDIDO_ESTADO`, `PEDIDO_ASIGNADO`, `CANCELAR_ORDEN`, `ENTREGA_NO_REALIZADA`) con estado anterior y posterior, actor (`usuarioId`) y hora; además `aceptadoAt`, `listoAt`, `salioAt` y `entregadoAt` en la fila | **Suficiente sin tablas nuevas.** El log se reconstruye desde `AuditLog`; las filas sin estado son notas (I-07). Implementado y probado en PR #408. |
 | Devolución → reembolso | `DevolucionCliente.id` / `ReembolsoPedido.id` | `REEMBOLSO*` en `AuditLog` (encolado, completado, fallido, reintento) | Parcial: el reembolso sí; la devolución, verificar. |
 | Turno de caja | `AperturaCaja.id` | Filas de apertura, movimientos y cierre con fecha | Parcial: hay eventos por tabla, no un log unificado. |
 | Compras | `Compra.id` | `RECIBIR` en auditoría y `RecepcionCompra` | Insuficiente y **NO VERIFICADO**. |
@@ -678,6 +678,6 @@ SQL
 ### A2.5 Recomendación para el siguiente ciclo
 
 1. **Ciclo 1 sin schema:** convertir las invariantes 1 a 7 en tests de integración (B4) y en un comando de verificación de solo lectura. Sin migraciones.
-2. **Event log de pedidos desde `AuditLog`:** una vista o servicio de lectura que arme el log (caso, actividad, hora, actor), deduplicando I-07, más el BPMN AS-IS de PR-01. Sin migraciones.
+2. **Event log de pedidos desde `AuditLog`:** una vista o servicio de lectura que arme el log (caso, actividad, hora, actor), más el BPMN AS-IS de PR-01. Sin migraciones. **Hecho en PR #408** (junto con INV-1, INV-3 e INV-7).
 3. **Con D1 aprobada:** tabla `PedidoTransicion` (historial formal), auditoría de la creación (I-06), `CHECK` de montos (I-03), enums para los tipos de movimiento (I-02) y outbox.
 4. **Markov, ML, HMM y el Copilot:** se re-evalúan cuando haya volumen. Criterio propuesto: ≥ 500 pedidos cerrados en ≥ 3 meses.
