@@ -13,6 +13,8 @@ import { ArchitectureController } from './development/architecture.controller';
 import { ArchitectureService } from './development/architecture.service';
 import { PlanningController } from './development/planning.controller';
 import { PlanningService } from './development/planning.service';
+import { LifecycleController } from './development/lifecycle.controller';
+import { LifecycleService } from './development/lifecycle.service';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
@@ -26,6 +28,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     TrackingController,
     ArchitectureController,
     PlanningController,
+    LifecycleController,
   ],
   providers: [
     BusinessRolesDesignService,
@@ -34,6 +37,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     TrackingService,
     ArchitectureService,
     PlanningService,
+    LifecycleService,
     PlatformAdminGuard,
     PlatformAdminService,
     PlatformInsightsService,

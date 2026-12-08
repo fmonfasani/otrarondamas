@@ -5,7 +5,17 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { Card, DevNav, EstadoPill, field, primaryButton, secondaryButton } from '~/components/platform/DevParts';
-import { cicloEstadoOf, type DevCiclo, type DevPrograma } from '~/utils/desarrollo';
+import {
+  TRANSICION_CAMPOS,
+  cicloEstadoOf,
+  type DevCiclo,
+  type DevPrograma,
+  type DevTransicion,
+  type TransicionSnapshot,
+} from '~/utils/desarrollo';
+
+type TransicionView = { transicion: DevTransicion | null; vivo: TransicionSnapshot | null };
+type Comparacion = Array<{ id: string; numero: number; nombre: string; estado: string; dias: number; proyectos: number; proyectosFinalizados: number; ticketsResueltos: number; decisionesTomadas: number; releasesPublicadas: number }>;
 
 export const meta: MetaFunction = () => [{ title: 'Evolución · Gestión de Desarrollo · Wapsell' }];
 
@@ -22,11 +32,19 @@ const NEXT: Record<string, string[]> = {
 /** GESTION-DESARROLLO-SPEC v0.1 §3 — evolution cycles (open and close) and strategic programs. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const [ciclos, programas] = await Promise.all([
+  const [ciclos, programas, comparacion] = await Promise.all([
     platformRequest<DevCiclo[]>(token, '/desarrollo/ciclos'),
     platformRequest<DevPrograma[]>(token, '/desarrollo/programas'),
+    platformRequest<Comparacion>(token, '/desarrollo/comparacion-ciclos'),
   ]);
-  return data({ ciclos, programas });
+  // Corte 6: the transition of the cycles that are closing or closed.
+  const conTransicion = ciclos.filter((c) => c.estado === 'EN_TRANSICION' || c.estado === 'CERRADO');
+  const transiciones = Object.fromEntries(
+    await Promise.all(
+      conTransicion.map(async (c) => [c.id, await platformRequest<TransicionView>(token, `/desarrollo/ciclos/${c.id}/transicion`)] as const),
+    ),
+  );
+  return data({ ciclos, programas, comparacion, transiciones });
 }
 
 const day = (value: string) => (value ? `${value}T12:00:00-03:00` : '');
@@ -63,6 +81,15 @@ export async function action({ request }: ActionFunctionArgs) {
       case 'cycle-move':
         await send(`/ciclos/${encodeURIComponent(text('id'))}/estado`, 'POST', { estado: text('estado') });
         return ok(`Ciclo en «${cicloEstadoOf(text('estado')).label}».`);
+      case 'transition':
+        await send(`/ciclos/${encodeURIComponent(text('id'))}/transicion`, 'PUT', Object.fromEntries(TRANSICION_CAMPOS.map(([k]) => [k, text(k)])));
+        return ok('Transición guardada.');
+      case 'next-cycle':
+        await send(`/ciclos/${encodeURIComponent(text('id'))}/siguiente`, 'POST', {
+          nombre: text('nombre'),
+          cierrePrevisto: day(text('cierrePrevisto')) || undefined,
+        });
+        return ok('Ciclo siguiente abierto: lo encontrás arriba, planificado.');
       case 'program-create':
         await send('/programas', 'POST', {
           codigo: text('codigo').toUpperCase(),
@@ -88,8 +115,65 @@ function Notice({ intent }: Readonly<{ intent: string }>) {
   return <p role={result.ok ? 'status' : 'alert'} className="mt-3 text-sm font-medium">{result.message}</p>;
 }
 
+function Snapshot({ s, frozen }: Readonly<{ s: TransicionSnapshot; frozen: boolean }>) {
+  const list = (items: Array<{ codigo: string; nombre: string }>) => items.map((p) => `${p.codigo} ${p.nombre}`).join(', ') || '—';
+  return (
+    <dl className="mt-2 grid gap-1 text-xs md:grid-cols-2">
+      <dt className="text-[color:var(--text-secondary)]">{frozen ? 'Foto al cerrar' : 'Hoy'}</dt><dd>{s.tomadoAt.slice(0, 10)}</dd>
+      <dt className="text-[color:var(--text-secondary)]">Proyectos finalizados</dt><dd>{list(s.proyectosFinalizados)}</dd>
+      <dt className="text-[color:var(--text-secondary)]">Continúan al ciclo siguiente</dt><dd>{list(s.proyectosContinuan)}</dd>
+      <dt className="text-[color:var(--text-secondary)]">Cancelados</dt><dd>{list(s.proyectosCancelados)}</dd>
+      <dt className="text-[color:var(--text-secondary)]">Abiertos en la plataforma</dt>
+      <dd>{s.ticketsAbiertos} tickets · {s.riesgosAbiertos} riesgos · {s.deudaAbierta} deudas · {s.decisionesPropuestas} decisiones pendientes</dd>
+      <dt className="text-[color:var(--text-secondary)]">Releases publicadas</dt><dd>{s.releasesPublicadas}</dd>
+    </dl>
+  );
+}
+
+/** Corte 6 — the transition of a closing cycle, and the next cycle that starts from it. */
+function Transicion({ ciclo, view, busy }: Readonly<{ ciclo: DevCiclo; view: TransicionView; busy: boolean }>) {
+  const t = view.transicion;
+  const editing = ciclo.estado === 'EN_TRANSICION';
+  return (
+    <div className="mt-3 rounded-xl bg-[color:var(--background-default)] p-3">
+      <p className="text-sm font-semibold">Transición del ciclo</p>
+      {editing ? (
+        <Form key={t?.id ?? 'new'} method="post" className="mt-2 grid gap-2 md:grid-cols-2">
+          <input type="hidden" name="intent" value="transition" />
+          <input type="hidden" name="id" value={ciclo.id} />
+          {TRANSICION_CAMPOS.map(([k, label, required]) => (
+            <label key={k} className="grid gap-1 text-xs">
+              {label}{required ? ' (para cerrar)' : ''}
+              <textarea name={k} rows={2} maxLength={4000} defaultValue={(t?.[k] as string) ?? ''} className={field} />
+            </label>
+          ))}
+          <div className="md:col-span-2"><button type="submit" disabled={busy} className={primaryButton}>Guardar transición</button></div>
+        </Form>
+      ) : (
+        <dl className="mt-2 grid gap-1 text-xs md:grid-cols-2">
+          {TRANSICION_CAMPOS.filter(([k]) => t?.[k]).map(([k, label]) => (
+            <div key={k} className="contents"><dt className="text-[color:var(--text-secondary)]">{label}</dt><dd className="whitespace-pre-line">{t?.[k] as string}</dd></div>
+          ))}
+        </dl>
+      )}
+      {view.vivo && <Snapshot s={view.vivo} frozen={false} />}
+      {t?.snapshot && <Snapshot s={t.snapshot} frozen />}
+      {ciclo.estado === 'CERRADO' && t && !t.siguienteCicloId && (
+        <Form method="post" className="mt-3 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="intent" value="next-cycle" />
+          <input type="hidden" name="id" value={ciclo.id} />
+          <label className="grid gap-1 text-xs">Nombre del ciclo siguiente<input name="nombre" required minLength={3} maxLength={120} className={field} /></label>
+          <label className="grid gap-1 text-xs">Cierre previsto<input type="date" name="cierrePrevisto" className={field} /></label>
+          <button type="submit" disabled={busy} className={primaryButton}>Abrir ciclo siguiente</button>
+        </Form>
+      )}
+      {t?.siguienteCicloId && <p className="mt-2 text-xs text-[color:var(--text-secondary)]">Ya tiene su ciclo siguiente.</p>}
+    </div>
+  );
+}
+
 export default function Evolucion() {
-  const { ciclos, programas } = useLoaderData<typeof loader>();
+  const { ciclos, programas, comparacion, transiciones } = useLoaderData<typeof loader>();
   const busy = useNavigation().state !== 'idle';
   const activo = ciclos.find((c) => c.estado === 'ACTIVO');
 
@@ -102,7 +186,7 @@ export default function Evolucion() {
 
       <div className="grid gap-6 xl:grid-cols-[3fr_2fr]">
         <Card title="Ciclos de evolución">
-          <Notice intent="cycle-move" /><Notice intent="cycle-edit" />
+          <Notice intent="cycle-move" /><Notice intent="cycle-edit" /><Notice intent="transition" /><Notice intent="next-cycle" />
           <ul className="grid gap-3">
             {ciclos.length === 0 && <li className="text-sm text-[color:var(--text-secondary)]">Todavía no hay ciclos. Creá el primero abajo.</li>}
             {ciclos.map((c) => (
@@ -113,7 +197,7 @@ export default function Evolucion() {
                 </div>
                 <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
                   {c.inicio ? `Inicio ${dateInput(c.inicio)}` : 'Sin inicio'} · {c.cierrePrevisto ? `cierre previsto ${dateInput(c.cierrePrevisto)}` : 'sin cierre previsto'}
-                  {c.cierreReal ? ` · cerrado ${dateInput(c.cierreReal)}` : ''} · {c._count?.DevProyectoCiclo ?? 0} proyectos
+                  {c.cierreReal ? ` · cerrado ${dateInput(c.cierreReal)}` : ''} · {(c._count?.DevProyectoCiclo ?? 0) === 1 ? '1 proyecto' : `${c._count?.DevProyectoCiclo ?? 0} proyectos`}
                 </p>
                 {c.objetivos && <p className="mt-2 whitespace-pre-line text-sm">{c.objetivos}</p>}
                 {(NEXT[c.estado] ?? []).length > 0 && (
@@ -125,7 +209,8 @@ export default function Evolucion() {
                     ))}
                   </Form>
                 )}
-                {c.estado !== 'ARCHIVADO' && (
+                {transiciones[c.id] && <Transicion ciclo={c} view={transiciones[c.id]} busy={busy} />}
+                {c.estado !== 'ARCHIVADO' && c.estado !== 'CERRADO' && (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-sm underline">Objetivos, cierre y evaluación</summary>
                     <Form method="post" className="mt-3 grid gap-2">
@@ -180,6 +265,31 @@ export default function Evolucion() {
           </Form>
         </Card>
       </div>
+      {comparacion.length > 0 && (
+        <Card title="Comparación entre ciclos">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="text-xs uppercase tracking-[0.08em] text-[color:var(--text-secondary)]">
+                <tr><th className="p-2">Ciclo</th><th className="p-2">Días</th><th className="p-2">Proyectos</th><th className="p-2">Finalizados</th><th className="p-2">Tickets resueltos</th><th className="p-2">Decisiones</th><th className="p-2">Releases</th></tr>
+              </thead>
+              <tbody>
+                {comparacion.map((c) => (
+                  <tr key={c.id} className="border-t border-[color:var(--border-default)]">
+                    <td className="p-2"><b>Ciclo {c.numero}</b> · {c.nombre} <EstadoPill estado={c.estado} of={cicloEstadoOf} /></td>
+                    <td className="p-2">{c.dias}</td>
+                    <td className="p-2">{c.proyectos}</td>
+                    <td className="p-2">{c.proyectosFinalizados}</td>
+                    <td className="p-2">{c.ticketsResueltos}</td>
+                    <td className="p-2">{c.decisionesTomadas}</td>
+                    <td className="p-2">{c.releasesPublicadas}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-[color:var(--text-secondary)]">Cada ciclo se cuenta dentro de sus propias fechas (de su inicio a su cierre, u hoy si sigue abierto).</p>
+        </Card>
+      )}
     </PlatformShell>
   );
 }

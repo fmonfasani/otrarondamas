@@ -2715,6 +2715,7 @@ model DevTicket {
   DevProyecto         DevProyecto?          @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
   DevTicketComentario DevTicketComentario[]
   DevTicketActividad  DevTicketActividad[]
+  DevReleaseTicket    DevReleaseTicket[]
 
   @@index([estado, updatedAt])
   @@index([origen, estado])
@@ -2769,23 +2770,26 @@ model DevEvento {
 /// Gestión de Desarrollo corte 2 (GESTION-DESARROLLO-SPEC v0.1 §4-§5) — evolution cycles. They open
 /// and close; Wapsell's evolution goes on. At most one ACTIVO at a time (partial unique index).
 model DevCiclo {
-  id               String             @id @default(uuid())
-  numero           Int                @unique
-  nombre           String
-  diagnostico      String             @default("")
-  objetivos        String             @default("")
-  alcance          String             @default("")
+  id                 String             @id @default(uuid())
+  numero             Int                @unique
+  nombre             String
+  diagnostico        String             @default("")
+  objetivos          String             @default("")
+  alcance            String             @default("")
   /// PROPUESTO | PLANIFICADO | ACTIVO | EN_TRANSICION | CERRADO | ARCHIVADO
-  estado           String             @default("PROPUESTO")
-  responsable      String?
-  inicio           DateTime?
-  cierrePrevisto   DateTime?
-  cierreReal       DateTime?
-  resultados       String?
-  evaluacion       String?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  DevProyectoCiclo DevProyectoCiclo[]
+  estado             String             @default("PROPUESTO")
+  responsable        String?
+  inicio             DateTime?
+  cierrePrevisto     DateTime?
+  cierreReal         DateTime?
+  resultados         String?
+  evaluacion         String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  DevProyectoCiclo   DevProyectoCiclo[]
+  DevTransicion      DevTransicion?     @relation("TransicionCiclo")
+  TransicionAnterior DevTransicion?     @relation("TransicionSiguiente")
+  DevRelease         DevRelease[]
 }
 
 /// Long-term lines of evolution; they hold projects across cycles.
@@ -2864,19 +2868,20 @@ model DevHito {
 }
 
 model DevEntregable {
-  id          String      @id @default(uuid())
-  proyectoId  String
-  hitoId      String?
-  nombre      String
+  id                   String                 @id @default(uuid())
+  proyectoId           String
+  hitoId               String?
+  nombre               String
   /// PENDIENTE | ENTREGADO | ACEPTADO | RECHAZADO | DESCARTADO
-  estado      String      @default("PENDIENTE")
-  evidencia   String?
-  aceptadoPor String?
-  aceptadoAt  DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  DevProyecto DevProyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
-  DevHito     DevHito?    @relation(fields: [hitoId], references: [id], onDelete: SetNull)
+  estado               String                 @default("PENDIENTE")
+  evidencia            String?
+  aceptadoPor          String?
+  aceptadoAt           DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  DevProyecto          DevProyecto            @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  DevHito              DevHito?               @relation(fields: [hitoId], references: [id], onDelete: SetNull)
+  DevReleaseEntregable DevReleaseEntregable[]
 
   @@index([proyectoId])
 }
@@ -3061,4 +3066,69 @@ model DevProyectoProceso {
   DevProceso  DevProceso  @relation(fields: [procesoId], references: [id], onDelete: Cascade)
 
   @@id([proyectoId, procesoId])
+}
+
+/// Gestión de Desarrollo corte 6 (GESTION-DESARROLLO-SPEC v0.1 §3.5) — the formal close of a cycle:
+/// what was reached and what continues, learnings and the opportunities that feed the next one. The
+/// snapshot freezes the counts at closing time; the next cycle refers to it (it copies nothing).
+model DevTransicion {
+  id               String    @id @default(uuid())
+  cicloId          String    @unique
+  alcanzados       String    @default("")
+  parciales        String    @default("")
+  pendientes       String    @default("")
+  aprendizajes     String    @default("")
+  decisiones       String    @default("")
+  oportunidades    String    @default("")
+  propuestas       String    @default("")
+  /// Counts at closing time (projects finished / continuing, open tickets, risks, debt…).
+  snapshot         Json?
+  siguienteCicloId String?   @unique
+  autorNombre      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  Ciclo            DevCiclo  @relation("TransicionCiclo", fields: [cicloId], references: [id], onDelete: Restrict)
+  Siguiente        DevCiclo? @relation("TransicionSiguiente", fields: [siguienteCicloId], references: [id], onDelete: SetNull)
+}
+
+/// Software versions, separate from evolution cycles (§3.7): a cycle holds several releases and a
+/// release gathers deliverables and tickets of several projects.
+model DevRelease {
+  id                   String                 @id @default(uuid())
+  /// Unique, e.g. 2026.12.1
+  version              String                 @unique
+  nombre               String                 @default("")
+  /// PLANIFICADA | PUBLICADA
+  estado               String                 @default("PLANIFICADA")
+  cicloId              String?
+  commit               String?
+  pr                   String?
+  deploy               String?
+  notas                String                 @default("")
+  publicadaAt          DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  DevReleaseTicket     DevReleaseTicket[]
+  DevReleaseEntregable DevReleaseEntregable[]
+  DevCiclo             DevCiclo?              @relation(fields: [cicloId], references: [id], onDelete: SetNull)
+
+  @@index([cicloId])
+}
+
+model DevReleaseTicket {
+  releaseId  String
+  ticketId   String
+  DevRelease DevRelease @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  DevTicket  DevTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@id([releaseId, ticketId])
+}
+
+model DevReleaseEntregable {
+  releaseId     String
+  entregableId  String
+  DevRelease    DevRelease    @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  DevEntregable DevEntregable @relation(fields: [entregableId], references: [id], onDelete: Cascade)
+
+  @@id([releaseId, entregableId])
 }

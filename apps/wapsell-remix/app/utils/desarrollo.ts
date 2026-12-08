@@ -481,3 +481,56 @@ export function describeAnyEvent(e: DevEvento & { entidad: string }): string {
   }
   return `${e.accion.replaceAll('_', ' ').toLowerCase()} (${nombre})`;
 }
+
+// ---------------------------------------------------------------- corte 6: transitions and releases
+
+export interface TransicionSnapshot {
+  tomadoAt: string;
+  proyectosFinalizados: Array<{ id: string; codigo: string; nombre: string }>;
+  proyectosCancelados: Array<{ id: string; codigo: string; nombre: string }>;
+  proyectosContinuan: Array<{ id: string; codigo: string; nombre: string; estado: string }>;
+  ticketsAbiertos: number;
+  riesgosAbiertos: number;
+  deudaAbierta: number;
+  decisionesPropuestas: number;
+  releasesPublicadas: number;
+}
+
+export interface DevTransicion {
+  id: string;
+  alcanzados: string;
+  parciales: string;
+  pendientes: string;
+  aprendizajes: string;
+  decisiones: string;
+  oportunidades: string;
+  propuestas: string;
+  snapshot: TransicionSnapshot | null;
+  siguienteCicloId: string | null;
+}
+
+export const TRANSICION_CAMPOS: ReadonlyArray<[keyof DevTransicion, string, boolean]> = [
+  ['alcanzados', 'Objetivos alcanzados', true],
+  ['parciales', 'Parcialmente alcanzados', false],
+  ['pendientes', 'Pendientes', false],
+  ['aprendizajes', 'Aprendizajes', true],
+  ['decisiones', 'Decisiones relevantes', false],
+  ['oportunidades', 'Nuevas oportunidades', false],
+  ['propuestas', 'Propuestas para el ciclo siguiente', false],
+];
+
+export interface DevReleaseRow {
+  id: string;
+  version: string;
+  nombre: string;
+  estado: 'PLANIFICADA' | 'PUBLICADA';
+  cicloId: string | null;
+  ciclo: { numero: number; nombre: string } | null;
+  commit: string | null;
+  pr: string | null;
+  deploy: string | null;
+  notas: string;
+  publicadaAt: string | null;
+  tickets: Array<{ id: string; codigo: string; titulo: string; estado: string }>;
+  entregables: Array<{ id: string; nombre: string; estado: string; proyecto: string }>;
+}

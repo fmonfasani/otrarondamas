@@ -32,4 +32,5 @@ REVOKE ALL ON "DevTicket", "DevTicketComentario", "DevTicketActividad", "DevEven
 REVOKE ALL ON "DevCiclo", "DevPrograma", "DevProyecto", "DevProyectoCiclo", "DevHito", "DevEntregable" FROM wapsell_app;
 REVOKE ALL ON "DevDecision", "DevDecisionAfecta", "DevRiesgo", "DevDependencia" FROM wapsell_app;
 REVOKE ALL ON "DevProceso", "DevProcesoVersion", "DevComponente", "DevComponenteDependencia", "DevDeudaTecnica", "DevProcesoComponente", "DevProyectoProceso" FROM wapsell_app;
+REVOKE ALL ON "DevTransicion", "DevRelease", "DevReleaseTicket", "DevReleaseEntregable" FROM wapsell_app;
 REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;

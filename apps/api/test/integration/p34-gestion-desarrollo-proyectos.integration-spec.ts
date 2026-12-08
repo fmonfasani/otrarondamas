@@ -68,6 +68,7 @@ describe('P34 — Gestión de Desarrollo (ciclos, programas y proyectos)', () =>
     await prisma.devTicket.deleteMany({ where: { id: { in: created.tickets } } });
     await prisma.devProyecto.deleteMany({ where: { id: { in: created.proyectos } } });
     await prisma.devPrograma.deleteMany({ where: { id: { in: created.programas } } });
+    await prisma.devTransicion.deleteMany({ where: { cicloId: { in: created.ciclos } } });
     await prisma.devCiclo.deleteMany({ where: { id: { in: created.ciclos } } });
     const users = await prisma.usuario.findMany({
       where: { empresaId: { in: companies } },
@@ -120,6 +121,14 @@ describe('P34 — Gestión de Desarrollo (ciclos, programas y proyectos)', () =>
     await w.post(`/ciclos/${cicloA}/estado`, { estado: 'CERRADO' }).expect(400);
     await w
       .patch(`/ciclos/${cicloA}`, { resultados: 'Deploy al día', evaluacion: 'Bien' })
+      .expect(200);
+    // Corte 6: closing also needs the transition (what was reached and learned).
+    await w.post(`/ciclos/${cicloA}/estado`, { estado: 'CERRADO' }).expect(400);
+    await w
+      .put(`/ciclos/${cicloA}/transicion`, {
+        alcanzados: 'Deploy al día',
+        aprendizajes: 'Probar detrás del proxy',
+      })
       .expect(200);
     const closed = await w.post(`/ciclos/${cicloA}/estado`, { estado: 'CERRADO' }).expect(201);
     expect(closed.body.cierreReal).toBeTruthy();

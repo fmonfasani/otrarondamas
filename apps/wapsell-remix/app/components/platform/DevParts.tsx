@@ -60,6 +60,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/arquitectura', 'Arquitectura'],
   ['/roadmap', 'Roadmap'],
   ['/planificacion', 'Planificación'],
+  ['/releases', 'Releases'],
   ['/seguimiento', 'Seguimiento'],
 ];
 
