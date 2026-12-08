@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EstadoPedido } from '@prisma/client';
+import { EstadoPedido, Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { AuditRow, buildOrderEventLog, OrderEvent } from './order-event-log';
 
@@ -11,9 +11,13 @@ import { AuditRow, buildOrderEventLog, OrderEvent } from './order-event-log';
  * - INV-3: the stock an order has out of the business (its exits minus what came back) is its
  *   items once the goods left (EN_CAMINO, ENTREGADO), and zero in every other state.
  * - INV-7: every cash movement that names a reference names a sale or a payment of this Business.
+ * - INV-2: the approved payments of a sale never exceed what it charges (total + delivery fee),
+ *   and an approved payment of a delivered order is attached to that order's sale.
+ * - INV-4: a lot holds its entries minus its exits (every path that changes a lot writes a
+ *   MovimientoStock: stock entries, counts, adjustments, purchases, returns, sales, orders).
  */
 export interface Violation {
-  invariant: 'INV-1' | 'INV-3' | 'INV-7';
+  invariant: 'INV-1' | 'INV-2' | 'INV-3' | 'INV-4' | 'INV-7';
   id: string;
   detail: string;
 }
@@ -52,7 +56,75 @@ export class OrderIntegrityService {
       ...this.saleOfDelivered(orders),
       ...(await this.stockOut(db, companyId, orders)),
       ...(await this.cashReferences(db, companyId)),
+      ...(await this.salePayments(db, companyId, orders)),
+      ...(await this.lotBalances(db, companyId)),
     ];
+  }
+
+  /** INV-2: no sale is overpaid, and a delivered order's payments are on its sale. */
+  private async salePayments(
+    db: Db,
+    companyId: string,
+    orders: OrderFacts[],
+  ): Promise<Violation[]> {
+    const violations: Violation[] = [];
+    const sales = await db.venta.findMany({
+      where: { empresaId: companyId },
+      select: { id: true, total: true, costoEnvio: true },
+    });
+    const approved = await db.pago.findMany({
+      where: { empresaId: companyId, estado: 'APROBADO' },
+      select: { id: true, monto: true, ventaId: true, pedidoId: true },
+    });
+    const paid = new Map<string, Prisma.Decimal>();
+    for (const p of approved)
+      if (p.ventaId)
+        paid.set(p.ventaId, (paid.get(p.ventaId) ?? new Prisma.Decimal(0)).plus(p.monto));
+    for (const sale of sales) {
+      const charged = new Prisma.Decimal(sale.total).plus(sale.costoEnvio);
+      const got = paid.get(sale.id);
+      if (got?.greaterThan(charged))
+        violations.push({
+          invariant: 'INV-2',
+          id: sale.id,
+          detail: `venta pagada de más: aprobado ${got.toFixed(2)}, cobra ${charged.toFixed(2)}`,
+        });
+    }
+    const saleOf = new Map(orders.flatMap((o) => (o.Venta ? [[o.id, o.Venta.id] as const] : [])));
+    const delivered = new Set(orders.filter((o) => o.estado === 'ENTREGADO').map((o) => o.id));
+    for (const p of approved)
+      if (p.pedidoId && delivered.has(p.pedidoId) && p.ventaId !== saleOf.get(p.pedidoId))
+        violations.push({
+          invariant: 'INV-2',
+          id: p.id,
+          detail: `pago aprobado del pedido entregado ${p.pedidoId} no está en su venta`,
+        });
+    return violations;
+  }
+
+  /** INV-4: each lot holds its entries minus its exits. */
+  private async lotBalances(db: Db, companyId: string): Promise<Violation[]> {
+    const lots = await db.lote.findMany({
+      where: { empresaId: companyId },
+      select: { id: true, cantidad: true },
+    });
+    const movements = await db.movimientoStock.findMany({
+      where: { empresaId: companyId, loteId: { not: null } },
+      select: { loteId: true, tipoMovimiento: true, cantidad: true },
+    });
+    const net = new Map<string, Prisma.Decimal>();
+    for (const m of movements) {
+      if (!m.loteId) continue;
+      const signed = new Prisma.Decimal(m.cantidad).times(m.tipoMovimiento === 'Salida' ? -1 : 1);
+      net.set(m.loteId, (net.get(m.loteId) ?? new Prisma.Decimal(0)).plus(signed));
+    }
+    return lots
+      .filter((lot) => !new Prisma.Decimal(lot.cantidad).equals(net.get(lot.id) ?? 0))
+      .map((lot) => ({
+        invariant: 'INV-4' as const,
+        id: lot.id,
+        detail: `lote con ${new Prisma.Decimal(lot.cantidad).toString()}, movimientos suman ${(net.get(lot.id) ?? new Prisma.Decimal(0)).toString()}`,
+      }));
   }
 
   /** INV-1: delivered ⇔ one sale. */

@@ -20,6 +20,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
   let user: string;
   let customer: string;
   let product: string;
+  let lot: string;
 
   type Target = 'CONFIRMADO' | 'EN_CAMINO' | 'ENTREGADO' | 'ENTREGA_FALLIDA';
   const move = (orderId: string, estado: Target) =>
@@ -94,8 +95,23 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
         },
       })
     ).id;
-    await prisma.lote.create({
-      data: { empresaId: company, productoId: product, numeroLote: 'L-P29', cantidad: 20 },
+    // As a stock entry does it: the lot and the movement that brought it (INV-4).
+    lot = (
+      await prisma.lote.create({
+        data: { empresaId: company, productoId: product, numeroLote: 'L-P29', cantidad: 20 },
+      })
+    ).id;
+    await prisma.movimientoStock.create({
+      data: {
+        empresaId: company,
+        productoId: product,
+        loteId: lot,
+        tipoMovimiento: 'Entrada',
+        cantidad: 20,
+        motivo: 'Carga inicial P29',
+        usuarioId: user,
+        costoUnitario: 10,
+      },
     });
   });
 
@@ -125,6 +141,16 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     const delivered = await order(2);
     await move(delivered, 'CONFIRMADO');
     await move(delivered, 'EN_CAMINO');
+    // Paid online before delivery: on delivery the payment moves onto the order's sale (INV-2).
+    await prisma.pago.create({
+      data: {
+        empresaId: company,
+        pedidoId: delivered,
+        monto: 40,
+        medio: 'mercadopago',
+        estado: 'APROBADO',
+      },
+    });
     await move(delivered, 'ENTREGADO');
 
     const cancelled = await order(1);
@@ -182,5 +208,33 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
 
     await prisma.pedidoItem.deleteMany({ where: { pedidoId: forged } });
     await prisma.pedido.delete({ where: { id: forged } });
+  });
+
+  it('catches an overpaid sale and a lot that drifted from its movements', async () => {
+    const sale = await prisma.venta.findFirstOrThrow({
+      where: { empresaId: company, pedidoId: { not: null } },
+    });
+    const extra = await prisma.pago.create({
+      data: {
+        empresaId: company,
+        ventaId: sale.id,
+        monto: 1,
+        medio: 'efectivo',
+        estado: 'APROBADO',
+      },
+    });
+    await prisma.lote.update({ where: { id: lot }, data: { cantidad: { increment: 1 } } });
+
+    const found = await integrity.check(company);
+    expect(found).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ invariant: 'INV-2', id: sale.id }),
+        expect.objectContaining({ invariant: 'INV-4', id: lot }),
+      ]),
+    );
+
+    await prisma.pago.delete({ where: { id: extra.id } });
+    await prisma.lote.update({ where: { id: lot }, data: { cantidad: { decrement: 1 } } });
+    expect(await integrity.check(company)).toEqual([]);
   });
 });
