@@ -69,6 +69,25 @@ describe('P20-4 — regla de descuentos', () => {
 
   const api = (method: 'patch' | 'post', path: string, who: string, body: object) =>
     request(BASE)[method](path).set('Authorization', people[who].auth).send(body);
+  type PricedLineView = {
+    productoId: string;
+    precioUnitario: string | number;
+    origenPrecio: string;
+    descuentoFidelizacionPorcentaje: string | number | null;
+  };
+  const checkoutLines = async (
+    customerId: string,
+    items: Array<[string, number]>,
+    channel: string,
+  ) => {
+    const checkout = await store.openCheckout(
+      customerId,
+      items.map(([productoId, cantidad]) => ({ productoId, cantidad })),
+      shop.id,
+      { channel },
+    );
+    return checkout.lineas as unknown as PricedLineView[];
+  };
   const quote = async (items: Array<[string, number]>, extra: object = {}) =>
     (await sales.quote(
       {
@@ -238,17 +257,10 @@ describe('P20-4 — regla de descuentos', () => {
     expect(Number((await quote([[ids.Yerba, 2]], { clienteId: ids.wholesale })).total)).toBe(1400);
     // A product without a wholesale price: the customer pays the best of the rest.
     expect(Number((await quote([[ids.Mate, 1]], { clienteId: ids.wholesale })).total)).toBe(500);
-    const order = await store.createOrder(
-      {
-        nombre: 'Almacén Don Pepe',
-        email: `p20-4-pepe-${suffix}@example.test`,
-        items: [{ productoId: ids.Yerba, cantidad: 1 }],
-      },
-      shop.id,
-      'messaging',
-    );
-    expect(order.PedidoItem[0]).toMatchObject({ origenPrecio: 'MAYORISTA' });
-    expect(Number(order.PedidoItem[0].precioUnitario)).toBe(700);
+    // P-08: an order is priced when its checkout opens (the only way orders are created now).
+    const [line] = await checkoutLines(ids.wholesale, [[ids.Yerba, 1]], 'messaging');
+    expect(line).toMatchObject({ origenPrecio: 'MAYORISTA' });
+    expect(Number(line.precioUnitario)).toBe(700);
   });
 
   it('the loyalty discount competes instead of adding up', async () => {
@@ -261,24 +273,22 @@ describe('P20-4 — regla de descuentos', () => {
       },
     });
     // Yerba: loyalty 20 % (800) beats its own 10 % (900): kept as list price plus the percent.
-    const order = await store.createOrder(
-      {
-        nombre: 'Minorista',
-        email: `p20-4-retail-${suffix}@example.test`,
-        items: [
-          { productoId: ids.Yerba, cantidad: 1 },
-          { productoId: ids.Mate, cantidad: 1 },
-        ],
-      },
+    const checkout = await store.openCheckout(
+      ids.retail,
+      [
+        { productoId: ids.Yerba, cantidad: 1 },
+        { productoId: ids.Mate, cantidad: 1 },
+      ],
       shop.id,
-      'web',
+      { channel: 'web' },
     );
-    const line = (id: string) => order.PedidoItem.find((i) => i.productoId === id)!;
+    const lines = checkout.lineas as unknown as PricedLineView[];
+    const line = (id: string) => lines.find((i) => i.productoId === id)!;
     expect(line(ids.Yerba)).toMatchObject({ origenPrecio: 'FIDELIZACION' });
     expect(Number(line(ids.Yerba).precioUnitario)).toBe(1000);
     expect(Number(line(ids.Yerba).descuentoFidelizacionPorcentaje)).toBe(20);
     // Never 1000 × 0.9 × 0.8 = 720: the total is 800 + 400.
-    expect(Number(order.total)).toBe(1200);
+    expect(Number(checkout.total)).toBe(1200);
     // At the counter, cash 15 % (425) still loses to loyalty 20 % (400) on the Mate.
     expect(
       Number(

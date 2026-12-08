@@ -7,8 +7,6 @@
  * - D-003: Concurrency (concurrent additions preserved)
  */
 
-import { StoreService } from './store.service';
-
 describe('C3: Idempotency, Consistency, Concurrency', () => {
   // Mock Prisma transaction client
   const createMockTx = () => {
@@ -151,13 +149,6 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
   });
 
   describe('D-002: Consistency — Atomic transaction and best-effort recovery', () => {
-    it('transaction includes Pedido, PedidoItems, and ClienteCreateOrUpdate', () => {
-      // Verify createOrder wraps all three operations in $transaction
-      const createOrderCode = StoreService.prototype.createOrder.toString();
-      expect(createOrderCode).toContain('$transaction');
-      console.log('[CONSISTENCY] StoreService.createOrder uses $transaction');
-    });
-
     it('should recover from idempotencyKey constraint violation by returning existing order', async () => {
       const mockTx = createMockTx();
       const idempotencyKey = 'conv-unique-key';
