@@ -10,9 +10,7 @@ export class CreateCustomerDto {
 
   // Optional in the model (Cliente.email: String?) — unlike Proveedor, a
   // counter customer may have no email. When it IS sent, it must be a valid
-  // email (same criterion as StoreService.createOrder(), which always
-  // requires an email because there it is the only contact identifier of an
-  // anonymous buyer).
+  // email.
   @IsOptional()
   @IsEmail()
   email?: string;
