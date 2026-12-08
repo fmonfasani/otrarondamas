@@ -1,6 +1,16 @@
 import { platformRequest } from '~/services/platform.server';
-import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
+import {
+  data,
+  type ActionFunctionArgs,
+  type LinksFunction,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation, useParams } from 'react-router';
+import diagramCss from 'bpmn-js/dist/assets/diagram-js.css?url';
+import bpmnCss from 'bpmn-js/dist/assets/bpmn-js.css?url';
+import bpmnFontCss from 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css?url';
+import { BpmnModeler, EMPTY_BPMN } from '~/components/platform/BpmnModeler';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
@@ -35,8 +45,23 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData: d }) => [
   { title: d ? `${d.proceso.codigo} · Procesos · Wapsell` : 'Proceso · Wapsell' },
 ];
 
+/** bpmn-js styles, only on this page (corte 7). */
+export const links: LinksFunction = () => [
+  { rel: 'stylesheet', href: diagramCss },
+  { rel: 'stylesheet', href: bpmnCss },
+  { rel: 'stylesheet', href: bpmnFontCss },
+];
+
 /** A BPMN file over this size is refused here and in the API (default JSON limit is 100 kB). */
 const BPMN_MAX = 95_000;
+
+/** Into or out of the modeler, keeping the version in view. */
+function modelerLink(editing: boolean, version?: string) {
+  const q = new URLSearchParams();
+  if (!editing) q.set('editar', '1');
+  if (version) q.set('version', version);
+  return `?${q.toString()}`;
+}
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** GESTION-DESARROLLO-SPEC v0.1 §7-§8 — one process: its data, BPMN versions and components. */
@@ -48,7 +73,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     platformRequest<ProcesoCanvas>(token, `/desarrollo/procesos/${id}`),
     platformRequest<DevComponenteRow[]>(token, '/desarrollo/componentes'),
   ]);
-  return data({ proceso, componentes: componentes.map((c) => ({ id: c.id, codigo: c.codigo, nombre: c.nombre })) });
+  // Corte 7: the diagram shown is the version in the link (?version=), or the latest one.
+  const search = new URL(request.url).searchParams;
+  const wanted = proceso.versiones.find((v) => v.id === search.get('version')) ?? proceso.versiones[0];
+  const modelo = wanted
+    ? await platformRequest<{ id: string; version: number; tipo: string; bpmnXml: string }>(token, `/desarrollo/versiones/${wanted.id}`)
+    : null;
+  return data({
+    proceso,
+    componentes: componentes.map((c) => ({ id: c.id, codigo: c.codigo, nombre: c.nombre })),
+    modelo: modelo && { id: modelo.id, version: modelo.version, tipo: modelo.tipo, xml: modelo.bpmnXml },
+    editar: search.get('editar') === '1',
+  });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -107,7 +143,8 @@ function Notice({ intents }: Readonly<{ intents: string[] }>) {
 }
 
 export default function ProcesoCanvasPage() {
-  const { proceso, componentes } = useLoaderData<typeof loader>();
+  const { proceso, componentes, modelo, editar } = useLoaderData<typeof loader>();
+  const saver = useFetcher<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const base = `/${lang}/platform-admin/desarrollo`;
@@ -126,6 +163,51 @@ export default function ProcesoCanvasPage() {
 
       <div className="grid gap-6 xl:grid-cols-[3fr_2fr]">
         <div className="grid gap-6">
+          <Card title={editar ? 'Modelador BPMN' : 'Diagrama'}>
+            {modelo || editar ? (
+              <>
+                <p className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>
+                    {modelo ? `v${modelo.version} · ${modelo.tipo === 'ASIS' ? 'AS-IS' : 'TO-BE'}` : 'Diagrama nuevo'}
+                    {editar && ' · editando: al guardar se crea una versión nueva'}
+                  </span>
+                  <Link className={secondaryButton} to={modelerLink(editar, modelo?.id)}>
+                    {editar ? 'Salir del modelador' : 'Editar en el modelador'}
+                  </Link>
+                </p>
+                {editar ? (
+                  <>
+                    <div className="mb-2 flex flex-wrap gap-2 text-sm">
+                      <select id="modelo-tipo" aria-label="Tipo de la versión nueva" className={control} defaultValue={modelo?.tipo ?? 'ASIS'}>
+                        <option value="ASIS">Guardar como AS-IS</option>
+                        <option value="TOBE">Guardar como TO-BE</option>
+                      </select>
+                      <input id="modelo-notas" aria-label="Notas de la versión nueva" maxLength={2000} placeholder="Notas de la versión" className={control} />
+                    </div>
+                    <BpmnModeler
+                      xml={modelo?.xml ?? EMPTY_BPMN}
+                      saving={saver.state !== 'idle'}
+                      onSave={(xml) => {
+                        const tipo = (document.getElementById('modelo-tipo') as HTMLSelectElement | null)?.value ?? 'ASIS';
+                        const notas = (document.getElementById('modelo-notas') as HTMLInputElement | null)?.value ?? '';
+                        saver.submit({ intent: 'version', tipo, notas, bpmnXml: xml }, { method: 'post' });
+                      }}
+                    />
+                    {saver.data && (
+                      <p role={saver.data.ok ? 'status' : 'alert'} className="mt-2 text-sm font-medium">{saver.data.message}</p>
+                    )}
+                  </>
+                ) : (
+                  modelo && <BpmnModeler xml={modelo.xml} readOnly />
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-[color:var(--text-secondary)]">
+                Sin modelo todavía. <Link className="underline" to="?editar=1">Dibujalo en el modelador</Link> o subí un archivo .bpmn.
+              </p>
+            )}
+          </Card>
+
           <Card title="Modelos BPMN 2.0">
             {proceso.versiones.length === 0 && <p className="text-sm text-[color:var(--text-secondary)]">Todavía no hay un modelo. Subí el archivo .bpmn.</p>}
             <ul className="grid gap-2 text-sm">
@@ -136,7 +218,10 @@ export default function ProcesoCanvasPage() {
                     {v.notas ? ` · ${v.notas}` : ''}
                     <span className="ml-2 font-mono text-xs text-[color:var(--text-secondary)]">{v.hash}</span>
                   </span>
-                  <a className={secondaryButton} href={`${base}/versiones/${v.id}`} download>Descargar .bpmn</a>
+                  <span className="flex gap-2">
+                    <Link className={secondaryButton} to={`?version=${v.id}`}>Ver</Link>
+                    <a className={secondaryButton} href={`${base}/versiones/${v.id}`} download>Descargar .bpmn</a>
+                  </span>
                 </li>
               ))}
             </ul>
