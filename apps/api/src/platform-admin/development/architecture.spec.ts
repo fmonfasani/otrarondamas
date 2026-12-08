@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { assertBpmn } from './architecture.service';
 
-const NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+const NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL'; // NOSONAR — XML namespace identifier
 const valid = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="${NS}" id="d"><bpmn:process id="p" /></bpmn:definitions>`;
 
 describe('BPMN 2.0 upload check', () => {

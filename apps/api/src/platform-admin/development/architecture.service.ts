@@ -19,7 +19,8 @@ import type {
 } from './architecture.dto';
 
 type Tx = Prisma.TransactionClient;
-const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+/** The OMG BPMN 2.0 model namespace: an XML identifier that every BPMN file declares, not a URL to fetch. */
+const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL'; // NOSONAR
 
 /**
  * A BPMN 2.0 document, checked without an XML parser: it declares the BPMN model namespace, has a
@@ -47,8 +48,9 @@ function cleaned(dto: object) {
   const data: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(dto)) {
     if (raw === undefined) continue;
-    data[key] =
-      typeof raw === 'string' ? (key === 'responsable' ? raw.trim() || null : raw.trim()) : raw;
+    if (typeof raw !== 'string') data[key] = raw;
+    else if (key === 'responsable') data[key] = raw.trim() || null;
+    else data[key] = raw.trim();
   }
   return data;
 }

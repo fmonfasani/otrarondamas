@@ -72,7 +72,8 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const impactTone = (impacto: string) => (impacto === 'ALTO' ? 'danger' : impacto === 'MEDIO' ? 'warning' : 'info');
+const IMPACT_TONE: Record<string, string> = { ALTO: 'danger', MEDIO: 'warning', BAJO: 'info' };
+const impactTone = (impacto: string) => IMPACT_TONE[impacto] ?? 'info';
 
 export default function Arquitectura() {
   const { componentes, matriz } = useLoaderData<typeof loader>();

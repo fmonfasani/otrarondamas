@@ -43,6 +43,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
+function versionLabel(v: DevProcesoRow['ultimaVersion']) {
+  if (!v) return 'Sin modelo';
+  const tipo = v.tipo === 'ASIS' ? 'AS-IS' : 'TO-BE';
+  return `v${v.version} ${tipo} · ${formatDateTime(v.createdAt)}`;
+}
+
 export default function Procesos() {
   const { procesos } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -79,7 +85,7 @@ export default function Procesos() {
                 </td>
                 <td className="p-3">{p.dominio || '—'}</td>
                 <td className="p-3"><EstadoPill estado={p.madurez} of={procesoMadurezOf} /></td>
-                <td className="p-3">{p.ultimaVersion ? `v${p.ultimaVersion.version} ${p.ultimaVersion.tipo === 'ASIS' ? 'AS-IS' : 'TO-BE'} · ${formatDateTime(p.ultimaVersion.createdAt)}` : 'Sin modelo'}</td>
+                <td className="p-3">{versionLabel(p.ultimaVersion)}</td>
                 <td className="p-3">{p.componentes}</td>
                 <td className="p-3">{p.proyectos}</td>
               </tr>

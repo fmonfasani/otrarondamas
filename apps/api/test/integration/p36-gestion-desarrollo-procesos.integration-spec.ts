@@ -5,7 +5,8 @@ import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import { waitPort } from './helpers/store-catalog.fixture';
 
-const NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+// The OMG BPMN 2.0 XML namespace identifier (not a URL that is fetched).
+const NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL'; // NOSONAR
 const bpmn = (name: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<bpmn:definitions xmlns:bpmn="${NS}" id="Defs" targetNamespace="https://wapsell.com/bpmn"><bpmn:process id="P" name="${name}" isExecutable="false"><bpmn:startEvent id="S" /></bpmn:process></bpmn:definitions>`;
 
