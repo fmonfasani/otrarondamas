@@ -64,6 +64,7 @@
     "platform-admin/development/tracking.service.ts",
     "platform-admin/platform-admin.service.ts",
     "platform-admin/platform-insights.service.ts",
+    "process-intelligence/process-check.cli.ts",
     "refunds/refund-queue.service.ts",
     "reports/reports.service.ts",
     "sms-notifications/sms-notifications.service.ts",
