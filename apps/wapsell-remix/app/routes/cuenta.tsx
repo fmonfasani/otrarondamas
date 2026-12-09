@@ -11,7 +11,13 @@ import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session
 
 export const meta: MetaFunction = () => [{ title: 'Mi cuenta · Wapsell' }];
 
-type Business = { nombre: string; slug: string; ciudad: string | null; provincia: string | null; rubro: string | null };
+type Business = {
+  nombre: string;
+  slug: string;
+  ciudad: string | null;
+  provincia: string | null;
+  rubro: string | null;
+};
 
 /**
  * ADR-IDN-001/008 — home of the universal buyer: the businesses on Wapsell to buy from. Entering
@@ -22,7 +28,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta');
   const me = await buyerApi<{ nombre: string; email: string }>('/me', { jwt: buyer.jwt });
   if (!me.ok) {
-    return redirect('/es/auth/login', { headers: { 'Set-Cookie': await buyerSignOutCookie(request) } });
+    return redirect('/es/auth/login', {
+      headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
+    });
   }
   const list = await buyerApi<Business[]>('/negocios');
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
@@ -30,7 +38,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  return redirect('/es/auth/login', { headers: { 'Set-Cookie': await buyerSignOutCookie(request) } });
+  return redirect('/es/auth/login', {
+    headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
+  });
 }
 
 export default function BuyerHome() {
@@ -52,7 +62,10 @@ export default function BuyerHome() {
             <li key={b.slug}>
               <a className="ws-business" href={`/tienda/${b.slug}/cuenta/comprador`}>
                 <b>{b.nombre}</b>
-                <span>{[b.rubro, b.ciudad, b.provincia].filter(Boolean).join(' · ') || 'Tienda en Wapsell'}</span>
+                <span>
+                  {[b.rubro, b.ciudad, b.provincia].filter(Boolean).join(' · ') ||
+                    'Tienda en Wapsell'}
+                </span>
               </a>
             </li>
           ))}
@@ -63,8 +76,14 @@ export default function BuyerHome() {
         ¿Trabajás en un negocio? <Link to="/panel">Entrar al panel</Link>
       </p>
       <Form method="post" className="ws-switch-account">
-        {buyer.email} · <button type="submit" className="ws-link-button">Cerrar sesión</button>
+        {buyer.email} ·{' '}
+        <button type="submit" className="ws-link-button">
+          Cerrar sesión
+        </button>
       </Form>
+      <p className="ws-switch-account">
+        <Link to="/cuenta/eliminar">Eliminar mi cuenta</Link>
+      </p>
     </AuthShell>
   );
 }

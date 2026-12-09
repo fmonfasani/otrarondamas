@@ -17,6 +17,12 @@ import { BusinessContextService } from '../../business-context/business-context.
 import { AuthCustomerService } from '../auth.customer.service';
 import { DEFAULT_WEB_APP_URL } from '../password-reset.service';
 import type { GoogleProfile } from '../google.strategy';
+import { Prisma } from '@prisma/client';
+
+/** The name a business sees on the orders of a customer who deleted their account. */
+export const DELETED_CUSTOMER = 'Cliente eliminado';
+/** Orders that are over: an account can be deleted only when every order is one of these. */
+const CLOSED_ORDER_STATES = ['ENTREGADO', 'PARCIALMENTE_ENTREGADO', 'CANCELADO'] as const;
 
 /**
  * ADR-IDN-001/008/011 — the universal buyer: one Wapsell account to buy in any business.
@@ -504,5 +510,90 @@ export class CompradorService {
     if (cliente.activo === false)
       throw new UnauthorizedException('Tu cuenta en este negocio está deshabilitada.');
     return this.customers.issueCustomerSession(cliente);
+  }
+
+  /**
+   * Google Play account deletion (Owner, 2026-12-08: anonymize). The buyer account goes away;
+   * each business keeps its orders and sales under «Cliente eliminado», so its cash and numbers
+   * do not change. Gone: name, email, phone, addresses, delivery points, chats and logins.
+   * Kept: the fiscal data of the business's customer (CUIT, razón social, IVA), which issued
+   * invoices may need. Refused while an order is still open, so no delivery loses its address.
+   */
+  async deleteAccount(token: string, input: { confirmacion: string; password?: string }) {
+    const buyer = await this.fromSession(token);
+    if (input.confirmacion !== 'ELIMINAR')
+      throw new BadRequestException('Escribí ELIMINAR para confirmar.');
+    const account = await this.prisma.comprador.findUniqueOrThrow({
+      where: { id: buyer.id },
+      select: { passwordHash: true },
+    });
+    if (
+      account.passwordHash &&
+      !(input.password && (await bcrypt.compare(input.password, account.passwordHash)))
+    )
+      throw new UnauthorizedException('La contraseña no es correcta.');
+
+    const clientes = await this.prisma.cliente.findMany({
+      where: { compradorId: buyer.id },
+      select: { id: true, empresaId: true },
+    });
+    const clienteIds = clientes.map((c) => c.id);
+    const open = await this.prisma.pedido.count({
+      where: { clienteId: { in: clienteIds }, estado: { notIn: [...CLOSED_ORDER_STATES] } },
+    });
+    if (open > 0)
+      throw new ConflictException(
+        'Tenés pedidos en curso. Cuando terminen (o los canceles) vas a poder borrar tu cuenta.',
+      );
+
+    const now = new Date();
+    const mine = { clienteId: { in: clienteIds } };
+    await this.prisma.$transaction(async (tx) => {
+      const messages = { authorCustomerId: { in: clienteIds } };
+      const ids = (await tx.message.findMany({ where: messages, select: { id: true } })).map(
+        (m) => m.id,
+      );
+      await tx.attachment.updateMany({
+        where: { messageId: { in: ids }, deletedAt: null },
+        data: { deletedAt: now, filename: 'eliminado', metadata: Prisma.DbNull },
+      });
+      await tx.message.updateMany({
+        where: messages,
+        data: { content: null, deletedAt: now },
+      });
+      const noPlace = {
+        direccionEntrega: null,
+        indicacionesEntrega: null,
+        latEntrega: null,
+        lngEntrega: null,
+      };
+      await tx.pedido.updateMany({ where: mine, data: noPlace });
+      await tx.checkoutPedido.updateMany({ where: mine, data: noPlace });
+      await tx.pushSubscription.deleteMany({ where: { customerId: { in: clienteIds } } });
+      await tx.phoneNumber.deleteMany({ where: mine });
+      await tx.emailPreference.deleteMany({ where: mine });
+      await tx.legajo.updateMany({
+        where: mine,
+        data: { telefono: null, direccion: null, identidadNombre: null },
+      });
+      await tx.cliente.updateMany({
+        where: { id: { in: clienteIds } },
+        data: {
+          nombre: DELETED_CUSTOMER,
+          email: null,
+          telefono: null,
+          direccion: null,
+          googleId: null,
+          passwordHash: null,
+          activo: false,
+          compradorId: null,
+        },
+      });
+      await tx.compradorDireccion.deleteMany({ where: { compradorId: buyer.id } });
+      await tx.compradorFavorito.deleteMany({ where: { compradorId: buyer.id } });
+      await tx.comprador.delete({ where: { id: buyer.id } });
+    });
+    this.logger.log(`Buyer account deleted (${clientes.length} business customers anonymized)`);
+    return { eliminada: true };
   }
 }
