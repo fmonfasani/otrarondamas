@@ -7,7 +7,8 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bell, BellRing, Camera, Copy, FileText, ImageIcon, Info, Package, PackageSearch, Pencil, Plus, Reply, SendHorizontal, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, Camera, Copy, FileText, ImageIcon, Info, LayoutGrid, Package, PackageSearch, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Tag, UserRound } from 'lucide-react';
+import { trackP02 } from '~/utils/tiendas';
 import {
   EmojiButton,
   MessageMedia,
@@ -425,6 +426,10 @@ export default function CustomerChat() {
           <span className="chat-head__who">
             <h1>{store.nombre}</h1>
             <span className={`chat-head__status${statusClass}`}>{status}</span>
+            {/* P04 (Owner, 2026-12-10): no sales assistant yet — people of the store answer. */}
+            <span className="chat-head__mode">
+              <UserRound size={12} aria-hidden="true" /> Atención del comercio
+            </span>
           </span>
           <span className="chat-head__actions">
             <button type="button" className="chat-head__action" onClick={() => setShowProfile(true)} aria-label={`Sobre ${store.nombre}`}>
@@ -544,6 +549,7 @@ export default function CustomerChat() {
         {fileProblem ? <output className="chat-error">{fileProblem}</output> : null}
         {voice.state === 'denied' ? <MicDenied /> : null}
         {upload.state !== 'idle' ? <output className="chat-sending">Enviando…</output> : null}
+        {voice.state === 'recording' || editing ? null : <QuickActions slug={store.slug} />}
         {voice.state === 'recording' ? (
           <RecorderBar seconds={voice.seconds} onCancel={() => voice.stop(false)} onSend={() => voice.stop(true)} />
         ) : (
@@ -779,6 +785,24 @@ function customerActions(
     actions.push({ key: 'edit', label: 'Editar', icon: <Pencil size={18} aria-hidden="true" />, run: () => edit(message) });
   }
   return actions;
+}
+
+/** P04-V02 — shortcuts above the composer: the order (the store's cart), the catalog and its offers. */
+function QuickActions({ slug }: Readonly<{ slug: string }>) {
+  const items = [
+    { key: 'pedido', label: 'Armar pedido', href: `/tienda/${slug}?carrito=1`, icon: <ShoppingCart size={15} aria-hidden="true" /> },
+    { key: 'catalogo', label: 'Ver catálogo', href: `/tienda/${slug}`, icon: <LayoutGrid size={15} aria-hidden="true" /> },
+    { key: 'ofertas', label: 'Ofertas', href: `/tienda/${slug}?oferta=1`, icon: <Tag size={15} aria-hidden="true" /> },
+  ];
+  return (
+    <nav className="chat-quick" aria-label="Accesos rápidos">
+      {items.map((item) => (
+        <Link key={item.key} to={item.href} className="chat-quick__item" onClick={() => trackP02('chat_quick_action', { accion: item.key })}>
+          {item.icon} {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 function newMessageId() {

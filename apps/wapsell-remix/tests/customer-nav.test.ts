@@ -26,8 +26,11 @@ describe('customer navigation', () => {
     expect(customerTabOf('/cuentas-raras')).toBeNull();
   });
 
-  it('steps aside in chat, checkout and payment', () => {
-    expect(customerTabOf('/tienda/kiosco/chat')).toBeNull();
+  it('keeps the bar with Chat marked inside a store chat (P04 mockups)', () => {
+    expect(customerTabOf('/tienda/kiosco/chat')).toBe('chat');
+  });
+
+  it('steps aside in checkout and payment', () => {
     expect(customerTabOf('/tienda/kiosco/chat/avisos')).toBeNull();
     expect(customerTabOf('/tienda/kiosco/envio')).toBeNull();
     expect(customerTabOf('/tienda/kiosco/pagar/123')).toBeNull();

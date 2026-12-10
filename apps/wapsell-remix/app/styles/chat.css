@@ -365,3 +365,15 @@
 /* OR-B4-055: the notice that carries the link to pay an order. */
 .chat-notice--pay { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .chat-notice__pay { display: inline-block; padding: 10px 18px; border-radius: 999px; background: var(--button-primary-bg); color: var(--button-primary-fg); font-weight: 700; text-decoration: none; }
+/* P04-V02 — who answers, and the shortcuts above the composer. */
+.chat-head__mode { display: inline-flex; align-items: center; gap: 4px; color: var(--chat-meta); font-size: 11px; }
+.chat-quick { display: flex; gap: 8px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; }
+.chat-quick__item { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-primary); font-size: 13px; font-weight: 600; text-decoration: none; }
+.chat-quick__item svg { color: var(--action-primary); }
+.chat-quick__item:hover { border-color: var(--action-primary); }
+.chat-quick__item:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+/* P04: inside the app the bottom bar stays (phone), so the chat leaves it room; from 1024px it is a side rail. */
+.wc-app.has-nav .store-shell--chat { height: calc(100vh - 68px - env(safe-area-inset-bottom, 0px)); height: calc(100dvh - 68px - env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1024px) {
+  .wc-app.has-nav .store-shell--chat { height: 100vh; height: 100dvh; }
+}
