@@ -9,6 +9,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-r
 import { AuthShell } from '~/components/auth/AuthShell';
 import { PasswordField } from '~/components/auth/PasswordField';
 import { buyerApi, getBuyer } from '~/services/buyer-session.server';
+import { ArrowRight } from 'lucide-react';
 
 export const meta: MetaFunction = () => [{ title: 'Creá tu cuenta · Wapsell' }];
 
@@ -137,7 +138,7 @@ export default function BuyerSignup() {
         )}
         <button type="submit" className="ws-button ws-button--primary" disabled={busy}>
           {busy ? 'Creando…' : 'Crear mi cuenta'}
-          <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
       </Form>
 

@@ -11,6 +11,7 @@ import { AuthShell } from '~/components/auth/AuthShell';
 import { commitSession, getSession } from '~/services/auth.server';
 import { ApiError, getApiBaseUrl } from '~/services/api.server';
 import { authPublicPost } from '~/services/mfa.server';
+import { ArrowRight } from 'lucide-react';
 
 export const meta: MetaFunction = () => [{ title: 'Vendé en Wapsell' }];
 
@@ -259,7 +260,7 @@ export default function SellPage() {
             )}
             <button type="submit" className="ws-button ws-button--primary" disabled={busy}>
               Siguiente
-              <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </Form>
         </>
@@ -358,7 +359,7 @@ function BusinessStep({
         )}
         <button type="submit" className="ws-button ws-button--primary" disabled={busy}>
           {busy ? 'Creando…' : 'Crear mi negocio'}
-          <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
       </Form>
     </>

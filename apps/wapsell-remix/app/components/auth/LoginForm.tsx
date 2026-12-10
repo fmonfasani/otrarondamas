@@ -10,6 +10,7 @@ import {
 } from 'react-router';
 import { isCut, useRetryOnCut, type ConnectionCut } from '~/utils/connection';
 import { CutNotice } from './CutNotice';
+import { ArrowRight } from 'lucide-react';
 
 interface ActionData {
   error?: string;
@@ -119,7 +120,7 @@ export function LoginForm() {
 
         <button type="submit" className="ws-button ws-button--primary" disabled={isSubmitting}>
           {isSubmitting ? 'Ingresando…' : 'Ingresar'}
-          <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
       </Form>
 

@@ -2,6 +2,7 @@ import { data, type ActionFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { requestPasswordReset } from '~/services/password.server';
+import { ArrowRight } from 'lucide-react';
 
 export const meta: MetaFunction = () => [{ title: 'Recupera tu acceso · Wapsell' }];
 
@@ -127,7 +128,7 @@ export default function RecoverPasswordPage() {
         )}
         <button type="submit" className="ws-button ws-button--primary" disabled={isSubmitting}>
           {isSubmitting ? 'Enviando…' : 'Enviar enlace de recuperación'}
-          <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
       </Form>
       <Link className="ws-return" to={loginHref}>

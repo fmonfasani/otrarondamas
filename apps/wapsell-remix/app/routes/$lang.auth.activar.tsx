@@ -10,6 +10,7 @@ import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
 import { getApiBaseUrl } from '~/services/api.server';
 import { commitSession, getSession } from '~/services/auth.server';
+import { ArrowRight } from 'lucide-react';
 
 export const meta: MetaFunction = () => [{ title: 'Activar cuenta · Wapsell' }];
 
@@ -100,7 +101,7 @@ export default function ActivatePage() {
           )}
           <button type="submit" className="ws-button ws-button--primary" disabled={busy}>
             {busy ? 'Activando…' : 'Activar mi cuenta'}
-            <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </Form>
       ) : (
