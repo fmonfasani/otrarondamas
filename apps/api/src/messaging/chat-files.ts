@@ -91,9 +91,11 @@ function sniffVideo(buffer: Buffer): ChatFileKind | null {
  */
 export function sniffChatFile(
   buffer: Buffer,
-  options: { voice?: boolean } = {},
+  options: { voice?: boolean; name?: string } = {},
 ): ChatFileKind | null {
   if (options.voice) return sniffVoice(buffer);
+  const document = options.name ? sniffDocument(buffer, options.name) : null;
+  if (document) return document;
   const photo = (mimeType: string, ext: string): ChatFileKind => ({
     mimeType,
     ext,
@@ -122,13 +124,52 @@ export function sniffChatFile(
   return sniffVideo(buffer);
 }
 
-/** The files the API hands back as they are: photos, PDFs, voice notes and videos. */
+export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TEXT_TYPES: Record<string, string> = { txt: 'text/plain', csv: 'text/csv' };
+
+/**
+ * Composer stage 1 (Owner, 2026-12-10): Word, Excel, text and CSV. Office files are ZIPs whose
+ * entry names are stored in plain text, so the parts tell a document from a workbook; a file with
+ * macros (vbaProject.bin) is refused. Text has no signature: it must be named .txt or .csv, be
+ * valid UTF-8 and carry no NUL byte. Old .doc/.xls, zips and programs are never accepted.
+ */
+function sniffDocument(buffer: Buffer, name: string): ChatFileKind | null {
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  const file = (mimeType: string): ChatFileKind => ({
+    mimeType,
+    ext,
+    type: 'FILE',
+    maxBytes: CHAT_FILE_MAX_BYTES,
+  });
+  if (ext === 'docx' || ext === 'xlsx') {
+    const zip = buffer.length >= 4 && buffer.readUInt32LE(0) === 0x04034b50;
+    if (!zip || buffer.includes('vbaProject.bin') || !buffer.includes('[Content_Types].xml'))
+      return null;
+    if (ext === 'docx' && buffer.includes('word/document.xml')) return file(DOCX);
+    if (ext === 'xlsx' && buffer.includes('xl/workbook.xml')) return file(XLSX);
+    return null;
+  }
+  const textType = TEXT_TYPES[ext];
+  if (!textType || buffer.includes(0)) return null;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return null;
+  }
+  return file(textType);
+}
+
+/** The files the API hands back: photos, PDFs, documents, voice notes and videos. */
 export function isServableChatFile(mimeType: string) {
   return (
     mimeType.startsWith('image/') ||
     mimeType.startsWith('audio/') ||
     mimeType.startsWith('video/') ||
-    mimeType === 'application/pdf'
+    mimeType === 'application/pdf' ||
+    mimeType === DOCX ||
+    mimeType === XLSX ||
+    Object.values(TEXT_TYPES).includes(mimeType)
   );
 }
 

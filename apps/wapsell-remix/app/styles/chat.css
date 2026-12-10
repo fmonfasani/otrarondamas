@@ -127,6 +127,35 @@
 .chat-composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--chat-panel); }
 .chat-composer textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 150px; margin: 0; padding: 10px 15px; border: 0; border-radius: 21px; outline: none; background: var(--surface-card); box-shadow: var(--chat-shadow); color: var(--chat-ink); font: inherit; font-size: 15px; line-height: 1.4; resize: none; field-sizing: content; }
 .chat-composer textarea:focus-visible { box-shadow: 0 0 0 2px var(--border-focus); }
+/* Composer stage 1 (Owner, 2026-12-10): the store chat's box on top and its tools below (Teams
+   style): A (format), ☺, 📎, + and, on the right, the mic or ➤. The panel keeps the row layout. */
+.chat-composer--stacked { flex-direction: column; align-items: stretch; gap: 0; margin: 0 10px calc(8px + env(safe-area-inset-bottom)); padding: 6px 8px 4px; border-radius: 18px; background: var(--surface-card); box-shadow: var(--chat-shadow); }
+.chat-composer--stacked textarea { min-height: 40px; padding: 8px 6px; border-radius: 0; background: transparent; box-shadow: none; }
+.chat-composer--stacked textarea:focus-visible { box-shadow: none; }
+.chat-composer--stacked:focus-within { box-shadow: 0 0 0 2px var(--border-focus); }
+.chat-composer__tools { display: flex; align-items: center; gap: 2px; }
+.chat-composer__spacer { flex: 1; }
+.chat-composer--stacked .chat-round, .chat-composer--stacked .chat-plus, .chat-composer--stacked .chat-emoji { flex-basis: 38px; width: 38px; height: 38px; }
+.chat-tool { display: inline-flex; flex: 0 0 38px; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; border-radius: 10px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.chat-tool:hover:not(:disabled), .chat-tool.is-on { background: var(--background-subtle); color: var(--chat-ink); }
+.chat-tool:disabled { opacity: 0.55; cursor: progress; }
+.chat-tool:focus-visible, .chat-format-bar__tool:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.chat-composer--stacked .chat-plus__button.is-open { border-radius: 50%; }
+.chat-composer--stacked .chat-menu { right: 0; left: auto; }
+.chat-composer--stacked .chat-emoji__panel { left: -40px; }
+.chat-format-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 0 6px; border-bottom: 1px solid var(--chat-line); }
+.chat-format-bar__tool { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--chat-ink); cursor: pointer; }
+.chat-format-bar__tool:hover { background: var(--background-subtle); }
+.chat-format-bar__tool.is-group-start { margin-left: 9px; position: relative; }
+.chat-format-bar__tool.is-group-start::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; border-left: 1px solid var(--chat-line); }
+.chat-menu a { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 10px; color: var(--chat-ink); font-size: 14px; text-decoration: none; }
+.chat-menu a:hover { background: var(--background-subtle); }
+.chat-menu__icon--order { background: var(--label-verde-dot); }
+.chat-menu__icon--contact { background: var(--label-celeste-dot); }
+.chat-menu__icon--store { background: var(--label-azul-dot); }
+/* The text's formatting, in every bubble (store chat and panel). */
+.chat-fmt-code { padding: 0 3px; border-radius: 4px; background: var(--background-subtle); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+.chat-fmt-mark { color: var(--text-secondary); }
 .chat-round { display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; width: 42px; height: 42px; border: 0; border-radius: 50%; cursor: pointer; }
 .chat-plus { position: relative; flex: 0 0 42px; }
 .chat-plus__button { position: relative; background: transparent; color: var(--text-secondary); transition: transform 0.15s ease, background 0.15s ease; }
