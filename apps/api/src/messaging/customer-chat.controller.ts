@@ -38,6 +38,7 @@ import {
 } from './dto/customer-message.dto';
 import { ReactionDto } from './dto/message-operations.dto';
 import { ScheduleMessageDto } from './dto/schedule-message.dto';
+import { PollVoteDto } from './dto/poll.dto';
 import { MessagingGateway } from './messaging.gateway';
 import { MessagingService } from './messaging.service';
 import { MessagingAlertsService } from './messaging-alerts.service';
@@ -297,6 +298,30 @@ export class CustomerChatController {
     void this.messagingService.addLinkPreview(user, messageId).then((message) => {
       if (message) this.publishQuietly(() => this.messagingGateway.publishMessageChanged(message));
     });
+  }
+
+  /** Composer stage 2 — the polls the store posted in the customer's chat. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('encuestas')
+  async polls(@CurrentUser() user: AuthenticatedUser, @Param('businessSlug') businessSlug: string) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.listPolls(user, null);
+  }
+
+  /** Composer stage 2 — the customer's vote (replaces the previous one). */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Put('encuestas/:pollId/voto')
+  async vote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('pollId') pollId: string,
+    @Body() dto: PollVoteDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const message = await this.messagingService.votePoll(user, pollId, dto.optionIds);
+    this.publishQuietly(() => this.messagingGateway.publishMessageChanged(message));
+    return { ok: true };
   }
 
   /** Composer stage 2 — the customer's messages waiting to go out. */

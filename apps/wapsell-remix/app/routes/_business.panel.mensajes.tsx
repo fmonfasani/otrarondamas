@@ -17,10 +17,11 @@ import {
   useSearchParams,
 } from 'react-router';
 import { Archive, ArchiveRestore, BellOff, ChevronDown, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
-import { ArrowLeft, Bell, Camera, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, Camera, ChartBar, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
 import { initials } from '~/components/panel/AppShell';
 import { formatMoney } from '~/utils/format';
 import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
+import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import {
@@ -169,6 +170,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   let customer: Customer | null = null;
   let cart: ConversationCart | null = null;
   let scheduled: ScheduledItem[] = [];
+  let polls: ChatPoll[] = [];
   if (selectedId && conversations) {
     const id = encodeURIComponent(selectedId);
     const [conversation, list] = await Promise.all([
@@ -192,6 +194,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
       customerParticipant
         ? settle(apiRequest<ConversationCart>(token, `/messaging/conversations/${id}/cart`)).then((found) => {
             cart = found;
+          })
+        : null,
+      // Composer stage 2: the polls of this chat, with counts and the member's own votes.
+      conversation
+        ? settle(apiRequest<ChatPoll[]>(token, `/messaging/conversations/${id}/polls`)).then((found) => {
+            polls = found ?? [];
           })
         : null,
       // Composer stage 2: what this member left programmed in the chat.
@@ -222,6 +230,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     customer: customer as Customer | null,
     cart: cart as ConversationCart | null,
     scheduled,
+    polls,
     composing,
     contacts: contacts ?? [],
     customers: customers ?? [],
@@ -309,6 +318,29 @@ export async function action({ request }: ActionFunctionArgs) {
         const labelId = encodeURIComponent(String(form.get('labelId') ?? ''));
         await apiRequest(token, `/messaging/clientes/${customerId}/etiquetas/${labelId}`, { method: on ? 'PUT' : 'DELETE' });
       }
+      return data<ActionData>({ ok: true });
+    }
+    // Composer stage 2: post a poll in the chat, or vote in one.
+    if (intent === 'poll-create') {
+      const conversationId = String(form.get('conversationId') ?? '');
+      await apiRequest(token, `/messaging/conversations/${encodeURIComponent(conversationId)}/polls`, {
+        method: 'POST',
+        body: JSON.stringify({
+          clientMessageId: String(form.get('clientMessageId') ?? '') || crypto.randomUUID(),
+          question: String(form.get('question') ?? '').trim(),
+          options: form.getAll('option').map((o) => String(o).trim()).filter(Boolean),
+          multiple: form.get('multiple') === '1',
+        }),
+      });
+      return data<ActionData>({ ok: true, message: 'Encuesta enviada.' });
+    }
+    if (intent === 'poll-vote') {
+      const conversationId = encodeURIComponent(String(form.get('conversationId') ?? ''));
+      const pollId = encodeURIComponent(String(form.get('pollId') ?? ''));
+      await apiRequest(token, `/messaging/conversations/${conversationId}/polls/${pollId}/vote`, {
+        method: 'PUT',
+        body: JSON.stringify({ optionIds: form.getAll('optionId').map(String) }),
+      });
       return data<ActionData>({ ok: true });
     }
     // Composer stage 2: program the box's text for later, or cancel one before it goes out.
@@ -767,6 +799,9 @@ function Thread({
   const pending =
     sender.state !== 'idle' && sender.formData?.get('intent') === 'send' ? String(sender.formData?.get('content') ?? '').trim() : '';
   const canSend = conversation.viewerAccess.canSend;
+  // Composer stage 2: the chat's polls, by the message that carries each.
+  const { polls } = useLoaderData<typeof loader>();
+  const pollOf = useMemo(() => new Map(polls.map((p) => [p.messageId, p])), [polls]);
   // E4: a deleted message stays in place as «Se eliminó este mensaje».
   const visibleMessages = allMessages;
   const nameOf = (who: { userId?: string | null; customerId?: string | null; authorUserId?: string | null; authorCustomerId?: string | null }) => {
@@ -915,6 +950,19 @@ function Thread({
                   onReact={canSend ? (emoji) => react(message, emoji) : null}
                   onQuote={jumpTo}
                   onOpenPhoto={openPhoto}
+                  poll={pollOf.get(message.id) ?? null}
+                  onVote={
+                    canSend
+                      ? (pollId, optionIds) => {
+                          const form = new FormData();
+                          form.append('intent', 'poll-vote');
+                          form.append('conversationId', conversation.id);
+                          form.append('pollId', pollId);
+                          for (const optionId of optionIds) form.append('optionId', optionId);
+                          act.submit(form, { method: 'post' });
+                        }
+                      : null
+                  }
                 />
               );
             })}
@@ -1032,7 +1080,12 @@ function PanelBubble({
   onReact,
   onQuote,
   onOpenPhoto,
+  poll,
+  onVote,
 }: Readonly<{
+  /** Composer stage 2: the poll this message carries, if any; null onVote = read only. */
+  poll: ChatPoll | null;
+  onVote: ((pollId: string, optionIds: string[]) => void) | null;
   conversation: Conversation;
   message: Message;
   run: { cont: boolean; tail: boolean };
@@ -1050,7 +1103,7 @@ function PanelBubble({
   const cards = deleted ? [] : productCards(message);
   const files = deleted ? [] : mediaOf(message);
   let text: string | null = message.content ?? '';
-  if (deleted || cards.length > 0 || isFileName(message.content, files)) text = null;
+  if (deleted || cards.length > 0 || poll || isFileName(message.content, files)) text = null;
   else if (files.length > 0 && !message.content) text = null;
   const press = usePressToOpen(onOpenMenu);
   const meta = (
@@ -1110,6 +1163,9 @@ function PanelBubble({
           )}
         </span>
       ))}
+      {poll && !deleted ? (
+        <PollCard poll={poll} onVote={onVote ? (optionIds) => onVote(poll.id, optionIds) : null} />
+      ) : null}
       <MessageMedia items={files} fileUrl={panelFileUrl} mine={own} onOpenPhoto={onOpenPhoto} />
     </Bubble>
   );
@@ -1144,7 +1200,7 @@ function AlertsToggle() {
   );
 }
 
-type ComposerPanel = 'productos' | 'carrito' | 'respuestas' | 'programar' | null;
+type ComposerPanel = 'productos' | 'carrito' | 'respuestas' | 'programar' | 'encuesta' | null;
 
 /**
  * The conversation's composer, kept simple: «+» on the left with every messaging tool
@@ -1259,6 +1315,8 @@ function Composer({
             <ProductPicker conversation={conversation} lang={lang} canEditCart={canEditCart && Boolean(cart)} cart={cart} />
           ) : panel === 'carrito' && cart ? (
             <OrderBar conversation={conversation} cart={cart} lang={lang} canEdit={canEditCart} />
+          ) : panel === 'encuesta' ? (
+            <PollTool conversationId={conversation.id} onDone={() => setPanel(null)} />
           ) : panel === 'programar' ? (
             <ScheduleTool conversationId={conversation.id} formRef={formRef} />
           ) : panel === 'respuestas' ? (
@@ -1353,6 +1411,10 @@ function Composer({
                 <span className="chat-menu__icon chat-menu__icon--file"><FileText size={16} aria-hidden="true" /></span>
                 Documento
               </button>
+              <button type="button" role="menuitem" onClick={() => open('encuesta')}>
+                <span className="chat-menu__icon chat-menu__icon--poll"><ChartBar size={16} aria-hidden="true" /></span>
+                Encuesta
+              </button>
               <button type="button" role="menuitem" onClick={() => open('programar')}>
                 <span className="chat-menu__icon chat-menu__icon--schedule"><Clock size={16} aria-hidden="true" /></span>
                 Programar mensaje
@@ -1398,6 +1460,61 @@ function Composer({
         )}
       </sender.Form>
     </div>
+  );
+}
+
+/**
+ * Composer stage 2 — «Encuesta»: the question, 2 to 10 options and whether several can be chosen.
+ * It goes to the chat as a message everyone can vote in.
+ */
+function PollTool({ conversationId, onDone }: Readonly<{ conversationId: string; onDone: () => void }>) {
+  const poll = useFetcher<ActionData>();
+  const [options, setOptions] = useState(['', '']);
+  const [clientMessageId, setClientMessageId] = useState(() => crypto.randomUUID());
+  useEffect(() => {
+    if (poll.state !== 'idle' || !poll.data?.ok) return;
+    setOptions(['', '']);
+    setClientMessageId(crypto.randomUUID());
+    onDone();
+  }, [poll.state, poll.data, onDone]);
+  const filled = options.filter((o) => o.trim()).length;
+  return (
+    <poll.Form method="post" className="chat-poll-form">
+      <input type="hidden" name="intent" value="poll-create" />
+      <input type="hidden" name="conversationId" value={conversationId} />
+      <input type="hidden" name="clientMessageId" value={clientMessageId} />
+      <label className="chat-poll-form__field">
+        <span>Pregunta</span>
+        <input name="question" required maxLength={300} placeholder="¿Qué sabor preferís?" />
+      </label>
+      {options.map((value, index) => (
+        <label key={`opcion-${index + 1}`} className="chat-poll-form__field">
+          <span>Opción {index + 1}</span>
+          <input
+            name="option"
+            maxLength={100}
+            value={value}
+            onChange={(event) => setOptions((current) => current.map((o, i) => (i === index ? event.target.value : o)))}
+          />
+        </label>
+      ))}
+      {options.length < 10 ? (
+        <button type="button" className="ws-link-button" onClick={() => setOptions((current) => [...current, ''])}>
+          + Agregar opción
+        </button>
+      ) : null}
+      <label className="chat-poll-form__check">
+        <input type="checkbox" name="multiple" value="1" /> Se puede elegir más de una
+      </label>
+      {poll.data && !poll.data.ok ? (
+        <p className="chat-plan__error" role="alert">
+          {poll.data.message}
+        </p>
+      ) : null}
+      <button type="submit" className="chat-plan__go" disabled={filled < 2 || poll.state !== 'idle'}>
+        {poll.state === 'idle' ? 'Enviar encuesta' : 'Enviando…'}
+      </button>
+    </poll.Form>
   );
 }
 
@@ -1468,6 +1585,7 @@ const PANEL_TITLES: Record<Exclude<ComposerPanel, null>, string> = {
   carrito: 'Carrito del cliente',
   respuestas: 'Respuestas rápidas',
   programar: 'Programar mensaje',
+  encuesta: 'Encuesta',
 };
 
 /**

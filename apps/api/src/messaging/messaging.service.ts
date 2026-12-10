@@ -247,6 +247,38 @@ export function groupReactions(
   return [...groups.values()].sort((a, b) => b.cantidad - a.cantidad);
 }
 
+/** Composer stage 2 — polls: at most 10 options; what a screen sees (counts, never who voted). */
+const POLL_MAX_OPTIONS = 10;
+
+function pollView(
+  poll: {
+    id: string;
+    messageId: string;
+    question: string;
+    multiple: boolean;
+    Options: { id: string; text: string }[];
+    Votes: { optionId: string; voterUserId: string | null; voterCustomerId: string | null }[];
+  },
+  viewer: { userId: string | null; customerId: string | null },
+) {
+  const mine = (v: { voterUserId: string | null; voterCustomerId: string | null }) =>
+    viewer.userId ? v.voterUserId === viewer.userId : v.voterCustomerId === viewer.customerId;
+  const voters = new Set(poll.Votes.map((v) => v.voterUserId ?? `c:${v.voterCustomerId}`));
+  return {
+    id: poll.id,
+    messageId: poll.messageId,
+    pregunta: poll.question,
+    multiple: poll.multiple,
+    votantes: voters.size,
+    opciones: poll.Options.map((o) => ({
+      id: o.id,
+      texto: o.text,
+      votos: poll.Votes.filter((v) => v.optionId === o.id).length,
+    })),
+    misVotos: poll.Votes.filter(mine).map((v) => v.optionId),
+  };
+}
+
 /** Composer stage 2 — scheduled messages: limits and what the screens see of one. */
 const SCHEDULED_MAX_LENGTH = 2000;
 const SCHEDULED_MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
@@ -1354,6 +1386,117 @@ export class MessagingService {
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const conversationId = await this.ensureCustomerConversation(context);
     return this.createTextMessage(auth, conversationId, clientMessageId, content, replyToMessageId);
+  }
+
+  // ---- Composer stage 2 (Owner, 2026-12-10): polls; the team creates them, everyone votes ----
+
+  /** Posts a poll in the conversation: a message with the question, and its 2 to 10 options. */
+  async createPoll(
+    auth: AuthenticatedUser,
+    conversationId: string,
+    input: { clientMessageId: string; question: string; options: string[]; multiple?: boolean },
+  ) {
+    const question = input.question.trim();
+    const options = input.options.map((o) => o.trim()).filter(Boolean);
+    if (!question) throw new BadRequestException('Escribí la pregunta.');
+    if (options.length < 2 || options.length > POLL_MAX_OPTIONS)
+      throw new BadRequestException(`La encuesta lleva de 2 a ${POLL_MAX_OPTIONS} opciones.`);
+    if (new Set(options.map((o) => o.toLowerCase())).size !== options.length)
+      throw new BadRequestException('Hay opciones repetidas.');
+    const context = await this.resolveContext(auth);
+    if (!context.userId) throw new ForbiddenException('Solo el negocio crea encuestas');
+    const message = await this.createTextMessage(
+      auth,
+      conversationId,
+      input.clientMessageId,
+      `📊 ${question}`,
+    );
+    const existing = await this.prisma.poll.findUnique({ where: { messageId: message.id } });
+    if (existing) return { message, pollId: existing.id };
+    const poll = await this.prisma.poll.create({
+      data: {
+        businessId: context.businessId,
+        conversationId,
+        messageId: message.id,
+        question,
+        multiple: Boolean(input.multiple),
+        createdByUserId: context.userId,
+        Options: {
+          create: options.map((text, position) => ({
+            businessId: context.businessId,
+            text,
+            position,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    return { message, pollId: poll.id };
+  }
+
+  /** The polls of a conversation (the customer's own chat when null): counts and the viewer's votes. */
+  async listPolls(auth: AuthenticatedUser, conversationId: string | null) {
+    const context = await this.resolveContext(auth);
+    const target =
+      conversationId ??
+      (context.customerId ? await this.findCustomerConversationId(this.prisma, context) : null);
+    if (!target) return [];
+    if (!canReadAllConversations(context)) {
+      await this.prisma.$transaction((tx) => this.assertActiveParticipant(tx, target, context));
+    }
+    const polls = await this.prisma.poll.findMany({
+      where: { businessId: context.businessId, conversationId: target },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        messageId: true,
+        question: true,
+        multiple: true,
+        Options: { orderBy: { position: 'asc' }, select: { id: true, text: true } },
+        Votes: { select: { optionId: true, voterUserId: true, voterCustomerId: true } },
+      },
+    });
+    return polls.map((poll) => pollView(poll, context));
+  }
+
+  /** The viewer's choice in a poll (it replaces the previous one; none takes the vote back). */
+  async votePoll(auth: AuthenticatedUser, pollId: string, optionIds: string[]) {
+    const context = await this.resolveContext(auth);
+    const chosen = [...new Set(optionIds)];
+    return this.prisma.$transaction(async (tx) => {
+      const poll = await tx.poll.findFirst({
+        where: { id: pollId, businessId: context.businessId },
+        select: {
+          id: true,
+          conversationId: true,
+          messageId: true,
+          multiple: true,
+          Options: { select: { id: true } },
+        },
+      });
+      if (!poll) throw new NotFoundException('Encuesta no encontrada');
+      await this.assertActiveParticipant(tx, poll.conversationId, context);
+      const valid = new Set(poll.Options.map((o) => o.id));
+      if (chosen.some((id) => !valid.has(id))) throw new BadRequestException('Opción inválida');
+      if (!poll.multiple && chosen.length > 1)
+        throw new BadRequestException('En esta encuesta se elige una sola opción.');
+      const voter = context.userId
+        ? { voterUserId: context.userId, voterCustomerId: null }
+        : { voterUserId: null, voterCustomerId: context.customerId };
+      await tx.pollVote.deleteMany({
+        where: { pollId: poll.id, businessId: context.businessId, ...voter },
+      });
+      if (chosen.length)
+        await tx.pollVote.createMany({
+          data: chosen.map((optionId) => ({
+            businessId: context.businessId,
+            pollId: poll.id,
+            optionId,
+            ...voter,
+          })),
+        });
+      return { id: poll.messageId, conversationId: poll.conversationId };
+    });
   }
 
   // ---- Composer stage 2 (Owner, 2026-12-10): scheduled messages, for customers and the team ----

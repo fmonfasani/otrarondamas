@@ -1,4 +1,5 @@
 import { ScheduleMessageDto } from './dto/schedule-message.dto';
+import { CreatePollDto, PollVoteDto } from './dto/poll.dto';
 import { LIMITS, RateLimit } from '../common/rate-limit/rate-limit';
 import {
   Body,
@@ -344,6 +345,45 @@ export class MessagingController {
       associationId,
       dto.reason,
     );
+  }
+
+  /** Composer stage 2 — the polls of this conversation: counts and the member's own votes. */
+  @CanonicalPermission('MESSAGING_USE')
+  @Get(':id/polls')
+  listPolls(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.messagingService.listPolls(user, id);
+  }
+
+  /** Composer stage 2 — the team posts a poll (a message with the question and its options). */
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.send)
+  @Post(':id/polls')
+  async createPoll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CreatePollDto,
+  ) {
+    const { message, pollId } = await this.messagingService.createPoll(user, id, dto);
+    this.publishSafely('conversation.message.created', message.conversationId, () =>
+      this.messagingGateway.publishMessageCreated(message),
+    );
+    return { pollId, messageId: message.id };
+  }
+
+  /** Composer stage 2 — the member's vote (replaces the previous one). */
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.send)
+  @Put(':id/polls/:pollId/vote')
+  async votePoll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('pollId') pollId: string,
+    @Body() dto: PollVoteDto,
+  ) {
+    const message = await this.messagingService.votePoll(user, pollId, dto.optionIds);
+    this.publishSafely('conversation.message.changed', message.conversationId, () =>
+      this.messagingGateway.publishMessageChanged(message),
+    );
+    return { ok: true };
   }
 
   /** Composer stage 2 — the member's messages waiting to go out in this conversation. */

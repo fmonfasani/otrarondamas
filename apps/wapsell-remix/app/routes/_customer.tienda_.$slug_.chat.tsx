@@ -27,7 +27,9 @@ import { getStoreCustomer, signOutCookie } from '~/services/customer-session.ser
 import {
   addToServerCart,
   cancelCustomerScheduled,
+  fetchCustomerPolls,
   fetchCustomerScheduled,
+  voteCustomerPoll,
   scheduleCustomerMessage,
   deleteCustomerMessage,
   editCustomerMessage,
@@ -54,6 +56,7 @@ import {
   shortText,
 } from '~/utils/messaging';
 import { NoticeLine, OrderCard } from '~/components/chat/OrderCard';
+import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import {
   Bubble,
   BubbleMeta,
@@ -108,12 +111,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const customer = await getStoreCustomer(request, slug);
   if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=chat`);
   try {
-    const [chat, scheduled] = await Promise.all([
+    const [chat, scheduled, polls] = await Promise.all([
       fetchCustomerChat(customer.jwt, slug, new URL(request.url).searchParams.get('antes')),
-      // Composer stage 2: what the customer left programmed (the chat works without it).
+      // Composer stage 2: what the customer left programmed and the store's polls (the chat works without them).
       fetchCustomerScheduled(customer.jwt, slug).catch(() => []),
+      fetchCustomerPolls(customer.jwt, slug).catch(() => [] as ChatPoll[]),
     ]);
-    return data({ store, customer: { nombre: customer.nombre }, chat, scheduled, error: null as string | null });
+    return data({ store, customer: { nombre: customer.nombre }, chat, scheduled, polls, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       throw redirect(`/tienda/${slug}/cuenta?volver=chat`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
@@ -123,6 +127,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       customer: { nombre: customer.nombre },
       chat: { conversationId: null, messages: [] } as CustomerChat,
       scheduled: [],
+      polls: [] as ChatPoll[],
       error: 'No pudimos cargar tus mensajes. Probá de nuevo en unos minutos.',
     });
   }
@@ -148,6 +153,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === 'product') {
     try {
       await sendCustomerProduct(customer.jwt, slug, String(form.get('clientMessageId') ?? '') || crypto.randomUUID(), String(form.get('productoId') ?? ''));
+      return data({ ok: true, message: '', added: '' });
+    } catch (error) {
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
+      throw error;
+    }
+  }
+  // Composer stage 2: the customer's vote in one of the store's polls.
+  if (intent === 'vote') {
+    try {
+      await voteCustomerPoll(customer.jwt, slug, String(form.get('pollId') ?? ''), form.getAll('optionId').map(String));
       return data({ ok: true, message: '', added: '' });
     } catch (error) {
       if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
@@ -237,7 +252,8 @@ type ContactPicker = {
 };
 
 export default function CustomerChat() {
-  const { store, customer, chat: newest, scheduled, error } = useLoaderData<typeof loader>();
+  const { store, customer, chat: newest, scheduled, polls, error } = useLoaderData<typeof loader>();
+  const pollOf = useMemo(() => new Map(polls.map((p) => [p.messageId, p])), [polls]);
   // Paquete 1 F2: older pages the customer asked for, above the newest page (which stays live).
   const olderPage = useFetcher<typeof loader>();
   const [older, setOlder] = useState<typeof newest.messages>([]);
@@ -594,6 +610,15 @@ export default function CustomerChat() {
                         onReact={(emoji) => react(message.id, emoji)}
                         onQuote={jumpTo}
                         onOpenPhoto={openPhoto}
+                        poll={pollOf.get(message.id) ?? null}
+                        onVote={(pollId, optionIds) => {
+                          const form = new FormData();
+                          form.append('intent', 'vote');
+                          form.append('pollId', pollId);
+                          for (const id of optionIds) form.append('optionId', id);
+                          act.submit(form, { method: 'post' });
+                        }}
+                        voting={act.state !== 'idle'}
                       />
                     );
                   })}
@@ -921,7 +946,14 @@ function CustomerBubble({
   onReact,
   onQuote,
   onOpenPhoto,
+  poll,
+  onVote,
+  voting,
 }: Readonly<{
+  /** Composer stage 2: the store's poll this message carries, if any. */
+  poll: ChatPoll | null;
+  onVote: (pollId: string, optionIds: string[]) => void;
+  voting: boolean;
   message: ChatMessage;
   run: { cont: boolean; tail: boolean };
   slug: string;
@@ -937,7 +969,7 @@ function CustomerBubble({
   // E4: «Se eliminó este mensaje» — what it said is gone.
   const deleted = Boolean(message.eliminado) || (message.content == null && files.length === 0 && products.length === 0);
   let text: string | null = message.content ?? null;
-  if (products.length > 0 || deleted) text = null;
+  if (products.length > 0 || deleted || poll) text = null;
   else if (isFileName(message.content, files)) text = null;
   const press = usePressToOpen(onOpenMenu);
   const meta = (
@@ -973,6 +1005,9 @@ function CustomerBubble({
         message.reacciones?.length && !deleted ? <ReactionChips reactions={message.reacciones} onPick={onReact} /> : null
       }
     >
+      {poll && !deleted ? (
+        <PollCard poll={poll} disabled={voting} onVote={(optionIds) => onVote(poll.id, optionIds)} />
+      ) : null}
       {deleted ? null : (
         <MessageMedia
           items={files}
