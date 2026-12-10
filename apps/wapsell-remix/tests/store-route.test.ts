@@ -32,6 +32,7 @@ describe('store helpers', () => {
     expect(storeMark('kiosco')).toBe('KI');
     expect(afterSignIn('demo', 'carrito')).toBe('/tienda/demo?carrito=1');
     expect(afterSignIn('demo', 'chat')).toBe('/tienda/demo/chat');
+    expect(afterSignIn('demo', 'chat-bandeja')).toBe('/tienda/demo/chat?desde=chats');
     expect(afterSignIn('demo', 'https://evil.test')).toBe('/tienda/demo/cuenta');
   });
 });
