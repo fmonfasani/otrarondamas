@@ -172,7 +172,7 @@ export default function Explorar() {
             </Carousel>
           ) : null}
           {explorer.carruseles.masVendidos.length > 0 ? (
-            <Carousel title="Lo que más se lleva">
+            <Carousel title="Lo que más se lleva" more={{ to: '/para-vos', label: 'Para vos' }}>
               {explorer.carruseles.masVendidos.map((p) => (
                 <ProductCard key={`${p.tienda.slug}-${p.productoId}`} product={p} fav={fav(p.productoId)} />
               ))}

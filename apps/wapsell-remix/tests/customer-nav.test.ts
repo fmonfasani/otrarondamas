@@ -10,6 +10,7 @@ describe('customer navigation', () => {
 
   it('marks the destination each screen belongs to', () => {
     expect(customerTabOf('/explorar')).toBe('inicio');
+    expect(customerTabOf('/para-vos')).toBe('inicio');
     expect(customerTabOf('/buscar')).toBe('tiendas');
     expect(customerTabOf('/compras')).toBe('compras');
     expect(customerTabOf('/tienda/kiosco/pedido/abc')).toBe('compras');
