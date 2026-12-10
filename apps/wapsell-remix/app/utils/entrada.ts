@@ -3,9 +3,13 @@
  * Pure, so it is tested without a browser.
  */
 
+/** The customer app's own places (App Cliente): signing in brings the buyer back to any of them. */
+const CUSTOMER_PATH =
+  /^\/(cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona)(\/|\?|$)/;
+
 /** Where a customer goes after choosing «Comprar» (only their home or a store, nothing else). */
 export const buyerHome = (value: string | null | undefined) =>
-  value && /^\/(cuenta|tienda|explorar|buscar|favoritos|mapa)(\/|\?|$)/.test(value) ? value : '/explorar';
+  value && CUSTOMER_PATH.test(value) ? value : '/explorar';
 
 /**
  * After the work key: to a store or the customer home as a customer when that is where the person
@@ -13,7 +17,7 @@ export const buyerHome = (value: string | null | undefined) =>
  * choice; otherwise «¿Cómo querés entrar?».
  */
 export function workDestination(redirectTo: string | null, cookieHeader: string | null): string {
-  if (redirectTo && /^\/(cuenta|tienda|explorar|buscar|favoritos|mapa)(\/|\?|$)/.test(redirectTo)) {
+  if (redirectTo && CUSTOMER_PATH.test(redirectTo)) {
     return `/entrar?como=cliente&volver=${encodeURIComponent(redirectTo)}`;
   }
   if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) return redirectTo;
