@@ -240,7 +240,6 @@ type ContactPicker = {
 };
 
 export default function CustomerChat() {
-  const { store, customer, chat: newest, error } = useLoaderData<typeof loader>();
   const fromInbox = useSearchParams()[0].get('desde') === 'chats';
   const { store, customer, chat: newest, scheduled, error } = useLoaderData<typeof loader>();
   // Paquete 1 F2: older pages the customer asked for, above the newest page (which stays live).
