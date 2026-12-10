@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forYou, firstName, initials, offersBanner, rubroIcon, suggestedStores } from '../app/utils/home';
+import { bestDiscount, forYou, firstName, initials, offersBanner, rubroIcon, suggestedStores } from '../app/utils/home';
 import type { ExplorerProduct, ExplorerStore } from '../app/utils/explorer';
 
 const store = (slug: string) => ({ slug, nombre: slug }) as ExplorerStore;
@@ -44,5 +44,13 @@ describe('forYou (I02)', () => {
     expect(r.personal).toBe(true);
     expect(r.products.map((x) => x.productoId)).toEqual(['2', '1']);
     expect(r.stores[0].slug).toBe('b');
+  });
+});
+
+describe('bestDiscount (I04)', () => {
+  it('uses the real best percentage and none when there is none', () => {
+    expect(bestDiscount([{ descuentoPorcentaje: 15 }, { descuentoPorcentaje: 20.4 }, {}])).toBe(20);
+    expect(bestDiscount([{}, { descuentoPorcentaje: null }])).toBeNull();
+    expect(bestDiscount([])).toBeNull();
   });
 });

@@ -89,3 +89,9 @@ export function forYou(
     stores: stores.slice(0, 6),
   };
 }
+
+/** I04 banner: the real best discount of today's offers; null when none carries a percentage. */
+export function bestDiscount(products: Array<{ descuentoPorcentaje?: number | null }>): number | null {
+  const best = Math.max(0, ...products.map((p) => p.descuentoPorcentaje ?? 0));
+  return best > 0 ? Math.round(best) : null;
+}
