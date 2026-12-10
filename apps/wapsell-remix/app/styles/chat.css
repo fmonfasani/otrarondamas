@@ -425,3 +425,25 @@
 .chat-scheduled__list li { display: flex; align-items: center; gap: 8px; }
 .chat-scheduled__list time { flex: 0 0 auto; font-weight: 600; color: var(--chat-ink); }
 .chat-scheduled__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Composer stage 2 — polls in a bubble and the team's form to post one. */
+.chat-poll { display: grid; gap: 6px; min-width: min(260px, 70vw); padding: 2px 0 4px; }
+.chat-poll__question { font-size: 14.5px; }
+.chat-poll__hint { color: var(--text-secondary); font-size: 12px; }
+.chat-poll__options { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chat-poll__option { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; overflow: hidden; padding: 8px 10px; border: 1px solid var(--chat-line); border-radius: 10px; background: transparent; color: var(--chat-ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.chat-poll__option:disabled { cursor: default; }
+.chat-poll__option:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.chat-poll__option.is-mine { border-color: var(--chat-ink); }
+.chat-poll__check { position: relative; z-index: 1; display: inline-flex; flex: 0 0 18px; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid var(--text-secondary); border-radius: 4px; }
+.chat-poll__check.is-round { border-radius: 50%; }
+.chat-poll__option.is-mine .chat-poll__check { border-color: var(--chat-ink); background: var(--chat-ink); color: var(--surface-card); }
+.chat-poll__text { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.chat-poll__count { position: relative; z-index: 1; font-weight: 600; }
+.chat-poll__bar { position: absolute; inset: 0 auto 0 0; background: var(--background-subtle); transition: width 0.2s ease; }
+.chat-menu__icon--poll { background: var(--label-verde-dot); }
+.chat-poll-form { display: grid; gap: 8px; padding: 4px 2px; font-size: 13px; }
+.chat-poll-form__field { display: grid; gap: 3px; }
+.chat-poll-form__field input { padding: 7px 9px; border: 1px solid var(--chat-line); border-radius: 8px; background: transparent; color: var(--chat-ink); font: inherit; }
+.chat-poll-form__check { display: flex; align-items: center; gap: 6px; }
+.chat-poll-form .ws-link-button { justify-self: start; }
+.chat-poll-form .chat-plan__go { justify-self: start; }

@@ -133,6 +133,10 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CustomerLabelAssignment',
   // Composer stage 2: messages programmed for later.
   'ScheduledMessage',
+  // Composer stage 2: polls, their options and votes.
+  'Poll',
+  'PollOption',
+  'PollVote',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

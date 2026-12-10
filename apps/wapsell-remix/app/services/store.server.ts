@@ -1,3 +1,4 @@
+import type { ChatPoll } from '~/components/chat/PollCard';
 import type { Brand } from '~/utils/marca';
 import { ApiError, apiRequest, getApiBaseUrl } from './api.server';
 import type { ServerCart } from '~/utils/store';
@@ -232,6 +233,16 @@ export const sendCustomerMessage = (
   apiRequest<{ conversationId: string; message: ChatMessage }>(jwt, storePath(slug, '/chat/mensajes'), {
     method: 'POST',
     body: JSON.stringify({ clientMessageId, content, ...(replyToMessageId ? { replyToMessageId } : {}) }),
+  });
+
+/** Composer stage 2 — the polls the store posted in the customer's chat, and voting in one. */
+export const fetchCustomerPolls = (jwt: string, slug: string) =>
+  apiRequest<ChatPoll[]>(jwt, storePath(slug, '/chat/encuestas'));
+
+export const voteCustomerPoll = (jwt: string, slug: string, pollId: string, optionIds: string[]) =>
+  apiRequest(jwt, storePath(slug, `/chat/encuestas/${encodeURIComponent(pollId)}/voto`), {
+    method: 'PUT',
+    body: JSON.stringify({ optionIds }),
   });
 
 /** Composer stage 2 — a message the chat sends later (the API checks 1 minute to 90 days). */

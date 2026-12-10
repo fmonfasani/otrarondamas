@@ -322,6 +322,7 @@ model Conversation {
   ConversationPreference  ConversationPreference[]
   Message                 Message[]
   ScheduledMessage        ScheduledMessage[]
+  Poll                    Poll[]
 
   @@unique([id, businessId])
   @@index([businessId, assignedUserId])
@@ -942,6 +943,7 @@ model Message {
   MessageReadReceipt MessageReadReceipt[]
   Reaction           Reaction[]
   MessageStar        MessageStar[]
+  Poll               Poll?
 
   @@unique([conversationId, clientMessageId, authorCustomerId])
   @@unique([conversationId, clientMessageId, authorUserId])
@@ -2008,6 +2010,60 @@ enum MessagingAssociationType {
 enum MessagingConversationType {
   DIRECT
   GROUP
+}
+
+/// Composer stage 2 (Owner, 2026-12-10): a poll the business posts in a chat («¿qué sabor
+/// querés?»). Only the team creates them; everyone in the chat votes. The message carries the
+/// question; options and votes live here. One vote per option and person; a single-choice poll
+/// keeps at most one (checked by the service).
+model Poll {
+  id              String       @id @default(uuid())
+  businessId      String
+  conversationId  String
+  messageId       String       @unique
+  question        String
+  multiple        Boolean      @default(false)
+  createdByUserId String
+  createdAt       DateTime     @default(now())
+  Conversation    Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Message         Message      @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Options         PollOption[]
+  Votes           PollVote[]
+
+  @@unique([id, businessId])
+  @@unique([messageId, businessId])
+  @@index([businessId, conversationId])
+}
+
+model PollOption {
+  id         String     @id @default(uuid())
+  businessId String
+  pollId     String
+  text       String
+  position   Int
+  Poll       Poll       @relation(fields: [pollId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Votes      PollVote[]
+
+  @@unique([id, businessId])
+  @@unique([id, pollId, businessId])
+  @@index([pollId, position])
+}
+
+/// A vote: the option, and the team member (User id) or the store customer who chose it.
+model PollVote {
+  id              String     @id @default(uuid())
+  businessId      String
+  pollId          String
+  optionId        String
+  voterUserId     String?
+  voterCustomerId String?
+  createdAt       DateTime   @default(now())
+  Poll            Poll       @relation(fields: [pollId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Option          PollOption @relation(fields: [optionId, pollId, businessId], references: [id, pollId, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([optionId, voterUserId])
+  @@unique([optionId, voterCustomerId])
+  @@index([pollId])
 }
 
 /// Composer stage 2 (Owner, 2026-12-10): a text the customer or the team writes now and the chat
