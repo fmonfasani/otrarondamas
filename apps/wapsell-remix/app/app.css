@@ -278,7 +278,7 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: var(--background-defau
 .product-page__brand { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .product-page__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 6px; }
 /* OR-B4-046 §4.4 (stage C3): an offer's mark and its last day. */
-.offer-tag { color: var(--surface-card); background: var(--action-primary-strong); text-transform: uppercase; letter-spacing: 0.02em; }
+.offer-tag { color: var(--text-primary); background: var(--action-primary); text-transform: uppercase; letter-spacing: 0.02em; }
 .product-page__offer { margin: 6px 0 0; font-size: 14px; color: var(--action-primary-strong); }
 .product-page__price strong { font-size: 30px; letter-spacing: -.03em; }
 .product-page__price del { color: var(--text-secondary); font-size: 15px; }

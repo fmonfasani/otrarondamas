@@ -58,7 +58,7 @@ describe('PlatformAdminService.designLoadDraft', () => {
     await service.designLoadDraft({ version: 1 }, 'admin');
     await service.designLoadDraft({ preset: 'salmon' }, 'admin');
     expect(rows.filter((r) => r.status === 'DRAFT')).toHaveLength(1);
-    expect((draft()?.tokens as Record<string, string>)['--action-primary']).toBe('#f68677');
+    expect((draft()?.tokens as Record<string, string>)['--action-primary']).toBe('#f48771');
     expect((draft()?.tokens as Record<string, string>)['--tone-blue-bg']).toBe('#d6eafa');
     expect(draft()?.note).toBe('Cargado desde el preestablecido «Salmón suave»');
   });

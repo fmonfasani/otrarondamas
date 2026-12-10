@@ -96,8 +96,9 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ['--button-min-height', '48px'],
   ['--button-radius', 'var(--radius-button)'],
   ['--button-font-size', '14px'],
-  ['--button-primary-bg', 'var(--action-primary-600)'],
-  ['--button-primary-fg', 'var(--surface-card)'],
+  // Owner 2026-12-09: the primary button is the coral itself with dark text, never a dark terracota.
+  ['--button-primary-bg', 'var(--action-primary)'],
+  ['--button-primary-fg', 'var(--text-primary)'],
   ['--button-secondary-bg', 'var(--action-info-subtle)'],
   ['--button-secondary-border', 'var(--action-secondary)'],
   ['--button-secondary-fg', 'var(--text-primary)'],
