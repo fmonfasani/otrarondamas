@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOMER_TABS, customerTabOf } from '~/components/customer/CustomerNav';
 
-// App Cliente — the five root destinations of Wapsell_Cliente_02_Pantallas_UX_UI.
+// App Cliente — root destinations (Owner, 2026-12-09): Inicio · Compras · Chat · Tiendas.
 describe('customer navigation', () => {
-  it('has the agreed five destinations, in order', () => {
-    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Carrito', 'Tiendas', 'Mi perfil']);
-    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/carrito', '/tiendas', '/cuenta']);
+  it('has the four destinations of the Owner, with Chat in the middle', () => {
+    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Chat', 'Tiendas']);
+    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/chats', '/tiendas']);
   });
 
   it('marks the destination each screen belongs to', () => {
@@ -13,13 +13,16 @@ describe('customer navigation', () => {
     expect(customerTabOf('/buscar')).toBe('inicio');
     expect(customerTabOf('/compras')).toBe('compras');
     expect(customerTabOf('/tienda/kiosco/pedido/abc')).toBe('compras');
-    expect(customerTabOf('/carrito')).toBe('carrito');
+    expect(customerTabOf('/chats')).toBe('chat');
     expect(customerTabOf('/tiendas')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco/producto/1')).toBe('tiendas');
     expect(customerTabOf('/mapa')).toBe('tiendas');
-    expect(customerTabOf('/cuenta')).toBe('perfil');
-    expect(customerTabOf('/favoritos/')).toBe('perfil');
+    // Mi perfil, with the Carrito and Favoritos, lives inside Inicio.
+    expect(customerTabOf('/cuenta')).toBe('inicio');
+    expect(customerTabOf('/carrito')).toBe('inicio');
+    expect(customerTabOf('/favoritos/')).toBe('inicio');
+    expect(customerTabOf('/cuentas-raras')).toBeNull();
   });
 
   it('steps aside in chat, checkout and payment', () => {

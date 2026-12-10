@@ -9,7 +9,7 @@ import { Form, Link, useLoaderData } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
 
-export const meta: MetaFunction = () => [{ title: 'Mi cuenta · Wapsell' }];
+export const meta: MetaFunction = () => [{ title: 'Mi perfil · Wapsell' }];
 
 type Business = {
   nombre: string;
@@ -71,6 +71,10 @@ export default function BuyerHome() {
           ))}
         </ul>
       )}
+      <nav className="ws-switch-account" aria-label="Mi perfil">
+        <Link to="/carrito">Mi carrito</Link> · <Link to="/favoritos">Mis favoritos</Link> ·{' '}
+        <Link to="/compras">Mis compras</Link>
+      </nav>
       {/* Login por rol: whoever also works in a store enters the panel with the work key. */}
       <p className="ws-switch-account">
         ¿Trabajás en un negocio? <Link to="/panel">Entrar al panel</Link>
