@@ -152,3 +152,14 @@ export function contactText(name: string, phone: string): string {
     .filter(Boolean)
     .join('\n');
 }
+
+/** Composer stage 2 — a date for `<input type="datetime-local">`, in the viewer's own time. */
+export function inputDateTime(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** «mié 10/12 18:30» — when a programmed message goes out. */
+export function scheduledLabel(iso: string): string {
+  return new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}

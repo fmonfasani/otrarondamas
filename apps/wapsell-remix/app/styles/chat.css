@@ -153,6 +153,20 @@
 .chat-menu__icon--order { background: var(--label-verde-dot); }
 .chat-menu__icon--contact { background: var(--label-celeste-dot); }
 .chat-menu__icon--store { background: var(--label-azul-dot); }
+.chat-menu__icon--schedule { background: var(--label-violeta-dot); }
+/* Composer stage 2 — programming a message and the ones still waiting. */
+.chat-scheduled { padding: 2px 4px 6px; border-bottom: 1px solid var(--chat-line); font-size: 13px; color: var(--text-secondary); }
+.chat-scheduled summary { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.chat-scheduled ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.chat-scheduled li { display: flex; align-items: center; gap: 8px; }
+.chat-scheduled li time { flex: 0 0 auto; font-weight: 600; color: var(--chat-ink); }
+.chat-scheduled li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 4px 8px; border-bottom: 1px solid var(--chat-line); font-size: 13px; }
+.chat-plan label { display: flex; align-items: center; gap: 6px; }
+.chat-plan input { padding: 5px 8px; border: 1px solid var(--chat-line); border-radius: 8px; background: transparent; color: var(--chat-ink); font: inherit; }
+.chat-plan__go { padding: 6px 12px; border: 0; border-radius: 999px; background: var(--chat-ink); color: var(--surface-card); font: inherit; font-weight: 600; cursor: pointer; }
+.chat-plan__go:disabled { opacity: 0.5; cursor: default; }
+.chat-plan__error { flex-basis: 100%; margin: 0; color: var(--status-error, #b3261e); }
 /* The text's formatting, in every bubble (store chat and panel). */
 .chat-fmt-code { padding: 0 3px; border-radius: 4px; background: var(--background-subtle); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
 .chat-fmt-mark { color: var(--text-secondary); }
@@ -406,3 +420,8 @@
 @media (min-width: 1024px) {
   .wc-app.has-nav .store-shell--chat { height: 100vh; height: 100dvh; }
 }
+.chat-plan--panel { border-bottom: 0; }
+.chat-scheduled__list { display: grid; flex-basis: 100%; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.chat-scheduled__list li { display: flex; align-items: center; gap: 8px; }
+.chat-scheduled__list time { flex: 0 0 auto; font-weight: 600; color: var(--chat-ink); }
+.chat-scheduled__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

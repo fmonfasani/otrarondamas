@@ -247,6 +247,25 @@ export function groupReactions(
   return [...groups.values()].sort((a, b) => b.cantidad - a.cantidad);
 }
 
+/** Composer stage 2 — scheduled messages: limits and what the screens see of one. */
+const SCHEDULED_MAX_LENGTH = 2000;
+const SCHEDULED_MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
+const SCHEDULED_MAX_PENDING = 50;
+const SCHEDULED_SELECT = {
+  id: true,
+  conversationId: true,
+  content: true,
+  sendAt: true,
+  estado: true,
+} as const;
+
+/** Who wrote a scheduled message: the store customer, or the team member (legacy Usuario id). */
+function scheduledAuthorOf(auth: AuthenticatedUser, context: BusinessContext) {
+  return context.customerId
+    ? { authorCustomerId: context.customerId, authorUsuarioId: null }
+    : { authorUsuarioId: auth.id, authorCustomerId: null };
+}
+
 @Injectable()
 export class MessagingService {
   constructor(
@@ -1335,6 +1354,195 @@ export class MessagingService {
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const conversationId = await this.ensureCustomerConversation(context);
     return this.createTextMessage(auth, conversationId, clientMessageId, content, replyToMessageId);
+  }
+
+  // ---- Composer stage 2 (Owner, 2026-12-10): scheduled messages, for customers and the team ----
+
+  /** Writes a message now that the chat sends at `sendAt` (1 minute to 90 days ahead). */
+  async scheduleMessage(
+    auth: AuthenticatedUser,
+    conversationId: string | null,
+    content: string,
+    sendAt: Date,
+    now = new Date(),
+  ) {
+    const text = content.trim();
+    if (!text) throw new BadRequestException('Escribí un mensaje.');
+    if (text.length > SCHEDULED_MAX_LENGTH)
+      throw new BadRequestException(
+        `El mensaje puede tener hasta ${SCHEDULED_MAX_LENGTH} caracteres.`,
+      );
+    if (Number.isNaN(sendAt.getTime()) || sendAt.getTime() < now.getTime() + 60_000)
+      throw new BadRequestException('Elegí un momento al menos 1 minuto más adelante.');
+    if (sendAt.getTime() > now.getTime() + SCHEDULED_MAX_AHEAD_MS)
+      throw new BadRequestException('Se puede programar hasta 90 días adelante.');
+    const context = await this.resolveContext(auth);
+    const target =
+      conversationId ??
+      (context.customerId ? await this.ensureCustomerConversation(context) : null);
+    if (!target) throw new BadRequestException('Falta la conversación');
+    const author = scheduledAuthorOf(auth, context);
+    return this.prisma.$transaction(async (tx) => {
+      const conversation = await tx.conversation.findFirst({
+        where: { id: target, businessId: context.businessId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!conversation) throw new NotFoundException('Conversación no encontrada');
+      await this.assertActiveParticipant(tx, target, context);
+      const pending = await tx.scheduledMessage.count({
+        where: { businessId: context.businessId, estado: 'PENDIENTE', ...author },
+      });
+      if (pending >= SCHEDULED_MAX_PENDING)
+        throw new BadRequestException(
+          `Tenés ${SCHEDULED_MAX_PENDING} mensajes programados. Cancelá alguno para programar otro.`,
+        );
+      return tx.scheduledMessage.create({
+        data: {
+          businessId: context.businessId,
+          conversationId: target,
+          content: text,
+          sendAt,
+          ...author,
+        },
+        select: SCHEDULED_SELECT,
+      });
+    });
+  }
+
+  /** The author's messages still waiting to go out in one conversation (the customer's own chat when null). */
+  async listScheduled(auth: AuthenticatedUser, conversationId: string | null) {
+    const context = await this.resolveContext(auth);
+    const target =
+      conversationId ??
+      (context.customerId ? await this.findCustomerConversationId(this.prisma, context) : null);
+    if (!target) return [];
+    return this.prisma.scheduledMessage.findMany({
+      where: {
+        businessId: context.businessId,
+        conversationId: target,
+        estado: 'PENDIENTE',
+        ...scheduledAuthorOf(auth, context),
+      },
+      orderBy: { sendAt: 'asc' },
+      select: SCHEDULED_SELECT,
+    });
+  }
+
+  /** Cancels one of the author's own scheduled messages while it has not gone out. */
+  async cancelScheduled(auth: AuthenticatedUser, scheduledId: string) {
+    const context = await this.resolveContext(auth);
+    const cancelled = await this.prisma.scheduledMessage.updateMany({
+      where: {
+        id: scheduledId,
+        businessId: context.businessId,
+        estado: 'PENDIENTE',
+        ...scheduledAuthorOf(auth, context),
+      },
+      data: { estado: 'CANCELADO' },
+    });
+    if (cancelled.count === 0) throw new NotFoundException('Ese mensaje ya salió o no existe.');
+    return { cancelado: true };
+  }
+
+  /**
+   * The scheduled messages due now in every business (system client), each claimed by moving it
+   * to ENVIANDO with a compare-and-set, so two sweeps never take the same one. One left in
+   * ENVIANDO for 5 minutes (a restart mid-send) is taken again: its fixed retry key keeps it single.
+   */
+  async claimDueScheduled(now = new Date(), limit = 20): Promise<string[]> {
+    const stale = new Date(now.getTime() - 5 * 60_000);
+    const due = await this.prisma.scheduledMessage.findMany({
+      where: {
+        sendAt: { lte: now },
+        OR: [{ estado: 'PENDIENTE' }, { estado: 'ENVIANDO', claimedAt: { lt: stale } }],
+      },
+      orderBy: { sendAt: 'asc' },
+      take: limit,
+      select: { id: true, estado: true, claimedAt: true },
+    });
+    const claimed: string[] = [];
+    for (const row of due) {
+      // NOSONAR: one compare-and-set per row
+      const taken = await this.prisma.scheduledMessage.updateMany({
+        where: { id: row.id, estado: row.estado, claimedAt: row.claimedAt },
+        data: { estado: 'ENVIANDO', claimedAt: now },
+      });
+      if (taken.count === 1) claimed.push(row.id);
+    }
+    return claimed;
+  }
+
+  /**
+   * Sends one claimed scheduled message as its author, checked again now: a customer must still
+   * be active and a team member must still have access to messaging in that business. Returns the
+   * message for realtime, or null when it could not go (the row says why).
+   */
+  async sendScheduled(scheduledId: string) {
+    const row = await this.prisma.scheduledMessage.findUniqueOrThrow({
+      where: { id: scheduledId },
+    });
+    try {
+      const auth = await this.scheduledAuthorSession(row);
+      const message = await this.createTextMessage(
+        auth,
+        row.conversationId,
+        `programado-${row.id}`,
+        row.content,
+      );
+      await this.prisma.scheduledMessage.update({
+        where: { id: row.id },
+        data: { estado: 'ENVIADO', messageId: message.id, error: null },
+      });
+      return message;
+    } catch (error) {
+      await this.prisma.scheduledMessage.update({
+        where: { id: row.id },
+        data: {
+          estado: 'FALLIDO',
+          error: (error instanceof Error ? error.message : String(error)).slice(0, 200),
+        },
+      });
+      return null;
+    }
+  }
+
+  private async scheduledAuthorSession(row: {
+    businessId: string;
+    authorUsuarioId: string | null;
+    authorCustomerId: string | null;
+  }): Promise<AuthenticatedUser> {
+    if (row.authorCustomerId) {
+      const customer = await this.prisma.cliente.findFirst({
+        where: { id: row.authorCustomerId, empresaId: row.businessId, activo: true },
+        select: { id: true, nombre: true, email: true },
+      });
+      if (!customer) throw new ForbiddenException('El cliente ya no está activo');
+      return {
+        id: customer.id,
+        email: customer.email ?? '',
+        nombre: customer.nombre,
+        empresaId: row.businessId,
+        permisos: [],
+        type: 'cliente',
+      } as unknown as AuthenticatedUser;
+    }
+    const member = await this.prisma.usuario.findFirst({
+      where: { id: row.authorUsuarioId ?? '', empresaId: row.businessId, activo: true },
+      select: { id: true, nombre: true, email: true },
+    });
+    if (!member) throw new ForbiddenException('El miembro del equipo ya no está activo');
+    const auth = {
+      id: member.id,
+      email: member.email,
+      nombre: member.nombre,
+      empresaId: row.businessId,
+      permisos: [],
+      type: 'usuario',
+    } as unknown as AuthenticatedUser;
+    const context = await this.resolveContext(auth);
+    if (!hasCanonicalPermission(context.role, 'MESSAGING_USE'))
+      throw new ForbiddenException('Sin permiso para usar mensajería');
+    return auth;
   }
 
   /** E4 — the store customer's conversation, for editing, deleting or reacting in it. */

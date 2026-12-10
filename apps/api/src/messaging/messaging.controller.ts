@@ -1,3 +1,4 @@
+import { ScheduleMessageDto } from './dto/schedule-message.dto';
 import { LIMITS, RateLimit } from '../common/rate-limit/rate-limit';
 import {
   Body,
@@ -343,6 +344,36 @@ export class MessagingController {
       associationId,
       dto.reason,
     );
+  }
+
+  /** Composer stage 2 — the member's messages waiting to go out in this conversation. */
+  @CanonicalPermission('MESSAGING_USE')
+  @Get(':id/scheduled')
+  listScheduled(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.messagingService.listScheduled(user, id);
+  }
+
+  /** Composer stage 2 — write now, the chat sends it at `sendAt`. */
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.send)
+  @Post(':id/scheduled')
+  schedule(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ScheduleMessageDto,
+  ) {
+    return this.messagingService.scheduleMessage(user, id, dto.content, new Date(dto.sendAt));
+  }
+
+  /** Composer stage 2 — cancel one before it goes out. */
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.send)
+  @Delete(':id/scheduled/:scheduledId')
+  cancelScheduled(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('scheduledId') scheduledId: string,
+  ) {
+    return this.messagingService.cancelScheduled(user, scheduledId);
   }
 
   @CanonicalPermission('MESSAGING_USE')
