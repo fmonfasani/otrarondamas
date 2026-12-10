@@ -6,6 +6,8 @@ import { ExplorerController } from './explorer.controller';
 import { ExplorerService } from './explorer.service';
 import { BuyerChatsController } from './buyer-chats.controller';
 import { BuyerChatsService } from './buyer-chats.service';
+import { BuyerPurchasesController } from './buyer-purchases.controller';
+import { BuyerPurchasesService } from './buyer-purchases.service';
 import { FavoritesController } from './favorites.controller';
 import { FavoritesService } from './favorites.service';
 import { SearchLogService } from './search-log.service';
@@ -16,7 +18,18 @@ import { SearchLogService } from './search-log.service';
  */
 @Module({
   imports: [PrismaModule, StoreModule, AuthModule],
-  controllers: [ExplorerController, FavoritesController, BuyerChatsController],
-  providers: [ExplorerService, FavoritesService, SearchLogService, BuyerChatsService],
+  controllers: [
+    ExplorerController,
+    FavoritesController,
+    BuyerChatsController,
+    BuyerPurchasesController,
+  ],
+  providers: [
+    ExplorerService,
+    FavoritesService,
+    SearchLogService,
+    BuyerChatsService,
+    BuyerPurchasesService,
+  ],
 })
 export class ExplorerModule {}

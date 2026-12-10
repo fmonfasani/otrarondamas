@@ -1,10 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
-import { ChevronRight, Croissant, Flame, Heart, MapPin, MoreHorizontal, Pill, Beef, Apple, ShoppingCart, Store, Tag, UtensilsCrossed, Candy } from 'lucide-react';
+import { ChevronRight, Croissant, Flame, Heart, MapPin, MoreHorizontal, Pill, Plus, Beef, Apple, ShoppingCart, Store, Tag, UtensilsCrossed, Candy } from 'lucide-react';
 import { firstName, initials, offersBanner, rubroIcon, suggestedStores, type RubroIcon } from '~/utils/home';
 import { trackP02 } from '~/utils/tiendas';
-import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
+import { buyerApi, favoriteIds, getBuyer } from '~/services/buyer-session.server';
+import { productLink, type Purchases } from '~/utils/purchases';
 import { fetchExplorer } from '~/services/store.server';
 import { EMPTY_EXPLORER, filterStores } from '~/utils/explorer';
 import { ExplorerSearch } from '~/components/explorer/ExplorerSearch';
@@ -26,9 +27,15 @@ export const meta: MetaFunction = () => [
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
-  const [explorer, favs] = await Promise.all([fetchExplorer().catch(() => null), favoriteIds(buyer)]);
+  const [explorer, favs, compras] = await Promise.all([
+    fetchExplorer().catch(() => null),
+    favoriteIds(buyer),
+    buyer ? buyerApi<Purchases>('/compras', { jwt: buyer.jwt }).catch(() => null) : Promise.resolve(null),
+  ]);
+  // I05: a failure here only hides the block; the rest of Inicio keeps working.
+  const frecuentes = compras?.ok ? compras.data.frecuentes.filter((f) => f.disponible).slice(0, 3) : [];
   return data(
-    { explorer: explorer ?? EMPTY_EXPLORER, failed: !explorer, buyer: buyer ? { nombre: buyer.nombre } : null, favs },
+    { explorer: explorer ?? EMPTY_EXPLORER, failed: !explorer, buyer: buyer ? { nombre: buyer.nombre } : null, favs, frecuentes },
     { headers: { 'Cache-Control': 'private, max-age=30' } },
   );
 }
@@ -45,7 +52,7 @@ const RUBRO_ICONS: Record<RubroIcon, React.ReactNode> = {
 };
 
 export default function Explorar() {
-  const { explorer, failed, buyer, favs } = useLoaderData<typeof loader>();
+  const { explorer, failed, buyer, favs, frecuentes } = useLoaderData<typeof loader>();
   const fav = (productoId: string) => ({ on: favs.includes(productoId), signedIn: Boolean(buyer) });
   const trends = explorer.tendencias ?? { terminos: [], productos: [] };
   const [params] = useSearchParams();
@@ -156,6 +163,34 @@ export default function Explorar() {
               <span>{banner.detail}</span>
               <em>Ver ofertas</em>
             </Link>
+          ) : null}
+          {frecuentes.length > 0 ? (
+            <section className="wx-section" aria-labelledby="wx-freq">
+              <div className="wx-section__head">
+                <h2 id="wx-freq">Comprás seguido</h2>
+                <Link to="/compras" className="wx-section__more">
+                  Ver todas
+                </Link>
+              </div>
+              <ul className="wx-list">
+                {frecuentes.map((f) => (
+                  <li key={`${f.tienda.slug}-${f.productoId}`}>
+                    <div className="wx-list__text">
+                      <strong>{f.nombre}</strong>
+                      <small>{f.tienda.nombre}</small>
+                    </div>
+                    <Link
+                      to={productLink(f)}
+                      className="wx-list__add"
+                      aria-label={`Volver a comprar ${f.nombre} en ${f.tienda.nombre}`}
+                      onClick={() => trackP02('home_recent_purchase_selected', { tipo: 'frecuente', origen: 'inicio' })}
+                    >
+                      <Plus size={18} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
           {suggested.length > 0 ? (
             <Carousel title="Tiendas para vos" icon={<Store size={18} aria-hidden="true" />} more={{ to: '/tiendas?todas=1', label: 'Ver todas' }}>
