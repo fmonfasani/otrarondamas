@@ -1,6 +1,6 @@
 # WAPSELL — Documentación canónica
 
-**Estado:** estructura documental reorganizada  
+**Estado:** estructura documental reorganizada (16 carpetas fijas, 2026-12-09)  
 **Rama de trabajo de la reorganización:** `docs/reorganize-wapsell-documentation`  
 **Fecha de reorganización:** 2026-10-03
 
@@ -109,13 +109,42 @@ Trabajo controlado específico de dominios que evolucionó posteriormente al bas
 Este material se conserva separado para que su evolución no se confunda con la cadena canónica R1–R8.
 
 ### `13-AUDIT/`
-Auditorías y evidencia de repositorio, código, schema, migraciones, bases de datos y readiness.
+Todas las auditorías y la evidencia: repositorio, código, schema, migraciones, bases de datos, readiness y CI. Las auditorías de octubre de 2026 están en `2026-10-P5-P6-C5/`; la evidencia suelta, en `EVIDENCE/`.
 
-### `14-ANNEXES/`
-Material de soporte y registros auxiliares, incluyendo deuda técnica.
+### `14-OPERATIONS/`
+Operación: runbooks (`RUNBOOKS/`, incluido el rollback por commit), observabilidad (`OBSERVABILITY/`), deuda técnica y anexos de soporte. Hasta el 2026-12-09 se llamaba `14-ANNEXES/`.
 
 ### `15-HISTORY/`
 Material reconstruido, derivado o histórico que debe conservarse para trazabilidad pero no utilizarse como fuente canónica.
+
+## ¿Dónde va mi archivo? (leer antes de guardar un documento nuevo)
+
+Hay **16 carpetas fijas (00–15)**. En la raíz solo va este `README.md`. No se crean carpetas nuevas en la raíz, no se guardan archivos sueltos en la raíz y no se repiten números. Si un documento no entra en ninguna fila, la duda se resuelve en `00-GOVERNANCE` antes de crear nada. El test `apps/wapsell-remix/tests/docs-structure.test.ts` hace cumplir estas reglas.
+
+| Si el documento es… | Va en |
+|---|---|
+| Una regla sobre la documentación, un índice, un manifiesto o una reorganización | `00-GOVERNANCE/` |
+| Una fuente original (pedido, material recibido) sin procesar | `01-SOURCES/` |
+| Un relevamiento, un taller o un conflicto todavía abierto | `02-DISCOVERY/` |
+| Una decisión del Owner o técnica (D-xx, OR-B4-xxx) | `03-DECISIONS/` (y se anota en `00-DECISION-REGISTER.md`) |
+| Una descripción verificada de cómo funciona **hoy** el código | `04-ASIS/` |
+| Un requisito | `05-REQUIREMENTS/` |
+| Una especificación: aprobada en `CANONICAL/`, en borrador en `DRAFTS/`, por tema en `SPECIALIZED/` | `06-SPECIFICATIONS/` |
+| Arquitectura, contratos de API, invariantes o diseño de tests | `07-DESIGN/` |
+| Cómo **tiene que** quedar un dominio (estado objetivo) | `08-TOBE/` |
+| Qué hay que cambiar para pasar de hoy al objetivo | `09-TRANSFORMATION/` |
+| Una matriz que vincula requisitos, specs, código y tests | `10-TRACEABILITY/` |
+| Un plan vigente, un roadmap, fases, tareas o entregas | `11-IMPLEMENTATION-READINESS/` |
+| Trabajo detallado de un dominio (paquetes de diseño) | `12-DOMAIN-WORK/` |
+| Una auditoría, un informe de verificación o evidencia de CI | `13-AUDIT/` |
+| Un runbook, un procedimiento operativo, observabilidad o deuda técnica | `14-OPERATIONS/` |
+| Un documento reemplazado, viejo o reconstruido | `15-HISTORY/` |
+
+**Nombre del archivo:** `NN-TEMA[-vX.Y][-AAAA-MM-DD].md`, en mayúsculas y con guiones.
+
+**Cabecera obligatoria:** **Estado** (DRAFT / PROPOSED / APPROVED / SUPERSEDED), **Fecha** y **Relación** (qué reemplaza o de qué depende).
+
+Cada carpeta tiene su propio `README.md` con lo que va y lo que no va en ella.
 
 ## Reglas de autoridad
 
