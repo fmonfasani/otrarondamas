@@ -15,7 +15,7 @@ import { cancelCustomerOrder, fetchOrderTracking, fetchStore } from '~/services/
 import { useLiveSource } from '~/hooks/useLiveUpdates';
 import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
-import { isActive, isDelivery, trackingHeadline, trackingSteps, type TrackedOrder } from '~/utils/tracking';
+import { isActive, isDelivery, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '~/utils/tracking';
 import { formatMoney } from '~/utils/format';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
@@ -100,6 +100,7 @@ export default function TrackOrder() {
   const tracked = order as TrackedOrder;
   const headline = trackingHeadline(tracked, now);
   const steps = trackingSteps(tracked);
+  const stepTimes = trackingStepTimes(tracked);
   const delivery = isDelivery(tracked);
   const pins: MapPin[] = [];
   if (store.centro) pins.push({ id: 'tienda', label: store.nombre, ...store.centro });
@@ -157,6 +158,7 @@ export default function TrackOrder() {
               {steps.labels.map((label, index) => (
                 <span key={label} className={index === steps.reached ? 'is-now' : ''}>
                   {label}
+                  {stepTimes[index] ? <small className="wt-track__time">{stepTimes[index]}</small> : null}
                 </span>
               ))}
             </div>

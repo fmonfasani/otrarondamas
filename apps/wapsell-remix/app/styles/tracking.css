@@ -90,6 +90,8 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-track__bars span.is-done { background: var(--wt-accent); }
 .wt-track__labels { font-size: 11px; color: var(--wt-muted); }
 .wt-track__labels .is-now { color: var(--wt-text); font-weight: 700; }
+.wt-track__labels span { display: flex; flex-direction: column; gap: 2px; }
+.wt-track__time { font-size: 10px; color: var(--wt-muted); font-weight: 400; }
 
 .wt-track__box, .wt-track__order {
   display: flex;
