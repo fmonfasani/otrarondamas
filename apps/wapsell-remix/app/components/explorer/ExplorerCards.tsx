@@ -6,13 +6,25 @@ import { storeMark } from '~/utils/store';
 
 /** Marketplace — the explorer's cards (Explorar and /buscar). */
 
-export function Carousel({ title, icon, children }: Readonly<{ title: string; icon?: React.ReactNode; children: React.ReactNode }>) {
+export function Carousel({
+  title,
+  icon,
+  more,
+  children,
+}: Readonly<{ title: string; icon?: React.ReactNode; more?: { to: string; label: string }; children: React.ReactNode }>) {
   return (
     <section className="wx-section" aria-label={title}>
-      <h2>
-        {icon}
-        {title}
-      </h2>
+      <div className="wx-section__head">
+        <h2>
+          {icon}
+          {title}
+        </h2>
+        {more ? (
+          <Link to={more.to} className="wx-section__more">
+            {more.label}
+          </Link>
+        ) : null}
+      </div>
       <div className="wx-rail">{children}</div>
     </section>
   );
