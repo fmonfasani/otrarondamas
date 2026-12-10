@@ -37,6 +37,7 @@ import {
   CustomerProductDto,
 } from './dto/customer-message.dto';
 import { ReactionDto } from './dto/message-operations.dto';
+import { ScheduleMessageDto } from './dto/schedule-message.dto';
 import { MessagingGateway } from './messaging.gateway';
 import { MessagingService } from './messaging.service';
 import { MessagingAlertsService } from './messaging-alerts.service';
@@ -296,6 +297,43 @@ export class CustomerChatController {
     void this.messagingService.addLinkPreview(user, messageId).then((message) => {
       if (message) this.publishQuietly(() => this.messagingGateway.publishMessageChanged(message));
     });
+  }
+
+  /** Composer stage 2 — the customer's messages waiting to go out. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('programados')
+  async scheduled(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.listScheduled(user, null);
+  }
+
+  /** Composer stage 2 — write now, the chat sends it at `sendAt`. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Post('programados')
+  async schedule(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Body() dto: ScheduleMessageDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.scheduleMessage(user, null, dto.content, new Date(dto.sendAt));
+  }
+
+  /** Composer stage 2 — cancel one before it goes out. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Delete('programados/:scheduledId')
+  async cancelScheduled(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('scheduledId') scheduledId: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.cancelScheduled(user, scheduledId);
   }
 
   /** E4 — «Eliminar para todos» (their own message, for 2 days). */

@@ -17,9 +17,10 @@ import {
   useSearchParams,
 } from 'react-router';
 import { Archive, ArchiveRestore, BellOff, ChevronDown, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
-import { ArrowLeft, Bell, Camera, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, Camera, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
 import { initials } from '~/components/panel/AppShell';
 import { formatMoney } from '~/utils/format';
+import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import {
@@ -29,6 +30,7 @@ import {
   canStillDelete,
   canStillEdit,
   canEditCustomerCart,
+  CHAT_DOCUMENT_ACCEPT,
   CHAT_PHOTO_OR_VIDEO_ACCEPT,
   fileTooBig,
   isFileName,
@@ -166,6 +168,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   let messages: Message[] = [];
   let customer: Customer | null = null;
   let cart: ConversationCart | null = null;
+  let scheduled: ScheduledItem[] = [];
   if (selectedId && conversations) {
     const id = encodeURIComponent(selectedId);
     const [conversation, list] = await Promise.all([
@@ -191,6 +194,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
             cart = found;
           })
         : null,
+      // Composer stage 2: what this member left programmed in the chat.
+      conversation?.viewerAccess.canSend
+        ? settle(apiRequest<ScheduledItem[]>(token, `/messaging/conversations/${id}/scheduled`)).then((found) => {
+            scheduled = found ?? [];
+          })
+        : null,
       // Opening a conversation as a participant marks its latest incoming message read.
       conversation?.viewerAccess.canSend && lastIncoming
         ? settle(apiRequest(token, `/messaging/conversations/${id}/messages/${lastIncoming.id}/read`, { method: 'POST' }))
@@ -212,6 +221,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     messages,
     customer: customer as Customer | null,
     cart: cart as ConversationCart | null,
+    scheduled,
     composing,
     contacts: contacts ?? [],
     customers: customers ?? [],
@@ -225,6 +235,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     team: team ?? [],
   });
 }
+
+/** Composer stage 2 — a message this member left programmed. */
+type ScheduledItem = { id: string; content: string; sendAt: string };
 
 /** E6a — who a chat can be given to. */
 type TeamMember = { userId: string; nombre: string; rol: string };
@@ -297,6 +310,21 @@ export async function action({ request }: ActionFunctionArgs) {
         await apiRequest(token, `/messaging/clientes/${customerId}/etiquetas/${labelId}`, { method: on ? 'PUT' : 'DELETE' });
       }
       return data<ActionData>({ ok: true });
+    }
+    // Composer stage 2: program the box's text for later, or cancel one before it goes out.
+    if (intent === 'schedule') {
+      const conversationId = String(form.get('conversationId') ?? '');
+      await apiRequest(token, `/messaging/conversations/${encodeURIComponent(conversationId)}/scheduled`, {
+        method: 'POST',
+        body: JSON.stringify({ content: String(form.get('content') ?? '').trim(), sendAt: String(form.get('sendAt') ?? '') }),
+      });
+      return data<ActionData>({ ok: true, message: 'Mensaje programado.' });
+    }
+    if (intent === 'cancel-scheduled') {
+      const conversationId = encodeURIComponent(String(form.get('conversationId') ?? ''));
+      const scheduledId = encodeURIComponent(String(form.get('scheduledId') ?? ''));
+      await apiRequest(token, `/messaging/conversations/${conversationId}/scheduled/${scheduledId}`, { method: 'DELETE' });
+      return data<ActionData>({ ok: true, message: 'Mensaje cancelado.' });
     }
     if (intent === 'share-product') {
       const conversationId = String(form.get('conversationId') ?? '');
@@ -1116,7 +1144,7 @@ function AlertsToggle() {
   );
 }
 
-type ComposerPanel = 'productos' | 'carrito' | 'respuestas' | null;
+type ComposerPanel = 'productos' | 'carrito' | 'respuestas' | 'programar' | null;
 
 /**
  * The conversation's composer, kept simple: «+» on the left with every messaging tool
@@ -1191,7 +1219,7 @@ function Composer({
     setMenuOpen(false);
     const input = fileRef.current;
     if (!input) return;
-    input.accept = kind === 'archivo' ? 'application/pdf' : CHAT_PHOTO_OR_VIDEO_ACCEPT;
+    input.accept = kind === 'archivo' ? CHAT_DOCUMENT_ACCEPT : CHAT_PHOTO_OR_VIDEO_ACCEPT;
     if (kind === 'camara') input.setAttribute('capture', 'environment');
     else input.removeAttribute('capture');
     input.click();
@@ -1231,6 +1259,8 @@ function Composer({
             <ProductPicker conversation={conversation} lang={lang} canEditCart={canEditCart && Boolean(cart)} cart={cart} />
           ) : panel === 'carrito' && cart ? (
             <OrderBar conversation={conversation} cart={cart} lang={lang} canEdit={canEditCart} />
+          ) : panel === 'programar' ? (
+            <ScheduleTool conversationId={conversation.id} formRef={formRef} />
           ) : panel === 'respuestas' ? (
             <ul className="ws-tool__list">
               {quickReplies.map((r, i) => (
@@ -1321,7 +1351,11 @@ function Composer({
               ) : null}
               <button type="button" role="menuitem" disabled={upload.state !== 'idle'} onClick={() => pick('archivo')}>
                 <span className="chat-menu__icon chat-menu__icon--file"><FileText size={16} aria-hidden="true" /></span>
-                Documento PDF
+                Documento
+              </button>
+              <button type="button" role="menuitem" onClick={() => open('programar')}>
+                <span className="chat-menu__icon chat-menu__icon--schedule"><Clock size={16} aria-hidden="true" /></span>
+                Programar mensaje
               </button>
               {quickReplies.length > 0 ? (
                 <button type="button" role="menuitem" onClick={() => open('respuestas')}>
@@ -1367,10 +1401,73 @@ function Composer({
   );
 }
 
+/**
+ * Composer stage 2 — «Programar mensaje»: the text written in the box goes at the chosen day and
+ * time; the member's programmed messages in this chat, each with «Cancelar».
+ */
+function ScheduleTool({
+  conversationId,
+  formRef,
+}: Readonly<{ conversationId: string; formRef: React.RefObject<HTMLFormElement | null> }>) {
+  const { scheduled } = useLoaderData<typeof loader>();
+  const plan = useFetcher<ActionData>();
+  const [at, setAt] = useState(() => inputDateTime(new Date(Date.now() + 60 * 60_000)));
+  const box = () => formRef.current?.querySelector('textarea') ?? null;
+  useEffect(() => {
+    if (plan.state !== 'idle' || !plan.data?.ok || plan.data.message !== 'Mensaje programado.') return;
+    const textarea = box();
+    if (textarea) {
+      textarea.value = '';
+      growTextarea(textarea, true);
+    }
+  }, [plan.state, plan.data]);
+  const submit = () => {
+    const text = box()?.value.trim() ?? '';
+    const when = new Date(at);
+    if (!text || Number.isNaN(when.getTime())) return;
+    plan.submit({ intent: 'schedule', conversationId, content: text, sendAt: when.toISOString() }, { method: 'post' });
+  };
+  return (
+    <div className="chat-plan chat-plan--panel">
+      <label>
+        <span>Enviar el texto del cuadro el</span>
+        <input type="datetime-local" value={at} min={inputDateTime(new Date(Date.now() + 60_000))} onChange={(e) => setAt(e.target.value)} />
+      </label>
+      <button type="button" className="chat-plan__go" disabled={plan.state !== 'idle'} onClick={submit}>
+        {plan.state === 'idle' ? 'Programar' : 'Guardando…'}
+      </button>
+      {plan.data && !plan.data.ok ? (
+        <p className="chat-plan__error" role="alert">
+          {plan.data.message}
+        </p>
+      ) : null}
+      {scheduled.length > 0 ? (
+        <ul className="chat-scheduled__list">
+          {scheduled.map((item) => (
+            <li key={item.id}>
+              <time dateTime={item.sendAt}>{scheduledLabel(item.sendAt)}</time>
+              <span>{shortText(item.content, 60)}</span>
+              <button
+                type="button"
+                className="ws-link-button"
+                disabled={plan.state !== 'idle'}
+                onClick={() => plan.submit({ intent: 'cancel-scheduled', conversationId, scheduledId: item.id }, { method: 'post' })}
+              >
+                Cancelar
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 const PANEL_TITLES: Record<Exclude<ComposerPanel, null>, string> = {
   productos: 'Productos',
   carrito: 'Carrito del cliente',
   respuestas: 'Respuestas rápidas',
+  programar: 'Programar mensaje',
 };
 
 /**

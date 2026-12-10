@@ -96,6 +96,8 @@ export async function createStoreProduct(
  */
 export async function deleteMessagingOf(prisma: PrismaService, companies: string[]) {
   const scope = { where: { businessId: { in: companies } } };
+  // Composer stage 2: programmed messages restrict deleting their conversation.
+  await prisma.scheduledMessage.deleteMany(scope);
   // E4/E6a: stars, read positions, each person's inbox and customer labels go first.
   await prisma.messageStar.deleteMany(scope);
   await prisma.conversationReadState.deleteMany(scope);

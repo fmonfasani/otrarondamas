@@ -570,6 +570,7 @@ export class CompradorService {
       await tx.pedido.updateMany({ where: mine, data: noPlace });
       await tx.checkoutPedido.updateMany({ where: mine, data: noPlace });
       await tx.pushSubscription.deleteMany({ where: { customerId: { in: clienteIds } } });
+      await tx.scheduledMessage.deleteMany({ where: { authorCustomerId: { in: clienteIds } } });
       await tx.phoneNumber.deleteMany({ where: mine });
       await tx.emailPreference.deleteMany({ where: mine });
       await tx.legajo.updateMany({
