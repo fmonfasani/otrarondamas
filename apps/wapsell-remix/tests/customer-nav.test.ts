@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOMER_TABS, customerTabOf } from '~/components/customer/CustomerNav';
 
-// App Cliente — root destinations (Owner, 2026-12-09): Inicio · Compras · Chat · Tiendas.
+// App Cliente — root destinations (Owner, 2026-12-09): Inicio · Compras · Chat · Tiendas · Ofertas.
 describe('customer navigation', () => {
-  it('has the four destinations of the Owner, with Chat in the middle', () => {
-    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Chat', 'Tiendas']);
-    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/chats', '/tiendas']);
+  it('has the five destinations of the Owner, with Chat in the middle', () => {
+    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Chat', 'Tiendas', 'Ofertas']);
+    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/chats', '/tiendas', '/ofertas']);
   });
 
   it('marks the destination each screen belongs to', () => {
@@ -14,6 +14,7 @@ describe('customer navigation', () => {
     expect(customerTabOf('/compras')).toBe('compras');
     expect(customerTabOf('/tienda/kiosco/pedido/abc')).toBe('compras');
     expect(customerTabOf('/chats')).toBe('chat');
+    expect(customerTabOf('/ofertas')).toBe('ofertas');
     expect(customerTabOf('/tiendas')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco/producto/1')).toBe('tiendas');
