@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstName, initials, offersBanner, rubroIcon, suggestedStores } from '../app/utils/home';
+import { forYou, firstName, initials, offersBanner, rubroIcon, suggestedStores } from '../app/utils/home';
 import type { ExplorerProduct, ExplorerStore } from '../app/utils/explorer';
 
 const store = (slug: string) => ({ slug, nombre: slug }) as ExplorerStore;
@@ -23,5 +23,26 @@ describe('Inicio (I01) helpers', () => {
   });
   it('suggests most-ordered stores first, without repeats', () => {
     expect(suggestedStores([store('b')], [store('a'), store('b'), store('c')], 3).map((s) => s.slug)).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('forYou (I02)', () => {
+  const p = (id: string, slug: string) => ({ productoId: id, tienda: { slug, nombre: slug } }) as ExplorerProduct;
+  const explorer = {
+    negocios: [store('a'), store('b')],
+    carruseles: { masVendidos: [p('1', 'a'), p('2', 'b')], ofertas: [p('2', 'b'), p('3', 'b')], masPedidos: [store('a')] },
+  };
+  it('is general and says so without favorites', () => {
+    const r = forYou(explorer, []);
+    expect(r.personal).toBe(false);
+    expect(r.reason).toBe('Lo más elegido en Wapsell');
+    expect(r.products.map((x) => x.productoId)).toEqual(['1', '2', '3']);
+    expect(r.stores.map((s) => s.slug)).toEqual(['a', 'b']);
+  });
+  it('puts the stores the customer saved from first and skips what is already saved', () => {
+    const r = forYou(explorer, [{ productoId: '3', tienda: { slug: 'b' } }]);
+    expect(r.personal).toBe(true);
+    expect(r.products.map((x) => x.productoId)).toEqual(['2', '1']);
+    expect(r.stores[0].slug).toBe('b');
   });
 });

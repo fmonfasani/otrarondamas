@@ -177,3 +177,14 @@
 .wx-cats a { overflow-wrap: normal; hyphens: auto; display: -webkit-box; }
 .wx-cats a { display: flex; }
 .wx-cats a > span:last-child, .wx-cats__label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* I02 «Para vos» and other Inicio subpages: back + title, tabs, the reason line. */
+.wx-page-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; background: var(--wx-bg); }
+.wx-page-top h1 { margin: 0; font-size: 22px; font-weight: 800; }
+.wx-back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px; color: var(--wx-ink); }
+.wx-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 8px; }
+.wx-tabs a { flex: none; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.wx-tabs a[aria-current='page'] { border-color: var(--button-primary-bg, var(--wx-orange)); background: var(--button-primary-bg, var(--wx-orange)); color: var(--button-primary-fg, var(--on-action-primary)); }
+.wx-reason { margin: 4px 16px 0; color: var(--wx-muted); font-size: 13.5px; }
+.wx-grid--products { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.wx-section > h2 { font-weight: 800; }

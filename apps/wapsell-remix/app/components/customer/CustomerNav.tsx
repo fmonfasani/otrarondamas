@@ -32,7 +32,7 @@ export function customerTabOf(pathname: string): CustomerTab | null {
   if (path.startsWith('/buscar')) return 'tiendas';
   if (path.startsWith('/tiendas') || path.startsWith('/tienda/') || path.startsWith('/mapa')) return 'tiendas';
   // Mi perfil (and the Carrito and Favoritos inside it) belongs to Inicio.
-  if (['/explorar', '/cuenta', '/favoritos'].some((p) => path === p || path.startsWith(`${p}/`))) {
+  if (['/explorar', '/para-vos', '/cuenta', '/favoritos'].some((p) => path === p || path.startsWith(`${p}/`))) {
     return 'inicio';
   }
   return null;

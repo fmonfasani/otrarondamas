@@ -53,3 +53,39 @@ export function suggestedStores(masPedidos: ExplorerStore[], todos: ExplorerStor
   }
   return out;
 }
+
+/**
+ * I02 «Para vos» — progressive and honest. With saved favorites, products and stores from those
+ * stores go first and the page says so; without them it is general content and labelled as such.
+ * No recommendation engine is claimed: this only reorders what the explorer already shows.
+ */
+export type ForYou = { personal: boolean; reason: string; products: ExplorerProduct[]; stores: ExplorerStore[] };
+
+export function forYou(
+  explorer: { negocios: ExplorerStore[]; carruseles: { ofertas: ExplorerProduct[]; masVendidos: ExplorerProduct[]; masPedidos: ExplorerStore[] } },
+  favorites: Array<{ productoId: string; tienda: { slug: string } }>,
+  limit = 12,
+): ForYou {
+  const favStores = new Set(favorites.map((f) => f.tienda.slug));
+  const favIds = new Set(favorites.map((f) => f.productoId));
+  const personal = favStores.size > 0;
+  const pool = [...explorer.carruseles.masVendidos, ...explorer.carruseles.ofertas];
+  const seen = new Set<string>();
+  const unique = pool.filter((p) => {
+    const key = `${p.tienda.slug}:${p.productoId}`;
+    if (seen.has(key) || favIds.has(p.productoId)) return false;
+    seen.add(key);
+    return true;
+  });
+  const products = personal
+    ? [...unique.filter((p) => favStores.has(p.tienda.slug)), ...unique.filter((p) => !favStores.has(p.tienda.slug))]
+    : unique;
+  const ranked = suggestedStores(explorer.carruseles.masPedidos, explorer.negocios, explorer.negocios.length || 1);
+  const stores = personal ? [...ranked.filter((s) => favStores.has(s.slug)), ...ranked.filter((s) => !favStores.has(s.slug))] : ranked;
+  return {
+    personal,
+    reason: personal ? 'Según los productos que guardaste' : 'Lo más elegido en Wapsell',
+    products: products.slice(0, limit),
+    stores: stores.slice(0, 6),
+  };
+}
