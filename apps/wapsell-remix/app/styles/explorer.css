@@ -188,3 +188,12 @@
 .wx-reason { margin: 4px 16px 0; color: var(--wx-muted); font-size: 13.5px; }
 .wx-grid--products { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
 .wx-section > h2 { font-weight: 800; }
+
+/* I05 «Mis compras»: plain rows, a round + to buy again. */
+.wx-list { list-style: none; margin: 0; padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.wx-list > li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--wx-line); border-radius: 14px; background: var(--surface-card); }
+.wx-list__row { display: flex; flex: 1; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.wx-list__text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.wx-list__text small { color: var(--wx-muted); font-size: 12.5px; }
+.wx-list__add { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--wx-orange); color: var(--on-action-primary); }
+.wx-empty a { color: var(--wx-orange); font-weight: 700; }

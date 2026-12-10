@@ -1,0 +1,141 @@
+import { Injectable } from '@nestjs/common';
+import { EstadoPedido } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { brandOf, publicBrand } from '../negocio/marca';
+import { MAX_INBOX } from './buyer-chats.service';
+
+/** Orders read per store: enough for «recent» and to count what the customer buys again. */
+const ORDERS_PER_STORE = 30;
+const MAX_RECENT = 20;
+const MAX_FREQUENT = 12;
+const ITEMS_SHOWN = 3;
+
+type Tienda = { nombre: string; slug: string; marca: ReturnType<typeof publicBrand> };
+
+export type RecentPurchase = {
+  id: string;
+  numero: number | null;
+  estado: EstadoPedido;
+  total: string;
+  creadoAt: string;
+  tienda: Tienda;
+  items: Array<{ producto: string; cantidad: string }>;
+  cantidadItems: number;
+};
+
+/** «Frecuente» = bought in two or more orders that were not cancelled. Not the same as a favorite. */
+export type FrequentProduct = {
+  productoId: string;
+  nombre: string;
+  tienda: Tienda;
+  veces: number;
+  ultimaAt: string;
+  /** Still on sale in the store today; the price is never taken from the old order. */
+  disponible: boolean;
+};
+
+/**
+ * Inicio I05 (Owner, 2026-12-10) — the buyer's purchases in every store, read-only.
+ *
+ * Same isolation as the chat inbox: the buyer's store accounts are found with the system client
+ * (ADR-DAT-019 allowlist), and every following read is pinned to that account's own business and
+ * customer id, so a row only carries what that store already shows this customer.
+ */
+@Injectable()
+export class BuyerPurchasesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async purchases(
+    compradorId: string,
+  ): Promise<{ recientes: RecentPurchase[]; frecuentes: FrequentProduct[] }> {
+    const accounts = await this.prisma.cliente.findMany({
+      where: { compradorId, activo: true, Empresa: { interno: false } },
+      select: {
+        id: true,
+        empresaId: true,
+        Empresa: { select: { nombre: true, slug: true, configuracion: true } },
+      },
+      take: MAX_INBOX,
+    });
+    const perStore = await Promise.all(accounts.map((a) => this.store(a)));
+    const recientes = perStore
+      .flatMap((s) => s.recientes)
+      .sort((a, b) => b.creadoAt.localeCompare(a.creadoAt))
+      .slice(0, MAX_RECENT);
+    const frecuentes = perStore
+      .flatMap((s) => s.frecuentes)
+      .sort((a, b) => b.veces - a.veces || b.ultimaAt.localeCompare(a.ultimaAt))
+      .slice(0, MAX_FREQUENT);
+    return { recientes, frecuentes };
+  }
+
+  private async store(account: {
+    id: string;
+    empresaId: string;
+    Empresa: { nombre: string; slug: string | null; configuracion: unknown };
+  }): Promise<{ recientes: RecentPurchase[]; frecuentes: FrequentProduct[] }> {
+    if (!account.Empresa.slug) return { recientes: [], frecuentes: [] };
+    const tienda: Tienda = {
+      nombre: account.Empresa.nombre,
+      slug: account.Empresa.slug,
+      marca: publicBrand(brandOf(account.Empresa.configuracion as never)),
+    };
+    const pedidos = await this.prisma.pedido.findMany({
+      where: { empresaId: account.empresaId, clienteId: account.id },
+      select: {
+        id: true,
+        numero: true,
+        estado: true,
+        total: true,
+        costoEnvio: true,
+        createdAt: true,
+        PedidoItem: {
+          where: { empresaId: account.empresaId },
+          select: {
+            productoId: true,
+            cantidad: true,
+            Producto: { select: { nombre: true, activo: true, publicado: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: ORDERS_PER_STORE,
+    });
+
+    const recientes: RecentPurchase[] = pedidos.map((p) => ({
+      id: p.id,
+      numero: p.numero,
+      estado: p.estado,
+      total: p.total.add(p.costoEnvio).toFixed(2),
+      creadoAt: p.createdAt.toISOString(),
+      tienda,
+      items: p.PedidoItem.slice(0, ITEMS_SHOWN).map((i) => ({
+        producto: i.Producto.nombre,
+        cantidad: i.cantidad.toString(),
+      })),
+      cantidadItems: p.PedidoItem.length,
+    }));
+
+    const counts = new Map<string, FrequentProduct>();
+    for (const p of pedidos) {
+      if (p.estado === EstadoPedido.CANCELADO) continue;
+      const inOrder = new Set<string>();
+      for (const i of p.PedidoItem) {
+        if (inOrder.has(i.productoId)) continue;
+        inOrder.add(i.productoId);
+        const prev = counts.get(i.productoId);
+        if (prev) prev.veces += 1;
+        else
+          counts.set(i.productoId, {
+            productoId: i.productoId,
+            nombre: i.Producto.nombre,
+            tienda,
+            veces: 1,
+            ultimaAt: p.createdAt.toISOString(),
+            disponible: i.Producto.activo && i.Producto.publicado,
+          });
+      }
+    }
+    return { recientes, frecuentes: [...counts.values()].filter((f) => f.veces >= 2) };
+  }
+}
