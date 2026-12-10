@@ -17,9 +17,11 @@ export const CUSTOMER_TABS: ReadonlyArray<{ id: CustomerTab; to: string; label: 
   { id: 'carrito', to: '/carrito', label: 'Carrito', icon: ShoppingCart },
 ];
 
-/** Which destination a path belongs to; null where the bar steps aside (chat, payment, checkout). */
+/** Which destination a path belongs to; null where the bar steps aside (payment, checkout). */
 export function customerTabOf(pathname: string): CustomerTab | null {
   const path = pathname.replace(/\/+$/, '') || '/';
+  // P04 (mockups V02–V04, 2026-12-10): inside a store's chat the bar stays, with Chat marked.
+  if (/^\/tienda\/[^/]+\/chat\/?$/.test(path)) return 'chat';
   if (/^\/tienda\/[^/]+\/(chat|pagar|envio)(\/|$)/.test(path)) return null;
   if (/^\/tienda\/[^/]+\/pedido\//.test(path) || path.startsWith('/compras')) return 'compras';
   if (path.startsWith('/chats')) return 'chat';
