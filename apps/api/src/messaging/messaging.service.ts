@@ -1413,23 +1413,29 @@ export class MessagingService {
     );
     const existing = await this.prisma.poll.findUnique({ where: { messageId: message.id } });
     if (existing) return { message, pollId: existing.id };
-    const poll = await this.prisma.poll.create({
-      data: {
-        businessId: context.businessId,
-        conversationId,
-        messageId: message.id,
-        question,
-        multiple: Boolean(input.multiple),
-        createdByUserId: context.userId,
-        Options: {
-          create: options.map((text, position) => ({
-            businessId: context.businessId,
-            text,
-            position,
-          })),
+    const businessId = context.businessId;
+    const createdByUserId = context.userId;
+    const poll = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.poll.create({
+        data: {
+          businessId,
+          conversationId,
+          messageId: message.id,
+          question,
+          multiple: Boolean(input.multiple),
+          createdByUserId,
         },
-      },
-      select: { id: true },
+        select: { id: true },
+      });
+      await tx.pollOption.createMany({
+        data: options.map((text, position) => ({
+          businessId,
+          pollId: created.id,
+          text,
+          position,
+        })),
+      });
+      return created;
     });
     return { message, pollId: poll.id };
   }
