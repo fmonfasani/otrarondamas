@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
-import { Flame, Heart, Map as MapIcon, Store, Tag, User } from 'lucide-react';
+import { ChevronRight, Croissant, Flame, Heart, MapPin, MoreHorizontal, Pill, Beef, Apple, ShoppingCart, Store, Tag, UtensilsCrossed, Candy } from 'lucide-react';
+import { firstName, initials, offersBanner, rubroIcon, suggestedStores, type RubroIcon } from '~/utils/home';
+import { trackP02 } from '~/utils/tiendas';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer } from '~/services/store.server';
 import { EMPTY_EXPLORER, filterStores } from '~/utils/explorer';
@@ -31,46 +33,70 @@ export async function loader({ request }: LoaderFunctionArgs) {
   );
 }
 
+const RUBRO_ICONS: Record<RubroIcon, React.ReactNode> = {
+  super: <ShoppingCart size={22} aria-hidden="true" />,
+  resto: <UtensilsCrossed size={22} aria-hidden="true" />,
+  panaderia: <Croissant size={22} aria-hidden="true" />,
+  farmacia: <Pill size={22} aria-hidden="true" />,
+  kiosco: <Candy size={22} aria-hidden="true" />,
+  carne: <Beef size={22} aria-hidden="true" />,
+  verdura: <Apple size={22} aria-hidden="true" />,
+  tienda: <Store size={22} aria-hidden="true" />,
+};
+
 export default function Explorar() {
   const { explorer, failed, buyer, favs } = useLoaderData<typeof loader>();
   const fav = (productoId: string) => ({ on: favs.includes(productoId), signedIn: Boolean(buyer) });
   const trends = explorer.tendencias ?? { terminos: [], productos: [] };
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const rubro = params.get('rubro');
   const searching = Boolean(rubro);
   const stores = useMemo(() => filterStores(explorer.negocios, { rubro }), [explorer.negocios, rubro]);
-  const choose = (next: string | null) => {
-    const p = new URLSearchParams(params);
-    if (next) p.set('rubro', next);
-    else p.delete('rubro');
-    setParams(p, { replace: true, preventScrollReset: true });
-  };
+  const name = firstName(buyer?.nombre);
+  const banner = offersBanner(explorer.carruseles.ofertas);
+  const suggested = suggestedStores(explorer.carruseles.masPedidos, explorer.negocios);
+  useEffect(() => {
+    trackP02('home_viewed', { conSesion: Boolean(buyer), fallo: failed });
+    if (failed) trackP02('home_content_load_failed', { seccion: 'explorer' });
+  }, []); // run once per visit
 
   return (
     <div className="wx">
-      <header className="wx-top">
-        <Link to="/explorar" className="wx-brand" aria-label="Wapsell, explorar">
+      <header className="wx-top wx-home-top">
+        <Link to="/explorar" className="wx-brand" aria-label="Wapsell, inicio">
           wapsell<span>.</span>
         </Link>
         <span className="wx-top__actions">
-          <Link to="/mapa" className="wx-account wx-account--icon" aria-label="Ver los negocios en el mapa">
-            <MapIcon size={17} aria-hidden="true" />
-          </Link>
           {buyer ? (
             <Link to="/favoritos" className="wx-account wx-account--icon" aria-label="Mis favoritos">
               <Heart size={17} aria-hidden="true" />
             </Link>
           ) : null}
           {/* Mi perfil lives in Inicio (Owner, 2026-12-09): the bar keeps Chat instead. */}
-          <Link
-            to={buyer ? '/cuenta' : '/es/auth/login?redirectTo=%2Fexplorar'}
-            className="wx-account"
-            aria-label={buyer ? `Mi perfil, ${buyer.nombre.split(' ')[0]}` : 'Ingresar'}
-          >
-            {buyer ? <><User size={15} aria-hidden="true" /> Mi perfil</> : 'Ingresar'}
-          </Link>
+          {buyer ? (
+            <Link to="/cuenta" className="wx-avatar" aria-label={`Mi perfil, ${buyer.nombre}`}>
+              {initials(buyer.nombre)}
+            </Link>
+          ) : (
+            <Link to="/es/auth/login?redirectTo=%2Fexplorar" className="wx-account">
+              Ingresar
+            </Link>
+          )}
         </span>
       </header>
+
+      <div className="wx-hello">
+        <h1>{name ? `¡Hola, ${name}!` : '¡Hola!'}</h1>
+        <p>¿Qué necesitás hoy?</p>
+      </div>
+
+      {/* I06: no GPS is asked here; the map asks only when the customer opens it. */}
+      <Link to="/mapa" className="wx-where" onClick={() => trackP02('home_module_opened', { modulo: 'mapa', origen: 'ubicacion' })}>
+        <MapPin size={17} aria-hidden="true" />
+        <span>Negocios cerca de vos</span>
+        <small>Ver en el mapa</small>
+        <ChevronRight size={16} aria-hidden="true" />
+      </Link>
 
       {/* Step 3: Enter searches every store; the suggestions come while typing. */}
       <ExplorerSearch popular={trends.terminos} />
@@ -87,15 +113,24 @@ export default function Explorar() {
       ) : null}
 
       {explorer.rubros.length > 0 ? (
-        <nav className="wx-chips" aria-label="Rubros">
-          <button type="button" className={!rubro ? 'is-on' : ''} onClick={() => choose(null)} aria-pressed={!rubro}>
-            Todos
-          </button>
-          {explorer.rubros.map((r) => (
-            <button key={r} type="button" className={rubro === r ? 'is-on' : ''} onClick={() => choose(rubro === r ? null : r)} aria-pressed={rubro === r}>
-              {r}
-            </button>
+        <nav className="wx-cats" aria-label="Rubros">
+          {explorer.rubros.slice(0, 4).map((r) => (
+            <Link
+              key={r}
+              to={`/tiendas?rubro=${encodeURIComponent(r)}`}
+              onClick={() => trackP02('home_category_selected', { rubro: r })}
+              aria-current={rubro === r ? 'true' : undefined}
+            >
+              <span className="wx-cats__icon">{RUBRO_ICONS[rubroIcon(r)]}</span>
+              <span className="wx-cats__label">{r}</span>
+            </Link>
           ))}
+          <Link to="/tiendas" onClick={() => trackP02('home_module_opened', { modulo: 'tiendas', origen: 'rubros' })}>
+            <span className="wx-cats__icon">
+              <MoreHorizontal size={22} aria-hidden="true" />
+            </span>
+            Más
+          </Link>
         </nav>
       ) : null}
 
@@ -115,17 +150,24 @@ export default function Explorar() {
         </>
       ) : (
         <>
-          {explorer.carruseles.ofertas.length > 0 ? (
-            <Carousel title="Ofertas del día" icon={<Tag size={18} aria-hidden="true" />}>
-              {explorer.carruseles.ofertas.map((p) => (
-                <ProductCard key={`${p.tienda.slug}-${p.productoId}`} product={p} fav={fav(p.productoId)} />
+          {banner ? (
+            <Link to="/ofertas" className="wx-banner" onClick={() => trackP02('home_banner_clicked', { destino: 'ofertas' })}>
+              <strong>{banner.title}</strong>
+              <span>{banner.detail}</span>
+              <em>Ver ofertas</em>
+            </Link>
+          ) : null}
+          {suggested.length > 0 ? (
+            <Carousel title="Tiendas para vos" icon={<Store size={18} aria-hidden="true" />} more={{ to: '/tiendas?todas=1', label: 'Ver todas' }}>
+              {suggested.map((s) => (
+                <StoreCard key={s.slug} store={s} compact />
               ))}
             </Carousel>
           ) : null}
-          {explorer.carruseles.masPedidos.length > 0 ? (
-            <Carousel title="Los más pedidos" icon={<Store size={18} aria-hidden="true" />}>
-              {explorer.carruseles.masPedidos.map((s) => (
-                <StoreCard key={s.slug} store={s} compact />
+          {explorer.carruseles.ofertas.length > 0 ? (
+            <Carousel title="Ofertas destacadas" icon={<Tag size={18} aria-hidden="true" />} more={{ to: '/ofertas', label: 'Ver todas' }}>
+              {explorer.carruseles.ofertas.map((p) => (
+                <ProductCard key={`${p.tienda.slug}-${p.productoId}`} product={p} fav={fav(p.productoId)} />
               ))}
             </Carousel>
           ) : null}
@@ -144,20 +186,21 @@ export default function Explorar() {
             </Carousel>
           ) : null}
           {explorer.carruseles.nuevos.length > 0 ? (
-            <Carousel title="Nuevos en Wapsell">
+            <Carousel title="Nuevos en Wapsell" more={{ to: '/tiendas?todas=1', label: 'Ver todas' }}>
               {explorer.carruseles.nuevos.map((s) => (
                 <StoreCard key={s.slug} store={s} compact />
               ))}
             </Carousel>
           ) : null}
-          <section className="wx-section" aria-labelledby="wx-all">
-            <h2 id="wx-all">Todos los negocios · {explorer.negocios.length}</h2>
-            {explorer.negocios.length === 0 && !failed ? (
-              <p className="wx-empty">Pronto vas a encontrar acá los negocios de tu barrio.</p>
-            ) : (
-              <StoreGrid stores={explorer.negocios} />
-            )}
-          </section>
+          {explorer.negocios.length === 0 && !failed ? (
+            <p className="wx-empty">Pronto vas a encontrar acá los negocios de tu barrio.</p>
+          ) : (
+            <p className="wx-more">
+              <Link to="/tiendas?todas=1" onClick={() => trackP02('home_module_opened', { modulo: 'tiendas', origen: 'todas' })}>
+                {explorer.negocios.length === 1 ? 'Ver el negocio de Wapsell' : `Ver los ${explorer.negocios.length} negocios de Wapsell`}
+              </Link>
+            </p>
+          )}
         </>
       )}
 
