@@ -62,3 +62,22 @@
   .wt-section__head, .wt-note { margin-left: 32px; margin-right: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .wt * { scroll-behavior: auto; transition: none; } }
+
+/* P02-05 Perfil de tienda */
+.wt-profile { margin: 0 auto; max-width: 1120px; padding: 16px 16px 0; }
+.wt-profile__card { padding: 20px; border: 1px solid var(--border-default); border-radius: 20px; background: var(--surface-card); }
+.wt-profile__card h1 { margin: 0 0 6px; color: var(--text-primary); font-size: clamp(24px, 5vw, 32px); line-height: 1.1; }
+.wt-profile__desc { margin: 0 0 12px; color: var(--text-secondary); }
+.wt-profile__facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px; padding: 0; list-style: none; color: var(--text-primary); font-size: 14px; }
+.wt-profile__facts li { display: inline-flex; align-items: center; gap: 6px; }
+.wt-profile__facts li > span:not(.wt-sample) { color: var(--text-secondary); }
+.wt-profile__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wt-ptabs { display: flex; gap: 4px; overflow-x: auto; margin-top: 12px; border-bottom: 1px solid var(--border-default); scrollbar-width: none; }
+.wt-ptab { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-bottom: 3px solid transparent; color: var(--text-secondary); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wt-ptab.is-on { border-bottom-color: var(--action-primary); color: var(--text-primary); }
+.wt-pinfo, .wt-previews { margin: 0 auto; max-width: 1120px; padding: 20px 16px 96px; }
+.wt-pinfo ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.wt-pinfo li { display: flex; gap: 12px; align-items: flex-start; color: var(--text-primary); }
+.wt-pinfo li b { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 700; }
+.wt-pnote { color: var(--text-secondary); font-size: 14px; }
+.wt-previews__score { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--text-primary); font-size: 28px; font-weight: 800; }
