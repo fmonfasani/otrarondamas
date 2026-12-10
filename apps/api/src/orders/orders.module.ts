@@ -5,6 +5,8 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { OrderDeadlineService } from './order-deadline.service';
 import { CustomerCancelController } from './customer-cancel.controller';
+import { OrderRatingsController } from './order-ratings.controller';
+import { OrderRatingsService } from './order-ratings.service';
 import { DeliveriesController } from './deliveries.controller';
 import { DeliveriesService } from './deliveries.service';
 import { CourierPositionsRetentionService } from './courier-positions-retention.service';
@@ -20,9 +22,15 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     CustomerNoticesModule,
     MercadoPagoModule,
   ],
-  controllers: [OrdersController, CustomerCancelController, DeliveriesController],
+  controllers: [
+    OrdersController,
+    CustomerCancelController,
+    DeliveriesController,
+    OrderRatingsController,
+  ],
   providers: [
     OrdersService,
+    OrderRatingsService,
     OrderDeadlineService,
     DeliveriesService,
     CourierPositionsRetentionService,

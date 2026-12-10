@@ -138,3 +138,18 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-track__sum dt { color: var(--wt-muted); }
 .wt-track__sum dd { margin: 0; text-align: right; }
 .wt-track__sum .is-total { color: var(--wt-text); font-weight: 700; }
+
+/* P04-V05 — rate a delivered order: five stars (radio buttons) and an optional comment. */
+.wt-rate { display: grid; gap: 10px; margin: 14px 0 0; padding: 14px; border: 1px solid var(--wt-line); border-radius: 14px; background: var(--wt-box); }
+.wt-rate fieldset { margin: 0; padding: 0; border: 0; }
+.wt-rate legend { margin-bottom: 8px; font-weight: 700; }
+.wt-rate__stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 6px; }
+.wt-rate__stars label { cursor: pointer; font-size: 30px; line-height: 1; color: var(--wt-line); }
+.wt-rate__stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.wt-rate__stars label:hover, .wt-rate__stars label:hover ~ label,
+.wt-rate__stars label:has(input:checked), .wt-rate__stars label:has(input:checked) ~ label { color: var(--wt-accent); }
+.wt-rate__stars input:focus-visible + span { outline: 2px solid var(--wt-accent); outline-offset: 2px; border-radius: 4px; }
+.wt-rate textarea { min-height: 72px; padding: 10px 12px; border: 1px solid var(--wt-line); border-radius: 10px; background: var(--wt-sheet); color: var(--wt-text); font: inherit; font-size: 14px; resize: vertical; }
+.wt-rate__given { color: var(--wt-accent); font-size: 22px; letter-spacing: 2px; }
+.wt-rate--done p { margin: 0; color: var(--wt-muted); font-size: 14px; }
+.wt-rate .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

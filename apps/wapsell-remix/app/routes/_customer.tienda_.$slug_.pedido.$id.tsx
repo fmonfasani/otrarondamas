@@ -11,7 +11,8 @@ import { useEffect, useRef } from 'react';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { mapTiles } from '~/services/map.server';
-import { cancelCustomerOrder, fetchOrderTracking, fetchStore } from '~/services/store.server';
+import { cancelCustomerOrder, fetchOrderRating, fetchOrderTracking, fetchStore, rateCustomerOrder } from '~/services/store.server';
+import { MAX_COMMENT, STAR_LABELS, starsFrom, starsText } from '~/utils/ratings';
 import { useLiveSource } from '~/hooks/useLiveUpdates';
 import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
@@ -45,7 +46,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   try {
     const order = await fetchOrderTracking(customer.jwt, slug, id);
-    return data({ store, order, tiles: mapTiles(), ahora: Date.now() });
+    // P04-V05: a delivered order can be rated once; a failed read just hides the box.
+    const rating = order.estado === 'ENTREGADO' ? await fetchOrderRating(customer.jwt, slug, id).then((r) => r.valoracion).catch(() => undefined) : undefined;
+    return data({ store, order, rating, tiles: mapTiles(), ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError && [400, 404].includes(error.status)) throw new Response('Pedido no encontrado', { status: 404 });
     if (error instanceof ApiError && [401, 403].includes(error.status)) throw redirect(`/tienda/${slug}/cuenta`);
@@ -58,7 +61,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const slug = params.slug ?? '';
   const customer = await getStoreCustomer(request, slug);
   if (!customer) return redirect(`/tienda/${slug}/cuenta`);
+  const form = await request.formData();
   try {
+    if (form.get('intent') === 'rate') {
+      const estrellas = starsFrom(form.get('estrellas'));
+      if (!estrellas) return data({ message: 'Elegí de 1 a 5 estrellas.' as string | null }, { status: 400 });
+      const comentario = String(form.get('comentario') ?? '').trim().slice(0, MAX_COMMENT);
+      await rateCustomerOrder(customer.jwt, slug, params.id ?? '', estrellas, comentario);
+      return data({ message: null as string | null });
+    }
     await cancelCustomerOrder(customer.jwt, slug, params.id ?? '');
     return data({ message: null as string | null });
   } catch (error) {
@@ -70,7 +81,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 /** Fase 4 (OR-B4-054) — the customer follows their order, dark like Uber. */
 export default function TrackOrder() {
-  const { store, order, tiles, ahora } = useLoaderData<typeof loader>();
+  const { store, order, rating, tiles, ahora } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   // «Listo en N min»: first drawn with the server's time, then every 20 seconds.
@@ -227,6 +238,40 @@ export default function TrackOrder() {
             <dd className="is-total">{formatMoney(Number(tracked.total) + Number(tracked.costoEnvio))}</dd>
           </dl>
         </details>
+
+        {rating === null ? (
+          <Form method="post" className="wt-rate">
+            <input type="hidden" name="intent" value="rate" />
+            <fieldset>
+              <legend>¿Cómo estuvo tu pedido?</legend>
+              <div className="wt-rate__stars">
+                {/* 5 → 1 in the page, shown 1 → 5 (row-reverse): a star lights the ones before it. */}
+                {STAR_LABELS.map((label, index) => ({ label, value: index + 1 }))
+                  .reverse()
+                  .map(({ label, value }) => (
+                    <label key={label} title={label}>
+                      <input type="radio" name="estrellas" value={value} required />
+                      <span aria-hidden="true">★</span>
+                      <span className="visually-hidden">
+                        {value} {value > 1 ? 'estrellas' : 'estrella'}: {label}
+                      </span>
+                    </label>
+                  ))}
+              </div>
+            </fieldset>
+            <textarea name="comentario" maxLength={MAX_COMMENT} rows={3} placeholder="Contá cómo te fue (opcional)" aria-label="Comentario" />
+            <button type="submit" className="wt-track__button" disabled={navigation.state !== 'idle'}>
+              Enviar calificación
+            </button>
+          </Form>
+        ) : null}
+        {rating ? (
+          <div className="wt-rate wt-rate--done">
+            <strong>Tu calificación</strong>
+            <span className="wt-rate__given" aria-label={`${rating.estrellas} de 5 estrellas`}>{starsText(rating.estrellas)}</span>
+            {rating.comentario ? <p>{rating.comentario}</p> : null}
+          </div>
+        ) : null}
 
         {result?.message ? (
           <p className="wt-track__error" role="alert">

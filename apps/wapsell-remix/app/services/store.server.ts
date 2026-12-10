@@ -147,6 +147,20 @@ export const fetchOrderTracking = (jwt: string, slug: string, orderId: string) =
 export const cancelCustomerOrder = (jwt: string, slug: string, orderId: string) =>
   apiRequest<{ id: string; estado: string }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/cancelar`), { method: 'POST' });
 
+/** P04-V05 — the customer's rating of their order (null: not rated yet). */
+export const fetchOrderRating = (jwt: string, slug: string, orderId: string) =>
+  apiRequest<{ valoracion: import('~/utils/ratings').OrderRating | null }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/valoracion`));
+
+/** P04-V05 — rate a delivered order, once. */
+export const rateCustomerOrder = (jwt: string, slug: string, orderId: string, estrellas: number, comentario: string) =>
+  apiRequest<{ valoracion: import('~/utils/ratings').OrderRating }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/valoracion`), {
+    method: 'POST',
+    body: JSON.stringify({ estrellas, ...(comentario ? { comentario } : {}) }),
+  });
+
+/** P04-V05 — the store's average and latest comments (public). */
+export const fetchStoreRatings = (slug: string) => publicGet<import('~/utils/ratings').StoreRatings>(storePath(slug, '/valoraciones'));
+
 export const fetchCustomerOrders = (jwt: string, slug: string) =>
   apiRequest<CustomerOrder[]>(jwt, storePath(slug, '/mis-pedidos'));
 

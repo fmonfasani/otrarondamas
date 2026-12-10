@@ -260,6 +260,8 @@ model Cliente {
   compradorId String?
   Comprador   Comprador? @relation(fields: [compradorId], references: [id])
 
+  ValoracionPedido ValoracionPedido[]
+
   @@unique([empresaId, email])
   @@unique([empresaId, compradorId])
   @@unique([id, empresaId])
@@ -1152,6 +1154,8 @@ model Pedido {
   PosicionRepartidor  PosicionRepartidor[]
   PedidoItem          PedidoItem[]
   Venta               Venta?
+
+  ValoracionPedido ValoracionPedido[]
 
   @@unique([empresaId, id])
   @@unique([empresaId, numero])
@@ -3215,4 +3219,22 @@ model DevReleaseEntregable {
   DevEntregable DevEntregable @relation(fields: [entregableId], references: [id], onDelete: Cascade)
 
   @@id([releaseId, entregableId])
+}
+
+/// P04-V05 (Owner, 2026-12-10): the customer's rating of a delivered order — 1 to 5 stars and an
+/// optional comment. One per order; born with its business (ADR-DAT-020) and isolated by RLS.
+model ValoracionPedido {
+  id         String   @id @default(uuid())
+  empresaId  String
+  pedidoId   String
+  clienteId  String
+  estrellas  Int
+  comentario String?
+  createdAt  DateTime @default(now())
+  Pedido     Pedido   @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente    Cliente  @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, pedidoId])
+  @@index([empresaId, createdAt])
 }

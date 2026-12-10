@@ -14,7 +14,7 @@ import tiendasStyles from '../styles/tiendas.css?url';
 import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews } from '~/components/tiendas/StoreProfile';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
-import { fetchStore, fetchStoreCatalog, loadServerCart, placeCustomerOrder, replaceServerCart } from '~/services/store.server';
+import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, placeCustomerOrder, replaceServerCart } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
 import {
   draftLines,
@@ -76,12 +76,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
 
-  const [catalog, customer] = await Promise.all([
+  // P04-V05: the store's real ratings (header and Opiniones tab); a failed read shows none.
+  const [catalog, customer, ratings] = await Promise.all([
     fetchStoreCatalog(slug, query).then(
       (listing) => ({ listing, error: null as string | null }),
       () => ({ listing: EMPTY_LISTING, error: 'No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.' }),
     ),
     getStoreCustomer(request, slug),
+    fetchStoreRatings(slug).catch(() => null),
   ]);
 
   let savedCart: CartLine[] = [];
@@ -92,13 +94,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // An expired or revoked customer session: continue as a visitor.
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
         return data(
-          { store, ...catalog, query: query.toString(), tab, customer: null, savedCart, tiles: mapTiles() },
+          { store, ...catalog, query: query.toString(), tab, ratings, customer: null, savedCart, tiles: mapTiles() },
           { headers: { 'Set-Cookie': await signOutCookie(request) } },
         );
       }
     }
   }
-  return data({ store, ...catalog, query: query.toString(), tab, customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
+  return data({ store, ...catalog, query: query.toString(), tab, ratings, customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -134,7 +136,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function Store() {
-  const { store, listing, error, query: queryString, tab, customer, savedCart, tiles } = useLoaderData<typeof loader>();
+  const { store, listing, error, query: queryString, tab, ratings, customer, savedCart, tiles } = useLoaderData<typeof loader>();
   const query = new URLSearchParams(queryString);
   const base = `/tienda/${store.slug}`;
   const { products, nextPage, loadMore, loadingMore, moreError } = useListing(base, listing, query);
@@ -182,10 +184,10 @@ export default function Store() {
         </output>
       ) : null}
 
-      <StoreProfileHeader store={store} tab={tab} />
+      <StoreProfileHeader store={store} tab={tab} ratings={ratings} />
 
       {tab === 'info' ? <StoreInfo store={store} /> : null}
-      {tab === 'opiniones' ? <StoreReviews store={store} /> : null}
+      {tab === 'opiniones' ? <StoreReviews store={store} ratings={ratings} /> : null}
 
       {tab === 'catalogo' || tab === 'ofertas' ? (
       <section className="catalog-section" id="catalogo">
