@@ -1,0 +1,33 @@
+/* App Cliente — navegación global (Inicio · Compras · Carrito · Tiendas · Mi perfil). Solo tokens del Design System. */
+.wc-app.has-nav { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+.wc-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 0 max(8px, env(safe-area-inset-left, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-right, 0px)); border-top: 1px solid var(--border-default); background: var(--surface-card); }
+.wc-nav ul { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 560px; margin: 0 auto; padding: 0; list-style: none; }
+.wc-nav__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; padding: 6px 2px; color: var(--text-secondary); font-family: Inter, system-ui, sans-serif; font-size: 11.5px; font-weight: 600; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.wc-nav__item:hover { color: var(--text-primary); }
+.wc-nav__item.is-active { color: var(--action-primary); }
+.wc-nav__item:focus-visible { outline: 2px solid var(--action-primary); outline-offset: -4px; border-radius: 12px; }
+
+/* Escritorio: riel lateral fijo; el contenido se corre a la derecha. */
+@media (min-width: 1024px) {
+  .wc-app.has-nav { padding-bottom: 0; padding-left: 96px; }
+  .wc-nav { top: 0; right: auto; width: 96px; padding: 24px 0; border-top: 0; border-right: 1px solid var(--border-default); }
+  .wc-nav ul { grid-template-columns: 1fr; gap: 4px; }
+  .wc-nav__item { min-height: 72px; font-size: 12px; }
+  .wc-nav__item.is-active { background: var(--background-subtle); border-radius: 14px; margin: 0 10px; }
+}
+
+/* Páginas propias de la App Cliente (Compras, Carrito, Tiendas). */
+.wc-page { max-width: 1180px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px)); color: var(--text-primary); font-family: Inter, system-ui, sans-serif; }
+.wc-page__title { margin: 8px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.wc-page__lead { margin: 0 0 16px; color: var(--text-secondary); font-size: 14.5px; }
+.wc-empty { display: grid; justify-items: center; gap: 10px; margin: 32px auto; padding: 28px 20px; max-width: 440px; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); text-align: center; }
+.wc-empty svg { color: var(--action-primary); }
+.wc-empty h2 { margin: 0; font-size: 18px; }
+.wc-empty p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.wc-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--action-primary); color: var(--on-action-primary); font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.wc-button--ghost { border: 1px solid var(--border-default); background: var(--surface-card); color: var(--text-primary); }
+.wc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.wx-search.wc-search { position: static; padding-top: 0; background: transparent; }
+.wx-search.wc-search input { border: 1px solid var(--border-default); }
+.wc-maplink { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--action-primary); font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.wc-page--head { padding-bottom: 0; }

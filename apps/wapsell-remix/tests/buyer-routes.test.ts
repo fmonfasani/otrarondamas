@@ -3,7 +3,7 @@ import { formBody, toResponse } from './helpers/route';
 import { action as signupAction, loader as signupLoader } from '../app/routes/registro';
 import { loader as verifyLoader } from '../app/routes/registro_.verificar';
 import { loader as googleLoader } from '../app/routes/registro_.google';
-import { loader as homeLoader } from '../app/routes/cuenta';
+import { loader as homeLoader } from '../app/routes/_customer.cuenta';
 import { loader as enterStore } from '../app/routes/_customer.tienda_.$slug_.cuenta_.comprador';
 import { action as loginAction } from '../app/routes/$lang.auth.login';
 import { buyerSignInCookie } from '../app/services/buyer-session.server';

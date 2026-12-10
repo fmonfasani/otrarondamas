@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
-import { Flame, Heart, Map as MapIcon, Store, Tag } from 'lucide-react';
+import { Flame, Heart, Map as MapIcon, Store, Tag, User } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer } from '~/services/store.server';
 import { EMPTY_EXPLORER, filterStores } from '~/utils/explorer';
@@ -61,8 +61,13 @@ export default function Explorar() {
               <Heart size={17} aria-hidden="true" />
             </Link>
           ) : null}
-          <Link to={buyer ? '/cuenta' : '/es/auth/login?redirectTo=%2Fexplorar'} className="wx-account">
-            {buyer ? `Hola, ${buyer.nombre.split(' ')[0]}` : 'Ingresar'}
+          {/* Mi perfil lives in Inicio (Owner, 2026-12-09): the bar keeps Chat instead. */}
+          <Link
+            to={buyer ? '/cuenta' : '/es/auth/login?redirectTo=%2Fexplorar'}
+            className="wx-account"
+            aria-label={buyer ? `Mi perfil, ${buyer.nombre.split(' ')[0]}` : 'Ingresar'}
+          >
+            {buyer ? <><User size={15} aria-hidden="true" /> Mi perfil</> : 'Ingresar'}
           </Link>
         </span>
       </header>
