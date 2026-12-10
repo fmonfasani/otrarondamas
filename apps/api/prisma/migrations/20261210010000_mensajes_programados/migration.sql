@@ -31,7 +31,7 @@ CREATE INDEX "ScheduledMessage_estado_sendAt_idx" ON "ScheduledMessage"("estado"
 CREATE INDEX "ScheduledMessage_businessId_conversationId_estado_idx" ON "ScheduledMessage"("businessId", "conversationId", "estado");
 
 -- AddForeignKey
-ALTER TABLE "ScheduledMessage" ADD CONSTRAINT "ScheduledMessage_conversationId_businessId_fkey" FOREIGN KEY ("conversationId", "businessId") REFERENCES "Conversation"("id", "businessId") ON DELETE CASCADE ON UPDATE RESTRICT;
+ALTER TABLE "ScheduledMessage" ADD CONSTRAINT "ScheduledMessage_conversationId_businessId_fkey" FOREIGN KEY ("conversationId", "businessId") REFERENCES "Conversation"("id", "businessId") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- Row-level security by business (ADR-DAT-019). The sender reads due rows as wapsell_system.
 ALTER TABLE "ScheduledMessage" ENABLE ROW LEVEL SECURITY;

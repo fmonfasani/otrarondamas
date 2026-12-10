@@ -2014,6 +2014,7 @@ enum MessagingConversationType {
 /// sends at a chosen time. The author is re-checked when it goes out (a customer who deleted the
 /// account or a member who lost access sends nothing). States: PENDIENTE, ENVIANDO, ENVIADO,
 /// CANCELADO, FALLIDO. Sending uses a fixed retry key, so a restart never sends it twice.
+/// Its conversation cannot be deleted while it exists (ADR-DAT-020: restricted, like Message).
 model ScheduledMessage {
   id               String       @id @default(uuid())
   businessId       String
@@ -2029,7 +2030,7 @@ model ScheduledMessage {
   claimedAt        DateTime?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
-  Conversation     Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Cascade, onUpdate: Restrict)
+  Conversation     Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([id, businessId])
   @@index([estado, sendAt])

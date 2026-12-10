@@ -131,6 +131,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ConversationPreference',
   'CustomerLabel',
   'CustomerLabelAssignment',
+  // Composer stage 2: messages programmed for later.
+  'ScheduledMessage',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

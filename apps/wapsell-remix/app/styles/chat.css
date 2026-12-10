@@ -166,7 +166,7 @@
 .chat-plan input { padding: 5px 8px; border: 1px solid var(--chat-line); border-radius: 8px; background: transparent; color: var(--chat-ink); font: inherit; }
 .chat-plan__go { padding: 6px 12px; border: 0; border-radius: 999px; background: var(--chat-ink); color: var(--surface-card); font: inherit; font-weight: 600; cursor: pointer; }
 .chat-plan__go:disabled { opacity: 0.5; cursor: default; }
-.chat-plan__error { flex-basis: 100%; margin: 0; color: var(--status-error, #b3261e); }
+.chat-plan__error { flex-basis: 100%; margin: 0; color: var(--chat-danger); }
 /* The text's formatting, in every bubble (store chat and panel). */
 .chat-fmt-code { padding: 0 3px; border-radius: 4px; background: var(--background-subtle); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
 .chat-fmt-mark { color: var(--text-secondary); }
