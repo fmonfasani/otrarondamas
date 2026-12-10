@@ -197,6 +197,13 @@
 .wx-list__text small { color: var(--wx-muted); font-size: 12.5px; }
 .wx-list__add { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--wx-orange); color: var(--on-action-primary); }
 .wx-empty a { color: var(--wx-orange); font-weight: 700; }
+
+/* I06 «Tu zona». */
+.wx-zones { margin-top: 12px; }
+.wx-zones .wx-list__row { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.wx-zones .wx-list__row > svg:first-child { color: var(--wx-orange); flex: none; }
+.wx-linkbtn { padding: 8px; border: 0; background: none; color: var(--wx-orange); font: inherit; font-weight: 700; cursor: pointer; }
+.wt-zonelink { display: inline-block; margin-top: 6px; color: var(--wx-orange); font-weight: 700; text-decoration: none; }
 .wx-banner--static { margin-top: 6px; }
 .wx-near a { flex-wrap: wrap; }
 .wx-near__cta { flex-basis: 100%; padding: 10px; border-radius: 12px; background: var(--wx-orange); color: var(--on-action-primary); font-size: 14px; font-weight: 700; text-align: center; }
