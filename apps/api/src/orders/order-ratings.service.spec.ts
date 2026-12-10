@@ -6,27 +6,23 @@ function setup(order: { estado: string } | null) {
   const db = {
     pedido: { findFirst: jest.fn().mockResolvedValue(order) },
     valoracionPedido: {
-      create: jest
-        .fn()
-        .mockImplementation(({ data }) =>
-          Promise.resolve({
-            estrellas: data.estrellas,
-            comentario: data.comentario,
-            createdAt: new Date(0),
-          }),
-        ),
+      create: jest.fn().mockImplementation(({ data }) =>
+        Promise.resolve({
+          estrellas: data.estrellas,
+          comentario: data.comentario,
+          createdAt: new Date(0),
+        }),
+      ),
       findFirst: jest.fn().mockResolvedValue(null),
       aggregate: jest.fn().mockResolvedValue({ _avg: { estrellas: 4.333 }, _count: { _all: 3 } }),
-      findMany: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            estrellas: 5,
-            comentario: 'Rápido',
-            createdAt: new Date(0),
-            Cliente: { nombre: 'María José Pérez' },
-          },
-        ]),
+      findMany: jest.fn().mockResolvedValue([
+        {
+          estrellas: 5,
+          comentario: 'Rápido',
+          createdAt: new Date(0),
+          Cliente: { nombre: 'María José Pérez' },
+        },
+      ]),
     },
   };
   const factory = { forCompany: jest.fn().mockReturnValue(db) };
