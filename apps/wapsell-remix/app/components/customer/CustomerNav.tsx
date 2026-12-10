@@ -1,18 +1,19 @@
 import { Link, useLocation } from 'react-router';
-import { Home, MessageCircle, ShoppingBag, Store } from 'lucide-react';
+import { Home, MessageCircle, ShoppingBag, Store, Tag } from 'lucide-react';
 
 /**
  * App Cliente — root destinations (Owner, 2026-12-09, over maqueta P01_Inicio): «Inicio · Compras ·
- * Chat · Tiendas». The chat is Wapsell's workhorse, so it takes the Carrito's place; Mi perfil opens
+ * Chat · Tiendas · Ofertas». The chat is Wapsell's workhorse, so it takes the Carrito's place; Mi perfil opens
  * from Inicio and the Carrito from Mi perfil. A bottom bar on the phone, a side rail on wider screens.
  */
-export type CustomerTab = 'inicio' | 'compras' | 'chat' | 'tiendas';
+export type CustomerTab = 'inicio' | 'compras' | 'chat' | 'tiendas' | 'ofertas';
 
 export const CUSTOMER_TABS: ReadonlyArray<{ id: CustomerTab; to: string; label: string; icon: typeof Home }> = [
   { id: 'inicio', to: '/explorar', label: 'Inicio', icon: Home },
   { id: 'compras', to: '/compras', label: 'Compras', icon: ShoppingBag },
   { id: 'chat', to: '/chats', label: 'Chat', icon: MessageCircle },
   { id: 'tiendas', to: '/tiendas', label: 'Tiendas', icon: Store },
+  { id: 'ofertas', to: '/ofertas', label: 'Ofertas', icon: Tag },
 ];
 
 /** Which destination a path belongs to; null where the bar steps aside (chat, payment, checkout). */
@@ -21,6 +22,7 @@ export function customerTabOf(pathname: string): CustomerTab | null {
   if (/^\/tienda\/[^/]+\/(chat|pagar|envio)(\/|$)/.test(path)) return null;
   if (/^\/tienda\/[^/]+\/pedido\//.test(path) || path.startsWith('/compras')) return 'compras';
   if (path.startsWith('/chats')) return 'chat';
+  if (path.startsWith('/ofertas')) return 'ofertas';
   if (path.startsWith('/tiendas') || path.startsWith('/tienda/') || path.startsWith('/mapa')) return 'tiendas';
   // Mi perfil (and the Carrito and Favoritos inside it) belongs to Inicio.
   if (['/explorar', '/buscar', '/cuenta', '/carrito', '/favoritos'].some((p) => path === p || path.startsWith(`${p}/`))) {
