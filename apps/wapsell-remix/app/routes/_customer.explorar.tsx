@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { readZone, type Zone } from '~/utils/zone';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { ChevronRight, Croissant, Flame, Heart, MapPin, MoreHorizontal, Pill, Plus, Beef, Apple, ShoppingCart, Store, Tag, UtensilsCrossed, Candy } from 'lucide-react';
@@ -60,6 +61,8 @@ export default function Explorar() {
   const searching = Boolean(rubro);
   const stores = useMemo(() => filterStores(explorer.negocios, { rubro }), [explorer.negocios, rubro]);
   const name = firstName(buyer?.nombre);
+  const [zone, setZone] = useState<Zone | null>(null);
+  useEffect(() => setZone(readZone()), []);
   const banner = offersBanner(explorer.carruseles.ofertas);
   const suggested = suggestedStores(explorer.carruseles.masPedidos, explorer.negocios);
   useEffect(() => {
@@ -98,10 +101,10 @@ export default function Explorar() {
       </div>
 
       {/* I06: no GPS is asked here; the map asks only when the customer opens it. */}
-      <Link to="/mapa" className="wx-where" onClick={() => trackP02('home_module_opened', { modulo: 'mapa', origen: 'ubicacion' })}>
+      <Link to="/zona?volver=%2Fexplorar" className="wx-where" onClick={() => trackP02('home_module_opened', { modulo: 'zona', origen: 'ubicacion' })}>
         <MapPin size={17} aria-hidden="true" />
-        <span>Negocios cerca de vos</span>
-        <small>Ver en el mapa</small>
+        <span>{zone ? zone.nombre : 'Elegí tu zona'}</span>
+        <small>{zone ? 'Cambiar' : 'Sin GPS'}</small>
         <ChevronRight size={16} aria-hidden="true" />
       </Link>
 
