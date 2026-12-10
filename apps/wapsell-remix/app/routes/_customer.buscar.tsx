@@ -5,7 +5,7 @@ import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer, fetchExplorerSearch } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
-import { apiParamsFor, EMPTY_SEARCH, RESULT_TABS, resultTabOf, SEARCH_ORDERS, searchHref, searchParamsOf, tabHref } from '~/utils/explorer';
+import { activeFilterCount, apiParamsFor, EMPTY_SEARCH, UPCOMING_FILTERS, RESULT_TABS, resultTabOf, SEARCH_ORDERS, searchHref, searchParamsOf, tabHref } from '~/utils/explorer';
 import { trackP02 } from '~/utils/tiendas';
 import { ExplorerSearch } from '~/components/explorer/ExplorerSearch';
 import { Carousel, ProductCard, StoreCard } from '~/components/explorer/ExplorerCards';
@@ -70,6 +70,7 @@ export default function Buscar() {
   // P02-V15: with nothing found, offer to drop the filters (keeping the words and the tab).
   const filtered = chips.length > 0 || (oferta && tab !== 'ofertas') || abierto;
   const clearHref = tabHref(new URLSearchParams(result.q ? { q: result.q } : {}), tab);
+  const active = activeFilterCount(params);
 
   return (
     <div className="wx">
@@ -131,22 +132,42 @@ export default function Buscar() {
           onKeyDown={(event) => {
             if (event.key === 'Escape') filters.current?.removeAttribute('open');
           }}
+          onToggle={(event) => {
+            if (event.currentTarget.open) trackP02('search_filter_opened', { from: 'buscar', activos: active });
+          }}
         >
           <summary>
             <SlidersHorizontal size={15} aria-hidden="true" /> Filtros
+            {active > 0 ? <span className="wx-count" aria-label={`${active} elegidos`}>{active}</span> : null}
           </summary>
-          <Form method="get" action="/buscar" className="wx-sheet">
+          <Form method="get" action="/buscar" className="wx-sheet" onSubmit={() => trackP02('search_filters_applied', { from: 'buscar' })}>
             <div className="wx-sheet__head">
               <b>Filtros</b>
+              {active > 0 ? (
+                <Link to={clearHref} className="wx-sheet__clear" preventScrollReset>
+                  Limpiar
+                </Link>
+              ) : null}
               <button type="button" aria-label="Cerrar filtros" onClick={() => filters.current?.removeAttribute('open')}>
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
             {[...params.entries()]
-              .filter(([k]) => ['q', 'oferta', 'abierto', 'orden', 'tipo'].includes(k))
+              .filter(([k]) => ['q', 'orden', 'tipo'].includes(k))
               .map(([k, v]) => (
                 <input key={k} type="hidden" name={k} value={v} />
               ))}
+            <fieldset>
+              <legend>Disponibilidad</legend>
+              <label>
+                <input type="checkbox" name="abierto" value="1" defaultChecked={abierto} /> Abierto ahora
+              </label>
+              {tab === 'ofertas' ? null : (
+                <label>
+                  <input type="checkbox" name="oferta" value="1" defaultChecked={oferta} /> En oferta
+                </label>
+              )}
+            </fieldset>
             {result.facetas.rubros.length > 0 ? (
               <fieldset>
                 <legend>Rubro</legend>
@@ -188,6 +209,23 @@ export default function Buscar() {
                 <input type="number" name="max" min={0} inputMode="numeric" defaultValue={max ?? ''} />
               </label>
             </fieldset>
+            <fieldset className="wx-upcoming" disabled>
+              <legend>
+                Próximamente <small>todavía no filtran</small>
+              </legend>
+              {UPCOMING_FILTERS.map(([id, label, values]) => (
+                <div key={id} className="wx-upcoming__row">
+                  <span>{label}</span>
+                  <span className="wx-upcoming__chips">
+                    {values.map((v) => (
+                      <button key={v} type="button" disabled>
+                        {v}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </fieldset>
             <button type="submit">Ver resultados</button>
           </Form>
         </details>
@@ -219,6 +257,11 @@ export default function Buscar() {
               {c.label} <X size={13} aria-label="Quitar" />
             </Link>
           ))}
+          {active > 1 ? (
+            <Link to={clearHref} className="wx-active__clear" preventScrollReset>
+              Limpiar todo
+            </Link>
+          ) : null}
         </div>
       ) : null}
 

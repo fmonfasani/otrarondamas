@@ -184,3 +184,26 @@ export function tabHref(params: URLSearchParams, tab: ResultTab): string {
   const s = next.toString();
   return s ? `/buscar?${s}` : '/buscar';
 }
+
+/** P02-04/P02-V09 — how many filters the customer chose (the «Ofertas» tab itself is not one). */
+export function activeFilterCount(params: URLSearchParams): number {
+  const tab = resultTabOf(params.get('tipo'));
+  return (
+    (params.get('rubro') ? 1 : 0) +
+    params.getAll('marca').length +
+    (params.get('min') || params.get('max') ? 1 : 0) +
+    (params.has('abierto') ? 1 : 0) +
+    (params.has('oferta') && tab !== 'ofertas' ? 1 : 0)
+  );
+}
+
+/**
+ * Filters of the Excel v2 catalog (Catalogo_filtros_Tiendas) that Wapsell cannot apply yet: shown
+ * disabled with «Próximamente», never pretending to filter.
+ */
+export const UPCOMING_FILTERS = [
+  ['F04', 'Distancia máxima', ['1 km', '3 km', '5 km', '10 km']],
+  ['F10', 'Tiempo de entrega', ['15 min', '30 min', '45 min', '60 min']],
+  ['F12', 'Puntuación mínima', ['3+', '4+', '4,5+']],
+  ['F09', 'Modalidad', ['Envío', 'Retiro', 'Programada']],
+] as const;

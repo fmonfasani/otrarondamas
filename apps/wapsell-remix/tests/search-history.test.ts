@@ -67,3 +67,15 @@ describe('P02-03 solapas de resultados', () => {
     expect(tabHref(new URLSearchParams('q=a&oferta=1'), 'ofertas')).toBe('/buscar?q=a&tipo=ofertas');
   });
 });
+
+import { activeFilterCount } from '~/utils/explorer';
+
+describe('P02-04 contador de filtros', () => {
+  it('cuenta rubro, cada marca, el precio, abierto y oferta', () => {
+    expect(activeFilterCount(new URLSearchParams('q=a'))).toBe(0);
+    expect(activeFilterCount(new URLSearchParams('rubro=Almacén&marca=A&marca=B&min=10&max=90&abierto=1&oferta=1'))).toBe(6);
+  });
+  it('en la solapa Ofertas, la oferta no cuenta como filtro elegido', () => {
+    expect(activeFilterCount(new URLSearchParams('oferta=1&tipo=ofertas'))).toBe(0);
+  });
+});
