@@ -34,6 +34,7 @@
     "email/email.service.ts",
     "email/preferences/email-preference.service.ts",
     "email/templates/email-template.service.ts",
+    "explorer/buyer-chats.service.ts",
     "explorer/explorer.service.ts",
     "explorer/favorites.service.ts",
     "explorer/search-log.service.ts",

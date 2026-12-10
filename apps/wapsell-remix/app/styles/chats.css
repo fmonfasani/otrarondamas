@@ -1,0 +1,25 @@
+/* P04-V02 — the buyer's chat inbox (Design System tokens only). */
+.wch-search { position: relative; display: flex; align-items: center; margin: 8px 0 12px; }
+.wch-search svg { position: absolute; left: 14px; color: var(--text-secondary); }
+.wch-search input { flex: 1; min-width: 0; min-height: 46px; padding: 10px 14px 10px 42px; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 16px; }
+.wch-search input:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.wch-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 8px; scrollbar-width: none; }
+.wch-tab { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wch-tab.is-on { border-color: var(--button-primary-bg); background: var(--button-primary-bg); color: var(--button-primary-fg); }
+.wch-list { margin: 0; padding: 0; list-style: none; }
+.wch-list li + li { border-top: 1px solid var(--border-default); }
+.wch-row { display: flex; gap: 14px; align-items: flex-start; padding: 14px 4px; color: var(--text-primary); text-decoration: none; }
+.wch-row:hover { background: color-mix(in oklch, var(--surface-card) 70%, var(--background-default)); }
+.wch-row:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; border-radius: 12px; }
+.wch-logo { flex: none; border-radius: 50%; }
+.wch-body { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.wch-top { display: flex; justify-content: space-between; gap: 8px; }
+.wch-top b { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.wch-top time { flex: none; color: var(--text-secondary); font-size: 12px; }
+.wch-preview { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 14px; }
+.wch-preview > span:first-child { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wch-preview svg { display: inline; margin-right: 4px; vertical-align: -2px; }
+.wch-preview .is-unread { color: var(--text-primary); font-weight: 600; }
+.wch-badge { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--action-primary); color: var(--on-action-primary); font-size: 12px; font-weight: 700; }
+.wch-order { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--tone-green-bg); color: var(--text-primary); font-size: 12px; font-weight: 600; }
+.wch-none { color: var(--text-secondary); text-align: center; }
