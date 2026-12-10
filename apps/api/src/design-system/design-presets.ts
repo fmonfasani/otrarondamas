@@ -22,9 +22,9 @@ export const DESIGN_PRESETS: readonly DesignPreset[] = [
     id: 'salmon',
     name: 'Salmón suave',
     description:
-      'Principal salmón #f68677 con texto oscuro; secundario celeste claro con borde azul.',
+      'Principal coral #f48771 con texto oscuro, también en el botón; secundario celeste claro con borde azul.',
     changes: {
-      '--action-primary': '#f68677',
+      '--action-primary': '#f48771',
       '--action-primary-strong': 'color-mix(in oklch, var(--action-primary) 55%, #141413)',
       '--action-primary-600': 'color-mix(in oklch, var(--action-primary) 66%, #141413)',
       '--tone-blue-bg': '#d6eafa',
@@ -37,6 +37,7 @@ export const DESIGN_PRESETS: readonly DesignPreset[] = [
     changes: {
       '--action-primary': '#a8452c',
       '--on-action-primary': 'var(--surface-card)',
+      '--button-primary-fg': 'var(--surface-card)',
       '--action-primary-strong': 'color-mix(in oklch, var(--action-primary) 85%, #141413)',
       '--action-primary-hover': 'color-mix(in oklch, var(--action-primary) 88%, #141413)',
       '--text-secondary': 'color-mix(in oklch, #77746d 55%, #141413)',
