@@ -5,7 +5,8 @@ import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer, fetchExplorerSearch } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
-import { EMPTY_SEARCH, SEARCH_ORDERS, searchHref, searchParamsOf } from '~/utils/explorer';
+import { activeFilterCount, apiParamsFor, EMPTY_SEARCH, UPCOMING_FILTERS, RESULT_TABS, resultTabOf, SEARCH_ORDERS, searchHref, searchParamsOf, tabHref } from '~/utils/explorer';
+import { trackP02 } from '~/utils/tiendas';
 import { ExplorerSearch } from '~/components/explorer/ExplorerSearch';
 import { Carousel, ProductCard, StoreCard } from '~/components/explorer/ExplorerCards';
 import explorerStyles from '../styles/explorer.css?url';
@@ -24,21 +25,26 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
  * in the link, so a search can be shared. Public, like Explorar.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const params = searchParamsOf(new URL(request.url));
+  const url = new URL(request.url);
+  const params = searchParamsOf(url);
+  const tab = resultTabOf(url.searchParams.get('tipo'));
+  // The page link keeps the tab; the API only gets the search filters.
+  const page = new URLSearchParams(params);
+  if (tab !== 'todo') page.set('tipo', tab);
   const buyer = await getBuyer(request);
   const [result, favs, explorer] = await Promise.all([
-    fetchExplorerSearch(params).catch(() => null),
+    fetchExplorerSearch(apiParamsFor(params, tab)).catch(() => null),
     favoriteIds(buyer),
     fetchExplorer().catch(() => null),
   ]);
   return data(
-    { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: params.toString(), buyer: buyer ? { nombre: buyer.nombre } : null, favs, popular: explorer?.tendencias?.terminos ?? [] },
+    { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: page.toString(), tab, buyer: buyer ? { nombre: buyer.nombre } : null, favs, popular: explorer?.tendencias?.terminos ?? [] },
     { headers: { 'Cache-Control': 'private, max-age=30' } },
   );
 }
 
 export default function Buscar() {
-  const { result, failed, params: raw, buyer, favs, popular } = useLoaderData<typeof loader>();
+  const { result, failed, params: raw, tab, buyer, favs, popular } = useLoaderData<typeof loader>();
   const params = new URLSearchParams(raw);
   const submit = useSubmit();
   const filters = useRef<HTMLDetailsElement>(null);
@@ -61,6 +67,11 @@ export default function Buscar() {
       : []),
   ];
 
+  // P02-V15: with nothing found, offer to drop the filters (keeping the words and the tab).
+  const filtered = chips.length > 0 || (oferta && tab !== 'ofertas') || abierto;
+  const clearHref = tabHref(new URLSearchParams(result.q ? { q: result.q } : {}), tab);
+  const active = activeFilterCount(params);
+
   return (
     <div className="wx">
       <header className="wx-top">
@@ -81,10 +92,33 @@ export default function Buscar() {
 
       <ExplorerSearch defaultValue={result.q} keep={keep} popular={popular} from="buscar" />
 
+      <nav className="wx-tabs" aria-label="Tipo de resultado">
+        {RESULT_TABS.map(([key, label]) => {
+          let count: number | null = null;
+          if (key === 'tiendas') count = result.negocios.length;
+          else if (key === 'productos' && tab !== 'ofertas') count = result.total;
+          return (
+            <Link
+              key={key}
+              to={tabHref(params, key)}
+              className={`wx-tab${tab === key ? ' is-on' : ''}`}
+              aria-current={tab === key ? 'page' : undefined}
+              preventScrollReset
+              onClick={() => trackP02('search_results_tab', { tipo: key })}
+            >
+              {label}
+              {count !== null && !failed ? <small>{count}</small> : null}
+            </Link>
+          );
+        })}
+      </nav>
+
       <div className="wx-tools">
-        <Link to={searchHref(params, { oferta: oferta ? null : '1' })} className={`wx-toggle${oferta ? ' is-on' : ''}`} aria-pressed={oferta} preventScrollReset>
-          En oferta
-        </Link>
+        {tab === 'ofertas' ? null : (
+          <Link to={searchHref(params, { oferta: oferta ? null : '1' })} className={`wx-toggle${oferta ? ' is-on' : ''}`} aria-pressed={oferta} preventScrollReset>
+            En oferta
+          </Link>
+        )}
         <Link to={searchHref(params, { abierto: abierto ? null : '1' })} className={`wx-toggle${abierto ? ' is-on' : ''}`} aria-pressed={abierto} preventScrollReset>
           Abierto ahora
         </Link>
@@ -98,22 +132,42 @@ export default function Buscar() {
           onKeyDown={(event) => {
             if (event.key === 'Escape') filters.current?.removeAttribute('open');
           }}
+          onToggle={(event) => {
+            if (event.currentTarget.open) trackP02('search_filter_opened', { from: 'buscar', activos: active });
+          }}
         >
           <summary>
             <SlidersHorizontal size={15} aria-hidden="true" /> Filtros
+            {active > 0 ? <span className="wx-count" aria-label={`${active} elegidos`}>{active}</span> : null}
           </summary>
-          <Form method="get" action="/buscar" className="wx-sheet">
+          <Form method="get" action="/buscar" className="wx-sheet" onSubmit={() => trackP02('search_filters_applied', { from: 'buscar' })}>
             <div className="wx-sheet__head">
               <b>Filtros</b>
+              {active > 0 ? (
+                <Link to={clearHref} className="wx-sheet__clear" preventScrollReset>
+                  Limpiar
+                </Link>
+              ) : null}
               <button type="button" aria-label="Cerrar filtros" onClick={() => filters.current?.removeAttribute('open')}>
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
             {[...params.entries()]
-              .filter(([k]) => ['q', 'oferta', 'abierto', 'orden'].includes(k))
+              .filter(([k]) => ['q', 'orden', 'tipo'].includes(k))
               .map(([k, v]) => (
                 <input key={k} type="hidden" name={k} value={v} />
               ))}
+            <fieldset>
+              <legend>Disponibilidad</legend>
+              <label>
+                <input type="checkbox" name="abierto" value="1" defaultChecked={abierto} /> Abierto ahora
+              </label>
+              {tab === 'ofertas' ? null : (
+                <label>
+                  <input type="checkbox" name="oferta" value="1" defaultChecked={oferta} /> En oferta
+                </label>
+              )}
+            </fieldset>
             {result.facetas.rubros.length > 0 ? (
               <fieldset>
                 <legend>Rubro</legend>
@@ -155,6 +209,23 @@ export default function Buscar() {
                 <input type="number" name="max" min={0} inputMode="numeric" defaultValue={max ?? ''} />
               </label>
             </fieldset>
+            <fieldset className="wx-upcoming" disabled>
+              <legend>
+                Próximamente <small>todavía no filtran</small>
+              </legend>
+              {UPCOMING_FILTERS.map(([id, label, values]) => (
+                <div key={id} className="wx-upcoming__row">
+                  <span>{label}</span>
+                  <span className="wx-upcoming__chips">
+                    {values.map((v) => (
+                      <button key={v} type="button" disabled>
+                        {v}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </fieldset>
             <button type="submit">Ver resultados</button>
           </Form>
         </details>
@@ -186,6 +257,11 @@ export default function Buscar() {
               {c.label} <X size={13} aria-label="Quitar" />
             </Link>
           ))}
+          {active > 1 ? (
+            <Link to={clearHref} className="wx-active__clear" preventScrollReset>
+              Limpiar todo
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
@@ -197,7 +273,7 @@ export default function Buscar() {
 
       {failed ? <p className="wx-empty">No pudimos buscar ahora. Probá en un ratito.</p> : null}
 
-      {result.negocios.length > 0 ? (
+      {tab === 'todo' && result.negocios.length > 0 ? (
         <Carousel title="Negocios" icon={<Store size={18} aria-hidden="true" />}>
           {result.negocios.map((s) => (
             <StoreCard key={s.slug} store={s} compact />
@@ -205,17 +281,30 @@ export default function Buscar() {
         </Carousel>
       ) : null}
 
+      {tab === 'tiendas' ? (
+        <section className="wx-section" aria-labelledby="wx-results">
+          <h2 id="wx-results">
+            {result.negocios.length === 1 ? '1 tienda' : `${result.negocios.length} tiendas`}
+            {result.q ? <small> para «{result.q}»</small> : null}
+          </h2>
+          {result.negocios.length === 0 && !failed ? (
+            <NoResults what="tiendas" q={result.q} clearHref={filtered ? clearHref : null} />
+          ) : (
+            <div className="wx-results wx-results--stores">
+              {result.negocios.map((s) => (
+                <StoreCard key={s.slug} store={s} />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
       <section className="wx-section" aria-labelledby="wx-results">
         <h2 id="wx-results">
-          {result.total === 1 ? '1 producto' : `${result.total} productos`}
+          {productCount(result.total, tab === 'ofertas')}
           {result.q ? <small> para «{result.q}»</small> : null}
         </h2>
         {result.total === 0 && !failed ? (
-          <div className="wx-empty">
-            <p>No encontramos productos{result.q ? ` para «${result.q}»` : ''}.</p>
-            <p>Probá con menos palabras, otra marca o sacando filtros.</p>
-            <Link to="/explorar">Ver todos los negocios</Link>
-          </div>
+          <NoResults what={tab === 'ofertas' ? 'ofertas' : 'productos'} q={result.q} clearHref={filtered ? clearHref : null} />
         ) : (
           <div className="wx-results">
             {result.productos.map((p) => (
@@ -224,8 +313,9 @@ export default function Buscar() {
           </div>
         )}
       </section>
+      )}
 
-      {result.paginas > 1 ? (
+      {tab !== 'tiendas' && result.paginas > 1 ? (
         <nav className="wx-pages" aria-label="Páginas">
           {result.pagina > 1 ? <Link to={searchHref(params, { pagina: String(result.pagina - 1) })}>Anterior</Link> : <span />}
           <span>
@@ -238,6 +328,28 @@ export default function Buscar() {
       <footer className="wx-foot">
         <Link to="/explorar">Volver a Explorar</Link>
       </footer>
+    </div>
+  );
+}
+
+function productCount(total: number, offers: boolean): string {
+  const noun = offers ? ['oferta', 'ofertas'] : ['producto', 'productos'];
+  return total === 1 ? `1 ${noun[0]}` : `${total} ${noun[1]}`;
+}
+
+/** P02-V15 Sin resultados — say what was not found and how to widen the search. */
+function NoResults({ what, q, clearHref }: Readonly<{ what: string; q: string; clearHref: string | null }>) {
+  return (
+    <div className="wx-empty">
+      <p>
+        No encontramos {what}
+        {q ? ` para «${q}»` : ''}.
+      </p>
+      <p>Probá con menos palabras, otra marca{clearHref ? ' o sacando filtros' : ''}.</p>
+      <p className="wx-empty__actions">
+        {clearHref ? <Link to={clearHref}>Sacar todos los filtros</Link> : null}
+        <Link to="/tiendas">Ver todas las tiendas</Link>
+      </p>
     </div>
   );
 }
