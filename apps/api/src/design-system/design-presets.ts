@@ -22,11 +22,13 @@ export const DESIGN_PRESETS: readonly DesignPreset[] = [
     id: 'salmon',
     name: 'Salmón suave',
     description:
-      'Principal coral #f48771 con texto oscuro, también en el botón; secundario celeste claro con borde azul.',
+      'Principal coral #f48771; botón principal coral clarito #fde4df con letra coral oscura #a8463a; secundario celeste claro con borde azul.',
     changes: {
       '--action-primary': '#f48771',
       '--action-primary-strong': 'color-mix(in oklch, var(--action-primary) 55%, #141413)',
       '--action-primary-600': 'color-mix(in oklch, var(--action-primary) 66%, #141413)',
+      '--button-primary-bg': '#fde4df',
+      '--button-primary-fg': '#a8463a',
       '--tone-blue-bg': '#d6eafa',
     },
   },
