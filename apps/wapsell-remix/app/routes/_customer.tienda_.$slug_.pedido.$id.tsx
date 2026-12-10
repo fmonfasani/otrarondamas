@@ -17,6 +17,7 @@ import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
 import { isActive, isDelivery, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '~/utils/tracking';
 import { formatMoney } from '~/utils/format';
+import { trackP02 } from '~/utils/tiendas';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
 import trackingStyles from '../styles/tracking.css?url';
@@ -97,6 +98,10 @@ export default function TrackOrder() {
     return () => window.clearInterval(timer);
   }, [active, live.live]);
 
+  useEffect(() => {
+    trackP02('order_tracking_opened', { estado: order.estado, entrega: isDelivery(order as TrackedOrder) ? 'envio' : 'retiro' });
+  }, [order.id]);
+
   const tracked = order as TrackedOrder;
   const headline = trackingHeadline(tracked, now);
   const steps = trackingSteps(tracked);
@@ -175,6 +180,13 @@ export default function TrackOrder() {
           </div>
         ) : null}
 
+        {delivery && tracked.repartidor ? (
+          <div className="wt-track__box wt-track__courier">
+            <span className="wt-track__muted">Te lo lleva</span>
+            <strong>{tracked.repartidor}</strong>
+          </div>
+        ) : null}
+
         <div className="wt-track__box">
           {delivery ? (
             <>
@@ -202,7 +214,18 @@ export default function TrackOrder() {
               </li>
             ))}
           </ul>
-          {Number(tracked.costoEnvio) > 0 ? <p className="wt-track__muted">Envío {formatMoney(tracked.costoEnvio)}, aparte de los productos.</p> : null}
+          <dl className="wt-track__sum">
+            <dt>Productos</dt>
+            <dd>{formatMoney(tracked.total)}</dd>
+            {Number(tracked.costoEnvio) > 0 ? (
+              <>
+                <dt>Envío</dt>
+                <dd>{formatMoney(tracked.costoEnvio)}</dd>
+              </>
+            ) : null}
+            <dt className="is-total">Total</dt>
+            <dd className="is-total">{formatMoney(Number(tracked.total) + Number(tracked.costoEnvio))}</dd>
+          </dl>
         </details>
 
         {result?.message ? (

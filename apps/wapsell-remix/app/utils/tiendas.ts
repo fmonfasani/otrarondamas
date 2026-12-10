@@ -82,6 +82,7 @@ export const P02_EVENTS = [
   'store_favorite_toggled',
   'chat_opened',
   'conversation_selected',
+  'order_tracking_opened',
 ] as const;
 export type P02Event = (typeof P02_EVENTS)[number];
 
