@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOMER_TABS, customerTabOf } from '~/components/customer/CustomerNav';
 
-// App Cliente — root destinations (Owner, 2026-12-09): Inicio · Compras · Chat · Tiendas · Ofertas.
+// App Cliente — decision D01 (Pantallas_UX_UI v2, Owner 2026-12-10): Inicio · Compras · Tiendas · Chat · Carrito.
 describe('customer navigation', () => {
-  it('has the five destinations of the Owner, with Chat in the middle', () => {
-    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Chat', 'Tiendas', 'Ofertas']);
-    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/chats', '/tiendas', '/ofertas']);
+  it('has the five destinations of decision D01, in order', () => {
+    expect(CUSTOMER_TABS.map((t) => t.label)).toEqual(['Inicio', 'Compras', 'Tiendas', 'Chat', 'Carrito']);
+    expect(CUSTOMER_TABS.map((t) => t.to)).toEqual(['/explorar', '/compras', '/tiendas', '/chats', '/carrito']);
   });
 
   it('marks the destination each screen belongs to', () => {
     expect(customerTabOf('/explorar')).toBe('inicio');
-    expect(customerTabOf('/buscar')).toBe('inicio');
+    expect(customerTabOf('/buscar')).toBe('tiendas');
     expect(customerTabOf('/compras')).toBe('compras');
     expect(customerTabOf('/tienda/kiosco/pedido/abc')).toBe('compras');
     expect(customerTabOf('/chats')).toBe('chat');
-    expect(customerTabOf('/ofertas')).toBe('ofertas');
+    expect(customerTabOf('/ofertas')).toBe('tiendas');
+    expect(customerTabOf('/carrito')).toBe('carrito');
     expect(customerTabOf('/tiendas')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco')).toBe('tiendas');
     expect(customerTabOf('/tienda/kiosco/producto/1')).toBe('tiendas');
     expect(customerTabOf('/mapa')).toBe('tiendas');
-    // Mi perfil, with the Carrito and Favoritos, lives inside Inicio.
+    // Mi perfil (D07, from the header) and Favoritos belong to Inicio.
     expect(customerTabOf('/cuenta')).toBe('inicio');
-    expect(customerTabOf('/carrito')).toBe('inicio');
     expect(customerTabOf('/favoritos/')).toBe('inicio');
     expect(customerTabOf('/cuentas-raras')).toBeNull();
   });
