@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
-import { isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, type TrackedOrder } from '../app/utils/tracking';
+import { isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '../app/utils/tracking';
 
 const ORDER_ID = '7d8f2c1e-4b6a-4c3d-9e2f-1a2b3c4d5e6f';
 const order = (extra: Partial<TrackedOrder>): TrackedOrder => ({
@@ -73,5 +73,16 @@ describe('order tracking', () => {
     expect(orderToTrack(`pedido:${ORDER_ID}`)).toBe(ORDER_ID);
     expect(orderToTrack('pedido:https://evil.example')).toBeNull();
     expect(afterSignIn('almacen', `pedido:${ORDER_ID}`)).toBe(`/tienda/almacen/pedido/${ORDER_ID}`);
+  });
+});
+
+describe('trackingStepTimes (P04-V04)', () => {
+  it('shows a time only for the steps already reached, never invented', () => {
+    const times = trackingStepTimes(
+      order({ estado: 'EN_PREPARACION', creadoAt: '2026-12-10T13:00:00Z', aceptadoAt: '2026-12-10T13:05:00Z', listoAt: null, salioAt: null, entregadoAt: null }),
+    );
+    expect(times[0]).toBeTruthy();
+    expect(times[1]).toBeTruthy();
+    expect(times.slice(2).every((t) => t === null)).toBe(true);
   });
 });

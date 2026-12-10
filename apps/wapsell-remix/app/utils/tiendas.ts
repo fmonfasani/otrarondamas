@@ -83,6 +83,7 @@ export const P02_EVENTS = [
   'chat_opened',
   'conversation_selected',
   'chat_quick_action',
+  'order_tracking_opened',
   'home_viewed',
   'home_category_selected',
   'home_banner_clicked',

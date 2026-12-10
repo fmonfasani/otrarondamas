@@ -90,6 +90,8 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-track__bars span.is-done { background: var(--wt-accent); }
 .wt-track__labels { font-size: 11px; color: var(--wt-muted); }
 .wt-track__labels .is-now { color: var(--wt-text); font-weight: 700; }
+.wt-track__labels span { display: flex; flex-direction: column; gap: 2px; }
+.wt-track__time { font-size: 10px; color: var(--wt-muted); font-weight: 400; }
 
 .wt-track__box, .wt-track__order {
   display: flex;
@@ -132,3 +134,7 @@ body:has(.wt-track) { background: var(--wt-bg); }
   .wt-track__map { flex: 1; height: auto; min-height: 100vh; }
   .wt-track__sheet { flex: none; width: 420px; margin-top: 0; border-radius: 0; box-shadow: none; }
 }
+.wt-track__sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; font-size: 13px; }
+.wt-track__sum dt { color: var(--wt-muted); }
+.wt-track__sum dd { margin: 0; text-align: right; }
+.wt-track__sum .is-total { color: var(--wt-text); font-weight: 700; }
