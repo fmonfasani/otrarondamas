@@ -321,6 +321,7 @@ model Conversation {
   ConversationParticipant ConversationParticipant[]
   ConversationPreference  ConversationPreference[]
   Message                 Message[]
+  ScheduledMessage        ScheduledMessage[]
 
   @@unique([id, businessId])
   @@index([businessId, assignedUserId])
@@ -2007,6 +2008,33 @@ enum MessagingAssociationType {
 enum MessagingConversationType {
   DIRECT
   GROUP
+}
+
+/// Composer stage 2 (Owner, 2026-12-10): a text the customer or the team writes now and the chat
+/// sends at a chosen time. The author is re-checked when it goes out (a customer who deleted the
+/// account or a member who lost access sends nothing). States: PENDIENTE, ENVIANDO, ENVIADO,
+/// CANCELADO, FALLIDO. Sending uses a fixed retry key, so a restart never sends it twice.
+/// Its conversation cannot be deleted while it exists (ADR-DAT-020: restricted, like Message).
+model ScheduledMessage {
+  id               String       @id @default(uuid())
+  businessId       String
+  conversationId   String
+  /// The team member (legacy Usuario id) or the store customer who wrote it; exactly one is set.
+  authorUsuarioId  String?
+  authorCustomerId String?
+  content          String
+  sendAt           DateTime
+  estado           String       @default("PENDIENTE")
+  messageId        String?
+  error            String?
+  claimedAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  Conversation     Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([id, businessId])
+  @@index([estado, sendAt])
+  @@index([businessId, conversationId, estado])
 }
 
 enum MessagingMessageType {

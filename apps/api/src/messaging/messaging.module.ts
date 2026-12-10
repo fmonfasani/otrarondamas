@@ -14,6 +14,7 @@ import { EmailModule } from '../email/email.module';
 import { CustomerNoticesModule } from '../customer-notices/customer-notices.module';
 import { MessagingAlertsService } from './messaging-alerts.service';
 import { MessagingInboxService } from './inbox.service';
+import { ScheduledMessagesSender } from './scheduled-messages.sender';
 import { MessagingInboxController } from './messaging-inbox.controller';
 
 /**
@@ -47,6 +48,12 @@ import { MessagingInboxController } from './messaging-inbox.controller';
     MercadoPagoModule,
   ],
   controllers: [MessagingController, CustomerChatController, MessagingInboxController],
-  providers: [MessagingService, MessagingGateway, MessagingAlertsService, MessagingInboxService],
+  providers: [
+    MessagingService,
+    MessagingGateway,
+    MessagingAlertsService,
+    MessagingInboxService,
+    ScheduledMessagesSender,
+  ],
 })
 export class MessagingModule {}

@@ -7,8 +7,8 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bell, BellRing, Bold, Camera, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
-import { contactText, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
+import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
+import { contactText, inputDateTime, scheduledLabel, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
 import { trackP02 } from '~/utils/tiendas';
 import {
   EmojiButton,
@@ -26,6 +26,9 @@ import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import {
   addToServerCart,
+  cancelCustomerScheduled,
+  fetchCustomerScheduled,
+  scheduleCustomerMessage,
   deleteCustomerMessage,
   editCustomerMessage,
   fetchCustomerChat,
@@ -38,6 +41,7 @@ import {
 import { formatMoney } from '~/utils/format';
 import { storeMark } from '~/utils/store';
 import {
+  CHAT_DOCUMENT_ACCEPT,
   CHAT_PHOTO_OR_VIDEO_ACCEPT,
   bubbleRuns,
   canStillDelete,
@@ -107,8 +111,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const customer = await getStoreCustomer(request, slug);
   if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}`);
   try {
-    const chat = await fetchCustomerChat(customer.jwt, slug, new URL(request.url).searchParams.get('antes'));
-    return data({ store, customer: { nombre: customer.nombre }, chat, error: null as string | null });
+    const [chat, scheduled] = await Promise.all([
+      fetchCustomerChat(customer.jwt, slug, new URL(request.url).searchParams.get('antes')),
+      // Composer stage 2: what the customer left programmed (the chat works without it).
+      fetchCustomerScheduled(customer.jwt, slug).catch(() => []),
+    ]);
+    return data({ store, customer: { nombre: customer.nombre }, chat, scheduled, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
@@ -117,6 +125,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       store,
       customer: { nombre: customer.nombre },
       chat: { conversationId: null, messages: [] } as CustomerChat,
+      scheduled: [],
       error: 'No pudimos cargar tus mensajes. Probá de nuevo en unos minutos.',
     });
   }
@@ -142,6 +151,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === 'product') {
     try {
       await sendCustomerProduct(customer.jwt, slug, String(form.get('clientMessageId') ?? '') || crypto.randomUUID(), String(form.get('productoId') ?? ''));
+      return data({ ok: true, message: '', added: '' });
+    } catch (error) {
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
+      throw error;
+    }
+  }
+  // Composer stage 2: program a message for later, or cancel one before it goes out.
+  if (intent === 'schedule' || intent === 'cancel-scheduled') {
+    try {
+      if (intent === 'schedule') {
+        await scheduleCustomerMessage(customer.jwt, slug, String(form.get('content') ?? '').trim(), String(form.get('sendAt') ?? ''));
+        return data({ ok: true, message: '', added: 'scheduled' });
+      }
+      await cancelCustomerScheduled(customer.jwt, slug, String(form.get('scheduledId') ?? ''));
       return data({ ok: true, message: '', added: '' });
     } catch (error) {
       if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
@@ -195,7 +218,7 @@ type FilePick = 'foto' | 'camara' | 'archivo';
 const FILE_PICKS: Record<FilePick, string> = {
   foto: CHAT_PHOTO_OR_VIDEO_ACCEPT,
   camara: CHAT_PHOTO_OR_VIDEO_ACCEPT,
-  archivo: '.pdf,.docx,.xlsx,.txt,.csv,application/pdf,text/plain,text/csv',
+  archivo: CHAT_DOCUMENT_ACCEPT,
 };
 
 /** Composer stage 1 — the format bar: B, I, U, S, bullets, numbers and code. */
@@ -219,6 +242,7 @@ type ContactPicker = {
 export default function CustomerChat() {
   const { store, customer, chat: newest, error } = useLoaderData<typeof loader>();
   const fromInbox = useSearchParams()[0].get('desde') === 'chats';
+  const { store, customer, chat: newest, scheduled, error } = useLoaderData<typeof loader>();
   // Paquete 1 F2: older pages the customer asked for, above the newest page (which stays live).
   const olderPage = useFetcher<typeof loader>();
   const [older, setOlder] = useState<typeof newest.messages>([]);
@@ -339,6 +363,23 @@ export default function CustomerChat() {
   const { openPhoto, viewer } = usePhotoViewer(photos, fileUrl);
   // Composer stage 1: the «A» opens the format bar; each tool edits the text around the selection.
   const [formatOpen, setFormatOpen] = useState(false);
+  // Composer stage 2: «Programar mensaje» — the box's text goes at the chosen day and time.
+  const plan = useFetcher<typeof action>();
+  const [planning, setPlanning] = useState(false);
+  const [planAt, setPlanAt] = useState('');
+  useEffect(() => {
+    if (plan.state !== 'idle' || !plan.data?.ok) return;
+    setPlanning(false);
+    if (plan.data.added === 'scheduled') {
+      setDraft('');
+      growTextarea(boxRef.current, true);
+    }
+  }, [plan.state, plan.data]);
+  const schedule = () => {
+    const when = new Date(planAt);
+    if (!draft.trim() || Number.isNaN(when.getTime())) return;
+    plan.submit({ intent: 'schedule', content: draft, sendAt: when.toISOString() }, { method: 'post' });
+  };
   const applyEdit = (change: (value: string, start: number, end: number) => Edit) => {
     const box = boxRef.current;
     if (!box) return;
@@ -639,6 +680,54 @@ export default function CustomerChat() {
             submit();
           }}
         >
+          {scheduled.length > 0 ? (
+            <details className="chat-scheduled">
+              <summary>
+                <Clock size={14} aria-hidden="true" />{' '}
+                {scheduled.length === 1 ? '1 mensaje programado' : `${scheduled.length} mensajes programados`}
+              </summary>
+              <ul>
+                {scheduled.map((item) => (
+                  <li key={item.id}>
+                    <time dateTime={item.sendAt}>{scheduledLabel(item.sendAt)}</time>
+                    <span>{shortText(item.content, 60)}</span>
+                    <button
+                      type="button"
+                      className="ws-link-button"
+                      disabled={plan.state !== 'idle'}
+                      onClick={() => plan.submit({ intent: 'cancel-scheduled', scheduledId: item.id }, { method: 'post' })}
+                    >
+                      Cancelar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {planning ? (
+            <div className="chat-plan" role="group" aria-label="Programar mensaje">
+              <label>
+                <span>Enviar el</span>
+                <input
+                  type="datetime-local"
+                  value={planAt}
+                  min={inputDateTime(new Date(Date.now() + 60_000))}
+                  onChange={(event) => setPlanAt(event.target.value)}
+                />
+              </label>
+              <button type="button" className="chat-plan__go" disabled={!draft.trim() || !planAt || plan.state !== 'idle'} onClick={schedule}>
+                {plan.state === 'idle' ? 'Programar' : 'Guardando…'}
+              </button>
+              <button type="button" className="ws-link-button" onClick={() => setPlanning(false)}>
+                Cancelar
+              </button>
+              {plan.data && !plan.data.ok ? (
+                <p className="chat-plan__error" role="alert">
+                  {plan.data.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {formatOpen ? (
               <div className="chat-format-bar" role="toolbar" aria-label="Formato del texto">
                 {FORMAT_TOOLS.map(({ key, label, icon: Icon }) => (
@@ -756,6 +845,21 @@ export default function CustomerChat() {
                       </span>
                       Crear pedido
                     </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setPlanAt(inputDateTime(new Date(Date.now() + 60 * 60_000)));
+                        setPlanning(true);
+                        boxRef.current?.focus();
+                      }}
+                    >
+                      <span className="chat-menu__icon chat-menu__icon--schedule">
+                        <Clock size={16} aria-hidden="true" />
+                      </span>
+                      Programar mensaje
+                    </button>
                     <button type="button" role="menuitem" onClick={() => void shareContact()}>
                       <span className="chat-menu__icon chat-menu__icon--contact">
                         <Contact size={16} aria-hidden="true" />

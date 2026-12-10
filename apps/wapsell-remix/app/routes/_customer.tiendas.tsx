@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { readZone, type Zone } from '~/utils/zone';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { ArrowRight, LocateFixed, MapPin, Search, SlidersHorizontal, WifiOff } from 'lucide-react';
@@ -54,7 +55,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 /** «Cerca mío»: asks the browser only when tapped; the place stays in this page (never stored). */
 function useNearMe() {
-  const [me, setMe] = useState<LatLng | null>(null);
+  const [gps, setMe] = useState<LatLng | null>(null);
+  // I06: without GPS, the zone the customer chose by hand (saved on this phone) sorts the list.
+  const [zone, setZone] = useState<Zone | null>(null);
+  useEffect(() => setZone(readZone()), []);
+  const me = gps ?? zone?.centro ?? null;
   const [state, setState] = useState<'idle' | 'locating' | 'denied' | 'unavailable'>('idle');
   const locate = () => {
     if (!('geolocation' in navigator)) return setState('unavailable');
@@ -68,7 +73,7 @@ function useNearMe() {
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
   };
-  return { me, state, locate };
+  return { me, zone: gps ? null : zone, state, locate };
 }
 
 export default function TiendasHome() {
@@ -76,7 +81,7 @@ export default function TiendasHome() {
   const [params, setParams] = useSearchParams();
   const rubro = params.get('rubro');
   const all = params.get('todas') === '1';
-  const { me, state, locate } = useNearMe();
+  const { me, zone, state, locate } = useNearMe();
 
   useEffect(() => trackP02('stores_home_viewed', { stores: explorer.negocios.length, failed }), [explorer.negocios.length, failed]);
 
@@ -113,8 +118,11 @@ export default function TiendasHome() {
         <p>Descubrí comercios, productos y ofertas de tu zona.</p>
         <button type="button" className="wt-location" onClick={locate} disabled={state === 'locating'}>
           {me ? <MapPin size={16} aria-hidden="true" /> : <LocateFixed size={16} aria-hidden="true" />}
-          {locationLabel(Boolean(me), state === 'locating')}
+          {zone ? `Cerca de ${zone.nombre}` : locationLabel(Boolean(me), state === 'locating')}
         </button>
+        <Link to="/zona?volver=%2Ftiendas" className="wt-hint wt-zonelink">
+          {zone ? 'Cambiar zona' : 'Elegir zona sin GPS'}
+        </Link>
         {state === 'denied' || state === 'unavailable' ? (
           <p className="wt-hint" role="status">
             No pudimos saber dónde estás. Podés seguir sin ubicación o revisar el permiso del navegador.

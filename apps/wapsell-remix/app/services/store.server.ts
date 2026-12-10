@@ -234,6 +234,21 @@ export const sendCustomerMessage = (
     body: JSON.stringify({ clientMessageId, content, ...(replyToMessageId ? { replyToMessageId } : {}) }),
   });
 
+/** Composer stage 2 — a message the chat sends later (the API checks 1 minute to 90 days). */
+export type ScheduledChatMessage = { id: string; content: string; sendAt: string; estado: string };
+
+export const fetchCustomerScheduled = (jwt: string, slug: string) =>
+  apiRequest<ScheduledChatMessage[]>(jwt, storePath(slug, '/chat/programados'));
+
+export const scheduleCustomerMessage = (jwt: string, slug: string, content: string, sendAt: string) =>
+  apiRequest<ScheduledChatMessage>(jwt, storePath(slug, '/chat/programados'), {
+    method: 'POST',
+    body: JSON.stringify({ content, sendAt }),
+  });
+
+export const cancelCustomerScheduled = (jwt: string, slug: string, id: string) =>
+  apiRequest(jwt, storePath(slug, `/chat/programados/${encodeURIComponent(id)}`), { method: 'DELETE' });
+
 /** E4 — the customer edits their message (15 minutes) or deletes it for everyone (2 days). */
 export const editCustomerMessage = (jwt: string, slug: string, messageId: string, content: string) =>
   apiRequest(jwt, storePath(slug, `/chat/mensajes/${encodeURIComponent(messageId)}`), {

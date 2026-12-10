@@ -77,3 +77,11 @@ describe('chat text formatting', () => {
     expect(toggleList('a', 0, 0, 'ul').value).toBe('- a');
   });
 });
+
+describe('programming a message', () => {
+  it('gives the datetime-local value in the viewer time and a short label', async () => {
+    const { inputDateTime, scheduledLabel } = await import('~/utils/chat-format');
+    expect(inputDateTime(new Date(2026, 11, 10, 9, 5))).toBe('2026-12-10T09:05');
+    expect(scheduledLabel(new Date(2026, 11, 10, 18, 30).toISOString())).toContain('18:30');
+  });
+});

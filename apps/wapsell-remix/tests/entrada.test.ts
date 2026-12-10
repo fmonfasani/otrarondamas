@@ -39,3 +39,15 @@ describe('a customer home', () => {
     expect(buyerHome('/buscarX')).toBe('/explorar');
   });
 });
+
+describe('buyerHome — every App Cliente place (P04 fix)', () => {
+  it('brings the buyer back to the inbox, purchases, cart and the other customer pages', () => {
+    for (const path of ['/chats', '/compras?ver=recientes', '/carrito', '/tiendas?rubro=Kioscos', '/ofertas', '/para-vos', '/zona?volver=%2Fexplorar']) {
+      expect(buyerHome(path)).toBe(path);
+    }
+  });
+  it('still refuses the panel and lookalike paths', () => {
+    expect(buyerHome('/panel')).toBe('/explorar');
+    expect(buyerHome('/chatsx')).toBe('/explorar');
+  });
+});

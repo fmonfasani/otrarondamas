@@ -174,6 +174,8 @@ export const CHAT_VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,video/3gp
 export const CHAT_VIDEO_MAX_BYTES = 10 * 1024 * 1024;
 /** What the upload route reads at most (the largest kind, a video). */
 export const CHAT_UPLOAD_MAX_BYTES = CHAT_VIDEO_MAX_BYTES;
+/** Composer stage 1 — documents the clip sends (the API checks each by its content). */
+export const CHAT_DOCUMENT_ACCEPT = '.pdf,.docx,.xlsx,.txt,.csv,application/pdf,text/plain,text/csv';
 export const CHAT_PHOTO_OR_VIDEO_ACCEPT = `image/jpeg,image/png,image/webp,${CHAT_VIDEO_ACCEPT}`;
 
 /** E5 — why a picked file cannot go, before uploading it (the API checks again). */
