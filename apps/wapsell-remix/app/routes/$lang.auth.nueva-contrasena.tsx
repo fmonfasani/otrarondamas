@@ -4,6 +4,7 @@ import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
 import { INVALID_LINK } from '~/constants/password';
 import { resetPassword } from '~/services/password.server';
+import { ArrowRight } from 'lucide-react';
 
 export const meta: MetaFunction = () => [{ title: 'Nueva contraseña · Wapsell' }];
 
@@ -70,7 +71,7 @@ export default function NewPasswordPage() {
         </div>
         <Link className="ws-button ws-button--primary" to={loginHref}>
           Volver a ingresar
-          <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+          <ArrowRight size={16} aria-hidden="true" />
         </Link>
         <p className="ws-security">Por seguridad, no compartas tu contraseña con otras personas.</p>
       </AuthShell>
@@ -106,7 +107,7 @@ export default function NewPasswordPage() {
           )}
           <button type="submit" className="ws-button ws-button--primary" disabled={isSubmitting}>
             {isSubmitting ? 'Guardando…' : 'Guardar contraseña'}
-            <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </Form>
       ) : (
@@ -116,7 +117,7 @@ export default function NewPasswordPage() {
           </p>
           <Link className="ws-button ws-button--primary" to={`/${lang}/auth/recuperar`}>
             Pedir un enlace nuevo
-            <img src="/brand/arrow-right.svg" alt="" width={16} height={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </>
       )}
