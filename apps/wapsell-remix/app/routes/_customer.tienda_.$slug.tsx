@@ -10,6 +10,8 @@ import { deliveryChoiceFrom, pesos } from '~/utils/envios';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
 import checkoutStyles from '../styles/checkout.css?url';
+import tiendasStyles from '../styles/tiendas.css?url';
+import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews } from '~/components/tiendas/StoreProfile';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import { fetchStore, fetchStoreCatalog, loadServerCart, placeCustomerOrder, replaceServerCart } from '~/services/store.server';
@@ -47,6 +49,7 @@ export const links = () => [
   { rel: 'stylesheet', href: maplibreStyles },
   { rel: 'stylesheet', href: mapStyles },
   { rel: 'stylesheet', href: checkoutStyles },
+  { rel: 'stylesheet', href: tiendasStyles },
 ];
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
@@ -60,7 +63,9 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultSh
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
-  const query = listingQuery(new URL(request.url));
+  const url = new URL(request.url);
+  const query = listingQuery(url);
+  const tab = profileTabOf(url);
   let store: Awaited<ReturnType<typeof fetchStore>>;
   try {
     store = await fetchStore(slug);
@@ -85,13 +90,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // An expired or revoked customer session: continue as a visitor.
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
         return data(
-          { store, ...catalog, query: query.toString(), customer: null, savedCart, tiles: mapTiles() },
+          { store, ...catalog, query: query.toString(), tab, customer: null, savedCart, tiles: mapTiles() },
           { headers: { 'Set-Cookie': await signOutCookie(request) } },
         );
       }
     }
   }
-  return data({ store, ...catalog, query: query.toString(), customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
+  return data({ store, ...catalog, query: query.toString(), tab, customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -127,7 +132,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function Store() {
-  const { store, listing, error, query: queryString, customer, savedCart, tiles } = useLoaderData<typeof loader>();
+  const { store, listing, error, query: queryString, tab, customer, savedCart, tiles } = useLoaderData<typeof loader>();
   const query = new URLSearchParams(queryString);
   const base = `/tienda/${store.slug}`;
   const { products, nextPage, loadMore, loadingMore, moreError } = useListing(base, listing, query);
@@ -174,15 +179,12 @@ export default function Store() {
         </output>
       ) : null}
 
-      <section className="store-hero store-hero--compact">
-        <div className="hero-copy">
-          <span className="eyebrow">TIENDA ONLINE</span>
-          <h1>{store.nombre}</h1>
-          <p>Elegí tus productos, armá tu pedido y coordiná la entrega directamente con el comercio.</p>
-          <a className="primary-link" href="#catalogo">Ver productos <span>↘</span></a>
-        </div>
-      </section>
+      <StoreProfileHeader store={store} tab={tab} />
 
+      {tab === 'info' ? <StoreInfo store={store} /> : null}
+      {tab === 'opiniones' ? <StoreReviews store={store} /> : null}
+
+      {tab === 'catalogo' || tab === 'ofertas' ? (
       <section className="catalog-section" id="catalogo">
         <div className="section-heading">
           <div><span className="eyebrow">SELECCIÓN DEL COMERCIO</span><h2>El catálogo</h2></div>
@@ -213,21 +215,11 @@ export default function Store() {
           </div>
         ) : null}
       </section>
+      ) : null}
 
       <a className="chat-fab" href={`/tienda/${store.slug}/chat`}>
         <span aria-hidden="true">💬</span> Escribinos
       </a>
-
-      {store.contacto && Object.values(store.contacto).some(Boolean) ? (
-        <section className="store-contact" aria-label={`Contacto de ${store.nombre}`}>
-          {store.contacto.descripcion ? <p>{store.contacto.descripcion}</p> : null}
-          <ul>
-            {store.contacto.direccion ? <li><b>Dirección</b> {store.contacto.direccion}</li> : null}
-            {store.contacto.horario ? <li><b>Horario</b> {store.contacto.horario}</li> : null}
-            {store.contacto.telefono ? <li><b>Teléfono</b> {store.contacto.telefono}</li> : null}
-          </ul>
-        </section>
-      ) : null}
 
       <footer className="store-footer">
         <span>{store.nombre}</span>
