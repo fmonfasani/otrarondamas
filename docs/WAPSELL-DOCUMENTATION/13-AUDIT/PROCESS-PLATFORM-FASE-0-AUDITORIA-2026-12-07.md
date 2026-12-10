@@ -571,7 +571,7 @@ La salida de `docker ps` muestra: `coolify`, `coolify-db`, `coolify-redis` (crea
 
 `files-20261207T180001Z.tar.gz`: integridad gzip ok; contiene `wapsell_legajos_data/_data` y `wapsell_mensajes_data/_data`. Extraído en un directorio temporal (borrado después): **17 archivos = 15 (`wapsell_mensajes_data`) + 2 (`wapsell_legajos_data`) en vivo**. La prueba descargó la imagen `alpine:latest` al host (sin efecto sobre los servicios).
 
-**Estado de la Fase 2:** base de datos restaurable ✅ · archivos restaurables ✅ · rollback automático ✅ · procedimiento de rollback por commit documentado (`07-OPERATIONS/ROLLBACK-POR-COMMIT.md`, sin ensayar) · copia externa ⏳ · staging de `otrarondamas` ⏳ (no existe) · smoke y regresión del candidato ⏳ · elección del SHA ⏳. Pipeline recuperado y probado en real (deploy de `3c85b453`: todos los gates en verde, «Deploy» esperando aprobación; no aprobado).
+**Estado de la Fase 2:** base de datos restaurable ✅ · archivos restaurables ✅ · rollback automático ✅ · procedimiento de rollback por commit documentado (`14-OPERATIONS/RUNBOOKS/ROLLBACK-POR-COMMIT.md`, sin ensayar) · copia externa ⏳ · staging de `otrarondamas` ⏳ (no existe) · smoke y regresión del candidato ⏳ · elección del SHA ⏳. Pipeline recuperado y probado en real (deploy de `3c85b453`: todos los gates en verde, «Deploy» esperando aprobación; no aprobado).
 
 ---
 
