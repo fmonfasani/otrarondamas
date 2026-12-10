@@ -1668,12 +1668,12 @@ export class MessagingService {
     options: { voice?: boolean; durationSec?: number } = {},
   ) {
     if (!file?.buffer?.length) throw new BadRequestException('Elegí un archivo.');
-    const kind = sniffChatFile(file.buffer, { voice: options.voice });
+    const kind = sniffChatFile(file.buffer, { voice: options.voice, name: file.originalname });
     if (!kind) {
       throw new BadRequestException(
         options.voice
           ? 'No pudimos leer la nota de voz. Probá grabarla de nuevo.'
-          : 'Solo se pueden mandar fotos (JPG, PNG, WebP), PDF o videos (MP4, MOV, WebM).',
+          : 'Solo se pueden mandar fotos (JPG, PNG, WebP), videos (MP4, MOV, WebM), PDF, Word, Excel, texto o CSV.',
       );
     }
     if (file.size > kind.maxBytes) throw new BadRequestException(tooBigMessage(kind));

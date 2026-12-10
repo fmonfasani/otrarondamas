@@ -7,7 +7,8 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bell, BellRing, Camera, Copy, FileText, ImageIcon, Info, LayoutGrid, Package, PackageSearch, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Tag, UserRound } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, Bold, Camera, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
+import { contactText, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
 import { trackP02 } from '~/utils/tiendas';
 import {
   EmojiButton,
@@ -184,11 +185,32 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 type FilePick = 'foto' | 'camara' | 'archivo';
 
-/** What each «+» option lets the customer pick (the API takes JPG, PNG, WebP, PDF and, E5, video). */
+/**
+ * What each option lets the customer pick. The API checks every file again by its content:
+ * photos, videos, PDF and (composer stage 1) Word, Excel, text and CSV.
+ */
 const FILE_PICKS: Record<FilePick, string> = {
   foto: CHAT_PHOTO_OR_VIDEO_ACCEPT,
   camara: CHAT_PHOTO_OR_VIDEO_ACCEPT,
-  archivo: 'application/pdf',
+  archivo: '.pdf,.docx,.xlsx,.txt,.csv,application/pdf,text/plain,text/csv',
+};
+
+/** Composer stage 1 — the format bar: B, I, U, S, bullets, numbers and code. */
+const FORMAT_TOOLS: { key: ChatStyle | 'ul' | 'ol'; label: string; icon: typeof Bold }[] = [
+  { key: 'b', label: 'Negrita', icon: Bold },
+  { key: 'i', label: 'Cursiva', icon: Italic },
+  { key: 'u', label: 'Subrayado', icon: Underline },
+  { key: 's', label: 'Tachado', icon: Strikethrough },
+  { key: 'ul', label: 'Viñetas', icon: List },
+  { key: 'ol', label: 'Lista numerada', icon: ListOrdered },
+  { key: 'code', label: 'Texto de código', icon: Code },
+];
+
+type ContactPicker = {
+  select: (
+    props: string[],
+    options: { multiple: boolean },
+  ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
 };
 
 export default function CustomerChat() {
@@ -311,6 +333,53 @@ export default function CustomerChat() {
     [chat.messages],
   );
   const { openPhoto, viewer } = usePhotoViewer(photos, fileUrl);
+  // Composer stage 1: the «A» opens the format bar; each tool edits the text around the selection.
+  const [formatOpen, setFormatOpen] = useState(false);
+  const applyEdit = (change: (value: string, start: number, end: number) => Edit) => {
+    const box = boxRef.current;
+    if (!box) return;
+    const next = change(
+      box.value,
+      box.selectionStart ?? box.value.length,
+      box.selectionEnd ?? box.value.length,
+    );
+    box.value = next.value;
+    setDraft(next.value);
+    box.focus();
+    box.setSelectionRange(next.start, next.end);
+    growTextarea(box);
+  };
+  const format = (key: ChatStyle | 'ul' | 'ol') =>
+    applyEdit((value, start, end) =>
+      key === 'ul' || key === 'ol'
+        ? toggleList(value, start, end, key)
+        : toggleStyle(value, start, end, key),
+    );
+  const putInBox = (text: string) => {
+    const box = boxRef.current;
+    if (!box) return;
+    const value = box.value.trim() ? `${box.value.trimEnd()}\n${text}` : text;
+    box.value = value;
+    setDraft(value);
+    box.focus();
+    box.setSelectionRange(value.length, value.length);
+    growTextarea(box);
+  };
+  // «Contacto»: the phone's contact list where the browser has one (Android), else a template.
+  const shareContact = async () => {
+    setMenuOpen(false);
+    const picker = (navigator as Navigator & { contacts?: ContactPicker }).contacts;
+    if (!picker) {
+      putInBox(contactText('Nombre', 'Teléfono'));
+      return;
+    }
+    try {
+      const [picked] = await picker.select(['name', 'tel'], { multiple: false });
+      if (picked) putInBox(contactText(picked.name?.[0] ?? '', picked.tel?.[0] ?? ''));
+    } catch {
+      // Closed without choosing: nothing to add.
+    }
+  };
   const addEmoji = (emoji: string) => {
     const box = boxRef.current;
     if (!box) return;
@@ -555,86 +624,163 @@ export default function CustomerChat() {
         ) : (
         <send.Form
           method="post"
-          className="chat-composer"
+          className="chat-composer chat-composer--stacked"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
           }}
         >
-          <div className="chat-plus">
-            <button
-              type="button"
-              className={`chat-round chat-plus__button${menuOpen ? ' is-open' : ''}`}
-              aria-label="Adjuntar"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <Plus size={22} aria-hidden="true" />
-            </button>
-            {menuOpen ? (
-              <div className="chat-menu" role="menu">
-                <button type="button" role="menuitem" disabled={upload.state !== 'idle'} onClick={() => pick('foto')}>
-                  <span className="chat-menu__icon chat-menu__icon--photo">
-                    <ImageIcon size={16} aria-hidden="true" />
-                  </span>
-                  {upload.state === 'idle' ? 'Foto o video' : 'Enviando…'}
-                </button>
-                {touch ? (
-                  <button type="button" role="menuitem" disabled={upload.state !== 'idle'} onClick={() => pick('camara')}>
-                    <span className="chat-menu__icon chat-menu__icon--camera">
-                      <Camera size={16} aria-hidden="true" />
-                    </span>
-                    Cámara
+          {formatOpen ? (
+              <div className="chat-format-bar" role="toolbar" aria-label="Formato del texto">
+                {FORMAT_TOOLS.map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`chat-format-bar__tool${key === 'ul' ? ' is-group-start' : ''}`}
+                    aria-label={label}
+                    title={label}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => format(key)}
+                  >
+                    <Icon size={17} aria-hidden="true" />
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setAsking(true);
-                  }}
-                >
-                  <span className="chat-menu__icon chat-menu__icon--product">
-                    <PackageSearch size={16} aria-hidden="true" />
-                  </span>
-                  {' '}Consultar por un producto
-                </button>
-                <button type="button" role="menuitem" disabled={upload.state !== 'idle'} onClick={() => pick('archivo')}>
-                  <span className="chat-menu__icon chat-menu__icon--file">
-                    <FileText size={16} aria-hidden="true" />
-                  </span>
-                  {' '}Documento PDF
-                </button>
+                ))}
               </div>
             ) : null}
-          </div>
-          <EmojiButton onPick={addEmoji} />
-          <label className="sr-only" htmlFor="chat-content">Tu mensaje</label>
-          <textarea
-            ref={boxRef}
-            id="chat-content"
-            name="content"
-            rows={1}
-            maxLength={MAX_LENGTH}
-            placeholder="Escribí un mensaje"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              growTextarea(event.currentTarget);
-              notifyTyping();
-            }}
-            onKeyDown={onKeyDown}
-          />
-          {!draft.trim() && !editing && voice.supported ? (
-            <MicButton onClick={() => void voice.start()} disabled={upload.state !== 'idle'} />
-          ) : (
-            <button type="submit" className="chat-round chat-send" aria-label="Enviar" disabled={sending || !draft.trim()}>
-              <SendHorizontal size={20} aria-hidden="true" />
-            </button>
-          )}
-        </send.Form>
+            <label className="sr-only" htmlFor="chat-content">
+              Tu mensaje
+            </label>
+            <textarea
+              ref={boxRef}
+              id="chat-content"
+              name="content"
+              rows={1}
+              maxLength={MAX_LENGTH}
+              placeholder="Escribí un mensaje"
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                growTextarea(event.currentTarget);
+                notifyTyping();
+              }}
+              onKeyDown={onKeyDown}
+            />
+            <div className="chat-composer__tools">
+              <button
+                type="button"
+                className={`chat-tool${formatOpen ? ' is-on' : ''}`}
+                aria-label="Formato"
+                aria-pressed={formatOpen}
+                title="Formato"
+                onClick={() => setFormatOpen((v) => !v)}
+              >
+                <Type size={20} aria-hidden="true" />
+              </button>
+              <EmojiButton onPick={addEmoji} />
+              <button
+                type="button"
+                className="chat-tool"
+                aria-label="Adjuntar archivo"
+                title="Adjuntar archivo (PDF, Word, Excel, texto o CSV)"
+                disabled={upload.state !== 'idle'}
+                onClick={() => pick('archivo')}
+              >
+                <Paperclip size={20} aria-hidden="true" />
+              </button>
+              <div className="chat-plus">
+                <button
+                  type="button"
+                  className={`chat-tool chat-plus__button${menuOpen ? ' is-open' : ''}`}
+                  aria-label="Más opciones"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((v) => !v)}
+                >
+                  <Plus size={20} aria-hidden="true" />
+                </button>
+                {menuOpen ? (
+                  <div className="chat-menu" role="menu">
+                    {touch ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={upload.state !== 'idle'}
+                        onClick={() => pick('camara')}
+                      >
+                        <span className="chat-menu__icon chat-menu__icon--camera">
+                          <Camera size={16} aria-hidden="true" />
+                        </span>
+                        Cámara
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={upload.state !== 'idle'}
+                      onClick={() => pick('foto')}
+                    >
+                      <span className="chat-menu__icon chat-menu__icon--photo">
+                        <ImageIcon size={16} aria-hidden="true" />
+                      </span>
+                      {upload.state === 'idle' ? 'Foto o video' : 'Enviando…'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setAsking(true);
+                      }}
+                    >
+                      <span className="chat-menu__icon chat-menu__icon--product">
+                        <PackageSearch size={16} aria-hidden="true" />
+                      </span>{' '}
+                      Consultar por un producto
+                    </button>
+                    <Link
+                      role="menuitem"
+                      to={`/tienda/${store.slug}?carrito=1`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span className="chat-menu__icon chat-menu__icon--order">
+                        <ShoppingCart size={16} aria-hidden="true" />
+                      </span>
+                      Crear pedido
+                    </Link>
+                    <button type="button" role="menuitem" onClick={() => void shareContact()}>
+                      <span className="chat-menu__icon chat-menu__icon--contact">
+                        <Contact size={16} aria-hidden="true" />
+                      </span>
+                      Contacto
+                    </button>
+                    <Link
+                      role="menuitem"
+                      to={`/tienda/${store.slug}`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span className="chat-menu__icon chat-menu__icon--store">
+                        <Store size={16} aria-hidden="true" />
+                      </span>
+                      Tienda
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+              <span className="chat-composer__spacer" />
+              {!draft.trim() && !editing && voice.supported ? (
+                <MicButton onClick={() => void voice.start()} disabled={upload.state !== 'idle'} />
+              ) : (
+                <button
+                  type="submit"
+                  className="chat-round chat-send"
+                  aria-label="Enviar"
+                  disabled={sending || !draft.trim()}
+                >
+                  <SendHorizontal size={20} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </send.Form>
         )}
         {viewer}
         <upload.Form method="post" encType="multipart/form-data" action={`/tienda/${store.slug}/chat/adjuntar`} hidden>
@@ -642,7 +788,7 @@ export default function CustomerChat() {
             ref={fileRef}
             type="file"
             name="archivo"
-            aria-label="Foto, video o PDF"
+            aria-label="Foto, video o archivo"
             accept={FILE_PICKS.foto}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];

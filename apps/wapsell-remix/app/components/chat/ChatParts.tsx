@@ -1,7 +1,7 @@
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { ArrowDown, Check, CheckCheck, Clock3, Star } from 'lucide-react';
 import { TICK_LABELS, type BubbleRun, type MessageTick } from '~/utils/messaging';
-import { Linkified } from './Media';
+import { FormattedText } from './Media';
 
 /**
  * Paquete 2 — the chat's pieces, one look for the store and the panel (A9): bubbles in runs with
@@ -100,7 +100,7 @@ export function Bubble({
       {children}
       {text != null ? (
         <p className="chat-bubble__text">
-          <Linkified text={text} />
+          <FormattedText text={text} />
           {meta}
         </p>
       ) : (

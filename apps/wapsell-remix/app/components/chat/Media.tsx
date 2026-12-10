@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Download, FileText, Mic, Pause, Play, Send, Smile, Trash2, X } from 'lucide-react';
+import { parseChatText } from '~/utils/chat-format';
 import { EMOJI_GROUPS, fileSize, splitLinks, voiceTime, type ChatMedia } from '~/utils/messaging';
 
 /**
@@ -66,6 +67,48 @@ export function Linkified({ text }: Readonly<{ text: string }>) {
           <Fragment key={`${index}-t`}>{part.text}</Fragment>
         ),
       )}
+    </>
+  );
+}
+
+const STYLE_TAG = { b: 'strong', i: 'em', u: 'u', s: 's', code: 'code' } as const;
+
+/**
+ * Composer stage 1 — a message's text with its formatting (*negrita*, _cursiva_, __subrayado__,
+ * ~tachado~, `código`, viñetas y números). It stays one paragraph with line breaks, so the time
+ * still sits at the end of the last line; links keep working inside every style.
+ */
+export function FormattedText({ text }: Readonly<{ text: string }>) {
+  // Keys from each piece's place in the text (stable for a given message).
+  let at = 0;
+  const lines = parseChatText(text).map((line) => {
+    const key = at;
+    const segments = line.segments.map((segment) => {
+      const piece = { ...segment, key: at };
+      at += segment.text.length + 1;
+      return piece;
+    });
+    at += 1;
+    return { ...line, key, segments };
+  });
+  return (
+    <>
+      {lines.map((line) => (
+        <Fragment key={`l${line.key}`}>
+          {line.key > 0 ? '\n' : null}
+          {line.list === 'ul' ? <span className="chat-fmt-mark">• </span> : null}
+          {line.list === 'ol' ? <span className="chat-fmt-mark">{line.number}. </span> : null}
+          {line.segments.map((segment) => (
+            <Fragment key={`s${segment.key}`}>
+              {segment.styles.reduceRight<ReactNode>(
+                (inner, style) =>
+                  createElement(STYLE_TAG[style], { className: `chat-fmt-${style}` }, inner),
+                <Linkified text={segment.text} />,
+              )}
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
     </>
   );
 }

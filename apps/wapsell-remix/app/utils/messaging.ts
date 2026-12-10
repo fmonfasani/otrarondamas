@@ -3,6 +3,7 @@
  * Mensajes screen uses to present them. No I/O here, so it is unit-tested directly.
  */
 
+import { plainChatText } from './chat-format';
 import type { OrderCardData } from './order-card';
 
 export interface Participant {
@@ -341,7 +342,8 @@ export function quotedText(quote: Pick<QuotedMessage, 'tipo' | 'texto' | 'elimin
 
 /** E4 — the start of a message, for the menu and the «Respondiendo a» bar. */
 export function shortText(text: string | null | undefined, max = 90): string {
-  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  // Composer stage 1: previews show the words, not the *formatting* markers.
+  const clean = plainChatText(text ?? '').replace(/\s+/g, ' ').trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
