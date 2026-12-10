@@ -1,0 +1,54 @@
+import { Link, useLocation } from 'react-router';
+import { Home, ShoppingBag, ShoppingCart, Store, User } from 'lucide-react';
+
+/**
+ * App Cliente — the five root destinations agreed in Wapsell_Cliente_02_Pantallas_UX_UI
+ * («Inicio · Compras · Carrito · Tiendas · Mi perfil», maqueta P01_Inicio): a bottom bar on the
+ * phone, a side rail on wider screens. Mapa, Ofertas and Favoritos are reached from inside them.
+ */
+export type CustomerTab = 'inicio' | 'compras' | 'carrito' | 'tiendas' | 'perfil';
+
+export const CUSTOMER_TABS: ReadonlyArray<{ id: CustomerTab; to: string; label: string; icon: typeof Home }> = [
+  { id: 'inicio', to: '/explorar', label: 'Inicio', icon: Home },
+  { id: 'compras', to: '/compras', label: 'Compras', icon: ShoppingBag },
+  { id: 'carrito', to: '/carrito', label: 'Carrito', icon: ShoppingCart },
+  { id: 'tiendas', to: '/tiendas', label: 'Tiendas', icon: Store },
+  { id: 'perfil', to: '/cuenta', label: 'Mi perfil', icon: User },
+];
+
+/** Which destination a path belongs to; null where the bar steps aside (chat, payment, checkout). */
+export function customerTabOf(pathname: string): CustomerTab | null {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (/^\/tienda\/[^/]+\/(chat|pagar|envio)(\/|$)/.test(path)) return null;
+  if (/^\/tienda\/[^/]+\/pedido\//.test(path) || path.startsWith('/compras')) return 'compras';
+  if (path.startsWith('/carrito')) return 'carrito';
+  if (path.startsWith('/tiendas') || path.startsWith('/tienda/') || path.startsWith('/mapa')) return 'tiendas';
+  if (path.startsWith('/cuenta') || path.startsWith('/favoritos')) return 'perfil';
+  if (path.startsWith('/explorar') || path.startsWith('/buscar')) return 'inicio';
+  return null;
+}
+
+export function CustomerNav() {
+  const { pathname } = useLocation();
+  const active = customerTabOf(pathname);
+  if (!active) return null;
+  return (
+    <nav className="wc-nav" aria-label="Navegación principal">
+      <ul>
+        {CUSTOMER_TABS.map(({ id, to, label, icon: Icon }) => (
+          <li key={id}>
+            <Link
+              to={to}
+              prefetch="intent"
+              className={id === active ? 'wc-nav__item is-active' : 'wc-nav__item'}
+              aria-current={id === active ? 'page' : undefined}
+            >
+              <Icon size={22} strokeWidth={id === active ? 2.4 : 1.8} aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
