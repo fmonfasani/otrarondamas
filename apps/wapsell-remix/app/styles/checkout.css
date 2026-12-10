@@ -25,3 +25,19 @@
 .delivery-toggle, .delivery-saved { margin: 0; border: 0; min-width: 0; }
 .delivery-saved { padding: 0; }
 .checkout-delivery .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* P04-V03 — the order draft: photo, price each, notices, remove, amount per line, subtotal. */
+.draft-badge { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--background-subtle); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.cart-panel .cart-line { align-items: flex-start; justify-content: flex-start; }
+.cart-line__photo { flex: 0 0 52px; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: var(--background-subtle); }
+.cart-line__photo--empty { display: grid; place-items: center; color: var(--text-secondary); font-weight: 700; }
+.cart-panel .line-copy { flex: 1 1 auto; min-width: 0; }
+.cart-panel .line-copy del { color: var(--text-secondary); }
+.line-few, .line-alert { font-size: 11px; font-weight: 600; }
+.line-few { color: var(--text-secondary); }
+.line-alert { color: var(--status-danger-fg); }
+.line-remove, .line-add { justify-self: start; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.line-add { margin-bottom: 8px; font-size: 13px; }
+.line-side { display: grid; justify-items: end; gap: 8px; }
+.line-side b { font-size: 13px; }
+.draft-savings { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; }
