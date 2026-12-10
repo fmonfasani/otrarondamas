@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Bike, Clock, CreditCard, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from 'lucide-react';
 import { SampleTag } from '~/components/tiendas/TiendasParts';
 import { ratingLabel, storeSample, trackP02 } from '~/utils/tiendas';
+import { ratingsHeadline, starsText, type StoreRatings } from '~/utils/ratings';
 
 export const PROFILE_TABS = [
   ['catalogo', 'Catálogo'],
@@ -37,8 +38,10 @@ const deliveryText = (e: { envio: boolean; retiro: boolean }) =>
   [e.envio ? 'Envío a domicilio' : null, e.retiro ? 'Retiro en el local' : null].filter(Boolean).join(' · ') || 'Coordiná la entrega por chat';
 
 /** P02-05 Perfil de tienda — the store's card on top and its tabs (Excel v2 P02-V14 / P03-V01). */
-export function StoreProfileHeader({ store, tab }: Readonly<{ store: ProfileStore; tab: ProfileTab }>) {
+export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ store: ProfileStore; tab: ProfileTab; ratings?: StoreRatings | null }>) {
   const sample = storeSample(store.slug);
+  // P04-V05: real ratings replace the sample once the store has any.
+  const real = ratings ? ratingsHeadline(ratings) : null;
   const base = `/tienda/${store.slug}`;
   const entrega = store.entrega ?? { envio: false, retiro: true };
   useEffect(() => trackP02('store_profile_viewed', { tienda: store.slug, tab }), [store.slug, tab]);
@@ -50,7 +53,15 @@ export function StoreProfileHeader({ store, tab }: Readonly<{ store: ProfileStor
         {store.contacto?.descripcion ? <p className="wt-profile__desc">{store.contacto.descripcion}</p> : null}
         <ul className="wt-profile__facts">
           <li>
-            <Star size={15} aria-hidden="true" /> {ratingLabel(sample.rating)} <span>({sample.opiniones} opiniones)</span> <SampleTag />
+            {real ? (
+              <>
+                <Star size={15} aria-hidden="true" /> {real}
+              </>
+            ) : (
+              <>
+                <Star size={15} aria-hidden="true" /> {ratingLabel(sample.rating)} <span>({sample.opiniones} opiniones)</span> <SampleTag />
+              </>
+            )}
           </li>
           <li>
             <Clock size={15} aria-hidden="true" /> {sample.etaMin}–{sample.etaMax} min <SampleTag />
@@ -131,17 +142,33 @@ export function StoreInfo({ store }: Readonly<{ store: ProfileStore }>) {
 }
 
 /**
- * Opiniones tab. Wapsell has no reviews yet (D06): the score is a labelled sample and no review
- * text is invented.
+ * Opiniones tab (P04-V05): the store's real ratings — the average, how many, and the latest
+ * comments. Customers rate their delivered orders; nothing here is invented.
  */
-export function StoreReviews({ store }: Readonly<{ store: ProfileStore }>) {
-  const sample = storeSample(store.slug);
+export function StoreReviews({ store, ratings }: Readonly<{ store: ProfileStore; ratings: StoreRatings | null }>) {
+  const headline = ratings ? ratingsHeadline(ratings) : null;
   return (
     <section className="wt-previews" aria-label={`Opiniones de ${store.nombre}`}>
-      <p className="wt-previews__score">
-        <Star size={22} aria-hidden="true" /> {ratingLabel(sample.rating)} <SampleTag />
-      </p>
-      <p className="wt-pnote">Todavía no hay opiniones de clientes. Cuando los clientes califiquen sus compras, las vas a ver acá.</p>
+      {headline ? (
+        <p className="wt-previews__score">
+          <Star size={22} aria-hidden="true" /> {headline}
+        </p>
+      ) : (
+        <p className="wt-pnote">Todavía no hay opiniones de clientes. Cuando los clientes califiquen sus compras, las vas a ver acá.</p>
+      )}
+      {ratings?.recientes.length ? (
+        <ul className="wt-reviews">
+          {ratings.recientes.map((r) => (
+            <li key={`${r.createdAt}-${r.nombre}`}>
+              <span className="wt-reviews__stars" aria-label={`${r.estrellas} de 5 estrellas`}>{starsText(r.estrellas)}</span>
+              <p>{r.comentario}</p>
+              <small>
+                {r.nombre} · {new Date(r.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'America/Argentina/Buenos_Aires' })}
+              </small>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

@@ -91,6 +91,8 @@ export const MODELS_WITH_COMPANY_ID = [
   'UsuarioPermiso',
   'OTPSession',
   'SMSLog',
+  // P04-V05: the customer's rating of a delivered order.
+  'ValoracionPedido',
 ] as const;
 
 /**

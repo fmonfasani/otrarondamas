@@ -81,3 +81,9 @@
 .wt-pinfo li b { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 700; }
 .wt-pnote { color: var(--text-secondary); font-size: 14px; }
 .wt-previews__score { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--text-primary); font-size: 28px; font-weight: 800; }
+/* P04-V05 — the latest comments of the store's customers. */
+.wt-reviews { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.wt-reviews li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-card); }
+.wt-reviews p { margin: 0; color: var(--text-primary); font-size: 14px; overflow-wrap: anywhere; }
+.wt-reviews small { color: var(--text-secondary); font-size: 12px; }
+.wt-reviews__stars { color: var(--text-primary); letter-spacing: 2px; }
