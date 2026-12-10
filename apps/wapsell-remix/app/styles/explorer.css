@@ -6,7 +6,7 @@
 .wx-brand span { color: var(--wx-orange); }
 .wx-account { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: var(--background-default); font-size: 13px; font-weight: 600; text-decoration: none; }
 .wx-search { position: sticky; top: calc(54px + env(safe-area-inset-top)); z-index: 4; display: flex; align-items: center; margin: 0; padding: 4px 16px 14px; background: var(--wx-ink); color: var(--wx-muted); }
-.wx-search svg { position: absolute; left: 30px; z-index: 1; }
+.wx-search > svg { position: absolute; left: 30px; z-index: 1; }
 .wx-search input { flex: 1; min-width: 0; padding: 12px 14px 12px 40px; border: 0; border-radius: 12px; outline: none; background: var(--surface-card); color: var(--wx-ink); font: inherit; font-size: 15px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .wx-chips { display: flex; gap: 8px; padding: 14px 16px 2px; overflow-x: auto; scrollbar-width: none; }
 .wx-chips::-webkit-scrollbar { display: none; }
@@ -50,6 +50,14 @@
 .wx-suggest a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-suggest small { flex: none; max-width: 50%; overflow: hidden; color: var(--wx-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .wx-suggest [aria-selected="true"] a, .wx-suggest a:hover { background: var(--wx-bg); }
+.wx-search__clear { position: absolute; right: 26px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--wx-muted); cursor: pointer; }
+.wx-search input:has(+ .wx-search__clear) { padding-right: 44px; }
+.wx-suggest { max-height: min(70vh, 460px); overflow-y: auto; }
+.wx-suggest__head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 4px; color: var(--wx-muted); font-size: 12px; font-weight: 700; }
+.wx-suggest__head button { border: 0; background: none; color: var(--wx-ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 4px; }
+.wx-suggest__note { margin: 0; padding: 12px; color: var(--wx-muted); font-size: 13px; }
+.wx-suggest a span:has(> svg) { display: inline-flex; align-items: center; gap: 8px; }
+.wx-suggest a span svg { flex: none; color: var(--wx-muted); }
 .wx-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px 0; }
 .wx-toggle, .wx-filters > summary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .wx-toggle.is-on { border-color: var(--wx-ink); background: var(--wx-ink); color: var(--background-default); }
@@ -118,7 +126,8 @@
   .wx-tools, .wx-active, .wx-results, .wx-pages, .wx-trends { padding-left: 32px; padding-right: 32px; }
   .wx-didyoumean, .wx-more { margin-left: 32px; }
   .wx-top, .wx-search { padding-left: 32px; padding-right: 32px; }
-  .wx-search svg { left: 46px; }
+  .wx-search > svg { left: 46px; }
+  .wx-search__clear { right: 42px; }
   .wx-chips, .wx-rail, .wx-grid { padding-left: 32px; padding-right: 32px; }
   .wx-rail { scroll-padding-inline: 32px; }
   .wx-section h2 { margin-left: 32px; }

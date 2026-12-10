@@ -3,7 +3,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData, useSubmit } from 'react-router';
 import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
-import { fetchExplorerSearch } from '~/services/store.server';
+import { fetchExplorer, fetchExplorerSearch } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
 import { EMPTY_SEARCH, SEARCH_ORDERS, searchHref, searchParamsOf } from '~/utils/explorer';
 import { ExplorerSearch } from '~/components/explorer/ExplorerSearch';
@@ -26,15 +26,19 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 export async function loader({ request }: LoaderFunctionArgs) {
   const params = searchParamsOf(new URL(request.url));
   const buyer = await getBuyer(request);
-  const [result, favs] = await Promise.all([fetchExplorerSearch(params).catch(() => null), favoriteIds(buyer)]);
+  const [result, favs, explorer] = await Promise.all([
+    fetchExplorerSearch(params).catch(() => null),
+    favoriteIds(buyer),
+    fetchExplorer().catch(() => null),
+  ]);
   return data(
-    { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: params.toString(), buyer: buyer ? { nombre: buyer.nombre } : null, favs },
+    { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: params.toString(), buyer: buyer ? { nombre: buyer.nombre } : null, favs, popular: explorer?.tendencias?.terminos ?? [] },
     { headers: { 'Cache-Control': 'private, max-age=30' } },
   );
 }
 
 export default function Buscar() {
-  const { result, failed, params: raw, buyer, favs } = useLoaderData<typeof loader>();
+  const { result, failed, params: raw, buyer, favs, popular } = useLoaderData<typeof loader>();
   const params = new URLSearchParams(raw);
   const submit = useSubmit();
   const filters = useRef<HTMLDetailsElement>(null);
@@ -75,7 +79,7 @@ export default function Buscar() {
         </span>
       </header>
 
-      <ExplorerSearch defaultValue={result.q} keep={keep} />
+      <ExplorerSearch defaultValue={result.q} keep={keep} popular={popular} from="buscar" />
 
       <div className="wx-tools">
         <Link to={searchHref(params, { oferta: oferta ? null : '1' })} className={`wx-toggle${oferta ? ' is-on' : ''}`} aria-pressed={oferta} preventScrollReset>

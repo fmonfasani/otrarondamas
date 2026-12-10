@@ -73,7 +73,7 @@ export default function Explorar() {
       </header>
 
       {/* Step 3: Enter searches every store; the suggestions come while typing. */}
-      <ExplorerSearch />
+      <ExplorerSearch popular={trends.terminos} />
 
       {trends.terminos.length > 0 ? (
         <nav className="wx-trends" aria-label="Lo que más se busca">
