@@ -9,9 +9,9 @@
   --lp-action: var(--action-primary-strong); /* text and icons on light backgrounds */
   /* Buttons: coral with dark text (white on coral does not reach 4.5:1). Hover lightens it,
      so the dark text keeps its contrast. */
-  --lp-button: var(--action-primary);
-  --lp-on-button: var(--on-action-primary);
-  --lp-button-hover: color-mix(in oklch, var(--action-primary) 86%, var(--surface-card));
+  --lp-button: var(--button-primary-bg);
+  --lp-on-button: var(--button-primary-fg);
+  --lp-button-hover: color-mix(in oklch, var(--button-primary-bg) 88%, var(--button-primary-fg));
   --lp-accent: var(--action-primary);
   --lp-accent-soft: color-mix(in oklch, var(--action-primary) 14%, var(--surface-card));
   --lp-canvas: var(--background-default);
