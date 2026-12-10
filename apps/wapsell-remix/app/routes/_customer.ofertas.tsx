@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { useLoaderData, useSearchParams } from 'react-router';
-import { Tag } from 'lucide-react';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
+import { ChevronLeft } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer } from '~/services/store.server';
-import { EMPTY_EXPLORER, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
+import { EMPTY_EXPLORER, loginTo, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
+import { bestDiscount } from '~/utils/home';
 import { ProductCard, StoreGrid } from '~/components/explorer/ExplorerCards';
 import explorerStyles from '../styles/explorer.css?url';
 
@@ -69,7 +70,10 @@ export default function Ofertas() {
     () => [...new Map(all.map((p) => [p.tienda.slug, p.tienda.nombre])).entries()],
     [all],
   );
-  const products = tienda ? all.filter((p) => p.tienda.slug === tienda) : all;
+  const ver = params.get('ver');
+  const off = bestDiscount(all);
+  const byStore = tienda ? all.filter((p) => p.tienda.slug === tienda) : all;
+  const products = ver === 'favoritas' ? byStore.filter((p) => favs.includes(p.productoId)) : byStore;
   const fav = (id: string) => ({ on: favs.includes(id), signedIn });
   const choose = (slug: string | null) => {
     const next = new URLSearchParams(params);
@@ -80,12 +84,28 @@ export default function Ofertas() {
 
   return (
     <div className="wx">
-      <div className="wc-page wc-page--head">
-        <h1 className="wc-page__title">
-          <Tag size={24} aria-hidden="true" className="wc-title-icon" /> Ofertas
-        </h1>
-        <p className="wc-page__lead">Las ofertas de hoy de los negocios de Wapsell, con el precio que cobra cada tienda.</p>
-      </div>
+      <header className="wx-page-top">
+        <Link to="/explorar" aria-label="Volver a Inicio" className="wx-back">
+          <ChevronLeft size={22} aria-hidden="true" />
+        </Link>
+        <h1>Ofertas destacadas</h1>
+      </header>
+      <nav className="wx-tabs" aria-label="Qué ofertas ver">
+        <Link to="?" replace preventScrollReset aria-current={ver === 'favoritas' ? undefined : 'page'}>
+          Todas
+        </Link>
+        <Link to={signedIn ? '?ver=favoritas' : loginTo('/ofertas?ver=favoritas')} replace preventScrollReset aria-current={ver === 'favoritas' ? 'page' : undefined}>
+          Mis favoritas
+        </Link>
+      </nav>
+      {off ? (
+        <div className="wx-banner wx-banner--static">
+          <strong>Hasta {off}% OFF</strong>
+          <span>
+            en {all.length} {all.length === 1 ? 'producto' : 'productos'} de hoy
+          </span>
+        </div>
+      ) : null}
       {shopsInList.length > 1 ? (
         <nav className="wx-chips" aria-label="Ofertas por tienda">
           <button type="button" className={tienda ? '' : 'is-on'} onClick={() => choose(null)} aria-pressed={!tienda}>
@@ -98,7 +118,11 @@ export default function Ofertas() {
           ))}
         </nav>
       ) : null}
-      <OfertasBody failed={failed} products={products} stores={tienda ? [] : offerStores} fav={fav} />
+      {ver === 'favoritas' && products.length === 0 && !failed ? (
+        <p className="wx-empty">Ninguno de tus productos guardados está en oferta hoy.</p>
+      ) : (
+        <OfertasBody failed={failed} products={products} stores={tienda || ver ? [] : offerStores} fav={fav} />
+      )}
     </div>
   );
 }

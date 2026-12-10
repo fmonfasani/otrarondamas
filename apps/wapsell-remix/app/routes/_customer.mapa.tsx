@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
-import { LocateFixed, MapPin } from 'lucide-react';
+import { ChevronLeft, LocateFixed, MapPin } from 'lucide-react';
 import { getBuyer } from '~/services/buyer-session.server';
 import { mapTiles } from '~/services/map.server';
 import { fetchExplorer } from '~/services/store.server';
@@ -39,7 +39,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export default function Mapa() {
-  const { negocios, rubros, failed, buyer, tiles } = useLoaderData<typeof loader>();
+  const { negocios, rubros, failed, tiles } = useLoaderData<typeof loader>();
   const [params, setParams] = useSearchParams();
   const rubro = params.get('rubro');
   // OR-B4-054: «?tema=oscuro» previews the dark style the tracking screens will use.
@@ -80,13 +80,11 @@ export default function Mapa() {
 
   return (
     <div className="wx">
-      <header className="wx-top">
-        <Link to="/explorar" className="wx-brand" aria-label="Wapsell, explorar">
-          wapsell<span>.</span>
+      <header className="wx-page-top">
+        <Link to="/explorar" aria-label="Volver a Inicio" className="wx-back">
+          <ChevronLeft size={22} aria-hidden="true" />
         </Link>
-        <Link to={buyer ? '/cuenta' : '/es/auth/login?redirectTo=%2Fmapa'} className="wx-account">
-          {buyer ? `Hola, ${buyer.nombre.split(' ')[0]}` : 'Ingresar'}
-        </Link>
+        <h1>Mapa</h1>
       </header>
 
       <div className="wx-tools">
@@ -158,6 +156,9 @@ export default function Mapa() {
                   <span className="wx-near__right">
                     {n.km !== null ? <em>{distanceLabel(n.km)}</em> : null}
                     <OpenNow open={n.abiertoAhora} />
+                  </span>
+                  <span className="wx-near__cta" aria-hidden="true">
+                    Ver tienda
                   </span>
                 </Link>
               </li>
