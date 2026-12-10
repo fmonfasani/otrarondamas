@@ -143,3 +143,13 @@ export function orderToTrack(volver: string | null): string | null {
   const match = /^pedido:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(volver ?? '');
   return match ? match[1] : null;
 }
+
+/** P04-V04 — the time each step happened (null when it did not yet, or the API does not say). */
+export function trackingStepTimes(order: TrackedOrder): Array<string | null> {
+  const delivery = isDelivery(order);
+  const times = delivery
+    ? [order.creadoAt, order.aceptadoAt, order.listoAt, order.salioAt, order.entregadoAt]
+    : [order.creadoAt, order.aceptadoAt, order.listoAt, order.entregadoAt];
+  const { reached } = trackingSteps(order);
+  return times.map((at, index) => (index <= reached ? clockOf(at) : null));
+}
