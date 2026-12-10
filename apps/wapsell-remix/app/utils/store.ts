@@ -84,6 +84,46 @@ export function setQuantity(lines: CartLine[], productoId: string, cantidad: num
   return lines.map((line) => (line.productoId === productoId ? { ...line, cantidad } : line)).filter((line) => line.cantidad > 0);
 }
 
+/**
+ * P04-V03 — one line of the order draft as the customer reviews it: the catalog on screen adds the
+ * photo, the price before a discount and how many are left. A product not on screen shows just
+ * its saved name and price.
+ */
+export type DraftLine = CartLine & {
+  foto: string | null;
+  antes: number | null;
+  stock: number | null;
+  /** «Quedan 3» when few are left, «Sin stock suficiente» when it asks for more than there is. */
+  aviso: string | null;
+  importe: number;
+};
+
+const FEW_LEFT = 5;
+
+export function draftLines(lines: CartLine[], products: StoreProduct[]): DraftLine[] {
+  const byId = new Map(products.map((p) => [p.productoId, p]));
+  return lines.map((line) => {
+    const product = byId.get(line.productoId);
+    const stock = product ? product.stockTotal : null;
+    const before = product?.precioSinDescuento ? Number(product.precioSinDescuento) : null;
+    let aviso: string | null = null;
+    if (product && (!product.disponible || line.cantidad > product.stockTotal)) aviso = 'Sin stock suficiente';
+    else if (stock !== null && stock <= FEW_LEFT) aviso = stock === 1 ? 'Queda 1' : `Quedan ${stock}`;
+    return {
+      ...line,
+      foto: product?.foto ?? null,
+      antes: before && before > Number(line.precio) ? before : null,
+      stock,
+      aviso,
+      importe: Number(line.precio) * line.cantidad,
+    };
+  });
+}
+
+/** P04-V03 — what the discounts save on the whole draft (price before minus today's price). */
+export const draftSavings = (lines: DraftLine[]) =>
+  lines.reduce((sum, line) => sum + (line.antes ? (line.antes - Number(line.precio)) * line.cantidad : 0), 0);
+
 export const cartTotal = (lines: CartLine[]) => lines.reduce((sum, line) => sum + Number(line.precio) * line.cantidad, 0);
 export const cartCount = (lines: CartLine[]) => lines.reduce((sum, line) => sum + line.cantidad, 0);
 
