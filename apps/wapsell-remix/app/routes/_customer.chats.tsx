@@ -93,7 +93,7 @@ export default function Chats() {
         <ul className="wch-list">
           {rows.map((r) => (
             <li key={r.tienda.slug}>
-              <Link to={`/tienda/${r.tienda.slug}/chat`} className="wch-row" onClick={() => trackP02('conversation_selected', { tienda: r.tienda.slug, noLeidos: r.noLeidos })}>
+              <Link to={`/tienda/${r.tienda.slug}/chat?desde=chats`} className="wch-row" onClick={() => trackP02('conversation_selected', { tienda: r.tienda.slug, noLeidos: r.noLeidos })}>
                 <BrandMark
                   logo={r.tienda.marca?.logo}
                   paleta={r.tienda.marca?.paleta}

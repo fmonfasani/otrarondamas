@@ -5,7 +5,7 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
-import { Link, useFetcher, useLoaderData } from 'react-router';
+import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Bell, BellRing, Bold, Camera, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
 import { contactText, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
@@ -95,6 +95,9 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 
 const MAX_LENGTH = 2000;
 
+/** P04-V02: keep «came from the inbox» through the store's sign-in. */
+const chatBack = (request: Request) => (new URL(request.url).searchParams.get('desde') === 'chats' ? 'chat-bandeja' : 'chat');
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
   const store = await fetchStore(slug).catch(() => {
@@ -102,13 +105,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   const customer = await getStoreCustomer(request, slug);
-  if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=chat`);
+  if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}`);
   try {
     const chat = await fetchCustomerChat(customer.jwt, slug, new URL(request.url).searchParams.get('antes'));
     return data({ store, customer: { nombre: customer.nombre }, chat, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-      throw redirect(`/tienda/${slug}/cuenta?volver=chat`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
+      throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
     }
     return data({
       store,
@@ -215,6 +218,7 @@ type ContactPicker = {
 
 export default function CustomerChat() {
   const { store, customer, chat: newest, error } = useLoaderData<typeof loader>();
+  const fromInbox = useSearchParams()[0].get('desde') === 'chats';
   // Paquete 1 F2: older pages the customer asked for, above the newest page (which stays live).
   const olderPage = useFetcher<typeof loader>();
   const [older, setOlder] = useState<typeof newest.messages>([]);
@@ -488,7 +492,12 @@ export default function CustomerChat() {
       </StoreHeader>
       <section className="chat-screen store-chat-screen" aria-label={`Mensajes con ${store.nombre}`}>
         <header className="chat-head">
-          <Link className="chat-head__back chat-only-mobile" to={`/tienda/${store.slug}`} aria-label="Volver a la tienda">
+          {/* P04-V02: opened from the inbox, back goes to every chat; otherwise to the store. */}
+          <Link
+            className="chat-head__back chat-only-mobile"
+            to={fromInbox ? '/chats' : `/tienda/${store.slug}`}
+            aria-label={fromInbox ? 'Volver a mis chats' : 'Volver a la tienda'}
+          >
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
           <ChatAvatar name={store.nombre} letters={storeMark(store.nombre)} tone="store" online={Boolean(chat.tiendaEnLinea)} />
