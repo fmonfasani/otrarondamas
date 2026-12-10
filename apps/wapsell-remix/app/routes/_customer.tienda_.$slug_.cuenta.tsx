@@ -75,6 +75,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export function afterSignIn(slug: string, volver: string | null) {
   if (volver === 'carrito') return `/tienda/${slug}?carrito=1`;
   if (volver === 'chat') return `/tienda/${slug}/chat`;
+  if (volver === 'chat-bandeja') return `/tienda/${slug}/chat?desde=chats`;
   // OR-B4-055: the link to pay a checkout (sent in the chat) asked to sign in first.
   const checkout = checkoutToPay(volver);
   if (checkout) return `/tienda/${slug}/pagar/${checkout}`;
@@ -174,7 +175,7 @@ function SignIn({
   const [params] = useSearchParams();
   const busy = navigation.state !== 'idle';
   const volver = params.get('volver') ?? '';
-  const back = volver === 'carrito' || volver === 'chat' || checkoutToPay(volver) ? `?volver=${volver}` : '';
+  const back = volver === 'carrito' || volver === 'chat' || volver === 'chat-bandeja' || checkoutToPay(volver) ? `?volver=${volver}` : '';
 
   return (
     <>
