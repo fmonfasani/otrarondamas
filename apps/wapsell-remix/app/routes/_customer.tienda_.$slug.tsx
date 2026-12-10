@@ -17,6 +17,8 @@ import { getStoreCustomer, signOutCookie } from '~/services/customer-session.ser
 import { fetchStore, fetchStoreCatalog, loadServerCart, placeCustomerOrder, replaceServerCart } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
 import {
+  draftLines,
+  draftSavings,
   addToCart,
   cartCount,
   cartTotal,
@@ -161,6 +163,7 @@ export default function Store() {
 
   const stockOf = (productoId: string) => products.find((p) => p.productoId === productoId)?.stockTotal ?? Infinity;
   const total = cartTotal(cart);
+  const savings = draftSavings(draftLines(cart, products));
   const items = itemsJson(cart);
 
   return (
@@ -231,23 +234,41 @@ export default function Store() {
           <button type="button" className="cart-dismiss" aria-label="Cerrar carrito" onClick={() => setCartOpen(false)} />
           <aside className="cart-panel" aria-label="Tu pedido">
             <div className="cart-heading">
-              <div><span className="eyebrow">TU COMPRA</span><h2>Mi pedido</h2></div>
+              <div><span className="eyebrow">TU COMPRA</span><h2>Mi pedido</h2>{cart.length ? <span className="draft-badge">Borrador · {cartCount(cart) === 1 ? '1 unidad' : `${cartCount(cart)} unidades`}</span> : null}</div>
               <button type="button" className="close-cart" onClick={() => setCartOpen(false)} aria-label="Cerrar carrito">×</button>
             </div>
             {cart.length === 0 ? <p className="empty-cart">Todavía no agregaste productos.</p> : (
               <>
                 <div className="cart-lines">
-                  {cart.map((line) => (
+                  {draftLines(cart, products).map((line) => (
                     <div className="cart-line" key={line.productoId}>
-                      <div className="line-copy"><strong>{line.nombre}</strong><span>{formatMoney(line.precio)}</span></div>
-                      <div className="quantity-control">
-                        <button type="button" onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad - 1))} aria-label={`Restar ${line.nombre}`}>−</button>
-                        <span>{line.cantidad}</span>
-                        <button type="button" disabled={line.cantidad >= stockOf(line.productoId)} onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad + 1))} aria-label={`Sumar ${line.nombre}`}>+</button>
+                      {line.foto ? (
+                        <img className="cart-line__photo" src={storePhotoSrc(store.slug, line.productoId, line.foto)} alt="" loading="lazy" />
+                      ) : (
+                        <span className="cart-line__photo cart-line__photo--empty" aria-hidden="true">{line.nombre.charAt(0)}</span>
+                      )}
+                      <div className="line-copy">
+                        <strong>{line.nombre}</strong>
+                        <span>
+                          {line.antes ? <del>{formatMoney(line.antes)}</del> : null} {formatMoney(line.precio)} c/u
+                        </span>
+                        {line.aviso ? <small className={line.aviso.startsWith('Sin') ? 'line-alert' : 'line-few'}>{line.aviso}</small> : null}
+                        <button type="button" className="line-remove" onClick={() => setCart((lines) => setQuantity(lines, line.productoId, 0))}>
+                          Quitar
+                        </button>
+                      </div>
+                      <div className="line-side">
+                        <div className="quantity-control">
+                          <button type="button" onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad - 1))} aria-label={`Restar ${line.nombre}`}>−</button>
+                          <span>{line.cantidad}</span>
+                          <button type="button" disabled={line.cantidad >= stockOf(line.productoId)} onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad + 1))} aria-label={`Sumar ${line.nombre}`}>+</button>
+                        </div>
+                        <b>{formatMoney(line.importe)}</b>
                       </div>
                     </div>
                   ))}
                 </div>
+                <button type="button" className="line-add" onClick={() => setCartOpen(false)}>+ Agregar más productos</button>
                 {signedIn ? (
                   <CheckoutDelivery
                     slug={store.slug}
@@ -258,8 +279,10 @@ export default function Store() {
                     onChange={setDelivery}
                   />
                 ) : null}
+                <div className="cart-total cart-total--part"><span>Subtotal</span><strong>{formatMoney(total)}</strong></div>
+                {savings > 0 ? <p className="draft-savings">Ya incluye {formatMoney(savings)} de descuentos.</p> : null}
                 {delivery.fee > 0 ? (
-                  <div className="cart-total cart-total--part"><span>Productos</span><strong>{formatMoney(total)}</strong></div>
+                  <div className="cart-total cart-total--part"><span>Envío</span><strong>{formatMoney(delivery.fee)}</strong></div>
                 ) : null}
                 <div className="cart-total">
                   <span>{delivery.fee > 0 ? 'Total con envío' : 'Total estimado'}</span>
