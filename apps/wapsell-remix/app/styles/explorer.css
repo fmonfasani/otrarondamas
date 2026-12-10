@@ -88,6 +88,11 @@
 .wx-didyoumean a { color: var(--wx-orange); font-weight: 700; }
 .wx-section h2 small { color: var(--wx-muted); font-size: 14px; font-weight: 500; }
 .wx-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 170px), 1fr)); gap: 12px; padding: 0 16px; }
+.wx-results--stores { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.wx-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 12px 16px 0; border-bottom: 1px solid var(--wx-line); scrollbar-width: none; }
+.wx-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-bottom: 3px solid transparent; color: var(--wx-muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wx-tab small { padding: 1px 7px; border-radius: 999px; background: var(--wx-line); color: var(--wx-ink); font-size: 11px; }
+.wx-tab.is-on { border-bottom-color: var(--action-primary); color: var(--wx-ink); }
 .wx-results .wx-pcard { flex: none; }
 /* Step 3b — the heart, «Mis favoritos» and «Lo que más se busca». */
 .wx-pcard { position: relative; display: flex; flex: 0 0 160px; min-width: 0; }
@@ -123,7 +128,7 @@
   .wx-suggest { left: 32px; right: 32px; }
   .wx-filters[open]::before { display: none; }
   .wx-sheet { position: absolute; top: calc(100% + 8px); left: 0; right: auto; bottom: auto; width: 320px; max-height: 70vh; padding: 16px; border: 1px solid var(--wx-line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14); }
-  .wx-tools, .wx-active, .wx-results, .wx-pages, .wx-trends { padding-left: 32px; padding-right: 32px; }
+  .wx-tabs, .wx-tools, .wx-active, .wx-results, .wx-pages, .wx-trends { padding-left: 32px; padding-right: 32px; }
   .wx-didyoumean, .wx-more { margin-left: 32px; }
   .wx-top, .wx-search { padding-left: 32px; padding-right: 32px; }
   .wx-search > svg { left: 46px; }
@@ -133,3 +138,4 @@
   .wx-section h2 { margin-left: 32px; }
   .wx-pcard { flex-basis: 190px; }
 }
+.wx-empty__actions { display: flex; flex-wrap: wrap; gap: 8px 20px; }

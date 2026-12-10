@@ -74,6 +74,7 @@ export const P02_EVENTS = [
   'search_submitted',
   'search_suggestion_selected',
   'search_history_cleared',
+  'search_results_tab',
   'search_filter_opened',
   'store_card_viewed',
   'store_profile_viewed',
