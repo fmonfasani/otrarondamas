@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -9,6 +11,30 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../../prisma/company-scoped-prisma.service';
 import { productAuditEntry, recordAudit } from '../../auditoria/product-audit';
 import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from '../catalog-flags';
+import {
+  MAX_PHOTOS as MAX_PHOTOS_PER_PRODUCT,
+  PHOTO_MAX_BYTES,
+  photoPath,
+  photoStorageDir,
+  sniffPhoto,
+} from '../product-photos';
+import { requirePhotoDir } from '../product-photos.service';
+import {
+  type FileCheck,
+  type PhotoColumn,
+  type PhotoGroup,
+  type PhotoRequest,
+  MAX_ZIP_FILES,
+  PHOTO_COLUMNS,
+  PHOTO_ZIP_MAX_BYTES,
+  PhotoZipError,
+  type ZipPhoto,
+  finalOrder,
+  photoColumnOf,
+  photoSummary,
+  planPhotos,
+  readPhotoZip,
+} from './photo-import';
 import {
   type AnalyzedRow,
   type CategoryTree,
@@ -39,8 +65,31 @@ export type RowResult = {
   motivo?: string;
 };
 
-/** The first bytes of an .xlsx (a ZIP file). */
+export type PhotoResult = {
+  codigo: string;
+  resultado: 'AGREGADAS' | 'REEMPLAZADAS' | 'SIN_CAMBIOS' | 'ERROR';
+  fotos: number;
+  motivo?: string;
+};
+
+/** What the FOTOS sheet and the ZIP asked for, as analysed (`ImportacionCatalogo.fotos`). */
+type PhotoPlan = {
+  groups: PhotoGroup[];
+  sinUsar: string[];
+  duplicados: string[];
+};
+
+/** The first bytes of an .xlsx and of a .zip (both are ZIP files). */
 const XLSX_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+/** An analysed import's photos wait this long for a confirmation; then their files are removed. */
+const STAGED_PHOTOS_MS = 24 * 60 * 60 * 1000;
+/** A stored photo name: `<uuid>.<ext>`. */
+const PHOTO_KEY = /^[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
+
+/** Where the photos of an analysed import wait, inside the photos folder. */
+function stagingDir(root: string, companyId: string, importId?: string): string {
+  return path.join(root, 'importaciones', companyId, ...(importId ? [importId] : []));
+}
 
 /**
  * Bulk load of goods (Owner, 2026-12-10), stage 1: the PRODUCTOS sheet. Analysing stores what each
@@ -121,8 +170,17 @@ export class CatalogImportService {
     );
   }
 
-  /** Reads and checks a spreadsheet; stores the analysis for review and confirmation. */
-  async analyze(companyId: string, userId: string, file: { originalname: string; buffer: Buffer }) {
+  /**
+   * Reads and checks a spreadsheet, and the ZIP of photos when there is one; stores the analysis
+   * for review and confirmation. The photos that pass wait in a folder of this import (for the
+   * preview's thumbnails) until it is confirmed.
+   */
+  async analyze(
+    companyId: string,
+    userId: string,
+    file: { originalname: string; buffer: Buffer },
+    zip?: { buffer: Buffer },
+  ) {
     if (!file?.buffer?.length) throw new BadRequestException('Elegí el archivo Excel.');
     if (file.buffer.length > IMPORT_MAX_BYTES) {
       throw new BadRequestException('El archivo supera los 10 MB.');
@@ -171,19 +229,195 @@ export class CatalogImportService {
       }
       rows.push(analyzeRow(number, read, tree, existing, seen));
     }
-    if (rows.length === 0) throw new BadRequestException('La hoja PRODUCTOS no tiene productos.');
+    const photoRequests = this.photoRequests(sheets);
+    if (rows.length === 0 && photoRequests.length === 0 && !zip?.buffer?.length) {
+      throw new BadRequestException('La hoja PRODUCTOS no tiene productos.');
+    }
 
+    const id = randomUUID();
+    const photos = await this.analyzePhotos(db, companyId, id, rows, photoRequests, zip);
     const record = await db.importacionCatalogo.create({
       data: {
+        id,
         empresaId: companyId,
         usuarioId: userId,
         archivoNombre: (file.originalname || 'importacion.xlsx').slice(0, 200),
         archivoHash: createHash('sha256').update(file.buffer).digest('hex'),
         resumen: summarize(rows),
         filas: rows as unknown as Prisma.InputJsonValue,
+        ...(photos ? { fotos: photos as unknown as Prisma.InputJsonValue } : {}),
       },
     });
     return this.view(record);
+  }
+
+  /** The rows of the FOTOS sheet, when it has any. */
+  private photoRequests(sheets: SheetCells[]): PhotoRequest[] {
+    const sheet = sheets.find((s) => s.name.trim().toUpperCase() === 'FOTOS');
+    if (!sheet) return [];
+    const columns = new Map<PhotoColumn, number>();
+    const header = [...(sheet.rows.get(1) ?? new Map<number, string>()).entries()].sort(
+      ([a], [b]) => a - b,
+    );
+    for (const [number, text] of header) {
+      const column = photoColumnOf(text);
+      if (column && !columns.has(column)) columns.set(column, number);
+    }
+    const requests: PhotoRequest[] = [];
+    for (let number = 2; number <= sheet.lastRow; number++) {
+      const row = sheet.rows.get(number);
+      const read = (column: PhotoColumn) => {
+        const at = columns.get(column);
+        return at ? cellText(row?.get(at)) : '';
+      };
+      if (PHOTO_COLUMNS.every((column) => !read(column))) continue;
+      if (requests.length >= MAX_ZIP_FILES) {
+        throw new BadRequestException(`La hoja FOTOS tiene más de ${MAX_ZIP_FILES} filas.`);
+      }
+      requests.push({
+        fila: number,
+        codigo: read('codigo_interno'),
+        orden: read('orden_imagen'),
+        archivo: read('nombre_archivo'),
+        url: read('url_origen'),
+        alt: read('texto_alternativo'),
+        principal: read('es_principal'),
+        accion: read('accion'),
+      });
+    }
+    return requests;
+  }
+
+  /**
+   * Plans the photos of each product and puts the good ones in this import's waiting folder.
+   * Null when the import has no photos at all.
+   */
+  private async analyzePhotos(
+    db: ScopedClient,
+    companyId: string,
+    importId: string,
+    rows: AnalyzedRow[],
+    requests: PhotoRequest[],
+    zip: { buffer: Buffer } | undefined,
+  ): Promise<PhotoPlan | null> {
+    if (!requests.length && !zip?.buffer?.length) return null;
+    let files = new Map<string, ZipPhoto>();
+    let duplicados: string[] = [];
+    if (zip?.buffer?.length) {
+      if (zip.buffer.length > PHOTO_ZIP_MAX_BYTES) {
+        throw new BadRequestException('El ZIP de fotos supera los 50 MB. Partilo en varios.');
+      }
+      if (!zip.buffer.subarray(0, 4).equals(XLSX_MAGIC)) {
+        throw new BadRequestException('El archivo de fotos no es un ZIP.');
+      }
+      try {
+        ({ files, duplicated: duplicados } = readPhotoZip(zip.buffer));
+      } catch (error) {
+        throw new BadRequestException(
+          error instanceof PhotoZipError ? error.message : 'No pudimos leer el ZIP de fotos.',
+        );
+      }
+    }
+
+    const products = await db.producto.findMany({
+      select: { codigoInterno: true, _count: { select: { ProductoFoto: true } } },
+    });
+    const counts = new Map(
+      products.map((p) => [p.codigoInterno.toLowerCase(), p._count.ProductoFoto]),
+    );
+    for (const row of rows) {
+      if (row.accion === 'CREAR' && row.estado === 'VALIDO')
+        counts.set(row.codigo.toLowerCase(), 0);
+    }
+    const checks = new Map<string, FileCheck>();
+    const check = (archivo: string): FileCheck | null => {
+      const key = archivo.toLowerCase();
+      const photo = files.get(key);
+      if (!photo) return null;
+      if (!checks.has(key)) checks.set(key, this.checkFile(photo, duplicados));
+      return checks.get(key) ?? null;
+    };
+    const plan = planPhotos({
+      requests,
+      zipNames: [...files.values()].map((photo) => photo.name),
+      product: (codigo) => {
+        const photos = counts.get(codigo.toLowerCase());
+        return photos === undefined ? null : { photos };
+      },
+      file: check,
+      newKey: (ext) => `${randomUUID()}.${ext}`,
+    });
+
+    const planned = plan.groups.flatMap((g) => g.fotos);
+    if (planned.length) {
+      const root = requirePhotoDir();
+      await this.sweepStaging(root, companyId);
+      const dir = stagingDir(root, companyId, importId);
+      await fs.mkdir(dir, { recursive: true });
+      for (const photo of planned) {
+        const data = files.get(photo.archivo.toLowerCase())?.data;
+        if (data) await fs.writeFile(path.join(dir, photo.key), data);
+      }
+    }
+    return { groups: plan.groups, sinUsar: plan.sinUsar, duplicados };
+  }
+
+  /** A file of the ZIP as a photo: by its content, like a photo uploaded one by one. */
+  private checkFile(photo: ZipPhoto, duplicados: string[]): FileCheck {
+    if (duplicados.some((name) => name.toLowerCase() === photo.name.toLowerCase())) {
+      return { ok: false, motivo: 'hay dos archivos con ese nombre en el ZIP.' };
+    }
+    if (!photo.data || photo.size > PHOTO_MAX_BYTES) {
+      return { ok: false, motivo: 'pesa más de 5 MB.' };
+    }
+    const kind = sniffPhoto(Buffer.from(photo.data));
+    if (!kind) return { ok: false, motivo: 'no es una foto JPG, PNG o WebP.' };
+    return { ok: true, mimeType: kind.mimeType, ext: kind.ext, size: photo.size };
+  }
+
+  /** Removes the waiting photos of this business's imports analysed long ago and never confirmed. */
+  private async sweepStaging(root: string, companyId: string) {
+    const dir = stagingDir(root, companyId);
+    let entries: string[] = [];
+    try {
+      entries = await fs.readdir(dir);
+    } catch {
+      return;
+    }
+    const before = Date.now() - STAGED_PHOTOS_MS;
+    for (const entry of entries) {
+      const full = path.join(dir, entry);
+      const stat = await fs.stat(full).catch(() => null);
+      if (stat && stat.mtimeMs < before) await fs.rm(full, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * A photo of an import, for the preview's thumbnail: from the waiting folder, or (once
+   * confirmed) the product photo it became. Only photos this import planned are served.
+   */
+  async photoFile(companyId: string, id: string, key: string) {
+    if (!PHOTO_KEY.test(key)) throw new NotFoundException('Foto no encontrada');
+    const record = await this.prismaFactory
+      .forCompany(companyId)
+      .importacionCatalogo.findUnique({ where: { id } });
+    const plan = record?.fotos as PhotoPlan | null | undefined;
+    const photo = plan?.groups.flatMap((g) => g.fotos).find((f) => f.key === key);
+    const root = photoStorageDir();
+    if (!photo || !root) throw new NotFoundException('Foto no encontrada');
+    for (const full of [
+      path.join(stagingDir(root, companyId, id), key),
+      photoPath(root, `${companyId}/${key}`),
+    ]) {
+      if (!full) continue;
+      try {
+        await fs.access(full);
+        return { path: full, mimeType: photo.mimeType };
+      } catch {
+        // Not there: try the next place.
+      }
+    }
+    throw new NotFoundException('Foto no encontrada');
   }
 
   async get(companyId: string, id: string) {
@@ -199,11 +433,24 @@ export class CatalogImportService {
    * that stopped halfway resumes after the last batch it applied (each batch moves `aplicadas` in
    * the same transaction as its products).
    */
-  async confirm(companyId: string, userId: string, id: string) {
+  async confirm(
+    companyId: string,
+    userId: string,
+    id: string,
+    options: { reemplazarFotos?: boolean } = {},
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
     const record = await db.importacionCatalogo.findUnique({ where: { id } });
     if (!record) throw new NotFoundException('Importación no encontrada');
     if (record.estado === 'CONFIRMADA') return this.view(record);
+    const plan = record.fotos as PhotoPlan | null;
+    const replaces = plan?.groups.some((g) => g.estado === 'VALIDO' && g.accion === 'REEMPLAZAR');
+    // Replacing photos deletes the ones the products have: it needs its own, explicit yes.
+    if (replaces && !options.reemplazarFotos) {
+      throw new BadRequestException(
+        'Esta importación reemplaza fotos de productos. Confirmá el reemplazo para seguir.',
+      );
+    }
 
     const staleBefore = new Date(Date.now() - STALE_MS);
     const taken = await db.importacionCatalogo.updateMany({
@@ -235,11 +482,175 @@ export class CatalogImportService {
         });
       });
     }
+    if (plan) await this.applyPhotos(db, companyId, userId, id, plan);
     const done = await db.importacionCatalogo.update({
       where: { id },
       data: { estado: 'CONFIRMADA', confirmadaAt: new Date() },
     });
+    const root = photoStorageDir();
+    if (root) await fs.rm(stagingDir(root, companyId, id), { recursive: true, force: true });
     return this.view(done);
+  }
+
+  /**
+   * The photos, one product at a time, after the products (so a product created by this import
+   * gets its photos). Each product's photos are one transaction that also records its result:
+   * an interrupted confirmation resumes with the next product.
+   */
+  private async applyPhotos(
+    db: ScopedClient,
+    companyId: string,
+    userId: string,
+    id: string,
+    plan: PhotoPlan,
+  ) {
+    const current = await db.importacionCatalogo.findUnique({ where: { id } });
+    const done = ((current?.fotosResultado as PhotoResult[] | null) ?? []).length;
+    for (const group of plan.groups.slice(done)) {
+      const result = await this.applyPhotoGroup(db, companyId, userId, id, group);
+      if (result.removed.length) {
+        const root = photoStorageDir();
+        for (const key of result.removed) {
+          const full = root ? photoPath(root, key) : null;
+          if (full) await fs.rm(full, { force: true });
+        }
+      }
+    }
+  }
+
+  private async applyPhotoGroup(
+    db: ScopedClient,
+    companyId: string,
+    userId: string,
+    id: string,
+    group: PhotoGroup,
+  ): Promise<{ removed: string[] }> {
+    const record = async (tx: ScopedTx, result: PhotoResult) => {
+      const current = await tx.importacionCatalogo.findUnique({ where: { id } });
+      const results = (current?.fotosResultado as PhotoResult[] | null) ?? [];
+      results.push(result);
+      await tx.importacionCatalogo.update({
+        where: { id },
+        data: {
+          fotosResultado: results as unknown as Prisma.InputJsonValue,
+          confirmadaAt: new Date(),
+        },
+      });
+    };
+    const fail = async (motivo: string) => {
+      await db.$transaction((tx) =>
+        record(tx, { codigo: group.codigo, resultado: 'ERROR', fotos: 0, motivo }),
+      );
+      return { removed: [] };
+    };
+    if (group.estado !== 'VALIDO') return fail(group.errores.map((e) => e.motivo).join(' '));
+    if (group.accion === 'CONSERVAR' || group.fotos.length === 0) {
+      await db.$transaction((tx) =>
+        record(tx, { codigo: group.codigo, resultado: 'SIN_CAMBIOS', fotos: 0 }),
+      );
+      return { removed: [] };
+    }
+
+    // The files first, to their final place (same names on a retry: copying again is harmless).
+    const root = requirePhotoDir();
+    const copied: string[] = [];
+    for (const photo of group.fotos) {
+      const storageKey = `${companyId}/${photo.key}`;
+      const target = photoPath(root, storageKey) as string;
+      try {
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(path.join(stagingDir(root, companyId, id), photo.key), target);
+        copied.push(target);
+      } catch {
+        const already = await fs.access(target).then(
+          () => true,
+          () => false,
+        );
+        if (!already) {
+          await Promise.all(copied.map((file) => fs.rm(file, { force: true })));
+          return fail('Las fotos ya no están en el servidor: volvé a subir el Excel y el ZIP.');
+        }
+      }
+    }
+
+    let removed: string[] = [];
+    let error: string | null = null;
+    await db.$transaction(
+      async (tx) => {
+        const product = await tx.producto.findFirst({
+          where: { codigoInterno: { equals: group.codigo, mode: 'insensitive' } },
+          select: { id: true, nombre: true },
+        });
+        const existing = product
+          ? await tx.productoFoto.findMany({
+              where: { productoId: product.id },
+              orderBy: { orden: 'asc' },
+              select: { id: true, storageKey: true },
+            })
+          : [];
+        const kept = group.accion === 'REEMPLAZAR' ? [] : existing;
+        if (!product) error = 'El producto no se creó: revisá su fila en PRODUCTOS.';
+        else if (kept.length + group.fotos.length > MAX_PHOTOS_PER_PRODUCT) {
+          error = `El producto ya tiene ${kept.length} fotos: con estas pasaría de ${MAX_PHOTOS_PER_PRODUCT}.`;
+        }
+        if (error || !product) {
+          await record(tx, {
+            codigo: group.codigo,
+            resultado: 'ERROR',
+            fotos: 0,
+            motivo: error ?? '',
+          });
+          return;
+        }
+        if (group.accion === 'REEMPLAZAR' && existing.length) {
+          await tx.productoFoto.deleteMany({ where: { id: { in: existing.map((p) => p.id) } } });
+          removed = existing.map((p) => p.storageKey);
+        }
+        const added: string[] = [];
+        for (const [index, photo] of group.fotos.entries()) {
+          const created = await tx.productoFoto.create({
+            data: {
+              empresaId: companyId,
+              productoId: product.id,
+              orden: kept.length + index + 1000,
+              storageKey: `${companyId}/${photo.key}`,
+              mimeType: photo.mimeType,
+              sizeBytes: photo.sizeBytes,
+              origenArchivo: photo.archivo.slice(0, 255),
+              textoAlternativo: photo.alt,
+            },
+            select: { id: true },
+          });
+          added.push(created.id);
+        }
+        const order = finalOrder(
+          kept.map((p) => p.id),
+          added,
+          group.fotos[0]?.principal ?? false,
+        );
+        for (const [orden, photoId] of order.entries()) {
+          await tx.productoFoto.update({ where: { id: photoId }, data: { orden } });
+        }
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PRODUCTO_EDITADO',
+          entidad: 'Producto',
+          entidadId: product.id,
+          antes: { nombre: product.nombre, fotos: existing.length },
+          despues: { nombre: product.nombre, fotos: order.length, origen: 'importacion' },
+        });
+        await record(tx, {
+          codigo: group.codigo,
+          resultado: group.accion === 'REEMPLAZAR' ? 'REEMPLAZADAS' : 'AGREGADAS',
+          fotos: added.length,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    if (error) {
+      await Promise.all(copied.map((file) => fs.rm(file, { force: true })));
+      return { removed: [] };
+    }
+    return { removed };
   }
 
   private async applyRow(
@@ -391,6 +802,27 @@ export class CatalogImportService {
     }));
   }
 
+  private photoView(plan: PhotoPlan | null) {
+    if (!plan) return null;
+    return {
+      resumen: photoSummary(plan.groups),
+      sinUsar: plan.sinUsar,
+      grupos: plan.groups.map((group) => ({
+        codigo: group.codigo,
+        accion: group.accion,
+        filas: group.filas,
+        estado: group.estado,
+        errores: group.errores,
+        fotos: group.fotos.map((photo) => ({
+          archivo: photo.archivo,
+          principal: photo.principal,
+          alt: photo.alt,
+          miniatura: photo.key,
+        })),
+      })),
+    };
+  }
+
   private view(record: Prisma.ImportacionCatalogoGetPayload<object>) {
     const rows = record.filas as unknown as AnalyzedRow[];
     return {
@@ -409,6 +841,8 @@ export class CatalogImportService {
         errores: row.errores,
       })),
       resultado: (record.resultado as RowResult[] | null) ?? null,
+      fotos: this.photoView(record.fotos as PhotoPlan | null),
+      fotosResultado: (record.fotosResultado as PhotoResult[] | null) ?? null,
     };
   }
 }

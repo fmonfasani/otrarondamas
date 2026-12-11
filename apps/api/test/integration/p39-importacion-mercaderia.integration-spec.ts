@@ -1,4 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import { zipSync } from 'fflate';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -12,6 +16,9 @@ import { readXlsx, writeXlsx } from '../../src/catalog/import/xlsx';
  * created. Confirming applies only the valid rows, with the same audit entries as the form, never
  * touches stock, and a second confirmation creates nothing twice. Another business's products and
  * imports are out of reach, and a seller without the permission cannot import.
+ *
+ * Stage 2: photos from a ZIP (FOTOS sheet or `CODIGO__01.jpg` names) are previewed, then stored as
+ * any product photo, main photo first; replacing a product's photos needs its own yes.
  */
 describe('P39 — importación masiva de mercadería', () => {
   const PORT = '3490';
@@ -23,6 +30,17 @@ describe('P39 — importación masiva de mercadería', () => {
   let other: string;
   let familyName: string;
   const people: Record<string, { usuarioId: string; auth: string }> = {};
+  const storage = mkdtempSync(path.join(tmpdir(), 'p39-fotos-'));
+  const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70]);
+  const PHOTO_HEADERS = [
+    'codigo_interno',
+    'orden_imagen',
+    'nombre_archivo',
+    'url_origen',
+    'texto_alternativo',
+    'es_principal',
+    'accion',
+  ];
 
   const HEADERS = [
     'accion',
@@ -47,6 +65,16 @@ describe('P39 — importación masiva de mercadería', () => {
 
   async function xlsx(rows: Array<Array<string | number | null>>): Promise<Buffer> {
     return Buffer.from(writeXlsx([{ name: 'PRODUCTOS', rows: [HEADERS, ...rows] }]));
+  }
+
+  /** PRODUCTOS and FOTOS sheets (`photos` rows follow PHOTO_HEADERS). */
+  function workbook(rows: Array<Array<string | number | null>>, photos: string[][]): Buffer {
+    return Buffer.from(
+      writeXlsx([
+        { name: 'PRODUCTOS', rows: [HEADERS, ...rows] },
+        { name: 'FOTOS', rows: [PHOTO_HEADERS, ...photos] },
+      ]),
+    );
   }
 
   const code = (key: string) => `P39-${key}-${suffix}`;
@@ -162,7 +190,7 @@ describe('P39 — importación masiva de mercadería', () => {
         marca: 'Vieja',
       },
     });
-    server = spawnApi({ PORT });
+    server = spawnApi({ PORT, CATALOG_STORAGE_DIR: storage });
     await waitPort(Number(PORT));
   }, 120000);
 
@@ -174,6 +202,7 @@ describe('P39 — importación masiva de mercadería', () => {
       ).map((u) => u.id);
       await prisma.auditLog.deleteMany({ where: { empresaId } });
       await prisma.importacionCatalogo.deleteMany({ where: { empresaId } });
+      await prisma.productoFoto.deleteMany({ where: { empresaId } });
       await prisma.producto.deleteMany({ where: { empresaId } });
       await prisma.subtipo.deleteMany({ where: { empresaId } });
       await prisma.tipo.deleteMany({ where: { empresaId } });
@@ -186,6 +215,7 @@ describe('P39 — importación masiva de mercadería', () => {
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma.$disconnect();
+    rmSync(storage, { recursive: true, force: true });
   });
 
   let importId: string;
@@ -339,5 +369,101 @@ describe('P39 — importación masiva de mercadería', () => {
       .attach('archivo', Buffer.from('codigo;nombre\n1;x'), 'mercaderia.csv')
       .expect(400);
     await upload('seller', await xlsx([row('CREAR', 'S')])).expect(403);
+  });
+
+  let photoImport: string;
+  const photosOf = async (key: string) =>
+    prisma.productoFoto.findMany({
+      where: { empresaId: company, Producto: { codigoInterno: code(key) } },
+      orderBy: { orden: 'asc' },
+    });
+
+  it('photos from a ZIP are previewed and, once confirmed, stored main photo first', async () => {
+    const zip = Buffer.from(
+      zipSync({
+        'fotos/frente.jpg': JPG,
+        'fotos/dorso.jpg': JPG,
+        [`fotos/${code('F')}__03.jpg`]: JPG,
+        'fotos/notas.txt': new Uint8Array([104, 111, 108, 97]),
+      }),
+    );
+    const file = workbook(
+      [row('CREAR', 'F')],
+      [
+        [code('F'), '2', 'frente.jpg', '', '', '', ''],
+        [code('F'), '1', 'dorso.jpg', '', 'Dorso de la botella', 'Sí', 'AGREGAR'],
+        [code('EXIST'), '', 'falta.jpg', '', '', '', ''],
+      ],
+    );
+    const res = await request(BASE)
+      .post('/catalogo/importaciones')
+      .set('Authorization', people.owner.auth)
+      .attach('archivo', file, 'mercaderia.xlsx')
+      .attach('fotos', zip, 'fotos.zip')
+      .expect(201);
+    photoImport = res.body.id;
+    expect(res.body.fotos.resumen).toEqual({ productos: 2, conError: 1, fotos: 3, reemplazan: 0 });
+    expect(res.body.fotos.sinUsar).toEqual(['notas.txt']);
+    const [f, exist] = res.body.fotos.grupos;
+    expect(f.fotos.map((p: { archivo: string }) => p.archivo)).toEqual([
+      'dorso.jpg',
+      'frente.jpg',
+      `${code('F')}__03.jpg`,
+    ]);
+    expect(exist.errores[0].motivo).toContain('falta.jpg');
+    // Thumbnails: only for this business.
+    const thumb = `/catalogo/importaciones/${photoImport}/fotos/${f.fotos[0].miniatura}`;
+    await request(BASE)
+      .get(thumb)
+      .set('Authorization', people.owner.auth)
+      .expect(200)
+      .expect('Content-Type', 'image/jpeg');
+    await request(BASE).get(thumb).set('Authorization', people.stranger.auth).expect(404);
+    expect(await photosOf('EXIST')).toHaveLength(0);
+
+    const done = await confirm('owner', photoImport).expect(200);
+    expect(
+      done.body.fotosResultado.map((r: { resultado: string; fotos: number }) => [
+        r.resultado,
+        r.fotos,
+      ]),
+    ).toEqual([
+      ['AGREGADAS', 3],
+      ['ERROR', 0],
+    ]);
+    const stored = await photosOf('F');
+    expect(stored.map((p) => [p.orden, p.origenArchivo, p.textoAlternativo])).toEqual([
+      [0, 'dorso.jpg', 'Dorso de la botella'],
+      [1, 'frente.jpg', null],
+      [2, `${code('F')}__03.jpg`, null],
+    ]);
+    expect(stored.every((p) => existsSync(path.join(storage, p.storageKey)))).toBe(true);
+    // The waiting folder is gone; the confirmed thumbnail is the product photo now.
+    expect(existsSync(path.join(storage, 'importaciones', company, photoImport))).toBe(false);
+    await request(BASE).get(thumb).set('Authorization', people.owner.auth).expect(200);
+  });
+
+  it('replacing photos needs its own yes, and removes the old files', async () => {
+    const before = await photosOf('F');
+    const res = await request(BASE)
+      .post('/catalogo/importaciones')
+      .set('Authorization', people.owner.auth)
+      .attach(
+        'archivo',
+        workbook([], [[code('F'), '', 'nueva.jpg', '', '', '', 'REEMPLAZAR']]),
+        'm.xlsx',
+      )
+      .attach('fotos', Buffer.from(zipSync({ 'nueva.jpg': JPG })), 'fotos.zip')
+      .expect(201);
+    expect(res.body.fotos.resumen.reemplazan).toBe(1);
+    await confirm('owner', res.body.id).expect(400);
+    expect(await photosOf('F')).toHaveLength(3);
+
+    const done = await confirm('owner', res.body.id).send({ reemplazarFotos: true }).expect(200);
+    expect(done.body.fotosResultado[0]).toMatchObject({ resultado: 'REEMPLAZADAS', fotos: 1 });
+    const after = await photosOf('F');
+    expect(after.map((p) => p.origenArchivo)).toEqual(['nueva.jpg']);
+    expect(before.some((p) => existsSync(path.join(storage, p.storageKey)))).toBe(false);
+    expect(readdirSync(path.join(storage, company))).toHaveLength(1);
   });
 });

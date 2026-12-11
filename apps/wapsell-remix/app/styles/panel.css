@@ -1329,3 +1329,9 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-import__rowshead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); }
 .ws-import__issues { margin: 0; padding-left: var(--space-16); color: var(--status-danger-fg); }
 .ws-import__hint { margin: var(--space-8) 0 0; color: var(--text-secondary); font-size: 13px; }
+.ws-import__photos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-12); }
+.ws-import__photo-group { display: grid; gap: var(--space-8); padding: var(--space-12) 0; border-top: 1px solid var(--border-subtle); }
+.ws-import__thumbs { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-import__thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-small); border: 1px solid var(--border-subtle); }
+.ws-import__thumbs figcaption { font-size: 12px; color: var(--text-secondary); max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-import__replace { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--status-danger-fg); }
