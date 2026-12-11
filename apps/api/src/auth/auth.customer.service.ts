@@ -1,11 +1,43 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
+import { DEFAULT_WEB_APP_URL } from './password-reset.service';
 import { JwtPayload, DossierStatus } from './auth.types';
 import { CustomerRegistrationDto } from './dto/customer-registration.dto';
 import { LoginDto } from './dto/login.dto';
 import { GoogleProfile } from './google.strategy';
+
+/** 7A — the confirmation link of a store account lasts 3 days, like the buyer's. */
+const CONFIRM_TTL_MS = 3 * 24 * 3600 * 1000;
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+/** 7A — the answer to a correct password on an unconfirmed account (the store page matches it). */
+export const EMAIL_NOT_CONFIRMED = 'Confirmá tu email: te mandamos un enlace cuando te registraste';
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** Clears a pending sign-up that was never confirmed: its password and its link stop working. */
+export const CLAIM_UNCONFIRMED = {
+  passwordHash: null,
+  emailTokenHash: null,
+  emailTokenVenceAt: null,
+} as const;
+
+export function confirmStoreEmailHtml(nombre: string, tienda: string, link: string): string {
+  return `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;color:#141413">
+  <h1 style="font-size:22px">¡Hola, ${escapeHtml(nombre.split(' ')[0] || nombre)}!</h1>
+  <p>Creaste tu cuenta para comprar en <strong>${escapeHtml(tienda)}</strong>.</p>
+  <p>Confirmá tu email con este enlace. Sirve una sola vez y vence en 3 días.</p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Confirmar mi email</a></p>
+  <p style="font-size:12px;color:#6b6a65">Si no creaste esta cuenta, ignorá este mail.</p>
+</div>`;
+}
 
 /**
  * RF-17 (docs/spec-login-roles.md): Customer-side authentication.
@@ -21,9 +53,12 @@ import { GoogleProfile } from './google.strategy';
  */
 @Injectable()
 export class AuthCustomerService {
+  private readonly logger = new Logger(AuthCustomerService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly email?: EmailService,
   ) {}
 
   /**
@@ -33,29 +68,87 @@ export class AuthCustomerService {
    * `Usuario`, it also fails (emails are unique across the whole system
    * at the security level, even if they are separate tables).
    */
-  async register(companyId: string, dto: CustomerRegistrationDto) {
-    const customerAlreadyExists = await this.prisma.cliente.findFirst({
-      where: { empresaId: companyId, email: dto.email },
+  async register(companyId: string, dto: CustomerRegistrationDto, slug?: string) {
+    const existing = await this.prisma.cliente.findFirst({
+      where: { empresaId: companyId, email: { equals: dto.email, mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
     });
-    if (customerAlreadyExists) {
+    // 7A — an account nobody confirmed does not block the email: whoever registers again gets a
+    // new link (and the old password stops working). A confirmed one does.
+    if (existing?.emailVerificadoAt || (existing && !existing.passwordHash)) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const customer = await this.prisma.cliente.create({
-      data: {
-        empresaId: companyId,
-        nombre: dto.nombre,
-        email: dto.email,
-        passwordHash,
-        esMayorista: false,
-        // estadoLegajo null para minorista — no aplica (solo mayorista
-        // pasa por el flujo de legajo + aprobación del dueño).
-      },
+    const token = randomBytes(32).toString('base64url');
+    const pending = {
+      nombre: dto.nombre,
+      passwordHash,
+      emailTokenHash: hashToken(token),
+      emailTokenVenceAt: new Date(Date.now() + CONFIRM_TTL_MS),
+    };
+    const customer = existing
+      ? await this.prisma.cliente.update({
+          where: { id: existing.id },
+          data: pending,
+          include: { Empresa: true },
+        })
+      : await this.prisma.cliente.create({
+          data: {
+            ...pending,
+            empresaId: companyId,
+            email: dto.email,
+            esMayorista: false,
+            // estadoLegajo null para minorista — no aplica (solo mayorista
+            // pasa por el flujo de legajo + aprobación del dueño).
+          },
+          include: { Empresa: true },
+        });
+
+    const mailEnviado = await this.sendConfirmation(customer, token, slug);
+    return { pendienteConfirmacion: true, email: customer.email, mailEnviado };
+  }
+
+  private async sendConfirmation(
+    customer: { email: string; nombre: string; Empresa: { nombre: string; slug?: string | null } },
+    token: string,
+    slug?: string,
+  ): Promise<boolean> {
+    const storeSlug = slug ?? customer.Empresa.slug;
+    if (!this.email || !storeSlug) return false;
+    const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    const link = `${base}/tienda/${encodeURIComponent(storeSlug)}/cuenta/confirmar?token=${encodeURIComponent(token)}`;
+    try {
+      await this.email.send(
+        customer.email,
+        `Confirmá tu email para comprar en ${customer.Empresa.nombre}`,
+        confirmStoreEmailHtml(customer.nombre, customer.Empresa.nombre, link),
+      );
+      return true;
+    } catch (error) {
+      this.logger.warn(`store confirmation email failed: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /** 7A — the link of the confirmation email: confirms the account and signs the customer in. */
+  async confirmEmail(companyId: string, token: string) {
+    const customer = token
+      ? await this.prisma.cliente.findFirst({
+          where: { empresaId: companyId, emailTokenHash: hashToken(token) },
+          include: { Empresa: true },
+        })
+      : null;
+    if (!customer?.emailTokenVenceAt || customer.emailTokenVenceAt.getTime() < Date.now()) {
+      throw new BadRequestException('El enlace no es válido o venció. Registrate de nuevo.');
+    }
+    if (customer.activo === false) throw new UnauthorizedException('Cuenta deshabilitada');
+    const confirmed = await this.prisma.cliente.update({
+      where: { id: customer.id },
+      data: { emailVerificadoAt: new Date(), emailTokenHash: null, emailTokenVenceAt: null },
       include: { Empresa: true },
     });
-
-    return this.issueCustomerSession(customer);
+    return this.issueCustomerSession(confirmed);
   }
 
   async login(companyId: string, dto: LoginDto) {
@@ -71,6 +164,10 @@ export class AuthCustomerService {
     const passwordValid = await bcrypt.compare(dto.password, customer.passwordHash);
     if (!passwordValid) {
       throw new UnauthorizedException('Credenciales inválidas');
+    }
+    // 7A — checked after the password, so the answer does not reveal pending accounts.
+    if (!customer.emailVerificadoAt) {
+      throw new UnauthorizedException(EMAIL_NOT_CONFIRMED);
     }
 
     return this.issueCustomerSession(customer);
@@ -101,10 +198,16 @@ export class AuthCustomerService {
     });
     if (customer) {
       if (customer.activo === false) throw new UnauthorizedException('Cuenta deshabilitada');
-      if (!customer.googleId && !holder) {
+      // 7A — Google proves the email: an unconfirmed sign-up with it is claimed (its password,
+      // typed by whoever registered it, stops working).
+      const claim = customer.emailVerificadoAt
+        ? {}
+        : { ...CLAIM_UNCONFIRMED, emailVerificadoAt: new Date() };
+      const link = !customer.googleId && !holder ? { googleId: profile.googleId } : {};
+      if (Object.keys(claim).length || Object.keys(link).length) {
         customer = await this.prisma.cliente.update({
           where: { id: customer.id },
-          data: { googleId: profile.googleId },
+          data: { ...claim, ...link },
           include: { Empresa: true },
         });
       }
@@ -115,6 +218,7 @@ export class AuthCustomerService {
           nombre: profile.nombre,
           email,
           googleId: holder ? null : profile.googleId,
+          emailVerificadoAt: new Date(),
           esMayorista: false,
         },
         include: { Empresa: true },

@@ -55,7 +55,7 @@ export async function signOutCookie(request: Request) {
 
 export type StoreAuthResult =
   | { ok: true; accessToken: string; cliente: { nombre: string; email: string } }
-  | { ok: false; message: string };
+  | { ok: false; message: string; pending?: boolean };
 
 /** Login or registration in the store of `slug`. Messages are fit to show the customer. */
 export async function storeAuth(
@@ -77,18 +77,55 @@ export async function storeAuth(
     accessToken?: string;
     cliente?: { nombre: string; email: string };
     message?: string | string[];
+    pendienteConfirmacion?: boolean;
+    email?: string;
+    mailEnviado?: boolean;
   };
   if (response.ok && payload.accessToken && payload.cliente) {
     return { ok: true, accessToken: payload.accessToken, cliente: payload.cliente };
+  }
+  // 7A — a new account confirms its email before it can sign in.
+  if (response.ok && payload.pendienteConfirmacion) {
+    return {
+      ok: false,
+      pending: true,
+      message: payload.mailEnviado
+        ? `Te mandamos un mail a ${payload.email}. Abrí el enlace para confirmar tu cuenta y listo.`
+        : 'Creamos tu cuenta, pero no pudimos mandarte el mail. Probá registrarte de nuevo en unos minutos.',
+    };
+  }
+  if (response.status === 401 && String(payload.message ?? '').startsWith('Confirmá tu email')) {
+    return { ok: false, message: 'Todavía no confirmaste tu email. Buscá el mail que te mandamos o registrate de nuevo para recibir otro.' };
   }
   if (response.status === 401) return { ok: false, message: 'El email o la contraseña no son correctos.' };
   if (response.status === 400 && mode === 'registro') {
     const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
     return {
       ok: false,
-      message: message?.startsWith('Ya existe') ? 'Ya tenés una cuenta con ese email. Ingresá con tu contraseña.' : 'Revisá los datos e intentá de nuevo.',
+      message: message?.startsWith('Ya existe') ? 'Ya tenés una cuenta con ese email. Ingresá con tu contraseña o con Google.' : 'Revisá los datos e intentá de nuevo.',
     };
   }
   if (response.status === 404) return { ok: false, message: 'Esta tienda no existe.' };
   return { ok: false, message: 'No pudimos completar el ingreso. Probá de nuevo en unos minutos.' };
+}
+
+/** 7A — the link of the confirmation email: the API confirms the account and signs the customer in. */
+export async function confirmStoreEmail(slug: string, token: string): Promise<StoreAuthResult> {
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/auth/cliente/negocio/${encodeURIComponent(slug)}/confirmar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      accessToken?: string;
+      cliente?: { nombre: string; email: string };
+    };
+    if (response.ok && payload.accessToken && payload.cliente) {
+      return { ok: true, accessToken: payload.accessToken, cliente: payload.cliente };
+    }
+  } catch {
+    // falls through to the message below
+  }
+  return { ok: false, message: 'El enlace no es válido o venció.' };
 }

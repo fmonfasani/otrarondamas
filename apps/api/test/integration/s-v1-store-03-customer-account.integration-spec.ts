@@ -4,6 +4,7 @@ import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
+import { registerConfirmed } from './helpers/store-account.fixture';
 import { FakeMercadoPago, placePaidOrder } from './helpers/mercadopago.fixture';
 import {
   createStoreProduct,
@@ -97,10 +98,11 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
   });
 
   it('registers a customer in the Business of the slug', async () => {
-    const res = await request(BASE)
-      .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
-      .send({ nombre: 'Ana Compradora', email, password: secretA })
-      .expect(201);
+    const res = await registerConfirmed(BASE, prisma, companyA.slug, {
+      nombre: 'Ana Compradora',
+      email,
+      password: secretA,
+    });
     expect(res.body.accessToken).toEqual(expect.any(String));
     expect(res.body.cliente).toMatchObject({ email, empresaId: companyA.id, esMayorista: false });
     expect(res.body.cliente).not.toHaveProperty('passwordHash');
@@ -136,8 +138,9 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       .post(`/auth/cliente/negocio/${companyB.slug}/registro`)
       .send({ nombre: 'Ana en B', email, password: secretB })
       .expect(201);
-    expect(res.body.cliente.empresaId).toBe(companyB.id);
-    expect(res.body.cliente.id).not.toBe(customerAId);
+    expect(res.body).toMatchObject({ pendienteConfirmacion: true, email });
+    const inB = await prisma.cliente.findFirst({ where: { empresaId: companyB.id, email } });
+    expect(inB!.id).not.toBe(customerAId);
   });
 
   it('orders as the signed-in customer, filed under their account', async () => {

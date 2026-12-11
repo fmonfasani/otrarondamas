@@ -136,6 +136,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return data({ intent, message: 'Acción desconocida.' }, { status: 400 });
   }
 
+  if (!result.ok && result.pending) return data({ intent, message: result.message, pending: true });
   if (!result.ok) return data({ intent, message: result.message }, { status: 400 });
   return redirect(afterSignIn(slug, text('volver') || null), {
     headers: { 'Set-Cookie': await signInCookie(request, slug, result) },
@@ -194,6 +195,9 @@ function SignIn({
         {params.get('error') === 'comprador' ? (
           <output className="form-error">No pudimos entrar con tu cuenta de Wapsell. Probá de nuevo.</output>
         ) : null}
+        {params.get('error') === 'confirmar' ? (
+          <output className="form-error">El enlace para confirmar tu email no es válido o venció. Registrate de nuevo y te mandamos otro.</output>
+        ) : null}
         {params.get('error') === 'google' ? (
           <output className="form-error">No pudimos ingresar con Google. Probá de nuevo o usá tu email.</output>
         ) : null}
@@ -225,7 +229,9 @@ function SignIn({
               <label>Nombre<input name="nombre" required minLength={2} autoComplete="name" /></label>
               <label>Email<input name="email" type="email" required autoComplete="email" /></label>
               <label>Contraseña <span>(mínimo 8 caracteres)</span><input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
-              {result?.intent === 'register' ? <output className="form-error">{result.message}</output> : null}
+              {result?.intent === 'register' ? (
+                <output className={'pending' in result && result.pending ? 'form-success' : 'form-error'}>{result.message}</output>
+              ) : null}
               <button className="submit-order submit-order--dark" type="submit" disabled={busy}>Crear cuenta</button>
             </Form>
           </div>
