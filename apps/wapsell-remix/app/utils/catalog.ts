@@ -325,3 +325,48 @@ export function brandsOf(products: Array<{ marca: string | null }>): string[] {
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b, 'es'));
 }
+
+/** Mercadería F1 — a presentation of a product (pack x6…), as /presentaciones answers it. */
+export interface Presentation {
+  id: string;
+  nombre: string;
+  /** Base units it holds, as a decimal string. */
+  factorConversion: string;
+  codigoBarras: string | null;
+  /** Null = calculated from the unit price. */
+  precioManual: string | null;
+  orden: number;
+  activo: boolean;
+  /** What it sells at, and what it would sell at calculated. */
+  precio: string;
+  precioCalculado: string;
+}
+
+/** The presentation's request body from the form; a message instead when something is wrong. */
+export function presentationPayload(
+  form: FormData,
+  options: { changePrices: boolean },
+): { ok: true; body: Record<string, unknown> } | { ok: false; message: string } {
+  const nombre = String(form.get('nombre') ?? '').trim();
+  if (!nombre) return { ok: false, message: 'Escribí el nombre (por ejemplo «Pack x6»).' };
+  const factor = parseArsNumber(form.get('factorConversion'));
+  if (factor === null || Number.isNaN(factor) || factor <= 0) {
+    return { ok: false, message: 'Indicá cuántas unidades trae (un número mayor a cero).' };
+  }
+  const body: Record<string, unknown> = {
+    nombre,
+    factorConversion: factor,
+    codigoBarras: String(form.get('codigoBarras') ?? '').trim(),
+  };
+  if (options.changePrices) {
+    const manual = String(form.get('precioManual') ?? '').trim();
+    if (manual) {
+      const price = parseArsNumber(manual);
+      if (price === null || Number.isNaN(price) || price < 0) return { ok: false, message: 'El precio no es válido.' };
+      body.precioManual = price;
+    } else {
+      body.precioManual = null;
+    }
+  }
+  return { ok: true, body };
+}

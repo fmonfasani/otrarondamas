@@ -188,8 +188,14 @@ export class StoreService {
     const resolvedCompanyId = this.companyId(companyId);
     const db = this.prismaFactory.forCompany(resolvedCompanyId);
     const [families, subfamilies] = await Promise.all([
-      db.familia.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
-      db.subfamilia.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
+      db.familia.findMany({
+        where: { activo: true },
+        orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+      }),
+      db.subfamilia.findMany({
+        where: { activo: true },
+        orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+      }),
     ]);
     return { familias: families, subfamilias: subfamilies };
   }

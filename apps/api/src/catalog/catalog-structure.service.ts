@@ -272,6 +272,54 @@ export class CatalogStructureService {
     });
   }
 
+  /**
+   * F1d (Owner 2026-12-11, decision 6) — moves a category or a subcategory one place up or down
+   * among its siblings. The siblings are renumbered 10, 20, 30… in their current order (manual
+   * order first, then name) and the two neighbours swap places, so the order stays tidy.
+   */
+  async move(
+    db: ScopedDb,
+    companyId: string,
+    userId: string,
+    level: 'Familia' | 'Subfamilia',
+    id: string,
+    direction: 'arriba' | 'abajo',
+  ) {
+    return db.$transaction(async (tx) => {
+      const orderBy = [{ orden: 'asc' as const }, { nombre: 'asc' as const }];
+      let siblings: Array<{ id: string; nombre: string }>;
+      if (level === 'Familia') {
+        const found = await tx.familia.findUnique({ where: { id } });
+        if (!found) throw new NotFoundException('Categoría no encontrada');
+        siblings = await tx.familia.findMany({ orderBy, select: { id: true, nombre: true } });
+      } else {
+        const found = await tx.subfamilia.findUnique({ where: { id } });
+        if (!found) throw new NotFoundException('Subcategoría no encontrada');
+        siblings = await tx.subfamilia.findMany({
+          where: { familiaId: found.familiaId },
+          orderBy,
+          select: { id: true, nombre: true },
+        });
+      }
+      const at = siblings.findIndex((s) => s.id === id);
+      const to = direction === 'arriba' ? at - 1 : at + 1;
+      if (to < 0 || to >= siblings.length) return { movido: false };
+      [siblings[at], siblings[to]] = [siblings[to], siblings[at]];
+      for (const [index, sibling] of siblings.entries()) {
+        const data = { orden: (index + 1) * 10 };
+        if (level === 'Familia') await tx.familia.update({ where: { id: sibling.id }, data });
+        else await tx.subfamilia.update({ where: { id: sibling.id }, data });
+      }
+      await recordAudit(tx, companyId, userId, {
+        accion: 'CATEGORIA_EDITADA',
+        entidad: level,
+        entidadId: id,
+        despues: { nombre: siblings[to].nombre, orden: (to + 1) * 10, movida: direction },
+      });
+      return { movido: true };
+    });
+  }
+
   /** A subcategory switches on or off together with its type and subtype levels. */
   private async setSubcategoriesActive(
     tx: ScopedTx,

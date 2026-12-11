@@ -21,9 +21,10 @@ export interface CategoryRow extends Level {
   subcategorias: SubcategoryRow[];
 }
 
-const byName = (a: Level, b: Level) => a.nombre.localeCompare(b.nombre, 'es');
-
-/** Active first, then by name; counts only active products. */
+/**
+ * In the business's own order (F1d: the API sends manual order, then name); counts only active
+ * products.
+ */
 export function categoryRows(
   hierarchy: CategoryHierarchy,
   products: Array<{ subfamiliaId: string; activo: boolean }>,
@@ -32,11 +33,9 @@ export function categoryRows(
   for (const p of products) {
     if (p.activo) perSub.set(p.subfamiliaId, (perSub.get(p.subfamiliaId) ?? 0) + 1);
   }
-  const order = (a: Level, b: Level) => Number(b.activo) - Number(a.activo) || byName(a, b);
-  return [...hierarchy.familias].sort(order).map((family) => {
+  return hierarchy.familias.map((family) => {
     const subcategorias = hierarchy.subfamilias
       .filter((s) => s.familiaId === family.id)
-      .sort(order)
       .map((s) => ({ id: s.id, nombre: s.nombre, activo: s.activo, productos: perSub.get(s.id) ?? 0 }));
     return {
       id: family.id,

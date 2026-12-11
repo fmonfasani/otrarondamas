@@ -205,6 +205,43 @@ describe('P40 — gestión de categorías', () => {
     expect(after.subfamiliaId).toBe(sub.id);
   });
 
+  it('moves categories and subcategories in the manual order (F1d)', async () => {
+    // Names next to each other in alphabetical order among this business's categories.
+    const first = await category(`Orden1 ${suffix}`);
+    const second = await category(`Orden2 ${suffix}`);
+    const ids = async () =>
+      (await api('get', '/catalogo/jerarquia').expect(200)).body.familias
+        .map((f: { id: string }) => f.id)
+        .filter((id: string) => id === first.id || id === second.id);
+    expect(await ids()).toEqual([first.id, second.id]);
+    await api('post', `/catalogo/jerarquia/categorias/${second.id}/orden`)
+      .send({ direccion: 'arriba' })
+      .expect(201);
+    expect(await ids()).toEqual([second.id, first.id]);
+    await api('post', `/catalogo/jerarquia/categorias/${second.id}/orden`)
+      .send({ direccion: 'costado' })
+      .expect(400);
+
+    const a = await subcategory(first.id, 'Zeta');
+    const subIds = async () =>
+      (await api('get', '/catalogo/jerarquia').expect(200)).body.subfamilias
+        .filter((s: { familiaId: string }) => s.familiaId === first.id)
+        .map((s: { id: string }) => s.id);
+    expect(await subIds()).toEqual([first.general.id, a.id]);
+    await api('post', `/catalogo/jerarquia/subcategorias/${a.id}/orden`)
+      .send({ direccion: 'arriba' })
+      .expect(201);
+    expect(await subIds()).toEqual([a.id, first.general.id]);
+    // The first one cannot go further up.
+    const top = await api('post', `/catalogo/jerarquia/subcategorias/${a.id}/orden`)
+      .send({ direccion: 'arriba' })
+      .expect(201);
+    expect(top.body).toEqual({ movido: false });
+    await api('post', `/catalogo/jerarquia/categorias/${first.id}/orden`, 'intruder')
+      .send({ direccion: 'abajo' })
+      .expect(404);
+  });
+
   it('another Business cannot touch these categories', async () => {
     const mine = await category(`Propia ${suffix}`);
     await api('patch', `/catalogo/jerarquia/categorias/${mine.id}`, 'intruder')

@@ -1,6 +1,6 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { catalogAbilities, type Product } from '~/utils/catalog';
@@ -57,6 +57,13 @@ export async function action({ request }: ActionFunctionArgs) {
         await send(`/catalogo/jerarquia/subcategorias/${id}`, 'PATCH', { familiaId });
         return data<ActionData>({ ok: true, message: 'Subcategoría movida, con sus productos.' });
       }
+      case 'order-category':
+      case 'order-subcategory': {
+        const direccion = text('direccion') === 'arriba' ? 'arriba' : 'abajo';
+        const level = intent === 'order-category' ? 'categorias' : 'subcategorias';
+        await send(`/catalogo/jerarquia/${level}/${id}/orden`, 'POST', { direccion });
+        return data<ActionData>({ ok: true, message: 'Orden actualizado.' });
+      }
       case 'move-products': {
         const destinoSubfamiliaId = text('destino');
         if (!destinoSubfamiliaId) return fail('Elegí a dónde mover los productos.');
@@ -98,7 +105,7 @@ export default function CategoriesPage() {
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
           <h1 className="ws-page__title">Categorías</h1>
           <p className="ws-page__lead">
-            Cambiá nombres, desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se
+            Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se
             puede desactivar: primero mové sus productos a otra.
           </p>
         </div>
@@ -120,9 +127,19 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      {categories.map((category) => (
+      {categories.map((category, categoryIndex) => (
         <section key={category.id} className={`ws-card${category.activo ? '' : ' is-muted'}`} aria-labelledby={`cat-${category.id}`}>
           <div className="ws-categories__head">
+            {canManage && (
+              <OrderArrows
+                intent="order-category"
+                id={category.id}
+                name={category.nombre}
+                first={categoryIndex === 0}
+                last={categoryIndex === categories.length - 1}
+                busy={busy}
+              />
+            )}
             <h2 id={`cat-${category.id}`} className="ws-card__title">
               {category.nombre}{' '}
               <span className={`ws-chip ws-chip--${category.activo ? 'success' : 'muted'}`}>
@@ -168,7 +185,7 @@ export default function CategoriesPage() {
                 </tr>
               </thead>
               <tbody>
-                {category.subcategorias.map((sub) => (
+                {category.subcategorias.map((sub, subIndex) => (
                   <tr key={sub.id} className={sub.activo ? undefined : 'is-muted'}>
                     <td className="ws-sheet__wide">
                       {canManage ? (
@@ -187,6 +204,14 @@ export default function CategoriesPage() {
                     {canManage && (
                       <td className="ws-sheet__wide">
                         <div className="ws-categories__row-actions">
+                          <OrderArrows
+                            intent="order-subcategory"
+                            id={sub.id}
+                            name={sub.nombre}
+                            first={subIndex === 0}
+                            last={subIndex === category.subcategorias.length - 1}
+                            busy={busy}
+                          />
                           {sub.productos > 0 && (
                             <Form method="post" className="ws-inline-form">
                               <input type="hidden" name="intent" value="move-products" />
@@ -238,3 +263,33 @@ export default function CategoriesPage() {
     </div>
   );
 }
+
+/** F1d — one place up or down; the first cannot go up and the last cannot go down. */
+function OrderArrows({
+  intent,
+  id,
+  name,
+  first,
+  last,
+  busy,
+}: Readonly<{ intent: string; id: string; name: string; first: boolean; last: boolean; busy: boolean }>) {
+  return (
+    <span className="ws-categories__order">
+      {(['arriba', 'abajo'] as const).map((direccion) => (
+        <Form method="post" key={direccion}>
+          <input type="hidden" name="intent" value={intent} />
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="direccion" value={direccion} />
+          <button
+            className="ws-icon-button"
+            disabled={busy || (direccion === 'arriba' ? first : last)}
+            aria-label={`Mover ${name} ${direccion === 'arriba' ? 'arriba' : 'abajo'}`}
+          >
+            {direccion === 'arriba' ? <ArrowUp size={16} aria-hidden="true" /> : <ArrowDown size={16} aria-hidden="true" />}
+          </button>
+        </Form>
+      ))}
+    </span>
+  );
+}
+
