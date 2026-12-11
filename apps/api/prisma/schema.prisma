@@ -1363,22 +1363,26 @@ model OfertaProducto {
 /// reviews exactly what will be applied, and a confirmation that stops halfway resumes from
 /// `aplicadas` without creating a product twice.
 model ImportacionCatalogo {
-  id            String            @id @default(uuid())
-  empresaId     String
+  id             String            @id @default(uuid())
+  empresaId      String
   /// Who uploaded it (kept as data, like the audit trail's actor).
-  usuarioId     String
-  archivoNombre String
+  usuarioId      String
+  archivoNombre  String
   /// SHA-256 of the file, to tell the person they are uploading the same file again.
-  archivoHash   String
-  estado        EstadoImportacion @default(ANALIZADA)
-  resumen       Json
-  filas         Json
+  archivoHash    String
+  estado         EstadoImportacion @default(ANALIZADA)
+  resumen        Json
+  filas          Json
   /// Rows of `filas` already applied, in order: the resume point of an interrupted confirmation.
-  aplicadas     Int               @default(0)
-  resultado     Json?
-  createdAt     DateTime          @default(now())
-  confirmadaAt  DateTime?
-  Empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aplicadas      Int               @default(0)
+  resultado      Json?
+  /// Stage 2: the photos of the FOTOS sheet and the ZIP, grouped by product, as analysed.
+  fotos          Json?
+  /// Stage 2: what happened to each group of photos, in order (resume point, like `aplicadas`).
+  fotosResultado Json?
+  createdAt      DateTime          @default(now())
+  confirmadaAt   DateTime?
+  Empresa        Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
   @@index([empresaId, createdAt])
@@ -1391,16 +1395,22 @@ enum EstadoImportacion {
 }
 
 model ProductoFoto {
-  id         String   @id @default(uuid())
-  empresaId  String
-  productoId String
-  orden      Int
-  storageKey String
-  mimeType   String
-  sizeBytes  Int
-  createdAt  DateTime @default(now())
-  Empresa    Empresa  @relation(fields: [empresaId], references: [id])
-  Producto   Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  id               String   @id @default(uuid())
+  empresaId        String
+  productoId       String
+  orden            Int
+  storageKey       String
+  mimeType         String
+  sizeBytes        Int
+  /// Bulk load (stage 2): the file name it came with in the ZIP.
+  origenArchivo    String?
+  /// Bulk load (stage 3): the link it was downloaded from; the photo itself is a stored copy.
+  origenUrl        String?
+  /// Text describing the photo for people who cannot see it.
+  textoAlternativo String?
+  createdAt        DateTime @default(now())
+  Empresa          Empresa  @relation(fields: [empresaId], references: [id])
+  Producto         Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([empresaId, productoId, orden])
 }

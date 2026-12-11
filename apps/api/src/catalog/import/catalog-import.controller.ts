@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -6,11 +7,11 @@ import {
   ParseUUIDPipe,
   Post,
   Res,
-  UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import 'multer';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -20,8 +21,10 @@ import { RequirePermission } from '../../auth/decorators/require-permission.deco
 import { ApprovedDossierGuard } from '../../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
+import { sendPhoto } from '../product-photos.service';
+import { ConfirmImportDto } from '../dto/confirm-import.dto';
 import { CatalogImportService } from './catalog-import.service';
-import { IMPORT_MAX_BYTES } from './product-import';
+import { PHOTO_ZIP_MAX_BYTES } from './photo-import';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -56,10 +59,38 @@ export class CatalogImportController {
     res.send(file);
   }
 
+  /** The Excel (`archivo`) and, optionally, a ZIP of photos (`fotos`). Each has its own limit. */
   @Post()
-  @UseInterceptors(FileInterceptor('archivo', { limits: { fileSize: IMPORT_MAX_BYTES, files: 1 } }))
-  async analyze(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: AuthenticatedUser) {
-    return this.imports.analyze(await this.companyOf(user), user.id, file);
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'archivo', maxCount: 1 },
+        { name: 'fotos', maxCount: 1 },
+      ],
+      { limits: { fileSize: PHOTO_ZIP_MAX_BYTES, files: 2 } },
+    ),
+  )
+  async analyze(
+    @UploadedFiles() files: { archivo?: Express.Multer.File[]; fotos?: Express.Multer.File[] },
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.imports.analyze(
+      await this.companyOf(user),
+      user.id,
+      files?.archivo?.[0] as Express.Multer.File,
+      files?.fotos?.[0],
+    );
+  }
+
+  /** A photo of an import, for the preview (only the ones this import planned). */
+  @Get(':id/fotos/:clave')
+  async photo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('clave') key: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    sendPhoto(res, await this.imports.photoFile(await this.companyOf(user), id, key), 'private');
   }
 
   @Get(':id')
@@ -69,7 +100,11 @@ export class CatalogImportController {
 
   @Post(':id/confirmar')
   @HttpCode(200)
-  async confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.imports.confirm(await this.companyOf(user), user.id, id);
+  async confirm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmImportDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.imports.confirm(await this.companyOf(user), user.id, id, dto);
   }
 }
