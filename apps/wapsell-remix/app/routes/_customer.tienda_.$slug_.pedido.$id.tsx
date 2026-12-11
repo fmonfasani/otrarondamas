@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { mapTiles } from '~/services/map.server';
-import { cancelCustomerOrder, fetchOrderRating, fetchOrderTracking, fetchStore, rateCustomerOrder } from '~/services/store.server';
+import { acceptOrderChange, cancelCustomerOrder, fetchOrderRating, fetchOrderTracking, fetchStore, rateCustomerOrder } from '~/services/store.server';
 import { MAX_COMMENT, STAR_LABELS, starsFrom, starsText } from '~/utils/ratings';
 import { useLiveSource } from '~/hooks/useLiveUpdates';
 import { useClock } from '~/hooks/useClock';
@@ -68,6 +68,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
       if (!estrellas) return data({ message: 'Elegí de 1 a 5 estrellas.' as string | null }, { status: 400 });
       const comentario = String(form.get('comentario') ?? '').trim().slice(0, MAX_COMMENT);
       await rateCustomerOrder(customer.jwt, slug, params.id ?? '', estrellas, comentario);
+      return data({ message: null as string | null });
+    }
+    if (form.get('intent') === 'aceptar-cambio') {
+      await acceptOrderChange(customer.jwt, slug, params.id ?? '');
       return data({ message: null as string | null });
     }
     await cancelCustomerOrder(customer.jwt, slug, params.id ?? '');
@@ -218,6 +222,7 @@ export default function TrackOrder() {
           <summary>
             Ver el pedido · {formatMoney(Number(tracked.total) + Number(tracked.costoEnvio))}
           </summary>
+          {tracked.observaciones ? <p className="wt-track__notes">Tus observaciones: {tracked.observaciones}</p> : null}
           <ul>
             {tracked.items.map((item) => (
               <li key={item.producto}>
@@ -273,6 +278,19 @@ export default function TrackOrder() {
           </div>
         ) : null}
 
+        {tracked.estado === 'REQUIERE_MODIFICACION' ? (
+          <div className="wt-change" role="region" aria-label="El negocio te pide un cambio">
+            <strong>Lo que te propone el negocio</strong>
+            <p>{tracked.motivoModificacion}</p>
+            <Form method="post">
+              <input type="hidden" name="intent" value="aceptar-cambio" />
+              <button type="submit" className="wt-track__button wt-track__button--primary" disabled={navigation.state !== 'idle'}>
+                Aceptar como queda
+              </button>
+            </Form>
+          </div>
+        ) : null}
+
         {result?.message ? (
           <p className="wt-track__error" role="alert">
             {result.message}
@@ -283,10 +301,10 @@ export default function TrackOrder() {
           <Link to={`/tienda/${store.slug}/chat`} className="wt-track__button">
             Chatear con el negocio
           </Link>
-          {tracked.estado === 'RECIBIDO' ? (
+          {tracked.estado === 'RECIBIDO' || tracked.estado === 'REQUIERE_MODIFICACION' ? (
             <Form method="post">
               <button type="submit" className="wt-track__button" disabled={navigation.state !== 'idle'}>
-                Cancelar pedido
+                {tracked.estado === 'RECIBIDO' ? 'Cancelar pedido' : 'Cancelar y que me devuelvan'}
               </button>
             </Form>
           ) : (

@@ -1,3 +1,4 @@
+import { ACCEPT_MINUTES } from '../orders/order-states';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { isCuitLimited } from '../arca/cuit-deadline';
 import { OrderEventsService } from '../orders/order-events.service';
@@ -44,7 +45,7 @@ export type OrderDelivery = {
 export const CHECKOUT_MINUTES = 30;
 
 /** OR-B4-055 (Owner, 2026-11-27): the store has 3 minutes to accept a paid order. */
-export const ACCEPT_MINUTES = 3;
+export { ACCEPT_MINUTES };
 
 /** A line priced by the server and frozen in a checkout. */
 export type PricedLine = {
@@ -341,7 +342,13 @@ export class StoreService {
       delivery,
       channel = 'web',
       conversationId = null,
-    }: { delivery?: OrderDelivery; channel?: string; conversationId?: string | null } = {},
+      observaciones = null,
+    }: {
+      delivery?: OrderDelivery;
+      channel?: string;
+      conversationId?: string | null;
+      observaciones?: string | null;
+    } = {},
   ) {
     const db = this.prismaFactory.forCompany(companyId);
     const customer = await db.cliente.findFirst({
@@ -393,6 +400,7 @@ export class StoreService {
         lineas: lines as unknown as Prisma.InputJsonValue,
         total: orderTotal(lines),
         ...delivery,
+        observaciones,
         conversationId,
         venceAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
       } satisfies Prisma.CheckoutPedidoUncheckedCreateInput,
@@ -426,6 +434,7 @@ export class StoreService {
           tipoEntrega: checkout.tipoEntrega,
           direccionEntrega: checkout.direccionEntrega,
           indicacionesEntrega: checkout.indicacionesEntrega,
+          observaciones: checkout.observaciones,
           latEntrega: checkout.latEntrega,
           lngEntrega: checkout.lngEntrega,
           kmEntrega: checkout.kmEntrega,

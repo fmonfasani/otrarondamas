@@ -222,7 +222,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
     if (!order) throw new NotFoundException('Pedido no encontrado');
     if (!(PAYABLE_ORDER_STATES as readonly string[]).includes(order.estado)) {
       throw new ConflictException(
-        order.estado === 'CANCELADO'
+        order.estado === 'CANCELADO' || order.estado === 'RECHAZADO'
           ? 'El pedido fue cancelado'
           : 'El comercio todavía no confirmó el pedido. Vas a poder pagarlo cuando lo confirme.',
       );

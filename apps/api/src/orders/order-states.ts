@@ -1,5 +1,11 @@
 import { EstadoPedido } from '@prisma/client';
 
+/** OR-B4-055 (Owner, 2026-11-27): the store has 3 minutes to accept a paid order. */
+export const ACCEPT_MINUTES = 3;
+
+/** P04-V03 (Owner, 2026-12-10): the customer has 24 hours to answer a change the store asked. */
+export const CHANGE_ANSWER_HOURS = 24;
+
 /**
  * #168 (R8-ORD-002 A1, B1, D1, F1) and OR-B4-049: where an order can go from each state.
  * - RECIBIDO is the customer's intent; CONFIRMADO (ORDER_CONFIRM) reserves the stock.
@@ -15,7 +21,8 @@ import { EstadoPedido } from '@prisma/client';
  *   (the detailed fulfillment of R8-ORD-002 §14).
  */
 export const NEXT_STATES: Readonly<Record<EstadoPedido, readonly EstadoPedido[]>> = {
-  RECIBIDO: ['CONFIRMADO', 'CANCELADO'],
+  RECIBIDO: ['CONFIRMADO', 'REQUIERE_MODIFICACION', 'RECHAZADO', 'CANCELADO'],
+  REQUIERE_MODIFICACION: ['RECIBIDO', 'CANCELADO'],
   CONFIRMADO: ['EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
   EN_PREPARACION: ['LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
   LISTO: ['ASIGNADO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
@@ -25,6 +32,7 @@ export const NEXT_STATES: Readonly<Record<EstadoPedido, readonly EstadoPedido[]>
   ENTREGADO: [],
   PARCIALMENTE_ENTREGADO: [],
   CANCELADO: [],
+  RECHAZADO: [],
 };
 
 /** The states an order can be cancelled from: before its stock leaves, or after a failed delivery. */
@@ -62,4 +70,6 @@ export const STATE_NAMES: Readonly<Record<EstadoPedido, string>> = {
   PARCIALMENTE_ENTREGADO: 'entregado en parte',
   ENTREGA_FALLIDA: 'con la entrega fallida',
   CANCELADO: 'cancelado',
+  REQUIERE_MODIFICACION: 'esperando que el cliente acepte el cambio',
+  RECHAZADO: 'rechazado',
 };

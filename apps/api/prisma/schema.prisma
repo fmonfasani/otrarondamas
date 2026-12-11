@@ -1120,6 +1120,10 @@ model Pedido {
   /// Where to deliver: the address, the courier's notes and the pin, as the customer confirmed them.
   direccionEntrega    String?
   indicacionesEntrega String?
+  /// P04-V03: the customer's notes for the store («sin hielo»), up to 500.
+  observaciones       String?
+  /// P04-V03: what the store asked to change (REQUIERE_MODIFICACION), kept afterwards.
+  motivoModificacion  String?
   latEntrega          Float?
   lngEntrega          Float?
   /// Straight-line km from the store, and the fee: all the courier's, apart from `total`.
@@ -1942,6 +1946,7 @@ model CheckoutPedido {
   tipoEntrega         TipoEntrega?
   direccionEntrega    String?
   indicacionesEntrega String?
+  observaciones       String?
   latEntrega          Float?
   lngEntrega          Float?
   kmEntrega           Float?
@@ -2021,6 +2026,10 @@ enum EstadoPedido {
   PARCIALMENTE_ENTREGADO
   ENTREGA_FALLIDA
   CANCELADO
+  /// P04-V03 (Owner, 2026-12-10): the store asked the customer to change it; they accept or cancel (24 h).
+  REQUIERE_MODIFICACION
+  /// P04-V03: the store said no before accepting; refunded.
+  RECHAZADO
 }
 
 enum EstadoVenta {

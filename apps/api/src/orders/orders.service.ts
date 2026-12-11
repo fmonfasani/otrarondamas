@@ -5,13 +5,20 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EstadoPedido, Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { reservedByProduct } from '../inventory/reservations';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
-import { CANCELLABLE_STATES, NEXT_STATES, stockLeaves, stockReturns } from './order-states';
+import {
+  ACCEPT_MINUTES,
+  CANCELLABLE_STATES,
+  CHANGE_ANSWER_HOURS,
+  NEXT_STATES,
+  stockLeaves,
+  stockReturns,
+} from './order-states';
 import { OrderEventsService } from './order-events.service';
 
 /**
@@ -50,6 +57,8 @@ const BOARD_STATES = [
   'ASIGNADO',
   'EN_CAMINO',
   'ENTREGA_FALLIDA',
+  // P04-V03: still the store's to follow while the customer answers the change.
+  'REQUIERE_MODIFICACION',
 ] as const;
 
 // Same pattern as inventory.service.ts: the real types of the company-scoped client.
@@ -220,6 +229,9 @@ export class OrdersService {
       tipoEntrega: order.tipoEntrega,
       direccionEntrega: order.direccionEntrega,
       indicacionesEntrega: order.indicacionesEntrega,
+      // P04-V03: the customer's notes, and what the store asked to change.
+      observaciones: order.observaciones,
+      motivoModificacion: order.motivoModificacion,
       // The customer's own pin: theirs to see.
       destino:
         order.latEntrega != null && order.lngEntrega != null
@@ -458,6 +470,91 @@ export class OrdersService {
    * - Concurrency: SERIALIZABLE; exactly one concurrent cancellation wins, the loser re-reads the
    *   order and answers the idempotent result.
    */
+  /**
+   * P04-V03 (Owner, 2026-12-10) — before accepting, the store asks the customer to change the order
+   * («no hay Fernet, ¿te mando Branca?»). The 3-minute timer stops; the customer has 24 hours to
+   * accept it as it is or cancel it (refunded). No stock is reserved yet, so none moves.
+   */
+  requestChange(id: string, companyId: string, userId: string, motivo: string) {
+    return this.moveBeforeAccept(
+      id,
+      companyId,
+      userId,
+      'RECIBIDO',
+      'REQUIERE_MODIFICACION',
+      {
+        motivoModificacion: motivo,
+        aceptarAntes: new Date(Date.now() + CHANGE_ANSWER_HOURS * 3_600_000),
+      },
+      motivo,
+    );
+  }
+
+  /** P04-V03 — the store says no before accepting (the caller queues the refund). */
+  reject(id: string, companyId: string, userId: string, motivo?: string) {
+    return this.moveBeforeAccept(
+      id,
+      companyId,
+      userId,
+      'RECIBIDO',
+      'RECHAZADO',
+      { aceptarAntes: null },
+      motivo,
+    );
+  }
+
+  /**
+   * P04-V03 — the customer accepts the order as the store left it: it is RECIBIDO again and the
+   * store has its 3 minutes to accept it. Only their own order (the caller checked it).
+   */
+  acceptChange(id: string, companyId: string) {
+    return this.moveBeforeAccept(id, companyId, null, 'REQUIERE_MODIFICACION', 'RECIBIDO', {
+      aceptarAntes: new Date(Date.now() + ACCEPT_MINUTES * 60_000),
+    });
+  }
+
+  /** One of the P04-V03 moves before the store accepts: claimed atomically and audited. */
+  private async moveBeforeAccept(
+    id: string,
+    companyId: string,
+    userId: string | null,
+    from: EstadoPedido,
+    to: EstadoPedido,
+    data: Prisma.PedidoUpdateManyMutationInput,
+    motivo?: string,
+  ) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const moved = await db.$transaction(async (tx) => {
+      const order = await tx.pedido.findUnique({ where: { id }, select: { estado: true } });
+      if (!order) throw new NotFoundException('Pedido no encontrado');
+      if (order.estado !== from) {
+        throw new ConflictException(
+          from === 'RECIBIDO'
+            ? 'Solo se puede pedir un cambio o rechazar un pedido antes de aceptarlo.'
+            : 'El pedido ya no está esperando tu respuesta.',
+        );
+      }
+      const claimed = await tx.pedido.updateMany({
+        where: { id, estado: from },
+        data: { ...data, estado: to, ...(userId ? { usuarioId: userId } : {}) },
+      });
+      if (claimed.count !== 1)
+        throw new ConflictException(
+          'El pedido cambió de estado recién. Actualizá y probá de nuevo.',
+        );
+      await recordAudit(tx, companyId, userId, {
+        accion: 'PEDIDO_ESTADO',
+        entidad: 'Pedido',
+        entidadId: id,
+        antes: { estado: from },
+        despues: { estado: to, ...(motivo ? { motivo } : {}) },
+      });
+      return tx.pedido.findUniqueOrThrow({ where: { id }, include: { PedidoItem: true } });
+    });
+    this.events?.changed(companyId, moved.id, moved.clienteId ?? null);
+    return moved;
+  }
+
   /** `userId` null: cancelled by Wapsell itself (OR-B4-055: not accepted in time, or by the customer). */
   async cancelOrder(
     id: string,

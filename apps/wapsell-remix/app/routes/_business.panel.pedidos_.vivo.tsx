@@ -88,8 +88,15 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'reject') {
       const motivo = String(form.get('motivo') ?? '').trim();
       if (!motivo) return data<ActionData>({ ok: false, message: 'Contale al cliente por qué lo rechazás.' }, { status: 400 });
-      await apiRequest(token, `/pedidos/${id}/cancel`, { method: 'POST', body: JSON.stringify({ motivo }) });
+      // P04-V03: a real rejection (RECHAZADO), refunded like before.
+      await apiRequest(token, `/pedidos/${id}/rechazar`, { method: 'POST', body: JSON.stringify({ motivo }) });
       return data<ActionData>({ ok: true, message: 'Rechazado. Le devolvemos el dinero al cliente por Mercado Pago.' });
+    }
+    if (intent === 'change') {
+      const motivo = String(form.get('motivo') ?? '').trim();
+      if (motivo.length < 3) return data<ActionData>({ ok: false, message: 'Contale al cliente qué hay que cambiar.' }, { status: 400 });
+      await apiRequest(token, `/pedidos/${id}/pedir-cambio`, { method: 'POST', body: JSON.stringify({ motivo }) });
+      return data<ActionData>({ ok: true, message: 'Le pedimos el cambio al cliente por el chat. Tiene 24 horas para responder.' });
     }
     if (intent === 'move') {
       const estado = String(form.get('estado') ?? '');
@@ -152,7 +159,8 @@ export default function LiveOrdersPage() {
   // The countdowns, one tick a second (first drawn with the server's time: no mismatch).
   const now = useClock(ahora, 1000);
   const columns = boardColumns(board.pedidos);
-  const waiting = columns.nuevos.length;
+  // Only the ones the store has to answer (not those waiting for the customer: P04-V03).
+  const waiting = columns.nuevos.filter((o) => o.estado === 'RECIBIDO').length;
 
   // Sound: on unless turned off here; the browser allows it after a click on the page.
   const [wanted, setWanted] = useState(true);
@@ -213,7 +221,7 @@ export default function LiveOrdersPage() {
       <KpiCards
         label="El tablero ahora"
         items={[
-          { icon: BellRing, tone: 'orange', value: columns.nuevos.length, label: 'Nuevos', note: 'esperan que los aceptes' },
+          { icon: BellRing, tone: 'orange', value: waiting, label: 'Nuevos', note: 'esperan que los aceptes' },
           { icon: ChefHat, tone: 'blue', value: columns.preparando.length, label: 'Preparando' },
           { icon: PackageCheck, tone: 'green', value: columns.listos.length, label: 'Listos', note: 'para retirar o despachar' },
           { icon: Truck, tone: 'blue', value: columns.enCamino.length, label: 'En camino' },
@@ -348,6 +356,18 @@ function NewOrder({
 }: Readonly<{ order: BoardOrder; now: number; busy: boolean; canAccept: boolean; canReject: boolean }>) {
   const left = countdown(order.aceptarAntes, now);
   const paid = Number(order.pagado) > 0;
+  if (order.estado === 'REQUIERE_MODIFICACION') {
+    return (
+      <article className="ws-board__card">
+        <OrderHead order={order} now={now} />
+        <span className="ws-board__line">
+          {deliveryLabel(order)}
+          {order.cliente ? ` · ${order.cliente}` : ''}
+        </span>
+        <strong className="ws-board__muted">Le pediste un cambio: espera la respuesta del cliente (24 horas).</strong>
+      </article>
+    );
+  }
   return (
     <article className="ws-board__card ws-board__card--new">
       <OrderHead order={order} now={now} />
@@ -382,6 +402,22 @@ function NewOrder({
             </button>
           ))}
         </Form>
+      ) : null}
+      {canAccept ? (
+        <details className="ws-board__reject">
+          <summary>Pedir un cambio…</summary>
+          <Form method="post" className="ws-board__reject-form">
+            <input type="hidden" name="intent" value="change" />
+            <input type="hidden" name="orderId" value={order.id} />
+            <label className="ws-field">
+              <span>¿Qué hay que cambiar? El cliente lo acepta o lo cancela</span>
+              <input name="motivo" required minLength={3} maxLength={500} className="ws-field__control" placeholder="Ej.: no hay Fernet 750, ¿va Branca?" />
+            </label>
+            <button type="submit" className="ws-button ws-button--outline" disabled={busy}>
+              Pedir cambio
+            </button>
+          </Form>
+        </details>
       ) : null}
       {canReject ? (
         <details className="ws-board__reject">

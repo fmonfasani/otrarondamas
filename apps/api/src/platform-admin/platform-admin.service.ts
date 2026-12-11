@@ -31,7 +31,8 @@ const PAGE_SIZE = 50;
 
 /** Sold in a window: counter sales not cancelled + store orders paid or delivered (OR-B4-036). */
 const soldOrdersWhere = (from: Date): Prisma.PedidoWhereInput => ({
-  estado: { not: 'CANCELADO' },
+  // P04-V03: a rejected order was refunded, like a cancelled one.
+  estado: { notIn: ['CANCELADO', 'RECHAZADO'] },
   createdAt: { gte: from },
   OR: [{ estado: 'ENTREGADO' }, { Pago: { some: { estado: 'APROBADO' } } }],
 });

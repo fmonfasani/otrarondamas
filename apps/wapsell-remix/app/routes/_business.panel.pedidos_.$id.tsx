@@ -48,6 +48,9 @@ interface OrderDetail {
   costoEnvio?: string;
   /** OR-B4-055: a paid order not accepted by then is rejected and refunded by itself. */
   aceptarAntes?: string | null;
+  /** P04-V03: the customer's notes, and what the store asked to change. */
+  observaciones?: string | null;
+  motivoModificacion?: string | null;
   ReembolsoPedido?: OrderRefund[];
 }
 
@@ -109,6 +112,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
       });
       return data<ActionData>({ ok: true, message: moveMessage(estado) });
     }
+    if (intent === 'pedir-cambio') {
+      // P04-V03: the customer accepts the order as it is or cancels it (24 h).
+      const motivo = String(form.get('motivo') ?? '').trim();
+      if (motivo.length < 3) return data<ActionData>({ ok: false, message: 'Contale al cliente qué hay que cambiar.' }, { status: 400 });
+      await apiRequest(token, `/pedidos/${id}/pedir-cambio`, { method: 'POST', body: JSON.stringify({ motivo }) });
+      return data<ActionData>({ ok: true, message: 'Le pedimos el cambio al cliente por el chat. Tiene 24 horas para responder.' });
+    }
+    if (intent === 'rechazar') {
+      const motivo = String(form.get('motivo') ?? '').trim();
+      await apiRequest(token, `/pedidos/${id}/rechazar`, { method: 'POST', body: JSON.stringify(motivo ? { motivo } : {}) });
+      return data<ActionData>({ ok: true, message: 'Pedido rechazado. Wapsell le devuelve el dinero al cliente.' });
+    }
     if (intent === 'cancel') {
       const motivo = String(form.get('motivo') ?? '').trim();
       await apiRequest(token, `/pedidos/${id}/cancel`, {
@@ -144,6 +159,9 @@ export default function OrderPage() {
     (move) => !(delivery && COURIER_ONLY_STATES.has(move.to)),
   );
   const confirmable = can.confirm && order.estado === 'RECIBIDO';
+  // P04-V03: before accepting, ask the customer a change or reject it.
+  const changeable = can.fulfill && order.estado === 'RECIBIDO';
+  const rejectable = can.cancel && order.estado === 'RECIBIDO';
   const cancellable = can.cancel && CANCELLABLE_ORDER_STATES.has(order.estado);
   const note = stockNote(order.estado);
 
@@ -162,6 +180,17 @@ export default function OrderPage() {
       {order.estado === 'RECIBIDO' && order.aceptarAntes ? (
         <p className="ws-alert">
           Aceptalo antes de las {clockOf(order.aceptarAntes)}: si no, se rechaza solo y Wapsell le devuelve el dinero al cliente.
+        </p>
+      ) : null}
+
+      {order.estado === 'REQUIERE_MODIFICACION' ? (
+        <p className="ws-notice">
+          Le pediste un cambio: «{order.motivoModificacion}». El cliente lo acepta o lo cancela antes de las {clockOf(order.aceptarAntes ?? null)} de mañana; si no responde, se cancela solo y se le devuelve el dinero.
+        </p>
+      ) : null}
+      {order.observaciones ? (
+        <p className="ws-notice">
+          <b>Observaciones del cliente:</b> {order.observaciones}
         </p>
       ) : null}
 
@@ -279,7 +308,7 @@ export default function OrderPage() {
             ))}
           </section>
 
-          {(note || confirmable || moves.length > 0 || cancellable) && (
+          {(note || confirmable || moves.length > 0 || cancellable || changeable) && (
             <section className="ws-card" aria-labelledby="actions-title">
               <h2 id="actions-title" className="ws-card__title">Acciones</h2>
               {note && <p className="ws-meta">{note}</p>}
@@ -306,7 +335,33 @@ export default function OrderPage() {
                   ))}
                 </Form>
               )}
-              {cancellable && (
+              {changeable && (
+                <Form method="post" className="ws-form">
+                  <label className="ws-field">
+                    <span className="ws-field__label">Pedir un cambio al cliente</span>
+                    <span className="ws-field__control">
+                      <input name="motivo" required minLength={3} maxLength={500} placeholder="Ej.: no hay Fernet 750, ¿te mando Branca?" />
+                    </span>
+                  </label>
+                  <button className="ws-button ws-button--outline" name="intent" value="pedir-cambio" disabled={busy}>
+                    Pedir cambio
+                  </button>
+                </Form>
+              )}
+              {rejectable && (
+                <Form method="post" className="ws-form">
+                  <label className="ws-field">
+                    <span className="ws-field__label">Motivo del rechazo (opcional)</span>
+                    <span className="ws-field__control">
+                      <input name="motivo" maxLength={500} placeholder="Ej.: hoy cerramos antes" />
+                    </span>
+                  </label>
+                  <button className="ws-button ws-button--outline" name="intent" value="rechazar" disabled={busy}>
+                    <X size={16} aria-hidden="true" /> Rechazar pedido
+                  </button>
+                </Form>
+              )}
+              {cancellable && order.estado !== 'RECIBIDO' && (
                 <Form method="post" className="ws-form">
                   <label className="ws-field">
                     <span className="ws-field__label">Motivo de cancelación (opcional)</span>

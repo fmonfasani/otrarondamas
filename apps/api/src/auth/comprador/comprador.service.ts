@@ -22,7 +22,12 @@ import { Prisma } from '@prisma/client';
 /** The name a business sees on the orders of a customer who deleted their account. */
 export const DELETED_CUSTOMER = 'Cliente eliminado';
 /** Orders that are over: an account can be deleted only when every order is one of these. */
-const CLOSED_ORDER_STATES = ['ENTREGADO', 'PARCIALMENTE_ENTREGADO', 'CANCELADO'] as const;
+const CLOSED_ORDER_STATES = [
+  'ENTREGADO',
+  'PARCIALMENTE_ENTREGADO',
+  'CANCELADO',
+  'RECHAZADO',
+] as const;
 
 /**
  * ADR-IDN-001/008/011 — the universal buyer: one Wapsell account to buy in any business.

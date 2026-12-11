@@ -10,6 +10,7 @@ const PREVIEW = 120;
 /** An order still on its way: the inbox shows it on the store's row. */
 const OPEN_ORDER: EstadoPedido[] = [
   EstadoPedido.RECIBIDO,
+  EstadoPedido.REQUIERE_MODIFICACION,
   EstadoPedido.CONFIRMADO,
   EstadoPedido.EN_PREPARACION,
   EstadoPedido.LISTO,

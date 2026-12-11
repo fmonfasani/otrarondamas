@@ -112,6 +112,38 @@ export class OrderNoticeService {
     );
   }
 
+  /**
+   * P04-V03 — the store asks the customer to change the order; the link opens the order, where
+   * they accept it as it is or cancel it. A store may ask more than once: one notice each time.
+   */
+  async changeRequested(companyId: string, order: Order, motivo: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { slug: true },
+    });
+    const base = (process.env.WEB_APP_URL ?? 'https://app.wapsell.com').replace(/\/$/, '');
+    const link = business
+      ? ` Respondé acá: ${base}/tienda/${business.slug}/pedido/${order.id}`
+      : '';
+    return this.notices.notify(
+      companyId,
+      order.clienteId,
+      `pedido-${order.id}-cambio-${Date.now()}`,
+      `Necesitamos cambiar ${orderName(order)}: ${motivo.trim()} Podés aceptarlo como queda o cancelarlo y te devolvemos el dinero (tenés 24 horas).${link}`,
+    );
+  }
+
+  /** P04-V03 — the store rejected the order before accepting it; the money goes back. */
+  rejected(companyId: string, order: Order, motivo?: string | null) {
+    const reason = motivo?.trim();
+    return this.notices.notify(
+      companyId,
+      order.clienteId,
+      `pedido-${order.id}-RECHAZADO`,
+      `No podemos tomar ${orderName(order)}.${reason ? ` Motivo: ${reason}` : ''} Te devolvemos el dinero por Mercado Pago.`,
+    );
+  }
+
   /** Any other status (preparation, delivery…), when something moves the order there. */
   status(companyId: string, order: Order, estado: string) {
     const template = ORDER_NOTICES[estado];

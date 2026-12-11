@@ -348,6 +348,7 @@ export class PublicStoreController {
     const delivery = dto.entrega ? await this.deliveryFor(businessId, dto.entrega) : undefined;
     const checkout = await this.storeService.openCheckout(customerId, dto.items, businessId, {
       delivery,
+      observaciones: dto.observaciones?.trim() || null,
     });
     const { url } = await this.checkout.checkoutPaymentUrl({
       businessId,
