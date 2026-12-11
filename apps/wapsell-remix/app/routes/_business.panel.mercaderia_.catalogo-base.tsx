@@ -4,13 +4,13 @@ import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { SectionTabs } from '~/components/panel/PageParts';
-import { adoptionItems, catalogAbilities } from '~/utils/catalog';
+import { adoptionItems, baseCatalogsFor, baseStoreTypes, catalogAbilities, type BaseCatalogSummary } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
 
 export const meta: MetaFunction = () => [{ title: 'Catálogos base · Mercadería · Wapsell' }];
 export const handle = { pageHeader: true };
 
-type BaseCatalog = { id: string; nombre: string; tipo: 'MARCA' | 'PLANTILLA_RUBRO'; rubros: string[]; descripcion: string | null; productos: number };
+type BaseCatalog = BaseCatalogSummary & { descripcion: string | null };
 type BaseItem = {
   id: string;
   gtin: string | null;
@@ -32,6 +32,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const url = new URL(request.url);
   const chosen = url.searchParams.get('c');
+  // F1e E3: the business picks its store type here (the sign-up does not ask it).
+  const rubro = url.searchParams.get('rubro')?.trim().toLowerCase() || null;
   const q = url.searchParams.get('q')?.trim() ?? '';
   const page = Math.max(1, Number(url.searchParams.get('pagina')) || 1);
   const [catalogs, items] = await Promise.all([
@@ -45,7 +47,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         )
       : null,
   ]);
-  return data({ catalogs, items, chosen, q });
+  return data({ catalogs, items, chosen, q, rubro });
 }
 
 type ActionData = { ok: boolean; message: string };
@@ -74,7 +76,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function BaseCatalogPage() {
-  const { catalogs, items, chosen, q } = useLoaderData<typeof loader>();
+  const { catalogs, items, chosen, q, rubro } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = catalogAbilities(layout?.user.rol ?? '');
@@ -110,15 +112,7 @@ export default function BaseCatalogPage() {
               {result.message}
             </p>
           )}
-          <ul className="ws-base-catalogs">
-            {catalogs.map((c) => (
-              <li key={c.id}>
-                <Link to={`${base}?c=${c.id}`} className={`ws-chip ${c.id === chosen ? 'ws-chip--secondary' : ''}`} aria-current={c.id === chosen ? 'true' : undefined}>
-                  {c.nombre} · {c.productos}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <BaseCatalogPicker catalogs={catalogs} chosen={chosen} rubro={rubro} base={base} />
 
           {chosen && !items && <p className="ws-alert" role="alert">No encontramos ese catálogo.</p>}
           {items && (
@@ -126,6 +120,7 @@ export default function BaseCatalogPage() {
               <h2 id="base-items" className="ws-card__title">{items.catalogo.nombre}</h2>
               <Form method="get" className="ws-form--inline">
                 <input type="hidden" name="c" value={items.catalogo.id} />
+                {rubro && <input type="hidden" name="rubro" value={rubro} />}
                 <label className="ws-field__control">
                   <Search size={16} aria-hidden="true" />
                   <input name="q" defaultValue={q} placeholder="Buscar por nombre, marca o código" aria-label="Buscar en el catálogo base" />
@@ -181,9 +176,9 @@ export default function BaseCatalogPage() {
                   {items.total > items.pageSize && (
                     <span className="ws-meta">
                       Página {items.page} de {Math.ceil(items.total / items.pageSize)} ·{' '}
-                      {items.page > 1 && <Link to={`${base}?c=${items.catalogo.id}&q=${encodeURIComponent(q)}&pagina=${items.page - 1}`}>Anterior</Link>}{' '}
+                      {items.page > 1 && <Link to={`${base}?c=${items.catalogo.id}${rubro ? `&rubro=${encodeURIComponent(rubro)}` : ''}&q=${encodeURIComponent(q)}&pagina=${items.page - 1}`}>Anterior</Link>}{' '}
                       {items.page * items.pageSize < items.total && (
-                        <Link to={`${base}?c=${items.catalogo.id}&q=${encodeURIComponent(q)}&pagina=${items.page + 1}`}>Siguiente</Link>
+                        <Link to={`${base}?c=${items.catalogo.id}${rubro ? `&rubro=${encodeURIComponent(rubro)}` : ''}&q=${encodeURIComponent(q)}&pagina=${items.page + 1}`}>Siguiente</Link>
                       )}
                     </span>
                   )}
@@ -193,6 +188,69 @@ export default function BaseCatalogPage() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * F1e E3 — «¿Qué negocio tenés?»: the store types as chips, then that type's templates and the
+ * brands that suit it. The choice only filters this screen.
+ */
+function BaseCatalogPicker({
+  catalogs,
+  chosen,
+  rubro,
+  base,
+}: Readonly<{ catalogs: BaseCatalog[]; chosen: string | null; rubro: string | null; base: string }>) {
+  const types = baseStoreTypes(catalogs);
+  const { plantillas, marcas } = baseCatalogsFor(catalogs, rubro);
+  const href = (params: { rubro?: string | null; c?: string }) => {
+    const out = new URLSearchParams();
+    if (params.rubro) out.set('rubro', params.rubro);
+    if (params.c) out.set('c', params.c);
+    const text = out.toString();
+    return text ? `${base}?${text}` : base;
+  };
+  const chip = (active: boolean) => `ws-chip ${active ? 'ws-chip--secondary' : ''}`;
+  const group = (title: string, list: BaseCatalogSummary[]) =>
+    list.length > 0 && (
+      <div className="ws-base-catalogs__group">
+        <h2 className="ws-field__label">{title}</h2>
+        <ul className="ws-base-catalogs">
+          {list.map((c) => (
+            <li key={c.id}>
+              <Link to={href({ rubro, c: c.id })} className={chip(c.id === chosen)} aria-current={c.id === chosen ? 'true' : undefined}>
+                {c.nombre} · {c.productos}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <div className="ws-base-catalogs__picker">
+      {types.length > 0 && (
+        <nav aria-label="Tipo de negocio" className="ws-base-catalogs__group">
+          <h2 className="ws-field__label">¿Qué negocio tenés?</h2>
+          <ul className="ws-base-catalogs">
+            <li>
+              <Link to={href({})} className={chip(!rubro)} aria-current={!rubro ? 'true' : undefined}>
+                Todos
+              </Link>
+            </li>
+            {types.map((t) => (
+              <li key={t}>
+                <Link to={href({ rubro: t })} className={chip(t === rubro)} aria-current={t === rubro ? 'true' : undefined}>
+                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {group('Plantillas', plantillas)}
+      {group('Marcas', marcas)}
+      {plantillas.length + marcas.length === 0 && <p className="ws-empty">No hay catálogos para ese tipo de negocio todavía.</p>}
     </div>
   );
 }

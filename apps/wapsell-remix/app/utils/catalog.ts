@@ -389,3 +389,22 @@ export function adoptionItems(
   }
   return { ok: true, items };
 }
+
+/** F1e E3 — a base catalog as the business sees it in the list. */
+export type BaseCatalogSummary = { id: string; nombre: string; tipo: 'MARCA' | 'PLANTILLA_RUBRO'; rubros: string[]; productos: number };
+
+/** F1e E3 — the store types the published catalogs cover, for the «¿Qué negocio tenés?» chips. */
+export const baseStoreTypes = (catalogs: BaseCatalogSummary[]) =>
+  [...new Set(catalogs.flatMap((c) => c.rubros))].sort((a, b) => a.localeCompare(b, 'es'));
+
+/**
+ * F1e E3 — the catalogs for a store type (all when none is chosen), templates first, then brands.
+ * A catalog without store types suits every business.
+ */
+export function baseCatalogsFor(catalogs: BaseCatalogSummary[], rubro: string | null) {
+  const fits = rubro ? catalogs.filter((c) => c.rubros.length === 0 || c.rubros.includes(rubro)) : catalogs;
+  return {
+    plantillas: fits.filter((c) => c.tipo === 'PLANTILLA_RUBRO'),
+    marcas: fits.filter((c) => c.tipo === 'MARCA'),
+  };
+}
