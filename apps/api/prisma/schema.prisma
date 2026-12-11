@@ -187,15 +187,20 @@ model Cart {
 }
 
 model CartItem {
-  id         String   @id @default(uuid())
-  businessId String
-  cartId     String
-  productoId String
-  cantidad   Decimal  @db.Decimal(18, 4)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  Cart       Cart     @relation(fields: [businessId, cartId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
-  Producto   Producto @relation(fields: [businessId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  id             String        @id @default(uuid())
+  businessId     String
+  cartId         String
+  productoId     String
+  /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
+  /// Quantities stay in base units; in presentations it is cantidad / factor.
+  presentacionId String?
+  factor         Decimal       @default(1) @db.Decimal(18, 4)
+  cantidad       Decimal       @db.Decimal(18, 4)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  Cart           Cart          @relation(fields: [businessId, cartId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+  Producto       Producto      @relation(fields: [businessId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion   Presentacion? @relation(fields: [businessId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([cartId, productoId])
   @@index([cartId])
@@ -294,17 +299,22 @@ model Compra {
 }
 
 model CompraItem {
-  id               String   @id @default(uuid())
+  id               String        @id @default(uuid())
   empresaId        String
   compraId         String
   productoId       String
-  cantidadPedida   Decimal  @db.Decimal(18, 4)
-  cantidadRecibida Decimal  @default(0) @db.Decimal(18, 4)
-  costoUnitario    Decimal  @db.Decimal(18, 4)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  Compra           Compra   @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto         Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
+  /// Quantities stay in base units; in presentations it is cantidad / factor.
+  presentacionId   String?
+  factor           Decimal       @default(1) @db.Decimal(18, 4)
+  cantidadPedida   Decimal       @db.Decimal(18, 4)
+  cantidadRecibida Decimal       @default(0) @db.Decimal(18, 4)
+  costoUnitario    Decimal       @db.Decimal(18, 4)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  Compra           Compra        @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto         Producto      @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion     Presentacion? @relation(fields: [empresaId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Conversation {
@@ -792,6 +802,8 @@ model Familia {
   nombre            String
   prefijo           String              @db.Char(3)
   activo            Boolean             @default(true)
+  /// F1 (Owner 2026-12-11): manual order in the panel and the store; ties go by name.
+  orden             Int                 @default(0)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   Empresa           Empresa             @relation(fields: [empresaId], references: [id])
@@ -1208,6 +1220,10 @@ model PedidoItem {
   empresaId                       String
   pedidoId                        String
   productoId                      String
+  /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
+  /// Quantities stay in base units; in presentations it is cantidad / factor.
+  presentacionId                  String?
+  factor                          Decimal            @default(1) @db.Decimal(18, 4)
   cantidad                        Decimal            @db.Decimal(18, 4)
   precioUnitario                  Decimal            @db.Decimal(18, 2)
   descuentoItem                   Decimal            @default(0) @db.Decimal(18, 2)
@@ -1222,6 +1238,7 @@ model PedidoItem {
   Oferta                          Oferta?            @relation(fields: [empresaId, ofertaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido                          Pedido             @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Producto                        Producto           @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion                    Presentacion?      @relation(fields: [empresaId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   ReglaFidelizacion               ReglaFidelizacion? @relation(fields: [empresaId, reglaFidelizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
@@ -1235,18 +1252,31 @@ model Permiso {
 }
 
 model Presentacion {
-  id               String   @id @default(uuid())
+  id               String       @id @default(uuid())
   empresaId        String
   productoId       String
   nombre           String
-  factorConversion Decimal  @db.Decimal(18, 4)
-  activo           Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  Empresa          Empresa  @relation(fields: [empresaId], references: [id])
-  Producto         Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// How many base units it holds (pack x6 → 6). Stock is always counted in base units.
+  factorConversion Decimal      @db.Decimal(18, 4)
+  /// F1 (Owner 2026-12-11, D5): its own GTIN (EAN-13/UPC…), unique within the business.
+  codigoBarras     String?
+  /// F1: null = calculated (unit price × factor); the Owner may set it by hand.
+  precioManual     Decimal?     @db.Decimal(18, 2)
+  /// F1: order on the product page and the store selector.
+  orden            Int          @default(0)
+  activo           Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  Empresa          Empresa      @relation(fields: [empresaId], references: [id])
+  Producto         Producto     @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  CartItem         CartItem[]
+  PedidoItem       PedidoItem[]
+  VentaItem        VentaItem[]
+  CompraItem       CompraItem[]
 
   @@unique([productoId, nombre])
+  @@unique([empresaId, id])
+  @@unique([empresaId, codigoBarras])
 }
 
 model Producto {
@@ -1584,6 +1614,8 @@ model Subfamilia {
   nombre            String
   prefijo           String              @db.Char(3)
   activo            Boolean             @default(true)
+  /// F1 (Owner 2026-12-11): manual order in the panel and the store; ties go by name.
+  orden             Int                 @default(0)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   Producto          Producto[]
@@ -1867,6 +1899,10 @@ model VentaItem {
   empresaId                       String
   ventaId                         String
   productoId                      String
+  /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
+  /// Quantities stay in base units; in presentations it is cantidad / factor.
+  presentacionId                  String?
+  factor                          Decimal                 @default(1) @db.Decimal(18, 4)
   cantidad                        Decimal                 @db.Decimal(18, 4)
   precioUnitario                  Decimal                 @db.Decimal(18, 2)
   descuentoItem                   Decimal                 @default(0) @db.Decimal(18, 2)
@@ -1881,6 +1917,7 @@ model VentaItem {
   Oferta                          Oferta?                 @relation(fields: [empresaId, ofertaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionClienteItem           DevolucionClienteItem[]
   Producto                        Producto                @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion                    Presentacion?           @relation(fields: [empresaId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   ReglaFidelizacion               ReglaFidelizacion?      @relation(fields: [empresaId, reglaFidelizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Venta                           Venta                   @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
