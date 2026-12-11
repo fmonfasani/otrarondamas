@@ -10,6 +10,7 @@ import { sellingPrice } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 
 /**
  * C5B Cart Service — Multi-Tenant Isolation
@@ -67,7 +68,17 @@ export class CartService {
     return this.getCart(cart.id, businessId);
   }
 
-  async addItem(cartId: string, productoId: string, cantidad: number, businessId: string) {
+  /**
+   * F1c: `cantidad` comes in the chosen presentation («2» packs) and is stored in base units with
+   * the presentation's factor, one line per product and presentation.
+   */
+  async addItem(
+    cartId: string,
+    productoId: string,
+    cantidad: number,
+    businessId: string,
+    presentacionId: string | null = null,
+  ) {
     if (cantidad <= 0) {
       throw new BadRequestException('Cantidad debe ser mayor a 0');
     }
@@ -86,18 +97,38 @@ export class CartService {
     // Verify product exists and belongs to this business
     const product = await db.producto.findFirst({
       where: { id: productoId, empresaId: businessId, activo: true },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, unidadBase: true },
     });
     if (!product) {
       throw new NotFoundException('Producto no encontrado o inactivo en este negocio');
     }
+    const presentation = presentacionId
+      ? await db.presentacion.findFirst({
+          where: { id: presentacionId, productoId, activo: true },
+          select: { factorConversion: true },
+        })
+      : null;
+    if (presentacionId && !presentation) {
+      throw new NotFoundException('Presentación no encontrada o inactiva');
+    }
+    const line = lineInBaseUnits(
+      product.unidadBase,
+      cantidad,
+      presentation?.factorConversion ?? null,
+    );
+    if ('problem' in line) throw new BadRequestException(line.problem);
 
     // Verify stock availability (informative only, the cart does not reserve). OR-B4-049: what
     // confirmed orders reserved is not available.
     const stocks = await this.inventoryService.consolidatedStock(businessId);
     const productStock = stocks.find((s) => s.productoId === productoId);
     const availableStock = productStock?.disponible ?? 0;
-    if (availableStock < cantidad) {
+    // Every line of the product counts (the bottle and the pack draw on the same stock).
+    const inCart = await db.cartItem.aggregate({
+      where: { cartId, productoId, Cart: { businessId } },
+      _sum: { cantidad: true },
+    });
+    if (availableStock < line.cantidad + Number(inCart._sum.cantidad ?? 0)) {
       throw new BadRequestException(
         `Stock insuficiente para ${product.nombre}. Disponible: ${availableStock}`,
       );
@@ -109,6 +140,7 @@ export class CartService {
       where: {
         cartId,
         productoId,
+        presentacionId,
         Cart: { businessId }, // Explicit businessId validation at query time
       },
     });
@@ -119,7 +151,7 @@ export class CartService {
       // time-of-check/time-of-use gap between lookup and mutation.
       const updated = await db.cartItem.updateMany({
         where: { id: existingItem.id, cartId, Cart: { businessId } },
-        data: { cantidad: { increment: cantidad } },
+        data: { cantidad: { increment: line.cantidad } },
       });
       if (updated.count !== 1) {
         throw new NotFoundException('Item del carrito no encontrado');
@@ -135,7 +167,9 @@ export class CartService {
           businessId,
           cartId,
           productoId,
-          cantidad,
+          presentacionId,
+          factor: line.factor,
+          cantidad: line.cantidad,
         },
         include: { Producto: { select: { nombre: true, precioMinorista: true } } },
       });
@@ -171,17 +205,30 @@ export class CartService {
       throw new NotFoundException('Item del carrito no encontrado');
     }
 
-    // Verify stock availability (OR-B4-049: without what confirmed orders reserved)
+    // F1c: the quantity comes in the line's presentation; stored in base units.
+    const line = lineInBaseUnits(
+      item.Producto.unidadBase,
+      cantidad,
+      item.presentacionId ? item.factor : null,
+    );
+    if ('problem' in line) throw new BadRequestException(line.problem);
+
+    // Verify stock availability (OR-B4-049: without what confirmed orders reserved), counting
+    // the product's other lines too.
     const stocks = await this.inventoryService.consolidatedStock(businessId);
     const productStock = stocks.find((s) => s.productoId === item.productoId);
     const availableStock = productStock?.disponible ?? 0;
-    if (availableStock < cantidad) {
+    const others = await db.cartItem.aggregate({
+      where: { cartId, productoId: item.productoId, NOT: { id: cartItemId }, Cart: { businessId } },
+      _sum: { cantidad: true },
+    });
+    if (availableStock < line.cantidad + Number(others._sum.cantidad ?? 0)) {
       throw new BadRequestException(`Stock insuficiente. Disponible: ${availableStock}`);
     }
 
     const updated = await db.cartItem.updateMany({
       where: { id: cartItemId, cartId, Cart: { businessId } },
-      data: { cantidad },
+      data: { cantidad: line.cantidad },
     });
     if (updated.count !== 1) {
       throw new NotFoundException('Item del carrito no encontrado');
@@ -239,6 +286,9 @@ export class CartService {
                 descuentoPorcentaje: true,
               },
             },
+            Presentacion: {
+              select: { id: true, nombre: true, factorConversion: true, precioManual: true },
+            },
           },
           orderBy: { createdAt: 'asc' },
         },
@@ -259,6 +309,12 @@ export class CartService {
   private async withPrices<
     C extends {
       CartItem: Array<{
+        cantidad: Prisma.Decimal;
+        Presentacion?: {
+          nombre: string;
+          factorConversion: Prisma.Decimal;
+          precioManual: Prisma.Decimal | null;
+        } | null;
         Producto: {
           id: string;
           familiaId: string;
@@ -292,15 +348,21 @@ export class CartService {
           item.Producto.descuentoPorcentaje,
           offers.get(item.Producto.id) ?? [],
         );
+        const presentation = item.Presentacion ?? null;
         const line = bestLinePrice({
-          list: item.Producto.precioMinorista,
+          // F1c: per base unit; a presentation with a manual price brings its own.
+          list: unitListPrice(item.Producto.precioMinorista, presentation),
           productDiscount: item.Producto.descuentoPorcentaje,
           offers: offers.get(item.Producto.id) ?? [],
           wholesale: wholesale ? item.Producto.precioMayorista : null,
         });
+        const factor = presentation ? presentation.factorConversion : new Prisma.Decimal(1);
         return {
           ...item,
-          precio: line.precioEfectivo.toFixed(2),
+          // Price of one unit as sold: one pack when the line is a presentation.
+          precio: line.precioEfectivo.times(factor).toFixed(2),
+          presentacion: presentation?.nombre ?? null,
+          cantidadPresentacion: new Prisma.Decimal(item.cantidad).dividedBy(factor).toNumber(),
           oferta: line.origen === 'OFERTA' ? shown.oferta : null,
         };
       }),
@@ -340,6 +402,9 @@ export class CartService {
                 precioMayorista: true,
                 descuentoPorcentaje: true,
               },
+            },
+            Presentacion: {
+              select: { id: true, nombre: true, factorConversion: true, precioManual: true },
             },
           },
           orderBy: { createdAt: 'asc' },

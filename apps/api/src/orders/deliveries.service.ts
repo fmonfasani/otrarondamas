@@ -1,3 +1,4 @@
+import { soldAs } from '../catalog/presentations';
 import {
   BadRequestException,
   ConflictException,
@@ -134,7 +135,12 @@ export class DeliveriesService {
         orderBy: { createdAt: 'asc' },
         include: {
           Cliente: { select: { nombre: true, telefono: true } },
-          PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+          PedidoItem: {
+            include: {
+              Producto: { select: { nombre: true } },
+              Presentacion: { select: { nombre: true } },
+            },
+          },
         },
       }),
       db.pedido.findMany({
@@ -166,10 +172,7 @@ export class DeliveriesService {
             : null,
         costoEnvio: order.costoEnvio,
         intentosRestantes: Math.max(0, CODE_ATTEMPTS - order.intentosCodigo),
-        items: order.PedidoItem.map((item) => ({
-          producto: item.Producto.nombre,
-          cantidad: Number(item.cantidad),
-        })),
+        items: order.PedidoItem.map((item) => soldAs(item)),
       })),
     };
   }

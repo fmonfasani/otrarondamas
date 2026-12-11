@@ -1,3 +1,4 @@
+import { soldAs } from '../catalog/presentations';
 import { ACCEPT_MINUTES } from '../orders/order-states';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { isCuitLimited } from '../arca/cuit-deadline';
@@ -19,6 +20,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { currentOffers } from '../offers/current-offers';
 import { sellingPrice } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
+import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 
 // Same pattern as sales.service.ts/inventory.service.ts: the client of
 // CompanyScopedPrismaService.forCompany() is a dynamic type from Prisma
@@ -50,6 +52,10 @@ export { ACCEPT_MINUTES };
 /** A line priced by the server and frozen in a checkout. */
 export type PricedLine = {
   productoId: string;
+  /** F1c: the presentation chosen and its factor; checkouts frozen before F1c have neither. */
+  presentacionId?: string | null;
+  factor?: number;
+  /** In base units. */
   cantidad: number;
   precioUnitario: string;
   ofertaId: string | null;
@@ -195,13 +201,13 @@ export class StoreService {
    */
   private async priceLines(
     companyId: string,
-    toPrice: Array<{ productoId: string; cantidad: number }>,
+    requested: Array<{ productoId: string; presentacionId: string | null; cantidad: number }>,
     existingCustomer: { id: string; esMayorista: boolean } | null,
     channelOrigen: string,
     catalogOnly: boolean,
   ) {
     const db = this.prismaFactory.forCompany(companyId);
-    const productIds = toPrice.map((i) => i.productoId);
+    const productIds = [...new Set(requested.map((i) => i.productoId))];
     // OR-B4-046 rule 2: the store sells the Catálogo (published products). A signed-in customer
     // may also order what the Business shared in the chat (a chat checkout passes
     // catalogOnly: false), since the chat sells every active product.
@@ -209,21 +215,45 @@ export class StoreService {
       where: { id: { in: productIds }, activo: true, ...(catalogOnly ? { publicado: true } : {}) },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
+    // F1c: the presentations asked for, active and of the same product (the scoped client only
+    // finds this business's).
+    const presentationIds = requested.flatMap((i) => (i.presentacionId ? [i.presentacionId] : []));
+    const presentations = presentationIds.length
+      ? await db.presentacion.findMany({ where: { id: { in: presentationIds }, activo: true } })
+      : [];
+    const presentationById = new Map(presentations.map((p) => [p.id, p]));
 
-    for (const item of toPrice) {
-      if (!productById.has(item.productoId)) {
-        throw new BadRequestException(`Producto ${item.productoId} no disponible`);
+    const toPrice = requested.map((item) => {
+      const product = productById.get(item.productoId);
+      if (!product) throw new BadRequestException(`Producto ${item.productoId} no disponible`);
+      const presentation = item.presentacionId ? presentationById.get(item.presentacionId) : null;
+      if (item.presentacionId && presentation?.productoId !== product.id) {
+        throw new BadRequestException(
+          `La presentación pedida de «${product.nombre}» no está disponible`,
+        );
       }
-    }
+      const base = lineInBaseUnits(
+        product.unidadBase,
+        item.cantidad,
+        presentation?.factorConversion ?? null,
+      );
+      if ('problem' in base) throw new BadRequestException(`${product.nombre}: ${base.problem}`);
+      return { product, presentation: presentation ?? null, ...base };
+    });
 
-    // Validate stock availability (no deduction and no reservation: see above).
+    // Validate stock availability, adding every presentation of the same product (no deduction
+    // and no reservation: see above).
+    const wanted = new Map<string, number>();
+    for (const line of toPrice) {
+      wanted.set(line.product.id, (wanted.get(line.product.id) ?? 0) + line.cantidad);
+    }
     const productsWithStock = await this.inventoryService.consolidatedStock(companyId);
-    for (const item of toPrice) {
-      const product = productsWithStock.find((p) => p.productoId === item.productoId);
-      if (!product || product.disponible < item.cantidad) {
+    for (const [productoId, cantidad] of wanted) {
+      const product = productsWithStock.find((p) => p.productoId === productoId);
+      if (!product || product.disponible < cantidad) {
         const available = product?.disponible ?? 0;
         throw new BadRequestException(
-          `Stock insuficiente para ${item.productoId}: disponible ${available}, solicitado ${item.cantidad}`,
+          `Stock insuficiente para ${productoId}: disponible ${available}, solicitado ${cantidad}`,
         );
       }
     }
@@ -244,8 +274,7 @@ export class StoreService {
     // as SalesService (INV-12): a price sent by the client is never accepted.
     // OR-B4-051 rule 2 replaces the earlier owner confirmation that the loyalty % stacked on top of
     // the product's discount: now every discount competes and the lowest price wins (D5).
-    return toPrice.map((item) => {
-      const product = productById.get(item.productoId)!;
+    return toPrice.map(({ product, presentation, cantidad, factor }) => {
       const loyaltyDiscount = this.loyaltyService.calculateApplicableDiscount(
         activeRules,
         customerLevel,
@@ -255,14 +284,15 @@ export class StoreService {
           tipoId: product.tipoId,
           subtipoId: product.subtipoId,
           marca: product.marca,
-          cantidad: item.cantidad,
+          cantidad,
         },
       );
       // OR-B4-051 (D5, D6): the product's discount, the offer, a wholesale customer's price and the
       // loyalty discount compete; the lowest wins and nothing adds up (no payment-method discount
       // in orders: rule 1 keeps it at the counter).
       const price = bestLinePrice({
-        list: product.precioMinorista,
+        // F1c: per base unit; a presentation with a manual price brings its own.
+        list: unitListPrice(product.precioMinorista, presentation),
         productDiscount: product.descuentoPorcentaje,
         offers: offers.get(product.id) ?? [],
         wholesale: existingCustomer?.esMayorista ? product.precioMayorista : null,
@@ -271,7 +301,10 @@ export class StoreService {
           : null,
       });
       return {
-        ...item,
+        productoId: product.id,
+        presentacionId: presentation?.id ?? null,
+        factor,
+        cantidad,
         precioUnitario: price.precioUnitario.toFixed(2),
         ofertaId: price.ofertaId,
         origenPrecio: price.origen,
@@ -384,11 +417,24 @@ export class StoreService {
         `El negocio no está tomando pedidos ahora. Probá de nuevo después de las ${time}.`,
       );
     }
-    const requested = new Map<string, number>();
+    // One line per product and presentation (F1c), adding repeated ones.
+    const requested = new Map<
+      string,
+      { productoId: string; presentacionId: string | null; cantidad: number }
+    >();
     for (const item of items) {
-      requested.set(item.productoId, (requested.get(item.productoId) ?? 0) + item.cantidad);
+      const presentacionId = item.presentacionId ?? null;
+      const key = `${item.productoId}|${presentacionId ?? ''}`;
+      const line = requested.get(key);
+      if (line) line.cantidad += item.cantidad;
+      else
+        requested.set(key, {
+          productoId: item.productoId,
+          presentacionId,
+          cantidad: item.cantidad,
+        });
     }
-    const toPrice = [...requested].map(([productoId, cantidad]) => ({ productoId, cantidad }));
+    const toPrice = [...requested.values()];
     // OR-B4-046 rule 2: a signed-in customer (every checkout has one) may also order what the
     // business shared in the chat, published in the Catálogo or not; only active products.
     const lines = await this.priceLines(companyId, toPrice, customer, channel, false);
@@ -444,6 +490,8 @@ export class StoreService {
           PedidoItem: {
             create: lines.map((line) => ({
               productoId: line.productoId,
+              presentacionId: line.presentacionId ?? null,
+              factor: line.factor ?? 1,
               cantidad: line.cantidad,
               precioUnitario: line.precioUnitario,
               ofertaId: line.ofertaId,
@@ -497,7 +545,12 @@ export class StoreService {
       orderBy: { createdAt: 'desc' },
       take: 20,
       include: {
-        PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        PedidoItem: {
+          include: {
+            Producto: { select: { nombre: true } },
+            Presentacion: { select: { nombre: true } },
+          },
+        },
         Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
         ReembolsoPedido: { select: { estado: true, monto: true } },
       },
@@ -517,10 +570,7 @@ export class StoreService {
       direccionEntrega: order.direccionEntrega,
       costoEnvio: order.costoEnvio,
       createdAt: order.createdAt,
-      items: order.PedidoItem.map((i) => ({
-        producto: i.Producto.nombre,
-        cantidad: Number(i.cantidad),
-      })),
+      items: order.PedidoItem.map((i) => soldAs(i)),
     }));
   }
 
@@ -529,7 +579,14 @@ export class StoreService {
     const db = this.prismaFactory.forCompany(resolvedCompanyId);
     const order = await db.pedido.findUnique({
       where: { id: orderId },
-      include: { PedidoItem: { include: { Producto: { select: { nombre: true } } } } },
+      include: {
+        PedidoItem: {
+          include: {
+            Producto: { select: { nombre: true } },
+            Presentacion: { select: { nombre: true } },
+          },
+        },
+      },
     });
     if (!order) {
       throw new BadRequestException('Pedido no encontrado');
@@ -543,7 +600,10 @@ export class StoreService {
       createdAt: order.createdAt,
       items: order.PedidoItem.map((i) => ({
         producto: i.Producto.nombre,
+        // In base units, with its unit price; F1c adds how it was sold (pack x6…).
         cantidad: i.cantidad,
+        presentacion: i.Presentacion?.nombre ?? null,
+        cantidadPresentacion: soldAs(i).cantidad,
         precioUnitario: i.precioUnitario,
       })),
     };

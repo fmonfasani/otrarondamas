@@ -1,3 +1,4 @@
+import { soldAs } from '../catalog/presentations';
 import {
   BadRequestException,
   ConflictException,
@@ -114,7 +115,12 @@ export class OrdersService {
         take: 100,
         include: {
           Cliente: { select: { nombre: true } },
-          PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+          PedidoItem: {
+            include: {
+              Producto: { select: { nombre: true } },
+              Presentacion: { select: { nombre: true } },
+            },
+          },
           Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
           Repartidor: { select: { nombre: true } },
         },
@@ -138,10 +144,7 @@ export class OrdersService {
         cliente: order.Cliente?.nombre ?? null,
         repartidor: order.Repartidor?.nombre ?? null,
         salioAt: order.salioAt,
-        items: order.PedidoItem.map((item) => ({
-          producto: item.Producto.nombre,
-          cantidad: Number(item.cantidad),
-        })),
+        items: order.PedidoItem.map((item) => soldAs(item)),
       })),
     };
   }
@@ -199,7 +202,12 @@ export class OrdersService {
     const order = await db.pedido.findFirst({
       where: { id: orderId, clienteId: customerId },
       include: {
-        PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        PedidoItem: {
+          include: {
+            Producto: { select: { nombre: true } },
+            Presentacion: { select: { nombre: true } },
+          },
+        },
         ReembolsoPedido: { select: { estado: true, monto: true } },
         Repartidor: { select: { nombre: true } },
       },
@@ -245,10 +253,7 @@ export class OrdersService {
       salioAt: order.salioAt,
       entregadoAt: order.entregadoAt,
       reembolsos: order.ReembolsoPedido.map((r) => ({ estado: r.estado, monto: r.monto })),
-      items: order.PedidoItem.map((item) => ({
-        producto: item.Producto.nombre,
-        cantidad: Number(item.cantidad),
-      })),
+      items: order.PedidoItem.map((item) => soldAs(item)),
     };
   }
 
@@ -277,7 +282,12 @@ export class OrdersService {
       where: status ? { estado: status as never } : {},
       include: {
         Cliente: { select: { nombre: true, email: true, telefono: true } },
-        PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        PedidoItem: {
+          include: {
+            Producto: { select: { nombre: true } },
+            Presentacion: { select: { nombre: true } },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -299,7 +309,12 @@ export class OrdersService {
             esMayorista: true,
           },
         },
-        PedidoItem: { include: { Producto: { select: { nombre: true } } } },
+        PedidoItem: {
+          include: {
+            Producto: { select: { nombre: true } },
+            Presentacion: { select: { nombre: true } },
+          },
+        },
         // OR-B4-032: online payments of the order (Mercado Pago), newest first.
         // OR-B4-055: refunds of a paid order the store did not take (kept, with their attempts).
         ReembolsoPedido: {
@@ -384,7 +399,14 @@ export class OrdersService {
         async (tx) => {
           const order = await tx.pedido.findUnique({
             where: { id },
-            include: { PedidoItem: { include: { Producto: { select: { nombre: true } } } } },
+            include: {
+              PedidoItem: {
+                include: {
+                  Producto: { select: { nombre: true } },
+                  Presentacion: { select: { nombre: true } },
+                },
+              },
+            },
           });
           if (!order) {
             throw new NotFoundException('Pedido no encontrado');
@@ -735,6 +757,9 @@ export class OrdersService {
         VentaItem: {
           create: order.PedidoItem.map((item) => ({
             productoId: item.productoId,
+            // F1c: the sale keeps the presentation and factor the order froze.
+            presentacionId: item.presentacionId,
+            factor: item.factor,
             cantidad: item.cantidad,
             precioUnitario: item.precioUnitario,
             descuentoItem: item.descuentoItem,

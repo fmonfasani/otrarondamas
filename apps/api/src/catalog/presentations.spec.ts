@@ -1,4 +1,9 @@
-import { calculatedPrice, presentationPrice } from './presentations';
+import {
+  calculatedPrice,
+  lineInBaseUnits,
+  presentationPrice,
+  unitListPrice,
+} from './presentations';
 import { decimalPlaces, quantityProblem } from './quantities';
 
 describe('presentation price (F1)', () => {
@@ -36,5 +41,32 @@ describe('quantities by unit (F1, D8)', () => {
     expect(quantityProblem('UNIDAD', 3)).toBeNull();
     expect(quantityProblem('PACK', 1.5)).toContain('enteros');
     expect(quantityProblem('CAJA', 0)).toContain('mayor a cero');
+  });
+});
+
+describe('lines in base units (F1c)', () => {
+  it('turns presentations into base units and keeps the rules', () => {
+    expect(lineInBaseUnits('UNIDAD', 2, '6')).toEqual({ cantidad: 12, factor: 6 });
+    expect(lineInBaseUnits('KILOGRAMO', 3, '0.25')).toEqual({ cantidad: 0.75, factor: 0.25 });
+    expect(lineInBaseUnits('UNIDAD', 1.5, '6')).toEqual({
+      problem: expect.stringContaining('enteros'),
+    });
+    expect(lineInBaseUnits('UNIDAD', 2.5, null)).toEqual({
+      problem: expect.stringContaining('enteros'),
+    });
+    expect(lineInBaseUnits('KILOGRAMO', 1.255, null)).toEqual({ cantidad: 1.255, factor: 1 });
+  });
+
+  it('splits a manual price per unit so the line total is what was shown', () => {
+    expect(unitListPrice('1800', null).toFixed(2)).toBe('1800.00');
+    expect(unitListPrice('1800', { factorConversion: 6, precioManual: null }).toFixed(2)).toBe(
+      '1800.00',
+    );
+    expect(unitListPrice('1800', { factorConversion: 6, precioManual: '9990' }).toFixed(2)).toBe(
+      '1665.00',
+    );
+    expect(unitListPrice('1800', { factorConversion: 6, precioManual: '1000' }).toFixed(2)).toBe(
+      '166.67',
+    );
   });
 });

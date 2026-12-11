@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { CartService } from './cart.service';
+import { AddCartItemDto } from './dto/add-cart-item.dto';
+import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AllowCustomer } from '../auth/decorators/allow-customer.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -68,10 +70,16 @@ export class CartController {
   async addItem(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') cartId: string,
-    @Body() body: { productoId: string; cantidad: number },
+    @Body() body: AddCartItemDto,
   ) {
     const { businessId } = await this.ownedCart(user, cartId);
-    return this.cartService.addItem(cartId, body.productoId, body.cantidad, businessId);
+    return this.cartService.addItem(
+      cartId,
+      body.productoId,
+      body.cantidad,
+      businessId,
+      body.presentacionId ?? null,
+    );
   }
 
   /** PATCH /cart/:id/items/:itemId — set the exact quantity of an item. */
@@ -81,7 +89,7 @@ export class CartController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') cartId: string,
     @Param('itemId') itemId: string,
-    @Body() body: { cantidad: number },
+    @Body() body: UpdateCartItemDto,
   ) {
     const { businessId } = await this.ownedCart(user, cartId);
     return this.cartService.updateItemQuantity(cartId, itemId, body.cantidad, businessId);
