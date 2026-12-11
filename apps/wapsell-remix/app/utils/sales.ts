@@ -11,13 +11,48 @@ export type SearchProduct = {
   oferta?: { id: string; nombre: string; hasta: string } | null;
   unidadBase: string | null;
   stockDisponible: number;
+  /** F1d: the presentations it is sold in, at the counter's price of one. */
+  presentaciones?: CounterPresentation[];
+  /** F1d: the search was this presentation's barcode (the pack was scanned). */
+  presentacionEscaneada?: string | null;
 };
+
+export type CounterPresentation = { id: string; nombre: string; factor: number; codigoBarras: string | null; precioVenta: string };
 
 /** The price the counter charges today: the offer's when there is one, else the list price. */
 export const counterPrice = (product: SearchProduct) => String(product.precioVenta ?? product.precioMinorista);
 
 /** One line of the sale being built. Prices shown here are only a preview: the API prices it. */
-export type SaleLine = { productoId: string; nombre: string; precio: string; cantidad: number; stock: number };
+export type SaleLine = {
+  productoId: string;
+  nombre: string;
+  precio: string;
+  cantidad: number;
+  stock: number;
+  /** F1d: a pack line counts packs; `factor` units each, `precio` is one pack. */
+  presentacionId?: string | null;
+  presentacion?: string | null;
+  factor?: number;
+};
+
+/** The same product in another presentation is another line. */
+export const saleLineKey = (line: { productoId: string; presentacionId?: string | null }) => `${line.productoId}|${line.presentacionId ?? ''}`;
+
+/**
+ * Whether one more of this line fits, counting every line of the product in units: a pack needs
+ * its whole factor left; a unit line, as before, any stock left (kilos may end in a fraction).
+ */
+export function canAddOne(lines: SaleLine[], line: SaleLine): boolean {
+  const used = lines.filter((l) => l.productoId === line.productoId).reduce((sum, l) => sum + l.cantidad * (l.factor ?? 1), 0);
+  const left = line.stock - used;
+  return line.presentacionId ? left + 1e-9 >= (line.factor ?? 1) : left > 0;
+}
+
+/** The JSON items the sale form sends (no prices: the API prices it). */
+export const saleItemsJson = (lines: SaleLine[]) =>
+  JSON.stringify(
+    lines.map(({ productoId, nombre, cantidad, presentacionId }) => (presentacionId ? { productoId, nombre, cantidad, presentacionId } : { productoId, nombre, cantidad })),
+  );
 
 export const PAYMENT_METHODS = [
   { value: 'efectivo', label: 'Efectivo' },
@@ -42,7 +77,7 @@ export function parseNumber(value: FormDataEntryValue | null): number | null {
 }
 
 /** The sale lines a form sent (JSON); null when malformed. Quantities may be fractional (kg). */
-export function parseSaleLines(raw: FormDataEntryValue | null): Array<{ productoId: string; cantidad: number }> | null {
+export function parseSaleLines(raw: FormDataEntryValue | null): Array<{ productoId: string; cantidad: number; presentacionId?: string }> | null {
   let value: unknown;
   try {
     value = JSON.parse(String(raw ?? '[]'));
@@ -50,28 +85,41 @@ export function parseSaleLines(raw: FormDataEntryValue | null): Array<{ producto
     return null;
   }
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_LINES) return null;
-  const items: Array<{ productoId: string; cantidad: number }> = [];
+  const items: Array<{ productoId: string; cantidad: number; presentacionId?: string }> = [];
   for (const entry of value) {
-    const { productoId, cantidad } = (entry ?? {}) as { productoId?: unknown; cantidad?: unknown };
+    const { productoId, cantidad, presentacionId } = (entry ?? {}) as { productoId?: unknown; cantidad?: unknown; presentacionId?: unknown };
     if (typeof productoId !== 'string' || !productoId) return null;
     if (typeof cantidad !== 'number' || !Number.isFinite(cantidad) || cantidad <= 0) return null;
-    items.push({ productoId, cantidad: Math.round(cantidad * 1000) / 1000 });
+    if (presentacionId !== undefined && presentacionId !== null && (typeof presentacionId !== 'string' || !presentacionId)) return null;
+    const item = { productoId, cantidad: Math.round(cantidad * 1000) / 1000 };
+    items.push(typeof presentacionId === 'string' ? { ...item, presentacionId } : item);
   }
   return items;
 }
 
-export function addLine(lines: SaleLine[], product: SearchProduct): SaleLine[] {
-  if (lines.some((line) => line.productoId === product.id)) {
-    return lines.map((line) => (line.productoId === product.id ? { ...line, cantidad: line.cantidad + 1 } : line));
-  }
-  return [
-    ...lines,
-    { productoId: product.id, nombre: product.nombre, precio: counterPrice(product), cantidad: 1, stock: product.stockDisponible },
-  ];
+/** Adds one unit, or one of the presentation when given (F1d), never past the stock in units. */
+export function addLine(lines: SaleLine[], product: SearchProduct, presentation?: CounterPresentation | null): SaleLine[] {
+  const fresh: SaleLine = presentation
+    ? { productoId: product.id, nombre: product.nombre, precio: presentation.precioVenta, cantidad: 1, stock: product.stockDisponible, presentacionId: presentation.id, presentacion: presentation.nombre, factor: presentation.factor }
+    : { productoId: product.id, nombre: product.nombre, precio: counterPrice(product), cantidad: 1, stock: product.stockDisponible };
+  const key = saleLineKey(fresh);
+  const existing = lines.find((line) => saleLineKey(line) === key);
+  // A unit line is not capped here (as before; the API checks the stock): only a pack needs room.
+  if (fresh.presentacionId && !canAddOne(lines, existing ?? fresh)) return lines;
+  if (existing) return lines.map((line) => (saleLineKey(line) === key ? { ...line, cantidad: line.cantidad + 1 } : line));
+  return [...lines, fresh];
 }
 
 /** One line of the API's quote (OR-B4-051): what it costs and which discount won. */
-export type QuoteLine = { productoId: string; cantidad: string; subtotal: string; origenPrecio?: string | null };
+export type QuoteLine = {
+  productoId: string;
+  cantidad: string;
+  subtotal: string;
+  origenPrecio?: string | null;
+  /** F1c: the line's presentation and how many of it (cantidad is in units). */
+  presentacionId?: string | null;
+  cantidadPresentacion?: string | null;
+};
 
 const ORIGIN_LABELS: Record<string, string> = {
   DESCUENTO_PRODUCTO: 'Descuento',
@@ -83,7 +131,11 @@ const ORIGIN_LABELS: Record<string, string> = {
 
 /** The price of a line as the API quoted it, with the reason, or null while there is no quote for it. */
 export function quotedLine(line: SaleLine, quote: QuoteLine[] | undefined): { unit: number; total: number; reason: string | null } | null {
-  const q = quote?.find((l) => l.productoId === line.productoId && Number(l.cantidad) === line.cantidad);
+  const q = quote?.find((l) =>
+    line.presentacionId
+      ? l.productoId === line.productoId && l.presentacionId === line.presentacionId && Number(l.cantidadPresentacion) === line.cantidad
+      : l.productoId === line.productoId && !l.presentacionId && Number(l.cantidad) === line.cantidad,
+  );
   if (!q) return null;
   const total = Number(q.subtotal);
   return { unit: Math.round((total / line.cantidad) * 100) / 100, total, reason: ORIGIN_LABELS[q.origenPrecio ?? ''] ?? null };

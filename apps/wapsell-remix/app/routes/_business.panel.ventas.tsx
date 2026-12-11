@@ -25,6 +25,9 @@ import {
   paymentFrom,
   previewTotal,
   quotedLine,
+  canAddOne,
+  saleItemsJson,
+  saleLineKey,
   type QuoteLine,
   saleErrorMessage,
   saleNumber,
@@ -33,6 +36,7 @@ import {
   type PaymentMethod,
   type SaleLine,
   type SearchProduct,
+  type CounterPresentation,
 } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Ventas · Wapsell' }];
@@ -240,7 +244,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
   // One key per sale on this screen: a retry after an error cannot create the sale twice,
   // and a successful sale leaves the screen (its detail page).
   const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() ?? '');
-  const items = JSON.stringify(lines.map(({ productoId, nombre, cantidad }) => ({ productoId, nombre, cantidad })));
+  const items = saleItemsJson(lines);
 
   useEffect(() => {
     if (query.trim().length < 2) return;
@@ -259,6 +263,17 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
   }, [items, clienteId, medio, sell.state]);
 
   const results = search.data?.kind === 'search' && query.trim().length >= 2 ? search.data.results : [];
+  const addProduct = (product: SearchProduct, presentation?: CounterPresentation | null) => {
+    setLines((current) => addLine(current, product, presentation));
+    setQuery('');
+  };
+  // F1d: a scanned pack barcode that matches one product adds that pack right away.
+  useEffect(() => {
+    if (results.length !== 1 || !results[0].presentacionEscaneada) return;
+    const scanned = results[0].presentaciones?.find((p) => p.id === results[0].presentacionEscaneada);
+    if (scanned) addProduct(results[0], scanned);
+    // Only a new search answer matters.
+  }, [search.data]);
   const total = lines.length && quote.data?.ok && quote.data.total ? Number(quote.data.total) : previewTotal(lines);
   const change = medio === 'efectivo' ? changeFor(total, parseNumber(received)) : null;
   const busy = sell.state !== 'idle';
@@ -282,10 +297,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
             <li key={product.id}>
               <button
                 type="button"
-                onClick={() => {
-                  setLines((current) => addLine(current, product));
-                  setQuery('');
-                }}
+                onClick={() => addProduct(product)}
                 disabled={product.stockDisponible <= 0}
               >
                 <span>
@@ -297,6 +309,21 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
                   {product.oferta ? <small className="ws-pos__offer">Oferta</small> : null}
                 </span>
               </button>
+              {(product.presentaciones ?? []).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="ws-pos__presentation"
+                  onClick={() => addProduct(product, p)}
+                  disabled={product.stockDisponible < p.factor}
+                >
+                  <span>
+                    <b>{p.nombre}</b>
+                    <small>{p.factor} u.</small>
+                  </span>
+                  <span className="ws-pos__price">{formatMoney(p.precioVenta)}</span>
+                </button>
+              ))}
             </li>
           ))}
         </ul>
@@ -313,25 +340,25 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
             // OR-B4-051: the API's quote says what each line costs and why (customer, payment method).
             const quoted = quote.data?.ok ? quotedLine(line, quote.data.lineas) : null;
             return (
-            <li key={line.productoId}>
+            <li key={saleLineKey(line)}>
               <span className="ws-pos__line-name">
-                <b>{line.nombre}</b>
+                <b>{line.nombre}{line.presentacion ? ` · ${line.presentacion}` : ''}</b>
                 <small>
                   {formatMoney(quoted ? quoted.unit : line.precio)} c/u
                   {quoted?.reason ? ` · ${quoted.reason}` : ''}
                 </small>
               </span>
               <span className="ws-pos__qty">
-                <button type="button" aria-label={`Restar ${line.nombre}`} onClick={() => setLines((ls) => ls.map((l) => (l.productoId === line.productoId ? { ...l, cantidad: Math.max(1, l.cantidad - 1) } : l)))}>
+                <button type="button" aria-label={`Restar ${line.nombre}`} onClick={() => setLines((ls) => ls.map((l) => (saleLineKey(l) === saleLineKey(line) ? { ...l, cantidad: Math.max(1, l.cantidad - 1) } : l)))}>
                   <Minus size={14} aria-hidden="true" />
                 </button>
                 <span>{line.cantidad}</span>
-                <button type="button" aria-label={`Sumar ${line.nombre}`} disabled={line.cantidad >= line.stock} onClick={() => setLines((ls) => ls.map((l) => (l.productoId === line.productoId ? { ...l, cantidad: l.cantidad + 1 } : l)))}>
+                <button type="button" aria-label={`Sumar ${line.nombre}`} disabled={!canAddOne(lines, line)} onClick={() => setLines((ls) => ls.map((l) => (saleLineKey(l) === saleLineKey(line) ? { ...l, cantidad: l.cantidad + 1 } : l)))}>
                   <Plus size={14} aria-hidden="true" />
                 </button>
               </span>
               <b className="ws-pos__line-total">{formatMoney(quoted ? quoted.total : Number(line.precio) * line.cantidad)}</b>
-              <button type="button" className="ws-icon-button" aria-label={`Quitar ${line.nombre}`} onClick={() => setLines((ls) => ls.filter((l) => l.productoId !== line.productoId))}>
+              <button type="button" className="ws-icon-button" aria-label={`Quitar ${line.nombre}`} onClick={() => setLines((ls) => ls.filter((l) => saleLineKey(l) !== saleLineKey(line)))}>
                 <Trash2 size={16} aria-hidden="true" />
               </button>
             </li>

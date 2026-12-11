@@ -198,13 +198,17 @@ const num = (value: FormDataEntryValue | undefined | null) => {
 };
 
 /** Purchase rows from repeated fields (productoId[], cantidad[], costo[]); blank rows skipped. */
+/** A purchase row (F1d: optionally in a presentation; quantity and cost are then per pack). */
+export type PurchaseItemInput = { productoId: string; cantidadPedida: number; costoUnitario: number; presentacionId?: string };
+
 export function purchaseItemsFrom(form: FormData):
-  | { ok: true; items: Array<{ productoId: string; cantidadPedida: number; costoUnitario: number }> }
+  | { ok: true; items: PurchaseItemInput[] }
   | { ok: false; message: string } {
   const products = form.getAll('productoId').map(String);
   const quantities = form.getAll('cantidad');
   const costs = form.getAll('costo');
-  const items: Array<{ productoId: string; cantidadPedida: number; costoUnitario: number }> = [];
+  const presentations = form.getAll('presentacionId').map(String);
+  const items: PurchaseItemInput[] = [];
   for (let i = 0; i < products.length; i++) {
     const productoId = products[i];
     const cantidad = num(quantities[i]);
@@ -213,13 +217,15 @@ export function purchaseItemsFrom(form: FormData):
     if (!productoId) return { ok: false, message: `Elige el producto de la fila ${i + 1}.` };
     if (!(cantidad && cantidad > 0)) return { ok: false, message: `La cantidad de la fila ${i + 1} tiene que ser mayor a cero.` };
     if (!(costo && costo > 0)) return { ok: false, message: `El costo de la fila ${i + 1} tiene que ser mayor a cero.` };
-    items.push({ productoId, cantidadPedida: cantidad, costoUnitario: costo });
+    const presentacionId = presentations[i] ?? '';
+    items.push(presentacionId ? { productoId, cantidadPedida: cantidad, costoUnitario: costo, presentacionId } : { productoId, cantidadPedida: cantidad, costoUnitario: costo });
   }
   if (items.length === 0) return { ok: false, message: 'Agrega al menos un producto.' };
   const seen = new Set<string>();
   for (const item of items) {
-    if (seen.has(item.productoId)) return { ok: false, message: 'Un producto está repetido; usa una sola fila por producto.' };
-    seen.add(item.productoId);
+    const key = `${item.productoId}|${item.presentacionId ?? ''}`;
+    if (seen.has(key)) return { ok: false, message: 'Un producto está repetido; usa una sola fila por producto y presentación.' };
+    seen.add(key);
   }
   return { ok: true, items };
 }

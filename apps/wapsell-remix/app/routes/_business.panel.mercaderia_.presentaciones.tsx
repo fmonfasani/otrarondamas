@@ -1,7 +1,16 @@
-import { data, type ActionFunctionArgs } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
-import { catalogAbilities, presentationPayload } from '~/utils/catalog';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { catalogAbilities, presentationPayload, type Presentation } from '~/utils/catalog';
+
+/** F1d — the active presentations of a product (?p=id), for the purchase rows. Empty when unknown. */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const productId = new URL(request.url).searchParams.get('p') ?? '';
+  if (!productId) return data({ presentations: [] as Presentation[] });
+  const list = await settle(apiRequest<Presentation[]>(token, `/catalogo/productos/${encodeURIComponent(productId)}/presentaciones`));
+  return data({ presentations: (list ?? []).filter((p) => p.activo) });
+}
 
 /**
  * Mercadería F1d — the presentations of a product, from the Mercadería editor: add one, change it,

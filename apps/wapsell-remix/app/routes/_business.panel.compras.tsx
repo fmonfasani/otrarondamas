@@ -10,6 +10,7 @@ import {
   Form,
   Link,
   useActionData,
+  useFetcher,
   useLoaderData,
   useNavigation,
   useRouteLoaderData,
@@ -19,7 +20,7 @@ import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucid
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
-import type { Product } from '~/utils/catalog';
+import type { Presentation, Product } from '~/utils/catalog';
 import {
   IVA_CONDITIONS,
   PURCHASE_STATES,
@@ -488,37 +489,13 @@ function NewPurchase({
           </div>
           <div className="ws-purchase-rows">
             {rows.map((key, index) => (
-              <div key={key} className="ws-purchase-row">
-                <label className="ws-field">
-                  <span className="ws-field__label">Producto {index + 1}</span>
-                  <span className="ws-field__control">
-                    <select
-                      name="productoId"
-                      defaultValue=""
-                      onChange={(event) => {
-                        const cost = event.currentTarget.closest('.ws-purchase-row')?.querySelector<HTMLInputElement>('input[name=costo]');
-                        if (cost && !cost.value) cost.value = costOf(event.currentTarget.value);
-                      }}
-                    >
-                      <option value="">Elige un producto</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.nombre} · {p.codigoInterno}</option>)}
-                    </select>
-                  </span>
-                </label>
-                <label className="ws-field">
-                  <span className="ws-field__label">Cantidad</span>
-                  <span className="ws-field__control"><input name="cantidad" inputMode="decimal" /></span>
-                </label>
-                <label className="ws-field">
-                  <span className="ws-field__label">Costo unitario</span>
-                  <span className="ws-field__control"><input name="costo" inputMode="decimal" /></span>
-                </label>
-                {rows.length > 1 && (
-                  <button type="button" className="ws-icon-button" aria-label={`Quitar fila ${index + 1}`} onClick={() => setRows(rows.filter((k) => k !== key))}>
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+              <PurchaseRow
+                key={key}
+                index={index}
+                products={products}
+                costOf={costOf}
+                onRemove={rows.length > 1 ? () => setRows(rows.filter((k) => k !== key)) : null}
+              />
             ))}
           </div>
           <button
@@ -538,6 +515,78 @@ function NewPurchase({
         </Form>
       )}
     </section>
+  );
+}
+
+/**
+ * One row of a new purchase. F1d: when the product has presentations the row can buy them (boxes
+ * x12…): quantity and cost are then per box, and the API keeps both in units.
+ */
+function PurchaseRow({
+  index,
+  products,
+  costOf,
+  onRemove,
+}: Readonly<{
+  index: number;
+  products: Array<{ id: string; nombre: string; codigoInterno: string }>;
+  costOf: (id: string) => string;
+  onRemove: (() => void) | null;
+}>) {
+  const presentations = useFetcher<{ presentations: Presentation[] }>();
+  const [productId, setProductId] = useState('');
+  const [presentationId, setPresentationId] = useState('');
+  const options = productId ? (presentations.data?.presentations ?? []) : [];
+  const chosen = options.find((p) => p.id === presentationId) ?? null;
+  return (
+    <div className="ws-purchase-row">
+      <label className="ws-field">
+        <span className="ws-field__label">Producto {index + 1}</span>
+        <span className="ws-field__control">
+          <select
+            name="productoId"
+            value={productId}
+            onChange={(event) => {
+              const id = event.currentTarget.value;
+              setProductId(id);
+              setPresentationId('');
+              if (id) presentations.load(`/panel/mercaderia/presentaciones?p=${encodeURIComponent(id)}`);
+              const cost = event.currentTarget.closest('.ws-purchase-row')?.querySelector<HTMLInputElement>('input[name=costo]');
+              if (cost && !cost.value) cost.value = costOf(id);
+            }}
+          >
+            <option value="">Elige un producto</option>
+            {products.map((p) => <option key={p.id} value={p.id}>{p.nombre} · {p.codigoInterno}</option>)}
+          </select>
+        </span>
+      </label>
+      {options.length > 0 ? (
+        <label className="ws-field">
+          <span className="ws-field__label">Se compra por</span>
+          <span className="ws-field__control">
+            <select name="presentacionId" value={presentationId} onChange={(event) => setPresentationId(event.currentTarget.value)}>
+              <option value="">Unidad</option>
+              {options.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({Number(p.factorConversion)} u.)</option>)}
+            </select>
+          </span>
+        </label>
+      ) : (
+        <input type="hidden" name="presentacionId" value="" />
+      )}
+      <label className="ws-field">
+        <span className="ws-field__label">{chosen ? `Cantidad de ${chosen.nombre}` : 'Cantidad'}</span>
+        <span className="ws-field__control"><input name="cantidad" inputMode="decimal" /></span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">{chosen ? `Costo por ${chosen.nombre}` : 'Costo unitario'}</span>
+        <span className="ws-field__control"><input name="costo" inputMode="decimal" /></span>
+      </label>
+      {onRemove && (
+        <button type="button" className="ws-icon-button" aria-label={`Quitar fila ${index + 1}`} onClick={onRemove}>
+          <Trash2 size={16} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
