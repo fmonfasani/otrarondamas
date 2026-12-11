@@ -1,3 +1,8 @@
+import {
+  type PhotoRowStore,
+  ProfilePhotoService,
+  photoVersion,
+} from '../../profile-photo/profile-photo.service';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -57,7 +62,7 @@ export function isEmail(value: string): boolean {
 }
 
 type BuyerSession = { sub: string; typ: 'comprador' };
-type Buyer = { id: string; nombre: string; email: string };
+type Buyer = { id: string; nombre: string; email: string; foto?: string | null };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const escapeHtml = (value: string) =>
@@ -98,7 +103,38 @@ export class CompradorService {
     private readonly email: EmailService,
     private readonly businessContext: BusinessContextService,
     private readonly customers: AuthCustomerService,
+    private readonly photos: ProfilePhotoService,
   ) {}
+
+  /** The photo columns of a buyer, for the profile photo service (Owner, 2026-12-11). */
+  private photoRows(compradorId: string): PhotoRowStore {
+    const select = { fotoKey: true, fotoPropia: true, fotoOrigenUrl: true } as const;
+    return {
+      owner: { kind: 'comprador', id: compradorId },
+      read: () => this.prisma.comprador.findUnique({ where: { id: compradorId }, select }),
+      save: async (data) => {
+        await this.prisma.comprador.update({ where: { id: compradorId }, data });
+      },
+    };
+  }
+
+  /** Profile photo of the session's buyer: the stored copy. */
+  async photoFile(token: string) {
+    const buyer = await this.fromSession(token);
+    return this.photos.file((await this.photoRows(buyer.id).read())?.fotoKey);
+  }
+
+  /** The buyer's own photo (JPG, PNG or WebP, up to 5 MB); Google won't replace it. */
+  async uploadPhoto(token: string, file: { buffer: Buffer; size: number } | undefined) {
+    const buyer = await this.fromSession(token);
+    return this.photos.upload(this.photoRows(buyer.id), file);
+  }
+
+  /** Removes the buyer's photo: initials are shown, and Google won't put one back. */
+  async removePhoto(token: string) {
+    const buyer = await this.fromSession(token);
+    return this.photos.remove(this.photoRows(buyer.id));
+  }
 
   private linkTries = new Map<string, number[]>();
 
@@ -314,11 +350,23 @@ export class CompradorService {
       throw new UnauthorizedException('Sesión inválida.');
     const buyer = await this.prisma.comprador.findUnique({
       where: { id: payload.sub },
-      select: { id: true, nombre: true, email: true, activo: true, emailVerificadoAt: true },
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        activo: true,
+        emailVerificadoAt: true,
+        fotoKey: true,
+      },
     });
     if (!buyer?.activo || !buyer.emailVerificadoAt)
       throw new UnauthorizedException('Sesión inválida.');
-    return { id: buyer.id, nombre: buyer.nombre, email: buyer.email };
+    return {
+      id: buyer.id,
+      nombre: buyer.nombre,
+      email: buyer.email,
+      foto: photoVersion(buyer.fotoKey),
+    };
   }
 
   private async sendVerification(buyer: Buyer, now = new Date()) {
@@ -426,6 +474,7 @@ export class CompradorService {
     });
     if (byGoogle) {
       if (!byGoogle.activo) throw new UnauthorizedException('Cuenta deshabilitada');
+      void this.photos.syncFromGoogle(this.photoRows(byGoogle.id), profile.fotoUrl);
       return this.session(byGoogle);
     }
     const byEmail = await this.prisma.comprador.findUnique({ where: { email } });
@@ -449,6 +498,8 @@ export class CompradorService {
             emailVerificadoAt: now,
           },
         });
+    // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
+    void this.photos.syncFromGoogle(this.photoRows(buyer.id), profile.fotoUrl);
     return this.session(buyer);
   }
 

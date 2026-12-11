@@ -1,3 +1,4 @@
+import { AccountService } from './account.service';
 import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
@@ -15,6 +16,7 @@ export class AuthGoogleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
+    private readonly account: AccountService,
   ) {}
 
   /**
@@ -80,6 +82,8 @@ export class AuthGoogleService {
       throw new InternalServerErrorException('Usuario deshabilitado');
     }
 
+    // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
+    void this.account.syncGooglePhoto(user.id, profile.fotoUrl);
     const permissions = user.UsuarioPermiso.map((up) => up.Permiso.nombre);
     return this.authService.issueSession(user, permissions);
   }

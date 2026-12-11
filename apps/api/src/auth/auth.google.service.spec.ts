@@ -15,7 +15,9 @@ describe('AuthGoogleService verified email boundary', () => {
     const authService = {
       issueSession: jest.fn(),
     } as unknown as AuthService;
-    const service = new AuthGoogleService(prisma, authService);
+    const service = new AuthGoogleService(prisma, authService, {
+      syncGooglePhoto: jest.fn().mockResolvedValue(undefined),
+    } as never);
 
     await expect(
       service.loginWithGoogle({
@@ -37,7 +39,9 @@ describe('AuthGoogleService verified email boundary', () => {
     } as unknown as PrismaService;
     const issueSession = jest.fn();
     const authService = { issueSession } as unknown as AuthService;
-    const service = new AuthGoogleService(prisma, authService);
+    const service = new AuthGoogleService(prisma, authService, {
+      syncGooglePhoto: jest.fn().mockResolvedValue(undefined),
+    } as never);
 
     await expect(
       service.loginWithGoogle({

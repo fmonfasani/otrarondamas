@@ -146,16 +146,24 @@ export function NewBelow({ count, away, onClick }: Readonly<{ count: number; awa
   );
 }
 
-/** A4 — initials (or the store's mark) in a circle, with the green dot while online. */
+/** A4 — the person's photo, or initials (or the store's mark), with the green dot while online. */
 export function ChatAvatar({
   name,
   letters,
   online,
+  photo,
   tone = 'neutral',
-}: Readonly<{ name: string; letters?: string; online?: boolean; tone?: 'neutral' | 'customer' | 'store' }>) {
+}: Readonly<{
+  name: string;
+  letters?: string;
+  online?: boolean;
+  /** Link to the profile photo (Owner, 2026-12-11); initials without one. */
+  photo?: string | null;
+  tone?: 'neutral' | 'customer' | 'store';
+}>) {
   return (
     <span className={`chat-avatar chat-avatar--${tone}`} aria-hidden="true">
-      {letters ?? initialsOf(name)}
+      {photo ? <img className="chat-avatar__photo" src={photo} alt="" loading="lazy" /> : (letters ?? initialsOf(name))}
       {online ? <span className="chat-avatar__online" /> : null}
     </span>
   );

@@ -1,3 +1,4 @@
+import { AccountService } from './account.service';
 import {
   BadRequestException,
   ConflictException,
@@ -117,6 +118,7 @@ export class SignupService {
     private readonly jwt: JwtService,
     private readonly passwords: PasswordResetService,
     private readonly mfa: MfaService,
+    private readonly account: AccountService,
   ) {}
 
   private throttle(now = Date.now()) {
@@ -306,6 +308,8 @@ export class SignupService {
       // Google gives the full name: no apellido field with Google.
       profile: { ...profile, apellido: undefined },
     });
+    // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
+    void this.account.syncGooglePhoto(created.usuarioId, t.fotoUrl ?? null);
     return {
       negocio: created.nombreNegocio,
       tienda: created.slug,

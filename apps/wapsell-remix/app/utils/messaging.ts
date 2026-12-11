@@ -19,6 +19,8 @@ export interface Participant {
   online?: boolean;
   /** E2b — when they last left («últ. vez»). */
   lastSeenAt?: string | null;
+  /** Profile photo version (Owner, 2026-12-11); null: initials. Panel only. */
+  photo?: string | null;
 }
 
 export interface MessagePreview {
@@ -368,6 +370,19 @@ export interface Contact {
 /** Everyone in the conversation except the person looking at it. */
 export function others(conversation: Conversation): Participant[] {
   return conversation.participants.filter((p) => !p.isViewer);
+}
+
+/** The link to a participant's profile photo in the panel, or null without one. */
+export function participantPhoto(participant: Participant | undefined): string | null {
+  return participant?.photo ? `/panel/mensajes/foto/${participant.id}?v=${participant.photo}` : null;
+}
+
+/** The photo of a conversation: the customer's, or the other person's in a one-to-one chat. */
+export function conversationPhoto(conversation: Conversation): string | null {
+  const customer = customerOf(conversation);
+  if (customer) return participantPhoto(customer);
+  const rest = others(conversation);
+  return rest.length === 1 ? participantPhoto(rest[0]) : null;
 }
 
 export function customerOf(conversation: Conversation): Participant | undefined {

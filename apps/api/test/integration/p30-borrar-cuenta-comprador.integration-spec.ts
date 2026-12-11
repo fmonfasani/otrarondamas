@@ -26,7 +26,14 @@ describe('P30 — borrar la cuenta del comprador', () => {
     await prisma.$connect();
     const jwt = new JwtService({ secret: 'p30-secret' });
     // Deleting needs only the database and the session; the other collaborators are unused.
-    buyers = new CompradorService(prisma, jwt, null as never, null as never, null as never);
+    buyers = new CompradorService(
+      prisma,
+      jwt,
+      null as never,
+      null as never,
+      null as never,
+      null as never,
+    );
     const suffix = Date.now();
     company = (
       await prisma.empresa.create({

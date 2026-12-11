@@ -62,11 +62,16 @@ export async function apiRequest<T>(token: string, path: string, init: RequestIn
  * Authenticated multipart upload (a file plus text fields) to the API. fetch sets the
  * multipart boundary itself, so no Content-Type is given here. Same errors as apiRequest.
  */
-export async function apiUpload<T>(token: string, path: string, body: FormData): Promise<T> {
+export async function apiUpload<T>(
+  token: string,
+  path: string,
+  body: FormData,
+  method: 'POST' | 'PUT' = 'POST',
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${getApiBaseUrl()}${path}`, {
-      method: 'POST',
+      method,
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       body,
     });

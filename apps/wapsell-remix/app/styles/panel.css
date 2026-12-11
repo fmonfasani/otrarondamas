@@ -1343,3 +1343,9 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-categories__row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .ws-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); min-width: 0; }
 .ws-inline-form select, .ws-inline-form > input { min-width: 0; max-width: 100%; }
+.ws-profile-photo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-16); }
+.ws-profile-photo__img { width: 96px; height: 96px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-subtle); }
+.ws-profile-photo__initials { display: inline-flex; align-items: center; justify-content: center; background: var(--border-default); color: var(--text-secondary); font-size: 28px; font-weight: 700; }
+.ws-profile-photo__actions { display: grid; gap: var(--space-12); flex: 1 1 240px; }
+.ws-profile-photo__form { display: grid; gap: var(--space-8); }
+.ws-conv__photo { width: 100%; height: 100%; border-radius: var(--radius-pill); object-fit: cover; }

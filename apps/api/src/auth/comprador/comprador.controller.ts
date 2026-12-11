@@ -1,16 +1,26 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Put,
+  Res,
   UnauthorizedException,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import 'multer';
+import { PHOTO_MAX_BYTES } from '../../catalog/product-photos';
+import { sendPhoto } from '../../catalog/product-photos.service';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Public } from '../decorators/public.decorator';
 import { BuyerGoogleStartGuard } from '../guards/store-google-start.guard';
@@ -106,6 +116,33 @@ export class CompradorController {
   @Get('me')
   me(@Headers('authorization') authorization?: string) {
     return this.buyers.fromSession(bearer(authorization));
+  }
+
+  /** Profile photo (Owner, 2026-12-11): the buyer's stored copy. */
+  @Public()
+  @Get('foto')
+  async photo(@Headers('authorization') authorization: string | undefined, @Res() res: Response) {
+    sendPhoto(res, await this.buyers.photoFile(bearer(authorization)), 'private');
+  }
+
+  /** Upload the buyer's own photo (JPG, PNG or WebP, up to 5 MB). */
+  @Public()
+  @Put('foto')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: PHOTO_MAX_BYTES + 1024 * 1024, files: 1 } }),
+  )
+  uploadPhoto(
+    @Headers('authorization') authorization: string | undefined,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.buyers.uploadPhoto(bearer(authorization), file);
+  }
+
+  /** Remove the buyer's photo. */
+  @Public()
+  @Delete('foto')
+  removePhoto(@Headers('authorization') authorization?: string) {
+    return this.buyers.removePhoto(bearer(authorization));
   }
 
   /**

@@ -1,3 +1,4 @@
+import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 import { Module } from '@nestjs/common';
 import { MercadoPagoModule } from '../payments/mercadopago/mercadopago.module';
 import { AuthJwtModule } from '../auth/auth-jwt.module';
@@ -35,6 +36,7 @@ import { MessagingInboxController } from './messaging-inbox.controller';
 @Module({
   imports: [
     AuthJwtModule,
+    ProfilePhotoModule,
     BusinessContextModule,
     MembershipRevocationModule,
     PrismaModule,
