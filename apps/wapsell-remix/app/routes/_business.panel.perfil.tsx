@@ -3,7 +3,8 @@ import type { JSX } from 'react';
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import QRCode from 'qrcode';
 import { commitSession, getCurrentUser, getSession, requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
+import { ProfilePhotoField } from '~/components/profile/ProfilePhotoField';
 import { RecoveryCodes } from '~/components/auth/RecoveryCodes';
 import { formatDateTime } from '~/utils/format';
 import { PasswordField } from '~/components/auth/PasswordField';
@@ -45,7 +46,23 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rol: ROLE_LABELS[String(user.rol ?? '')] ?? String(user.rol ?? ''),
     negocio: String(user.empresaNombre ?? ''),
     google: user.metodoLogin === 'google',
+    foto: typeof user.foto === 'string' ? user.foto : null,
   });
+}
+
+/** Profile photo (Owner, 2026-12-11): upload or remove your own. */
+async function photoAction(token: string, intent: 'foto-subir' | 'foto-quitar', form: FormData) {
+  if (intent === 'foto-quitar') {
+    await apiRequest(token, '/auth/me/foto', { method: 'DELETE' });
+    return data({ intent, ok: true, message: 'Listo, quitamos tu foto.' });
+  }
+  const file = form.get('archivo');
+  if (!(file instanceof File) || file.size === 0)
+    return data({ intent, ok: false, message: 'Elegí una foto.' }, { status: 400 });
+  const upload = new FormData();
+  upload.append('archivo', file, file.name);
+  await apiUpload(token, '/auth/me/foto', upload, 'PUT');
+  return data({ intent, ok: true, message: 'Listo, guardamos tu foto.' });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -53,6 +70,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const form = await request.formData();
   const intent = String(form.get('intent'));
   try {
+    if (intent === 'foto-subir' || intent === 'foto-quitar') return await photoAction(token, intent, form);
     if (intent === 'profile') {
       const nombre = String(form.get('nombre') ?? '').trim();
       if (nombre.length < 2)
@@ -161,6 +179,14 @@ export default function Perfil() {
           <h2 id="name-title" className="ws-card__title">
             Tus datos
           </h2>
+          <ProfilePhotoField
+            name={me.nombre}
+            src={me.foto ? `/panel/perfil/foto?v=${me.foto}` : null}
+            busy={busy}
+            google={me.google}
+          />
+          {notice('foto-subir')}
+          {notice('foto-quitar')}
           <Form method="post" className="ws-pos__checkout">
             <input type="hidden" name="intent" value="profile" />
             <label className="ws-field">

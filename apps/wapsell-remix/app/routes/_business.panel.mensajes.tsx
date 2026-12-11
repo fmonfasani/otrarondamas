@@ -39,8 +39,10 @@ import {
   fillQuickReply,
   productCards,
   conversationSubtitle,
+  conversationPhoto,
   conversationTitle,
   customerOf,
+  participantPhoto,
   groupByDay,
   inboxTime,
   isOwnSide,
@@ -59,6 +61,7 @@ import {
   type InboxFilter,
   type ConversationCart,
   type Message,
+  type Participant,
   type QuickReply,
 } from '~/utils/messaging';
 import type { SearchProduct } from '~/utils/sales';
@@ -417,6 +420,19 @@ export async function action({ request }: ActionFunctionArgs) {
  * (search, filters, conversation rows), thread with day separators and bubbles, composer,
  * and a context panel with the customer and the participants.
  */
+/** A person's profile photo inside a round avatar, or their initials (Owner, 2026-12-11). */
+function PersonPhoto({ participant }: Readonly<{ participant: Participant }>) {
+  const photo = participantPhoto(participant);
+  return photo ? <img className="ws-conv__photo" src={photo} alt="" loading="lazy" /> : <>{initials(participant.name)}</>;
+}
+
+/** The inbox avatar: a group icon, the person's photo, or initials. */
+function ConversationAvatarContent({ conversation, title }: Readonly<{ conversation: Conversation; title: string }>) {
+  if (conversation.type === 'GROUP' && !customerOf(conversation)) return <Users size={14} aria-hidden="true" />;
+  const photo = conversationPhoto(conversation);
+  return photo ? <img className="ws-conv__photo" src={photo} alt="" loading="lazy" /> : <>{initials(title)}</>;
+}
+
 export default function MessagesPage() {
   const data = useLoaderData<typeof loader>();
   const { lang = 'es' } = useParams();
@@ -581,7 +597,7 @@ export default function MessagesPage() {
                     aria-current={active ? 'true' : undefined}
                   >
                     <span className={`ws-conv__avatar${customerOf(conversation) ? ' ws-conv__avatar--customer' : ''}`}>
-                      {conversation.type === 'GROUP' && !customerOf(conversation) ? <Users size={14} aria-hidden="true" /> : initials(title)}
+                      <ConversationAvatarContent conversation={conversation} title={title} />
                       {otherIsOnline(conversation, presence) ? <span className="ws-online-dot" aria-label="En línea" /> : null}
                     </span>
                     <span className="ws-conv__summary">
@@ -900,7 +916,7 @@ function Thread({
         <Link className="chat-head__back ws-chat__back" to={back} aria-label="Volver a la bandeja">
           <ArrowLeft size={20} aria-hidden="true" />
         </Link>
-        <ChatAvatar name={title} tone={customer ? 'customer' : 'neutral'} online={online} />
+        <ChatAvatar name={title} tone={customer ? 'customer' : 'neutral'} online={online} photo={conversationPhoto(conversation)} />
         <span className="chat-head__who">
           <b>{title}</b>
           {typing ? (
@@ -1829,7 +1845,9 @@ function ContextPanel({
       {customerParticipant ? (
         <>
           <h2>Información del cliente</h2>
-          <span className="ws-conv__avatar ws-conv__avatar--customer ws-conv__avatar--lg">{initials(customerParticipant.name)}</span>
+          <span className="ws-conv__avatar ws-conv__avatar--customer ws-conv__avatar--lg">
+            <PersonPhoto participant={customerParticipant} />
+          </span>
           <div className="ws-context__customer">
             <b>{customer?.nombre ?? customerParticipant.name}</b>
             {customer?.email && <span>{customer.email}</span>}
@@ -1921,7 +1939,9 @@ function ContextPanel({
         <ul className="ws-context__people">
           {staff.map((p) => (
             <li key={p.id}>
-              <span className="ws-conv__avatar">{initials(p.name)}</span>
+              <span className="ws-conv__avatar">
+                <PersonPhoto participant={p} />
+              </span>
               <span>
                 <b>{p.isViewer ? `${p.name} (vos)` : p.name}</b>
                 <small>{[p.role ? (ROLE_LABELS[p.role] ?? p.role) : null, p.isAdmin ? 'Admin del chat' : null].filter(Boolean).join(' · ')}</small>
@@ -2139,7 +2159,7 @@ function ForwardDialog({
                         disabled={!on && chosen.length >= 5}
                         onChange={() => setChosen((list) => (on ? list.filter((id) => id !== c.id) : [...list, c.id]))}
                       />
-                      <ChatAvatar name={conversationTitle(c)} tone={customerOf(c) ? 'customer' : 'neutral'} />
+                      <ChatAvatar name={conversationTitle(c)} tone={customerOf(c) ? 'customer' : 'neutral'} photo={conversationPhoto(c)} />
                       <span>{conversationTitle(c)}</span>
                     </label>
                   </li>

@@ -13,6 +13,7 @@ import {
   Put,
   Logger,
   Optional,
+  ParseUUIDPipe,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -37,6 +38,7 @@ import { ChatFileDto } from './dto/chat-file.dto';
 import { sendChatFile } from './send-chat-file';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
+import { sendPhoto } from '../catalog/product-photos.service';
 import { CHAT_UPLOAD_MAX_BYTES } from './chat-files';
 
 import { QuickRepliesDto } from './dto/quick-replies.dto';
@@ -217,6 +219,17 @@ export class MessagingController {
   @Get('search')
   search(@CurrentUser() user: AuthenticatedUser, @Query('q') query?: string) {
     return this.messagingService.searchMessages(user, query ?? '');
+  }
+
+  /** Profile photo of a participant, for the panel's chats (Owner, 2026-12-11). */
+  @CanonicalPermission('MESSAGING_USE')
+  @Get('participants/:participantId/photo')
+  async participantPhoto(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+    @Res() res: Response,
+  ) {
+    sendPhoto(res, await this.messagingService.participantPhoto(user, participantId), 'private');
   }
 
   @CanonicalPermission('MESSAGING_USE')

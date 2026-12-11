@@ -1693,18 +1693,24 @@ model Ubicacion {
 }
 
 model User {
-  id           String       @id @default(uuid())
-  email        String       @unique
-  nombre       String
-  passwordHash String?
-  googleId     String?      @unique
-  fotoUrl      String?
-  usuarioId    String?      @unique
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  Membership   Membership[]
-  Reaction     Reaction[]
-  Comprador    Comprador?
+  id            String       @id @default(uuid())
+  email         String       @unique
+  nombre        String
+  passwordHash  String?
+  googleId      String?      @unique
+  fotoUrl       String?
+  /// Profile photo (Owner, 2026-12-11): a stored copy (`perfiles/...`), never Google's link.
+  fotoKey       String?
+  /// The person chose it (uploaded or removed): a later Google sign-in leaves it alone.
+  fotoPropia    Boolean      @default(false)
+  /// The Google link the current copy came from, to fetch again only when it changes.
+  fotoOrigenUrl String?
+  usuarioId     String?      @unique
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  Membership    Membership[]
+  Reaction      Reaction[]
+  Comprador     Comprador?
 }
 
 model Usuario {
@@ -2634,6 +2640,12 @@ model Comprador {
   passwordHash      String?
   googleId          String?              @unique
   fotoUrl           String?
+  /// Profile photo (Owner, 2026-12-11): a stored copy (`perfiles/...`), never Google's link.
+  fotoKey           String?
+  /// The person chose it (uploaded or removed): a later Google sign-in leaves it alone.
+  fotoPropia        Boolean              @default(false)
+  /// The Google link the current copy came from, to fetch again only when it changes.
+  fotoOrigenUrl     String?
   emailVerificadoAt DateTime?
   activo            Boolean              @default(true)
   /// Login por rol (Owner, 2026-11-26): the same person's work account, joined once by email

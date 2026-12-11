@@ -1,3 +1,4 @@
+import { ProfilePhotoService, photoVersion } from '../profile-photo/profile-photo.service';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import {
@@ -308,7 +309,46 @@ export class MessagingService {
     // OR-B4-055: the chat's order is paid at checkout (link in the chat, Mercado Pago required).
     @Optional() private readonly orderNotices?: OrderNoticeService,
     @Optional() private readonly mercadoPago?: MercadoPagoAccountService,
+    // Profile photos (Owner, 2026-12-11): the stored copies shown in the panel's chats.
+    @Optional() private readonly profilePhotos?: ProfilePhotoService,
   ) {}
+
+  /**
+   * Profile photo of a chat participant, for the panel (Owner, 2026-12-11). Only staff of the
+   * Business who can open that conversation get it; customers see the store's mark, never a
+   * team member's face, so a customer session is refused.
+   */
+  async participantPhoto(auth: AuthenticatedUser, participantId: string) {
+    const context = await this.resolveContext(auth);
+    if (context.customerId || !this.profilePhotos) {
+      throw new NotFoundException('Foto no encontrada');
+    }
+    const participant = await this.prisma.conversationParticipant.findFirst({
+      where: { id: participantId, businessId: context.businessId },
+      select: { conversationId: true, userId: true, customerId: true },
+    });
+    if (!participant) throw new NotFoundException('Foto no encontrada');
+    await this.getConversationForActor(this.prisma, participant.conversationId, context);
+    let key: string | null = null;
+    if (participant.userId) {
+      key =
+        (
+          await this.prisma.user.findUnique({
+            where: { id: participant.userId },
+            select: { fotoKey: true },
+          })
+        )?.fotoKey ?? null;
+    } else if (participant.customerId) {
+      key =
+        (
+          await this.prisma.cliente.findFirst({
+            where: { id: participant.customerId, empresaId: context.businessId },
+            select: { Comprador: { select: { fotoKey: true } } },
+          })
+        )?.Comprador?.fotoKey ?? null;
+    }
+    return this.profilePhotos.file(key);
+  }
 
   async createConversation(auth: AuthenticatedUser, dto: CreateConversationDto) {
     const context = await this.resolveContext(auth);
@@ -2428,14 +2468,19 @@ export class MessagingService {
               userId: true,
               role: true,
               lastSeenAt: true,
-              User: { select: { nombre: true } },
+              User: { select: { nombre: true, fotoKey: true } },
             },
           })
         : Promise.resolve([]),
       customerIds.length
         ? this.prisma.cliente.findMany({
             where: { empresaId: context.businessId, id: { in: customerIds } },
-            select: { id: true, nombre: true, lastSeenAt: true },
+            select: {
+              id: true,
+              nombre: true,
+              lastSeenAt: true,
+              Comprador: { select: { fotoKey: true } },
+            },
           })
         : Promise.resolve([]),
       Promise.all(
@@ -2458,10 +2503,24 @@ export class MessagingService {
     const staff = new Map(
       memberships.map((m) => [
         m.userId,
-        { name: m.User.nombre, role: m.role, lastSeenAt: m.lastSeenAt },
+        {
+          name: m.User.nombre,
+          role: m.role,
+          lastSeenAt: m.lastSeenAt,
+          photo: photoVersion(m.User.fotoKey ?? null),
+        },
       ]),
     );
     const customerNames = new Map(customers.map((c) => [c.id, c.nombre]));
+    const customerPhotos = new Map(
+      customers.map((c) => [c.id, photoVersion(c.Comprador?.fotoKey ?? null)]),
+    );
+    // Photos are for the panel: a customer sees the store's mark (Owner, 2026-12-11).
+    const showPhotos = !context.customerId;
+    const photoOf = (p: { userId: string | null; customerId: string | null }) =>
+      p.customerId
+        ? (customerPhotos.get(p.customerId) ?? null)
+        : (staff.get(p.userId ?? '')?.photo ?? null);
     const customerSeen = new Map(customers.map((c) => [c.id, c.lastSeenAt]));
     const canReadAll = canReadAllConversations(context);
 
@@ -2484,6 +2543,7 @@ export class MessagingService {
           role: p.userId ? (staff.get(p.userId)?.role ?? null) : null,
           isAdmin: p.isAdmin,
           isViewer: p === viewer,
+          photo: showPhotos ? photoOf(p) : null,
           // E2b: «últ. vez» (staff screens only: customers never read this directory).
           lastSeenAt: p.customerId
             ? (customerSeen.get(p.customerId) ?? null)

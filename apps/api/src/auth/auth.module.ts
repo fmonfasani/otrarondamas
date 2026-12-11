@@ -1,3 +1,4 @@
+import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
@@ -32,6 +33,7 @@ import { CompradorController } from './comprador/comprador.controller';
 @Module({
   imports: [
     PrismaModule,
+    ProfilePhotoModule,
     MembershipModule,
     BusinessContextModule,
     PassportModule,

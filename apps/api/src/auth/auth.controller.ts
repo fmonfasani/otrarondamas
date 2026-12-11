@@ -2,6 +2,10 @@ import {
   Optional,
   Body,
   Controller,
+  Delete,
+  Put,
+  UploadedFile,
+  UseInterceptors,
   Get,
   HttpCode,
   HttpStatus,
@@ -15,6 +19,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import { FileInterceptor } from '@nestjs/platform-express';
+import 'multer';
+import { PHOTO_MAX_BYTES } from '../catalog/product-photos';
+import { sendPhoto } from '../catalog/product-photos.service';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { AuthGoogleService } from './auth.google.service';
@@ -141,7 +149,36 @@ export class AuthController {
       rol: userRecord.rol,
       estadoLegajo: userRecord.estadoLegajo,
       type: 'usuario' as const,
+      // Profile photo (Owner, 2026-12-11): the version of the stored copy, or null.
+      foto: await this.account.photoVersionOf(userRecord.id),
     };
+  }
+
+  /** Mi perfil — your photo (the stored copy), for the panel. */
+  @ApiBearerAuth()
+  @CanonicalPermission(AUTHENTICATED)
+  @Get('me/foto')
+  async myPhoto(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    sendPhoto(res, await this.account.photoFile(user.id), 'private');
+  }
+
+  /** Mi perfil — upload your own photo (JPG, PNG or WebP, up to 5 MB). Google won't replace it. */
+  @ApiBearerAuth()
+  @CanonicalPermission(AUTHENTICATED)
+  @Put('me/foto')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: PHOTO_MAX_BYTES + 1024 * 1024, files: 1 } }),
+  )
+  uploadMyPhoto(@CurrentUser() user: AuthenticatedUser, @UploadedFile() file: Express.Multer.File) {
+    return this.account.uploadPhoto(user.id, file);
+  }
+
+  /** Mi perfil — remove your photo (initials are shown; Google won't put one back). */
+  @ApiBearerAuth()
+  @CanonicalPermission(AUTHENTICATED)
+  @Delete('me/foto')
+  removeMyPhoto(@CurrentUser() user: AuthenticatedUser) {
+    return this.account.removePhoto(user.id);
   }
 
   /** Mi perfil — change your own name. */

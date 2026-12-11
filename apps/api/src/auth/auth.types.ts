@@ -81,6 +81,8 @@ export interface UserProfile extends AuthenticatedUser {
   /** ADR-IDN-014: the account lives in the internal Wapsell business (platform administration). */
   empresaInterna?: boolean;
   fotoUrl: string | null;
+  /** Profile photo (Owner, 2026-12-11): version of the stored copy, or null. */
+  foto?: string | null;
   metodoLogin: 'google' | 'password';
   createdAt: string;
   // Multi-business: list of companies the user has access to (fresh from DB)

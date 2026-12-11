@@ -5,7 +5,9 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
-import { Form, Link, useLoaderData } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { ProfilePhotoField } from '~/components/profile/ProfilePhotoField';
+import { getApiBaseUrl } from '~/services/api.server';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
 
@@ -26,7 +28,9 @@ type Business = {
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
   if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta');
-  const me = await buyerApi<{ nombre: string; email: string }>('/me', { jwt: buyer.jwt });
+  const me = await buyerApi<{ nombre: string; email: string; foto?: string | null }>('/me', {
+    jwt: buyer.jwt,
+  });
   if (!me.ok) {
     return redirect('/es/auth/login', {
       headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
@@ -37,7 +41,42 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return data({ buyer: me.data, businesses: list.ok ? list.data : null, welcome });
 }
 
+type PhotoResult = { ok: boolean; message: string };
+
 export async function action({ request }: ActionFunctionArgs) {
+  const form = await request.formData();
+  const intent = String(form.get('intent') ?? '');
+  // Profile photo (Owner, 2026-12-11): shown to the stores the buyer chats with.
+  if (intent === 'foto-subir' || intent === 'foto-quitar') {
+    const buyer = await getBuyer(request);
+    if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta');
+    if (intent === 'foto-quitar') {
+      const result = await buyerApi('/foto', { method: 'DELETE', jwt: buyer.jwt });
+      return data<PhotoResult>(
+        result.ok ? { ok: true, message: 'Listo, quitamos tu foto.' } : { ok: false, message: result.message },
+        { status: result.ok ? 200 : 400 },
+      );
+    }
+    const file = form.get('archivo');
+    if (!(file instanceof File) || file.size === 0) {
+      return data<PhotoResult>({ ok: false, message: 'Elegí una foto.' }, { status: 400 });
+    }
+    const upload = new FormData();
+    upload.append('archivo', file, file.name);
+    const response = await fetch(`${getApiBaseUrl()}/auth/comprador/foto`, {
+      method: 'PUT',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${buyer.jwt}` },
+      body: upload,
+    }).catch(() => null);
+    if (!response?.ok) {
+      const payload = (await response?.json().catch(() => ({}))) as { message?: string } | undefined;
+      return data<PhotoResult>(
+        { ok: false, message: payload?.message ?? 'No pudimos guardar la foto. Probá de nuevo.' },
+        { status: 400 },
+      );
+    }
+    return data<PhotoResult>({ ok: true, message: 'Listo, guardamos tu foto.' });
+  }
   return redirect('/es/auth/login', {
     headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
   });
@@ -45,6 +84,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function BuyerHome() {
   const { buyer, businesses, welcome } = useLoaderData<typeof loader>();
+  const photoResult = useActionData<typeof action>();
+  const busy = useNavigation().state !== 'idle';
   return (
     <AuthShell>
       <div className="ws-intro">
@@ -71,6 +112,20 @@ export default function BuyerHome() {
           ))}
         </ul>
       )}
+      <section aria-label="Tu foto">
+        <ProfilePhotoField
+          name={buyer.nombre}
+          src={buyer.foto ? `/cuenta/foto?v=${buyer.foto}` : null}
+          busy={busy}
+          google
+        />
+        {photoResult?.ok && <output className="ws-notice">{photoResult.message}</output>}
+        {photoResult && !photoResult.ok && (
+          <p className="ws-alert" role="alert">
+            {photoResult.message}
+          </p>
+        )}
+      </section>
       <nav className="ws-switch-account" aria-label="Mi perfil">
         <Link to="/carrito">Mi carrito</Link> · <Link to="/favoritos">Mis favoritos</Link> ·{' '}
         <Link to="/compras">Mis compras</Link>
