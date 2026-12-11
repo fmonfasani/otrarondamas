@@ -1,3 +1,4 @@
+import { GoogleButton } from '~/components/auth/GoogleButton';
 import { useState } from 'react';
 import {
   Form,
@@ -47,9 +48,7 @@ export function LoginForm() {
 
       {loaded?.google && (
         <>
-          <a className="ws-button ws-button--outline" href="/auth/google">
-            Continuar con Google
-          </a>
+          <GoogleButton href="/auth/google" label="Ingresar con Google" />
           {googleError && (
             <p className="ws-alert" role="alert">
               No pudimos ingresar con Google. Probá de nuevo o ingresá con tu email.
