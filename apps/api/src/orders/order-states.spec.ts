@@ -18,7 +18,16 @@ describe('order states (P-01: one source for every transition)', () => {
 
   it('the cancellable states did not change', () => {
     expect([...CANCELLABLE_STATES].sort()).toEqual(
-      ['ASIGNADO', 'CONFIRMADO', 'EN_PREPARACION', 'ENTREGA_FALLIDA', 'LISTO', 'RECIBIDO'].sort(),
+      // P04-V03 (Owner, 2026-12-10): the customer may cancel while answering a change.
+      [
+        'ASIGNADO',
+        'CONFIRMADO',
+        'EN_PREPARACION',
+        'ENTREGA_FALLIDA',
+        'LISTO',
+        'RECIBIDO',
+        'REQUIERE_MODIFICACION',
+      ].sort(),
     );
   });
 
@@ -29,5 +38,19 @@ describe('order states (P-01: one source for every transition)', () => {
     }
     expect(NEXT_STATES.ENTREGADO).toEqual([]);
     expect(NEXT_STATES.CANCELADO).toEqual([]);
+    expect(NEXT_STATES.RECHAZADO).toEqual([]);
+  });
+
+  it('P04-V03: asking a change or rejecting never goes through the generic status change', () => {
+    for (const s of ['REQUIERE_MODIFICACION', 'RECHAZADO', 'RECIBIDO']) {
+      expect(ORDER_TRANSITIONS).not.toContain(s);
+    }
+    expect(NEXT_STATES.RECIBIDO).toEqual(
+      expect.arrayContaining(['REQUIERE_MODIFICACION', 'RECHAZADO']),
+    );
+    expect([...NEXT_STATES.REQUIERE_MODIFICACION].sort((a, b) => a.localeCompare(b))).toEqual([
+      'CANCELADO',
+      'RECIBIDO',
+    ]);
   });
 });

@@ -30,7 +30,8 @@ export interface Board {
 export type ColumnKey = 'nuevos' | 'preparando' | 'listos' | 'enCamino';
 
 export const COLUMNS: ReadonlyArray<{ key: ColumnKey; title: string; states: readonly string[] }> = [
-  { key: 'nuevos', title: 'Nuevos', states: ['RECIBIDO'] },
+  // P04-V03: an order waiting for the customer to answer a change stays with the new ones.
+  { key: 'nuevos', title: 'Nuevos', states: ['RECIBIDO', 'REQUIERE_MODIFICACION'] },
   { key: 'preparando', title: 'Preparando', states: ['CONFIRMADO', 'EN_PREPARACION'] },
   { key: 'listos', title: 'Listos', states: ['LISTO', 'ASIGNADO'] },
   { key: 'enCamino', title: 'En camino', states: ['EN_CAMINO', 'ENTREGA_FALLIDA'] },

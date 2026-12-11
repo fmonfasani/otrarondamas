@@ -229,7 +229,7 @@ export class PlatformInsightsService {
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, coalesce(sum(total), 0)::float AS v
         FROM "Venta" WHERE estado::text <> 'ANULADA' AND "createdAt" >= ${from} GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT ${month('createdAt')} AS m, count(*)::int AS n,
-        coalesce(sum(CASE WHEN p.estado::text <> 'CANCELADO' AND (p.estado::text = 'ENTREGADO'
+        coalesce(sum(CASE WHEN p.estado::text NOT IN ('CANCELADO', 'RECHAZADO') AND (p.estado::text = 'ENTREGADO'
           OR EXISTS (SELECT 1 FROM "Pago" g WHERE g."pedidoId" = p.id AND g.estado::text = 'APROBADO')) THEN p.total ELSE 0 END), 0)::float AS v
         FROM "Pedido" p WHERE p."createdAt" >= ${from} GROUP BY 1`,
       this.prisma.$queryRaw<

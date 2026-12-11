@@ -105,10 +105,11 @@ export async function placeCustomerOrder(
   slug: string,
   items: Array<{ productoId: string; cantidad: number }>,
   entrega?: DeliveryChoice,
+  observaciones?: string,
 ) {
   const order = await apiRequest<{ checkoutId: string; total: string; costoEnvio: string; pagar: string }>(jwt, storePath(slug, '/mis-pedidos'), {
     method: 'POST',
-    body: JSON.stringify({ items, ...(entrega ? { entrega } : {}) }),
+    body: JSON.stringify({ items, ...(entrega ? { entrega } : {}), ...(observaciones ? { observaciones } : {}) }),
   });
   // The order is placed; failing to empty the saved cart must not report it as failed.
   await replaceServerCart(jwt, []).catch(() => undefined);
@@ -146,6 +147,10 @@ export const fetchOrderTracking = (jwt: string, slug: string, orderId: string) =
 /** OR-B4-055 — the customer cancels their paid order before the store accepts it. */
 export const cancelCustomerOrder = (jwt: string, slug: string, orderId: string) =>
   apiRequest<{ id: string; estado: string }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/cancelar`), { method: 'POST' });
+
+/** P04-V03 — the customer accepts the change the store asked; the store accepts it again. */
+export const acceptOrderChange = (jwt: string, slug: string, orderId: string) =>
+  apiRequest<{ id: string; estado: string }>(jwt, storePath(slug, `/mis-pedidos/${encodeURIComponent(orderId)}/aceptar-cambio`), { method: 'POST' });
 
 /** P04-V05 — the customer's rating of their order (null: not rated yet). */
 export const fetchOrderRating = (jwt: string, slug: string, orderId: string) =>

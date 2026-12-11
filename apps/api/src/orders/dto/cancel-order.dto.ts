@@ -1,4 +1,4 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 /**
  * P2-3: Order Cancellation Request DTO
@@ -13,4 +13,12 @@ export class CancelOrderDto {
   @IsString()
   @MaxLength(500)
   motivo?: string;
+}
+
+/** P04-V03 — what the store asks the customer to change; they read it in the chat and the order. */
+export class RequestOrderChangeDto {
+  @IsString()
+  @MinLength(3, { message: 'Contale al cliente qué hay que cambiar.' })
+  @MaxLength(500)
+  motivo: string;
 }

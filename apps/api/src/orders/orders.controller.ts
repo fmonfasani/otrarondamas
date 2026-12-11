@@ -21,7 +21,7 @@ import { OrderRefundsService } from '../payments/mercadopago/order-refunds.servi
 import { PauseOrdersDto, UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { AssignCourierDto } from './dto/assign-courier.dto';
 import { DeliveriesService } from './deliveries.service';
-import { CancelOrderDto } from './dto/cancel-order.dto';
+import { CancelOrderDto, RequestOrderChangeDto } from './dto/cancel-order.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -182,6 +182,48 @@ export class OrdersController {
   ) {
     const companyId = await this.resolveCompanyIdFromContext(user);
     return this.couriers().assign(companyId, id, dto.usuarioId, user.id);
+  }
+
+  /**
+   * P04-V03 (Owner, 2026-12-10) — before accepting, ask the customer to change the order. The
+   * customer accepts it as it is or cancels it (refunded) within 24 hours.
+   */
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission(ORDER_STATUS_CHANGE)
+  @Post(':id/pedir-cambio')
+  @HttpCode(HttpStatus.OK)
+  async requestChange(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RequestOrderChangeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    const motivo = dto.motivo.trim();
+    const order = await this.ordersService.requestChange(id, companyId, user.id, motivo);
+    await this.orderNotices?.changeRequested(companyId, order, motivo);
+    return order;
+  }
+
+  /** P04-V03 — reject the order before accepting it; the money goes back to the customer. */
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('ORDER_CANCEL')
+  @Post(':id/rechazar')
+  @HttpCode(HttpStatus.OK)
+  async reject(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CancelOrderDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    const motivo = dto.motivo?.trim() || undefined;
+    const order = await this.ordersService.reject(id, companyId, user.id, motivo);
+    await this.refunds?.enqueueForOrder(
+      companyId,
+      order.id,
+      motivo ?? 'El negocio rechazó el pedido',
+    );
+    await this.orderNotices?.rejected(companyId, order, motivo);
+    return order;
   }
 
   /**

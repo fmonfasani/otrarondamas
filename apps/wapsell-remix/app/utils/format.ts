@@ -26,7 +26,9 @@ export type OrderState =
   | 'ENTREGADO'
   | 'PARCIALMENTE_ENTREGADO'
   | 'ENTREGA_FALLIDA'
-  | 'CANCELADO';
+  | 'CANCELADO'
+  | 'REQUIERE_MODIFICACION'
+  | 'RECHAZADO';
 
 /** Label and chip tone per Order state (R8-ORD-002 vocabulary). */
 export const ORDER_STATES: Record<OrderState, { label: string; tone: string }> = {
@@ -40,6 +42,9 @@ export const ORDER_STATES: Record<OrderState, { label: string; tone: string }> =
   PARCIALMENTE_ENTREGADO: { label: 'Entrega parcial', tone: 'warning' },
   ENTREGA_FALLIDA: { label: 'Entrega fallida', tone: 'danger' },
   CANCELADO: { label: 'Cancelado', tone: 'danger' },
+  // P04-V03: waiting for the customer to accept the change, or rejected by the store.
+  REQUIERE_MODIFICACION: { label: 'Esperando al cliente', tone: 'warning' },
+  RECHAZADO: { label: 'Rechazado', tone: 'danger' },
 };
 
 export function orderState(state: string) {

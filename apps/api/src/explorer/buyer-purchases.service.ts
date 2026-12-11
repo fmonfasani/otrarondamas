@@ -118,7 +118,7 @@ export class BuyerPurchasesService {
 
     const counts = new Map<string, FrequentProduct>();
     for (const p of pedidos) {
-      if (p.estado === EstadoPedido.CANCELADO) continue;
+      if (p.estado === EstadoPedido.CANCELADO || p.estado === EstadoPedido.RECHAZADO) continue;
       const inOrder = new Set<string>();
       for (const i of p.PedidoItem) {
         if (inOrder.has(i.productoId)) continue;

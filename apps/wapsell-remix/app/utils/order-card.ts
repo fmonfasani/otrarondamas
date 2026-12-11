@@ -20,6 +20,7 @@ export const ORDER_STEPS = ['Recibido', 'Confirmado', 'En camino', 'Entregado'] 
 
 const STEP_OF: Record<string, number> = {
   RECIBIDO: 0,
+  REQUIERE_MODIFICACION: 0,
   CONFIRMADO: 1,
   EN_PREPARACION: 1,
   LISTO: 1,
@@ -40,6 +41,8 @@ const STATE_LABEL: Record<string, string> = {
   ENTREGADO: 'Entregado',
   ENTREGA_FALLIDA: 'No se pudo entregar',
   CANCELADO: 'Cancelado',
+  REQUIERE_MODIFICACION: 'Esperando un cambio',
+  RECHAZADO: 'Rechazado',
 };
 
 /** Where the order is on the bar (0–3), or null when it left it (cancelled, failed delivery). */

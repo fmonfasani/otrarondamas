@@ -108,7 +108,8 @@ export class ReportsService {
       this.prisma.pedido.findMany({
         where: {
           empresaId: companyId,
-          estado: { not: 'CANCELADO' },
+          // P04-V03: a rejected order was refunded, like a cancelled one.
+          estado: { notIn: ['CANCELADO', 'RECHAZADO'] },
           createdAt: { gte: from, lt: to },
           OR: [{ estado: 'ENTREGADO' }, { Pago: { some: { estado: 'APROBADO' } } }],
         },

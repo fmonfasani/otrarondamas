@@ -12,6 +12,8 @@ import { OrdersService } from './orders.service';
 
 /** OR-B4-055 — what the store and the customer read when nobody accepted the order in time. */
 export const LATE_REJECTION = 'El negocio no lo aceptó a tiempo';
+/** P04-V03: the customer did not answer the store's change within 24 hours. */
+export const LATE_CHANGE_ANSWER = 'No respondiste el cambio que pidió el negocio en 24 horas';
 const SWEEP_MS = 15_000;
 
 /**
@@ -48,24 +50,23 @@ export class OrderDeadlineService implements OnModuleInit, OnModuleDestroy {
     if (this.sweep) clearInterval(this.sweep);
   }
 
-  /** Paid orders still waiting for the store past their deadline: rejected and refunded. */
+  /**
+   * Paid orders still waiting past their deadline — the store's 3 minutes, or the customer's 24
+   * hours to answer a change (P04-V03): cancelled and refunded.
+   */
   async rejectLate(now = new Date()) {
     const late = await this.prisma.pedido.findMany({
-      where: { estado: 'RECIBIDO', aceptarAntes: { lt: now } },
-      select: { id: true, empresaId: true },
+      where: { estado: { in: ['RECIBIDO', 'REQUIERE_MODIFICACION'] }, aceptarAntes: { lt: now } },
+      select: { id: true, empresaId: true, estado: true },
       take: 50,
     });
     for (const order of late) {
       try {
         // NOSONAR: one after another, each in its own transaction
-        const cancelled = await this.orders.cancelOrder(
-          order.id,
-          order.empresaId,
-          null,
-          LATE_REJECTION,
-        );
-        await this.refunds.enqueueForOrder(order.empresaId, order.id, LATE_REJECTION);
-        await this.notices?.cancelled(order.empresaId, cancelled, LATE_REJECTION);
+        const reason = order.estado === 'RECIBIDO' ? LATE_REJECTION : LATE_CHANGE_ANSWER;
+        const cancelled = await this.orders.cancelOrder(order.id, order.empresaId, null, reason);
+        await this.refunds.enqueueForOrder(order.empresaId, order.id, reason);
+        await this.notices?.cancelled(order.empresaId, cancelled, reason);
       } catch (error) {
         this.logger.warn(
           JSON.stringify({

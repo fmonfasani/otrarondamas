@@ -54,6 +54,12 @@ export class CustomerOrderDto {
   @ValidateNested()
   @Type(() => DeliveryChoiceDto)
   entrega?: DeliveryChoiceDto;
+
+  /** P04-V03: notes for the store («sin hielo, tocar timbre 2B»). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  observaciones?: string;
 }
 
 /** A buyer's saved address (OR-B4-054, fase 2b). */

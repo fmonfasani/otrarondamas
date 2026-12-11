@@ -47,6 +47,7 @@ export const MOVABLE_STATES = new Set<string>(
 /** Cancelled before the stock leaves, or after a failed delivery (the API rule). */
 export const CANCELLABLE_ORDER_STATES = new Set<string>([
   'RECIBIDO',
+  'REQUIERE_MODIFICACION',
   'CONFIRMADO',
   'EN_PREPARACION',
   'LISTO',

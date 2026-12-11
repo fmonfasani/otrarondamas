@@ -153,3 +153,10 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-rate__given { color: var(--wt-accent); font-size: 22px; letter-spacing: 2px; }
 .wt-rate--done p { margin: 0; color: var(--wt-muted); font-size: 14px; }
 .wt-rate .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* P04-V03 — the store asks a change: its proposal and «Aceptar como queda» (cancel stays below). */
+.wt-change { display: grid; gap: 8px; margin: 14px 0 0; padding: 14px; border: 1px solid var(--wt-accent); border-radius: 14px; background: var(--wt-box); }
+.wt-change p { margin: 0; color: var(--wt-text); font-size: 15px; overflow-wrap: anywhere; }
+.wt-change form { display: grid; }
+.wt-track__button--primary { border-color: var(--wt-accent); background: var(--wt-accent); color: var(--wt-bg); font-weight: 700; }
+.wt-track__notes { margin: 8px 0 0; color: var(--wt-muted); font-size: 13px; overflow-wrap: anywhere; }

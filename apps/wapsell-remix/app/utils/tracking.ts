@@ -12,6 +12,9 @@ export interface TrackedOrder {
   tipoEntrega: string | null;
   direccionEntrega: string | null;
   indicacionesEntrega: string | null;
+  /** P04-V03: the customer's notes, and what the store asked to change. */
+  observaciones?: string | null;
+  motivoModificacion?: string | null;
   destino: { lat: number; lng: number } | null;
   creadoAt: string;
   aceptarAntes: string | null;
@@ -88,6 +91,12 @@ export function trackingHeadline(order: TrackedOrder, now: number): { title: str
         detail: `Si no lo acepta antes de las ${clockOf(order.aceptarAntes) ?? '…'}, se cancela y te devolvemos el dinero.`,
         chip: 'Pagado',
       };
+    case 'REQUIERE_MODIFICACION':
+      return {
+        title: 'El negocio te pide un cambio',
+        detail: `Aceptalo como queda o cancelalo y te devolvemos el dinero. Tenés hasta ${dayClockOf(order.aceptarAntes)}.`,
+        chip: 'Te pide un cambio',
+      };
     case 'CONFIRMADO':
     case 'EN_PREPARACION':
       return {
@@ -121,9 +130,20 @@ export function trackingHeadline(order: TrackedOrder, now: number): { title: str
       };
     case 'CANCELADO':
       return { title: 'Pedido cancelado', detail: refundLine(order), chip: 'Cancelado' };
+    case 'RECHAZADO':
+      return { title: 'El negocio no pudo tomarlo', detail: refundLine(order), chip: 'Rechazado' };
     default:
       return { title: 'Tu pedido', detail: '', chip: order.estado };
   }
+}
+
+/** «mañana 14:30» / «14:30»: the customer's 24 hours to answer a change. */
+function dayClockOf(iso: string | null): string {
+  if (!iso) return '…';
+  const when = new Date(iso);
+  const day = (d: Date) => d.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const clock = clockOf(iso) ?? '…';
+  return day(when) === day(new Date()) ? `las ${clock}` : `mañana a las ${clock}`;
 }
 
 function refundLine(order: TrackedOrder): string {
@@ -136,7 +156,7 @@ function refundLine(order: TrackedOrder): string {
 }
 
 /** The order is still on its way to the customer: the screen keeps listening. */
-export const isActive = (estado: string) => !['ENTREGADO', 'CANCELADO', 'PARCIALMENTE_ENTREGADO'].includes(estado);
+export const isActive = (estado: string) => !['ENTREGADO', 'CANCELADO', 'RECHAZADO', 'PARCIALMENTE_ENTREGADO'].includes(estado);
 
 /** `volver=pedido:<uuid>`: the tracking page asked to sign in first. */
 export function orderToTrack(volver: string | null): string | null {

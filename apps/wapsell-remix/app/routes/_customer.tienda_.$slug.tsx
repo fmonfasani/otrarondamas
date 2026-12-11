@@ -125,7 +125,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
       if (entrega === 'invalid') return data({ intent, ok: false, message: 'Revisá la dirección de entrega.' }, { status: 400 });
       // OR-B4-055: the cart closes into a checkout; the customer pays it in Mercado Pago and the
       // store's order is born with the approved payment.
-      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined);
+      // P04-V03: the customer's notes for the store, up to 500.
+      const observaciones = String(form.get('observaciones') ?? '').trim().slice(0, 500);
+      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined, observaciones || undefined);
       return data({ intent, ok: true, message: 'Te llevamos a Mercado Pago para pagar…', pagar: placed.pagar });
     }
   } catch (error) {
@@ -295,6 +297,10 @@ export default function Store() {
                     <input type="hidden" name="intent" value="order" />
                     <input type="hidden" name="items" value={items} />
                     <input type="hidden" name="entrega" value={delivery.choice ? JSON.stringify(delivery.choice) : ''} />
+                    <label className="checkout-notes">
+                      <span>Observaciones para el negocio (opcional)</span>
+                      <textarea name="observaciones" maxLength={500} rows={2} placeholder="Ej.: sin hielo, tocar timbre 2B" />
+                    </label>
                     <p className="checkout-as">Pedís como <strong>{customer?.nombre}</strong>. El comercio te contacta con los datos de tu cuenta.</p>
                     {order.data && !order.data.ok ? <output className="form-error">{order.data.message}</output> : null}
                     {store.pagosOnline ? null : (

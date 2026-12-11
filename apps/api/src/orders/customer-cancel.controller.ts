@@ -80,9 +80,10 @@ export class CustomerCancelController {
       select: { estado: true },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado');
-    if (order.estado !== 'RECIBIDO') {
+    // P04-V03: also while the store waits for the customer's answer to a change.
+    if (order.estado !== 'RECIBIDO' && order.estado !== 'REQUIERE_MODIFICACION') {
       throw new ConflictException(
-        order.estado === 'CANCELADO'
+        order.estado === 'CANCELADO' || order.estado === 'RECHAZADO'
           ? 'El pedido ya está cancelado.'
           : 'El negocio ya aceptó tu pedido: escribile por el chat si necesitás cambiarlo.',
       );
@@ -96,5 +97,28 @@ export class CustomerCancelController {
     await this.refunds.enqueueForOrder(businessId, orderId, CUSTOMER_CANCELLATION);
     await this.notices?.cancelled(businessId, cancelled, CUSTOMER_CANCELLATION);
     return { id: cancelled.id, estado: cancelled.estado };
+  }
+
+  /**
+   * P04-V03 — POST /:slug/tienda/mis-pedidos/:id/aceptar-cambio — the customer accepts the change
+   * the store asked: the order is RECIBIDO again and the store has its 3 minutes to accept it.
+   */
+  @AllowCustomer()
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Post('mis-pedidos/:id/aceptar-cambio')
+  @HttpCode(200)
+  async acceptChange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('id', new ParseUUIDPipe()) orderId: string,
+  ) {
+    const { businessId, customerId } = await this.customerOf(user, businessSlug);
+    const own = await this.prismaFactory.forCompany(businessId).pedido.findFirst({
+      where: { id: orderId, clienteId: customerId },
+      select: { id: true },
+    });
+    if (!own) throw new NotFoundException('Pedido no encontrado');
+    const order = await this.orders.acceptChange(orderId, businessId);
+    return { id: order.id, estado: order.estado };
   }
 }
