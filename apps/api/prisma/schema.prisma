@@ -243,6 +243,11 @@ model Cliente {
   estadoLegajo            EstadoLegajo?
   googleId                String?                   @unique
   passwordHash            String?
+  /// 7A (Owner, 2026-12-11) — when the customer confirmed the email (null = not confirmed yet).
+  emailVerificadoAt       DateTime?
+  /// 7A — SHA-256 of the pending confirmation link and when it expires (one per account).
+  emailTokenHash          String?                   @unique
+  emailTokenVenceAt       DateTime?
   razonSocial             String?
   Cart                    Cart[]
   CheckoutPedido          CheckoutPedido[]

@@ -5,6 +5,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { FakeMercadoPago, placePaidOrder } from './helpers/mercadopago.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
+import { registerConfirmed } from './helpers/store-account.fixture';
 import {
   createStoreProduct,
   deleteStoreCompanies,
@@ -328,14 +329,11 @@ describe('P19-1 — mercadería y catálogo', () => {
       });
     expect(anonymous.status).toBe(410);
 
-    const account = await request(BASE)
-      .post(`/auth/cliente/negocio/${shop.slug}/registro`)
-      .send({
-        nombre: 'Clienta del chat',
-        email: `p19-1-buyer-${suffix}@example.test`,
-        password: randomUUID(),
-      })
-      .expect(201);
+    const account = await registerConfirmed(BASE, prisma, shop.slug, {
+      nombre: 'Clienta del chat',
+      email: `p19-1-buyer-${suffix}@example.test`,
+      password: randomUUID(),
+    });
     const { order } = await placePaidOrder(BASE, mp, prisma, {
       slug: shop.slug,
       companyId: shop.id,

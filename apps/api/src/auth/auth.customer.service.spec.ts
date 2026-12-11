@@ -40,7 +40,12 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
   });
 
   it('reuses the store account with that email, ignoring case, and links Google when free', async () => {
-    const { service, cliente, issue } = setup({ id: 'c1', activo: true, googleId: null });
+    const { service, cliente, issue } = setup({
+      id: 'c1',
+      activo: true,
+      googleId: null,
+      emailVerificadoAt: new Date(),
+    });
     await service.loginWithGoogleInBusiness('biz', profile);
     expect(cliente.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -53,9 +58,29 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
     expect(issue).toHaveBeenCalled();
   });
 
+  it('7A: claims an unconfirmed sign-up with that email (its password stops working)', async () => {
+    const { service, cliente } = setup({
+      id: 'c1',
+      activo: true,
+      googleId: null,
+      emailVerificadoAt: null,
+    });
+    await service.loginWithGoogleInBusiness('biz', profile);
+    expect(cliente.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordHash: null,
+          emailTokenHash: null,
+          googleId: 'g-1',
+          emailVerificadoAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+
   it('does not move the Google id away from another store account', async () => {
     const { service, cliente } = setup(
-      { id: 'c1', activo: true, googleId: null },
+      { id: 'c1', activo: true, googleId: null, emailVerificadoAt: new Date() },
       { id: 'other-store' },
     );
     await service.loginWithGoogleInBusiness('biz', profile);
@@ -104,7 +129,11 @@ describe('AuthCustomerService register method', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(findFirst).toHaveBeenCalledWith({
-      where: { empresaId: 'company-123', email: 'test@example.com' },
+      where: {
+        empresaId: 'company-123',
+        email: { equals: 'test@example.com', mode: 'insensitive' },
+      },
+      orderBy: { createdAt: 'asc' },
     });
   });
 });

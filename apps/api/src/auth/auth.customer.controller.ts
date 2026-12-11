@@ -56,7 +56,21 @@ export class AuthCustomerController {
     @Body() dto: CustomerRegistrationDto,
   ) {
     const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
-    return this.registerIn(businessId, dto);
+    return this.registerIn(businessId, dto, businessSlug);
+  }
+
+  /** 7A — the link of the confirmation email: confirms the account and signs the customer in. */
+  @Public()
+  @RateLimit(LIMITS.signIn)
+  @Post('negocio/:businessSlug/confirmar')
+  @HttpCode(HttpStatus.OK)
+  async confirmInStore(
+    @Param('businessSlug') businessSlug: string,
+    @Body() body: { token?: unknown },
+  ) {
+    const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
+    const token = typeof body?.token === 'string' ? body.token.slice(0, 200) : '';
+    return this.authCustomerService.confirmEmail(businessId, token);
   }
 
   /** STORE-V1-03 — login in the store of one Business (accounts are per Business). */
@@ -80,9 +94,9 @@ export class AuthCustomerController {
   @ApiExcludeEndpoint()
   googleInStore() {}
 
-  private async registerIn(companyId: string, dto: CustomerRegistrationDto) {
+  private async registerIn(companyId: string, dto: CustomerRegistrationDto, slug: string) {
     try {
-      return await this.authCustomerService.register(companyId, dto);
+      return await this.authCustomerService.register(companyId, dto, slug);
     } catch (error: unknown) {
       // Re-throw BadRequestException (email already exists, etc.)
       if (error instanceof BadRequestException) {

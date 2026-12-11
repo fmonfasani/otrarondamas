@@ -5,6 +5,7 @@ import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
+import { registerConfirmed } from './helpers/store-account.fixture';
 import { FakeMercadoPago } from './helpers/mercadopago.fixture';
 
 // S-V1-STORE-01 — AS-IS CHARACTERIZATION of the public Store + Customer Auth.
@@ -653,42 +654,64 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   // ------------------------------------------------------------------ STORE-07
 
-  it('STORE-07a: POST /auth/cliente/registro → 201, Cliente persistido en el Business del slug, sesión devuelta', async () => {
+  it('STORE-07a: POST /auth/cliente/registro → 201 sin sesión: la cuenta queda sin confirmar hasta abrir el enlace del mail (7A)', async () => {
     const regEmail = email('reg');
     const res = await request(BASE)
       .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
       .send({ nombre: 'Registrado Store', email: regEmail, password: 'password123' })
       .expect(201);
+    expect(res.body).toMatchObject({ pendienteConfirmacion: true, email: regEmail });
+    expect(res.body).not.toHaveProperty('accessToken');
 
-    expect(res.body.cliente).toMatchObject({
-      nombre: 'Registrado Store',
-      email: regEmail,
-      empresaId: companyA.id,
-      empresaNombre: companyA.nombre,
-      esMayorista: false,
-      estadoLegajo: 'APROBADO',
-      metodoLogin: 'password',
+    const row = await prisma.cliente.findFirst({
+      where: { empresaId: companyA.id, email: regEmail },
     });
-    expect(typeof res.body.accessToken).toBe('string');
-
-    const row = await prisma.cliente.findUnique({ where: { id: res.body.cliente.id } });
     expect(row).toMatchObject({
-      empresaId: companyA.id,
-      email: regEmail,
       esMayorista: false,
       estadoLegajo: null,
       googleId: null,
+      emailVerificadoAt: null,
     });
-    expect(row!.passwordHash).toEqual(expect.any(String));
+    expect(row!.emailTokenHash).toEqual(expect.any(String));
     expect(row!.passwordHash).not.toBe('password123');
+
+    const blocked = await request(BASE)
+      .post(`/auth/cliente/negocio/${companyA.slug}/login`)
+      .send({ email: regEmail, password: 'password123' });
+    expect(blocked.status).toBe(401);
+    expect(blocked.body.message).toMatch(/^Confirmá tu email/);
+
+    await request(BASE)
+      .post(`/auth/cliente/negocio/${companyA.slug}/confirmar`)
+      .send({ token: 'no-es-un-enlace' })
+      .expect(400);
+
+    const confirmed = await registerConfirmed(BASE, prisma, companyA.slug, {
+      nombre: 'Registrado Store',
+      email: regEmail,
+      password: 'password123',
+    });
+    expect(confirmed.body.cliente).toMatchObject({
+      id: row!.id,
+      email: regEmail,
+      empresaId: companyA.id,
+      empresaNombre: companyA.nombre,
+      estadoLegajo: 'APROBADO',
+      metodoLogin: 'password',
+    });
+    expect(typeof confirmed.body.accessToken).toBe('string');
+    const after = await prisma.cliente.findUnique({ where: { id: row!.id } });
+    expect(after!.emailVerificadoAt).toEqual(expect.any(Date));
+    expect(after!.emailTokenHash).toBeNull();
   });
 
   it('STORE-07b: email ya registrado en A → 400; email solo existente en B → se registra un Cliente nuevo en A y B queda intacto', async () => {
     const dupEmail = email('reg-dup');
-    await request(BASE)
-      .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
-      .send({ nombre: 'Dup', email: dupEmail, password: 'password123' })
-      .expect(201);
+    await registerConfirmed(BASE, prisma, companyA.slug, {
+      nombre: 'Dup',
+      email: dupEmail,
+      password: 'password123',
+    });
     const dup = await request(BASE)
       .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
       .send({ nombre: 'Dup 2', email: dupEmail, password: 'password123' });
@@ -708,8 +731,11 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
       .send({ nombre: 'En A', email: emailB, password: 'password123' })
       .expect(201);
-    expect(res.body.cliente.empresaId).toBe(companyA.id);
-    expect(res.body.cliente.id).not.toBe(clientB.id);
+    expect(res.body.email).toBe(emailB);
+    const inA = await prisma.cliente.findFirst({
+      where: { empresaId: companyA.id, email: emailB },
+    });
+    expect(inA!.id).not.toBe(clientB.id);
     const untouchedB = await prisma.cliente.findUnique({ where: { id: clientB.id } });
     expect(untouchedB).toMatchObject({ empresaId: companyB.id, nombre: 'Solo B' });
     expect(untouchedB!.passwordHash).toBeNull();
@@ -751,10 +777,11 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   it('STORE-08a: login → 200 y JWT con los claims AS-IS (type cliente, empresaId, permisos [], rol OWNER placeholder, estadoLegajo APROBADO)', async () => {
     const loginEmail = email('login');
-    const registered = await request(BASE)
-      .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
-      .send({ nombre: 'Login Store', email: loginEmail, password: 'password123' })
-      .expect(201);
+    const registered = await registerConfirmed(BASE, prisma, companyA.slug, {
+      nombre: 'Login Store',
+      email: loginEmail,
+      password: 'password123',
+    });
 
     const res = await request(BASE)
       .post(`/auth/cliente/negocio/${companyA.slug}/login`)
@@ -833,10 +860,11 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await request(BASE).get('/auth/cliente/me').expect(401);
 
     const meEmail = email('me');
-    const reg = await request(BASE)
-      .post(`/auth/cliente/negocio/${companyA.slug}/registro`)
-      .send({ nombre: 'Me Store', email: meEmail, password: 'password123' })
-      .expect(201);
+    const reg = await registerConfirmed(BASE, prisma, companyA.slug, {
+      nombre: 'Me Store',
+      email: meEmail,
+      password: 'password123',
+    });
 
     const res = await request(BASE)
       .get('/auth/cliente/me')

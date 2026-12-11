@@ -19,7 +19,7 @@ import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../../email/email.service';
 import { BusinessContextService } from '../../business-context/business-context.service';
-import { AuthCustomerService } from '../auth.customer.service';
+import { AuthCustomerService, CLAIM_UNCONFIRMED } from '../auth.customer.service';
 import { DEFAULT_WEB_APP_URL } from '../password-reset.service';
 import type { GoogleProfile } from '../google.strategy';
 import { Prisma } from '@prisma/client';
@@ -575,7 +575,10 @@ export class CompradorService {
       cliente = sameEmail
         ? await this.prisma.cliente.update({
             where: { id: sameEmail.id },
-            data: { compradorId: buyer.id },
+            // 7A — the buyer's email is confirmed: an unconfirmed sign-up with it is claimed.
+            data: sameEmail.emailVerificadoAt
+              ? { compradorId: buyer.id }
+              : { compradorId: buyer.id, ...CLAIM_UNCONFIRMED, emailVerificadoAt: new Date() },
             include: { Empresa: true },
           })
         : await this.prisma.cliente.create({
@@ -584,6 +587,7 @@ export class CompradorService {
               nombre: buyer.nombre,
               email: buyer.email,
               compradorId: buyer.id,
+              emailVerificadoAt: new Date(),
               esMayorista: false,
             },
             include: { Empresa: true },
