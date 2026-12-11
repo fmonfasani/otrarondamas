@@ -124,12 +124,7 @@ export class CatalogImportService {
       'Sí',
       'No',
     ];
-    const categories: string[][] = [['familia', 'subfamilia', 'tipo', 'subtipo']];
-    for (const family of tree)
-      for (const subfamily of family.subfamilias)
-        for (const type of subfamily.tipos)
-          for (const subtype of type.subtipos)
-            categories.push([family.nombre, subfamily.nombre, type.nombre, subtype.nombre]);
+    const categories = categoryRows(tree);
     const help = [
       ['Cómo completar la planilla'],
       ['Una fila por producto en la hoja PRODUCTOS. La fila 1 son los títulos: no los cambies.'],
@@ -166,6 +161,52 @@ export class CatalogImportService {
         },
         { name: 'CATEGORIAS', rows: categories, widths: [24, 24, 24, 24] },
         { name: 'INSTRUCCIONES', rows: help, widths: [110] },
+      ]),
+    );
+  }
+
+  /**
+   * Every product of the business in the template's own PRODUCTOS layout, marked ACTUALIZAR, so the
+   * file can be edited in Excel and loaded back with the bulk import. Read only: stock, photos and
+   * suppliers are not in it (the import does not change them either).
+   */
+  async exportProducts(companyId: string): Promise<Buffer> {
+    const db = this.prismaFactory.forCompany(companyId);
+    const [tree, products] = await Promise.all([
+      this.categoryTree(db),
+      db.producto.findMany({
+        orderBy: { codigoInterno: 'asc' },
+        include: { Familia: true, Subfamilia: true, Tipo: true, Subtipo: true },
+      }),
+    ]);
+    const yes = (value: boolean) => (value ? 'Sí' : 'No');
+    const rows: Array<Array<string | number | null>> = [[...PRODUCT_COLUMNS]];
+    for (const p of products) {
+      rows.push([
+        'ACTUALIZAR',
+        p.codigoInterno,
+        p.codigoBarras,
+        p.nombre,
+        p.marca,
+        p.Familia.nombre,
+        p.Subfamilia.nombre,
+        p.Tipo.nombre,
+        p.Subtipo.nombre,
+        p.unidadBase,
+        Number(p.costo),
+        Number(p.precioMinorista),
+        p.precioMayorista === null ? null : Number(p.precioMayorista),
+        Number(p.stockMinimo),
+        yes(p.controlaVencimiento),
+        p.descripcion,
+        yes(p.activo),
+        yes(p.publicado),
+      ]);
+    }
+    return Buffer.from(
+      writeXlsx([
+        { name: 'PRODUCTOS', rows, widths: PRODUCT_COLUMNS.map(() => 18) },
+        { name: 'CATEGORIAS', rows: categoryRows(tree), widths: [24, 24, 24, 24] },
       ]),
     );
   }
@@ -845,4 +886,15 @@ export class CatalogImportService {
       fotosResultado: (record.fotosResultado as PhotoResult[] | null) ?? null,
     };
   }
+}
+
+/** The CATEGORIAS sheet: every active path, one row each, with the column titles first. */
+function categoryRows(tree: CategoryTree): string[][] {
+  const rows: string[][] = [['familia', 'subfamilia', 'tipo', 'subtipo']];
+  for (const family of tree)
+    for (const subfamily of family.subfamilias)
+      for (const type of subfamily.tipos)
+        for (const subtype of type.subtipos)
+          rows.push([family.nombre, subfamily.nombre, type.nombre, subtype.nombre]);
+  return rows;
 }

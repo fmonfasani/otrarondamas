@@ -59,6 +59,16 @@ export class CatalogImportController {
     res.send(file);
   }
 
+  /** Every product in the template layout, to edit in Excel and load back (read only). */
+  @Get('exportar')
+  async exportProducts(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    const file = await this.imports.exportProducts(await this.companyOf(user));
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', 'attachment; filename="mercaderia.xlsx"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(file);
+  }
+
   /** The Excel (`archivo`) and, optionally, a ZIP of photos (`fotos`). Each has its own limit. */
   @Post()
   @UseInterceptors(
