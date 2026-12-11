@@ -1367,3 +1367,6 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 
 /* F1e E2 — the base catalogs to pick from */
 .ws-base-catalogs { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-base-catalogs__picker, .ws-base-catalogs__group { display: grid; gap: var(--space-8); }
+.ws-base-catalogs__picker { gap: var(--space-16); margin-bottom: var(--space-16); }
+.ws-base-catalogs__group h2 { margin: 0; }
