@@ -108,6 +108,7 @@ function allGroups(): NavGroup[] {
         { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
         { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
         { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: STOCK },
+        { to: `${base}/mercaderia/actividad`, label: 'Actividad', icon: History, roles: STOCK },
         { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: STOCK },
       ],
     },
