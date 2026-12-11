@@ -19,6 +19,7 @@ import { LoyaltyService } from '../loyalty/loyalty.service';
 import { CustomersService } from '../customers/customers.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { QuoteSaleDto } from './dto/quote-sale.dto';
+import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 
@@ -61,7 +62,12 @@ export class SalesService {
 
   private async resolveItems(
     companyId: string,
-    items: Array<{ productoId: string; cantidad: number; descuentoItem?: number }>,
+    items: Array<{
+      productoId: string;
+      presentacionId?: string;
+      cantidad: number;
+      descuentoItem?: number;
+    }>,
     customerId?: string,
     paymentMethod?: string,
   ) {
@@ -78,6 +84,30 @@ export class SalesService {
       if (item.descuentoItem && item.descuentoItem > 0)
         throw new ForbiddenException('DESCUENTO_NO_AUTORIZADO');
     }
+
+    // Mercadería F1c: the presentations sold, active and of the same product; each line goes to
+    // base units with its factor (stock is always counted in base units).
+    const presentationIds = items.flatMap((i) => (i.presentacionId ? [i.presentacionId] : []));
+    const presentations = presentationIds.length
+      ? await db.presentacion.findMany({ where: { id: { in: presentationIds }, activo: true } })
+      : [];
+    const presentationById = new Map(presentations.map((p) => [p.id, p]));
+    const lines = items.map((item) => {
+      const product = productById.get(item.productoId)!;
+      const presentation = item.presentacionId
+        ? (presentationById.get(item.presentacionId) ?? null)
+        : null;
+      if (item.presentacionId && presentation?.productoId !== product.id) {
+        throw new UnprocessableEntityException('PRESENTACION_NO_DISPONIBLE');
+      }
+      const base = lineInBaseUnits(
+        product.unidadBase,
+        item.cantidad,
+        presentation?.factorConversion ?? null,
+      );
+      if ('problem' in base) throw new UnprocessableEntityException(base.problem);
+      return { item, product, presentation, ...base };
+    });
 
     const customerLevel = customerId
       ? await this.customersService.calculateLevel(companyId, customerId)
@@ -97,8 +127,7 @@ export class SalesService {
     );
     const paymentDiscount = paymentDiscountFor(settings, paymentMethod);
 
-    return items.map((item) => {
-      const product = productById.get(item.productoId)!;
+    return lines.map(({ item, product, presentation, cantidad, factor }) => {
       const loyaltyDiscount = this.loyaltyService.calculateApplicableDiscount(
         activeRules,
         customerLevel,
@@ -108,11 +137,12 @@ export class SalesService {
           tipoId: product.tipoId,
           subtipoId: product.subtipoId,
           marca: product.marca,
-          cantidad: item.cantidad,
+          cantidad,
         },
       );
       const price = bestLinePrice({
-        list: product.precioMinorista,
+        // Per base unit; a presentation with a manual price brings its own (F1c).
+        list: unitListPrice(product.precioMinorista, presentation),
         productDiscount: product.descuentoPorcentaje,
         offers: offers.get(product.id) ?? [],
         wholesale: wholesale ? product.precioMayorista : null,
@@ -123,6 +153,9 @@ export class SalesService {
       });
       return {
         ...item,
+        presentacionId: presentation?.id ?? null,
+        factor,
+        cantidad,
         precioUnitario: price.precioUnitario,
         ofertaId: price.ofertaId,
         origenPrecio: price.origen,
@@ -219,6 +252,8 @@ export class SalesService {
           VentaItem: {
             create: itemsWithPrice.map((item) => ({
               productoId: item.productoId,
+              presentacionId: item.presentacionId,
+              factor: new Prisma.Decimal(item.factor),
               cantidad: new Prisma.Decimal(item.cantidad),
               precioUnitario: new Prisma.Decimal(item.precioUnitario.toString()),
               descuentoItem: new Prisma.Decimal(item.descuentoItem ?? 0),
@@ -311,6 +346,9 @@ export class SalesService {
       );
       return {
         productoId: item.productoId,
+        // F1c: in base units, with the presentation and how many of it.
+        presentacionId: item.presentacionId,
+        cantidadPresentacion: quantityDecimal.dividedBy(item.factor).toString(),
         precioUnitario: priceDecimal.toString(),
         cantidad: quantityDecimal.toString(),
         // OR-B4-051: which discount won, so the counter can say why each line costs what it costs.
