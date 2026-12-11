@@ -464,6 +464,36 @@ export class CompradorService {
     return this.session(buyer);
   }
 
+  /**
+   * Google proves the email. An account whose email was never verified may have been started by
+   * someone else with this email (pre-hijack): its password and pending links are dropped, so
+   * only Google, the email's real owner, gets in. A verified account keeps its password.
+   */
+  private async claimWithGoogle(
+    existing: { id: string; emailVerificadoAt: Date | null },
+    profile: GoogleProfile,
+    now: Date,
+  ) {
+    const unverified = !existing.emailVerificadoAt;
+    return this.prisma.$transaction(async (tx) => {
+      if (unverified) {
+        await tx.compradorToken.updateMany({
+          where: { compradorId: existing.id, usedAt: null },
+          data: { usedAt: now },
+        });
+      }
+      return tx.comprador.update({
+        where: { id: existing.id },
+        data: {
+          googleId: profile.googleId,
+          fotoUrl: profile.fotoUrl,
+          emailVerificadoAt: existing.emailVerificadoAt ?? now,
+          ...(unverified ? { passwordHash: null } : {}),
+        },
+      });
+    });
+  }
+
   /** Google: the email is verified by Google; the account is found by Google id or email, or created. */
   async loginWithGoogle(profile: GoogleProfile) {
     if (profile.emailVerified !== true)
@@ -481,14 +511,7 @@ export class CompradorService {
     if (byEmail && !byEmail.activo) throw new UnauthorizedException('Cuenta deshabilitada');
     const now = new Date();
     const buyer = byEmail
-      ? await this.prisma.comprador.update({
-          where: { id: byEmail.id },
-          data: {
-            googleId: profile.googleId,
-            fotoUrl: profile.fotoUrl,
-            emailVerificadoAt: byEmail.emailVerificadoAt ?? now,
-          },
-        })
+      ? await this.claimWithGoogle(byEmail, profile, now)
       : await this.prisma.comprador.create({
           data: {
             email,

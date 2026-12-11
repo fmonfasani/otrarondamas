@@ -9,6 +9,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   NotFoundException,
   Param,
   Patch,
@@ -52,6 +53,18 @@ import {
   CanonicalPermission,
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
+
+const googleLogger = new Logger('GoogleSignIn');
+
+/**
+ * Why a Google sign-in failed, for the team: the flow and the error, never the person's email,
+ * name or token (those stay out of the logs).
+ */
+function logGoogleFailure(flow: string, error: unknown) {
+  const reason =
+    error instanceof Error ? `${error.constructor.name}: ${error.message}` : 'error desconocido';
+  googleLogger.warn(JSON.stringify({ event: 'google.signin.failed', flow, reason }));
+}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -284,7 +297,8 @@ export class AuthController {
           web: target.web,
           ...(target.volver ? { volver: target.volver } : {}),
         });
-      } catch {
+      } catch (error) {
+        logGoogleFailure('tienda', error);
         back(store, { error: 'google' });
       }
       return;
@@ -293,7 +307,8 @@ export class AuthController {
       try {
         const session = await this.buyers.loginWithGoogle(profile);
         back('/registro/google', { token: session.accessToken, web: target.web });
-      } catch {
+      } catch (error) {
+        logGoogleFailure('comprador', error);
         back('/registro', { error: 'google' });
       }
       return;
@@ -302,6 +317,7 @@ export class AuthController {
       await this.staffGoogle(profile, back, true);
       return;
     }
+    logGoogleFailure('estado', new Error('El inicio con Google no es de este navegador o venció.'));
     back('/es/auth/login', { error: 'google' });
   }
 
@@ -338,7 +354,9 @@ export class AuthController {
           return;
         }
       }
-      // The exact reason is not leaked to the browser (same criterion as password login).
+      // The exact reason is not leaked to the browser (same criterion as password login), but it
+      // is logged for the team.
+      logGoogleFailure(fromSell ? 'vender' : 'personal', error);
       back('/es/auth/login', { error: 'google' });
     }
   }
