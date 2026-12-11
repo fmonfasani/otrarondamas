@@ -3340,3 +3340,55 @@ model ValoracionPedido {
   @@unique([empresaId, pedidoId])
   @@index([empresaId, createdAt])
 }
+
+/// F1e E1 (Owner 2026-12-11) — a shared base catalog: a brand's products (Arcor…) or a template
+/// per store type. Platform-level, no business: Wapsell loads it, businesses only read the
+/// published ones (RLS + grants) and adopt copies into their own products (E2).
+model CatalogoBase {
+  id          String             @id @default(uuid())
+  nombre      String             @unique
+  tipo        TipoCatalogoBase
+  /// Store types it suits (kiosco, almacen…), free text in lower case.
+  rubros      String[]           @default([])
+  descripcion String?
+  estado      EstadoCatalogoBase @default(BORRADOR)
+  /// Grows with every load of items, so a business can tell its copy is older (E4).
+  version     Int                @default(1)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  Item        CatalogoBaseItem[]
+}
+
+/// One product of a base catalog. No price and no cost: those belong to each business.
+model CatalogoBaseItem {
+  id             String       @id @default(uuid())
+  catalogoId     String
+  gtin           String?
+  nombre         String
+  marca          String?
+  unidadBase     UnidadBase   @default(UNIDAD)
+  /// What it holds, as printed (500 ml, 1 kg).
+  contenido      String?
+  categoria      String
+  subcategoria   String?
+  /// [{ nombre, factor, gtin }] — its presentations (pack x6…).
+  presentaciones Json         @default("[]")
+  orden          Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  Catalogo       CatalogoBase @relation(fields: [catalogoId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([catalogoId, gtin])
+  @@index([catalogoId, orden])
+  @@index([gtin])
+}
+
+enum TipoCatalogoBase {
+  MARCA
+  PLANTILLA_RUBRO
+}
+
+enum EstadoCatalogoBase {
+  BORRADOR
+  PUBLICADO
+}

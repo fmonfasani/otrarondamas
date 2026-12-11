@@ -34,3 +34,7 @@ REVOKE ALL ON "DevDecision", "DevDecisionAfecta", "DevRiesgo", "DevDependencia" 
 REVOKE ALL ON "DevProceso", "DevProcesoVersion", "DevComponente", "DevComponenteDependencia", "DevDeudaTecnica", "DevProcesoComponente", "DevProyectoProceso" FROM wapsell_app;
 REVOKE ALL ON "DevTransicion", "DevRelease", "DevReleaseTicket", "DevReleaseEntregable" FROM wapsell_app;
 REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;
+
+-- F1e base catalogs (Owner 2026-12-11): platform-level, no business column. Inside a business
+-- they are only read (RLS shows only the published ones); Wapsell writes them as wapsell_system.
+REVOKE INSERT, UPDATE, DELETE ON "CatalogoBase", "CatalogoBaseItem" FROM wapsell_app;

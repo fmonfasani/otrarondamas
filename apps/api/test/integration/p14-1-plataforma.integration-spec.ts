@@ -178,6 +178,18 @@ describe('P14-1 — administración de la plataforma', () => {
     ).toBe(0);
   });
 
+  it('only the platform administrator manages the base catalogs (F1e E1)', async () => {
+    for (const auth of [people.ownerA.auth, people.sellerA.auth]) {
+      await get('/catalogos-base', auth).expect(403);
+      await request(BASE)
+        .post('/platform-admin/catalogos-base')
+        .set('Authorization', auth)
+        .send({ nombre: 'P14 intruso', tipo: 'MARCA' })
+        .expect(403);
+    }
+    await get('/catalogos-base', people.platform.auth).expect(200);
+  });
+
   it('gives the platform administrator the overview', async () => {
     const res = await get('/overview', people.platform.auth).expect(200);
     expect(res.body.metrics.businesses).toBeGreaterThanOrEqual(3);
