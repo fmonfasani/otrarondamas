@@ -148,6 +148,9 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.posicionRepartidor.deleteMany(scope);
   await prisma.pedido.deleteMany(scope);
   await prisma.pagoRepartidor.deleteMany(scope);
+  // Carts point at their customer, products and (F1c) presentations.
+  await prisma.cartItem.deleteMany({ where: { businessId: { in: companies } } });
+  await prisma.cart.deleteMany({ where: { businessId: { in: companies } } });
   await prisma.cliente.deleteMany(scope);
   await prisma.movimientoStock.deleteMany(scope);
   await prisma.lote.deleteMany(scope);
@@ -155,6 +158,8 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.importacionCatalogo.deleteMany(scope);
   // Product photos restrict deleting their product (ADR-DAT-020).
   await prisma.productoFoto.deleteMany(scope);
+  // Mercadería F1: presentations restrict deleting their product.
+  await prisma.presentacion.deleteMany(scope);
   await prisma.producto.deleteMany(scope);
   await prisma.subtipo.deleteMany(scope);
   await prisma.tipo.deleteMany(scope);

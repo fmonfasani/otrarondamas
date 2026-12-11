@@ -202,7 +202,9 @@ model CartItem {
   Producto       Producto      @relation(fields: [businessId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Presentacion   Presentacion? @relation(fields: [businessId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([cartId, productoId])
+  /// F1c: one line per product and presentation (NULLS NOT DISTINCT in the migration: the base
+  /// unit, presentacionId null, is one line too).
+  @@unique([cartId, productoId, presentacionId])
   @@index([cartId])
 }
 

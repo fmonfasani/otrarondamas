@@ -1,3 +1,4 @@
+import { soldAs } from '../catalog/presentations';
 import { ProfilePhotoService, photoVersion } from '../profile-photo/profile-photo.service';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
@@ -697,10 +698,7 @@ export class MessagingService {
         numero: order.numero,
         estado: order.estado,
         total: order.total.toFixed(2),
-        items: order.PedidoItem.map((i) => ({
-          producto: i.Producto.nombre,
-          cantidad: Number(i.cantidad),
-        })),
+        items: order.PedidoItem.map((i) => soldAs(i)),
       };
     }
   }
