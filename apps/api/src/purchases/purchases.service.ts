@@ -1,3 +1,4 @@
+import { lineInBaseUnits } from '../catalog/presentations';
 import {
   BadRequestException,
   ConflictException,
@@ -182,6 +183,39 @@ export class PurchasesService {
       0,
     );
 
+    // Mercadería F1c: an item bought by presentation (10 cajas x12 at $X each) is kept in base
+    // units (120 at $X/12), so receiving, stock and costs keep working in base units.
+    const productById = new Map(products.map((p) => [p.id, p]));
+    const presentationIds = dto.items.flatMap((i) => (i.presentacionId ? [i.presentacionId] : []));
+    const presentations = presentationIds.length
+      ? await db.presentacion.findMany({ where: { id: { in: presentationIds }, activo: true } })
+      : [];
+    const presentationById = new Map(presentations.map((p) => [p.id, p]));
+    const items = dto.items.map((item) => {
+      const product = productById.get(item.productoId)!;
+      const presentation = item.presentacionId
+        ? (presentationById.get(item.presentacionId) ?? null)
+        : null;
+      if (item.presentacionId && presentation?.productoId !== product.id) {
+        throw new NotFoundException('Presentación no encontrada para ese producto');
+      }
+      const base = lineInBaseUnits(
+        product.unidadBase,
+        item.cantidadPedida,
+        presentation?.factorConversion ?? null,
+      );
+      if ('problem' in base) throw new BadRequestException(`${product.nombre}: ${base.problem}`);
+      return {
+        productoId: item.productoId,
+        presentacionId: presentation?.id ?? null,
+        factor: base.factor,
+        cantidadPedida: base.cantidad,
+        costoUnitario: new Prisma.Decimal(item.costoUnitario)
+          .dividedBy(base.factor)
+          .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP),
+      };
+    });
+
     const data: Prisma.CompraUncheckedCreateInput = {
       empresaId: companyId,
       proveedorId: dto.proveedorId,
@@ -190,11 +224,7 @@ export class PurchasesService {
       total,
       fechaRecepcionEsperada: dto.fechaRecepcionEsperada,
       CompraItem: {
-        create: dto.items.map((item) => ({
-          productoId: item.productoId,
-          cantidadPedida: item.cantidadPedida,
-          costoUnitario: item.costoUnitario,
-        })),
+        create: items,
       },
     };
     return db.compra.create({ data, include: { CompraItem: true } });
