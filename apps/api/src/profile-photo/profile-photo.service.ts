@@ -37,6 +37,8 @@ export type PhotoRowStore = {
 @Injectable()
 export class ProfilePhotoService {
   private readonly logger = new Logger(ProfilePhotoService.name);
+  /** The guarded downloader (replaceable in tests). */
+  protected download: (url: string) => Promise<Buffer> = (url) => downloadLink(url);
 
   /** Writes a checked photo and points the row to it; the previous file is removed after. */
   private async store(rows: PhotoRowStore, buffer: Buffer, data: Partial<PhotoRow>) {
@@ -75,7 +77,7 @@ export class ProfilePhotoService {
       const current = await rows.read();
       if (!current || current.fotoPropia) return;
       if (current.fotoKey && current.fotoOrigenUrl === url) return;
-      const buffer = await downloadLink(url);
+      const buffer = await this.download(url);
       if (buffer.length > PHOTO_MAX_BYTES) return;
       await this.store(rows, buffer, { fotoOrigenUrl: url });
     } catch (error) {

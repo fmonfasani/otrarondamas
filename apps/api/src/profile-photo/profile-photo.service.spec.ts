@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { downloadLink } from '../catalog/import/photo-url';
 import {
   type PhotoRow,
   type PhotoRowStore,
@@ -9,10 +8,8 @@ import {
   photoVersion,
 } from './profile-photo.service';
 
-jest.mock('../catalog/import/photo-url', () => ({ downloadLink: jest.fn() }));
-
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-const download = downloadLink as jest.MockedFunction<typeof downloadLink>;
+const download = jest.fn<Promise<Buffer>, [string]>();
 
 function rows(initial: PhotoRow): PhotoRowStore & { state: PhotoRow } {
   const store = {
@@ -29,6 +26,7 @@ function rows(initial: PhotoRow): PhotoRowStore & { state: PhotoRow } {
 describe('profile photos from Google', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'perfil-spec-'));
   const service = new ProfilePhotoService();
+  (service as unknown as { download: typeof download }).download = download;
   beforeAll(() => {
     process.env.CATALOG_STORAGE_DIR = dir;
   });

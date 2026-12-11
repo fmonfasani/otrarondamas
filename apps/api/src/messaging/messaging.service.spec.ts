@@ -162,6 +162,8 @@ describe('MessagingService — M2/M3 messaging', () => {
           isAdmin: true,
           isViewer: true,
           lastSeenAt: null,
+          // Profile photo (Owner, 2026-12-11): none stored yet.
+          photo: null,
         },
         {
           id: 'p-c',
@@ -174,6 +176,7 @@ describe('MessagingService — M2/M3 messaging', () => {
           isViewer: false,
           // E2b: «últ. vez», from the Business's own Cliente row.
           lastSeenAt: seen,
+          photo: null,
         },
       ]);
       expect(prisma.membership.findMany).toHaveBeenCalledWith(

@@ -44,7 +44,7 @@ describe('AuthController GET /auth/me', () => {
       {} as MembershipService,
       prisma,
       {} as PasswordResetService,
-      {} as AccountService,
+      { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,
     );
     const auth = {
       id: 'usuario-1',
@@ -92,7 +92,7 @@ describe('AuthController GET /auth/me', () => {
       {} as MembershipService,
       { usuario: { findUnique } } as unknown as PrismaService,
       {} as PasswordResetService,
-      {} as AccountService,
+      { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,
     );
 
     const profile = await controller.me({
