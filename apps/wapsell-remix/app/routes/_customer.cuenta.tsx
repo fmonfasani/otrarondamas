@@ -119,8 +119,9 @@ export default function BuyerHome() {
           busy={busy}
           google
         />
-        {photoResult && (
-          <p className={photoResult.ok ? 'ws-notice' : 'ws-alert'} role={photoResult.ok ? 'status' : 'alert'}>
+        {photoResult?.ok && <output className="ws-notice">{photoResult.message}</output>}
+        {photoResult && !photoResult.ok && (
+          <p className="ws-alert" role="alert">
             {photoResult.message}
           </p>
         )}

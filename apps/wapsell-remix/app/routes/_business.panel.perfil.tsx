@@ -50,25 +50,27 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 }
 
+/** Profile photo (Owner, 2026-12-11): upload or remove your own. */
+async function photoAction(token: string, intent: 'foto-subir' | 'foto-quitar', form: FormData) {
+  if (intent === 'foto-quitar') {
+    await apiRequest(token, '/auth/me/foto', { method: 'DELETE' });
+    return data({ intent, ok: true, message: 'Listo, quitamos tu foto.' });
+  }
+  const file = form.get('archivo');
+  if (!(file instanceof File) || file.size === 0)
+    return data({ intent, ok: false, message: 'Elegí una foto.' }, { status: 400 });
+  const upload = new FormData();
+  upload.append('archivo', file, file.name);
+  await apiUpload(token, '/auth/me/foto', upload, 'PUT');
+  return data({ intent, ok: true, message: 'Listo, guardamos tu foto.' });
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = String(form.get('intent'));
   try {
-    // Profile photo (Owner, 2026-12-11).
-    if (intent === 'foto-subir') {
-      const file = form.get('archivo');
-      if (!(file instanceof File) || file.size === 0)
-        return data({ intent, ok: false, message: 'Elegí una foto.' }, { status: 400 });
-      const upload = new FormData();
-      upload.append('archivo', file, file.name);
-      await apiUpload(token, '/auth/me/foto', upload, 'PUT');
-      return data({ intent, ok: true, message: 'Listo, guardamos tu foto.' });
-    }
-    if (intent === 'foto-quitar') {
-      await apiRequest(token, '/auth/me/foto', { method: 'DELETE' });
-      return data({ intent, ok: true, message: 'Listo, quitamos tu foto.' });
-    }
+    if (intent === 'foto-subir' || intent === 'foto-quitar') return await photoAction(token, intent, form);
     if (intent === 'profile') {
       const nombre = String(form.get('nombre') ?? '').trim();
       if (nombre.length < 2)

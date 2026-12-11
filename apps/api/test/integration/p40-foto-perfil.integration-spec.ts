@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -33,6 +34,8 @@ describe('P40 — foto de perfil en los chats', () => {
   let staffUserId: string;
   let buyerId: string;
   let conversationId: string;
+  // A throwaway password for this run only.
+  const buyerPassword = randomUUID();
   const participant: Record<'staff' | 'customer', string> = { staff: '', customer: '' };
 
   async function staff(companyId: string, key: string) {
@@ -79,7 +82,7 @@ describe('P40 — foto de perfil en los chats', () => {
       data: {
         email,
         nombre: 'P40 Compradora',
-        passwordHash: await bcrypt.hash('clave-p40-1', 4),
+        passwordHash: await bcrypt.hash(buyerPassword, 4),
         emailVerificadoAt: new Date(),
       },
     });
@@ -108,25 +111,27 @@ describe('P40 — foto de perfil en los chats', () => {
     await waitPort(Number(PORT));
     const login = await request(BASE)
       .post('/auth/comprador/login')
-      .send({ email, password: 'clave-p40-1' })
+      .send({ email, password: buyerPassword })
       .expect(200);
     buyerAuth = `Bearer ${login.body.accessToken as string}`;
   }, 120000);
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
-    for (const empresaId of [company, other]) {
-      await prisma.conversationParticipant.deleteMany({ where: { businessId: empresaId } });
-      await prisma.conversation.deleteMany({ where: { businessId: empresaId } });
-      await prisma.cliente.deleteMany({ where: { empresaId } });
-      const usuarioIds = (
-        await prisma.usuario.findMany({ where: { empresaId }, select: { id: true } })
-      ).map((u) => u.id);
-      await prisma.membership.deleteMany({ where: { businessId: empresaId } });
-      await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
-      await prisma.empresa.deleteMany({ where: { id: empresaId } });
-    }
+    const businesses = [company, other];
+    const usuarioIds = (
+      await prisma.usuario.findMany({
+        where: { empresaId: { in: businesses } },
+        select: { id: true },
+      })
+    ).map((u) => u.id);
+    await prisma.conversationParticipant.deleteMany({ where: { businessId: { in: businesses } } });
+    await prisma.conversation.deleteMany({ where: { businessId: { in: businesses } } });
+    await prisma.cliente.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
+    await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
+    await prisma.usuario.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.empresa.deleteMany({ where: { id: { in: businesses } } });
     await prisma.compradorToken.deleteMany({ where: { compradorId: buyerId } });
     await prisma.comprador.deleteMany({ where: { id: buyerId } });
     await prisma.$disconnect();
