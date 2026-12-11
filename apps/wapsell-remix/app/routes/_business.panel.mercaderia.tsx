@@ -14,7 +14,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { Download, EyeOff, FileSpreadsheet, Package, Percent, Plus, Search, Star, Store, Tag, X } from 'lucide-react';
+import { Download, EyeOff, FileSpreadsheet, Package, Percent, Plus, Search, Star, Store, Tag, X, Library } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -268,6 +268,11 @@ export default function MercaderiaPage() {
             <a className="ws-button ws-button--outline ws-button--auto" href="/panel/mercaderia/exportar" download>
               <Download size={16} aria-hidden="true" /> Exportar Excel
             </a>
+          )}
+          {can.createProducts && can.changePrices && (
+            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/catalogo-base">
+              <Library size={16} aria-hidden="true" /> Catálogos base
+            </Link>
           )}
           {can.createProducts && hasCategories && (
             <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/importar">

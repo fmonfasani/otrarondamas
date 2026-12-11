@@ -370,3 +370,22 @@ export function presentationPayload(
   }
   return { ok: true, body };
 }
+
+/** F1e E2 — the products to copy from a base catalog: the ticked rows that have cost and price. */
+export function adoptionItems(
+  form: FormData,
+): { ok: true; items: Array<{ itemId: string; costo: number; precioMinorista: number }> } | { ok: false; message: string } {
+  const picked = new Set(form.getAll('elegido').map(String));
+  if (picked.size === 0) return { ok: false, message: 'Tildá al menos un producto.' };
+  const items: Array<{ itemId: string; costo: number; precioMinorista: number }> = [];
+  for (const itemId of picked) {
+    const costo = parseArsNumber(form.get(`costo-${itemId}`));
+    const precio = parseArsNumber(form.get(`precio-${itemId}`));
+    const name = String(form.get(`nombre-${itemId}`) ?? 'un producto');
+    if (costo === null || Number.isNaN(costo) || costo <= 0 || precio === null || Number.isNaN(precio) || precio <= 0) {
+      return { ok: false, message: `Poné costo y precio de «${name}» (sin precio no se copia).` };
+    }
+    items.push({ itemId, costo, precioMinorista: precio });
+  }
+  return { ok: true, items };
+}
