@@ -190,6 +190,19 @@ describe('P14-1 — administración de la plataforma', () => {
     await get('/catalogos-base', people.platform.auth).expect(200);
   });
 
+  it('only the platform administrator reviews the proposals (F1e E5)', async () => {
+    const someId = '00000000-0000-4000-8000-000000000000';
+    for (const auth of [people.ownerA.auth, people.sellerA.auth]) {
+      await get('/catalogos-base-propuestas', auth).expect(403);
+      await request(BASE)
+        .post(`/platform-admin/catalogos-base-propuestas/${someId}/rechazar`)
+        .set('Authorization', auth)
+        .send({ motivo: 'intruso' })
+        .expect(403);
+    }
+    await get('/catalogos-base-propuestas', people.platform.auth).expect(200);
+  });
+
   it('gives the platform administrator the overview', async () => {
     const res = await get('/overview', people.platform.auth).expect(200);
     expect(res.body.metrics.businesses).toBeGreaterThanOrEqual(3);

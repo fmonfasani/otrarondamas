@@ -12,6 +12,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/auditoria', 'Auditoría'],
   ['/diseno', 'Diseño'],
   ['/catalogos-base', 'Catálogos base'],
+  ['/catalogos-base-propuestas', 'Propuestas'],
 ];
 
 /** Frame of Wapsell platform administration (OR-B4-020, OR-B4-038): read-only for now. */

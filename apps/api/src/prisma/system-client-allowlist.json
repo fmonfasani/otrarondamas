@@ -26,6 +26,7 @@
     "business-context/business-context.service.ts",
     "business/business.middleware.ts",
     "catalog/base/base-catalog-admin.service.ts",
+    "catalog/base/base-catalog-proposals-admin.service.ts",
     "customer-notices/customer-notice.service.ts",
     "customer-notices/order-notice.service.ts",
     "devoluciones/devoluciones.service.ts",

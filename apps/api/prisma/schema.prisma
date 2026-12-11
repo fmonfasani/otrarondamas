@@ -728,6 +728,7 @@ model Empresa {
   RolNegocio              RolNegocio[]
   PedidoWapsell           PedidoWapsell[]
   DevTicket               DevTicket[]
+  PropuestaCatalogoBase   PropuestaCatalogoBase[]
 }
 
 model AnalyticsEvent {
@@ -1343,7 +1344,8 @@ model Producto {
   ProductoFoto            ProductoFoto[]
   OfertaProducto          OfertaProducto[]
 
-  Favoritos CompradorFavorito[]
+  Favoritos             CompradorFavorito[]
+  PropuestaCatalogoBase PropuestaCatalogoBase[]
 
   @@unique([empresaId, codigoInterno])
   @@unique([empresaId, id])
@@ -3401,4 +3403,36 @@ enum TipoCatalogoBase {
 enum EstadoCatalogoBase {
   BORRADOR
   PUBLICADO
+}
+
+/// F1e E5 (Owner 2026-12-11) — a business proposes one of its products for a base catalog.
+/// Wapsell reviews it: approved, it becomes a base product; rejected, the business sees why.
+/// Only the product's data travels (a snapshot): never its price or cost.
+model PropuestaCatalogoBase {
+  id                 String                  @id @default(uuid())
+  empresaId          String
+  productoId         String
+  usuarioId          String
+  /// { nombre, marca, gtin, unidadBase, categoria, subcategoria, presentaciones } when proposed.
+  datos              Json
+  comentario         String?
+  estado             EstadoPropuestaCatalogo @default(PENDIENTE)
+  motivo             String?
+  /// The base catalog it went into, and its new base product, when approved.
+  catalogoId         String?
+  catalogoBaseItemId String?
+  revisadaAt         DateTime?
+  createdAt          DateTime                @default(now())
+  Empresa            Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Producto           Producto                @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@index([estado, createdAt])
+  @@index([empresaId, productoId])
+}
+
+enum EstadoPropuestaCatalogo {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
 }

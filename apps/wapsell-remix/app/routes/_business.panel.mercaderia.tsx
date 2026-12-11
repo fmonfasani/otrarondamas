@@ -566,6 +566,14 @@ export default function MercaderiaPage() {
                     canEdit={can.editProducts}
                     canPrice={can.changePrices}
                   />
+                  {can.editProducts && (
+                    <Link
+                      className="ws-button ws-button--outline ws-button--auto"
+                      to={`/panel/mercaderia/propuestas?p=${encodeURIComponent(editing.id)}&n=${encodeURIComponent(editing.nombre)}`}
+                    >
+                      Proponer al catálogo base
+                    </Link>
+                  )}
                 </>
               )}
               {!creating && editing && can.editProducts && (

@@ -20,6 +20,7 @@ export const MODELS_WITH_COMPANY_ID = [
   'Subtipo',
   'ProductoProveedor',
   'Presentacion',
+  'PropuestaCatalogoBase',
   'Lote',
   'Cliente',
   'DevolucionCliente',
