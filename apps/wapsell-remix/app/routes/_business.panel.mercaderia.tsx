@@ -64,7 +64,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const review = url.searchParams.get('precio') === 'revisar';
   const selectedId = url.searchParams.get('p');
 
-  const [products, hierarchy, selected, photos, presentations] = await Promise.all([
+  const [products, hierarchy, selected, photos, presentations, baseUpdates] = await Promise.all([
     settle(apiRequest<Product[]>(token, `/catalogo/productos${query ? `?search=${encodeURIComponent(query)}` : ''}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
     selectedId ? settle(apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}`)) : null,
@@ -72,6 +72,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId ? settle(apiRequest<ProductPhoto[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/fotos`)) : null,
     // Mercadería F1d: its presentations (pack x6…).
     selectedId ? settle(apiRequest<Presentation[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/presentaciones`)) : null,
+    // F1e E4: copied base products with an update waiting.
+    settle(apiRequest<unknown[]>(token, '/catalogo/base/actualizaciones')),
   ]);
 
   const filtered = (products ?? []).filter((p) => matchesFilters(p, { category, status, store, review }));
@@ -94,6 +96,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId,
     photos: photos ?? [],
     presentations: presentations ?? [],
+    baseUpdates: baseUpdates?.length ?? 0,
   });
 }
 
@@ -287,6 +290,14 @@ export default function MercaderiaPage() {
         </div>
       </div>
       <SectionTabs />
+      {data.baseUpdates > 0 && can.editProducts && (
+        <p className="ws-success-note" role="status">
+          {data.baseUpdates === 1 ? 'Hay una actualización' : `Hay ${data.baseUpdates} actualizaciones`} del catálogo base para productos que copiaste.{' '}
+          <Link className="ws-link" to="/panel/mercaderia/actualizaciones">
+            Revisar
+          </Link>
+        </p>
+      )}
       {hasCategories ? (
         <KpiCards
           label="Tu mercadería"

@@ -1,5 +1,11 @@
 import { readXlsx, writeXlsx } from '../import/xlsx';
-import { parseBaseSheet, parsePresentations } from './base-catalog-sheet';
+import {
+  baseItemChanged,
+  baseItemKey,
+  parseBaseSheet,
+  parsePresentations,
+  type BaseItemRow,
+} from './base-catalog-sheet';
 
 const sheetOf = (rows: Array<Array<string | null>>) =>
   readXlsx(writeXlsx([{ name: 'Productos', rows }]))[0];
@@ -55,5 +61,34 @@ describe('base catalog sheet (F1e E1)', () => {
     ]);
     expect(typeof parsePresentations('Pack x6')).toBe('string');
     expect(typeof parsePresentations('Suelto (1)')).toBe('string');
+  });
+});
+
+describe('base item identity across loads (F1e E4)', () => {
+  const row: BaseItemRow = {
+    gtin: null,
+    nombre: 'Caramelos',
+    marca: 'Arcor',
+    unidadBase: 'UNIDAD',
+    contenido: null,
+    categoria: 'G',
+    subcategoria: null,
+    presentaciones: [],
+    orden: 0,
+  };
+  it('is the barcode, or the name and brand without case or accents', () => {
+    expect(baseItemKey({ gtin: '7790580100018', nombre: 'x', marca: null })).toBe(
+      'g:7790580100018',
+    );
+    expect(baseItemKey({ gtin: null, nombre: 'CARAMÉLOS', marca: 'arcor' })).toBe(baseItemKey(row));
+  });
+  it('changes only with what a business would copy (not the category or order)', () => {
+    expect(baseItemChanged(row, { ...row, categoria: 'Otra', orden: 5 })).toBe(false);
+    expect(
+      baseItemChanged(row, {
+        ...row,
+        presentaciones: [{ nombre: 'Caja', factor: 12, gtin: null }],
+      }),
+    ).toBe(true);
   });
 });

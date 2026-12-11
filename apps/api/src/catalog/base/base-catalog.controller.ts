@@ -18,7 +18,13 @@ import { CanonicalPermission } from '../../authorization/canonical-permission.de
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 import { BusinessContextService } from '../../business-context/business-context.service';
 import { PlatformAdminGuard } from '../../platform-admin/platform-admin.guard';
-import { AdoptBaseItemsDto, CreateBaseCatalogDto, UpdateBaseCatalogDto } from './base-catalog.dto';
+import {
+  AdoptBaseItemsDto,
+  CreateBaseCatalogDto,
+  ResolveBaseUpdateDto,
+  UpdateBaseCatalogDto,
+} from './base-catalog.dto';
+import { BaseCatalogUpdatesService } from './base-catalog-updates.service';
 import { BaseCatalogAdoptService } from './base-catalog-adopt.service';
 import { BaseCatalogAdminService } from './base-catalog-admin.service';
 import { BaseCatalogService } from './base-catalog.service';
@@ -62,6 +68,7 @@ export class BaseCatalogController {
   constructor(
     private readonly catalogs: BaseCatalogService,
     private readonly adoption: BaseCatalogAdoptService,
+    private readonly updates: BaseCatalogUpdatesService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -74,6 +81,25 @@ export class BaseCatalogController {
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query('rubro') rubro?: string) {
     return this.catalogs.published(await this.companyOf(user), rubro);
+  }
+
+  /** F1e E4 — copied products whose base changed since they were copied. */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('actualizaciones')
+  async pending(@CurrentUser() user: AuthenticatedUser) {
+    return this.updates.pending(await this.companyOf(user));
+  }
+
+  /** F1e E4 — apply the base's update to a product, or keep the business's own. */
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Post('actualizaciones/:productoId')
+  async resolve(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('productoId', ParseUUIDPipe) productId: string,
+    @Body() dto: ResolveBaseUpdateDto,
+  ) {
+    return this.updates.resolve(await this.companyOf(user), user.id, productId, dto.aplicar);
   }
 
   @CanonicalPermission('CATALOG_VIEW')

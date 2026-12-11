@@ -1,3 +1,4 @@
+import { BaseCatalogUpdatesService } from './base/base-catalog-updates.service';
 import { BaseCatalogAdoptService } from './base/base-catalog-adopt.service';
 import { BaseCatalogAdminController, BaseCatalogController } from './base/base-catalog.controller';
 import { BaseCatalogService } from './base/base-catalog.service';
@@ -39,6 +40,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     BaseCatalogService,
     BaseCatalogAdminService,
     BaseCatalogAdoptService,
+    BaseCatalogUpdatesService,
     PlatformAdminGuard,
   ],
 })

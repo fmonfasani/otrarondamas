@@ -7,7 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { readXlsx, XlsxError } from '../import/xlsx';
-import { parseBaseSheet } from './base-catalog-sheet';
+import { baseItemChanged, baseItemKey, parseBaseSheet } from './base-catalog-sheet';
 import type { CreateBaseCatalogDto, UpdateBaseCatalogDto } from './base-catalog.dto';
 import { MAX_FILE_BYTES, shown, storeTypes, summary } from './base-catalog.shared';
 
@@ -107,21 +107,40 @@ export class BaseCatalogAdminService {
         errores: errores.slice(0, 100),
       });
     }
-    return this.system.$transaction(async (tx) => {
-      await tx.catalogoBaseItem.deleteMany({ where: { catalogoId: id } });
-      await tx.catalogoBaseItem.createMany({
-        data: items.map((item) => ({
-          ...item,
-          catalogoId: id,
-          presentaciones: item.presentaciones as Prisma.InputJsonValue,
-        })),
-      });
-      const updated = await tx.catalogoBase.update({
-        where: { id },
-        data: { version: { increment: 1 } },
-        select: summary,
-      });
-      return shown(updated);
-    });
+    // E4: a product keeps its identity across loads (same barcode, or same name and brand), so
+    // the businesses that copied it can be told when it changed; only changed ones get the new
+    // version. Products no longer in the file are removed.
+    return this.system.$transaction(
+      async (tx) => {
+        const catalog = await tx.catalogoBase.update({
+          where: { id },
+          data: { version: { increment: 1 } },
+          select: { version: true },
+        });
+        const existing = await tx.catalogoBaseItem.findMany({ where: { catalogoId: id } });
+        const byKey = new Map(existing.map((e) => [baseItemKey(e), e]));
+        const kept = new Set<string>();
+        for (const item of items) {
+          const previous = byKey.get(baseItemKey(item));
+          const data = { ...item, presentaciones: item.presentaciones as Prisma.InputJsonValue };
+          if (!previous || kept.has(previous.id)) {
+            await tx.catalogoBaseItem.create({
+              data: { ...data, catalogoId: id, versionCambio: catalog.version },
+            });
+            continue;
+          }
+          kept.add(previous.id);
+          const changed = baseItemChanged(previous, item);
+          await tx.catalogoBaseItem.update({
+            where: { id: previous.id },
+            data: { ...data, ...(changed ? { versionCambio: catalog.version } : {}) },
+          });
+        }
+        const gone = existing.filter((e) => !kept.has(e.id)).map((e) => e.id);
+        if (gone.length) await tx.catalogoBaseItem.deleteMany({ where: { id: { in: gone } } });
+        return shown(await tx.catalogoBase.findUniqueOrThrow({ where: { id }, select: summary }));
+      },
+      { timeout: 120_000 },
+    );
   }
 }
