@@ -40,6 +40,10 @@ export type AuditAction =
   | 'PRODUCTO_DESACTIVADO'
   | 'PRODUCTO_PUBLICADO'
   | 'PRODUCTO_DESPUBLICADO'
+  | 'CATEGORIA_EDITADA'
+  | 'CATEGORIA_ACTIVADA'
+  | 'CATEGORIA_DESACTIVADA'
+  | 'PRODUCTOS_MOVIDOS'
   | 'STOCK_AJUSTE'
   | 'STOCK_CARGA_INICIAL'
   | 'STOCK_CONTEO'
@@ -97,6 +101,10 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PRODUCTO_DESACTIVADO: { tema: 'precios', nombre: 'Desactivó un producto' },
   PRODUCTO_PUBLICADO: { tema: 'precios', nombre: 'Publicó un producto en la tienda' },
   PRODUCTO_DESPUBLICADO: { tema: 'precios', nombre: 'Sacó un producto de la tienda' },
+  CATEGORIA_EDITADA: { tema: 'precios', nombre: 'Editó una categoría' },
+  CATEGORIA_ACTIVADA: { tema: 'precios', nombre: 'Activó una categoría' },
+  CATEGORIA_DESACTIVADA: { tema: 'precios', nombre: 'Desactivó una categoría' },
+  PRODUCTOS_MOVIDOS: { tema: 'precios', nombre: 'Movió productos de categoría' },
   STOCK_AJUSTE: { tema: 'stock', nombre: 'Ajustó el stock' },
   STOCK_CARGA_INICIAL: { tema: 'stock', nombre: 'Cargó el stock inicial' },
   STOCK_CONTEO: { tema: 'stock', nombre: 'Registró un conteo físico' },
