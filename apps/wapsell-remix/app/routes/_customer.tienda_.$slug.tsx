@@ -23,6 +23,8 @@ import {
   cartCount,
   cartTotal,
   linesFromServer,
+  baseUnits,
+  lineKey,
   mergeCarts,
   offerUntil,
   parseItems,
@@ -166,6 +168,9 @@ export default function Store() {
   }, [order.data]);
 
   const stockOf = (productoId: string) => products.find((p) => p.productoId === productoId)?.stockTotal ?? Infinity;
+  // F1d: how many more of this line fit, counting every line of the same product in units.
+  const roomFor = (line: CartLine) =>
+    Math.floor((stockOf(line.productoId) - cart.filter((other) => other.productoId === line.productoId).reduce((sum, other) => sum + baseUnits(other), 0)) / (line.factor ?? 1));
   const total = cartTotal(cart);
   const savings = draftSavings(draftLines(cart, products));
   const items = itemsJson(cart);
@@ -245,7 +250,7 @@ export default function Store() {
               <>
                 <div className="cart-lines">
                   {draftLines(cart, products).map((line) => (
-                    <div className="cart-line" key={line.productoId}>
+                    <div className="cart-line" key={lineKey(line)}>
                       {line.foto ? (
                         <img className="cart-line__photo" src={storePhotoSrc(store.slug, line.productoId, line.foto)} alt="" loading="lazy" />
                       ) : (
@@ -253,19 +258,20 @@ export default function Store() {
                       )}
                       <div className="line-copy">
                         <strong>{line.nombre}</strong>
+                        {line.presentacion ? <small className="cart-line__presentation">{line.presentacion}</small> : null}
                         <span>
                           {line.antes ? <del>{formatMoney(line.antes)}</del> : null} {formatMoney(line.precio)} c/u
                         </span>
                         {line.aviso ? <small className={line.aviso.startsWith('Sin') ? 'line-alert' : 'line-few'}>{line.aviso}</small> : null}
-                        <button type="button" className="line-remove" onClick={() => setCart((lines) => setQuantity(lines, line.productoId, 0))}>
+                        <button type="button" className="line-remove" onClick={() => setCart((lines) => setQuantity(lines, lineKey(line), 0))}>
                           Quitar
                         </button>
                       </div>
                       <div className="line-side">
                         <div className="quantity-control">
-                          <button type="button" onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad - 1))} aria-label={`Restar ${line.nombre}`}>−</button>
+                          <button type="button" onClick={() => setCart((lines) => setQuantity(lines, lineKey(line), line.cantidad - 1))} aria-label={`Restar ${line.nombre}`}>−</button>
                           <span>{line.cantidad}</span>
-                          <button type="button" disabled={line.cantidad >= stockOf(line.productoId)} onClick={() => setCart((lines) => setQuantity(lines, line.productoId, line.cantidad + 1))} aria-label={`Sumar ${line.nombre}`}>+</button>
+                          <button type="button" disabled={roomFor(line) < 1} onClick={() => setCart((lines) => setQuantity(lines, lineKey(line), line.cantidad + 1))} aria-label={`Sumar ${line.nombre}`}>+</button>
                         </div>
                         <b>{formatMoney(line.importe)}</b>
                       </div>
@@ -371,7 +377,8 @@ function usePersistentCart(slug: string, signedIn: boolean, savedCart: CartLine[
   return { cart, setCart, emptiedOnServer };
 }
 
-const itemsJson = (lines: CartLine[]) => JSON.stringify(lines.map(({ productoId, cantidad }) => ({ productoId, cantidad })));
+const itemsJson = (lines: CartLine[]) =>
+  JSON.stringify(lines.map(({ productoId, cantidad, presentacionId }) => (presentacionId ? { productoId, cantidad, presentacionId } : { productoId, cantidad })));
 
 /**
  * The products on screen: the page the address asked for, plus the next ones «Ver más» brings

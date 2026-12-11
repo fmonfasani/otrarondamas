@@ -43,8 +43,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!customer) return data({ ok: false, message: 'Ingresá a tu cuenta para guardar tu pedido.' }, { status: 401 });
   const form = await request.formData();
   const cantidad = Math.min(Math.max(Math.trunc(Number(form.get('cantidad')) || 1), 1), 99);
+  // F1d: the API checks the presentation belongs to this product and store.
+  const presentacionId = String(form.get('presentacionId') ?? '') || null;
   try {
-    await addToServerCart(customer.jwt, params.id ?? '', cantidad);
+    await addToServerCart(customer.jwt, params.id ?? '', cantidad, presentacionId);
     return data({ ok: true, message: '' });
   } catch (error) {
     if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
@@ -59,10 +61,15 @@ export default function ProductPage() {
   const wanted = searchParams.get('foto');
   const shown = wanted && product.fotos.includes(wanted) ? wanted : (product.fotos[0] ?? null);
   const [addedHere, setAddedHere] = useState(false);
+  // F1d: «Unidad» or one of the presentations (pack x6…).
+  const presentations = product.presentaciones ?? [];
+  const [chosenId, setChosenId] = useState('');
+  const chosen = presentations.find((p) => p.presentacionId === chosenId) ?? null;
+  const canAdd = chosen ? chosen.disponible : product.disponible;
   const base = `/tienda/${store.slug}`;
   const added = addedHere || Boolean(add.data?.ok);
   const addAsVisitor = () => {
-    writeStoredCart(store.slug, addToCart(readStoredCart(store.slug), product));
+    writeStoredCart(store.slug, addToCart(readStoredCart(store.slug), product, chosen));
     setAddedHere(true);
   };
   const categoryHref = `${base}?cat=${product.categoria.id}`;
@@ -129,10 +136,34 @@ export default function ProductPage() {
             <h1>{product.nombre}</h1>
             {product.marca ? <p className="product-page__brand">{product.marca}</p> : null}
             <div className="product-page__price">
-              <strong>{formatMoney(product.precio)}</strong>
-              {product.precioSinDescuento ? <del>{formatMoney(product.precioSinDescuento)}</del> : null}
-              <small>{product.unidadBase || 'Unidad'}</small>
+              <strong>{formatMoney(chosen ? chosen.precio : product.precio)}</strong>
+              {!chosen && product.precioSinDescuento ? <del>{formatMoney(product.precioSinDescuento)}</del> : null}
+              <small>{chosen ? `${chosen.nombre} · ${chosen.factor} u.` : product.unidadBase || 'Unidad'}</small>
             </div>
+            {presentations.length > 0 ? (
+              <fieldset className="product-page__presentations">
+                <legend>¿Cómo lo querés?</legend>
+                <label className={chosenId === '' ? 'is-active' : undefined}>
+                  <input type="radio" name="presentacion" value="" checked={chosenId === ''} onChange={() => setChosenId('')} />
+                  <span>Unidad</span>
+                  <small>{formatMoney(product.precio)}</small>
+                </label>
+                {presentations.map((p) => (
+                  <label key={p.presentacionId} className={chosenId === p.presentacionId ? 'is-active' : undefined}>
+                    <input
+                      type="radio"
+                      name="presentacion"
+                      value={p.presentacionId}
+                      checked={chosenId === p.presentacionId}
+                      disabled={!p.disponible}
+                      onChange={() => setChosenId(p.presentacionId)}
+                    />
+                    <span>{p.nombre}</span>
+                    <small>{p.disponible ? formatMoney(p.precio) : 'Sin stock'}</small>
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
             {product.oferta ? (
               <p className="product-page__offer">
                 <b>{product.oferta.nombre}</b> · {offerUntil(product.oferta.hasta)}
@@ -145,12 +176,13 @@ export default function ProductPage() {
             {customer ? (
               <add.Form method="post">
                 <input type="hidden" name="cantidad" value="1" />
-                <button className="submit-order" type="submit" disabled={!product.disponible || add.state !== 'idle'}>
+                <input type="hidden" name="presentacionId" value={chosenId} />
+                <button className="submit-order" type="submit" disabled={!canAdd || add.state !== 'idle'}>
                   {add.state === 'idle' ? 'Agregar a mi pedido' : 'Agregando…'}
                 </button>
               </add.Form>
             ) : (
-              <button className="submit-order" type="button" disabled={!product.disponible} onClick={addAsVisitor}>
+              <button className="submit-order" type="button" disabled={!canAdd} onClick={addAsVisitor}>
                 Agregar a mi pedido
               </button>
             )}

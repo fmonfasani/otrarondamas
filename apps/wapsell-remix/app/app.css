@@ -283,6 +283,17 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: var(--background-defau
 .product-page__price strong { font-size: 30px; letter-spacing: -.03em; }
 .product-page__price del { color: var(--text-secondary); font-size: 15px; }
 .product-page__price small { color: var(--text-secondary); font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+/* F1d: «Unidad / Pack x6» on the product page. */
+.product-page__presentations { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.product-page__presentations legend { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.product-page__presentations label { position: relative; display: grid; gap: 2px; min-width: 96px; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--surface-card); cursor: pointer; }
+.product-page__presentations label.is-active { border-color: var(--action-primary); box-shadow: 0 0 0 1px var(--action-primary); }
+.product-page__presentations input { position: absolute; opacity: 0; pointer-events: none; }
+.product-page__presentations label:has(input:focus-visible) { outline: 2px solid var(--action-primary-strong); outline-offset: 2px; }
+.product-page__presentations label:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.product-page__presentations span { font-size: 14px; font-weight: 700; }
+.product-page__presentations small { color: var(--text-secondary); font-size: 12px; }
+.cart-line__presentation { display: block; color: var(--text-secondary); font-size: 12px; }
 .product-page__stock { margin: 0; font-size: 13px; font-weight: 700; }
 .product-page__stock.is-in { color: var(--status-success-strong); }
 .product-page__stock.is-out { color: var(--status-danger-strong); }

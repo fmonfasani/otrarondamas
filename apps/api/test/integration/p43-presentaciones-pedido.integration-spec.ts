@@ -111,6 +111,14 @@ describe('P43 — presentaciones en carrito, pedido y venta (F1c)', () => {
     }
   });
 
+  it('the product page lists the active presentations at the price the cart charges (F1d)', async () => {
+    const page = (await http().get(`/${shop.slug}/tienda/productos/${product}`).expect(200)).body;
+    expect(page.presentaciones).toEqual([
+      { presentacionId: pack, nombre: 'Pack x6', factor: 6, precio: '60.00', disponible: true },
+      { presentacionId: box, nombre: 'Caja x12', factor: 12, precio: '99.96', disponible: true },
+    ]);
+  });
+
   it('the cart keeps the bottle and the pack as two lines, priced as sold', async () => {
     const cart = (await http().post('/cart').set('Authorization', auth()).expect(201)).body;
     await http()
