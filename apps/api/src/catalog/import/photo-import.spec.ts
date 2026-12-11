@@ -140,7 +140,7 @@ describe('photo import rules (bulk load, stage 2)', () => {
         request({ archivo: 'y.jpg', principal: 'si' }),
       ]),
     ).toContain('más de una foto principal');
-    expect(motives([request({ url: 'https://x.test/a.jpg' })])).toContain('por link');
+    expect(motives([request({ url: 'https://x.test/a.jpg' })])).toContain('No pudimos descargar');
     expect(
       motives([request({ archivo: 'x.jpg' }), request({ archivo: 'y.jpg' })], { 'a-1': 4 }),
     ).toContain('quedaría con 6 fotos');
@@ -152,6 +152,44 @@ describe('photo import rules (bulk load, stage 2)', () => {
     // CONSERVAR touches nothing, even with no file.
     const keep = plan([request({ accion: 'conservar' })]).groups[0];
     expect([keep.estado, keep.accion, keep.fotos]).toEqual(['VALIDO', 'CONSERVAR', []]);
+  });
+
+  it('takes photos from links, keeps the link as origin, and prefers the ZIP when both are given', () => {
+    let n = 0;
+    const result = planPhotos({
+      requests: [
+        request({ fila: 2, url: 'https://cdn.test/img/frente%20A.jpg' }),
+        request({ fila: 3, archivo: 'x.jpg', url: 'https://cdn.test/x.jpg' }),
+        request({ fila: 4, url: 'https://cdn.test/pagina.html' }),
+      ],
+      zipNames: [],
+      product: () => ({ photos: 0 }),
+      file: (archivo) => (archivo === 'x.jpg' ? okFile : null),
+      link: (url) =>
+        url.endsWith('.html')
+          ? { ok: false, motivo: 'no lleva a una foto JPG, PNG o WebP.' }
+          : okFile,
+      newKey: (ext) => `k${++n}.${ext}`,
+    });
+    const [group] = result.groups;
+    expect(group.errores.map((e) => e.motivo)).toEqual([
+      'Fila 4: El link no lleva a una foto JPG, PNG o WebP.',
+    ]);
+    const ok = planPhotos({
+      requests: [
+        request({ fila: 2, url: 'https://cdn.test/img/frente%20A.jpg' }),
+        request({ fila: 3, archivo: 'x.jpg', url: 'https://cdn.test/x.jpg' }),
+      ],
+      zipNames: [],
+      product: () => ({ photos: 0 }),
+      file: (archivo) => (archivo === 'x.jpg' ? okFile : null),
+      link: () => okFile,
+      newKey: (ext) => `k${++n}.${ext}`,
+    }).groups[0];
+    expect(ok.fotos.map((f) => [f.archivo, f.url])).toEqual([
+      ['frente A.jpg', 'https://cdn.test/img/frente%20A.jpg'],
+      ['x.jpg', 'https://cdn.test/x.jpg'],
+    ]);
   });
 
   it('puts a new main photo before the kept ones', () => {
