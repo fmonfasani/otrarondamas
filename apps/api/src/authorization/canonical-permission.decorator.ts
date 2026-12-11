@@ -147,3 +147,10 @@ export const PRODUCT_UPDATE = plusWhenBodyHas(
   ['precioMinorista', 'precioMayorista', 'descuentoPorcentaje'],
   'PRICING_CHANGE',
 );
+
+/** Presentations (Mercadería F1b) — fixing a presentation's price by hand also needs PRICING_CHANGE. */
+export const PRESENTATION_WRITE = plusWhenBodyHas(
+  'CATALOG_MANAGE',
+  ['precioManual'],
+  'PRICING_CHANGE',
+);

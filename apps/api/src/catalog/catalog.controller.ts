@@ -33,6 +33,7 @@ import { PublishProductsDto } from './dto/publish-products.dto';
 import { ReviewSuggestedPriceDto } from './dto/review-suggested-price.dto';
 import { CatalogStructureService } from './catalog-structure.service';
 import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from './catalog-flags';
+import { gtinProblem, normalizeGtin } from './gtin';
 import { ReorderPhotosDto } from './dto/reorder-photos.dto';
 import { PHOTO_MAX_BYTES } from './product-photos';
 import { ProductPhotosService, sendPhoto } from './product-photos.service';
@@ -166,6 +167,7 @@ export class CatalogController {
     // `Exact<XOR<...>>` that Prisma demands for `create` and rejects it with a
     // confusing error.
     // OR-B4-046: a new product stays outside the store unless it is published.
+    const codigoBarras = await this.checkedBarcode(db, dto.codigoBarras);
     const flags = nextCatalogFlags(NEW_PRODUCT_FLAGS, {
       activo: dto.activo,
       publicado: dto.publicado,
@@ -174,7 +176,7 @@ export class CatalogController {
     const data: Prisma.ProductoUncheckedCreateInput = {
       nombre: dto.nombre,
       codigoInterno: dto.codigoInterno?.trim() ?? '',
-      codigoBarras: dto.codigoBarras,
+      codigoBarras,
       marca: dto.marca,
       familiaId: dto.familiaId,
       subfamiliaId: dto.subfamiliaId,
@@ -261,8 +263,15 @@ export class CatalogController {
       publicado: dto.publicado,
       destacado: dto.destacado,
     });
+    // A code that does not change is kept as it is (older codes may predate the GTIN rule).
+    const barcodeChanges =
+      dto.codigoBarras !== undefined && (dto.codigoBarras.trim() || null) !== existing.codigoBarras;
+    const codigoBarras = barcodeChanges
+      ? await this.checkedBarcode(db, dto.codigoBarras, id)
+      : undefined;
     const data: Prisma.ProductoUncheckedUpdateInput = {
       ...dto,
+      codigoBarras: barcodeChanges ? codigoBarras : undefined,
       ...flags,
       ...(dto.descripcion === undefined ? {} : { descripcion: descriptionOf(dto.descripcion) }),
       // D10: a person set the price, so the pending suggestion is answered.
@@ -441,6 +450,37 @@ export class CatalogController {
    * from holding a real Subtype that belongs to a different Subfamily than the
    * one indicated.
    */
+  /**
+   * Mercadería F1 (D5): a barcode is a valid GTIN, stored as digits, and not taken by another
+   * product or presentation of the business. Empty clears it.
+   */
+  private async checkedBarcode(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    value: string | undefined,
+    selfId?: string,
+  ): Promise<string | null> {
+    const text = value?.trim() ?? '';
+    if (!text) return null;
+    const problem = gtinProblem(text);
+    if (problem) throw new BadRequestException(problem);
+    const gtin = normalizeGtin(text) as string;
+    const [product, presentation] = await Promise.all([
+      db.producto.findFirst({
+        where: { codigoBarras: gtin, ...(selfId ? { NOT: { id: selfId } } : {}) },
+        select: { nombre: true },
+      }),
+      db.presentacion.findFirst({ where: { codigoBarras: gtin }, select: { id: true } }),
+    ]);
+    if (product) {
+      throw new ConflictException(
+        `Ese código de barras ya lo usa el producto «${product.nombre}».`,
+      );
+    }
+    if (presentation)
+      throw new ConflictException('Ese código de barras ya lo usa una presentación.');
+    return gtin;
+  }
+
   private async validateHierarchy(
     db: ReturnType<CompanyScopedPrismaService['forCompany']>,
     ids: { familiaId: string; subfamiliaId: string; tipoId: string; subtipoId: string },
