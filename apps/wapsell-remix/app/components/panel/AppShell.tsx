@@ -5,7 +5,9 @@ import {
   BarChart3,
   Bell,
   Bike,
-  Boxes,
+  Calculator,
+  IdCard,
+  Landmark,
   ChevronDown,
   ChevronsLeft,
   CreditCard,
@@ -31,7 +33,6 @@ import {
   Truck,
   UserCog,
   Users,
-  UsersRound,
   Wallet,
   Warehouse,
   ShieldCheck,
@@ -76,7 +77,7 @@ function allGroups(): NavGroup[] {
     {
       key: 'pedidos',
       label: 'Pedidos',
-      icon: ShoppingCart,
+      icon: ShoppingBag,
       tabs: [
         { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
         { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
@@ -93,12 +94,12 @@ function allGroups(): NavGroup[] {
         { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
       ],
     },
-    { key: 'caja', label: 'Caja', icon: Wallet, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
+    { key: 'caja', label: 'Caja', icon: Calculator, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
     { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
     {
       key: 'inventario',
       label: 'Gestión de Inventario',
-      icon: Boxes,
+      icon: Warehouse,
       tabs: [
         { to: `${base}/mercaderia`, label: 'Mercadería', icon: Package },
         { to: `${base}/inventario`, label: 'Stock', icon: Warehouse },
@@ -113,7 +114,7 @@ function allGroups(): NavGroup[] {
     {
       key: 'colaboradores',
       label: 'Colaboradores',
-      icon: UsersRound,
+      icon: IdCard,
       tabs: [
         { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
         { to: `${base}/mi-legajo`, label: 'Mi legajo', icon: FileUser },
@@ -123,7 +124,7 @@ function allGroups(): NavGroup[] {
     {
       key: 'pagos',
       label: 'Pasarelas de pago',
-      icon: CreditCard,
+      icon: Landmark,
       tabs: [{ to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
     },
     {
