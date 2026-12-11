@@ -1,5 +1,11 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsNumber,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
   ArrayMaxSize,
   IsArray,
   IsIn,
@@ -64,4 +70,29 @@ export class UpdateBaseCatalogDto {
   @IsOptional()
   @IsIn(['BORRADOR', 'PUBLICADO'])
   estado?: 'BORRADOR' | 'PUBLICADO';
+}
+
+export class AdoptBaseItemDto {
+  @IsUUID()
+  itemId!: string;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  @Max(999_999_999)
+  costo!: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(999_999_999)
+  precioMinorista!: number;
+}
+
+/** F1e E2 — the products to copy, each with the business's own cost and price. */
+export class AdoptBaseItemsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => AdoptBaseItemDto)
+  items!: AdoptBaseItemDto[];
 }

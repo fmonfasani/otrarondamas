@@ -58,6 +58,27 @@ export class BaseCatalogService {
         select: itemFields,
       }),
     ]);
-    return { catalogo: shown(catalog), total, page, pageSize: PAGE_SIZE, items: rows };
+    // E2: which ones the business already has (same barcode, or copied before).
+    const gtins = rows.flatMap((r) => (r.gtin ? [r.gtin] : []));
+    const owned = await db.producto.findMany({
+      where: {
+        OR: [
+          { codigoBarras: { in: gtins } },
+          { catalogoBaseItemId: { in: rows.map((r) => r.id) } },
+        ],
+      },
+      select: { codigoBarras: true, catalogoBaseItemId: true },
+    });
+    const has = (r: { id: string; gtin: string | null }) =>
+      owned.some(
+        (p) => p.catalogoBaseItemId === r.id || (r.gtin !== null && p.codigoBarras === r.gtin),
+      );
+    return {
+      catalogo: shown(catalog),
+      total,
+      page,
+      pageSize: PAGE_SIZE,
+      items: rows.map((r) => ({ ...r, yaLoTenes: has(r) })),
+    };
   }
 }

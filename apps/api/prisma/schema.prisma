@@ -1308,6 +1308,10 @@ model Producto {
   /// OR-B4-046 rule 9 (D9): lots with an expiry date only for products that control expiry (they
   /// leave FEFO); the rest enter without a date and leave in arrival order (FIFO).
   controlaVencimiento     Boolean                   @default(false)
+  /// F1e E2: the base catalog item it was copied from (no FK: that table belongs to no business),
+  /// and the catalog version copied, to tell the business when the base changed (E4).
+  catalogoBaseItemId      String?
+  catalogoBaseVersion     Int?
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
   stockMinimo             Decimal                   @default(0) @db.Decimal(18, 4)
@@ -1338,6 +1342,7 @@ model Producto {
 
   @@unique([empresaId, codigoInterno])
   @@unique([empresaId, id])
+  @@index([empresaId, catalogoBaseItemId])
 }
 
 /// OR-B4-046 §4.4 (D4, stage C3): a special price between two dates, which the customer sees as
