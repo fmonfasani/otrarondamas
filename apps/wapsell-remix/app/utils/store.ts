@@ -28,14 +28,39 @@ export function offerUntil(hasta: string): string {
   return `hasta el ${day}`;
 }
 
-/** One line of the cart, kept the same in the browser and when read back from the server. */
-export type CartLine = { productoId: string; nombre: string; precio: string; cantidad: number };
+/**
+ * One line of the cart, kept the same in the browser and when read back from the server. F1d: a
+ * line can be a presentation (pack x6…); then `cantidad` counts packs, `precio` is one pack and
+ * `factor` how many units each holds.
+ */
+export type CartLine = {
+  productoId: string;
+  nombre: string;
+  precio: string;
+  cantidad: number;
+  presentacionId?: string | null;
+  presentacion?: string | null;
+  factor?: number;
+};
+
+/** F1d — a presentation as the product page offers it. */
+export type StorePresentation = { presentacionId: string; nombre: string; factor: number; precio: string; disponible: boolean };
+
+/** The same product in another presentation is another line. */
+export const lineKey = (line: { productoId: string; presentacionId?: string | null }) => `${line.productoId}|${line.presentacionId ?? ''}`;
+/** Units of the product the line takes from stock. */
+export const baseUnits = (line: CartLine) => line.cantidad * (line.factor ?? 1);
 
 export type ServerCart = {
   id: string;
   CartItem?: Array<{
     productoId: string;
     cantidad: string | number;
+    /** F1c: the presentation of the line, its name and how many of it (cantidad is in units). */
+    presentacionId?: string | null;
+    presentacion?: string | null;
+    cantidadPresentacion?: number | null;
+    factor?: string | number | null;
     Producto?: { nombre?: string; precioMinorista?: string | number } | null;
     /** Stage C3: the price the store charges today (discount or offer), when the API sends it. */
     precio?: string | number | null;
@@ -46,12 +71,23 @@ const MAX_LINES = 50;
 
 /** Lines of the customer's cart on the server. */
 export function linesFromServer(cart: ServerCart | null | undefined): CartLine[] {
-  return (cart?.CartItem ?? []).map((item) => ({
-    productoId: item.productoId,
-    nombre: item.Producto?.nombre ?? 'Producto',
-    precio: String(item.precio ?? item.Producto?.precioMinorista ?? '0'),
-    cantidad: Number(item.cantidad),
-  }));
+  return (cart?.CartItem ?? []).map((item) => {
+    const line: CartLine = {
+      productoId: item.productoId,
+      nombre: item.Producto?.nombre ?? 'Producto',
+      precio: String(item.precio ?? item.Producto?.precioMinorista ?? '0'),
+      cantidad: Number(item.cantidad),
+    };
+    if (!item.presentacionId) return line;
+    const packs = Number(item.cantidadPresentacion ?? 0);
+    return {
+      ...line,
+      presentacionId: item.presentacionId,
+      presentacion: item.presentacion ?? null,
+      cantidad: packs,
+      factor: packs > 0 ? Number(item.cantidad) / packs : Number(item.factor ?? 1),
+    };
+  });
 }
 
 /**
@@ -59,8 +95,8 @@ export function linesFromServer(cart: ServerCart | null | undefined): CartLine[]
  * and anything else already saved in the account is kept.
  */
 export function mergeCarts(browser: CartLine[], server: CartLine[]): CartLine[] {
-  const merged = new Map(server.map((line) => [line.productoId, line]));
-  for (const line of browser) merged.set(line.productoId, line);
+  const merged = new Map(server.map((line) => [lineKey(line), line]));
+  for (const line of browser) merged.set(lineKey(line), line);
   return [...merged.values()];
 }
 
@@ -69,19 +105,28 @@ export function withCatalogPrices(lines: CartLine[], products: StoreProduct[]): 
   const byId = new Map(products.map((p) => [p.productoId, p]));
   return lines.map((line) => {
     const product = byId.get(line.productoId);
-    return product ? { ...line, nombre: product.nombre, precio: product.precio } : line;
+    if (!product) return line;
+    // The listing only knows the unit price; a pack keeps the price the product page showed.
+    return line.presentacionId ? { ...line, nombre: product.nombre } : { ...line, nombre: product.nombre, precio: product.precio };
   });
 }
 
-export function addToCart(lines: CartLine[], product: StoreProduct): CartLine[] {
-  if (!lines.some((line) => line.productoId === product.productoId)) return [...lines, { productoId: product.productoId, nombre: product.nombre, precio: product.precio, cantidad: 1 }];
-  return lines.map((line) =>
-    line.productoId === product.productoId ? { ...line, cantidad: Math.min(line.cantidad + 1, product.stockTotal) } : line,
-  );
+/** Adds one unit, or one of the presentation when given; never past the product's stock. */
+export function addToCart(lines: CartLine[], product: StoreProduct, presentation?: StorePresentation | null): CartLine[] {
+  const fresh: CartLine = presentation
+    ? { productoId: product.productoId, nombre: product.nombre, precio: presentation.precio, cantidad: 1, presentacionId: presentation.presentacionId, presentacion: presentation.nombre, factor: presentation.factor }
+    : { productoId: product.productoId, nombre: product.nombre, precio: product.precio, cantidad: 1 };
+  const key = lineKey(fresh);
+  const usedElsewhere = lines.filter((line) => line.productoId === product.productoId && lineKey(line) !== key).reduce((sum, line) => sum + baseUnits(line), 0);
+  const factor = fresh.factor ?? 1;
+  const max = Math.floor((product.stockTotal - usedElsewhere) / factor);
+  if (!lines.some((line) => lineKey(line) === key)) return max >= 1 ? [...lines, fresh] : lines;
+  return lines.map((line) => (lineKey(line) === key ? { ...line, cantidad: Math.max(Math.min(line.cantidad + 1, max), line.cantidad) } : line));
 }
 
-export function setQuantity(lines: CartLine[], productoId: string, cantidad: number): CartLine[] {
-  return lines.map((line) => (line.productoId === productoId ? { ...line, cantidad } : line)).filter((line) => line.cantidad > 0);
+/** `key` is the line's {@link lineKey}. */
+export function setQuantity(lines: CartLine[], key: string, cantidad: number): CartLine[] {
+  return lines.map((line) => (lineKey(line) === key ? { ...line, cantidad } : line)).filter((line) => line.cantidad > 0);
 }
 
 /**
@@ -107,12 +152,13 @@ export function draftLines(lines: CartLine[], products: StoreProduct[]): DraftLi
     const stock = product ? product.stockTotal : null;
     const before = product?.precioSinDescuento ? Number(product.precioSinDescuento) : null;
     let aviso: string | null = null;
-    if (product && (!product.disponible || line.cantidad > product.stockTotal)) aviso = 'Sin stock suficiente';
+    const units = lines.filter((other) => other.productoId === line.productoId).reduce((sum, other) => sum + baseUnits(other), 0);
+    if (product && (!product.disponible || units > product.stockTotal)) aviso = 'Sin stock suficiente';
     else if (stock !== null && stock <= FEW_LEFT) aviso = stock === 1 ? 'Queda 1' : `Quedan ${stock}`;
     return {
       ...line,
       foto: product?.foto ?? null,
-      antes: before && before > Number(line.precio) ? before : null,
+      antes: !line.presentacionId && before && before > Number(line.precio) ? before : null,
       stock,
       aviso,
       importe: Number(line.precio) * line.cantidad,
@@ -127,11 +173,13 @@ export const draftSavings = (lines: DraftLine[]) =>
 export const cartTotal = (lines: CartLine[]) => lines.reduce((sum, line) => sum + Number(line.precio) * line.cantidad, 0);
 export const cartCount = (lines: CartLine[]) => lines.reduce((sum, line) => sum + line.cantidad, 0);
 
+export type CartItemInput = { productoId: string; cantidad: number; presentacionId?: string };
+
 /**
- * Reads the items a form sent (JSON of {productoId, cantidad}); null when malformed.
- * Prices are never read from the browser: the API takes them from the catalog.
+ * Reads the items a form sent (JSON of {productoId, cantidad, presentacionId?}); null when
+ * malformed. Prices are never read from the browser: the API takes them from the catalog.
  */
-export function parseItems(raw: FormDataEntryValue | null): Array<{ productoId: string; cantidad: number }> | null {
+export function parseItems(raw: FormDataEntryValue | null): CartItemInput[] | null {
   let value: unknown;
   try {
     value = JSON.parse(typeof raw === 'string' ? raw : '[]');
@@ -139,12 +187,13 @@ export function parseItems(raw: FormDataEntryValue | null): Array<{ productoId: 
     return null;
   }
   if (!Array.isArray(value) || value.length > MAX_LINES) return null;
-  const items: Array<{ productoId: string; cantidad: number }> = [];
+  const items: CartItemInput[] = [];
   for (const entry of value) {
-    const { productoId, cantidad } = (entry ?? {}) as { productoId?: unknown; cantidad?: unknown };
+    const { productoId, cantidad, presentacionId } = (entry ?? {}) as { productoId?: unknown; cantidad?: unknown; presentacionId?: unknown };
     if (typeof productoId !== 'string' || !productoId) return null;
     if (typeof cantidad !== 'number' || !Number.isInteger(cantidad) || cantidad < 1) return null;
-    items.push({ productoId, cantidad });
+    if (presentacionId !== undefined && presentacionId !== null && (typeof presentacionId !== 'string' || !presentacionId)) return null;
+    items.push(typeof presentacionId === 'string' ? { productoId, cantidad, presentacionId } : { productoId, cantidad });
   }
   return items;
 }

@@ -1,7 +1,7 @@
 import type { ChatPoll } from '~/components/chat/PollCard';
 import type { Brand } from '~/utils/marca';
 import { ApiError, apiRequest, getApiBaseUrl } from './api.server';
-import type { ServerCart } from '~/utils/store';
+import type { CartItemInput, ServerCart } from '~/utils/store';
 import type { DeliveryChoice, DeliveryQuoteAnswer, SavedAddress } from '~/utils/envios';
 import { EMPTY_LISTING, type StoreListing, type StoreProductDetail, type Suggestions } from '~/utils/store-browse';
 import type { OrderCardData } from '~/utils/order-card';
@@ -88,7 +88,7 @@ export const fetchStoreProduct = (slug: string, productoId: string) =>
 export const loadServerCart = (jwt: string) => apiRequest<ServerCart>(jwt, '/cart', { method: 'POST' });
 
 /** Makes the account's cart hold exactly these items. */
-export async function replaceServerCart(jwt: string, items: Array<{ productoId: string; cantidad: number }>) {
+export async function replaceServerCart(jwt: string, items: CartItemInput[]) {
   const cart = await loadServerCart(jwt);
   await apiRequest(jwt, `/cart/${cart.id}`, { method: 'DELETE' });
   await Promise.all(
@@ -103,7 +103,7 @@ export async function replaceServerCart(jwt: string, items: Array<{ productoId: 
 export async function placeCustomerOrder(
   jwt: string,
   slug: string,
-  items: Array<{ productoId: string; cantidad: number }>,
+  items: CartItemInput[],
   entrega?: DeliveryChoice,
   observaciones?: string,
 ) {
@@ -215,9 +215,12 @@ export type ChatMessage = {
 };
 
 /** OR-B4-037 — the customer adds a product shared in the chat to their saved cart. */
-export async function addToServerCart(jwt: string, productoId: string, cantidad = 1) {
+export async function addToServerCart(jwt: string, productoId: string, cantidad = 1, presentacionId?: string | null) {
   const cart = await loadServerCart(jwt);
-  await apiRequest(jwt, `/cart/${cart.id}/items`, { method: 'POST', body: JSON.stringify({ productoId, cantidad }) });
+  await apiRequest(jwt, `/cart/${cart.id}/items`, {
+    method: 'POST',
+    body: JSON.stringify(presentacionId ? { productoId, cantidad, presentacionId } : { productoId, cantidad }),
+  });
 }
 export type CustomerChat = {
   conversationId: string | null;

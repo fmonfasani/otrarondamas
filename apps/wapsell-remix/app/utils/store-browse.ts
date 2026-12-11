@@ -3,7 +3,7 @@
  * pure helpers that keep every filter in the link, so a search can be shared as it is.
  */
 import { formatMoney, parseArsNumber } from './format';
-import type { StoreProduct } from './store';
+import type { StorePresentation, StoreProduct } from './store';
 
 export type CategoryFacet = {
   id: string;
@@ -44,6 +44,8 @@ export type StoreProductDetail = StoreProduct & {
   fotos: string[];
   categoria: { id: string; nombre: string };
   subcategoria: { id: string; nombre: string } | null;
+  /** F1d: the other ways it is sold (pack x6…); older APIs leave it out. */
+  presentaciones?: StorePresentation[];
 };
 
 export type Suggestions = {

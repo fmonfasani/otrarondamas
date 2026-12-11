@@ -11,6 +11,7 @@ import {
 import { currentOffers } from '../offers/current-offers';
 import { sellingPrice, type PriceShown } from '../offers/offer-price';
 import { reservedByProduct } from '../inventory/reservations';
+import { unitListPrice } from '../catalog/presentations';
 
 /** Orders whose units count as sold: from confirmed on, and not cancelled or failed. */
 const SOLD_ORDER_STATES: EstadoPedido[] = [
@@ -234,6 +235,12 @@ export class StoreCatalogService {
         Familia: { select: { id: true, nombre: true } },
         Subfamilia: { select: { id: true, nombre: true, prefijo: true } },
         ProductoFoto: { orderBy: { orden: 'asc' }, select: { id: true } },
+        // F1d: the other ways it is sold (pack x6…), for the selector on the product page.
+        Presentacion: {
+          where: { activo: true },
+          orderBy: [{ orden: 'asc' }, { factorConversion: 'asc' }],
+          select: { id: true, nombre: true, factorConversion: true, precioManual: true },
+        },
       },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
@@ -247,6 +254,24 @@ export class StoreCatalogService {
       0,
       batches.reduce((sum, b) => sum + Number(b.cantidad), 0) - (reserved.get(product.id) ?? 0),
     );
+    const offers =
+      (await currentOffers(db, [{ id: product.id, familiaId: product.familiaId }], 'tienda')).get(
+        product.id,
+      ) ?? [];
+    // F1d: each presentation at the price the cart will charge — the unit price as sold in it
+    // (with discount or offer), times the units it holds; available while the stock covers one.
+    const presentaciones = product.Presentacion.map((p) => ({
+      presentacionId: p.id,
+      nombre: p.nombre,
+      factor: Number(p.factorConversion),
+      precio: new Prisma.Decimal(
+        sellingPrice(unitListPrice(product.precioMinorista, p), product.descuentoPorcentaje, offers)
+          .precio,
+      )
+        .times(p.factorConversion)
+        .toFixed(2),
+      disponible: stockTotal >= Number(p.factorConversion),
+    }));
     return {
       productoId: product.id,
       nombre: product.nombre,
@@ -261,15 +286,10 @@ export class StoreCatalogService {
         product.Subfamilia.prefijo === 'GEN'
           ? null
           : { id: product.Subfamilia.id, nombre: product.Subfamilia.nombre },
-      ...sellingPrice(
-        product.precioMinorista,
-        product.descuentoPorcentaje,
-        (await currentOffers(db, [{ id: product.id, familiaId: product.familiaId }], 'tienda')).get(
-          product.id,
-        ) ?? [],
-      ),
+      ...sellingPrice(product.precioMinorista, product.descuentoPorcentaje, offers),
       disponible: stockTotal > 0,
       stockTotal,
+      presentaciones,
     };
   }
 }
