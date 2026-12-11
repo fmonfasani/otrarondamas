@@ -20,6 +20,8 @@ import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { ProductPhotos } from '~/components/panel/ProductPhotos';
+import { ProductPresentations } from '~/components/panel/ProductPresentations';
+import type { Presentation } from '~/utils/catalog';
 import {
   DESCRIPTION_MAX,
   UNITS,
@@ -62,12 +64,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const review = url.searchParams.get('precio') === 'revisar';
   const selectedId = url.searchParams.get('p');
 
-  const [products, hierarchy, selected, photos] = await Promise.all([
+  const [products, hierarchy, selected, photos, presentations] = await Promise.all([
     settle(apiRequest<Product[]>(token, `/catalogo/productos${query ? `?search=${encodeURIComponent(query)}` : ''}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
     selectedId ? settle(apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}`)) : null,
     // OR-B4-046 rule 12: the photos of the product open in the editor.
     selectedId ? settle(apiRequest<ProductPhoto[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/fotos`)) : null,
+    // Mercadería F1d: its presentations (pack x6…).
+    selectedId ? settle(apiRequest<Presentation[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/presentaciones`)) : null,
   ]);
 
   const filtered = (products ?? []).filter((p) => matchesFilters(p, { category, status, store, review }));
@@ -89,6 +93,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selected,
     selectedId,
     photos: photos ?? [],
+    presentations: presentations ?? [],
   });
 }
 
@@ -547,7 +552,16 @@ export default function MercaderiaPage() {
                 defaultSubfamilia={category ? options.find((o) => o.familia.id === category)?.subcategories[0]?.id : undefined}
               />
               {!creating && editing && (
-                <ProductPhotos key={editing.id} productId={editing.id} photos={data.photos} canEdit={can.editProducts} />
+                <>
+                  <ProductPhotos key={editing.id} productId={editing.id} photos={data.photos} canEdit={can.editProducts} />
+                  <ProductPresentations
+                    key={`pres-${editing.id}`}
+                    productId={editing.id}
+                    presentations={data.presentations}
+                    canEdit={can.editProducts}
+                    canPrice={can.changePrices}
+                  />
+                </>
               )}
               {!creating && editing && can.editProducts && (
                 <Form method="post">

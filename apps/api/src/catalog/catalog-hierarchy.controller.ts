@@ -14,6 +14,7 @@ import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { CatalogStructureService } from './catalog-structure.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import {
+  MoveCategoryDto,
   MoveProductsDto,
   UpdateCategoryDto,
   UpdateSubcategoryDto,
@@ -72,8 +73,8 @@ export class CatalogHierarchyController {
     // F2a: the categories screen also lists the deactivated ones, to bring them back.
     const where = inactivas === 'true' ? {} : { activo: true };
     const [families, subfamilies, types, subtypes] = await Promise.all([
-      db.familia.findMany({ where, orderBy: { nombre: 'asc' } }),
-      db.subfamilia.findMany({ where, orderBy: { nombre: 'asc' } }),
+      db.familia.findMany({ where, orderBy: [{ orden: 'asc' }, { nombre: 'asc' }] }),
+      db.subfamilia.findMany({ where, orderBy: [{ orden: 'asc' }, { nombre: 'asc' }] }),
       db.tipo.findMany({ where, orderBy: { nombre: 'asc' } }),
       db.subtipo.findMany({ where, orderBy: { nombre: 'asc' } }),
     ]);
@@ -174,6 +175,48 @@ export class CatalogHierarchyController {
       subfamiliaId,
       dto.destinoSubfamiliaId,
       dto.productoIds,
+    );
+  }
+
+  /** F1d — one place up or down in the manual order of categories. */
+  @UseGuards(ApprovedDossierGuard)
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Post('categorias/:familiaId/orden')
+  async moveCategory(
+    @Param('familiaId', ParseUUIDPipe) familiaId: string,
+    @Body() dto: MoveCategoryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.structure.move(
+      this.prismaFactory.forCompany(companyId),
+      companyId,
+      user.id,
+      'Familia',
+      familiaId,
+      dto.direccion,
+    );
+  }
+
+  /** F1d — one place up or down among the subcategories of its category. */
+  @UseGuards(ApprovedDossierGuard)
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Post('subcategorias/:subfamiliaId/orden')
+  async moveSubcategory(
+    @Param('subfamiliaId', ParseUUIDPipe) subfamiliaId: string,
+    @Body() dto: MoveCategoryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.structure.move(
+      this.prismaFactory.forCompany(companyId),
+      companyId,
+      user.id,
+      'Subfamilia',
+      subfamiliaId,
+      dto.direccion,
     );
   }
 }

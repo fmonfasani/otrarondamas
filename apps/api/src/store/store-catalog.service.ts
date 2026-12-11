@@ -154,10 +154,15 @@ export class StoreCatalogService {
   private async hierarchy(companyId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const [familias, subfamilias] = await Promise.all([
-      db.familia.findMany({ where: { activo: true }, select: { id: true, nombre: true } }),
+      db.familia.findMany({
+        where: { activo: true },
+        select: { id: true, nombre: true },
+        orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+      }),
       db.subfamilia.findMany({
         where: { activo: true },
         select: { id: true, nombre: true, familiaId: true, prefijo: true },
+        orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
       }),
     ]);
     return {

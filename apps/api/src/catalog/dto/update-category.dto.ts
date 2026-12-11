@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsIn,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -45,4 +46,10 @@ export class MoveProductsDto {
   @ArrayMaxSize(5000)
   @IsUUID('all', { each: true })
   productoIds?: string[];
+}
+
+/** F1d — move a category or subcategory one place in the manual order. */
+export class MoveCategoryDto {
+  @IsIn(['arriba', 'abajo'])
+  direccion!: 'arriba' | 'abajo';
 }

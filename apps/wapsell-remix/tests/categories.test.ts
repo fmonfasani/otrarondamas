@@ -15,20 +15,21 @@ describe('categoryRows', () => {
     ],
   };
 
-  it('puts active categories first, by name, and counts only active products', () => {
+  it('keeps the order the API sends and counts only active products', () => {
     const rows = categoryRows(hierarchy, [
       { subfamiliaId: 's1', activo: true },
       { subfamiliaId: 's1', activo: true },
       { subfamiliaId: 's1', activo: false },
       { subfamiliaId: 's3', activo: true },
     ]);
-    expect(rows.map((r) => r.nombre)).toEqual(['Almacén', 'Bebidas', 'Viejos']);
+    expect(rows.map((r) => r.nombre)).toEqual(['Viejos', 'Bebidas', 'Almacén']);
     const drinks = rows[1];
     expect(drinks.productos).toBe(2);
     expect(drinks.subcategorias.map((s) => [s.nombre, s.productos])).toEqual([
       ['Gaseosas', 2],
       ['Aguas', 0],
     ]);
-    expect(rows[2].subcategorias).toEqual([]);
+    expect(rows[0].subcategorias).toEqual([]);
+    expect(rows[2].productos).toBe(1);
   });
 });
