@@ -121,6 +121,21 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     expect(await stock()).toBe(12);
   });
 
+  it('the counter search finds a pack by its own barcode and prices its presentations (F1d)', async () => {
+    const code = `779${String(suffix).slice(-10)}`;
+    await prisma.presentacion.update({ where: { id: pack }, data: { codigoBarras: code } });
+    const [found] = await sales.searchProducts(shop, code);
+    expect(found.id).toBe(product);
+    expect(found.presentacionEscaneada).toBe(pack);
+    expect(found.presentaciones.map((p) => [p.nombre, p.factor, p.precioVenta])).toEqual([
+      ['Pack x6', 6, '49.98'],
+      ['Caja x12', 12, '120.00'],
+    ]);
+    // Another business's search never sees it.
+    expect(await sales.searchProducts(other, code)).toEqual([]);
+    await prisma.presentacion.update({ where: { id: pack }, data: { codigoBarras: null } });
+  });
+
   it('refuses half a pack and another business’s presentation', async () => {
     await expect(
       sales.create(

@@ -734,6 +734,8 @@ export class SalesService {
           { nombre: { contains: search, mode: 'insensitive' } },
           { codigoInterno: { contains: search, mode: 'insensitive' } },
           { codigoBarras: { equals: search } },
+          // F1d: scanning a pack's own barcode finds its product.
+          { Presentacion: { some: { activo: true, codigoBarras: search } } },
         ],
       },
       take: 50,
@@ -741,6 +743,17 @@ export class SalesService {
         Familia: { select: { id: true, nombre: true } },
         Subfamilia: { select: { id: true, nombre: true } },
         Lote: { select: { cantidad: true } },
+        Presentacion: {
+          where: { activo: true },
+          orderBy: [{ orden: 'asc' }, { factorConversion: 'asc' }],
+          select: {
+            id: true,
+            nombre: true,
+            factorConversion: true,
+            precioManual: true,
+            codigoBarras: true,
+          },
+        },
       },
       orderBy: { nombre: 'asc' },
     });
@@ -764,6 +777,25 @@ export class SalesService {
       subfamilia: p.Subfamilia,
       stockDisponible: p.Lote.reduce((sum, l) => sum + Number(l.cantidad), 0),
       stockMinimo: Number(p.stockMinimo),
+      // F1d: the presentations it is sold in, priced as the counter quotes them (unit price as
+      // sold in it, with discount or offer, times the units); `escaneada` when the search was
+      // that presentation's barcode, so the counter adds the pack and not one unit.
+      presentaciones: p.Presentacion.map((pr) => ({
+        id: pr.id,
+        nombre: pr.nombre,
+        factor: Number(pr.factorConversion),
+        codigoBarras: pr.codigoBarras,
+        precioVenta: new Prisma.Decimal(
+          sellingPrice(
+            unitListPrice(p.precioMinorista, pr),
+            p.descuentoPorcentaje,
+            offers.get(p.id) ?? [],
+          ).precio,
+        )
+          .times(pr.factorConversion)
+          .toFixed(2),
+      })),
+      presentacionEscaneada: p.Presentacion.find((pr) => pr.codigoBarras === search)?.id ?? null,
     }));
   }
 }
