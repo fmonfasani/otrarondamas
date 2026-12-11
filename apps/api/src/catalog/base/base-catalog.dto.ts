@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   ArrayMinSize,
   IsNumber,
   IsUUID,
@@ -95,4 +96,10 @@ export class AdoptBaseItemsDto {
   @ValidateNested({ each: true })
   @Type(() => AdoptBaseItemDto)
   items!: AdoptBaseItemDto[];
+}
+
+/** F1e E4 — apply the base's update to a copied product, or keep the business's own. */
+export class ResolveBaseUpdateDto {
+  @IsBoolean()
+  aplicar!: boolean;
 }

@@ -170,3 +170,33 @@ export function parseBaseSheet(sheet: SheetCells | undefined): BaseSheetResult {
     errores.push({ fila: 1, motivo: 'El archivo no tiene productos.' });
   return { items, errores };
 }
+
+/**
+ * F1e E4 — what identifies a base product across loads of the Excel: its barcode, or else its
+ * name and brand (case and accents do not matter).
+ */
+export function baseItemKey(item: { gtin: string | null; nombre: string; marca: string | null }) {
+  return item.gtin ? `g:${item.gtin}` : `n:${plain(item.nombre)}|${plain(item.marca ?? '')}`;
+}
+
+/** What a business would copy again: name, brand, barcode, unit, content, packs. */
+export function baseItemChanged(
+  before: {
+    gtin: string | null;
+    nombre: string;
+    marca: string | null;
+    unidadBase: string;
+    contenido: string | null;
+    presentaciones: unknown;
+  },
+  after: BaseItemRow,
+) {
+  return (
+    before.gtin !== after.gtin ||
+    before.nombre !== after.nombre ||
+    before.marca !== after.marca ||
+    before.unidadBase !== after.unidadBase ||
+    before.contenido !== after.contenido ||
+    JSON.stringify(before.presentaciones ?? []) !== JSON.stringify(after.presentaciones)
+  );
+}
