@@ -1,3 +1,4 @@
+import { GoogleButton } from '~/components/auth/GoogleButton';
 import {
   data,
   redirect,
@@ -231,9 +232,7 @@ export default function SellPage() {
           <Steps step={1} />
           {googleEnabled && (
             <>
-              <a className="ws-button ws-button--outline" href="/vender/google">
-                Continuar con Google
-              </a>
+              <GoogleButton href="/vender/google" label="Registrarse con Google" />
               <p className="ws-or" aria-hidden="true">
                 o completá tus datos
               </p>

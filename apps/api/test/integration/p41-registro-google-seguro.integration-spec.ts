@@ -96,4 +96,10 @@ describe('P41 — registro con Google sin robo anticipado', () => {
     await buyers.loginWithGoogle(google(emails.verified, 'verificada'));
     await expect(buyers.login(emails.verified, ownerPassword)).resolves.toBeDefined();
   });
+
+  it('signing up with a password on a Google account points to Google', async () => {
+    await expect(
+      buyers.register({ nombre: 'Otra', email: emails.victim, password: ownerPassword }),
+    ).rejects.toThrow('creada con Google');
+  });
 });

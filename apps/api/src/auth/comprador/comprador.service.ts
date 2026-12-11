@@ -408,8 +408,11 @@ export class CompradorService {
 
     const existing = await this.prisma.comprador.findUnique({ where: { email } });
     if (existing?.emailVerificadoAt) {
+      // Same answer as before, but pointing to the way that account actually signs in.
       throw new ConflictException(
-        'Ya tenés una cuenta con ese email. Ingresá o usá «Olvidé mi contraseña».',
+        existing.googleId && !existing.passwordHash
+          ? 'Ya tenés una cuenta con ese email, creada con Google. Entrá con «Ingresar con Google».'
+          : 'Ya tenés una cuenta con ese email. Ingresá o usá «Olvidé mi contraseña».',
       );
     }
     const passwordHash = await bcrypt.hash(input.password, 10);

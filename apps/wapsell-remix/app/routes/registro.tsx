@@ -1,3 +1,4 @@
+import { GoogleButton } from '~/components/auth/GoogleButton';
 import {
   data,
   redirect,
@@ -101,9 +102,7 @@ export default function BuyerSignup() {
 
       {google && (
         <>
-          <a className="ws-button ws-button--outline" href="/registro/google">
-            Continuar con Google
-          </a>
+          <GoogleButton href="/registro/google" label="Registrarse con Google" />
           <p className="ws-or" aria-hidden="true">
             o con tu email
           </p>
