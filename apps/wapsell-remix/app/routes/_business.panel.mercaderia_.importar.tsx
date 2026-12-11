@@ -31,7 +31,7 @@ type PhotoGroup = {
   filas: number[];
   estado: 'VALIDO' | 'ERROR';
   errores: RowIssue[];
-  fotos: Array<{ archivo: string; principal: boolean; alt: string | null; miniatura: string }>;
+  fotos: Array<{ archivo: string; principal: boolean; alt: string | null; url: string | null; miniatura: string }>;
 };
 type PhotoResult = { codigo: string; resultado: 'AGREGADAS' | 'REEMPLAZADAS' | 'SIN_CAMBIOS' | 'ERROR'; fotos: number; motivo?: string };
 type ImportView = {
@@ -155,7 +155,7 @@ function PhotoGroupItem({ importId, group, result }: Readonly<{ importId: string
                   alt={photo.alt ?? photo.archivo}
                   loading="lazy"
                 />
-                <figcaption title={photo.archivo}>{photo.principal ? `★ ${photo.archivo}` : photo.archivo}</figcaption>
+                <figcaption title={photo.url ?? photo.archivo}>{photo.principal ? `★ ${photo.archivo}` : photo.archivo}</figcaption>
               </figure>
             </li>
           ))}
@@ -241,8 +241,8 @@ export default function ImportGoodsPage() {
             </li>
             <li>Completá una fila por producto: CREAR para uno nuevo, ACTUALIZAR para uno que ya tenés.</li>
             <li>
-              Si querés cargar fotos, juntalas en un ZIP. Nombralas CODIGO__01.jpg, CODIGO__02.jpg… o
-              listalas en la hoja FOTOS (con CONSERVAR, AGREGAR o REEMPLAZAR).
+              Si querés cargar fotos, juntalas en un ZIP (nombralas CODIGO__01.jpg, CODIGO__02.jpg…) o poné
+              en la hoja FOTOS un link https directo a cada foto. Guardamos una copia; el link queda como origen.
             </li>
             <li>Subí el Excel (y el ZIP) y revisá lo que va a pasar con cada fila y cada foto.</li>
           </ol>

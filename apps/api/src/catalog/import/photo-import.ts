@@ -131,6 +131,8 @@ export type PlannedPhoto = {
   key: string;
   mimeType: string;
   sizeBytes: number;
+  /** The link it came from (stage 3), or null for a ZIP file alone. */
+  url: string | null;
 };
 
 export type PhotoGroup = {
@@ -150,6 +152,8 @@ export type PhotoPlanInput = {
   product: (codigo: string) => { photos: number } | null;
   /** Checks a ZIP file by name; null when the ZIP has no such file. */
   file: (archivo: string) => FileCheck | null;
+  /** What a link gave (downloaded beforehand); null when it was not downloaded. */
+  link?: (url: string) => FileCheck | null;
   /** A new stored name for a photo with this extension. */
   newKey: (ext: string) => string;
 };
@@ -259,26 +263,20 @@ function planGroup(requests: PhotoRequest[], input: PhotoPlanInput): PhotoGroup 
   const fotos: PlannedPhoto[] = [];
   const seen = new Set<string>();
   for (const [index, request] of requests.entries()) {
-    const archivo = request.archivo.trim();
+    const url = request.url.trim();
+    // A ZIP file wins over a link (mixed loads); the link is then kept only as the origin.
+    const archivo = request.archivo.trim() || (url ? linkName(url) : '');
     if (!archivo) {
-      if (request.url.trim()) {
-        issue(
-          request.fila,
-          'url_origen',
-          'Las fotos por link todavía no están habilitadas.',
-          'Por ahora subí la foto en el ZIP.',
-        );
-      } else {
-        issue(
-          request.fila,
-          'nombre_archivo',
-          'Falta el nombre del archivo.',
-          'Escribí el nombre de la foto tal como está en el ZIP.',
-        );
-      }
+      issue(
+        request.fila,
+        'nombre_archivo',
+        'Falta la foto.',
+        'Escribí el nombre del archivo del ZIP o un link https.',
+      );
       continue;
     }
-    if (seen.has(archivo.toLowerCase())) {
+    const identity = (request.archivo.trim() || url).toLowerCase();
+    if (seen.has(identity)) {
       issue(
         request.fila,
         'nombre_archivo',
@@ -287,7 +285,7 @@ function planGroup(requests: PhotoRequest[], input: PhotoPlanInput): PhotoGroup 
       );
       continue;
     }
-    seen.add(archivo.toLowerCase());
+    seen.add(identity);
     const alt = request.alt.trim();
     if (alt.length > ALT_MAX) {
       issue(
@@ -315,23 +313,42 @@ function planGroup(requests: PhotoRequest[], input: PhotoPlanInput): PhotoGroup 
         'Escribí 1, 2, 3…',
       );
     }
-    const check = input.file(archivo);
+    const fromZip = Boolean(request.archivo.trim());
+    const check = fromZip ? input.file(archivo) : (input.link?.(url) ?? null);
     if (!check) {
-      issue(
-        request.fila,
-        'nombre_archivo',
-        `«${archivo}» no está en el ZIP.`,
-        'Revisá el nombre (con su extensión) o agregá la foto al ZIP.',
-      );
+      if (fromZip) {
+        issue(
+          request.fila,
+          'nombre_archivo',
+          `«${archivo}» no está en el ZIP.`,
+          'Revisá el nombre (con su extensión) o agregá la foto al ZIP.',
+        );
+      } else {
+        issue(
+          request.fila,
+          'url_origen',
+          'No pudimos descargar la foto del link.',
+          'Probá de nuevo o subila en el ZIP.',
+        );
+      }
       continue;
     }
     if ('motivo' in check) {
-      issue(
-        request.fila,
-        'nombre_archivo',
-        `«${archivo}»: ${check.motivo}`,
-        'Usá fotos JPG, PNG o WebP de hasta 5 MB.',
-      );
+      if (fromZip) {
+        issue(
+          request.fila,
+          'nombre_archivo',
+          `«${archivo}»: ${check.motivo}`,
+          'Usá fotos JPG, PNG o WebP de hasta 5 MB.',
+        );
+      } else {
+        issue(
+          request.fila,
+          'url_origen',
+          `El link ${check.motivo}`,
+          'Usá un link https directo a una foto JPG, PNG o WebP de hasta 5 MB, o subila en el ZIP.',
+        );
+      }
       continue;
     }
     fotos.push({
@@ -342,13 +359,14 @@ function planGroup(requests: PhotoRequest[], input: PhotoPlanInput): PhotoGroup 
       key: input.newKey(check.ext),
       mimeType: check.mimeType,
       sizeBytes: check.size,
+      url: url || null,
     });
   }
 
   if (fotos.filter((f) => f.principal).length > 1) {
     issue(null, 'es_principal', 'Hay más de una foto principal.', 'Marcá Sí en una sola.');
   }
-  if (accion === 'REEMPLAZAR' && requests.every((r) => !r.archivo.trim())) {
+  if (accion === 'REEMPLAZAR' && requests.every((r) => !r.archivo.trim() && !r.url.trim())) {
     issue(
       null,
       'accion',
@@ -366,6 +384,16 @@ function planGroup(requests: PhotoRequest[], input: PhotoPlanInput): PhotoGroup 
     );
   }
   return result(sortPhotos(fotos));
+}
+
+/** A name to show for a photo that came from a link: the last part of its path. */
+export function linkName(url: string): string {
+  try {
+    const last = new URL(url).pathname.split('/').filter(Boolean).pop();
+    return decodeURIComponent(last ?? '').slice(0, 120) || url.slice(0, 120);
+  } catch {
+    return url.slice(0, 120);
+  }
 }
 
 /** The main photo first, then by the order asked, then by name. */

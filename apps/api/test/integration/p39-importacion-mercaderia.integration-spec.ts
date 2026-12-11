@@ -466,4 +466,31 @@ describe('P39 — importación masiva de mercadería', () => {
     expect(before.some((p) => existsSync(path.join(storage, p.storageKey)))).toBe(false);
     expect(readdirSync(path.join(storage, company))).toHaveLength(1);
   });
+
+  it('refuses links that are not https or point inside, without downloading anything', async () => {
+    const plain = ['http', '//cdn.example/a.jpg'].join(':');
+    const res = await request(BASE)
+      .post('/catalogo/importaciones')
+      .set('Authorization', people.owner.auth)
+      .attach(
+        'archivo',
+        workbook(
+          [],
+          [
+            [code('EXIST'), '', '', plain, '', '', ''],
+            [code('EXIST'), '', '', 'https://127.0.0.1/a.jpg', '', '', ''],
+            [code('EXIST'), '', '', 'https://169.254.169.254/latest/meta-data', '', '', ''],
+          ],
+        ),
+        'm.xlsx',
+      )
+      .expect(201);
+    const [group] = res.body.fotos.grupos;
+    expect(group.estado).toBe('ERROR');
+    expect(group.errores.map((e: { motivo: string }) => e.motivo)).toEqual([
+      'Fila 2: El link no sirve: solo se aceptan links https.',
+      'Fila 3: El link no sirve: el link apunta a una dirección interna.',
+      'Fila 4: El link no sirve: el link apunta a una dirección interna.',
+    ]);
+  });
 });
