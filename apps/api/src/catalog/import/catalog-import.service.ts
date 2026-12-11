@@ -35,6 +35,10 @@ import {
   planPhotos,
   readPhotoZip,
 } from './photo-import';
+import { LINKS_DEADLINE_MS, LinkError, MAX_LINKS, downloadLink } from './photo-url';
+
+/** Links downloaded at the same time. */
+const LINK_CONCURRENCY = 6;
 import {
   type AnalyzedRow,
   type CategoryTree,
@@ -141,6 +145,18 @@ export class CatalogImportService {
       ['unidad_base: UNIDAD, KILOGRAMO, LITRO, METRO, PACK o CAJA.'],
       ['Montos: solo el número (1234,50). Sí/No en controla_vencimiento, activo y publicado.'],
       ['La importación no cambia el stock ni crea compras.'],
+      [''],
+      ['Fotos (opcional): hasta 5 por producto, JPG, PNG o WebP de hasta 5 MB.'],
+      [
+        'Subí un ZIP con fotos llamadas CODIGO__01.jpg, CODIGO__02.jpg… o listalas en la hoja FOTOS.',
+      ],
+      [
+        'En FOTOS: nombre_archivo (tal como está en el ZIP) o url_origen (un link https directo a la foto).',
+      ],
+      [
+        'accion de fotos: AGREGAR (suma), REEMPLAZAR (borra las actuales; se confirma aparte) o CONSERVAR.',
+      ],
+      ['es_principal: Sí en la foto que va primera en la tienda.'],
     ];
     return Buffer.from(
       writeXlsx([
@@ -329,6 +345,7 @@ export class CatalogImportService {
       if (row.accion === 'CREAR' && row.estado === 'VALIDO')
         counts.set(row.codigo.toLowerCase(), 0);
     }
+    const links = await this.downloadLinks(requests);
     const checks = new Map<string, FileCheck>();
     const check = (archivo: string): FileCheck | null => {
       const key = archivo.toLowerCase();
@@ -345,6 +362,7 @@ export class CatalogImportService {
         return photos === undefined ? null : { photos };
       },
       file: check,
+      link: (url) => links.get(url)?.check ?? null,
       newKey: (ext) => `${randomUUID()}.${ext}`,
     });
 
@@ -355,11 +373,63 @@ export class CatalogImportService {
       const dir = stagingDir(root, companyId, importId);
       await fs.mkdir(dir, { recursive: true });
       for (const photo of planned) {
-        const data = files.get(photo.archivo.toLowerCase())?.data;
+        const fromZip = files.get(photo.archivo.toLowerCase())?.data;
+        const data = fromZip ?? (photo.url ? links.get(photo.url)?.data : undefined);
         if (data) await fs.writeFile(path.join(dir, photo.key), data);
       }
     }
     return { groups: plan.groups, sinUsar: plan.sinUsar, duplicados };
+  }
+
+  /**
+   * Downloads the photos of the rows that give only a link (stage 3), a few at a time, within a
+   * total time: the preview has to answer. Each one is checked like an uploaded photo.
+   */
+  private async downloadLinks(
+    requests: PhotoRequest[],
+  ): Promise<Map<string, { check: FileCheck; data?: Buffer }>> {
+    const urls = [
+      ...new Set(
+        requests.filter((r) => !r.archivo.trim() && r.url.trim()).map((r) => r.url.trim()),
+      ),
+    ];
+    const results = new Map<string, { check: FileCheck; data?: Buffer }>();
+    const refuse = (url: string, motivo: string) =>
+      results.set(url, { check: { ok: false, motivo } });
+    urls
+      .slice(MAX_LINKS)
+      .forEach((url) =>
+        refuse(url, `no se descargó: cada importación lleva hasta ${MAX_LINKS} links.`),
+      );
+    const queue = urls.slice(0, MAX_LINKS);
+    const deadline = Date.now() + LINKS_DEADLINE_MS;
+    const worker = async () => {
+      for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
+        if (Date.now() > deadline) {
+          refuse(url, 'no se llegó a descargar a tiempo: probá de nuevo con menos links.');
+          continue;
+        }
+        try {
+          const data = await downloadLink(url);
+          const kind = sniffPhoto(data);
+          if (kind) {
+            results.set(url, {
+              check: { ok: true, mimeType: kind.mimeType, ext: kind.ext, size: data.length },
+              data,
+            });
+          } else {
+            refuse(url, 'no lleva a una foto JPG, PNG o WebP.');
+          }
+        } catch (error) {
+          refuse(
+            url,
+            error instanceof LinkError ? `no sirve: ${error.message}` : 'no se pudo descargar.',
+          );
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(LINK_CONCURRENCY, queue.length) }, worker));
+    return results;
   }
 
   /** A file of the ZIP as a photo: by its content, like a photo uploaded one by one. */
@@ -617,6 +687,7 @@ export class CatalogImportService {
               mimeType: photo.mimeType,
               sizeBytes: photo.sizeBytes,
               origenArchivo: photo.archivo.slice(0, 255),
+              origenUrl: photo.url,
               textoAlternativo: photo.alt,
             },
             select: { id: true },
@@ -817,6 +888,7 @@ export class CatalogImportService {
           archivo: photo.archivo,
           principal: photo.principal,
           alt: photo.alt,
+          url: photo.url ?? null,
           miniatura: photo.key,
         })),
       })),
