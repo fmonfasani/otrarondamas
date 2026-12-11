@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   CreditCard,
   FileSpreadsheet,
+  FolderTree,
   FileUser,
   History,
   House,
@@ -101,6 +102,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/mercaderia`, label: 'Mercadería', icon: Package },
         { to: `${base}/inventario`, label: 'Stock', icon: Warehouse },
+        { to: `${base}/mercaderia/categorias`, label: 'Categorías', icon: FolderTree, roles: STOCK },
         { to: `${base}/mercaderia/ofertas`, label: 'Ofertas', icon: Tag },
         { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
         { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },

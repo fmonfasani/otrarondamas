@@ -1335,3 +1335,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-import__thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-small); border: 1px solid var(--border-subtle); }
 .ws-import__thumbs figcaption { font-size: 12px; color: var(--text-secondary); max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-import__replace { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--status-danger-fg); }
+
+/* F2a — Categorías: rename, (de)activate and move, row by row. */
+.ws-categories__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-8); }
+.ws-categories__count { color: var(--text-secondary); }
+.ws-categories__actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-12); margin-block: var(--space-12); }
+.ws-categories__row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.ws-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); min-width: 0; }
+.ws-inline-form select, .ws-inline-form > input { min-width: 0; max-width: 100%; }

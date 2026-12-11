@@ -1,8 +1,23 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { CatalogStructureService } from './catalog-structure.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import {
+  MoveProductsDto,
+  UpdateCategoryDto,
+  UpdateSubcategoryDto,
+} from './dto/update-category.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
@@ -52,13 +67,15 @@ export class CatalogHierarchyController {
 
   @CanonicalPermission('CATALOG_VIEW')
   @Get()
-  async list(@CurrentUser() user: AuthenticatedUser) {
+  async list(@CurrentUser() user: AuthenticatedUser, @Query('inactivas') inactivas?: string) {
     const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    // F2a: the categories screen also lists the deactivated ones, to bring them back.
+    const where = inactivas === 'true' ? {} : { activo: true };
     const [families, subfamilies, types, subtypes] = await Promise.all([
-      db.familia.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
-      db.subfamilia.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
-      db.tipo.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
-      db.subtipo.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } }),
+      db.familia.findMany({ where, orderBy: { nombre: 'asc' } }),
+      db.subfamilia.findMany({ where, orderBy: { nombre: 'asc' } }),
+      db.tipo.findMany({ where, orderBy: { nombre: 'asc' } }),
+      db.subtipo.findMany({ where, orderBy: { nombre: 'asc' } }),
     ]);
     return { familias: families, subfamilias: subfamilies, tipos: types, subtipos: subtypes };
   }
@@ -96,6 +113,67 @@ export class CatalogHierarchyController {
       companyId,
       familiaId,
       dto.nombre,
+    );
+  }
+
+  /** F2a — rename and/or (de)activate a category of the actor's company. */
+  @UseGuards(ApprovedDossierGuard)
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Patch('categorias/:familiaId')
+  async updateCategory(
+    @Param('familiaId', ParseUUIDPipe) familiaId: string,
+    @Body() dto: UpdateCategoryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.structure.updateCategory(
+      this.prismaFactory.forCompany(companyId),
+      companyId,
+      user.id,
+      familiaId,
+      dto,
+    );
+  }
+
+  /** F2a — rename, (de)activate and/or move a subcategory to another category. */
+  @UseGuards(ApprovedDossierGuard)
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Patch('subcategorias/:subfamiliaId')
+  async updateSubcategory(
+    @Param('subfamiliaId', ParseUUIDPipe) subfamiliaId: string,
+    @Body() dto: UpdateSubcategoryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.structure.updateSubcategory(
+      this.prismaFactory.forCompany(companyId),
+      companyId,
+      user.id,
+      subfamiliaId,
+      dto,
+    );
+  }
+
+  /** F2a — move products (all, or the listed ones) of a subcategory to another one. */
+  @UseGuards(ApprovedDossierGuard)
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Post('subcategorias/:subfamiliaId/mover-productos')
+  async moveProducts(
+    @Param('subfamiliaId', ParseUUIDPipe) subfamiliaId: string,
+    @Body() dto: MoveProductsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.structure.moveProducts(
+      this.prismaFactory.forCompany(companyId),
+      companyId,
+      user.id,
+      subfamiliaId,
+      dto.destinoSubfamiliaId,
+      dto.productoIds,
     );
   }
 }

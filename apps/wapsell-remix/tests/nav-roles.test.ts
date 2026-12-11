@@ -12,7 +12,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
-      'Mercadería', 'Stock', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
@@ -36,12 +36,12 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Fotos', 'Compras', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(26);
+    expect(labels()).toHaveLength(27);
   });
 
   it('links a section to its first screen the role can open', () => {
