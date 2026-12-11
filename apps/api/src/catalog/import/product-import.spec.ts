@@ -1,0 +1,131 @@
+import {
+  type CategoryTree,
+  type ProductColumn,
+  amount,
+  analyzeRow,
+  columnOf,
+  summarize,
+  unitOf,
+  yesNo,
+} from './product-import';
+
+const tree: CategoryTree = [
+  {
+    id: 'f1',
+    nombre: 'Bebidas',
+    subfamilias: [
+      {
+        id: 's1',
+        nombre: 'Sin alcohol',
+        tipos: [{ id: 't1', nombre: 'Gaseosas', subtipos: [{ id: 'u1', nombre: 'Cola' }] }],
+      },
+    ],
+  },
+];
+
+const full: Partial<Record<ProductColumn, string>> = {
+  accion: 'CREAR',
+  codigo_interno: 'BSA-0001',
+  nombre: 'Gaseosa cola 2,25 L',
+  familia: 'bebidas ',
+  subfamilia: 'Sin Alcohol',
+  tipo: 'gaseosas',
+  subtipo: 'COLA',
+  unidad_base: 'un',
+  costo: '1.200',
+  precio_minorista: '1800,50',
+  publicado: 'Sí',
+};
+
+function analyze(
+  cells: Partial<Record<ProductColumn, string>>,
+  existing: string[] = [],
+  seen = new Map<string, number>(),
+) {
+  return analyzeRow(2, (column) => cells[column] ?? '', tree, new Set(existing), seen);
+}
+
+describe('bulk load of goods: reading cells', () => {
+  it('reads amounts the way they are typed in Argentina', () => {
+    expect(amount('1.234,50')).toBe('1234.50');
+    expect(amount('$ 1.200')).toBe('1200');
+    expect(amount('1234.5')).toBe('1234.5');
+    expect(amount('1,5')).toBe('1.5');
+    expect(amount('doce')).toBeNull();
+  });
+
+  it('reads yes/no, units and headers loosely', () => {
+    expect(yesNo('Sí')).toBe(true);
+    expect(yesNo('no')).toBe(false);
+    expect(yesNo('quizás')).toBeNull();
+    expect(unitOf('Kg')).toBe('KILOGRAMO');
+    expect(unitOf('docena')).toBeNull();
+    expect(columnOf('Código interno')).toBe('codigo_interno');
+    expect(columnOf('Precio minorista')).toBe('precio_minorista');
+    expect(columnOf('otra cosa')).toBeNull();
+  });
+});
+
+describe('bulk load of goods: checking a row', () => {
+  it('a complete CREAR row is valid and finds its categories by name', () => {
+    const row = analyze(full);
+    expect(row.errores).toEqual([]);
+    expect(row.cambio).toMatchObject({
+      codigoInterno: 'BSA-0001',
+      familiaId: 'f1',
+      subfamiliaId: 's1',
+      tipoId: 't1',
+      subtipoId: 'u1',
+      unidadBase: 'UNIDAD',
+      costo: '1200',
+      precioMinorista: '1800.50',
+      publicado: true,
+    });
+  });
+
+  it('refuses a category that does not exist, saying which and where', () => {
+    const row = analyze({ ...full, subtipo: 'Lima' });
+    expect(row.estado).toBe('ERROR');
+    expect(row.errores).toEqual([expect.objectContaining({ campo: 'subtipo' })]);
+    expect(row.cambio).toBeNull();
+  });
+
+  it('CREAR needs its data, and refuses a code the business already has', () => {
+    const missing = analyze({ accion: 'CREAR', codigo_interno: 'X-1' });
+    expect(missing.errores.map((e) => e.campo)).toEqual(
+      expect.arrayContaining(['nombre', 'familia', 'unidad_base', 'costo', 'precio_minorista']),
+    );
+    expect(analyze(full, ['bsa-0001']).errores[0].campo).toBe('codigo_interno');
+  });
+
+  it('ACTUALIZAR needs only an existing code; empty cells change nothing', () => {
+    const row = analyze(
+      { accion: 'ACTUALIZAR', codigo_interno: 'BSA-0001', precio_minorista: '2000' },
+      ['bsa-0001'],
+    );
+    expect(row.estado).toBe('VALIDO');
+    expect(row.cambio).toEqual({ codigoInterno: 'BSA-0001', precioMinorista: '2000' });
+    expect(analyze({ accion: 'ACTUALIZAR', codigo_interno: 'NO-EXISTE' }).estado).toBe('ERROR');
+  });
+
+  it('ACTUALIZAR with only part of the category chain is ambiguous', () => {
+    const row = analyze({ accion: 'ACTUALIZAR', codigo_interno: 'BSA-0001', familia: 'Bebidas' }, [
+      'bsa-0001',
+    ]);
+    expect(row.errores[0].campo).toBe('familia');
+  });
+
+  it('refuses a code repeated in the same file, a bad action, bad numbers and an unpublishable product', () => {
+    const seen = new Map<string, number>();
+    analyze(full, [], seen);
+    expect(analyze(full, [], seen).errores[0].motivo).toContain('fila 2');
+    expect(analyze({ ...full, accion: 'BORRAR' }).errores[0].campo).toBe('accion');
+    expect(analyze({ ...full, costo: '0' }).errores[0].campo).toBe('costo');
+    expect(analyze({ ...full, activo: 'No', publicado: 'Sí' }).errores[0].campo).toBe('publicado');
+  });
+
+  it('counts what will be created and updated', () => {
+    const rows = [analyze(full), analyze({ ...full, accion: 'BORRAR' })];
+    expect(summarize(rows)).toEqual({ total: 2, validas: 1, conError: 1, crear: 1, actualizar: 0 });
+  });
+});

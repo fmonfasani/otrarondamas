@@ -1322,3 +1322,10 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-requests__item p { margin: 0; white-space: pre-line; }
 .ws-requests__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .ws-requests__answer { padding: var(--space-8) var(--space-12); border-radius: var(--radius-control); background: var(--background-default); }
+
+/* Bulk load of goods (Owner, 2026-12-10). */
+.ws-import__steps { margin: 0 0 var(--space-16); padding-left: var(--space-24); display: grid; gap: var(--space-12); }
+.ws-import__upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-12); }
+.ws-import__rowshead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); }
+.ws-import__issues { margin: 0; padding-left: var(--space-16); color: var(--status-danger-fg); }
+.ws-import__hint { margin: var(--space-8) 0 0; color: var(--text-secondary); font-size: 13px; }

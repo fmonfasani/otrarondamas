@@ -14,7 +14,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { EyeOff, Package, Percent, Plus, Search, Star, Store, Tag, X } from 'lucide-react';
+import { EyeOff, FileSpreadsheet, Package, Percent, Plus, Search, Star, Store, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -257,6 +257,11 @@ export default function MercaderiaPage() {
           {can.changePrices && hasCategories && data.activeCount > 0 && (
             <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/precios">
               <Percent size={16} aria-hidden="true" /> Actualizar precios
+            </Link>
+          )}
+          {can.createProducts && hasCategories && (
+            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/importar">
+              <FileSpreadsheet size={16} aria-hidden="true" /> Importar Excel
             </Link>
           )}
           {can.createProducts && hasCategories && (
