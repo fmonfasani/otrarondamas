@@ -678,6 +678,7 @@ model Empresa {
   Presentacion            Presentacion[]
   Producto                Producto[]
   ProductoFoto            ProductoFoto[]
+  ImportacionCatalogo     ImportacionCatalogo[]
   ProductoProveedor       ProductoProveedor[]
   Proveedor               Proveedor[]
   Reembolso               Reembolso[]
@@ -1354,6 +1355,37 @@ model OfertaProducto {
 /// OR-B4-046 rule 12: up to 5 photos per product, for the store. The file lives on the server's
 /// volume, outside any web root (like chat files, OR-B4-037); this row says which file and in what
 /// order. The first one (lowest orden) is the photo of the product in the store's list.
+/// Bulk load of goods from a spreadsheet (Owner, 2026-12-10). The analysis is stored so the person
+/// reviews exactly what will be applied, and a confirmation that stops halfway resumes from
+/// `aplicadas` without creating a product twice.
+model ImportacionCatalogo {
+  id            String            @id @default(uuid())
+  empresaId     String
+  /// Who uploaded it (kept as data, like the audit trail's actor).
+  usuarioId     String
+  archivoNombre String
+  /// SHA-256 of the file, to tell the person they are uploading the same file again.
+  archivoHash   String
+  estado        EstadoImportacion @default(ANALIZADA)
+  resumen       Json
+  filas         Json
+  /// Rows of `filas` already applied, in order: the resume point of an interrupted confirmation.
+  aplicadas     Int               @default(0)
+  resultado     Json?
+  createdAt     DateTime          @default(now())
+  confirmadaAt  DateTime?
+  Empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@index([empresaId, createdAt])
+}
+
+enum EstadoImportacion {
+  ANALIZADA
+  CONFIRMANDO
+  CONFIRMADA
+}
+
 model ProductoFoto {
   id         String   @id @default(uuid())
   empresaId  String
