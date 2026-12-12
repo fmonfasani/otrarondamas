@@ -265,11 +265,21 @@ export class CatalogImportService {
     }
 
     const db = this.prismaFactory.forCompany(companyId);
-    const [tree, products] = await Promise.all([
+    const [tree, products, packs] = await Promise.all([
       this.categoryTree(db),
-      db.producto.findMany({ select: { codigoInterno: true } }),
+      db.producto.findMany({ select: { codigoInterno: true, codigoBarras: true } }),
+      db.presentacion.findMany({
+        where: { codigoBarras: { not: null } },
+        select: { codigoBarras: true },
+      }),
     ]);
     const existing = new Set(products.map((p) => p.codigoInterno.toLowerCase()));
+    // F1 D5: barcodes the business already uses, to refuse one taken by another product or pack.
+    const barcodeOwners = new Map<string, string | null>();
+    for (const p of packs) barcodeOwners.set(p.codigoBarras as string, null);
+    for (const p of products) {
+      if (p.codigoBarras) barcodeOwners.set(p.codigoBarras, p.codigoInterno.toLowerCase());
+    }
     const seen = new Map<string, number>();
     const rows: AnalyzedRow[] = [];
     for (let number = 2; number <= sheet.lastRow; number++) {
@@ -284,7 +294,7 @@ export class CatalogImportService {
           `El Excel tiene más de ${MAX_IMPORT_ROWS} productos. Partilo en varios archivos.`,
         );
       }
-      rows.push(analyzeRow(number, read, tree, existing, seen));
+      rows.push(analyzeRow(number, read, tree, existing, seen, barcodeOwners));
     }
     const photoRequests = this.photoRequests(sheets);
     if (rows.length === 0 && photoRequests.length === 0 && !zip?.buffer?.length) {
