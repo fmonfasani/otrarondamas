@@ -1,4 +1,5 @@
 import { UnidadBase } from '@prisma/client';
+import { gtinProblem, normalizeGtin } from '../gtin';
 
 /**
  * Bulk load of goods from a spreadsheet (stage 1: the PRODUCTOS sheet). Pure rules: which columns,
@@ -179,6 +180,60 @@ export function unitOf(text: string): UnidadBase | null {
   return UNITS[normalizeName(text)] ?? null;
 }
 
+/**
+ * F1 (Owner 2026-12-11, D5): the barcode is a GTIN, checked like on the product screen — valid
+ * check digit, stored as digits only, not repeated in the file and not used by another product
+ * or presentation of the business. `barcodeOwners` maps each GTIN the business uses to the
+ * product code that has it (lower case), or null when a presentation has it.
+ */
+function barcode(
+  value: string,
+  productKey: string,
+  fila: number,
+  seenCodes: Map<string, number>,
+  barcodeOwners: Map<string, string | null>,
+  issue: (campo: string, motivo: string, sugerencia: string) => void,
+  cambio: ProductChange,
+) {
+  if (!value) return;
+  const problem = gtinProblem(value);
+  if (problem) {
+    issue('codigo_barras', problem, 'Copiá el código tal como figura debajo de las barras.');
+    return;
+  }
+  const gtin = normalizeGtin(value) as string;
+  const earlier = seenCodes.get(`gtin:${gtin}`);
+  if (earlier !== undefined) {
+    issue(
+      'codigo_barras',
+      `El código de barras ya aparece en la fila ${earlier}.`,
+      'Cada producto tiene su propio código.',
+    );
+    return;
+  }
+  seenCodes.set(`gtin:${gtin}`, fila);
+  if (barcodeOwners.has(gtin)) {
+    const owner = barcodeOwners.get(gtin);
+    if (owner === null) {
+      issue(
+        'codigo_barras',
+        'Ese código de barras ya lo usa una presentación (pack o caja).',
+        'Revisá el código.',
+      );
+      return;
+    }
+    if (owner !== productKey) {
+      issue(
+        'codigo_barras',
+        'Ese código de barras ya lo usa otro producto tuyo.',
+        'Revisá el código.',
+      );
+      return;
+    }
+  }
+  cambio.codigoBarras = gtin;
+}
+
 type CellReader = (column: ProductColumn) => string;
 
 /**
@@ -191,6 +246,7 @@ export function analyzeRow(
   tree: CategoryTree,
   existingCodes: Set<string>,
   seenCodes: Map<string, number>,
+  barcodeOwners: Map<string, string | null> = new Map(),
 ): AnalyzedRow {
   const errores: RowIssue[] = [];
   const issue = (campo: string, motivo: string, sugerencia: string) =>
@@ -258,7 +314,7 @@ export function analyzeRow(
     (cambio as Record<string, unknown>)[field] = value;
   };
   text('nombre', 'nombre', 200);
-  text('codigo_barras', 'codigoBarras', 64);
+  barcode(read('codigo_barras'), key, fila, seenCodes, barcodeOwners, issue, cambio);
   text('marca', 'marca', 100);
   text('descripcion', 'descripcion', 2000);
 

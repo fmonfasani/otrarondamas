@@ -129,3 +129,41 @@ describe('bulk load of goods: checking a row', () => {
     expect(summarize(rows)).toEqual({ total: 2, validas: 1, conError: 1, crear: 1, actualizar: 0 });
   });
 });
+
+describe('bulk load of goods: barcodes are GTINs (F1 D5)', () => {
+  const owners = new Map<string, string | null>([
+    ['7790580200015', 'otro-01'],
+    ['17790580100015', null],
+    ['7790580100018', 'bsa-0001'],
+  ]);
+  const withCode = (code: string, seen = new Map<string, number>()) =>
+    analyzeRow(
+      2,
+      (column) => ({ ...full, codigo_barras: code })[column] ?? '',
+      tree,
+      new Set(),
+      seen,
+      owners,
+    );
+  const barcodeIssue = (row: ReturnType<typeof withCode>) =>
+    row.errores.find((e) => e.campo === 'codigo_barras')?.motivo;
+
+  it('keeps digits only and accepts its own code', () => {
+    const row = withCode('779 0580-100018');
+    expect(barcodeIssue(row)).toBeUndefined();
+    expect(row.cambio?.codigoBarras).toBe('7790580100018');
+  });
+
+  it('refuses a wrong check digit, letters or a wrong length', () => {
+    expect(barcodeIssue(withCode('7790580100019'))).toMatch(/no es válido/);
+    expect(barcodeIssue(withCode('ABC123'))).toMatch(/solo números/);
+    expect(barcodeIssue(withCode('12345'))).toMatch(/8, 12, 13 o 14/);
+  });
+
+  it('refuses one used by another product, by a pack, or repeated in the file', () => {
+    expect(barcodeIssue(withCode('7790580200015'))).toMatch(/otro producto/);
+    expect(barcodeIssue(withCode('17790580100015'))).toMatch(/presentación/);
+    const seen = new Map<string, number>([['gtin:96385074', 7]]);
+    expect(barcodeIssue(withCode('96385074', seen))).toMatch(/fila 7/);
+  });
+});
