@@ -139,7 +139,12 @@ export class PurchasesService {
     const db = this.prismaFactory.forCompany(companyId);
     const purchase = await db.compra.findUnique({
       where: { id },
-      include: { CompraItem: true, Proveedor: true, RecepcionCompra: true },
+      include: {
+        // F1c: the box each line was bought in, so receipts can be counted in boxes.
+        CompraItem: { include: { Presentacion: { select: { nombre: true } } } },
+        Proveedor: true,
+        RecepcionCompra: true,
+      },
     });
     if (!purchase) {
       throw new NotFoundException('Compra no encontrada');

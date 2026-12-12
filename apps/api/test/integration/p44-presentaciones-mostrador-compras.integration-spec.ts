@@ -178,5 +178,8 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     expect(Number(line.cantidadPedida)).toBe(36);
     expect(Number(line.factor)).toBe(12);
     expect(Number(line.costoUnitario)).toBe(5);
+    // The detail names the box, so the receipt can be counted in boxes.
+    const detail = await purchases.getPurchase(shop, purchase.id);
+    expect(detail.CompraItem[0].Presentacion?.nombre).toEqual(expect.any(String));
   });
 });
