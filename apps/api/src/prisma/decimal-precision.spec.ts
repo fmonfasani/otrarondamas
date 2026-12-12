@@ -14,7 +14,8 @@ import { join } from 'node:path';
 const SCHEMA = readFileSync(join(process.cwd(), 'prisma', 'schema.prisma'), 'utf8');
 
 // costoPromedio (stage C1) is a unit cost too: the moving weighted average of ADR-DAT-009.
-const QUANTITY = /^(cantidad\w*|costo|costoUnitario|costoPromedio|factor\w*|stockMinimo)$/;
+const QUANTITY =
+  /^(cantidad\w*|costo|costoUnitario|costoPromedio|factor\w*|stockMinimo|pedidoMinimo|multiplo)$/;
 const PERCENT = /(Porcentaje|^tasa\w*)$/;
 
 function expectedPrecision(field: string): string {
