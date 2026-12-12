@@ -31,6 +31,10 @@ import {
   suggestionItemsFrom,
   type SuggestionGroup,
   type SupplierProduct,
+  packCost,
+  packOf,
+  packQuantityLabel,
+  pendingInPacks,
   pendingOf,
   purchaseItemsFrom,
   receiptItemsFrom,
@@ -375,13 +379,15 @@ export default function PurchasesPage() {
                         <fieldset key={item.id} className="ws-receipt__row" disabled={pending === 0}>
                           <legend>
                             <b>{productName(item.productoId)}</b>
-                            <small>Pedido {Number(item.cantidadPedida)} · recibido {Number(item.cantidadRecibida)}</small>
+                            <small>Pedido {packQuantityLabel(Number(item.cantidadPedida), item)} · recibido {packQuantityLabel(Number(item.cantidadRecibida), item)}</small>
                           </legend>
                           <input type="hidden" name="compraItemId" value={item.id} />
+                          <input type="hidden" name="factor" value={packOf(item)?.factor ?? 1} />
+                          <input type="hidden" name="pendiente" value={pending} />
                           <input type="hidden" name="controlaVencimiento" value={controlsExpiry(item.productoId) ? '1' : '0'} />
                           <label className="ws-field">
-                            <span className="ws-field__label">Llegaron</span>
-                            <span className="ws-field__control"><input name="recibido" inputMode="decimal" defaultValue={pending ? String(pending) : '0'} /></span>
+                            <span className="ws-field__label">{packOf(item) ? `Llegaron (${packOf(item)!.nombre})` : 'Llegaron'}</span>
+                            <span className="ws-field__control"><input name="recibido" inputMode="decimal" defaultValue={pending ? String(pendingInPacks(item)) : '0'} /></span>
                           </label>
                           <label className="ws-field">
                             <span className="ws-field__label">Lote (opcional)</span>
@@ -434,9 +440,9 @@ function ItemsTable({ purchase, productName }: { purchase: Purchase; productName
         {purchase.CompraItem.map((item) => (
           <tr key={item.id}>
             <td>{productName(item.productoId)}</td>
-            <td className="is-num">{Number(item.cantidadPedida)}</td>
-            <td className="is-num">{Number(item.cantidadRecibida)}</td>
-            <td className="is-num">{formatMoney(item.costoUnitario)}</td>
+            <td className="is-num">{packQuantityLabel(Number(item.cantidadPedida), item)}</td>
+            <td className="is-num">{packQuantityLabel(Number(item.cantidadRecibida), item)}</td>
+            <td className="is-num">{formatMoney(packCost(item))}</td>
           </tr>
         ))}
       </tbody>
