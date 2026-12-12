@@ -184,9 +184,11 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
 
     // 22 from module 2, plus Lote -> Ubicacion (stage B4, #166), composite and restricted too.
     // Mercadería F1a: CompraItem -> the presentation bought: + 1.
-    expect(fks).toHaveLength(24);
+    // Mercadería F2b-1: ProductoProveedor -> the box the supplier sells in: + 1.
+    expect(fks).toHaveLength(25);
     expect(fks.map((fk) => fk.name)).toContain('Lote_empresaId_ubicacionId_fkey');
     expect(fks.map((fk) => fk.name)).toContain('CompraItem_empresaId_presentacionId_fkey');
+    expect(fks.map((fk) => fk.name)).toContain('ProductoProveedor_empresaId_presentacionId_fkey');
     const wrong = fks
       .filter((fk) => {
         const at = fk.columns.indexOf('empresaId');

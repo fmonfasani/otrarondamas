@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsNumber,
   IsOptional,
   IsString,
@@ -29,6 +30,26 @@ export class SaveSupplierProductDto {
   @IsOptional()
   @IsBoolean()
   habitual?: boolean;
+
+  /** F2b: the box the supplier sells it in; null = the base unit. */
+  @IsOptional()
+  @IsUUID()
+  presentacionId?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  pedidoMinimo?: number | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  multiplo?: number | null;
+
+  /** F2b: the date of the supplier's price list (YYYY-MM-DD). */
+  @IsOptional()
+  @IsDateString()
+  listaFecha?: string | null;
 }
 
 export class SuggestedItemDto {
