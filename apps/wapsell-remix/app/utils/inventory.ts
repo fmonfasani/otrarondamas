@@ -136,6 +136,10 @@ export interface PurchaseItem {
   cantidadPedida: string;
   cantidadRecibida: string;
   costoUnitario: string;
+  /** F1c: bought by box (null = base unit); quantities stay in base units, factor frozen. */
+  presentacionId?: string | null;
+  factor?: string;
+  Presentacion?: { nombre: string } | null;
 }
 export interface Purchase {
   id: string;
@@ -169,6 +173,39 @@ export const ADJUSTMENT_REASONS = ['Conteo físico', 'Rotura', 'Vencimiento', 'R
 
 export function pendingOf(item: PurchaseItem): number {
   return Math.max(0, Number(item.cantidadPedida) - Number(item.cantidadRecibida));
+}
+
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+
+/** The box a line was bought in, or null when it was bought by unit. */
+export function packOf(item: PurchaseItem): { nombre: string; factor: number } | null {
+  const factor = Number(item.factor ?? 1);
+  if (!item.Presentacion || !(factor > 1)) return null;
+  return { nombre: item.Presentacion.nombre, factor };
+}
+
+/** A base-unit quantity told in the line's box: «2 Caja x24 (48 u.)»; by unit, just the number. */
+export function packQuantityLabel(baseQuantity: number, item: PurchaseItem): string {
+  const pack = packOf(item);
+  if (!pack) return String(round4(baseQuantity));
+  return `${round4(baseQuantity / pack.factor)} ${pack.nombre} (${round4(baseQuantity)} u.)`;
+}
+
+/** What is still to receive, in the line's box (what the receipt form asks for). */
+export function pendingInPacks(item: PurchaseItem): number {
+  const pack = packOf(item);
+  return round4(pendingOf(item) / (pack?.factor ?? 1));
+}
+
+/** Boxes to base units; a hair off what was pending (5 u. = 0.2083 boxes) snaps to it. */
+function inBaseUnits(boxes: number, factor: number, pending: number | undefined): number {
+  const base = round4(boxes * factor);
+  return pending !== undefined && Number.isFinite(pending) && Math.abs(base - pending) < 0.01 ? pending : base;
+}
+
+/** The cost of one box (the API keeps it per base unit). */
+export function packCost(item: PurchaseItem): number {
+  return Math.round(Number(item.costoUnitario) * (packOf(item)?.factor ?? 1) * 100) / 100;
 }
 
 /** Suggested batch number for a receipt: short purchase id + receipt number (editable). */
@@ -243,6 +280,9 @@ export function receiptItemsFrom(form: FormData):
   const batches = form.getAll('lote').map((v) => String(v).trim());
   const expiries = form.getAll('vencimiento').map((v) => String(v).trim());
   const needsExpiry = form.getAll('controlaVencimiento').map(String);
+  // F1c: each row is counted in its box; the API receives base units (boxes × factor).
+  const factors = form.getAll('factor').map((v) => Number(v) || 1);
+  const pendings = form.getAll('pendiente').map((v) => Number(v));
   const items = [];
   for (let i = 0; i < ids.length; i++) {
     const cantidad = num(quantities[i]);
@@ -255,7 +295,7 @@ export function receiptItemsFrom(form: FormData):
     }
     items.push({
       compraItemId: ids[i],
-      cantidadRecibida: cantidad,
+      cantidadRecibida: inBaseUnits(cantidad, factors[i] ?? 1, pendings[i]),
       ...(batches[i] ? { numeroLote: batches[i] } : {}),
       ...(expiry ? { vencimiento: expiry } : {}),
     });
