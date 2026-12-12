@@ -1,5 +1,5 @@
 import { isValidCuit, normalizeCuit } from './cuit';
-import { suggestedQuantity } from './supplier-products.service';
+import { purchaseQuantity, suggestedQuantity } from './supplier-products.service';
 
 describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () => {
   it('accepts a CUIT with its check digit, with or without dashes', () => {
@@ -19,5 +19,15 @@ describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () =
     expect(suggestedQuantity(0, 5)).toBe(10);
     expect(suggestedQuantity(9.5, 5)).toBe(1);
     expect(suggestedQuantity(2.5, 4)).toBe(6);
+  });
+
+  it("F2b: orders in the supplier's box, by its multiple, never under its minimum", () => {
+    expect(purchaseQuantity(13, 1, null, null)).toBe(13);
+    expect(purchaseQuantity(13, 6, null, null)).toBe(3); // 13 u. → 3 boxes of 6
+    expect(purchaseQuantity(12, 6, null, null)).toBe(2);
+    expect(purchaseQuantity(13, 6, 5, null)).toBe(5); // minimum 5 boxes
+    expect(purchaseQuantity(13, 1, null, 6)).toBe(18); // by 6 units
+    expect(purchaseQuantity(1, 6, 3, 2)).toBe(4); // minimum 3 by 2 → 4
+    expect(purchaseQuantity(2.5, 1, null, null)).toBe(3);
   });
 });

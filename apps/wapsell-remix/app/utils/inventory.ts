@@ -99,7 +99,74 @@ export type SupplierProduct = {
   costoUnitario: number | null;
   ultimaCompra: string | null;
   habitual: boolean;
+  /** F2b: the box the supplier sells it in; minimum and multiple count in it. */
+  presentacionId?: string | null;
+  presentacion?: { nombre: string; factor: number } | null;
+  pedidoMinimo?: number | null;
+  multiplo?: number | null;
+  listaFecha?: string | null;
 };
+
+/** F2b: the supplier's cost per the unit it sells in (the API keeps it per base unit). */
+export function supplierCost(p: Pick<SupplierProduct, 'costoUnitario' | 'presentacion'>): number | null {
+  if (p.costoUnitario === null) return null;
+  return Math.round(p.costoUnitario * (p.presentacion?.factor ?? 1) * 100) / 100;
+}
+
+/** F2b: «mín. 4 · de a 2» (in the supplier's unit), or '' when it has neither. */
+export function orderRule(p: Pick<SupplierProduct, 'pedidoMinimo' | 'multiplo'>): string {
+  return [p.pedidoMinimo ? `mín. ${p.pedidoMinimo}` : null, p.multiplo ? `de a ${p.multiplo}` : null].filter(Boolean).join(' · ');
+}
+
+/** F2b: the list's day as dd/mm/aaaa (it is stored at midnight UTC: read it in UTC). */
+export function listDateLabel(listaFecha: string): string {
+  return new Date(listaFecha).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** F2b: a price list older than `days` (90 by default) is worth asking for again. */
+export function listIsOld(listaFecha: string | null | undefined, now: Date, days = 90): boolean {
+  if (!listaFecha) return false;
+  return now.getTime() - new Date(listaFecha).getTime() > days * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * F2b: the body of PUT /proveedores/:id/productos/:productoId. Only the fields the form carries
+ * are sent (a «make it usual» button must not clear the box). The cost is typed per the
+ * supplier's unit and sent per base unit (cost ÷ factor).
+ */
+export function supplierProductPayload(form: FormData): { ok: true; body: Record<string, string | number | boolean | null> } | { ok: false; message: string } {
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const body: Record<string, string | number | boolean | null> = {};
+  if (form.has('codigoProveedor')) body.codigoProveedor = text('codigoProveedor') || null;
+  if (form.has('presentacionId')) body.presentacionId = text('presentacionId') || null;
+  const factor = Number(text('factor')) || 1;
+  const costText = text('costoUnitario');
+  if (costText) {
+    const cost = num(costText);
+    if (cost === null || Number.isNaN(cost) || cost < 0) return { ok: false, message: 'El costo tiene que ser un número.' };
+    body.costoUnitario = Math.round((cost / factor) * 10_000) / 10_000;
+  }
+  for (const field of ['pedidoMinimo', 'multiplo'] as const) {
+    if (!form.has(field)) continue;
+    const raw = text(field);
+    if (!raw) {
+      body[field] = null;
+      continue;
+    }
+    const value = num(raw);
+    if (value === null || Number.isNaN(value) || value <= 0) {
+      return { ok: false, message: field === 'pedidoMinimo' ? 'El pedido mínimo tiene que ser mayor que cero.' : 'El «de a cuántos» tiene que ser mayor que cero.' };
+    }
+    body[field] = value;
+  }
+  const date = text('listaFecha');
+  if (date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'La fecha de la lista no es válida.' };
+    body.listaFecha = date;
+  }
+  if (form.get('habitual') === 'true') body.habitual = true;
+  return { ok: true, body };
+}
 
 /** OR-B4-052: the purchase suggestion, one group per usual supplier (null: without one). */
 export type SuggestionGroup = {
@@ -112,6 +179,8 @@ export type SuggestionGroup = {
     disponible: number;
     stockMinimo: number;
     cantidadSugerida: number;
+    /** F2b: the supplier's box (quantity and cost are per it); null = base unit. */
+    unidadCompra?: { nombre: string; factor: number } | null;
     costoUnitario: number | null;
   }>;
 };

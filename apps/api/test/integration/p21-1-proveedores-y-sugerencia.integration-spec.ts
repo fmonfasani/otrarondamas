@@ -250,6 +250,55 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
     expect(Number(line.costoUnitario)).toBe(110);
   });
 
+  it("F2b: the supplier's box, minimum and list date shape the suggestion and the draft", async () => {
+    const box = await prisma.presentacion.create({
+      data: { empresaId: shop.id, productoId: ids.Yerba, nombre: 'Caja x6', factorConversion: 6 },
+    });
+    const foreign = await prisma.presentacion.create({
+      data: { empresaId: shop.id, productoId: ids.Sal, nombre: 'Bolsa x10', factorConversion: 10 },
+    });
+    await api('put', `/proveedores/${ids.distri}/productos/${ids.Yerba}`, 'stock')
+      .send({ presentacionId: foreign.id })
+      .expect(400);
+    await api('put', `/proveedores/${ids.distri}/productos/${ids.Yerba}`, 'stock')
+      .send({ presentacionId: box.id, pedidoMinimo: 4, multiplo: 2, listaFecha: '2026-12-01' })
+      .expect(200);
+    const list = await api('get', `/proveedores/${ids.distri}/productos`, 'stock').expect(200);
+    expect(list.body.find((p: { productoId: string }) => p.productoId === ids.Yerba)).toMatchObject(
+      {
+        presentacion: { nombre: 'Caja x6', factor: 6 },
+        pedidoMinimo: 4,
+        multiplo: 2,
+        listaFecha: '2026-12-01T00:00:00.000Z',
+      },
+    );
+    // 13 u. needed → 3 boxes → by 2 → 4 (also the minimum); cost per box 6 × 110.
+    const res = await api('get', '/sugerencia-compra', 'stock').expect(200);
+    const yerba = res.body
+      .flatMap((g: { productos: Array<{ productoId: string }> }) => g.productos)
+      .find((p: { productoId: string }) => p.productoId === ids.Yerba);
+    expect(yerba).toMatchObject({
+      cantidadSugerida: 4,
+      unidadCompra: { nombre: 'Caja x6', factor: 6 },
+      costoUnitario: 660,
+    });
+    const draft = await api('post', '/sugerencia-compra/orden', 'stock')
+      .send({ proveedorId: ids.distri, items: [{ productoId: ids.Yerba, cantidad: 4 }] })
+      .expect(201);
+    const line = await prisma.compraItem.findFirstOrThrow({ where: { compraId: draft.body.id } });
+    expect(line.presentacionId).toBe(box.id);
+    expect(Number(line.cantidadPedida)).toBe(24);
+    expect(Number(line.costoUnitario)).toBe(110);
+    // A cost typed by hand dates the list today.
+    await api('put', `/proveedores/${ids.distri}/productos/${ids.Yerba}`, 'stock')
+      .send({ costoUnitario: 115 })
+      .expect(200);
+    const link = await prisma.productoProveedor.findFirstOrThrow({
+      where: { productoId: ids.Yerba, proveedorId: ids.distri },
+    });
+    expect(Date.now() - (link.listaFecha as Date).getTime()).toBeLessThan(60_000);
+  });
+
   it("never reaches another business's supplier", async () => {
     await api('get', `/proveedores/${ids.otherSupplier}/productos`, 'owner').expect(404);
     await api('post', '/sugerencia-compra/orden', 'owner')

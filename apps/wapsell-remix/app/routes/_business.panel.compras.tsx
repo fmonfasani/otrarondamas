@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   data,
   redirect,
@@ -19,7 +19,7 @@ import {
 import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
+import { formatDateTime, formatMoney } from '~/utils/format';
 import type { Presentation, Product } from '~/utils/catalog';
 import {
   IVA_CONDITIONS,
@@ -29,6 +29,11 @@ import {
   paymentTerms,
   supplierBody,
   suggestionItemsFrom,
+  listDateLabel,
+  listIsOld,
+  orderRule,
+  supplierCost,
+  supplierProductPayload,
   type SuggestionGroup,
   type SupplierProduct,
   packCost,
@@ -124,13 +129,9 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'saveSupplierProduct') {
       const productoId = text('productoId');
       if (!productoId) return fail('Elegí el producto.');
-      const cost = parseArsNumber(text('costoUnitario'));
-      const body: Record<string, string | number | boolean | null> = { codigoProveedor: text('codigoProveedor') || null };
-      if (cost !== null) {
-        if (!(cost >= 0)) return fail('El costo tiene que ser un número.');
-        body.costoUnitario = cost;
-      }
-      if (form.get('habitual') === 'true') body.habitual = true;
+      const parsed = supplierProductPayload(form);
+      if (!parsed.ok) return fail(parsed.message);
+      const body = parsed.body;
       await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}/productos/${encodeURIComponent(productoId)}`, {
         method: 'PUT',
         body: JSON.stringify(body),
@@ -678,7 +679,9 @@ function SupplierRecord({
               <tr>
                 <th>Producto</th>
                 <th>Su código</th>
-                <th className="is-num">Último costo</th>
+                <th>Se compra por</th>
+                <th className="is-num">Costo</th>
+                <th>Lista</th>
                 <th>Última compra</th>
                 <th>Habitual</th>
                 {canEdit && <th aria-label="Acciones" />}
@@ -691,7 +694,15 @@ function SupplierRecord({
                     <span className="ws-sheet__name"><b>{p.nombre}</b><small>{p.codigoInterno}</small></span>
                   </td>
                   <td data-label="Su código">{p.codigoProveedor ?? '—'}</td>
-                  <td className="is-num" data-label="Último costo">{p.costoUnitario === null ? '—' : formatMoney(p.costoUnitario)}</td>
+                  <td data-label="Se compra por">
+                    {p.presentacion ? `${p.presentacion.nombre} (${p.presentacion.factor} u.)` : 'Unidad'}
+                    {orderRule(p) && <small className="ws-meta"> · {orderRule(p)}</small>}
+                  </td>
+                  <td className="is-num" data-label="Costo">{supplierCost(p) === null ? '—' : formatMoney(supplierCost(p))}</td>
+                  <td data-label="Lista">
+                    {p.listaFecha ? listDateLabel(p.listaFecha) : '—'}
+                    {listIsOld(p.listaFecha, new Date()) && <span className="ws-pill ws-pill--warning">Vieja</span>}
+                  </td>
                   <td data-label="Última compra">{p.ultimaCompra ? formatDateTime(p.ultimaCompra) : '—'}</td>
                   <td data-label="Habitual">
                     {p.habitual ? (
@@ -711,6 +722,10 @@ function SupplierRecord({
                   </td>
                   {canEdit && (
                     <td className="ws-sheet__wide">
+                      <details className="ws-supplier__edit">
+                        <summary>Editar</summary>
+                        <SupplierProductForm supplierId={supplier.id} product={p} busy={busy} />
+                      </details>
                       <Form method="post">
                         <input type="hidden" name="intent" value="removeSupplierProduct" />
                         <input type="hidden" name="proveedorId" value={supplier.id} />
@@ -755,6 +770,64 @@ function SupplierRecord({
         </Form>
       )}
     </section>
+  );
+}
+
+/**
+ * F2b (Owner 2026-12-12): how a supplier sells one product — its code, the box it sells in, its
+ * cost per that box, the least to order and by how many, and the date of its price list.
+ */
+function SupplierProductForm({ supplierId, product, busy }: Readonly<{ supplierId: string; product: SupplierProduct; busy: boolean }>) {
+  const presentations = useFetcher<{ presentations: Presentation[] }>();
+  const [presentationId, setPresentationId] = useState(product.presentacionId ?? '');
+  const { load } = presentations;
+  useEffect(() => {
+    load(`/panel/mercaderia/presentaciones?p=${encodeURIComponent(product.productoId)}`);
+  }, [load, product.productoId]);
+  const options = presentations.data?.presentations ?? [];
+  const factor = Number(options.find((o) => o.id === presentationId)?.factorConversion ?? (presentationId ? product.presentacion?.factor : 1) ?? 1);
+  const unit = presentationId ? (options.find((o) => o.id === presentationId)?.nombre ?? product.presentacion?.nombre ?? 'caja') : 'unidad';
+  const cost = product.costoUnitario === null ? '' : String(Math.round(product.costoUnitario * factor * 100) / 100);
+  return (
+    <Form method="post" className="ws-form" key={`${presentationId}-${product.costoUnitario ?? ''}`}>
+      <input type="hidden" name="intent" value="saveSupplierProduct" />
+      <input type="hidden" name="proveedorId" value={supplierId} />
+      <input type="hidden" name="productoId" value={product.productoId} />
+      <input type="hidden" name="factor" value={factor} />
+      <label className="ws-field">
+        <span className="ws-field__label">Su código</span>
+        <span className="ws-field__control"><input name="codigoProveedor" maxLength={60} defaultValue={product.codigoProveedor ?? ''} /></span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">Lo vende por</span>
+        <span className="ws-field__control">
+          <select name="presentacionId" value={presentationId} onChange={(event) => setPresentationId(event.currentTarget.value)}>
+            <option value="">Unidad</option>
+            {options.map((o) => <option key={o.id} value={o.id}>{o.nombre} ({Number(o.factorConversion)} u.)</option>)}
+            {presentationId && !options.some((o) => o.id === presentationId) && product.presentacion && (
+              <option value={presentationId}>{product.presentacion.nombre}</option>
+            )}
+          </select>
+        </span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">Costo por {unit}</span>
+        <span className="ws-field__control"><input name="costoUnitario" inputMode="decimal" defaultValue={cost} /></span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">Pedido mínimo ({unit})</span>
+        <span className="ws-field__control"><input name="pedidoMinimo" inputMode="decimal" defaultValue={product.pedidoMinimo ?? ''} /></span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">De a cuántos ({unit})</span>
+        <span className="ws-field__control"><input name="multiplo" inputMode="decimal" defaultValue={product.multiplo ?? ''} /></span>
+      </label>
+      <label className="ws-field">
+        <span className="ws-field__label">Fecha de la lista</span>
+        <span className="ws-field__control"><input name="listaFecha" type="date" defaultValue={product.listaFecha?.slice(0, 10) ?? ''} /></span>
+      </label>
+      <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Guardar</button>
+    </Form>
   );
 }
 
@@ -807,7 +880,8 @@ function Suggestion({ groups, canEdit, busy }: { groups: SuggestionGroup[]; canE
                       <td className="is-num" data-label="Mínimo">{p.stockMinimo}</td>
                       <td className="is-num" data-label="Costo">{p.costoUnitario === null ? '—' : formatMoney(p.costoUnitario)}</td>
                       <td className="is-num" data-label="Pedir">
-                        <input className="ws-sheet-input" name="cantidad" inputMode="decimal" defaultValue={p.cantidadSugerida} aria-label={`Cantidad de ${p.nombre}`} disabled={!group.proveedor} />
+                        <input className="ws-sheet-input" name="cantidad" inputMode="decimal" defaultValue={p.cantidadSugerida} aria-label={`Cantidad de ${p.nombre}${p.unidadCompra ? ` (${p.unidadCompra.nombre})` : ''}`} disabled={!group.proveedor} />
+                        {p.unidadCompra && <small className="ws-meta">{p.unidadCompra.nombre}</small>}
                       </td>
                     </tr>
                   ))}

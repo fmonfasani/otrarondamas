@@ -1260,27 +1260,28 @@ model Permiso {
 }
 
 model Presentacion {
-  id               String       @id @default(uuid())
-  empresaId        String
-  productoId       String
-  nombre           String
+  id                String              @id @default(uuid())
+  empresaId         String
+  productoId        String
+  nombre            String
   /// How many base units it holds (pack x6 → 6). Stock is always counted in base units.
-  factorConversion Decimal      @db.Decimal(18, 4)
+  factorConversion  Decimal             @db.Decimal(18, 4)
   /// F1 (Owner 2026-12-11, D5): its own GTIN (EAN-13/UPC…), unique within the business.
-  codigoBarras     String?
+  codigoBarras      String?
   /// F1: null = calculated (unit price × factor); the Owner may set it by hand.
-  precioManual     Decimal?     @db.Decimal(18, 2)
+  precioManual      Decimal?            @db.Decimal(18, 2)
   /// F1: order on the product page and the store selector.
-  orden            Int          @default(0)
-  activo           Boolean      @default(true)
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
-  Empresa          Empresa      @relation(fields: [empresaId], references: [id])
-  Producto         Producto     @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  CartItem         CartItem[]
-  PedidoItem       PedidoItem[]
-  VentaItem        VentaItem[]
-  CompraItem       CompraItem[]
+  orden             Int                 @default(0)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Empresa           Empresa             @relation(fields: [empresaId], references: [id])
+  Producto          Producto            @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  CartItem          CartItem[]
+  PedidoItem        PedidoItem[]
+  VentaItem         VentaItem[]
+  CompraItem        CompraItem[]
+  ProductoProveedor ProductoProveedor[]
 
   @@unique([productoId, nombre])
   @@unique([empresaId, id])
@@ -1460,22 +1461,31 @@ model ProductoFoto {
 }
 
 model ProductoProveedor {
-  id              String    @id @default(uuid())
+  id              String        @id @default(uuid())
   empresaId       String
   productoId      String
   proveedorId     String
   /// OR-B4-052 (stage D1): the supplier's own code for the product.
   codigoProveedor String?
   /// The last unit cost the supplier charged (updated by each reception).
-  costoUnitario   Decimal?  @db.Decimal(18, 4)
+  costoUnitario   Decimal?      @db.Decimal(18, 4)
   ultimaCompra    DateTime?
   /// The usual supplier of the product (at most one per product); the purchase suggestion groups by it.
-  habitual        Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  Empresa         Empresa   @relation(fields: [empresaId], references: [id])
-  Producto        Producto  @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Proveedor       Proveedor @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  habitual        Boolean       @default(false)
+  /// F2b (Owner 2026-12-12): the box the supplier sells it in (null = base unit). The cost stays
+  /// per base unit; minimum and multiple count in this box.
+  presentacionId  String?
+  /// F2b: least to order and step (minimum 2 boxes, by 1 box), in the supplier's unit.
+  pedidoMinimo    Decimal?      @db.Decimal(18, 4)
+  multiplo        Decimal?      @db.Decimal(18, 4)
+  /// F2b: when that cost was quoted (its price list), to warn about an old one.
+  listaFecha      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  Empresa         Empresa       @relation(fields: [empresaId], references: [id])
+  Presentacion    Presentacion? @relation(fields: [empresaId, presentacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto        Producto      @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Proveedor       Proveedor     @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([productoId, proveedorId])
 }
