@@ -1,175 +1,96 @@
-# WAPSELL — Documentación canónica
+# Wapsell — Sistema de documentación
 
-**Estado:** estructura documental reorganizada (16 carpetas fijas, 2026-12-09)  
-**Rama de trabajo de la reorganización:** `docs/reorganize-wapsell-documentation`  
-**Fecha de reorganización:** 2026-10-03
+**Repositorio:** `fmonfasani/otrarondamas`  
+**Baseline de reorganización:** `5a37f7aa1fc6d0c322ee325d40a2c64db11b7969` (`main`, 2026-12-13)  
+**Estado de este modelo operativo:** DRAFT — requiere revisión del Owner.  
+**Alcance de esta reorganización:** navegación, reglas de uso y contratos de ingeniería. No aprueba automáticamente especificaciones ni decisiones existentes.
 
-Esta carpeta es la documentación de diseño y transformación de **Wapsell**, con **Otra Ronda Más** como primer Business/tenant de validación.
+Wapsell es la plataforma SaaS objetivo. Otra Ronda Más es el ERP/POS operativo y primer contexto de validación. No se debe confundir el estado actual del repositorio con el TO-BE de la plataforma.
 
-## Especificaciones de dominio destacadas
+## Empezar aquí
 
-| Dominio | Documento canónico | Estado |
-|---|---|---|
-| Identidad, tenancy, membership y autorización | [01-IDENTITY-AND-TENANCY-SPEC.md](06-SPECIFICATIONS/CANONICAL/01-IDENTITY-AND-TENANCY-SPEC.md) | DRAFT — NOT APPROVED |
-| Branding y experiencia | [06-BRANDING-AND-EXPERIENCE-SPEC.md](06-SPECIFICATIONS/CANONICAL/06-BRANDING-AND-EXPERIENCE-SPEC.md) | DRAFT — INTEGRATION BASELINE / OWNER REVIEW REQUIRED |
-| Plataforma de experiencias e interfaces (PWA cliente + Admin Web + Design System) | [07-EXPERIENCE-PLATFORM-AND-INTERFACE-SYSTEM-SPEC.md](06-SPECIFICATIONS/CANONICAL/07-EXPERIENCE-PLATFORM-AND-INTERFACE-SYSTEM-SPEC.md) | DRAFT — INTEGRATION BASELINE / OWNER REVIEW REQUIRED |
-| Decisiones de branding | [09-BRANDING.md](03-DECISIONS/09-BRANDING.md) | D-004 direction approved; CON-012 OPEN |
-
-La especificación de branding define el Brand por Business sobre Wapsell Design System Core, con Brand Studio, publicación/versionado, límites de seguridad y accesibilidad. La especificación de plataforma de experiencias conecta el combo completo: cliente Web/PWA como una sola experiencia, Admin exclusivamente Web, arquitectura de navegación diferenciada, Design System compartido, aplicación de Branding, mensajería transversal, contratos entre interfaces, estados offline, seguridad, accesibilidad, rendimiento y criterios de aceptación. Ambas siguen en borrador, no demuestran implementación ni cierran CON-012 por sí solas.
-
-## Principio documental
-
-La documentación sigue esta cadena:
-
-`REQUIREMENTS → SPEC GENERAL → SPECIALIZED SPECS → ARCHITECTURE → CONTRACTS → INVARIANTS → TESTS/EVALS → PLAN → TASKS → IMPLEMENTATION → VALIDATION → REVIEW → DELIVERY`
-
-La estructura separa deliberadamente:
-
-- estado real verificable (**AS-IS**);
-- definición funcional y técnica (**SPECIFICATIONS / DESIGN**);
-- estado objetivo (**TO-BE**);
-- cambios requeridos (**TRANSFORMATION**);
-- preparación de implementación (**PLAN / TASKS**);
-- trabajo específico de dominios y auditorías;
-- material histórico o reconstruido.
-
-## Estado R1–R8
-
-Los baselines R1–R8 existentes se conservan y quedan agrupados según su función:
-
-| Fase | Ubicación |
+| Si necesitás... | Leé primero |
 |---|---|
-| R1 Requirements | `05-REQUIREMENTS/` |
-| R2 Specialized Specs | `06-SPECIFICATIONS/SPECIALIZED/` |
-| R3 Architecture | `07-DESIGN/ARCHITECTURE/BASELINE/` |
-| R4 Contracts | `07-DESIGN/CONTRACTS/BASELINE/` |
-| R5 Invariants | `07-DESIGN/INVARIANTS/BASELINE/` |
-| R6 Tests / Evals | `07-DESIGN/TESTS-EVALS/BASELINE/` |
-| R7 Transformation Plan | `11-IMPLEMENTATION-READINESS/PLAN/TRANSFORMATION/` |
-| R8 Tasks | `11-IMPLEMENTATION-READINESS/TASKS/R8/` |
+| Entender cómo se organiza el desarrollo | [Operating Model](00-GOVERNANCE/07-OPERATING-MODEL.md) |
+| Conocer las capas, dominios y capacidades compartidas | [Target Architecture Map](07-DESIGN/ARCHITECTURE/08-TARGET-ARCHITECTURE-MAP-v0.1.md) |
+| Diseñar o implementar una funcionalidad | [Implementation Contract](00-GOVERNANCE/08-IMPLEMENTATION-CONTRACT.md) |
+| Saber qué controles debe superar un cambio | [Quality Gates](00-GOVERNANCE/09-QUALITY-GATES.md) |
+| Identificar módulos y responsabilidades | [Capability and Module Catalog](07-DESIGN/ARCHITECTURE/09-CAPABILITY-MODULE-CATALOG-v0.1.md) |
+| Entender procesos de punta a punta | [Cross-domain Process Catalog](08-TOBE/16-CROSS-DOMAIN-PROCESS-CATALOG-v0.1.md) |
+| Seguir una implementación hasta su evidencia | [Implementation Traceability Model](10-TRACEABILITY/11-IMPLEMENTATION-TRACEABILITY-MODEL-v0.1.md) |
 
-**Importante:** la existencia de R8 no implica autorización de implementación. Su propio baseline mantiene la separación entre preparación documental e implementación.
+## Autoridad y estados
 
-## Estructura
+Aplicar la precedencia documental aprobada en los Owner Rulings, especialmente ISS-08 / OR-B2, y sus actualizaciones posteriores:
 
-### `00-GOVERNANCE/`
-Reglas de autoridad documental, source of truth, evidencia, conflictos, versionado y estado del proyecto.
+`OWNER RULING → DECISION REGISTER → GENERAL CANONICAL SPEC → SPECIALIZED SPEC / APPROVED DESIGN CONTRACTS → TO-BE → AS-IS / AUDIT EVIDENCE → WORKSHOP / HISTORICAL`.
 
-### `01-SOURCES/`
-Inventario y fuentes originales/históricas que alimentaron el diseño.
+Esta precedencia no significa que todo artefacto de una categoría esté aprobado. La autoridad y el estado se verifican en cada documento y en el registro de decisiones.
 
-### `02-DISCOVERY/`
-Conflictos y workshop de decisiones. Aquí se conserva el proceso de descubrimiento, no se lo confunde con decisiones canónicas.
+Mantener separadas tres dimensiones:
 
-### `03-DECISIONS/`
-Decision Register, Owner rulings, reconciliaciones y cierres de decisiones.
-
-### `04-ASIS/`
-Baseline del sistema existente: producto, arquitectura, datos, identidad, autorización, módulos, flujos, integraciones, UI, branding y evidencia.
-
-### `05-REQUIREMENTS/`
-Requisitos reconciliados.
-
-### `06-SPECIFICATIONS/`
-Especificaciones canónicas y especializadas.
-
-### `07-DESIGN/`
-Diseño derivado de las especificaciones:
-- Architecture
-- Contracts
-- Invariants
-- Tests / Evals
-
-Se separan baselines, derivados y auditorías para evitar mezclar autoridad con evidencia.
-
-### `08-TOBE/`
-Estado objetivo por dominio y experiencia.
-
-### `09-TRANSFORMATION/`
-Cambios necesarios para pasar de AS-IS a TO-BE, incluyendo identidad, tenancy, autorización, commerce, messaging, branding, arquitectura y migración.
-
-### `10-TRACEABILITY/`
-Trazabilidad entre requirements, specs, dominios, módulos, entidades, API/UI, E2E, tests y evidencia.
-
-**Puente Figma → SDD (draft):** [Admin Web Screen Specification](06-SPECIFICATIONS/SPECIALIZED/01-ADMIN-WEB-FIGMA-SCREEN-SPEC-v0.1.md) define el contrato de documentación para los frames B10–B18; [Figma Design Traceability Register](10-TRACEABILITY/10-FIGMA-DESIGN-TRACEABILITY.md) registra nodos, dominios candidatos y gaps de código/tests. Ambos artefactos están en DRAFT y no aprueban requisitos ni autorizan implementación.
-
-### `11-IMPLEMENTATION-READINESS/`
-Material previo a implementación:
-- planes de transformación;
-- planes de implementación;
-- R8 Tasks;
-- baselines controlados de tareas.
-
-### `12-DOMAIN-WORK/`
-Trabajo controlado específico de dominios que evolucionó posteriormente al baseline general, actualmente principalmente:
-- Identity & Tenancy
-- Messaging
-- paquetes de diseño controlado
-
-Este material se conserva separado para que su evolución no se confunda con la cadena canónica R1–R8.
-
-### `13-AUDIT/`
-Todas las auditorías y la evidencia: repositorio, código, schema, migraciones, bases de datos, readiness y CI. Las auditorías de octubre de 2026 están en `2026-10-P5-P6-C5/`; la evidencia suelta, en `EVIDENCE/`.
-
-### `14-OPERATIONS/`
-Operación: runbooks (`RUNBOOKS/`, incluido el rollback por commit), observabilidad (`OBSERVABILITY/`), deuda técnica y anexos de soporte. Hasta el 2026-12-09 se llamaba `14-ANNEXES/`.
-
-### `15-HISTORY/`
-Material reconstruido, derivado o histórico que debe conservarse para trazabilidad pero no utilizarse como fuente canónica.
-
-## ¿Dónde va mi archivo? (leer antes de guardar un documento nuevo)
-
-Hay **16 carpetas fijas (00–15)**. En la raíz solo va este `README.md`. No se crean carpetas nuevas en la raíz, no se guardan archivos sueltos en la raíz y no se repiten números. Si un documento no entra en ninguna fila, la duda se resuelve en `00-GOVERNANCE` antes de crear nada. El test `apps/wapsell-remix/tests/docs-structure.test.ts` hace cumplir estas reglas.
-
-| Si el documento es… | Va en |
+| Dimensión | Ejemplos |
 |---|---|
-| Una regla sobre la documentación, un índice, un manifiesto o una reorganización | `00-GOVERNANCE/` |
-| Una fuente original (pedido, material recibido) sin procesar | `01-SOURCES/` |
-| Un relevamiento, un taller o un conflicto todavía abierto | `02-DISCOVERY/` |
-| Una decisión del Owner o técnica (D-xx, OR-B4-xxx) | `03-DECISIONS/` (y se anota en `00-DECISION-REGISTER.md`) |
-| Una descripción verificada de cómo funciona **hoy** el código | `04-ASIS/` |
-| Un requisito | `05-REQUIREMENTS/` |
-| Una especificación: aprobada en `CANONICAL/`, en borrador en `DRAFTS/`, por tema en `SPECIALIZED/` | `06-SPECIFICATIONS/` |
-| Arquitectura, contratos de API, invariantes o diseño de tests | `07-DESIGN/` |
-| Cómo **tiene que** quedar un dominio (estado objetivo) | `08-TOBE/` |
-| Qué hay que cambiar para pasar de hoy al objetivo | `09-TRANSFORMATION/` |
-| Una matriz que vincula requisitos, specs, código y tests | `10-TRACEABILITY/` |
-| Un plan vigente, un roadmap, fases, tareas o entregas | `11-IMPLEMENTATION-READINESS/` |
-| Trabajo detallado de un dominio (paquetes de diseño) | `12-DOMAIN-WORK/` |
-| Una auditoría, un informe de verificación o evidencia de CI | `13-AUDIT/` |
-| Un runbook, un procedimiento operativo, observabilidad o deuda técnica | `14-OPERATIONS/` |
-| Un documento reemplazado, viejo o reconstruido | `15-HISTORY/` |
+| Estado documental | PROPOSED, DRAFT, APPROVED, SUPERSEDED, HISTORICAL, RETRACTED |
+| Estado de implementación | NOT_STARTED, IN_PROGRESS, IMPLEMENTED, VERIFIED_BY_TEST, VERIFIED_BY_EXECUTION, ACCEPTED_RISK |
+| Estado de autorización | NOT_AUTHORIZED, AUTHORIZED_WITHIN_SCOPE, APPROVAL_REQUIRED, BLOCKED |
 
-**Nombre del archivo:** `NN-TEMA[-vX.Y][-AAAA-MM-DD].md`, en mayúsculas y con guiones.
+Un documento aprobado no demuestra implementación. Una implementación existente no autoriza cambios futuros. Una prueba definida no demuestra que haya sido ejecutada.
 
-**Cabecera obligatoria:** **Estado** (DRAFT / PROPOSED / APPROVED / SUPERSEDED), **Fecha** y **Relación** (qué reemplaza o de qué depende).
+## Mapa de las 16 secciones
 
-Cada carpeta tiene su propio `README.md` con lo que va y lo que no va en ella.
+La estructura SDD existente se conserva como ciclo de vida de evidencia y decisiones. No se reemplaza por una segunda taxonomía paralela.
 
-## Reglas de autoridad
+| Sección | Responsabilidad | Rutas indexadas* |
+|---|---|---:|
+| `00-GOVERNANCE` | Autoridad, políticas, evidencia y reglas documentales | 17 |
+| `01-SOURCES` | Fuentes originales, inventario y clasificación | 16 |
+| `02-DISCOVERY` | Conflictos, descubrimiento y workshops | 46 |
+| `03-DECISIONS` | Decisiones, Owner Rulings y cierres | 83 |
+| `04-ASIS` | Estado actual y evidencia | 18 |
+| `05-REQUIREMENTS` | Requisitos funcionales y no funcionales | 3 |
+| `06-SPECIFICATIONS` | Especificaciones generales, especializadas y drafts | 27 |
+| `07-DESIGN` | Arquitectura, contratos, invariantes y tests/evals | 65 |
+| `08-TOBE` | Estado objetivo por dominio y procesos | 18 |
+| `09-TRANSFORMATION` | Brechas, cambios y migraciones | 60 |
+| `10-TRACEABILITY` | Relaciones entre requisitos, diseño, código y evidencia | 13 |
+| `11-IMPLEMENTATION-READINESS` | Planes, tareas, preparación y entregas | 63 |
+| `12-DOMAIN-WORK` | Paquetes de trabajo específicos de dominio | 56 |
+| `13-AUDIT` | Auditorías, verificaciones y evidencia histórica | 73 |
+| `14-OPERATIONS` | Operación, observabilidad, runbooks y deuda técnica | 8 |
+| `15-HISTORY` | Versiones anteriores, reconstrucciones y material histórico | 80 |
 
-No asumir que un documento está aprobado por el solo hecho de existir.
+*Los valores son cantidades de rutas (archivos y directorios) del baseline indicado, no cantidades de documentos aprobados. Se deben recalcular al actualizar el inventario.*
 
-La evidencia debe clasificarse como:
+## Cómo usar esta estructura
 
-- **VERIFICADO POR CÓDIGO**
-- **VERIFICADO POR TEST**
-- **VERIFICADO POR EJECUCIÓN**
-- **DOCUMENTADO**
-- **NO DETERMINABLE CON LA INFORMACIÓN DISPONIBLE**
+- **Gobierno y autoridad:** `00-GOVERNANCE` y `03-DECISIONS`.
+- **Descubrimiento:** `01-SOURCES` y `02-DISCOVERY`.
+- **Definición de producto:** `05-REQUIREMENTS`, `06-SPECIFICATIONS`, `08-TOBE`.
+- **Diseño técnico:** `07-DESIGN`.
+- **Cambio y ejecución:** `09-TRANSFORMATION`, `11-IMPLEMENTATION-READINESS`, `12-DOMAIN-WORK`.
+- **Evidencia y control:** `04-ASIS`, `10-TRACEABILITY`, `13-AUDIT`.
+- **Operación e historia:** `14-OPERATIONS`, `15-HISTORY`.
 
-La documentación canónica no reemplaza la evidencia del código y los tests para describir el estado real.
+## Reglas para evitar duplicación
 
-## Regla de evolución
+1. Un artefacto canónico por responsabilidad; los demás documentos lo referencian.
+2. Los documentos de dominio no redefinen identidad, tenancy, permisos, auditoría, eventos, integraciones u observabilidad: consumen sus contratos transversales.
+3. AS-IS describe lo observado; TO-BE describe lo deseado; Transformation describe el cambio entre ambos.
+4. Los procesos de negocio se catalogan en TO-BE y se vinculan a dominios, casos de uso, decisiones y controles.
+5. La evidencia de código, tests, CI y ejecución se registra con SHA y referencias concretas.
+6. No mover masivamente archivos hasta completar un mapa de enlaces y referencias. Esta reorganización inicial mantiene las rutas existentes para no romper vínculos.
+7. Los artefactos propuestos en esta rama no elevan el estado de aprobación de documentos preexistentes.
 
-La reorganización es documental. No cambia requisitos, decisiones, contratos, invariants, arquitectura, schema, datos ni implementación.
+## Reconciliación pendiente
 
-Los documentos reconstruidos permanecen accesibles bajo `15-HISTORY/RECONSTRUCTED-DRAFTS/` y no se promocionan automáticamente a canonical.
+La estructura conserva material que requiere clasificación documental y técnica. En particular:
+- documentos de gobierno que siguen PROPOSED;
+- decisiones posteriores a las fechas de reconciliación de registros antiguos;
+- AS-IS con baselines anteriores;
+- requisitos y especificaciones especializadas en borrador;
+- matrices de trazabilidad antiguas;
+- documentación genérica de `docs/` que contradice el stack o los workflows actuales;
+- paquetes de dominio que no están integrados completamente en la cadena R1–R8.
 
-## Próximo ciclo
-
-La secuencia documental continúa con:
-
-`R8 REVIEW / APPROVAL → READY TASKS → IMPLEMENTATION → VALIDATION → EVIDENCE → DELIVERY`
-
-Cualquier promoción de un artefacto de PROPOSED/DRAFT a APPROVED requiere la autoridad correspondiente y debe quedar trazable.
+La fase siguiente debe actualizar los registros y documentos canónicos por prioridad, sin reescribir la historia ni inferir aprobaciones.
