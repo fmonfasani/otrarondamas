@@ -16,6 +16,12 @@ check "B3 run of a known commit" 'completed:success#*' "$(run_state .github/work
 check "B4 run of a known commit" 'completed:success#*' "$(run_state .github/workflows/b4-verification.yml "$KNOWN")"
 check "unknown commit has no run" 'missing' "$(run_state .github/workflows/b4-verification.yml 0000000000000000000000000000000000000000)"
 
+# Pinned regression case: this main commit has a completed, failed SonarCloud Quality Gate.
+SONAR_FAILED=25e8e819069e49ff2c36b29dd0f8c858ffcba6b8
+check "SonarCloud failure is visible for exact SHA" 'completed:failure#*' "$(check_state "SonarCloud Code Analysis" "$SONAR_FAILED")"
+wait_for_check "SonarCloud Code Analysis" "$SONAR_FAILED" 2 >/dev/null 2>&1
+check "wait_for_check blocks a failed Quality Gate" '1' "$?"
+
 gh_get "repos/$GITHUB_REPOSITORY/actions/runs/1" >/dev/null 2>&1; check "404 is reported as 404" '4' "$?"
 GH_API_MAX_ATTEMPTS=1 gh_get "repos/$GITHUB_REPOSITORY/commits/not-a-sha" >/dev/null 2>&1; check "422 is reported as 422" '5' "$?"
 
