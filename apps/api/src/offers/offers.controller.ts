@@ -134,7 +134,7 @@ export class OffersController {
 
     return db.$transaction(async (tx) => {
       const data: Prisma.OfertaUncheckedCreateInput = {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: dto.nombre.trim(),
         tipo: dto.tipo,
         descuentoPorcentaje: dto.tipo === 'PORCENTAJE' ? dto.descuentoPorcentaje : null,
@@ -149,7 +149,7 @@ export class OffersController {
       if (products.length > 0) {
         await tx.ofertaProducto.createMany({
           data: products.map((p) => ({
-            empresaId: companyId,
+            businessId: companyId,
             ofertaId: offer.id,
             productoId: p.id,
           })),

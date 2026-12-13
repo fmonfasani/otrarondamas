@@ -49,7 +49,7 @@ export class PresentationsService {
       return await db.$transaction(async (tx) => {
         const created = await tx.presentacion.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             productoId,
             nombre: dto.nombre,
             factorConversion: dto.factorConversion,

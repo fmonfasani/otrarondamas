@@ -44,7 +44,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     familyA = await prisma.familia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `B3 Familia A ${suffix}`,
         prefijo: 'BFA',
       },
@@ -52,7 +52,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `B3 Subfamilia A ${suffix}`,
         prefijo: 'BSA',
@@ -61,7 +61,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `B3 Tipo A ${suffix}`,
         prefijo: 'BTA',
@@ -70,7 +70,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `B3 Subtipo A ${suffix}`,
         prefijo: 'BXA',
@@ -80,7 +80,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     familyB = await prisma.familia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `B3 Familia B ${suffix}`,
         prefijo: 'BFB',
       },
@@ -88,7 +88,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `B3 Subfamilia B ${suffix}`,
         prefijo: 'BSB',
@@ -97,7 +97,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `B3 Tipo B ${suffix}`,
         prefijo: 'BTB',
@@ -106,7 +106,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `B3 Subtipo B ${suffix}`,
         prefijo: 'BXB',
@@ -133,7 +133,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     productA = await prisma.producto.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Product A',
         codigoInterno: `B3PA${suffix}`,
         familiaId: familyA.id,
@@ -148,7 +148,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     productB = await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Product B',
         codigoInterno: `B3PB${suffix}`,
         familiaId: familyB.id,
@@ -190,7 +190,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     ruleA = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Regla A',
         nivelRequerido: 'VIP',
         descuentoPorcentaje: 10,
@@ -199,7 +199,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     ruleB = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Regla B',
         nivelRequerido: 'VIP',
         descuentoPorcentaje: 20,
@@ -506,7 +506,7 @@ describe('B3 tenant isolation — execution candidates', () => {
                   connectOrCreate: {
                     where: { id: productB.id },
                     create: {
-                      empresaId: companyB.id,
+                      businessId: companyB.id,
                       nombre: 'SHOULD-NOT-CREATE',
                       codigoInterno: `B3RI${Date.now()}`,
                       familiaId: familyB.id,

@@ -61,14 +61,14 @@ describe('P43 — presentaciones en carrito, pedido y venta (F1c)', () => {
     await prisma.lote.updateMany({ where: { productoId: product }, data: { cantidad: 20 } });
     pack = (
       await prisma.presentacion.create({
-        data: { empresaId: shop.id, productoId: product, nombre: 'Pack x6', factorConversion: 6 },
+        data: { businessId: shop.id, productoId: product, nombre: 'Pack x6', factorConversion: 6 },
       })
     ).id;
     // A box of 12 with a hand-set price of 100 (8,33 per bottle → 99,96).
     box = (
       await prisma.presentacion.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           productoId: product,
           nombre: 'Caja x12',
           factorConversion: 12,
@@ -80,7 +80,7 @@ describe('P43 — presentaciones en carrito, pedido y venta (F1c)', () => {
     otherPack = (
       await prisma.presentacion.create({
         data: {
-          empresaId: other.id,
+          businessId: other.id,
           productoId: theirs.id,
           nombre: 'Pack x6',
           factorConversion: 6,

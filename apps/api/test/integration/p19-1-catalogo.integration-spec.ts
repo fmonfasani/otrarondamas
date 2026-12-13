@@ -98,7 +98,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const base = await prisma.producto.findUniqueOrThrow({ where: { id: of } });
     const created = await prisma.producto.create({
       data: {
-        empresaId: base.empresaId,
+        businessId: base.businessId,
         nombre: `P19-1 Product ${letter} ${suffix}`,
         codigoInterno: `P191-${letter}-${suffix}`,
         familiaId: base.familiaId,
@@ -113,7 +113,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     });
     await prisma.lote.create({
       data: {
-        empresaId: base.empresaId,
+        empresaId: base.businessId,
         productoId: created.id,
         numeroLote: `L-${letter}-${suffix}`,
         vencimiento: new Date('2099-01-01'),

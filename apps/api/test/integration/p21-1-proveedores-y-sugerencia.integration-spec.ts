@@ -252,10 +252,10 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
 
   it("F2b: the supplier's box, minimum and list date shape the suggestion and the draft", async () => {
     const box = await prisma.presentacion.create({
-      data: { empresaId: shop.id, productoId: ids.Yerba, nombre: 'Caja x6', factorConversion: 6 },
+      data: { businessId: shop.id, productoId: ids.Yerba, nombre: 'Caja x6', factorConversion: 6 },
     });
     const foreign = await prisma.presentacion.create({
-      data: { empresaId: shop.id, productoId: ids.Sal, nombre: 'Bolsa x10', factorConversion: 10 },
+      data: { businessId: shop.id, productoId: ids.Sal, nombre: 'Bolsa x10', factorConversion: 10 },
     });
     await api('put', `/proveedores/${ids.distri}/productos/${ids.Yerba}`, 'stock')
       .send({ presentacionId: foreign.id })

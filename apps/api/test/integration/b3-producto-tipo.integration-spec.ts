@@ -27,7 +27,7 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
   const uniqueCode = (id: string) => `B3TP-${id}-${suffix}-${++sequence}`;
 
   const productData = (hier: Hierarchy, typeId: string, internalCode: string) => ({
-    empresaId: hier.empresaId,
+    businessId: hier.empresaId,
     nombre: `B3 TP ${internalCode}`,
     codigoInterno: internalCode,
     familiaId: hier.familiaId,
@@ -58,12 +58,16 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
       select: { id: true },
     });
     const family = await prisma.familia.create({
-      data: { empresaId: company.id, nombre: `B3 TP Familia ${label} ${s}`, prefijo: `F${label}Q` },
+      data: {
+        businessId: company.id,
+        nombre: `B3 TP Familia ${label} ${s}`,
+        prefijo: `F${label}Q`,
+      },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         familiaId: family.id,
         nombre: `B3 TP Sub ${label} ${s}`,
         prefijo: `S${label}Q`,
@@ -72,7 +76,7 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         subfamiliaId: subfamily.id,
         nombre: `B3 TP Tipo ${label} ${s}`,
         prefijo: `T${label}Q`,
@@ -81,7 +85,7 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         tipoId: type.id,
         nombre: `B3 TP Subtipo ${label} ${s}`,
         prefijo: `X${label}Q`,
@@ -109,7 +113,7 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
   afterAll(async () => {
     const hierarchies = [hierA, hierB];
     await prisma.producto.deleteMany({
-      where: { empresaId: { in: hierarchies.map((j) => j.empresaId) } },
+      where: { businessId: { in: hierarchies.map((j) => j.empresaId) } },
     });
     await prisma.subtipo.deleteMany({ where: { id: { in: hierarchies.map((j) => j.subtipoId) } } });
     await prisma.tipo.deleteMany({ where: { id: { in: hierarchies.map((j) => j.tipoId) } } });
@@ -125,10 +129,10 @@ describe('B3 relation isolation — Producto.tipo ownership candidate', () => {
     const db = scopedPrisma.forCompany(hierA.empresaId);
     const created = await db.producto.create({
       data: productData(hierA, hierA.tipoId, uniqueCode('01')),
-      select: { empresaId: true, tipoId: true },
+      select: { businessId: true, tipoId: true },
     });
 
-    expect(created.empresaId).toBe(hierA.empresaId);
+    expect(created.businessId).toBe(hierA.empresaId);
     expect(created.tipoId).toBe(hierA.tipoId);
   });
 

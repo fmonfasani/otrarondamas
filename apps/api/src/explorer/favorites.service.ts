@@ -76,13 +76,13 @@ export class FavoritesService {
             id: true,
             nombre: true,
             marca: true,
-            empresaId: true,
+            businessId: true,
             Empresa: { select: { nombre: true, slug: true } },
           },
         },
       },
     });
-    const stores = [...new Set(rows.map((r) => r.Producto.empresaId))];
+    const stores = [...new Set(rows.map((r) => r.Producto.businessId))];
     const available = new Map<string, Available>();
     await Promise.all(
       stores.map(async (id) => {

@@ -56,12 +56,12 @@ describe('C5B Phase 2: Cart API', () => {
 
     // Create test products with stock
     const familia = await prisma.familia.create({
-      data: { empresaId: testCompanyId, nombre: `C5B Fam ${Date.now()}`, prefijo: 'C5B' },
+      data: { businessId: testCompanyId, nombre: `C5B Fam ${Date.now()}`, prefijo: 'C5B' },
     });
 
     const subfamilia = await prisma.subfamilia.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         familiaId: familia.id,
         nombre: `C5B Sub ${Date.now()}`,
         prefijo: 'C5S',
@@ -70,7 +70,7 @@ describe('C5B Phase 2: Cart API', () => {
 
     const tipo = await prisma.tipo.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         subfamiliaId: subfamilia.id,
         nombre: `C5B Tipo ${Date.now()}`,
         prefijo: 'C5T',
@@ -79,7 +79,7 @@ describe('C5B Phase 2: Cart API', () => {
 
     const subtipo = await prisma.subtipo.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         tipoId: tipo.id,
         nombre: `C5B Subt ${Date.now()}`,
         prefijo: 'C5U',
@@ -89,7 +89,7 @@ describe('C5B Phase 2: Cart API', () => {
     // Product 1: 100.00, 10% discount, 50 stock
     const prod1 = await prisma.producto.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         familiaId: familia.id,
         subfamiliaId: subfamilia.id,
         tipoId: tipo.id,
@@ -118,7 +118,7 @@ describe('C5B Phase 2: Cart API', () => {
     // Product 2: 200.00, no discount, 100 stock
     const prod2 = await prisma.producto.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         familiaId: familia.id,
         subfamiliaId: subfamilia.id,
         tipoId: tipo.id,
@@ -151,12 +151,12 @@ describe('C5B Phase 2: Cart API', () => {
     await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
     await prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.producto.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.cliente.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.tipo.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.familia.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.familia.deleteMany({ where: { businessId: testCompanyId } });
 
     await storeEmpresa.release();
     await app.close();
@@ -359,13 +359,13 @@ describe('C5B Phase 2: Cart API', () => {
     it('should reject inactive product', async () => {
       const inactiveProduct = await prisma.producto.create({
         data: {
-          empresaId: testCompanyId,
-          familiaId: (await prisma.familia.findFirst({ where: { empresaId: testCompanyId } }))!.id,
+          businessId: testCompanyId,
+          familiaId: (await prisma.familia.findFirst({ where: { businessId: testCompanyId } }))!.id,
           subfamiliaId: (await prisma.subfamilia.findFirst({
-            where: { empresaId: testCompanyId },
+            where: { businessId: testCompanyId },
           }))!.id,
-          tipoId: (await prisma.tipo.findFirst({ where: { empresaId: testCompanyId } }))!.id,
-          subtipoId: (await prisma.subtipo.findFirst({ where: { empresaId: testCompanyId } }))!.id,
+          tipoId: (await prisma.tipo.findFirst({ where: { businessId: testCompanyId } }))!.id,
+          subtipoId: (await prisma.subtipo.findFirst({ where: { businessId: testCompanyId } }))!.id,
           nombre: 'Inactive Product',
           codigoInterno: 'INACTIVE',
           precioMinorista: '50.00',

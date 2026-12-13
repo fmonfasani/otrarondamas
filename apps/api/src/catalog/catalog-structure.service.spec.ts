@@ -56,21 +56,21 @@ describe('CatalogStructureService', () => {
     const result = await service.createCategory(scoped, 'company-a', ' Bebidas ');
 
     expect(tx.familia.create).toHaveBeenCalledWith({
-      data: { empresaId: 'company-a', nombre: 'Bebidas', prefijo: 'BEB' },
+      data: { businessId: 'company-a', nombre: 'Bebidas', prefijo: 'BEB' },
     });
     expect(tx.subfamilia.create).toHaveBeenCalledWith({
-      data: { empresaId: 'company-a', familiaId: 'fam-1', nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: 'company-a', familiaId: 'fam-1', nombre: 'General', prefijo: 'GEN' },
     });
     expect(tx.tipo.create).toHaveBeenCalledWith({
       data: {
-        empresaId: 'company-a',
+        businessId: 'company-a',
         subfamiliaId: 'sub-General',
         nombre: 'General',
         prefijo: 'GEN',
       },
     });
     expect(tx.subtipo.create).toHaveBeenCalledWith({
-      data: { empresaId: 'company-a', tipoId: 'tipo-1', nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: 'company-a', tipoId: 'tipo-1', nombre: 'General', prefijo: 'GEN' },
     });
     expect(result.subfamilias[0]).toMatchObject({ tipoId: 'tipo-1', subtipoId: 'subtipo-1' });
   });

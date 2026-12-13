@@ -85,7 +85,7 @@ describe('FixtureFactory', () => {
       const product = await factory.createProduct(tenant.id);
 
       expect(product.id).toBeDefined();
-      expect(product.empresaId).toBe(tenant.id);
+      expect(product.businessId).toBe(tenant.id);
       expect(product.familiaId).toBeDefined();
       expect(product.subfamiliaId).toBeDefined();
       expect(product.tipoId).toBeDefined();
@@ -96,26 +96,26 @@ describe('FixtureFactory', () => {
         where: { id: product.familiaId },
       });
       expect(familia).toBeDefined();
-      expect(familia.empresaId).toBe(tenant.id);
+      expect(familia.businessId).toBe(tenant.id);
 
       const subfamilia = await prismaService.subfamilia.findUnique({
         where: { id: product.subfamiliaId },
       });
       expect(subfamilia).toBeDefined();
-      expect(subfamilia.empresaId).toBe(tenant.id);
+      expect(subfamilia.businessId).toBe(tenant.id);
       expect(subfamilia.familiaId).toBe(product.familiaId);
 
       const tipo = await prismaService.tipo.findUnique({
         where: { id: product.tipoId },
       });
       expect(tipo).toBeDefined();
-      expect(tipo.empresaId).toBe(tenant.id);
+      expect(tipo.businessId).toBe(tenant.id);
 
       const subtipo = await prismaService.subtipo.findUnique({
         where: { id: product.subtipoId },
       });
       expect(subtipo).toBeDefined();
-      expect(subtipo.empresaId).toBe(tenant.id);
+      expect(subtipo.businessId).toBe(tenant.id);
       expect(subtipo.tipoId).toBe(product.tipoId);
     });
 
@@ -252,7 +252,7 @@ describe('FixtureFactory', () => {
       const regla = await factory.createReglaFidelizacion(tenant.id);
 
       expect(regla.id).toBeDefined();
-      expect(regla.empresaId).toBe(tenant.id);
+      expect(regla.businessId).toBe(tenant.id);
       expect(regla.nombre).toBeDefined();
       expect(regla.nivelRequerido).toBeDefined();
       expect(regla.descuentoPorcentaje).toBeDefined();
@@ -394,7 +394,7 @@ describe('FixtureFactory', () => {
       expect(empresaCount).toBe(0);
 
       const productCount = await prismaService.producto.count({
-        where: { empresaId: tenant.id },
+        where: { businessId: tenant.id },
       });
       expect(productCount).toBe(0);
 
@@ -404,7 +404,7 @@ describe('FixtureFactory', () => {
       expect(usuarioCount).toBe(0);
 
       const reglaCount = await prismaService.reglaFidelizacion.count({
-        where: { empresaId: tenant.id },
+        where: { businessId: tenant.id },
       });
       expect(reglaCount).toBe(0);
     });

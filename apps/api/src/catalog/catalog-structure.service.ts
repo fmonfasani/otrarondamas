@@ -33,7 +33,7 @@ export class CatalogStructureService {
         const taken = await tx.familia.findMany({ select: { prefijo: true } });
         const familia = await tx.familia.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             nombre: name,
             prefijo: derivePrefix(
               name,
@@ -77,7 +77,7 @@ export class CatalogStructureService {
     const taken = await tx.subfamilia.findMany({ where: { familiaId }, select: { prefijo: true } });
     const subfamilia = await tx.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId,
         nombre,
         prefijo:
@@ -88,7 +88,7 @@ export class CatalogStructureService {
     });
     const tipo = await tx.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamilia.id,
         nombre: GENERAL_NAME,
         prefijo: GENERAL_PREFIX,
@@ -96,7 +96,7 @@ export class CatalogStructureService {
     });
     const subtipo = await tx.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: tipo.id,
         nombre: GENERAL_NAME,
         prefijo: GENERAL_PREFIX,

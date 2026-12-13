@@ -15,7 +15,7 @@ describe('P41 — presentaciones (F1a, base de datos)', () => {
   const presentation = (tag: string, data: Record<string, unknown>) =>
     prisma.presentacion.create({
       data: {
-        empresaId: shops[tag],
+        businessId: shops[tag],
         productoId: products[tag],
         nombre: `Pack ${Math.random()}`,
         factorConversion: 6,
@@ -40,7 +40,7 @@ describe('P41 — presentaciones (F1a, base de datos)', () => {
 
   afterAll(async () => {
     const companies = Object.values(shops);
-    await prisma.presentacion.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.presentacion.deleteMany({ where: { businessId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await prisma.$disconnect();
   });
@@ -72,7 +72,7 @@ describe('P41 — presentaciones (F1a, base de datos)', () => {
     await expect(
       prisma.presentacion.create({
         data: {
-          empresaId: shops.a,
+          businessId: shops.a,
           productoId: products.b,
           nombre: 'Cruzada',
           factorConversion: 6,

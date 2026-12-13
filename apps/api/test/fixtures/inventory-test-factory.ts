@@ -66,7 +66,7 @@ export class InventoryTestFactory {
     // Create category hierarchy
     const familia = await this.prisma.familia.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         nombre: `F1 Test Familia ${namespace}`,
         prefijo: 'F1T',
         activo: true,
@@ -75,7 +75,7 @@ export class InventoryTestFactory {
 
     const subfamilia = await this.prisma.subfamilia.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         familiaId: familia.id,
         nombre: `F1 Test Subfamilia ${namespace}`,
         prefijo: 'F1S',
@@ -85,7 +85,7 @@ export class InventoryTestFactory {
 
     const tipo = await this.prisma.tipo.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         subfamiliaId: subfamilia.id,
         nombre: `F1 Test Tipo ${namespace}`,
         prefijo: 'F1P',
@@ -95,7 +95,7 @@ export class InventoryTestFactory {
 
     const subtipo = await this.prisma.subtipo.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         tipoId: tipo.id,
         nombre: `F1 Test Subtipo ${namespace}`,
         prefijo: 'F1B',
@@ -106,7 +106,7 @@ export class InventoryTestFactory {
     // Create product
     const producto = await this.prisma.producto.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         familiaId: familia.id,
         subfamiliaId: subfamilia.id,
         tipoId: tipo.id,
@@ -128,11 +128,11 @@ export class InventoryTestFactory {
         // Delete in reverse dependency order
         await this.prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
         await this.prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.producto.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.subtipo.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.tipo.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.subfamilia.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.familia.deleteMany({ where: { empresaId: testCompanyId } });
+        await this.prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
+        await this.prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
+        await this.prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });
+        await this.prisma.subfamilia.deleteMany({ where: { businessId: testCompanyId } });
+        await this.prisma.familia.deleteMany({ where: { businessId: testCompanyId } });
         await this.prisma.empresa.deleteMany({ where: { id: testCompanyId } });
       } catch (_e) {
         // Silently ignore errors (e.g., if already deleted or constraints violated)

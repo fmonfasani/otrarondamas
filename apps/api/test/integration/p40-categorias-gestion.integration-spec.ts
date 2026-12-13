@@ -69,7 +69,7 @@ describe('P40 — gestión de categorías', () => {
   async function product(familiaId: string, sub: Chain, code: string) {
     return prisma.producto.create({
       data: {
-        empresaId: shops.shop,
+        businessId: shops.shop,
         nombre: `P40 ${code}`,
         codigoInterno: `P40-${code}-${suffix}`,
         familiaId,

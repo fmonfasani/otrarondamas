@@ -193,9 +193,9 @@ async function main() {
   console.log({ ownerAislamiento: ownerIsolation });
 
   const familyIsolation = await prisma.familia.upsert({
-    where: { empresaId_nombre: { empresaId: companyIsolation.id, nombre: 'General' } },
+    where: { businessId_nombre: { businessId: companyIsolation.id, nombre: 'General' } },
     update: {},
-    create: { nombre: 'General', prefijo: 'GEN', empresaId: companyIsolation.id },
+    create: { nombre: 'General', prefijo: 'GEN', businessId: companyIsolation.id },
   });
   const subfamilyIsolation = await prisma.subfamilia.upsert({
     where: { familiaId_nombre: { familiaId: familyIsolation.id, nombre: 'General' } },
@@ -203,7 +203,7 @@ async function main() {
     create: {
       nombre: 'General',
       prefijo: 'GEN',
-      empresaId: companyIsolation.id,
+      businessId: companyIsolation.id,
       familiaId: familyIsolation.id,
     },
   });
@@ -213,7 +213,7 @@ async function main() {
     create: {
       nombre: NAME_GEN,
       prefijo: PREFIX_GEN,
-      empresaId: companyIsolation.id,
+      businessId: companyIsolation.id,
       subfamiliaId: subfamilyIsolation.id,
     },
   });
@@ -223,21 +223,21 @@ async function main() {
     create: {
       nombre: NAME_GEN,
       prefijo: PREFIX_GEN,
-      empresaId: companyIsolation.id,
+      businessId: companyIsolation.id,
       tipoId: typeIsolation.id,
     },
   });
 
   const productIsolation = await prisma.producto.upsert({
     where: {
-      empresaId_codigoInterno: {
-        empresaId: companyIsolation.id,
+      businessId_codigoInterno: {
+        businessId: companyIsolation.id,
         codigoInterno: 'GEN-GEN-GEN-GEN-00000001',
       },
     },
     update: {},
     create: {
-      empresaId: companyIsolation.id,
+      businessId: companyIsolation.id,
       nombre: 'DEMO AISLAMIENTO - Producto de otra empresa',
       codigoInterno: 'GEN-GEN-GEN-GEN-00000001',
       codigoBarras: 'AISLAMIENTO-0001',
@@ -322,11 +322,11 @@ async function main() {
       data: hierarchyData.familias.map((f) => ({
         nombre: f.nombre,
         prefijo: f.prefijo,
-        empresaId: company.id,
+        businessId: company.id,
       })),
       skipDuplicates: true,
     });
-    const families = await prisma.familia.findMany({ where: { empresaId: company.id } });
+    const families = await prisma.familia.findMany({ where: { businessId: company.id } });
     const familyIdByPrefix = new Map(families.map((f) => [f.prefijo, f.id]));
     console.log(`Familias creadas/existentes: ${families.length}`);
 
@@ -336,13 +336,13 @@ async function main() {
       data: hierarchyData.subfamilias.map((s) => ({
         nombre: s.nombre,
         prefijo: s.prefijo,
-        empresaId: company.id,
+        businessId: company.id,
         familiaId: familyIdByPrefix.get(s.familiaPrefijo)!,
       })),
       skipDuplicates: true,
     });
     const subfamilies = await prisma.subfamilia.findMany({
-      where: { empresaId: company.id, familiaId: { in: [...familyIdByPrefix.values()] } },
+      where: { businessId: company.id, familiaId: { in: [...familyIdByPrefix.values()] } },
     });
     // Key = original department name (e.g. 'GOLOSINAS / CHOCOLATES'), exactly
     // as it comes in RetailRow.rubro — it is the only thing the source
@@ -365,7 +365,7 @@ async function main() {
       data: subfamilies.map((s) => ({
         nombre: NAME_GEN,
         prefijo: PREFIX_GEN,
-        empresaId: company.id,
+        businessId: company.id,
         subfamiliaId: s.id,
       })),
       skipDuplicates: true,
@@ -379,7 +379,7 @@ async function main() {
       data: types.map((t) => ({
         nombre: NAME_GEN,
         prefijo: PREFIX_GEN,
-        empresaId: company.id,
+        businessId: company.id,
         tipoId: t.id,
       })),
       skipDuplicates: true,
@@ -441,7 +441,7 @@ async function main() {
     const existingSkus = new Set(
       (
         await prisma.producto.findMany({
-          where: { empresaId: company.id, codigoInterno: { in: rowsWithSku.map((f) => f.sku) } },
+          where: { businessId: company.id, codigoInterno: { in: rowsWithSku.map((f) => f.sku) } },
           select: { codigoInterno: true },
         })
       ).map((p) => p.codigoInterno),
@@ -460,7 +460,7 @@ async function main() {
       const batch = newRows.slice(i, i + BATCH_SIZE);
       await prisma.producto.createMany({
         data: batch.map((f) => ({
-          empresaId: company.id,
+          businessId: company.id,
           nombre: f.row.nombre,
           codigoInterno: f.sku,
           codigoBarras: null, // No se inventa (ver LEEME_agente del catálogo fuente)

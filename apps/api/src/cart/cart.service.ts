@@ -96,7 +96,7 @@ export class CartService {
 
     // Verify product exists and belongs to this business
     const product = await db.producto.findFirst({
-      where: { id: productoId, empresaId: businessId, activo: true },
+      where: { id: productoId, businessId, activo: true },
       select: { id: true, nombre: true, unidadBase: true },
     });
     if (!product) {

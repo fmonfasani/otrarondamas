@@ -116,14 +116,14 @@ export class ExplorerService {
     const ids = visible.map((r) => r.id);
     const [published, covers, ordered] = await Promise.all([
       this.prisma.producto.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: { in: ids }, activo: true, publicado: true },
+        by: ['businessId'],
+        where: { businessId: { in: ids }, activo: true, publicado: true },
         _count: { _all: true },
       }),
       this.prisma.productoFoto.findMany({
-        where: { empresaId: { in: ids }, orden: 0, Producto: { activo: true, publicado: true } },
+        where: { businessId: { in: ids }, orden: 0, Producto: { activo: true, publicado: true } },
         select: {
-          empresaId: true,
+          businessId: true,
           productoId: true,
           id: true,
           Producto: { select: { destacado: true } },
@@ -141,13 +141,13 @@ export class ExplorerService {
       }),
     ]);
     const withProducts = new Set(
-      published.filter((p) => p._count._all > 0).map((p) => p.empresaId),
+      published.filter((p) => p._count._all > 0).map((p) => p.businessId),
     );
     const coverOf = new Map<string, { productoId: string; fotoId: string; destacado: boolean }>();
     for (const c of covers) {
-      const known = coverOf.get(c.empresaId);
+      const known = coverOf.get(c.businessId);
       if (!known || (!known.destacado && c.Producto.destacado)) {
-        coverOf.set(c.empresaId, {
+        coverOf.set(c.businessId, {
           productoId: c.productoId,
           fotoId: c.id,
           destacado: c.Producto.destacado,

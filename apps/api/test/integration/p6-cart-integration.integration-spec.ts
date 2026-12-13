@@ -21,12 +21,12 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
 
   const mkHierarchy = async (companyId: string, tag: string) => {
     const family = await prisma.familia.create({
-      data: { empresaId: companyId, nombre: `P6 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+      data: { businessId: companyId, nombre: `P6 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: family.id,
         nombre: `P6 Sub ${tag} ${suffix}`,
         prefijo: `S${tag}`,
@@ -35,7 +35,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamily.id,
         nombre: `P6 Tipo ${tag} ${suffix}`,
         prefijo: `T${tag}`,
@@ -44,7 +44,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: type.id,
         nombre: `P6 Subtipo ${tag} ${suffix}`,
         prefijo: `U${tag}`,
@@ -58,7 +58,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     counter += 1;
     return prisma.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `P6 Prod ${counter} ${suffix}`,
         codigoInterno: `P6-${counter}-${suffix}`,
         familiaId: hier.family.id,

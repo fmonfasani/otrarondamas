@@ -274,7 +274,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const familia2 = await prisma.familia.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           nombre: 'Other Familia',
           prefijo: 'OFA',
           activo: true,
@@ -283,7 +283,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const subfamilia2 = await prisma.subfamilia.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           familiaId: familia2.id,
           nombre: 'Other Sub',
           prefijo: 'OFS',
@@ -293,7 +293,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const tipo2 = await prisma.tipo.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           subfamiliaId: subfamilia2.id,
           nombre: 'Other Type',
           prefijo: 'OFT',
@@ -303,7 +303,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const subtipo2 = await prisma.subtipo.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           tipoId: tipo2.id,
           nombre: 'Other Sub',
           prefijo: 'OFS',
@@ -313,7 +313,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const otherProduct = await prisma.producto.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           familiaId: familia2.id,
           subfamiliaId: subfamilia2.id,
           tipoId: tipo2.id,
@@ -360,10 +360,10 @@ describe('F1: Inventory Security & Integrity', () => {
       // Cleanup
       await prisma.lote.delete({ where: { id: otherLote.id } });
       await prisma.producto.delete({ where: { id: otherProduct.id } });
-      await prisma.subtipo.deleteMany({ where: { empresaId: otherCompany.id } });
-      await prisma.tipo.deleteMany({ where: { empresaId: otherCompany.id } });
-      await prisma.subfamilia.deleteMany({ where: { empresaId: otherCompany.id } });
-      await prisma.familia.deleteMany({ where: { empresaId: otherCompany.id } });
+      await prisma.subtipo.deleteMany({ where: { businessId: otherCompany.id } });
+      await prisma.tipo.deleteMany({ where: { businessId: otherCompany.id } });
+      await prisma.subfamilia.deleteMany({ where: { businessId: otherCompany.id } });
+      await prisma.familia.deleteMany({ where: { businessId: otherCompany.id } });
       await prisma.empresa.delete({ where: { id: otherCompany.id } });
     });
   });

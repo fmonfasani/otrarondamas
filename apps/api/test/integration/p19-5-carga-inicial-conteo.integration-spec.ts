@@ -30,20 +30,20 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
 
   async function product(name: string, controlaVencimiento: boolean, costo: number) {
     const fam = await prisma.familia.create({
-      data: { empresaId: company, nombre: `P19-5 F ${name} ${suffix}`, prefijo: name.slice(0, 2) },
+      data: { businessId: company, nombre: `P19-5 F ${name} ${suffix}`, prefijo: name.slice(0, 2) },
     });
     const sub = await prisma.subfamilia.create({
-      data: { empresaId: company, familiaId: fam.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: company, familiaId: fam.id, nombre: 'General', prefijo: 'GEN' },
     });
     const tipo = await prisma.tipo.create({
-      data: { empresaId: company, subfamiliaId: sub.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: company, subfamiliaId: sub.id, nombre: 'General', prefijo: 'GEN' },
     });
     const subtipo = await prisma.subtipo.create({
-      data: { empresaId: company, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: company, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
     });
     const created = await prisma.producto.create({
       data: {
-        empresaId: company,
+        businessId: company,
         nombre: `P19-5 ${name} ${suffix}`,
         codigoInterno: `P195-${name}-${suffix}`,
         familiaId: fam.id,
@@ -93,11 +93,11 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     await prisma.auditLog.deleteMany({ where: { empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId } });
     await prisma.lote.deleteMany({ where: { empresaId } });
-    await prisma.producto.deleteMany({ where: { empresaId } });
-    await prisma.subtipo.deleteMany({ where: { empresaId } });
-    await prisma.tipo.deleteMany({ where: { empresaId } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId } });
-    await prisma.familia.deleteMany({ where: { empresaId } });
+    await prisma.producto.deleteMany({ where: { businessId: empresaId } });
+    await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
+    await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
+    await prisma.familia.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();

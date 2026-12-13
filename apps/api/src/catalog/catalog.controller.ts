@@ -192,7 +192,7 @@ export class CatalogController {
       // OR-B4-046 rule 9: whether its lots carry an expiry date.
       controlaVencimiento: dto.controlaVencimiento,
       stockMinimo: dto.stockMinimo,
-      empresaId: companyId,
+      businessId: companyId,
     };
     // OR-B4-028: a typed code is kept (a duplicate is a 409); an omitted one is
     // generated and regenerated if another product took it in the meantime.

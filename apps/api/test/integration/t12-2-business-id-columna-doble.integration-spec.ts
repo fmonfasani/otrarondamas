@@ -93,7 +93,7 @@ describe('T12-2 — businessId como columna doble sincronizada (fase 2)', () => 
 
   it('an insert that sets only "empresaId" (the previous image) fills "businessId"', async () => {
     const { id } = await system.familia.create({
-      data: { empresaId: A, nombre: `T12-2 vieja ${suffix}`, prefijo: 'TVJ' },
+      data: { businessId: A, nombre: `T12-2 vieja ${suffix}`, prefijo: 'TVJ' },
       select: { id: true },
     });
     expect(await pair(id)).toEqual({ empresaId: A, businessId: A });
@@ -109,7 +109,7 @@ describe('T12-2 — businessId como columna doble sincronizada (fase 2)', () => 
 
   it('an update of either column carries the other; two different values are refused', async () => {
     const { id } = await system.familia.create({
-      data: { empresaId: A, nombre: `T12-2 mover ${suffix}`, prefijo: 'TMV' },
+      data: { businessId: A, nombre: `T12-2 mover ${suffix}`, prefijo: 'TMV' },
       select: { id: true },
     });
     await system.$executeRaw`UPDATE "Familia" SET "empresaId" = ${B} WHERE "id" = ${id}`;

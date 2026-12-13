@@ -13,14 +13,7 @@ import { Prisma } from '@prisma/client';
  */
 export const MODELS_WITH_COMPANY_ID = [
   'Usuario',
-  'Producto',
-  'Familia',
-  'Subfamilia',
-  'Tipo',
-  'Subtipo',
   'ProductoProveedor',
-  'Presentacion',
-  'PropuestaCatalogoBase',
   'Lote',
   'Cliente',
   'DevolucionCliente',
@@ -52,7 +45,6 @@ export const MODELS_WITH_COMPANY_ID = [
   'Autorizacion',
   'PagoProveedor',
   'DevolucionProveedor',
-  'ReglaFidelizacion',
   'Invitacion',
   // ADR-DAT-020 (INIT-019 PR 4): lines that now carry their business.
   'VentaItem',
@@ -61,14 +53,8 @@ export const MODELS_WITH_COMPANY_ID = [
   // INIT-019 PR 4, module 2: purchase and supplier return lines.
   'CompraItem',
   'DevolucionProveedorItem',
-  // OR-B4-046 rule 12: product photos, born with their business (ADR-DAT-020).
-  'ProductoFoto',
-  'ImportacionCatalogo',
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
-  // OR-B4-046 §4.4 (stage C3): offers and their products, born with their business.
-  'Oferta',
-  'OfertaProducto',
   // INIT-019 PR 4, module 4a: cash openings, counts, closings, movements and payment applications.
   'AperturaCaja',
   'ArqueoCaja',
@@ -143,6 +129,20 @@ export const MODELS_WITH_BUSINESS_ID = [
   'AnalyticsAggregation',
   'AnalyticsDashboard',
   'AnalyticsEvent',
+  // Business-id rename, phase 1, domain «catálogo» (D1 §4.4): the Prisma field is businessId; the
+  // column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  'Familia',
+  'Subfamilia',
+  'Tipo',
+  'Subtipo',
+  'Producto',
+  'ProductoFoto',
+  'Presentacion',
+  'Oferta',
+  'OfertaProducto',
+  'ImportacionCatalogo',
+  'PropuestaCatalogoBase',
+  'ReglaFidelizacion',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

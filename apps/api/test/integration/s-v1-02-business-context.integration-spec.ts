@@ -87,12 +87,12 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
 
     // Product in B for no-bypass tests with forCompany().
     const familyRecord = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-02 Fam B ${suffix}`, prefijo: 'V1B' },
+      data: { businessId: companyB.id, nombre: `S-V1-02 Fam B ${suffix}`, prefijo: 'V1B' },
       select: { id: true },
     });
     const sub = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyRecord.id,
         nombre: `S-V1-02 Sub B ${suffix}`,
         prefijo: 'V1B',
@@ -101,7 +101,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     });
     const tip = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: sub.id,
         nombre: `S-V1-02 Tipo B ${suffix}`,
         prefijo: 'V1B',
@@ -110,7 +110,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     });
     const st = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: tip.id,
         nombre: `S-V1-02 St B ${suffix}`,
         prefijo: 'V1B',
@@ -119,7 +119,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     });
     await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-02 Prod B ${suffix}`,
         codigoInterno: `B3V1B${suffix}`,
         familiaId: familyRecord.id,
@@ -137,11 +137,11 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     const companies = [companyA.id, companyB.id];
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}@example.test` } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
@@ -194,10 +194,10 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     const ctx = await contexts.resolveForAuthenticatedUser(sessionOf(userA.id, companyA.id));
     const companyId = await contexts.resolveCompanyId(ctx.businessId);
     const db = scoped.forCompany(companyId);
-    const found = await db.producto.findMany({ where: { empresaId: companyId } });
+    const found = await db.producto.findMany({ where: { businessId: companyId } });
     // A has no products: its own empty set, no leak from B.
     expect(found).toEqual([]);
-    const productB = await prisma.producto.findFirstOrThrow({ where: { empresaId: companyB.id } });
+    const productB = await prisma.producto.findFirstOrThrow({ where: { businessId: companyB.id } });
     expect(await db.producto.findUnique({ where: { id: productB.id } })).toBeNull();
   });
 
@@ -211,7 +211,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
   it('T10: sin bypass — companyScopeExtension sigue negando lo ajeno', async () => {
     const scoped = new CompanyScopedPrismaService(prisma);
     const dbA = scoped.forCompany(companyA.id);
-    const productB = await prisma.producto.findFirstOrThrow({ where: { empresaId: companyB.id } });
+    const productB = await prisma.producto.findFirstOrThrow({ where: { businessId: companyB.id } });
     // findUnique post-check: foreign row → null, never the data.
     expect(await dbA.producto.findUnique({ where: { id: productB.id } })).toBeNull();
     // And the context does not alter that behavior.

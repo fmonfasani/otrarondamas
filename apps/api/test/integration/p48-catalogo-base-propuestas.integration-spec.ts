@@ -66,7 +66,7 @@ describe('P48 — propuestas al catálogo base (F1e E5)', () => {
     });
     await system.presentacion.create({
       data: {
-        empresaId: shop,
+        businessId: shop,
         productoId: productA,
         nombre: 'Caja x24',
         factorConversion: 24,
@@ -76,7 +76,7 @@ describe('P48 — propuestas al catálogo base (F1e E5)', () => {
   }, 60000);
 
   afterAll(async () => {
-    await system.propuestaCatalogoBase.deleteMany({ where: { empresaId: { in: [shop, other] } } });
+    await system.propuestaCatalogoBase.deleteMany({ where: { businessId: { in: [shop, other] } } });
     await system.usuario.deleteMany({ where: { id: user } });
     await deleteStoreCompanies(system, [shop, other]);
     await system.catalogoBase.deleteMany({ where: { nombre: { startsWith: 'P48 ' } } });

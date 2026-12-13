@@ -62,9 +62,9 @@ async function createFamilySubfamilyGen(companyId: string, oldCategoryName: stri
   // map it into the tree of 187 Subfamilias (those categories are empty
   // or almost empty, they are not part of the consolidated real catalog).
   const family = await prisma.familia.upsert({
-    where: { empresaId_nombre: { empresaId: companyId, nombre: oldCategoryName } },
+    where: { businessId_nombre: { businessId: companyId, nombre: oldCategoryName } },
     update: {},
-    create: { nombre: oldCategoryName, prefijo: PREFIX_GEN, empresaId: companyId },
+    create: { nombre: oldCategoryName, prefijo: PREFIX_GEN, businessId: companyId },
   });
   const subfamily = await prisma.subfamilia.upsert({
     where: { familiaId_nombre: { familiaId: family.id, nombre: oldCategoryName } },
@@ -72,7 +72,7 @@ async function createFamilySubfamilyGen(companyId: string, oldCategoryName: stri
     create: {
       nombre: oldCategoryName,
       prefijo: PREFIX_GEN,
-      empresaId: companyId,
+      businessId: companyId,
       familiaId: family.id,
     },
   });
@@ -82,14 +82,14 @@ async function createFamilySubfamilyGen(companyId: string, oldCategoryName: stri
     create: {
       nombre: NAME_GEN,
       prefijo: PREFIX_GEN,
-      empresaId: companyId,
+      businessId: companyId,
       subfamiliaId: subfamily.id,
     },
   });
   const subtype = await prisma.subtipo.upsert({
     where: { tipoId_nombre: { tipoId: type.id, nombre: NAME_GEN } },
     update: {},
-    create: { nombre: NAME_GEN, prefijo: PREFIX_GEN, empresaId: companyId, tipoId: type.id },
+    create: { nombre: NAME_GEN, prefijo: PREFIX_GEN, businessId: companyId, tipoId: type.id },
   });
   return { familia: family, subfamilia: subfamily, tipo: type, subtipo: subtype };
 }
@@ -117,24 +117,24 @@ async function main() {
       data: hierarchyData.familias.map((f) => ({
         nombre: f.nombre,
         prefijo: f.prefijo,
-        empresaId: company.id,
+        businessId: company.id,
       })),
       skipDuplicates: true,
     });
-    const families = await prisma.familia.findMany({ where: { empresaId: company.id } });
+    const families = await prisma.familia.findMany({ where: { businessId: company.id } });
     const familyIdByPrefix = new Map(families.map((f) => [f.prefijo, f.id]));
 
     await prisma.subfamilia.createMany({
       data: hierarchyData.subfamilias.map((s) => ({
         nombre: s.nombre,
         prefijo: s.prefijo,
-        empresaId: company.id,
+        businessId: company.id,
         familiaId: familyIdByPrefix.get(s.familiaPrefijo)!,
       })),
       skipDuplicates: true,
     });
     const subfamilies = await prisma.subfamilia.findMany({
-      where: { empresaId: company.id, familiaId: { in: [...familyIdByPrefix.values()] } },
+      where: { businessId: company.id, familiaId: { in: [...familyIdByPrefix.values()] } },
     });
     const subfamilyIdByDepartment = new Map(
       hierarchyData.subfamilias.map((s) => [
@@ -150,7 +150,7 @@ async function main() {
       data: subfamilies.map((s) => ({
         nombre: NAME_GEN,
         prefijo: PREFIX_GEN,
-        empresaId: company.id,
+        businessId: company.id,
         subfamiliaId: s.id,
       })),
       skipDuplicates: true,
@@ -164,7 +164,7 @@ async function main() {
       data: types.map((t) => ({
         nombre: NAME_GEN,
         prefijo: PREFIX_GEN,
-        empresaId: company.id,
+        businessId: company.id,
         tipoId: t.id,
       })),
       skipDuplicates: true,
@@ -217,7 +217,7 @@ async function main() {
     // that may already exist from a previous seed.ts run in this same
     // company, although in production there should be none yet).
     const lastProduct = await prisma.producto.findFirst({
-      where: { empresaId: company.id },
+      where: { businessId: company.id },
       orderBy: { codigoInterno: 'desc' },
       select: { codigoInterno: true },
     });

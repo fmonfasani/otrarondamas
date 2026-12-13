@@ -39,12 +39,16 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
       select: { id: true },
     });
     const family = await prisma.familia.create({
-      data: { empresaId: company.id, nombre: `B3 RF Familia ${label} ${s}`, prefijo: `${prefix}F` },
+      data: {
+        businessId: company.id,
+        nombre: `B3 RF Familia ${label} ${s}`,
+        prefijo: `${prefix}F`,
+      },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         familiaId: family.id,
         nombre: `B3 RF Sub ${label} ${s}`,
         prefijo: `${prefix}S`,
@@ -53,7 +57,7 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         subfamiliaId: subfamily.id,
         nombre: `B3 RF Tipo ${label} ${s}`,
         prefijo: `${prefix}T`,
@@ -62,7 +66,7 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         tipoId: type.id,
         nombre: `B3 RF Subtipo ${label} ${s}`,
         prefijo: `${prefix}X`,
@@ -73,7 +77,7 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
   };
 
   const ruleData = (companyId: string, subtypeId: string | undefined, name: string) => ({
-    empresaId: companyId,
+    businessId: companyId,
     nombre: name,
     nivelRequerido: 'NUEVO' as const,
     descuentoPorcentaje: 10,
@@ -96,11 +100,11 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });
@@ -110,10 +114,10 @@ describe('B3 relation isolation — ReglaFidelizacion.subtipo ownership candidat
     const name = uniqueName('01');
     const created = await db.reglaFidelizacion.create({
       data: ruleData(companyA.id, subtypeA.id, name),
-      select: { empresaId: true, subtipoId: true },
+      select: { businessId: true, subtipoId: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.subtipoId).toBe(subtypeA.id);
   });
 

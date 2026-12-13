@@ -99,7 +99,7 @@ export class FixtureFactory {
     const familia = await this.prisma.familia.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         nombre: `Family-${namespace.substring(0, 8)}`,
         prefijo: `FA${namespace.substring(0, 1).toUpperCase()}`,
         activo: true,
@@ -110,7 +110,7 @@ export class FixtureFactory {
     const subfamilia = await this.prisma.subfamilia.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         familiaId: familia.id,
         nombre: `Subfamily-${namespace.substring(0, 8)}`,
         prefijo: `SU${namespace.substring(1, 2).toUpperCase()}`,
@@ -122,7 +122,7 @@ export class FixtureFactory {
     const tipo = await this.prisma.tipo.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         subfamiliaId: subfamilia.id,
         nombre: `Type-${namespace.substring(0, 8)}`,
         prefijo: `TY${namespace.substring(2, 3).toUpperCase()}`,
@@ -134,7 +134,7 @@ export class FixtureFactory {
     const subtipo = await this.prisma.subtipo.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         tipoId: tipo.id,
         nombre: `Subtype-${namespace.substring(0, 8)}`,
         prefijo: `SB${namespace.substring(3, 4).toUpperCase()}`,
@@ -146,7 +146,7 @@ export class FixtureFactory {
     const producto = await this.prisma.producto.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         familiaId: familia.id,
         subfamiliaId: subfamilia.id,
         tipoId: tipo.id,
@@ -289,7 +289,7 @@ export class FixtureFactory {
     return await this.prisma.reglaFidelizacion.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         nombre: overrides?.nombre || `Loyalty-${namespace.substring(0, 8)}`,
         nivelRequerido: overrides?.nivelRequerido || 'NUEVO',
         descuentoPorcentaje: overrides?.descuentoPorcentaje || 5,
@@ -438,20 +438,20 @@ export class FixtureFactory {
     await this.prisma.compra.deleteMany({ where: { empresaId: tenantId } });
     await this.prisma.lote.deleteMany({ where: { empresaId: tenantId } });
     await this.prisma.reglaFidelizacion.deleteMany({
-      where: { empresaId: tenantId },
+      where: { businessId: tenantId },
     });
     await this.prisma.roleTemplate.deleteMany({
       where: { empresaId: tenantId },
     });
     await this.prisma.usuario.deleteMany({ where: { empresaId: tenantId } });
     await this.prisma.proveedor.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.producto.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.subtipo.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.tipo.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.producto.deleteMany({ where: { businessId: tenantId } });
+    await this.prisma.subtipo.deleteMany({ where: { businessId: tenantId } });
+    await this.prisma.tipo.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.subfamilia.deleteMany({
-      where: { empresaId: tenantId },
+      where: { businessId: tenantId },
     });
-    await this.prisma.familia.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.familia.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.empresa.deleteMany({ where: { id: tenantId } });
   }
 }

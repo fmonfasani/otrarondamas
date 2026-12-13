@@ -110,7 +110,7 @@ export class BaseCatalogUpdatesService {
           orden += 10;
           await tx.presentacion.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: product.id,
               nombre: pack.nombre,
               factorConversion: pack.factor,

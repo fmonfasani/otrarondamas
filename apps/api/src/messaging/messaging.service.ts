@@ -1266,7 +1266,7 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const product = await this.prisma.producto.findFirst({
-      where: { id: productoId, empresaId: context.businessId, activo: true, publicado: true },
+      where: { id: productoId, businessId: context.businessId, activo: true, publicado: true },
       select: { id: true, nombre: true, precioMinorista: true },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
@@ -2659,7 +2659,7 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.userId) throw new ForbiddenException('Solo el equipo comparte productos');
     const product = await this.prisma.producto.findFirst({
-      where: { id: productoId, empresaId: context.businessId, activo: true },
+      where: { id: productoId, businessId: context.businessId, activo: true },
       select: { id: true, nombre: true, precioMinorista: true },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
@@ -2959,7 +2959,7 @@ export class MessagingService {
         break;
       case MessagingAssociationType.PRODUCT:
         exists = !!(await db.producto.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId },
           select: { id: true },
         }));
         break;
@@ -3005,7 +3005,7 @@ export class MessagingService {
       }
       case MessagingAssociationType.PRODUCT: {
         const row = await db.producto.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId },
           select: { nombre: true, codigoInterno: true },
         });
         return row ? row.nombre : 'Producto no disponible';

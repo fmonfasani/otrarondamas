@@ -74,7 +74,7 @@ export class BaseCatalogProposalsService {
     };
     return db.propuestaCatalogoBase.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: productId,
         usuarioId: userId,
         datos: datos as unknown as Prisma.InputJsonValue,

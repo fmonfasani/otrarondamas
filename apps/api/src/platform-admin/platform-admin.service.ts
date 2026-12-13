@@ -283,8 +283,8 @@ export class PlatformAdminService {
         _count: { _all: true },
       }),
       this.prisma.producto.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness, activo: true },
+        by: ['businessId'],
+        where: { businessId: byBusiness, activo: true },
         _count: { _all: true },
       }),
       this.prisma.cliente.groupBy({
@@ -326,7 +326,7 @@ export class PlatformAdminService {
     const count = <T extends { _count: { _all: number } }>(rows: T[], key: (r: T) => string) =>
       new Map(rows.map((r) => [key(r), r._count._all]));
     const teamOf = count(team, (r) => r.businessId);
-    const productsOf = count(products, (r) => r.empresaId);
+    const productsOf = count(products, (r) => r.businessId);
     const customersOf = count(customers, (r) => r.empresaId);
     const ordersOf = count(orders, (r) => r.empresaId);
     const salesOf = new Map(sales.map((r) => [r.empresaId, Number(r._sum.total ?? 0)]));

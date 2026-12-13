@@ -57,12 +57,16 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
       select: { id: true },
     });
     const family = await prisma.familia.create({
-      data: { empresaId: company.id, nombre: `B3 MS Familia ${label} ${s}`, prefijo: `${prefix}F` },
+      data: {
+        businessId: company.id,
+        nombre: `B3 MS Familia ${label} ${s}`,
+        prefijo: `${prefix}F`,
+      },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         familiaId: family.id,
         nombre: `B3 MS Sub ${label} ${s}`,
         prefijo: `${prefix}S`,
@@ -71,7 +75,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         subfamiliaId: subfamily.id,
         nombre: `B3 MS Tipo ${label} ${s}`,
         prefijo: `${prefix}T`,
@@ -80,7 +84,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         tipoId: type.id,
         nombre: `B3 MS Subtipo ${label} ${s}`,
         prefijo: `${prefix}X`,
@@ -113,7 +117,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
 
     productA = await prisma.producto.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `B3 MS Producto A ${suffix}`,
         codigoInterno: `B3MSPA${suffix}`,
         familiaId: hierA.familia.id,
@@ -128,7 +132,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     productB = await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `B3 MS Producto B ${suffix}`,
         codigoInterno: `B3MSPB${suffix}`,
         familiaId: hierB.familia.id,
@@ -223,13 +227,13 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
     // Stage D1: each reception links the product to its supplier.
     await prisma.productoProveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { id: supplierA.id } });
     await prisma.usuario.deleteMany({ where: { id: userA.id } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

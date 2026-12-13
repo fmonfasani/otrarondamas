@@ -306,7 +306,7 @@ export class CatalogImportService {
     const record = await db.importacionCatalogo.create({
       data: {
         id,
-        empresaId: companyId,
+        businessId: companyId,
         usuarioId: userId,
         archivoNombre: (file.originalname || 'importacion.xlsx').slice(0, 200),
         archivoHash: createHash('sha256').update(file.buffer).digest('hex'),
@@ -731,7 +731,7 @@ export class CatalogImportService {
         for (const [index, photo] of group.fotos.entries()) {
           const created = await tx.productoFoto.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: product.id,
               orden: kept.length + index + 1000,
               storageKey: `${companyId}/${photo.key}`,
@@ -819,7 +819,7 @@ export class CatalogImportService {
     });
     const product = await tx.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         codigoInterno: change.codigoInterno,
         codigoBarras: change.codigoBarras ?? null,
         nombre: change.nombre ?? change.codigoInterno,

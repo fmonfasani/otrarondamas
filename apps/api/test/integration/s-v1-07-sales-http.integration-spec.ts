@@ -110,12 +110,12 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
 
   const mkHierarchy = async (companyId: string, tag: string) => {
     const family = await prisma.familia.create({
-      data: { empresaId: companyId, nombre: `S-V1-07 H Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+      data: { businessId: companyId, nombre: `S-V1-07 H Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: family.id,
         nombre: `S-V1-07 H Sub ${tag} ${suffix}`,
         prefijo: `S${tag}`,
@@ -124,7 +124,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamily.id,
         nombre: `S-V1-07 H Tip ${tag} ${suffix}`,
         prefijo: `T${tag}`,
@@ -133,7 +133,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: type.id,
         nombre: `S-V1-07 H Subt ${tag} ${suffix}`,
         prefijo: `U${tag}`,
@@ -153,7 +153,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     counter += 1;
     return prisma.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S-V1-07 HProd ${counter} ${suffix}`,
         codigoInterno: `SV7H-${counter}-${suffix}`,
         familiaId: hier.family.id,
@@ -346,14 +346,14 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
@@ -643,7 +643,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await mkBatch(companyB.id, productB.id, 10);
     await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-07 H regla A ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 10,
@@ -652,7 +652,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
     await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-07 H regla B ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 50,

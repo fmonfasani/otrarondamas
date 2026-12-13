@@ -116,12 +116,12 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
 
     const mkHierarchy = async (companyId: string, tag: string) => {
       const family = await prisma.familia.create({
-        data: { empresaId: companyId, nombre: `S-V1-04 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+        data: { businessId: companyId, nombre: `S-V1-04 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
         select: { id: true },
       });
       const subfamily = await prisma.subfamilia.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           familiaId: family.id,
           nombre: `S-V1-04 Sub ${tag} ${suffix}`,
           prefijo: `S${tag}`,
@@ -130,7 +130,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
       });
       const type = await prisma.tipo.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           subfamiliaId: subfamily.id,
           nombre: `S-V1-04 Tip ${tag} ${suffix}`,
           prefijo: `T${tag}`,
@@ -139,7 +139,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
       });
       const subtype = await prisma.subtipo.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           tipoId: type.id,
           nombre: `S-V1-04 Subt ${tag} ${suffix}`,
           prefijo: `B${tag}`,
@@ -226,7 +226,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
       data: {
         nombre: `S-V1-04 Prod A ${suffix}`,
         codigoInterno: `SV4A-BASE-${suffix}`,
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         subfamiliaId: subfamilyA.id,
         tipoId: typeA.id,
@@ -241,7 +241,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
       data: {
         nombre: `S-V1-04 Prod B ${suffix}`,
         codigoInterno: `SV4B-BASE-${suffix}`,
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         subfamiliaId: subfamilyB.id,
         tipoId: typeB.id,
@@ -256,11 +256,11 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
@@ -275,7 +275,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     const listings = await catalog.listProducts(sessionOf(userA.id, companyA.id));
 
     expect(listings.map((p) => p.id)).toContain(productA.id);
-    expect(listings.every((p) => p.empresaId === companyA.id)).toBe(true);
+    expect(listings.every((p) => p.businessId === companyA.id)).toBe(true);
     expect(listings.some((p) => p.id === productB.id)).toBe(false);
     expect(spy).toHaveBeenCalledWith(companyA.id);
     spy.mockRestore();
@@ -292,9 +292,9 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     // B's row still exists, intact, under its company.
     const rowB = await prisma.producto.findUniqueOrThrow({
       where: { id: productB.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
-    expect(rowB.empresaId).toBe(companyB.id);
+    expect(rowB.businessId).toBe(companyB.id);
   });
 
   it('T3: jerarquía de A devuelve únicamente los 4 niveles de A', async () => {
@@ -315,7 +315,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     // And nothing of B at any level.
     expect(
       [...tree.familias, ...tree.subfamilias, ...tree.tipos, ...tree.subtipos].every(
-        (n) => n.empresaId === companyA.id,
+        (n) => n.businessId === companyA.id,
       ),
     ).toBe(true);
   });
@@ -326,12 +326,12 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
       sessionOf(userA.id, companyA.id),
     );
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: created.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
     const inB = await prismaFactory.forCompany(companyB.id).producto.findUnique({
       where: { id: created.id },
     });
@@ -347,9 +347,9 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     const created = await catalog.createProduct(dtoWithCompany, sessionOf(userA.id, companyA.id));
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: created.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('T6: Producto A + Familia B → rechazado y no persiste', async () => {
@@ -520,9 +520,9 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     );
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: created.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('I-SV4-09: CompanyScopedPrismaService + extension siguen siendo el enforcement', async () => {

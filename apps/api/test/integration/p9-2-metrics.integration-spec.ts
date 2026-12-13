@@ -699,7 +699,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     // Create product hierarchy
     const familia = await db.familia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `Test Familia ${Date.now()}`,
         prefijo: 'TF',
       },
@@ -707,7 +707,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
 
     const subfamilia = await db.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: familia.id,
         nombre: `Test Subfamilia ${Date.now()}`,
         prefijo: 'TS',
@@ -716,7 +716,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
 
     const tipo = await db.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamilia.id,
         nombre: `Test Tipo ${Date.now()}`,
         prefijo: 'TT',
@@ -725,7 +725,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
 
     const subtipo = await db.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: tipo.id,
         nombre: `Test Subtipo ${Date.now()}`,
         prefijo: 'TST',
@@ -737,7 +737,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     for (let i = 0; i < 5; i++) {
       const producto = await db.producto.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           familiaId: familia.id,
           subfamiliaId: subfamilia.id,
           tipoId: tipo.id,

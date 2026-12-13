@@ -66,11 +66,11 @@ export class AnalyticsDashboardService {
 
     // Get product count
     const totalProducts = await this.prisma.producto.count({
-      where: { empresaId: businessId },
+      where: { businessId },
     });
 
     const activeProducts = await this.prisma.producto.count({
-      where: { empresaId: businessId, activo: true },
+      where: { businessId, activo: true },
     });
 
     // Calculate metrics

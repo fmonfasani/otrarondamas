@@ -71,8 +71,8 @@ export class PlatformInsightsService {
         },
       }),
       this.prisma.producto.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: { in: ids }, activo: true },
+        by: ['businessId'],
+        where: { businessId: { in: ids }, activo: true },
         _count: { _all: true },
       }),
       this.prisma.usuario.groupBy({
@@ -107,7 +107,7 @@ export class PlatformInsightsService {
     ]);
     const counts = <T extends { _count: { _all: number } }>(rows: T[], key: (r: T) => string) =>
       new Map(rows.map((r) => [key(r), r._count._all]));
-    const productsOf = counts(products, (r) => r.empresaId);
+    const productsOf = counts(products, (r) => r.businessId);
     const dossiersOf = counts(pendingDossiers, (r) => r.empresaId);
     const returnsOf = counts(lateReturns, (r) => r.empresaId);
     const active = new Set([

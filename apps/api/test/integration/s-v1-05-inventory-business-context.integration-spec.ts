@@ -58,7 +58,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     subtypeId: string,
     internalCode: string,
   ) => ({
-    empresaId: companyId,
+    businessId: companyId,
     nombre: `S-V1-05 Prod ${internalCode}`,
     codigoInterno: internalCode,
     familiaId: familyId,
@@ -190,12 +190,12 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     userWithoutMemberships = noMembUserResult;
 
     familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-05 Fam A ${suffix}`, prefijo: 'S5A' },
+      data: { businessId: companyA.id, nombre: `S-V1-05 Fam A ${suffix}`, prefijo: 'S5A' },
       select: { id: true },
     });
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `S-V1-05 Sub A ${suffix}`,
         prefijo: 'S5B',
@@ -204,7 +204,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `S-V1-05 Tipo A ${suffix}`,
         prefijo: 'S5C',
@@ -213,7 +213,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `S-V1-05 Subtipo A ${suffix}`,
         prefijo: 'S5D',
@@ -222,12 +222,12 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     });
 
     familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-05 Fam B ${suffix}`, prefijo: 'S5E' },
+      data: { businessId: companyB.id, nombre: `S-V1-05 Fam B ${suffix}`, prefijo: 'S5E' },
       select: { id: true },
     });
     subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `S-V1-05 Sub B ${suffix}`,
         prefijo: 'S5F',
@@ -236,7 +236,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     });
     typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `S-V1-05 Tipo B ${suffix}`,
         prefijo: 'S5G',
@@ -245,7 +245,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     });
     subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `S-V1-05 Subtipo B ${suffix}`,
         prefijo: 'S5H',
@@ -288,11 +288,11 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({
       where: { id: { in: [userA.id, userB.id, suspendedUser.id, userWithoutMemberships.id] } },
@@ -370,9 +370,9 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     // s-v1-04 T2).
     const rowB = await prisma.producto.findUniqueOrThrow({
       where: { id: productB.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
-    expect(rowB.empresaId).toBe(companyB.id);
+    expect(rowB.businessId).toBe(companyB.id);
   });
 
   it('BC-09: registerAdjustment on cross-tenant batch fails closed', async () => {

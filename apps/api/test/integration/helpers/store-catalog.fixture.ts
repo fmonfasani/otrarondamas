@@ -30,12 +30,12 @@ export async function createStoreProduct(
   suffix: number,
 ) {
   const family = await prisma.familia.create({
-    data: { empresaId: companyId, nombre: `${label} Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+    data: { businessId: companyId, nombre: `${label} Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
     select: { id: true },
   });
   const subfamily = await prisma.subfamilia.create({
     data: {
-      empresaId: companyId,
+      businessId: companyId,
       familiaId: family.id,
       nombre: `${label} Sub ${tag} ${suffix}`,
       prefijo: `S${tag}`,
@@ -44,7 +44,7 @@ export async function createStoreProduct(
   });
   const type = await prisma.tipo.create({
     data: {
-      empresaId: companyId,
+      businessId: companyId,
       subfamiliaId: subfamily.id,
       nombre: `${label} Tipo ${tag} ${suffix}`,
       prefijo: `T${tag}`,
@@ -53,7 +53,7 @@ export async function createStoreProduct(
   });
   const subtype = await prisma.subtipo.create({
     data: {
-      empresaId: companyId,
+      businessId: companyId,
       tipoId: type.id,
       nombre: `${label} Subtipo ${tag} ${suffix}`,
       prefijo: `U${tag}`,
@@ -62,7 +62,7 @@ export async function createStoreProduct(
   });
   const product = await prisma.producto.create({
     data: {
-      empresaId: companyId,
+      businessId: companyId,
       nombre: `${label} Product ${tag} ${suffix}`,
       codigoInterno: `${label.replace(/\W/g, '')}-${tag}-${suffix}`,
       familiaId: family.id,
@@ -137,6 +137,7 @@ export async function deleteOrderSales(prisma: PrismaService, companies: string[
 
 export async function deleteStoreCompanies(prisma: PrismaService, companies: string[]) {
   const scope = { where: { empresaId: { in: companies } } };
+  const catalogScope = { where: { businessId: { in: companies } } };
   await deleteMessagingOf(prisma, companies);
   await deleteOrderSales(prisma, companies);
   // OR-B4-055: payments and checkouts point at the orders they paid.
@@ -155,15 +156,15 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.movimientoStock.deleteMany(scope);
   await prisma.lote.deleteMany(scope);
   // Bulk loads of goods restrict deleting their business.
-  await prisma.importacionCatalogo.deleteMany(scope);
+  await prisma.importacionCatalogo.deleteMany(catalogScope);
   // Product photos restrict deleting their product (ADR-DAT-020).
-  await prisma.productoFoto.deleteMany(scope);
+  await prisma.productoFoto.deleteMany(catalogScope);
   // Mercadería F1: presentations restrict deleting their product.
-  await prisma.presentacion.deleteMany(scope);
-  await prisma.producto.deleteMany(scope);
-  await prisma.subtipo.deleteMany(scope);
-  await prisma.tipo.deleteMany(scope);
-  await prisma.subfamilia.deleteMany(scope);
-  await prisma.familia.deleteMany(scope);
+  await prisma.presentacion.deleteMany(catalogScope);
+  await prisma.producto.deleteMany(catalogScope);
+  await prisma.subtipo.deleteMany(catalogScope);
+  await prisma.tipo.deleteMany(catalogScope);
+  await prisma.subfamilia.deleteMany(catalogScope);
+  await prisma.familia.deleteMany(catalogScope);
   await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
 }

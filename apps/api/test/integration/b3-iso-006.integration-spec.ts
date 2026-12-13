@@ -44,12 +44,12 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
 
     familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `B3 ISO006 Familia A ${suffix}`, prefijo: 'I6A' },
+      data: { businessId: companyA.id, nombre: `B3 ISO006 Familia A ${suffix}`, prefijo: 'I6A' },
       select: { id: true },
     });
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `B3 ISO006 Subfamilia A ${suffix}`,
         prefijo: 'I6A',
@@ -58,7 +58,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `B3 ISO006 Tipo A ${suffix}`,
         prefijo: 'I6A',
@@ -67,7 +67,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `B3 ISO006 Subtipo A ${suffix}`,
         prefijo: 'I6A',
@@ -76,12 +76,12 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
 
     familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `B3 ISO006 Familia B ${suffix}`, prefijo: 'I6B' },
+      data: { businessId: companyB.id, nombre: `B3 ISO006 Familia B ${suffix}`, prefijo: 'I6B' },
       select: { id: true },
     });
     subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `B3 ISO006 Subfamilia B ${suffix}`,
         prefijo: 'I6B',
@@ -90,7 +90,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `B3 ISO006 Tipo B ${suffix}`,
         prefijo: 'I6B',
@@ -99,7 +99,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `B3 ISO006 Subtipo B ${suffix}`,
         prefijo: 'I6B',
@@ -109,7 +109,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     productA = await prisma.producto.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `B3 ISO006 Product A ${suffix}`,
         codigoInterno: `I6PA${suffix}`,
         familiaId: familyA.id,
@@ -124,7 +124,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     productB = await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `B3 ISO006 Product B ${suffix}`,
         codigoInterno: `I6PB${suffix}`,
         familiaId: familyB.id,
