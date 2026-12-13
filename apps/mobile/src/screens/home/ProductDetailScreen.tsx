@@ -23,7 +23,7 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({ route }) => {
   const { addItem } = useCartStore();
 
   useEffect(() => {
-    fetchProductDetail();
+    void fetchProductDetail();
   }, []);
 
   const fetchProductDetail = async () => {
