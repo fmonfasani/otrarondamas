@@ -235,7 +235,7 @@ export class NotificationAnalyticsService {
       { channel: 'push', count: pushCount },
       { channel: 'email', count: emailCount },
       { channel: 'sms', count: smsCount },
-    ];
+    ] as const;
     const mostUsedChannel = channelCounts.reduce(
       (best, current) => (current.count > best.count ? current : best),
       channelCounts[0],
