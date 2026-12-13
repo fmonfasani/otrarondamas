@@ -21,7 +21,7 @@ const OrderDetailScreen: React.FC<OrderDetailScreenProps> = ({ route }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    fetchOrderDetail();
+    void fetchOrderDetail();
   }, []);
 
   const fetchOrderDetail = async () => {
