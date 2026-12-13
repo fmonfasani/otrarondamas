@@ -303,7 +303,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     const ids = res.body.map((p: { id: string }) => p.id);
     expect(ids).toContain(productA.id);
     expect(ids).not.toContain(productB.id);
-    expect(res.body.every((p: { empresaId: string }) => p.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((p: { businessId: string }) => p.businessId === companyA.id)).toBe(true);
   });
 
   it('SV4-H-03 (T2): producto de B por id desde A → 404, sin fuga', async () => {
@@ -337,7 +337,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
         ...res.body.subfamilias,
         ...res.body.tipos,
         ...res.body.subtipos,
-      ].every((n: { empresaId: string }) => n.empresaId === companyA.id),
+      ].every((n: { businessId: string }) => n.businessId === companyA.id),
     ).toBe(true);
   });
 
@@ -348,7 +348,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       .send(dtoOfA(`H05-${suffix}`))
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: res.body.id },
       select: { businessId: true },
@@ -363,7 +363,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       .send({ ...dtoOfA(`H06-${suffix}`), empresaId: companyB.id })
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: res.body.id },
       select: { businessId: true },

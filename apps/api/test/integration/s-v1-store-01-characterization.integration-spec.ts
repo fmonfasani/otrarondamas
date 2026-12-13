@@ -382,7 +382,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     expect(subfamilyIds).not.toContain(hierB.subfamily.id);
     expect(
       [...res.body.familias, ...res.body.subfamilias].every(
-        (row: { empresaId: string }) => row.empresaId === companyA.id,
+        (row: { businessId: string }) => row.businessId === companyA.id,
       ),
     ).toBe(true);
   });

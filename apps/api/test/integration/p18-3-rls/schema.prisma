@@ -27,14 +27,16 @@ model Empresa {
 }
 
 model Producto {
-  id        String      @id @default(uuid())
-  empresaId String
-  nombre    String
-  activo    Boolean     @default(true)
-  Empresa   Empresa     @relation(fields: [empresaId], references: [id])
-  VentaItem VentaItem[]
+  id         String      @id @default(uuid())
+  // Like schema.prisma since the business-id rename, phase 1 (D1 §4.4): the field is businessId,
+  // the column is still "empresaId", so the policies below do not change.
+  businessId String      @map("empresaId")
+  nombre     String
+  activo     Boolean     @default(true)
+  Empresa    Empresa     @relation(fields: [businessId], references: [id])
+  VentaItem  VentaItem[]
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
   @@map("p18_3_Producto")
 }
 
@@ -70,7 +72,7 @@ model VentaItem {
   productoId String
   cantidad   Decimal  @db.Decimal(18, 4)
   Venta      Venta    @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto   Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("p18_3_VentaItem")
 }

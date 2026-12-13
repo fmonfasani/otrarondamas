@@ -181,3 +181,5 @@ Tablas: Familia, Subfamilia, Tipo, Subtipo, Producto, ProductoFoto, Presentacion
 **Qué no cambia:** el SQL crudo (la columna sigue siendo `"empresaId"`), el JWT, las políticas RLS, los parámetros de ruta y los demás dominios.
 
 **Verificado en local** (dependencias instaladas con el sí del Owner del 2026-12-13): `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores que ya tenía main en pruebas, ninguno nuevo; las 122 suites unitarias en verde. **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI de este PR.
+
+Primera corrida del CI: fallaron las pruebas de integración que leían `empresaId` en respuestas del catálogo (`s-v1-04`, `s-v1-10`, `s-v1-store-01`, `s-v1-store-02`) y el spike `p18-3-rls`, cuyo esquema propio copia los nombres de campo de `schema.prisma` para correr la extensión real de alcance por empresa. Se actualizaron esas pruebas a `businessId` y el `Producto` del spike a `businessId @map("empresaId")`, igual que el esquema real; las políticas del spike no cambian porque la columna sigue siendo `"empresaId"`.

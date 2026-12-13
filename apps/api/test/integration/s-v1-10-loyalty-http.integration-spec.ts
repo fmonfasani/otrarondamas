@@ -333,7 +333,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     expect(ids).toEqual(expect.arrayContaining([ruleA1.id, ruleA2.id]));
     expect(ids).not.toContain(ruleB1.id);
     expect(ids).not.toContain(ruleB2.id);
-    expect(res.body.every((r: { empresaId: string }) => r.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((r: { businessId: string }) => r.businessId === companyA.id)).toBe(true);
   });
 
   it('LH-03: LIST — A con claim A ve A, B con claim B ve B, y B con claim A ve solo B (simetría)', async () => {
@@ -367,7 +367,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .set('Authorization', bearer(legacyUserA.id, companyB.id))
       .expect(200);
     expect(own.body.id).toBe(ruleA2.id);
-    expect(own.body.empresaId).toBe(companyA.id);
+    expect(own.body.businessId).toBe(companyA.id);
     expect(own.body.Familia).toEqual({ nombre: `S-V1-10 Fam A ${suffix}` });
 
     for (const claim of [companyA.id, companyB.id]) {
@@ -394,7 +394,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .send(validBody(`S-V1-10 creada ${suffix}`, { empresaId: companyB.id }))
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const persisted = await prisma.reglaFidelizacion.findUniqueOrThrow({
       where: { id: res.body.id },
     });
@@ -458,7 +458,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .expect(200);
     expect(own.body.nombre).toBe(`S-V1-10 regla A1 mod ${suffix}`);
     expect(own.body.activo).toBe(false);
-    expect(own.body.empresaId).toBe(companyA.id);
+    expect(own.body.businessId).toBe(companyA.id);
     // restore for later tests
     await prisma.reglaFidelizacion.update({
       where: { id: ruleA1.id },
@@ -510,7 +510,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .set('Authorization', auth)
       .send(validBody(`S-V1-10 creada por B ${suffix}`))
       .expect(201);
-    expect(created.body.empresaId).toBe(companyB.id);
+    expect(created.body.businessId).toBe(companyB.id);
     expect(await snapshotBusiness(companyA.id)).toBe(beforeA);
   });
 
@@ -685,7 +685,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
         'cantidadMinima',
         'createdAt',
         'descuentoPorcentaje',
-        'empresaId',
+        'businessId',
         'Familia',
         'familiaId',
         'id',
