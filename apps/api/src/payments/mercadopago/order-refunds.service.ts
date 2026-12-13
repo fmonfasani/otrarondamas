@@ -7,8 +7,12 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { CompanyScopedPrismaService } from '../../prisma/company-scoped-prisma.service';
 import { OrderNoticeService } from '../../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
+
+type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
+type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
 
 /** Minutes to wait after each failed attempt; after the last one the refund is FALLIDO. */
 export const REFUND_BACKOFF_MINUTES = [1, 5, 15, 60, 180, 720];
@@ -59,14 +63,19 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
    * (OR-B4-054): once the courier went out (a failed delivery, then cancelled) the delivery fee
    * stays with the courier, so only the products go back.
    */
-  async enqueueForOrder(companyId: string, pedidoId: string, motivo: string) {
+  async enqueueForOrderInTransaction(
+    tx: CompanyScopedTx,
+    companyId: string,
+    pedidoId: string,
+    motivo: string,
+  ) {
     const [pagos, order] = await Promise.all([
-      this.prisma.pago.findMany({
+      tx.pago.findMany({
         where: { empresaId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
         orderBy: { createdAt: 'asc' },
         select: { id: true, monto: true },
       }),
-      this.prisma.pedido.findFirst({
+      tx.pedido.findFirst({
         where: { id: pedidoId, empresaId: companyId },
         select: { salioAt: true, costoEnvio: true },
       }),
@@ -82,7 +91,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
       left = left.sub(monto);
     }
     if (refunds.length === 0) return 0;
-    const created = await this.prisma.reembolsoPedido.createMany({
+    const created = await tx.reembolsoPedido.createMany({
       data: refunds.map((refund) => ({
         empresaId: companyId,
         pedidoId,
@@ -92,8 +101,6 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
       })),
       skipDuplicates: true,
     });
-    // Try at once; the sweep takes over if Mercado Pago does not answer now.
-    void this.processDue().catch(() => undefined);
     return created.count;
   }
 

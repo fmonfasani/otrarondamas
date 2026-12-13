@@ -94,7 +94,7 @@ export class CustomerCancelController {
       null,
       CUSTOMER_CANCELLATION,
     );
-    await this.refunds.enqueueForOrder(businessId, orderId, CUSTOMER_CANCELLATION);
+    void this.refunds.processDue().catch(() => undefined);
     await this.notices?.cancelled(businessId, cancelled, CUSTOMER_CANCELLATION);
     return { id: cancelled.id, estado: cancelled.estado };
   }

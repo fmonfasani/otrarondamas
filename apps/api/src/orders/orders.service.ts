@@ -21,6 +21,7 @@ import {
   stockReturns,
 } from './order-states';
 import { OrderEventsService } from './order-events.service';
+import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 
 /**
  * Fase 4: the time of each step the customer follows, kept the first time it happens (an order
@@ -99,6 +100,7 @@ export class OrdersService {
     private readonly inventoryService: InventoryService,
     // Fase 3: the team's open screens hear each change at once.
     @Optional() private readonly events?: OrderEventsService,
+    @Optional() private readonly refunds?: OrderRefundsService,
   ) {}
 
   /**
@@ -571,6 +573,14 @@ export class OrdersService {
         antes: { estado: from },
         despues: { estado: to, ...(motivo ? { motivo } : {}) },
       });
+      if (to === 'RECHAZADO') {
+        await this.refunds?.enqueueForOrderInTransaction(
+          tx,
+          companyId,
+          id,
+          motivo ?? 'El negocio rechazó el pedido',
+        );
+      }
       return tx.pedido.findUniqueOrThrow({ where: { id }, include: { PedidoItem: true } });
     });
     this.events?.changed(companyId, moved.id, moved.clienteId ?? null);
@@ -600,6 +610,12 @@ export class OrdersService {
 
           // Idempotency first: an already-cancelled order is a no-op success.
           if (order.estado === 'CANCELADO') {
+            await this.refunds?.enqueueForOrderInTransaction(
+              tx,
+              companyId,
+              id,
+              motivo || 'El negocio canceló el pedido',
+            );
             return {
               ...order,
               stockReversedItems: 0,
@@ -651,6 +667,13 @@ export class OrdersService {
               },
             },
           });
+
+          await this.refunds?.enqueueForOrderInTransaction(
+            tx,
+            companyId,
+            id,
+            motivo || 'El negocio canceló el pedido',
+          );
 
           const cancelledOrder = await tx.pedido.findUniqueOrThrow({
             where: { id },
