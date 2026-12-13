@@ -138,6 +138,18 @@ El checkout vencido puede ser honrado si llega una notificación de pago aprobad
 
 **Huecos:** atomicidad transición-reembolso; fallo entre cierre de checkout y registro de pago; matriz estado × tipoEntrega × actor; reintentos/notificaciones tras fallos parciales. Las suites unitarias de `OrdersService` y `StoreService` son limitadas frente al peso funcional de esos servicios; la cobertura real debe medirse con ejecución CI.
 
+
+### F08 — La cancelación del cliente no vuelve a validar su política dentro de la transacción
+
+**Prioridad:** P1 — integridad de la regla comercial y concurrencia.  
+**Evidencia:** `apps/api/src/orders/customer-cancel.controller.ts` comprueba inicialmente que el pedido esté en `RECIBIDO` o `REQUIERE_MODIFICACION`, pero luego delega en `OrdersService.cancelOrder`. Ese servicio aplica `CANCELLABLE_STATES`, que también incluye estados que el negocio puede cancelar (`CONFIRMADO`, `EN_PREPARACION`, `LISTO`, `ASIGNADO` y `ENTREGA_FALLIDA`).
+
+**Riesgo:** si el negocio confirma el pedido después de la comprobación inicial del endpoint y antes de que `cancelOrder` lea el estado, la cancelación del cliente puede ejecutarse sobre un pedido ya aceptado. La comprobación del controlador no es una guarda transaccional suficiente. Es un escenario de carrera deducido del código; no fue reproducido.
+
+**Corrección propuesta:** mantener la política general de cancelación del negocio, pero introducir una precondición específica para el canal cliente (solo `RECIBIDO` o `REQUIERE_MODIFICACION`) y evaluarla dentro de la misma transacción que cambia el estado. No resolverlo restringiendo globalmente `cancelOrder`, porque alteraría la política del negocio.
+
+**Tests requeridos:** carrera entre confirmación del negocio y cancelación del cliente en ambos órdenes de ejecución; confirmar que solo una operación gana según el estado serializado; verificar que la cancelación del negocio siga permitiendo sus estados autorizados; verificar que el reembolso solo se persista cuando la cancelación del cliente sea válida.
+
 ## 5. TO-BE funcional recomendado
 
 1. **Checkout:** congelar precios, presentación, cantidades, descuentos, dirección y costo de envío; registrar vencimiento y correlación.
@@ -157,6 +169,7 @@ El checkout vencido puede ser honrado si llega una notificación de pago aprobad
 - [ ] El pedido conserva precios y condiciones confirmados en checkout.
 - [ ] La reserva impide vender unidades comprometidas por otros pedidos.
 - [ ] Ninguna transición incompatible con tipo de entrega/actor puede ejecutarse por API.
+- [ ] La cancelación del cliente revalida sus estados permitidos dentro de la transacción, incluso ante concurrencia con la aceptación del negocio.
 - [ ] El stock sale y vuelve una sola vez, por lote y cantidad neta.
 - [ ] Cada pedido entregado tiene exactamente una venta.
 - [ ] Los pagos aprobados quedan asociados a la venta y el saldo incluye costo de envío.
