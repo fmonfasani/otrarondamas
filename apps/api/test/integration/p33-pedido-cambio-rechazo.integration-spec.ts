@@ -38,14 +38,26 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     prisma = new PrismaService();
     await prisma.$connect();
     const scoped = new CompanyScopedPrismaService(prisma);
-    orders = new OrdersService(scoped, new InventoryService(scoped));
-    store = new StoreService(scoped, new InventoryService(scoped), {} as never, {} as never);
-    deadline = new OrderDeadlineService(prisma, orders, {
-      enqueueForOrder: (_b: string, id: string, why: string) => {
+    const refundQueue = {
+      enqueueForOrderInTransaction: (
+        _tx: unknown,
+        _businessId: string,
+        id: string,
+        why: string,
+      ) => {
         refunds.push([id, why]);
-        return Promise.resolve();
+        return Promise.resolve(1);
       },
-    } as never);
+      processDue: () => Promise.resolve(),
+    };
+    orders = new OrdersService(
+      scoped,
+      new InventoryService(scoped),
+      undefined,
+      refundQueue as never,
+    );
+    store = new StoreService(scoped, new InventoryService(scoped), {} as never, {} as never);
+    deadline = new OrderDeadlineService(prisma, orders, refundQueue as never);
     const suffix = Date.now();
     company = (
       await prisma.empresa.create({
@@ -101,6 +113,8 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     expect((await orders.reject(rejected, company, staff, 'Cerramos por hoy')).estado).toBe(
       'RECHAZADO',
     );
+    expect(refunds).toContainEqual([changed, 'No me sirve']);
+    expect(refunds).toContainEqual([rejected, 'Cerramos por hoy']);
     await expect(orders.reject(rejected, company, staff)).rejects.toThrow('antes de aceptarlo');
     await expect(orders.cancelOrder(rejected, company, null)).rejects.toThrow();
   });
