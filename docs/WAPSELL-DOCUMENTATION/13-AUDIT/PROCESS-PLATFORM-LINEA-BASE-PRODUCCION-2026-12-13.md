@@ -95,7 +95,7 @@ Los procesos con menos actividad, como compras, caja y devoluciones, usan el mis
 | # | Pregunta | Respuesta (2026-12-13) |
 |---|---|---|
 | 1 | Qué hacer con los 6 pedidos | **A:** se aceptan como históricos; el control vigila solo pedidos nuevos |
-| 2 | Los umbrales de §6 | Pendiente |
+| 2 | Los umbrales de §6 | **Aprobados**, puntos 1 a 4, con el negocio que hoy tiene pedidos como único piloto. El punto 5 (revisión por volumen) no se presentó para aprobar y sigue como propuesta |
 | 3 | Orden de trabajo | **El renombre a `businessId` (D1 §4.4) va antes del motor.** El motor arranca cuando las tablas que usa ya tengan `businessId` |
 
 ## 8. Qué no verifiqué
