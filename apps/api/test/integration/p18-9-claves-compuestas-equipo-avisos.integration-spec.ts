@@ -120,8 +120,8 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
   afterAll(async () => {
     const empresaId = { in: [A?.id, B?.id].filter(Boolean) as string[] };
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.notificationPreference.deleteMany({ where: { empresaId } });
-    await prisma.phoneNumber.deleteMany({ where: { empresaId } });
+    await prisma.notificationPreference.deleteMany({ where: { businessId: empresaId } });
+    await prisma.phoneNumber.deleteMany({ where: { businessId: empresaId } });
     await prisma.invitacion.deleteMany({ where: { empresaId } });
     await prisma.usuarioPermiso.deleteMany({ where: { empresaId } });
     await prisma.legajo.deleteMany({ where: { empresaId } });
@@ -210,7 +210,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
       await rejection(
         prisma.phoneNumber.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             phoneNumber: `+54911${suffix % 100_000_000}`,
             clienteId: B.customer,
           },
@@ -219,7 +219,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     ).toBe('P2003');
     expect(
       await rejection(
-        prisma.notificationPreference.create({ data: { empresaId: A.id, usuarioId: B.usuario } }),
+        prisma.notificationPreference.create({ data: { businessId: A.id, usuarioId: B.usuario } }),
       ),
     ).toBe('P2003');
     expect(

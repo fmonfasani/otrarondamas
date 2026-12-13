@@ -8,7 +8,7 @@ import { AnalyticsAggregation } from '@prisma/client';
  * AnalyticsAggregatorService computes analytics aggregations (daily, weekly, monthly).
  * Handles cohort metrics, funnel analysis, and historical backfill.
  *
- * Scope: All operations automatically filter by empresaId via CompanyScopedPrisma.
+ * Scope: All operations automatically filter by businessId via CompanyScopedPrisma.
  */
 @Injectable()
 export class AnalyticsAggregatorService {
@@ -20,7 +20,7 @@ export class AnalyticsAggregatorService {
    * Aggregate events for a specific day.
    * Groups by eventType and eventName, counts occurrences and unique users.
    */
-  async aggregateDaily(empresaId: string, date: Date): Promise<AnalyticsAggregation[]> {
+  async aggregateDaily(businessId: string, date: Date): Promise<AnalyticsAggregation[]> {
     try {
       const startOfDay = new Date(date);
       startOfDay.setHours(0, 0, 0, 0);
@@ -31,7 +31,7 @@ export class AnalyticsAggregatorService {
       // Fetch events for the day
       const events = await this.prisma.analyticsEvent.findMany({
         where: {
-          empresaId,
+          businessId,
           timestamp: {
             gte: startOfDay,
             lte: endOfDay,
@@ -96,7 +96,7 @@ export class AnalyticsAggregatorService {
         const aggregation = await this.prisma.analyticsAggregation.create({
           data: {
             id: randomUUID(),
-            empresaId,
+            businessId,
             period: 'DAILY',
             periodStart: startOfDay,
             periodEnd: endOfDay,
@@ -114,7 +114,7 @@ export class AnalyticsAggregatorService {
         aggregations.push(aggregation);
       }
 
-      this.logger.debug(`[AnalyticsAggregatorService] Daily aggregation for ${empresaId}:`, {
+      this.logger.debug(`[AnalyticsAggregatorService] Daily aggregation for ${businessId}:`, {
         date: date.toISOString(),
         recordsCreated: aggregations.length,
       });
@@ -122,7 +122,7 @@ export class AnalyticsAggregatorService {
       return aggregations;
     } catch (err) {
       this.logger.error('[AnalyticsAggregatorService] Failed to aggregate daily:', {
-        empresaId,
+        businessId,
         date: date.toISOString(),
         error: err instanceof Error ? err.message : String(err),
       });
@@ -134,7 +134,7 @@ export class AnalyticsAggregatorService {
    * Aggregate events for a specific week.
    * Sums daily aggregations for the 7-day period.
    */
-  async aggregateWeekly(empresaId: string, weekStartDate: Date): Promise<AnalyticsAggregation[]> {
+  async aggregateWeekly(businessId: string, weekStartDate: Date): Promise<AnalyticsAggregation[]> {
     try {
       const startOfWeek = new Date(weekStartDate);
       startOfWeek.setHours(0, 0, 0, 0);
@@ -146,7 +146,7 @@ export class AnalyticsAggregatorService {
       // Fetch daily aggregations for the week
       const dailyAggs = await this.prisma.analyticsAggregation.findMany({
         where: {
-          empresaId,
+          businessId,
           period: 'DAILY',
           periodStart: {
             gte: startOfWeek,
@@ -205,7 +205,7 @@ export class AnalyticsAggregatorService {
         const aggregation = await this.prisma.analyticsAggregation.create({
           data: {
             id: randomUUID(),
-            empresaId,
+            businessId,
             period: 'WEEKLY',
             periodStart: startOfWeek,
             periodEnd: endOfWeek,
@@ -223,7 +223,7 @@ export class AnalyticsAggregatorService {
         aggregations.push(aggregation);
       }
 
-      this.logger.debug(`[AnalyticsAggregatorService] Weekly aggregation for ${empresaId}:`, {
+      this.logger.debug(`[AnalyticsAggregatorService] Weekly aggregation for ${businessId}:`, {
         weekStart: weekStartDate.toISOString(),
         recordsCreated: aggregations.length,
       });
@@ -231,7 +231,7 @@ export class AnalyticsAggregatorService {
       return aggregations;
     } catch (err) {
       this.logger.error('[AnalyticsAggregatorService] Failed to aggregate weekly:', {
-        empresaId,
+        businessId,
         weekStartDate: weekStartDate.toISOString(),
         error: err instanceof Error ? err.message : String(err),
       });
@@ -243,7 +243,7 @@ export class AnalyticsAggregatorService {
    * Aggregate events for a specific month.
    * Sums daily aggregations for the entire month.
    */
-  async aggregateMonthly(empresaId: string, monthDate: Date): Promise<AnalyticsAggregation[]> {
+  async aggregateMonthly(businessId: string, monthDate: Date): Promise<AnalyticsAggregation[]> {
     try {
       const startOfMonth = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
       startOfMonth.setHours(0, 0, 0, 0);
@@ -254,7 +254,7 @@ export class AnalyticsAggregatorService {
       // Fetch daily aggregations for the month
       const dailyAggs = await this.prisma.analyticsAggregation.findMany({
         where: {
-          empresaId,
+          businessId,
           period: 'DAILY',
           periodStart: {
             gte: startOfMonth,
@@ -313,7 +313,7 @@ export class AnalyticsAggregatorService {
         const aggregation = await this.prisma.analyticsAggregation.create({
           data: {
             id: randomUUID(),
-            empresaId,
+            businessId,
             period: 'MONTHLY',
             periodStart: startOfMonth,
             periodEnd: endOfMonth,
@@ -331,7 +331,7 @@ export class AnalyticsAggregatorService {
         aggregations.push(aggregation);
       }
 
-      this.logger.debug(`[AnalyticsAggregatorService] Monthly aggregation for ${empresaId}:`, {
+      this.logger.debug(`[AnalyticsAggregatorService] Monthly aggregation for ${businessId}:`, {
         month: monthDate.toISOString(),
         recordsCreated: aggregations.length,
       });
@@ -339,7 +339,7 @@ export class AnalyticsAggregatorService {
       return aggregations;
     } catch (err) {
       this.logger.error('[AnalyticsAggregatorService] Failed to aggregate monthly:', {
-        empresaId,
+        businessId,
         monthDate: monthDate.toISOString(),
         error: err instanceof Error ? err.message : String(err),
       });
@@ -351,7 +351,7 @@ export class AnalyticsAggregatorService {
    * Get aggregations for a company within a date range and period.
    */
   async getAggregations(
-    empresaId: string,
+    businessId: string,
     period: 'DAILY' | 'WEEKLY' | 'MONTHLY',
     startDate: Date,
     endDate: Date,
@@ -361,7 +361,7 @@ export class AnalyticsAggregatorService {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const where: any = {
-        empresaId,
+        businessId,
         period,
         periodStart: { gte: startDate },
         periodEnd: { lte: endDate },
@@ -380,7 +380,7 @@ export class AnalyticsAggregatorService {
       });
     } catch (err) {
       this.logger.error('[AnalyticsAggregatorService] Failed to get aggregations:', {
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return [];
@@ -391,14 +391,14 @@ export class AnalyticsAggregatorService {
    * Backfill: re-aggregate events for a date range.
    * Useful when fixing historical data or schema changes.
    */
-  async backfillAggregations(empresaId: string, startDate: Date, endDate: Date): Promise<number> {
+  async backfillAggregations(businessId: string, startDate: Date, endDate: Date): Promise<number> {
     try {
       const current = new Date(startDate);
       current.setHours(0, 0, 0, 0);
       let recordsCreated = 0;
 
       while (current <= endDate) {
-        const aggs = await this.aggregateDaily(empresaId, current);
+        const aggs = await this.aggregateDaily(businessId, current);
         recordsCreated += aggs.length;
 
         // Move to next day
@@ -408,7 +408,7 @@ export class AnalyticsAggregatorService {
       this.logger.log(
         '[AnalyticsAggregatorService] Backfill completed: ' +
           JSON.stringify({
-            empresaId,
+            businessId,
             startDate: startDate.toISOString(),
             endDate: endDate.toISOString(),
             recordsCreated,
@@ -418,7 +418,7 @@ export class AnalyticsAggregatorService {
       return recordsCreated;
     } catch (err) {
       this.logger.error('[AnalyticsAggregatorService] Failed backfill:', {
-        empresaId,
+        businessId,
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
         error: err instanceof Error ? err.message : String(err),

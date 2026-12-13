@@ -26,6 +26,18 @@ describe('companyScopeExtension tenant model registry', () => {
 
     expect(tenantOwnedModels.filter((model) => !scopedModels.has(model))).toEqual([]);
   });
+
+  // Business-id rename (D1 §4.4): a model moves to MODELS_WITH_BUSINESS_ID in the same change
+  // that renames its Prisma field, so the extension never filters by a field the model lacks.
+  it('lists each model under the tenant field its Prisma model actually has', () => {
+    const fields = new Map<string, string[]>(
+      Prisma.dmmf.datamodel.models.map((model) => [model.name, model.fields.map((f) => f.name)]),
+    );
+    const lacking = (names: readonly string[], field: string) =>
+      names.filter((name) => !fields.get(name)?.includes(field));
+    expect(lacking(MODELS_WITH_COMPANY_ID, 'empresaId')).toEqual([]);
+    expect(lacking(MODELS_WITH_BUSINESS_ID, 'businessId')).toEqual([]);
+  });
 });
 
 describe('companyScopeExtension update ownership', () => {

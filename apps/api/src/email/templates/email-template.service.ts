@@ -21,12 +21,12 @@ export class EmailTemplateService {
    * Create a new email template
    *
    * Validates:
-   * - Unique nombre per (empresaId, tipo)
+   * - Unique nombre per (businessId, tipo)
    * - Valid Handlebars syntax in contenidoHtml
    * - Required variables match schema
    */
   async create(
-    empresaId: string,
+    businessId: string,
     nombre: string,
     tipo: string,
     asunto: string,
@@ -36,14 +36,14 @@ export class EmailTemplateService {
     // Validate unique nombre
     const existing = await this.prisma.emailTemplate.findFirst({
       where: {
-        empresaId,
+        businessId,
         nombre,
         versionActual: 1, // Check only active version
       },
     });
 
     if (existing) {
-      throw new BadRequestException(`Template "${nombre}" already exists in empresa ${empresaId}`);
+      throw new BadRequestException(`Template "${nombre}" already exists in empresa ${businessId}`);
     }
 
     // Validate Handlebars syntax
@@ -73,7 +73,7 @@ export class EmailTemplateService {
 
     return await this.prisma.emailTemplate.create({
       data: {
-        empresaId,
+        businessId,
         nombre,
         tipo: tipo as TipoEmail,
         asunto,
@@ -90,10 +90,10 @@ export class EmailTemplateService {
    *
    * Optional filter by tipo (TRANSACCIONAL, MARKETING, ALERTAS)
    */
-  async list(empresaId: string, tipo?: string): Promise<any[]> {
+  async list(businessId: string, tipo?: string): Promise<any[]> {
     return await this.prisma.emailTemplate.findMany({
       where: {
-        empresaId,
+        businessId,
         ...(tipo && { tipo: tipo as TipoEmail }),
       },
       orderBy: { createdAt: 'desc' },
@@ -103,17 +103,17 @@ export class EmailTemplateService {
   /**
    * Get template by nombre (unique within empresa)
    */
-  async getByName(empresaId: string, nombre: string): Promise<any> {
+  async getByName(businessId: string, nombre: string): Promise<any> {
     const template = await this.prisma.emailTemplate.findFirst({
       where: {
-        empresaId,
+        businessId,
         nombre,
         activo: true,
       },
     });
 
     if (!template) {
-      throw new NotFoundException(`Template "${nombre}" not found in empresa ${empresaId}`);
+      throw new NotFoundException(`Template "${nombre}" not found in empresa ${businessId}`);
     }
 
     return template;
@@ -122,11 +122,11 @@ export class EmailTemplateService {
   /**
    * Get template by ID
    */
-  async getById(empresaId: string, id: string): Promise<any> {
+  async getById(businessId: string, id: string): Promise<any> {
     const template = await this.prisma.emailTemplate.findFirst({
       where: {
         id,
-        empresaId,
+        businessId,
       },
     });
 
@@ -144,7 +144,7 @@ export class EmailTemplateService {
    * Future enhancement: implement full version history.
    */
   async update(
-    empresaId: string,
+    businessId: string,
     id: string,
     updates: {
       asunto?: string;
@@ -153,7 +153,7 @@ export class EmailTemplateService {
       activo?: boolean;
     },
   ): Promise<any> {
-    const template = await this.getById(empresaId, id);
+    const template = await this.getById(businessId, id);
 
     // Validate new content if provided
     if (updates.contenidoHtml) {
@@ -186,8 +186,8 @@ export class EmailTemplateService {
   /**
    * Soft-delete template (mark inactive)
    */
-  async delete(empresaId: string, id: string): Promise<any> {
-    const template = await this.getById(empresaId, id);
+  async delete(businessId: string, id: string): Promise<any> {
+    const template = await this.getById(businessId, id);
 
     return await this.prisma.emailTemplate.update({
       where: { id },
@@ -241,9 +241,9 @@ export class EmailTemplateService {
   /**
    * Get all templates for admin dashboard
    */
-  async getAllForBusiness(empresaId: string): Promise<any[]> {
+  async getAllForBusiness(businessId: string): Promise<any[]> {
     return await this.prisma.emailTemplate.findMany({
-      where: { empresaId },
+      where: { businessId },
       orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }],
     });
   }

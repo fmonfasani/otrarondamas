@@ -152,7 +152,7 @@ describe('NotificationAnalyticsService', () => {
 
       expect(stats).toEqual(
         expect.objectContaining({
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           totalUsers: 3,
           pushEnabled: 2,
           emailEnabled: 2,

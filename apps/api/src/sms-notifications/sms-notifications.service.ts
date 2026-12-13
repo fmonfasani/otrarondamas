@@ -105,14 +105,14 @@ export class SMSNotificationsService {
       const phoneRecord = await this.prisma.phoneNumber.findFirst({
         where: {
           phoneNumber,
-          empresaId: context.empresaId,
+          businessId: context.empresaId,
         },
       });
 
       if (phoneRecord) {
         await this.prisma.sMSLog.create({
           data: {
-            empresaId: phoneRecord.empresaId,
+            businessId: phoneRecord.businessId,
             phoneNumberId: phoneRecord.id,
             toPhone: phoneNumber,
             message: dto.message,
@@ -165,7 +165,7 @@ export class SMSNotificationsService {
       let phoneRecord = await this.prisma.phoneNumber.findFirst({
         where: {
           phoneNumber,
-          empresaId: context.empresaId,
+          businessId: context.empresaId,
         },
       });
 
@@ -174,7 +174,7 @@ export class SMSNotificationsService {
         phoneRecord = await this.prisma.phoneNumber.create({
           data: {
             phoneNumber,
-            empresaId: context.empresaId,
+            businessId: context.empresaId,
             ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
             ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
             countryCode: '+54',
@@ -190,7 +190,7 @@ export class SMSNotificationsService {
       // Create OTP session
       const otpSession = await this.prisma.oTPSession.create({
         data: {
-          empresaId: phoneRecord.empresaId,
+          businessId: phoneRecord.businessId,
           phoneNumberId: phoneRecord.id,
           purpose: dto.purpose as any,
           code,
@@ -208,7 +208,7 @@ export class SMSNotificationsService {
       // Log SMS
       await this.prisma.sMSLog.create({
         data: {
-          empresaId: phoneRecord.empresaId,
+          businessId: phoneRecord.businessId,
           phoneNumberId: phoneRecord.id,
           toPhone: phoneNumber,
           message: `Tu código de verificación es: ${code}. No lo compartas con nadie.`,
@@ -253,7 +253,7 @@ export class SMSNotificationsService {
     const phoneRecord = await this.prisma.phoneNumber.findFirst({
       where: {
         phoneNumber,
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
       },
     });
 
@@ -329,14 +329,14 @@ export class SMSNotificationsService {
     // Create or update phone number
     const record = await this.prisma.phoneNumber.upsert({
       where: {
-        empresaId_phoneNumber: {
-          empresaId: context.empresaId,
+        businessId_phoneNumber: {
+          businessId: context.empresaId,
           phoneNumber,
         },
       },
       create: {
         phoneNumber,
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
         countryCode: '+54',
@@ -367,7 +367,7 @@ export class SMSNotificationsService {
     const phoneRecord = await this.prisma.phoneNumber.findFirst({
       where: {
         id: phoneNumberId,
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
       },
     });
 
@@ -436,7 +436,7 @@ export class SMSNotificationsService {
 
     const phoneNumbers = await this.prisma.phoneNumber.findMany({
       where: {
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
       },
@@ -467,7 +467,7 @@ export class SMSNotificationsService {
     if (!phoneNumberId) {
       const primary = await this.prisma.phoneNumber.findFirst({
         where: {
-          empresaId: context.empresaId,
+          businessId: context.empresaId,
           ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
           ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
           isPrimary: true,
@@ -485,7 +485,7 @@ export class SMSNotificationsService {
 
     const alert = await this.prisma.sMSAlert.create({
       data: {
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
         trigger: dto.trigger,
@@ -517,7 +517,7 @@ export class SMSNotificationsService {
 
     const alerts = await this.prisma.sMSAlert.findMany({
       where: {
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
       },
@@ -541,7 +541,7 @@ export class SMSNotificationsService {
     const alert = await this.prisma.sMSAlert.findFirst({
       where: {
         id: alertId,
-        empresaId: context.empresaId,
+        businessId: context.empresaId,
       },
     });
 

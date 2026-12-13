@@ -27,15 +27,15 @@ export class EmailPreferenceService {
    * - categoriasOptIn: {transaccional: true, marketing: true}
    */
   async getOrCreate(
-    empresaId: string,
+    businessId: string,
     email: string,
     usuarioId?: string,
     clienteId?: string,
   ): Promise<any> {
     const existing = await this.prisma.emailPreference.findUnique({
       where: {
-        empresaId_email: {
-          empresaId,
+        businessId_email: {
+          businessId,
           email,
         },
       },
@@ -50,7 +50,7 @@ export class EmailPreferenceService {
 
     return await this.prisma.emailPreference.create({
       data: {
-        empresaId,
+        businessId,
         email,
         usuarioId,
         clienteId,
@@ -69,8 +69,8 @@ export class EmailPreferenceService {
   /**
    * Subscribe user to emails
    */
-  async subscribe(empresaId: string, email: string): Promise<any> {
-    const pref = await this.getOrCreate(empresaId, email);
+  async subscribe(businessId: string, email: string): Promise<any> {
+    const pref = await this.getOrCreate(businessId, email);
 
     return await this.prisma.emailPreference.update({
       where: { id: pref.id },
@@ -113,7 +113,7 @@ export class EmailPreferenceService {
    * NUNCA is equivalent to unsubscribed but allows re-subscription.
    */
   async updateFrequency(
-    empresaId: string,
+    businessId: string,
     email: string,
     frequency: 'TODAS' | 'SEMANAL' | 'MENSUAL' | 'NUNCA',
   ): Promise<any> {
@@ -121,7 +121,7 @@ export class EmailPreferenceService {
       throw new BadRequestException(`Invalid frequency: ${frequency}`);
     }
 
-    const pref = await this.getOrCreate(empresaId, email);
+    const pref = await this.getOrCreate(businessId, email);
 
     return await this.prisma.emailPreference.update({
       where: { id: pref.id },
@@ -135,11 +135,11 @@ export class EmailPreferenceService {
    * Example: {transaccional: true, marketing: false, alertas: true}
    */
   async updateCategories(
-    empresaId: string,
+    businessId: string,
     email: string,
     categories: Record<string, boolean>,
   ): Promise<any> {
-    const pref = await this.getOrCreate(empresaId, email);
+    const pref = await this.getOrCreate(businessId, email);
 
     // Merge with existing categories
     const merged = {
@@ -163,12 +163,12 @@ export class EmailPreferenceService {
    * - Bounced/complained email (future check)
    */
   async canReceive(
-    empresaId: string,
+    businessId: string,
     email: string,
     tipoEmail: 'TRANSACCIONAL' | 'MARKETING' | 'ALERTAS',
   ): Promise<boolean> {
     try {
-      const pref = await this.getOrCreate(empresaId, email);
+      const pref = await this.getOrCreate(businessId, email);
 
       // Check subscription status
       if (!pref.suscrito) {
@@ -205,15 +205,15 @@ export class EmailPreferenceService {
   /**
    * Get user preference (requires auth)
    */
-  async getByEmail(empresaId: string, email: string): Promise<any> {
-    return await this.getOrCreate(empresaId, email);
+  async getByEmail(businessId: string, email: string): Promise<any> {
+    return await this.getOrCreate(businessId, email);
   }
 
   /**
    * Delete preference (hard delete)
    */
-  async delete(empresaId: string, email: string): Promise<void> {
-    const pref = await this.getOrCreate(empresaId, email);
+  async delete(businessId: string, email: string): Promise<void> {
+    const pref = await this.getOrCreate(businessId, email);
 
     await this.prisma.emailPreference.delete({
       where: { id: pref.id },
@@ -223,9 +223,9 @@ export class EmailPreferenceService {
   /**
    * List all preferences for a business
    */
-  async listForBusiness(empresaId: string): Promise<any[]> {
+  async listForBusiness(businessId: string): Promise<any[]> {
     return await this.prisma.emailPreference.findMany({
-      where: { empresaId },
+      where: { businessId },
       orderBy: { createdAt: 'desc' },
     });
   }

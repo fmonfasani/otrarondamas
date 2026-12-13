@@ -74,7 +74,7 @@ export class EmailService {
    * - Returns logged EmailLog entry (non-blocking: email failure != operation failure)
    */
   async sendTransactional(
-    empresaId: string,
+    businessId: string,
     templateNombre: string,
     to: string,
     data: Record<string, any>,
@@ -83,24 +83,24 @@ export class EmailService {
       // 1. Fetch template
       const template = await this.prisma.emailTemplate.findFirst({
         where: {
-          empresaId,
+          businessId,
           nombre: templateNombre,
           activo: true,
         },
       });
 
       if (!template) {
-        this.logger.warn(`Template "${templateNombre}" not found for empresa ${empresaId}`);
+        this.logger.warn(`Template "${templateNombre}" not found for empresa ${businessId}`);
         return null;
       }
 
       // 2. Check recipient preference
-      const canReceive = await this.canReceiveEmail(empresaId, to, template.tipo);
+      const canReceive = await this.canReceiveEmail(businessId, to, template.tipo);
       if (!canReceive) {
         this.logger.debug(`Email to ${to} blocked by preference (type: ${template.tipo})`);
         // Still log as sent (respects user preference)
         return await this.logEmail(
-          empresaId,
+          businessId,
           template.id,
           to,
           template.asunto,
@@ -141,7 +141,7 @@ export class EmailService {
 
       // 5. Log email (always)
       const log = await this.logEmail(
-        empresaId,
+        businessId,
         template.id,
         to,
         template.asunto,
@@ -182,7 +182,7 @@ export class EmailService {
   // - No stored preference means the recipient never opted out.
   // - If the preference cannot be read, a non-transactional email is NOT sent.
   private async canReceiveEmail(
-    empresaId: string,
+    businessId: string,
     email: string,
     tipoEmail: string,
   ): Promise<boolean> {
@@ -192,7 +192,7 @@ export class EmailService {
 
     try {
       const pref = await this.prisma.emailPreference.findUnique({
-        where: { empresaId_email: { empresaId, email } },
+        where: { businessId_email: { businessId, email } },
         select: { suscrito: true, frecuencia: true, categoriasOptIn: true },
       });
 
@@ -217,7 +217,7 @@ export class EmailService {
    * Records all sent emails for audit, tracking, and retry.
    */
   private async logEmail(
-    empresaId: string,
+    businessId: string,
     templateId: string | null,
     destinatario: string,
     asunto: string,
@@ -231,7 +231,7 @@ export class EmailService {
     try {
       return await this.prisma.emailLog.create({
         data: {
-          empresaId,
+          businessId,
           templateId,
           destinatario,
           asunto,
@@ -256,12 +256,12 @@ export class EmailService {
    * Finds EmailLog entries with proxRetento <= now() and re-attempts sending.
    * Used by cron job for async retry mechanism.
    */
-  async retryFailed(empresaId?: string, maxRetries: number = 5): Promise<number> {
+  async retryFailed(businessId?: string, maxRetries: number = 5): Promise<number> {
     try {
       const now = new Date();
       const failedLogs = await this.prisma.emailLog.findMany({
         where: {
-          ...(empresaId && { empresaId }),
+          ...(businessId && { businessId }),
           evento: 'FALLIDO',
           proxRetento: { lte: now },
           intentos: { lt: maxRetries },

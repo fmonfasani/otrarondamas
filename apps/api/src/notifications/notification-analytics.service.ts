@@ -35,7 +35,7 @@ export interface UserEngagementMetrics {
 }
 
 export interface ChannelPreferenceStats {
-  empresaId: string;
+  businessId: string;
   totalUsers: number;
   pushEnabled: number;
   emailEnabled: number;
@@ -201,7 +201,7 @@ export class NotificationAnalyticsService {
    */
   async getChannelPreference(empresaId: string): Promise<ChannelPreferenceStats> {
     const preferences = await this.prisma.notificationPreference.findMany({
-      where: { empresaId },
+      where: { businessId: empresaId },
       select: {
         pushEnabled: true,
         emailEnabled: true,
@@ -213,7 +213,7 @@ export class NotificationAnalyticsService {
 
     if (totalUsers === 0) {
       return {
-        empresaId,
+        businessId: empresaId,
         totalUsers: 0,
         pushEnabled: 0,
         emailEnabled: 0,
@@ -236,7 +236,7 @@ export class NotificationAnalyticsService {
     ].reduce((a, b) => (b.count > a.count ? b : a)).channel as 'push' | 'email' | 'sms';
 
     return {
-      empresaId,
+      businessId: empresaId,
       totalUsers,
       pushEnabled: pushCount,
       emailEnabled: emailCount,

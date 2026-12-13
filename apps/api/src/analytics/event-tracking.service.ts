@@ -9,7 +9,7 @@ import { TrackEventDto } from './dto/track-event.dto';
  * EventTrackingService captures analytics events with graceful degradation.
  * Failed tracking never blocks application operations (follows AuditService pattern).
  *
- * Scope: All operations automatically filter by empresaId via CompanyScopedPrisma.
+ * Scope: All operations automatically filter by businessId via CompanyScopedPrisma.
  */
 @Injectable()
 export class EventTrackingService {
@@ -17,7 +17,7 @@ export class EventTrackingService {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private eventQueue: Array<{
     id: string;
-    empresaId: string;
+    businessId: string;
     userId?: string;
     eventType: string;
     eventName: string;
@@ -39,14 +39,14 @@ export class EventTrackingService {
    */
   async trackEvent(
     event: TrackEventDto,
-    empresaId: string,
+    businessId: string,
     userId?: string,
   ): Promise<AnalyticsEvent | undefined> {
     try {
       const created = await this.prisma.analyticsEvent.create({
         data: {
           id: randomUUID(),
-          empresaId,
+          businessId,
           userId,
           eventType: event.eventType,
           eventName: event.eventName,
@@ -61,7 +61,7 @@ export class EventTrackingService {
       this.logger.error('[EventTrackingService] Failed to track event:', {
         eventType: event.eventType,
         eventName: event.eventName,
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return undefined;
@@ -75,7 +75,7 @@ export class EventTrackingService {
     sessionId: string,
     page: string,
     userId: string | undefined,
-    empresaId: string,
+    businessId: string,
   ): Promise<void> {
     const dto: TrackEventDto = {
       eventType: 'PAGE_VIEW',
@@ -84,7 +84,7 @@ export class EventTrackingService {
       metadata: { page },
       sessionId,
     };
-    await this.trackEvent(dto, empresaId, userId);
+    await this.trackEvent(dto, businessId, userId);
   }
 
   /**
@@ -93,7 +93,7 @@ export class EventTrackingService {
   async trackConversion(
     conversionType: string,
     value: number,
-    empresaId: string,
+    businessId: string,
     userId: string | undefined,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     metadata?: Record<string, any>,
@@ -104,7 +104,7 @@ export class EventTrackingService {
       category: 'sales',
       metadata: { value, ...metadata },
     };
-    await this.trackEvent(dto, empresaId, userId);
+    await this.trackEvent(dto, businessId, userId);
   }
 
   /**
@@ -113,7 +113,7 @@ export class EventTrackingService {
   async trackError(
     errorType: string,
     message: string,
-    empresaId: string,
+    businessId: string,
     userId?: string,
     stack?: string,
   ): Promise<void> {
@@ -123,7 +123,7 @@ export class EventTrackingService {
       category: 'errors',
       metadata: { message, stack },
     };
-    await this.trackEvent(dto, empresaId, userId);
+    await this.trackEvent(dto, businessId, userId);
   }
 
   /**
@@ -132,7 +132,7 @@ export class EventTrackingService {
   async trackPerformance(
     metricName: string,
     duration: number, // milliseconds
-    empresaId: string,
+    businessId: string,
     tags?: Record<string, string>,
   ): Promise<void> {
     const dto: TrackEventDto = {
@@ -141,7 +141,7 @@ export class EventTrackingService {
       category: 'performance',
       metadata: { duration, tags },
     };
-    await this.trackEvent(dto, empresaId);
+    await this.trackEvent(dto, businessId);
   }
 
   /**
@@ -149,7 +149,7 @@ export class EventTrackingService {
    * Adds to in-memory queue; processEventQueue handles persistence.
    */
   queueEvent(
-    empresaId: string,
+    businessId: string,
     eventType: string,
     eventName: string,
     userId?: string,
@@ -159,7 +159,7 @@ export class EventTrackingService {
   ): void {
     this.eventQueue.push({
       id: randomUUID(),
-      empresaId,
+      businessId,
       userId,
       eventType,
       eventName,
@@ -202,7 +202,7 @@ export class EventTrackingService {
       const result = await this.prisma.analyticsEvent.createMany({
         data: deduplicated.map((e) => ({
           id: e.id,
-          empresaId: e.empresaId,
+          businessId: e.businessId,
           userId: e.userId,
           eventType: e.eventType,
           eventName: e.eventName,
@@ -264,7 +264,7 @@ export class EventTrackingService {
    * Returns count of events processed.
    */
   async getEventsByDateRange(
-    empresaId: string,
+    businessId: string,
     startDate: Date,
     endDate: Date,
     eventType?: string,
@@ -272,7 +272,7 @@ export class EventTrackingService {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const where: any = {
-        empresaId,
+        businessId,
         timestamp: {
           gte: startDate,
           lte: endDate,
@@ -289,7 +289,7 @@ export class EventTrackingService {
       });
     } catch (err) {
       this.logger.error('[EventTrackingService] Failed to fetch events by date range:', {
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return [];
@@ -299,17 +299,17 @@ export class EventTrackingService {
   /**
    * Count events by type for a company.
    */
-  async getEventCount(empresaId: string, eventType?: string): Promise<number> {
+  async getEventCount(businessId: string, eventType?: string): Promise<number> {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const where: any = { empresaId };
+      const where: any = { businessId };
       if (eventType) {
         where.eventType = eventType;
       }
       return await this.prisma.analyticsEvent.count({ where });
     } catch (err) {
       this.logger.error('[EventTrackingService] Failed to count events:', {
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return 0;

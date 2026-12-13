@@ -13,7 +13,7 @@ export interface DigestSummary {
 
 export interface DigestContent {
   usuarioId: string;
-  empresaId: string;
+  businessId: string;
   period: DigestPeriod;
   startDate: Date;
   endDate: Date;
@@ -32,7 +32,7 @@ export interface DigestItem {
 export interface NotificationDigestResponse {
   id: string;
   usuarioId: string;
-  empresaId: string;
+  businessId: string;
   period: DigestPeriod;
   startDate: Date;
   endDate: Date;
@@ -83,7 +83,7 @@ export class NotificationDigestService {
     const existing = await this.prisma.notificationDigest.findFirst({
       where: {
         usuarioId,
-        empresaId,
+        businessId: empresaId,
         period,
         startDate,
         endDate,
@@ -99,7 +99,7 @@ export class NotificationDigestService {
     const created = await this.prisma.notificationDigest.create({
       data: {
         usuarioId,
-        empresaId,
+        businessId: empresaId,
         period,
         startDate,
         endDate,
@@ -310,7 +310,7 @@ export class NotificationDigestService {
   ): Promise<NotificationDigestResponse> {
     try {
       const updated = await this.prisma.notificationDigest.update({
-        where: { id: digestId, usuarioId, empresaId },
+        where: { id: digestId, usuarioId, businessId: empresaId },
         data: { openedAt: new Date() },
       });
 
@@ -341,7 +341,7 @@ export class NotificationDigestService {
   ): Promise<NotificationDigestResponse[]> {
     const where: Prisma.NotificationDigestWhereInput = {
       usuarioId,
-      empresaId,
+      businessId: empresaId,
     };
 
     if (startDate || endDate) {
@@ -371,7 +371,7 @@ export class NotificationDigestService {
     // Get all users with this digest frequency
     const preferences = await this.prisma.notificationPreference.findMany({
       where: { digestFrequency: period },
-      distinct: ['usuarioId', 'empresaId'],
+      distinct: ['usuarioId', 'businessId'],
     });
 
     for (const pref of preferences) {
@@ -380,7 +380,7 @@ export class NotificationDigestService {
 
       if (shouldSend) {
         try {
-          await this.sendDigestEmail(pref.usuarioId, pref.empresaId, period);
+          await this.sendDigestEmail(pref.usuarioId, pref.businessId, period);
         } catch (error) {
           console.error(`Failed to send digest for user ${pref.usuarioId}:`, error);
         }
@@ -396,7 +396,7 @@ export class NotificationDigestService {
     return {
       id: digest.id,
       usuarioId: digest.usuarioId,
-      empresaId: digest.empresaId,
+      businessId: digest.businessId,
       period: digest.period,
       startDate: digest.startDate,
       endDate: digest.endDate,
