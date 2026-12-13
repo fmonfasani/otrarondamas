@@ -245,4 +245,6 @@ async function seed() {
   }
 }
 
-seed();
+void seed().catch(() => {
+  process.exitCode = 1;
+});
