@@ -2,7 +2,9 @@
 
 **Fecha:** 2026-12-13
 **Estado:** BORRADOR PARA REVISAR. Es el insumo del motor (spec D2) y de las correcciones de tablas (enmienda D1).
-**Baseline leído:** `fmonfasani/otrarondamas` `main` `669ee89c`.
+**Baseline leído:** `fmonfasani/otrarondamas` `main` `669ee89c` (obsoleto para implementación; `main@5a37f7aa1fc6d0c322ee325d40a2c64db11b7969` está 43 commits adelante).
+> **ADVERTENCIA DE VIGENCIA — 2026-12-13:** el baseline `669ee89c` está 43 commits detrás de `main@5a37f7aa1fc6d0c322ee325d40a2c64db11b7969`. Las rutas y líneas deben revalidarse antes de usarse como evidencia actual. Ver [reconciliación AS-IS vigente](16-ASIS-CURRENT-RECONCILIATION-2026-12-13.md).
+
 **Relacionados:** `03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md`, `06-SPECIFICATIONS/DRAFTS/01-PROCESS-PLATFORM-D2-SPEC-MOTOR-BPMN-v0.1.md`, auditoría `13-AUDIT/PROCESS-PLATFORM-FASE-0-AUDITORIA-2026-12-07.md`.
 
 > **Cómo leer este mapa.** Todo lo AS-IS sale de leer el código, con `ruta:línea`. Ningún flujo se ejecutó: los defectos marcados **(deducido)** son conclusiones de la lectura y hay que confirmarlos con una prueba antes de corregirlos. **NO VERIFICADO** marca lo que no se pudo comprobar. Lo TO-BE es una propuesta.

@@ -1,4 +1,7 @@
 # AS-IS — Overview
+
+
+> **ADVERTENCIA DE VIGENCIA — 2026-12-13:** este documento conserva su contenido y baseline histórico. Para el estado actual del repositorio, consultar [AS-IS Current Reconciliation 2026-12-13](16-ASIS-CURRENT-RECONCILIATION-2026-12-13.md). No reutilizar afirmaciones, conteos ni referencias de línea sin contrastarlas contra `main@5a37f7aa1fc6d0c322ee325d40a2c64db11b7969`. La presencia de código no demuestra que esté desplegado o habilitado en producción.
 **Fase:** 05-ASIS · **Fecha de reconstrucción:** 2026-09-25 · **Estado:** DRAFT
 
 ## Qué es este AS-IS y qué no es

@@ -1,6 +1,6 @@
 # 04-ASIS
 
-**Qué va:** Descripción **verificada** de cómo funciona hoy el código (con evidencia: archivo, test o ejecución).
+**Qué va:** Descripción **verificada** de cómo funciona el código en un baseline explícito (con evidencia: archivo, test o ejecución). El [AS-IS vigente reconciliado al 2026-12-13](16-ASIS-CURRENT-RECONCILIATION-2026-12-13.md) identifica qué documentos de esta carpeta quedaron históricos.
 
 **Qué no va:** Lo que se quiere lograr (va en 08), suposiciones sin verificar.
 
