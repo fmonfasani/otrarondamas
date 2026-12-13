@@ -11,6 +11,7 @@ datasource db {
 model AperturaCaja {
   id             String           @id @default(uuid())
   empresaId      String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId         String
   usuarioId      String
   montoInicial   Decimal          @db.Decimal(18, 2)
@@ -31,6 +32,7 @@ model AperturaCaja {
 model AplicacionPago {
   id            String   @id @default(uuid())
   empresaId     String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pagoId        String
   deudaId       String
   montoAplicado Decimal  @db.Decimal(18, 2)
@@ -45,6 +47,7 @@ model AplicacionPago {
 model ArqueoCaja {
   id                                            String        @id @default(uuid())
   empresaId                                     String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId                                        String
   aperturaCajaId                                String
   usuarioId                                     String
@@ -88,6 +91,7 @@ model Attachment {
 model AuditLog {
   id                 String        @id @default(uuid())
   empresaId          String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId          String?
   fechaHora          DateTime      @default(now())
   accion             String
@@ -109,6 +113,7 @@ model AuditLog {
 model Autorizacion {
   id                String       @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   autorizadorId     String
   operacion         String
   entidadAfectada   String?
@@ -129,6 +134,7 @@ model Autorizacion {
 model Caja {
   id             String           @id @default(uuid())
   empresaId      String           @unique
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre         String           @default("Caja Principal")
   fondoFijo      Decimal          @db.Decimal(18, 2)
   estado         EstadoCaja       @default(CERRADA)
@@ -211,6 +217,7 @@ model CartItem {
 model CierreCaja {
   id             String       @id @default(uuid())
   empresaId      String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   aperturaCajaId String       @unique
   usuarioId      String
   fechaCierre    DateTime     @default(now())
@@ -227,6 +234,7 @@ model CierreCaja {
 model Cliente {
   id                      String                    @id @default(uuid())
   empresaId               String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre                  String
   email                   String?
   telefono                String?
@@ -282,6 +290,7 @@ model Cliente {
 model Compra {
   id                     String                @id @default(uuid())
   empresaId              String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   proveedorId            String
   usuarioId              String
   estado                 EstadoCompra          @default(BORRADOR)
@@ -308,6 +317,7 @@ model Compra {
 model CompraItem {
   id               String        @id @default(uuid())
   empresaId        String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId         String
   productoId       String
   /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
@@ -464,6 +474,7 @@ model ConversationReadState {
 model CuentaCorriente {
   id        String   @id @default(uuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   clienteId String
   saldo     Decimal  @default(0) @db.Decimal(18, 2)
   createdAt DateTime @default(now())
@@ -481,6 +492,7 @@ model CuentaCorriente {
 model Deuda {
   id                String           @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   clienteId         String
   ventaId           String?
   montoTotal        Decimal          @db.Decimal(18, 2)
@@ -502,6 +514,7 @@ model Deuda {
 model DevolucionCliente {
   id                String           @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   negocioId         String?
   clienteId         String
   ventaId           String
@@ -542,6 +555,7 @@ model DevolucionCliente {
 model DevolucionClienteItem {
   id                     String   @id @default(uuid())
   empresaId              String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   devolucionClienteId    String
   ventaItemId            String
   productoId             String
@@ -568,6 +582,7 @@ model Reembolso {
   id                  String          @id @default(uuid())
   devolucionClienteId String          @unique
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   referenceId         String?
   estado              EstadoReembolso @default(PENDIENTE)
   montoReembolsable   Decimal         @db.Decimal(18, 2)
@@ -594,6 +609,7 @@ model Reembolso {
 model DevolucionProveedor {
   id                      String                    @id @default(uuid())
   empresaId               String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId                String
   proveedorId             String
   usuarioId               String
@@ -613,6 +629,7 @@ model DevolucionProveedor {
 model DevolucionProveedorItem {
   id                  String              @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   devolucionId        String
   productoId          String
   loteId              String?
@@ -626,6 +643,7 @@ model DevolucionProveedorItem {
 model DocumentoLegajo {
   id            String              @id @default(uuid())
   empresaId     String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   legajoId      String
   tipo          TipoDocumentoLegajo
   rutaArchivo   String
@@ -734,6 +752,7 @@ model Empresa {
 model AnalyticsEvent {
   id        String   @id @default(uuid())
   businessId String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   userId    String?
   eventType String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
   eventName String // e.g., 'checkout_started', 'product_viewed'
@@ -753,6 +772,7 @@ model AnalyticsEvent {
 model AnalyticsAggregation {
   id          String   @id @default(uuid())
   businessId  String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   period      String // 'DAILY', 'WEEKLY', 'MONTHLY'
   periodStart DateTime
   periodEnd   DateTime
@@ -773,6 +793,7 @@ model AnalyticsAggregation {
 model AnalyticsDashboard {
   id              String   @id @default(uuid())
   businessId      String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   name            String
   description     String?
   dashboardConfig Json // {widgets: [{type, metric, period, filters}]}
@@ -788,6 +809,7 @@ model AnalyticsDashboard {
 model Entrega {
   id                                    String    @id @default(uuid())
   empresaId                             String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId                              String    @unique
   preparadorId                          String?
   repartidorId                          String?
@@ -807,6 +829,7 @@ model Entrega {
 model Familia {
   id                String              @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre            String
   prefijo           String              @db.Char(3)
   activo            Boolean             @default(true)
@@ -829,6 +852,7 @@ model Familia {
 model Invitacion {
   id            String     @id @default(uuid())
   empresaId     String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   email         String
   rol           RolUsuario
   token         String     @unique
@@ -844,6 +868,7 @@ model Invitacion {
 model Legajo {
   id                        String            @id @default(uuid())
   empresaId                 String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId                 String?           @unique
   clienteId                 String?           @unique
   cuit                      String?
@@ -883,6 +908,7 @@ model Legajo {
 model Lote {
   id                      String                    @id @default(uuid())
   empresaId               String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId              String
   numeroLote              String
   /// Only for products that control expiry (OR-B4-046 rule 9); null for the rest.
@@ -1018,6 +1044,7 @@ model MessagingReadPreference {
 model MovimientoCaja {
   id             String        @id @default(uuid())
   empresaId      String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId         String
   aperturaCajaId String?
   usuarioId      String
@@ -1035,6 +1062,7 @@ model MovimientoCaja {
 model MovimientoStock {
   id                   String           @id @default(uuid())
   empresaId            String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId           String
   loteId               String?
   tipoMovimiento       String
@@ -1058,6 +1086,7 @@ model MovimientoStock {
 model Notificacion {
   id           String   @id @default(uuid())
   businessId   String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId     String?
   evento       String
   canal        String
@@ -1073,6 +1102,7 @@ model Notificacion {
 model Pago {
   id              String            @id @default(uuid())
   empresaId       String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId       String?
   ventaId         String?
   deudaId         String?
@@ -1104,6 +1134,7 @@ model Pago {
 model PagoProveedor {
   id          String    @id @default(uuid())
   empresaId   String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId    String
   proveedorId String
   usuarioId   String
@@ -1123,6 +1154,7 @@ model PagoProveedor {
 model Pedido {
   id                  String               @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   clienteId           String
   usuarioId           String?
   estado              EstadoPedido         @default(RECIBIDO)
@@ -1193,6 +1225,7 @@ model Pedido {
 model PosicionRepartidor {
   id        String   @id @default(uuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId  String
   usuarioId String
   lat       Float
@@ -1211,6 +1244,7 @@ model PosicionRepartidor {
 model PagoRepartidor {
   id           String   @id @default(uuid())
   empresaId    String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   repartidorId String
   monto        Decimal  @db.Decimal(18, 2)
   envios       Int
@@ -1226,6 +1260,7 @@ model PagoRepartidor {
 model PedidoItem {
   id                              String             @id @default(uuid())
   empresaId                       String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId                        String
   productoId                      String
   /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
@@ -1262,6 +1297,7 @@ model Permiso {
 model Presentacion {
   id                String              @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId        String
   nombre            String
   /// How many base units it holds (pack x6 → 6). Stock is always counted in base units.
@@ -1291,6 +1327,7 @@ model Presentacion {
 model Producto {
   id                      String                    @id @default(uuid())
   empresaId               String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre                  String
   codigoInterno           String
   codigoBarras            String?
@@ -1360,6 +1397,7 @@ model Producto {
 model Oferta {
   id                  String           @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre              String
   tipo                TipoOferta
   /// PORCENTAJE: the percent off the list price.
@@ -1390,6 +1428,7 @@ model Oferta {
 model OfertaProducto {
   id         String   @id @default(uuid())
   empresaId  String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   ofertaId   String
   productoId String
   createdAt  DateTime @default(now())
@@ -1410,6 +1449,7 @@ model OfertaProducto {
 model ImportacionCatalogo {
   id             String            @id @default(uuid())
   empresaId      String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   /// Who uploaded it (kept as data, like the audit trail's actor).
   usuarioId      String
   archivoNombre  String
@@ -1442,6 +1482,7 @@ enum EstadoImportacion {
 model ProductoFoto {
   id               String   @id @default(uuid())
   empresaId        String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId       String
   orden            Int
   storageKey       String
@@ -1463,6 +1504,7 @@ model ProductoFoto {
 model ProductoProveedor {
   id              String        @id @default(uuid())
   empresaId       String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId      String
   proveedorId     String
   /// OR-B4-052 (stage D1): the supplier's own code for the product.
@@ -1493,6 +1535,7 @@ model ProductoProveedor {
 model Proveedor {
   id                  String                @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre              String
   email               String?
   telefono            String?
@@ -1551,6 +1594,7 @@ model MessageStar {
 model RecepcionCompra {
   id              String            @id @default(uuid())
   empresaId       String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId        String
   usuarioId       String
   fechaRecepcion  DateTime          @default(now())
@@ -1568,6 +1612,7 @@ model RecepcionCompra {
 model ReglaFidelizacion {
   id                  String         @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre              String
   nivelRequerido      NivelFidelidad
   descuentoPorcentaje Decimal        @db.Decimal(5, 2)
@@ -1625,6 +1670,7 @@ model RoleTemplate {
   name           String           @unique
   description    String?
   empresaId      String?
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   RoleCapability RoleCapability[]
@@ -1634,6 +1680,7 @@ model RoleTemplate {
 model Subfamilia {
   id                String              @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   familiaId         String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1657,6 +1704,7 @@ model Subfamilia {
 model Subtipo {
   id                String              @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   tipoId            String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1677,6 +1725,7 @@ model Subtipo {
 model Tipo {
   id                String              @id @default(uuid())
   empresaId         String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   subfamiliaId      String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1704,6 +1753,7 @@ model Tipo {
 model Ubicacion {
   id        String   @id @default(uuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre    String
   principal Boolean  @default(false)
   activo    Boolean  @default(true)
@@ -1740,6 +1790,7 @@ model User {
 model Usuario {
   id                                               String                   @id @default(uuid())
   empresaId                                        String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre                                           String
   email                                            String                   @unique
   passwordHash                                     String?
@@ -1792,6 +1843,7 @@ model NotificationPreference {
   id        String @id @default(uuid())
   usuarioId String
   businessId String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
 
   /// Channel settings
   pushEnabled  Boolean @default(true)
@@ -1828,6 +1880,7 @@ model NotificationDigest {
   id        String       @id @default(uuid())
   usuarioId String
   businessId String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   period    DigestPeriod
   startDate DateTime
   endDate   DateTime
@@ -1850,6 +1903,7 @@ model UserEmpresa {
   id        String   @id @default(uuid())
   usuarioId String
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   role      String   @default("owner") // owner, admin, user, editor
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1879,6 +1933,7 @@ model PasswordResetToken {
 model UsuarioPermiso {
   id        String   @id @default(uuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId String
   permisoId String
   createdAt DateTime @default(now())
@@ -1892,6 +1947,7 @@ model UsuarioPermiso {
 model Venta {
   id                 String              @id @default(uuid())
   empresaId          String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId          String
   clienteId          String?
   canal              String
@@ -1927,6 +1983,7 @@ model Venta {
 model VentaItem {
   id                              String                  @id @default(uuid())
   empresaId                       String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   ventaId                         String
   productoId                      String
   /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
@@ -2012,6 +2069,7 @@ enum EstadoPago {
 model CheckoutPedido {
   id                  String         @id @default(uuid())
   empresaId           String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   clienteId           String
   /// 'web' (the store) or 'messaging' (built by the business in the chat).
   canalOrigen         String
@@ -2049,6 +2107,7 @@ model CheckoutPedido {
 model ReembolsoPedido {
   id             String                @id @default(uuid())
   empresaId      String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId       String
   pagoId         String
   monto          Decimal               @db.Decimal(18, 2)
@@ -2333,6 +2392,7 @@ model PhoneNumber {
   usuarioId               String?
   clienteId               String?
   businessId              String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   phoneNumber             String
   countryCode             String    @default("+54") // Argentina by default
   isVerified              Boolean   @default(false)
@@ -2361,6 +2421,7 @@ model PhoneNumber {
 model OTPSession {
   id            String     @id @default(uuid())
   businessId    String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   phoneNumberId String
   purpose       OTPPurpose
   code          String
@@ -2380,6 +2441,7 @@ model OTPSession {
 model SMSLog {
   id            String    @id @default(uuid())
   businessId    String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   phoneNumberId String
   toPhone       String    @db.VarChar(20)
   message       String    @db.VarChar(160)
@@ -2404,6 +2466,7 @@ model SMSLog {
 model SMSAlert {
   id            String   @id @default(uuid())
   businessId    String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId     String?
   clienteId     String?
   trigger       String // "order_confirmation", "inventory_low", "payment_received", etc
@@ -2427,6 +2490,7 @@ model SMSAlert {
 model EmailTemplate {
   id            String    @id @default(uuid())
   businessId    String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre        String
   tipo          TipoEmail @default(TRANSACCIONAL)
   asunto        String
@@ -2450,6 +2514,7 @@ model EmailTemplate {
 model EmailLog {
   id                String    @id @default(uuid())
   businessId        String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   templateId        String?
   destinatario      String
   asunto            String
@@ -2478,6 +2543,7 @@ model EmailLog {
 model EmailPreference {
   id                  String    @id @default(uuid())
   businessId          String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId           String?   @unique
   clienteId           String?   @unique // For non-staff customers
   email               String
@@ -2505,6 +2571,7 @@ model EmailPreference {
 model EmailCampaign {
   id                    String         @id @default(uuid())
   businessId            String @map("empresaId")
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   templateId            String
   nombre                String
   descripcion           String?
@@ -2549,6 +2616,7 @@ enum EstadoCampaign {
 model Payment {
   id        String  @id @default(cuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
   ventaId String
@@ -2581,6 +2649,7 @@ model Payment {
 model PaymentIntent {
   id        String  @id @default(cuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
   paymentId String
   payment   Payment @relation(fields: [empresaId, paymentId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict)
@@ -2600,6 +2669,7 @@ model PaymentIntent {
 model PaymentWebhook {
   id        String  @id @default(cuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
   tipo            String // "payment.success" | "payment.failed" | "refund.completed" | etc
@@ -2619,6 +2689,7 @@ model PaymentWebhook {
 model Refund {
   id        String  @id @default(cuid())
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
   paymentId String
@@ -2825,6 +2896,7 @@ enum DesignTokenVersionStatus {
 model RolNegocio {
   id          String              @id @default(uuid())
   empresaId   String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   /// Stable code, unique per Business (the 5 existing roles keep their RolUsuario name).
   codigo      String
   nombre      String
@@ -2850,6 +2922,7 @@ model RolNegocio {
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
 model RolNegocioPermiso {
   empresaId String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   rolId     String
   permiso   String
   createdAt DateTime   @default(now())
@@ -2864,6 +2937,7 @@ model RolNegocioPermiso {
 model PedidoWapsell {
   id          String     @id @default(uuid())
   empresaId   String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   /// CAMBIO_ROL | ROL_NUEVO | OTRO
   tipo        String
   asunto      String
@@ -2914,6 +2988,7 @@ model DevTicket {
   resolucion          String?
   bloqueo             String?
   empresaId           String?
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoWapsellId     String?               @unique
   /// Gestión de Desarrollo corte 2: the project this ticket belongs to (optional).
   proyectoId          String?
@@ -3350,6 +3425,7 @@ model DevReleaseEntregable {
 model ValoracionPedido {
   id         String   @id @default(uuid())
   empresaId  String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoId   String
   clienteId  String
   estrellas  Int
@@ -3424,6 +3500,7 @@ enum EstadoCatalogoBase {
 model PropuestaCatalogoBase {
   id                 String                  @id @default(uuid())
   empresaId          String
+  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId         String
   usuarioId          String
   /// { nombre, marca, gtin, unidadBase, categoria, subcategoria, presentaciones } when proposed.

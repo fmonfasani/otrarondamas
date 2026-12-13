@@ -72,5 +72,61 @@ Tablas: EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Notificacion, N
 
 - **Que `prisma migrate diff` dé vacío con `@map`.** No hay dependencias instaladas en mi entorno. Lo comprueba el CI de este PR en el paso «Migrations match schema.prisma» (`.github/workflows/b4-verification.yml:98-106`), que falla si el schema pide una migración.
 - **Que compile y pasen las pruebas.** Mismo motivo: lo dicen `lint.yml` (lint y `tsc`) y las suites B4 de este PR.
-- **Que `@ignore` sobre un campo `NOT NULL` deje insertar con el trigger.** Es de la fase 3; se prueba con un PR de ensayo antes de esa fase.
-- **El tamaño de las tablas.** Depende de la consulta de §3.
+- **Que `@ignore` sobre un campo `NOT NULL` deje insertar con el trigger.** Respondido en §6: no deja (el modelo pierde `create`), así que la fase 3 cambia.
+- ~~El tamaño de las tablas.~~ Respondido en §6.
+
+## 6. Fase 2: columna doble sincronizada (PR aparte, en borrador)
+
+**Tamaño de las tablas.** El Owner corrió la consulta de solo lectura de §3 el 2026-12-13. De las 77 tablas con `empresaId`, la más grande es `RolNegocioPermiso` con 664 filas, después `AuditLog` con 374, `RolNegocio` con 32 y `MovimientoStock` con 18; el resto tiene decenas o cero. Las 14 del dominio «avisos y métricas» están vacías.
+
+**Qué cambió en el plan por ese volumen** (D1 §4.4, fila de la fase 2 y riesgos):
+
+| Antes | Ahora | Por qué |
+|---|---|---|
+| Una migración por dominio | Una sola migración para las 77 tablas | Cada `ALTER` y cada `UPDATE` toca, como mucho, 664 filas |
+| Backfill por lotes, fuera de hora pico | Un `UPDATE` por tabla | Ídem |
+| `CHECK NOT VALID` + `VALIDATE` + `SET NOT NULL` en la fase 2 | `CHECK NOT VALID` en la fase 2; `VALIDATE` y `SET NOT NULL` en la fase 3 | La regla 4 de §5 pide validar en una migración aparte y la regla 1, una migración por PR. El `CHECK` ya protege toda fila nueva desde la fase 2 |
+| `UNIQUE ("businessId", id)` e índices espejo en la fase 2 | En la fase 3 | En la fase 2 Prisma ignora la columna, y un campo ignorado no puede ir en `@@unique`/`@@index`; con este volumen, crearlos en la fase 3 no cuesta nada |
+| Medir el costo del trigger antes de la fase 2 | No hace falta | Es una comparación por fila y solo corre cuando la escritura toca una de las dos columnas |
+
+**Qué no cambia por el volumen:** la columna doble sigue haciendo falta. El motivo nunca fue el tamaño sino el orden del deploy: las migraciones corren mientras la imagen vieja sigue atendiendo (`scripts/deploy-docker.sh:76`, `:125`, `:150-157`), y esa imagen escribe `empresaId`.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213030000_business_id_fase_2_columna_doble/migration.sql`):
+
+1. Una función, `wapsell_sincronizar_business_id()`: al insertar, completa la columna que venga vacía con la otra; al actualizar, copia la que cambió; si las dos quedan distintas, rechaza la escritura. Al actualizar, una columna que queda con el mismo valor cuenta como no tocada, porque el trigger no distingue «se asignó su valor actual» de «no se asignó». Por eso `SET "empresaId" = <el actual>, "businessId" = <otro>` mueve la fila al otro negocio en lugar de rechazarse. La API no escribe así: Prisma solo manda una de las dos columnas.
+2. En cada una de las 77 tablas: `ADD COLUMN "businessId" TEXT`, el trigger `"<Tabla>_sincronizar_business_id"`, el backfill y, salvo en `RoleTemplate` y `DevTicket` (empresa opcional), `CHECK ("businessId" IS NOT NULL) NOT VALID`.
+3. En `schema.prisma`, cada uno de los 77 modelos declara `businessIdColumna String? @map("businessId") @ignore`. El cliente de Prisma no lo ve; existe para que `prisma migrate diff` no pida borrar la columna. El nombre no puede ser `businessId` porque el dominio 1 ya lo usa desde la fase 1 para la columna `"empresaId"`.
+
+**Por qué funciona con lo que ya hay en la base, según el código:**
+
+- RLS no está forzado en ninguna tabla: la migración corre como dueño y ve todas las filas (`apps/api/prisma/migrations/20261125010000_rls_por_negocio/migration.sql:7-9`; no hay `FORCE ROW LEVEL SECURITY` en ninguna migración). La prueba `p18-10` exige que siga así.
+- Los permisos de `wapsell_app` y `wapsell_system` son por tabla, así que alcanzan a la columna nueva (`apps/api/prisma/db-roles/grants.sql:7`).
+- Las políticas siguen sobre `"empresaId"`. El trigger corre antes que el `WITH CHECK` de RLS, así que una escritura que trae solo `businessId` queda filtrada por la empresa que el trigger copió (lo cubre la prueba nueva).
+- El repo ya usa triggers `BEFORE` en migraciones con el mismo formato (`20261126010000_numero_pedido/migration.sql:17-29`).
+
+**Prueba nueva:** `apps/api/test/integration/t12-2-business-id-columna-doble.integration-spec.ts`. Verifica que las 77 tablas tengan la columna y el trigger y ninguna fila distinta; que un insert solo con `empresaId` (la imagen vieja) complete `businessId`, y al revés; que un update de una arrastre la otra y que dos valores distintos se rechacen; y que RLS siga aplicando cuando se escribe solo `businessId`.
+
+**Corrección a la fase 3.** D1 decía que `empresaId` quedaría como campo requerido con `@ignore`. Prisma le quita `create`, `update` y `upsert` a un modelo que tiene un campo requerido ignorado, y lo considera intencional ([prisma/orm#13467](https://github.com/prisma/orm/issues/13467)). Con un campo opcional no pasa. Por eso, en la fase 3, `empresaId` pasa a `String? @ignore` con `DROP NOT NULL` y un `CHECK NOT VALID` propio. D1 §4.4 ya lo dice.
+
+**Qué no verifiqué en la fase 2:**
+
+- ~~Que `prisma migrate diff` quede vacío con el campo `@ignore`.~~ Verificado en el CI de este PR: «No difference detected» en el paso «Migrations match schema.prisma», con la migración, el `CHECK` y los triggers aplicados.
+- Que pasen todas las suites: lo dice el CI de este PR.
+- Cuánto tarda la migración en producción. Con este volumen deberían ser segundos, pero toma un lock exclusivo breve en cada una de las 77 tablas mientras la imagen vieja atiende. Si choca con una transacción larga, la migración falla y el deploy se corta antes de cambiar la imagen (`scripts/deploy-docker.sh:150-157`).
+
+**Consulta para después del deploy (solo lectura), para el Owner:**
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SELECT k.table_name, x.n
+FROM information_schema.columns k
+CROSS JOIN LATERAL (
+  SELECT (xpath('/row/n/text()', query_to_xml(format(
+    'SELECT count(*) AS n FROM %I WHERE "businessId" IS DISTINCT FROM "empresaId"',
+    k.table_name), false, true, '')))[1]::text::int AS n
+) x
+WHERE k.table_schema = 'public' AND k.column_name = 'empresaId' AND x.n > 0;
+ROLLBACK;
+```
+
+Debe devolver 0 filas.
