@@ -34,12 +34,12 @@ Fuente: `wapsell:apps/wapsell-remix/UPGRADE-ERP-BPMN-DATA-INTEGRATION.md:304-321
 |---|---|---|
 | 1 | Arquitectura del frontend | Fuera de esta spec. El diseñador sigue en `apps/wapsell-remix` |
 | 2 | Jerarquía Business/Location | Fuera de alcance. El motor usa la empresa del `BusinessContextService` (`apps/api/src/business-context/business-context.service.ts:26`) |
-| 3 | `empresaId` vs `businessId` | Las tablas del motor usan `empresaId` (D1 §5.8). Pendiente del Owner |
+| 3 | `empresaId` vs `businessId` | **Decidido (Owner, 2026-12-13): `businessId` siempre.** Las tablas del motor nacen con `businessId`; el renombre de las existentes va por D1 §4.4 (T-12) |
 | 4 | User/Membership | Fuera de alcance |
 | 5 | Secuencia de capacidades ERP | PR-01 → PR-02 → PR-03 → PR-05 (orden del mapa F1 §4) |
 | 6 | Máquina de estados order-to-cash | La autoridad sigue siendo `NEXT_STATES` (`order-states.ts:23-36`). El BPMN la orquesta; no la reemplaza |
 | 7 | Perfil BPMN y persistencia | Perfil 0.1 y 0.2 (§5); tablas en §3 |
-| 8 | Plantillas globales vs del negocio | Las definiciones de Wapsell (`empresaId NULL`) son plantillas; un negocio solo activa una versión publicada. Editar procesos propios del negocio queda fuera del MVP |
+| 8 | Plantillas globales vs del negocio | Las definiciones de Wapsell (`businessId NULL`) son plantillas; un negocio solo activa una versión publicada. Editar procesos propios del negocio queda fuera del MVP |
 | 9 | Contratos de Service Task | Registro de capacidades (§6.2) |
 | 10 | Outbox, timers, jobs, reintentos, incidentes y compensación | §6.3 a §6.6 |
 | 11 | Retención, auditoría, historial y variables sensibles | §7.3 |
@@ -49,25 +49,25 @@ Fuente: `wapsell:apps/wapsell-remix/UPGRADE-ERP-BPMN-DATA-INTEGRATION.md:304-321
 
 Ajustes sobre la auditoría D.3 (`:245-260`):
 
-1. **Columna de empresa:** `empresaId` en lugar de `businessId`, para poder usar FK compuestas `(empresaId, id)` contra `Pedido`, `Venta`, `Caja` y `DevolucionCliente`, que la usan. Pendiente de confirmar (D1 §8.2).
+1. **Columna de empresa:** `businessId` (decisión del Owner, 2026-12-13). Las FK compuestas `(businessId, …)` hacia `Pedido`, `Venta`, `Caja` y `DevolucionCliente` apuntan a su `(empresaId, id)` en la base mientras esas tablas no pasen la etapa 4 de D1 §4.4; el patrón ya existe en `Cart.businessId` → `Cliente.empresaId` (`apps/api/prisma/schema.prisma:181`). En Prisma, esas tablas ya se ven como `businessId` desde la etapa 2.
 2. **Vínculo con el diseño:** `ProcessVersion` guarda `devProcesoVersionId` (nullable, sin FK entre planos) para saber de qué versión de Gestión de Desarrollo salió. El XML se **copia** al publicar: `DevProcesoVersion` es de plataforma y `wapsell_app` no la puede leer (`20261208040000_gestion_desarrollo_procesos/migration.sql:1-4`).
 3. **Hash completo:** `ProcessVersion.hash` = SHA-256 de 64 caracteres hex. El de `DevProcesoVersion` se trunca a 16 (`apps/api/src/platform-admin/development/architecture.service.ts:185`). Sirve para mostrar, no para identificar una versión ejecutable.
-4. **`ProcessInstance.businessKey` tipado:** `businessKeyType` (`PEDIDO`, `DEVOLUCION`, `COMPRA`, `CAJA`…) + `businessKeyId`, con índice único parcial `(empresaId, versionId, businessKeyType, businessKeyId)` mientras la instancia está activa. Así no hay dos instancias vivas del mismo proceso para el mismo pedido.
+4. **`ProcessInstance.businessKey` tipado:** `businessKeyType` (`PEDIDO`, `DEVOLUCION`, `COMPRA`, `CAJA`…) + `businessKeyId`, con índice único parcial `(businessId, versionId, businessKeyType, businessKeyId)` mientras la instancia está activa. Así no hay dos instancias vivas del mismo proceso para el mismo pedido.
 5. **`ProcessHistory` append-only:** en las excepciones de `grants.sql` (D1 §5.7). Registra `fromElement`, `toElement`, `actor` (usuario o `system:<job>`), `capability`, `idempotencyKey`, `versionHash` y `at`.
 6. **Variables:** `ProcessInstance.variables` JSON validado por un esquema declarado en la versión. **No** se guardan datos de pago, documentos de identidad ni contraseñas; sí ids de entidades ERP.
 
 | Tabla | Clave | RLS | Notas |
 |---|---|---|---|
-| `ProcessDefinition` | `id`; único `(empresaId, key)` | Sí (`NULL` = plantilla, solo lectura para la app) | |
+| `ProcessDefinition` | `id`; único `(businessId, key)` | Sí (`NULL` = plantilla, solo lectura para la app) | |
 | `ProcessVersion` | `id`; único `(definitionId, version)`; único `hash` | Sí | Inmutable desde `PUBLISHED` |
-| `ProcessActivation` | `(empresaId, definitionId)` | Sí | Modo `OFF` / `SHADOW` / `ON` (§8) |
-| `ProcessInstance` | `(empresaId, id)` | Sí | `versionId` fijo |
-| `ProcessToken` | `(empresaId, id)` | Sí | `rev` para compare-and-set |
-| `ProcessTask` | `(empresaId, id)` | Sí | Tareas humanas |
-| `ProcessJob` | `(empresaId, id)` | Sí; el worker reclama con el rol de sistema | `dueAt`, `lockedBy`, `lockedUntil`, `attempts` |
-| `ProcessIncident` | `(empresaId, id)` | Sí | |
-| `ProcessHistory` | `(empresaId, id)` | Sí; append-only | |
-| `ProcessOutbox` | `(empresaId, id)`; único `idempotencyKey` | Sí | Efectos externos |
+| `ProcessActivation` | `(businessId, definitionId)` | Sí | Modo `OFF` / `SHADOW` / `ON` (§8) |
+| `ProcessInstance` | `(businessId, id)` | Sí | `versionId` fijo |
+| `ProcessToken` | `(businessId, id)` | Sí | `rev` para compare-and-set |
+| `ProcessTask` | `(businessId, id)` | Sí | Tareas humanas |
+| `ProcessJob` | `(businessId, id)` | Sí; el worker reclama con el rol de sistema | `dueAt`, `lockedBy`, `lockedUntil`, `attempts` |
+| `ProcessIncident` | `(businessId, id)` | Sí | |
+| `ProcessHistory` | `(businessId, id)` | Sí; append-only | |
+| `ProcessOutbox` | `(businessId, id)`; único `idempotencyKey` | Sí | Efectos externos |
 
 ## 4. Componentes
 
@@ -156,7 +156,7 @@ Por capacidad, no por BPMN (perfil 0.1 no incluye compensación). Ejemplo: `orde
 
 - La empresa sale siempre de `BusinessContextService` (`business-context.service.ts:26`), nunca del cliente.
 - Toda tabla del motor lleva RLS. La sesión fija `app.business_id` con `set_config` (`apps/api/src/prisma/business-context.ts:14`).
-- El worker reclama jobs con el rol de sistema y ejecuta cada job dentro de `forCompany(empresaId)` (`apps/api/src/prisma/company-scoped-prisma.service.ts`).
+- El worker reclama jobs con el rol de sistema y ejecuta cada job dentro de `forCompany(businessId)` (`apps/api/src/prisma/company-scoped-prisma.service.ts`).
 
 ### 7.2 Permisos
 
@@ -206,7 +206,7 @@ El modo sombra es lo que da el **mapa de correcciones**: cada desvío es un proc
 ## 11. Qué aprueba el Owner
 
 1. El alcance y el perfil 0.1/0.2 (§5).
-2. El modelo de datos (§3), incluido `empresaId`.
+2. El modelo de datos (§3), con `businessId`.
 3. Que la fase 1 elija la librería de parseo BPMN y el lenguaje de condiciones, y los presente antes de escribir el runtime.
 4. Las fases (§10).
 5. Que el motor se prueba primero en `SHADOW`.

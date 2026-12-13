@@ -95,7 +95,7 @@ stateDiagram-v2
 |---|---|---|---|
 | 1-a | El pedido vencido queda **CANCELADO** y el reembolso se encola en un paso aparte; si el proceso cae entre los dos, no hay reembolso **(deducido)** | `order-deadline.service.ts:67-68` | Outbox en la misma transacción (D2 §6.3) |
 | 1-b | Lo mismo en la cancelación y el rechazo manuales: el reembolso se encola después de la transacción | `orders/orders.controller.ts:165`, `:210-224` | Outbox |
-| 1-c | El vencimiento automático usa CANCELADO, aunque el comentario de la regla dice «it is rejected and refunded» (OR-B4-055, `store.service.ts:494`); un rechazo manual usa RECHAZADO. Los reportes no distinguen «el negocio no respondió» de «el cliente canceló» | `order-deadline.service.ts:67` | Decisión de producto: ¿vencido = RECHAZADO? |
+| 1-c | El vencimiento automático usa CANCELADO y el rechazo manual usa RECHAZADO. El comentario de la regla dice «it is rejected and refunded» (OR-B4-055, `store.service.ts:494`) | `order-deadline.service.ts:67` | **Decidido (Owner, 2026-12-13): el pedido vencido queda en CANCELADO.** Se corrige el comentario de `store.service.ts:494` para que diga lo mismo, y el motor registra el motivo (`vencido`) en el historial para distinguirlo de una cancelación del cliente |
 | 1-d | La creación del pedido y el cierre del checkout no dejan auditoría; el primer evento del log sale de `Pedido.createdAt` | `store.service.ts:467-545` (sin `recordAudit`); auditoría I-06 | Historial del motor (D1 T-10) |
 | 1-e | El DTO de transiciones del panel no incluye `ASIGNADO` ni `PARCIALMENTE_ENTREGADO` | `orders/dto/update-order-status.dto.ts:6-14` | Unificar con `NEXT_STATES` |
 | 1-f | `moveBeforeAccept` no fija nivel de aislamiento, a diferencia de `updateStatus` y `cancelOrder` | `orders.service.ts:539-567` frente a `:462` y `:666` | Revisar; el compare-and-set (`:559`) cubre la carrera principal |
@@ -115,7 +115,7 @@ flowchart TD
     D -- confirma --> CF[CONFIRMADO · reserva stock]
     D -- pide cambio --> M[REQUIERE_MODIFICACION · timer 24 h]
     D -- rechaza --> RJ[RECHAZADO]
-    D -- vence --> RJ
+    D -- vence --> CN
     M -- cliente acepta --> R
     M -- vence o cliente cancela --> CN[CANCELADO]
     RJ --> RF[Reembolso por outbox]
@@ -132,7 +132,7 @@ flowchart TD
     RF --> Z([Fin])
 ```
 
-Cambios respecto del AS-IS: el reembolso pasa a outbox; el vencimiento de la decisión del negocio termina en `RECHAZADO` (si el Owner lo aprueba, 1-c); cada paso queda en el historial del motor. `NEXT_STATES` sigue siendo la autoridad de transiciones válidas (D2 §2, decisión 6).
+Cambios respecto del AS-IS: el reembolso pasa a outbox; el vencimiento queda en `CANCELADO`, como hoy, con el motivo en el historial (decisión del Owner, 1-c); cada paso queda en el historial del motor. `NEXT_STATES` sigue siendo la autoridad de transiciones válidas (D2 §2, decisión 6).
 
 ---
 
@@ -238,7 +238,7 @@ stateDiagram-v2
 
 ## 4. Orden de corrección propuesto
 
-1. **PR-01 + PR-09**: outbox del reembolso (1-a, 1-b), historial (1-d), decisión sobre vencido (1-c). Es el proceso con más plata y más clientes en juego.
+1. **PR-01 + PR-09**: outbox del reembolso (1-a, 1-b), historial (1-d), motivo del vencimiento en el historial (1-c). Es el proceso con más plata y más clientes en juego.
 2. **PR-02**: estados de cierre (2-a), `count` (2-b), cambio atómico (2-c), salida de `PENDIENTE_MANUAL` (2-d).
 3. **PR-03 y PR-05**: arqueo y autorización (3-a a 3-c); saldo de compras (5-a).
 4. **PR-04 y PR-13**: numeración (4-a), idempotencia (4-b), envío doble (13).

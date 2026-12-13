@@ -101,6 +101,48 @@ No se aprueban una por una en este documento: cada una entra con su PR y su anex
 | T-9 | `Reembolso` | `PENDIENTE_MANUAL` no tiene salida; `EN_PROCESO` no lo usa nadie | `schema.prisma:1969-1976`; `devoluciones.service.ts:684` | B1 (columnas de cierre manual) |
 | T-10 | `Pedido` | La creación no deja auditoría (I-06); no hay historial formal de transiciones | `apps/api/src/store/store.service.ts:467-545` (sin `recordAudit`); auditoría `:614` | A (historial en el motor) o B1 (`PedidoTransicion`) |
 | T-11 | `Deuda`, `CuentaCorriente`, `AplicacionPago` | Ningún código las usa (I-08) | auditoría `:692` | **Ninguna**: la enmienda no autoriza borrarlas; es una decisión de producto pendiente |
+| T-12 | Columna de empresa en 77 tablas | El schema usa dos nombres para lo mismo: `empresaId` y `businessId` | §4.4 | B2 (renombre, en etapas) |
+
+### 4.4 T-12: unificar la columna de empresa en `businessId` (decisión del Owner, 2026-12-13)
+
+El Owner decidió usar siempre `businessId`: las tablas nuevas nacen con `businessId` y `empresaId` se renombra en las tablas existentes. La tabla `Empresa` **no** se renombra (eso sigue siendo la migración de identidad que E-1 excluye); solo cambia el nombre de la columna que apunta a ella.
+
+**Alcance relevado en el código** (`apps/api/prisma/schema.prisma`, conteos sobre el baseline):
+
+| Qué | Cantidad | Evidencia |
+|---|---|---|
+| Tablas con `empresaId` | 77 | `awk` sobre `schema.prisma` (lista en el anexo §4.4.1) |
+| Tablas con `businessId` | 23 (mensajería, carrito, membresías, encuestas, `ScheduledMessage`…) | ídem |
+| Tablas con las dos columnas | 0 | ídem |
+| Relaciones compuestas que usan `empresaId` | 175 `fields: [empresaId, …]` y 118 `references: [empresaId, …]` | `schema.prisma` |
+| `@@unique` / `@@index` / `@@id` que empiezan con `empresaId` | 104 | ídem |
+| Relaciones que ya cruzan los dos nombres | Sí: `Cart.businessId` apunta a `Cliente.empresaId` | `schema.prisma:181` |
+| Políticas RLS sobre `"empresaId"` | 155 cláusulas `USING`/`WITH CHECK` en migraciones (46 sobre `"businessId"`) | `apps/api/prisma/migrations/*/migration.sql` |
+| Variable de sesión de RLS | Ya se llama `app.business_id` | `apps/api/src/prisma/business-context.ts:14` |
+| Archivos de la API que nombran `empresaId` | 145 archivos, 1.144 apariciones (113 archivos ya usan `businessId`) | `grep -r` en `apps/api/src` |
+| SQL crudo con `"empresaId"` | 5 archivos: `sales/sales.service.ts`, `cash-register/cash-lock.ts` (`:20`), `messaging/messaging.service.ts`, `inventory/inventory.service.ts`, `platform-admin/platform-insights.service.ts` | `grep` en `apps/api/src` |
+| Scope automático por empresa | Dos listas de modelos y un tipo `'empresaId' \| 'businessId'` | `apps/api/src/prisma/company-scope.extension.ts:14`, `:112`, `:148`, `:159-160` |
+| Contrato API | El JWT lleva `empresaId` (`apps/api/src/auth/jwt.strategy.ts:42`) y el front lo tipa (`apps/wapsell-remix/app/types/auth.ts:23`); 15 archivos del front lo nombran | `grep` en `apps/wapsell-remix` |
+
+**Orden propuesto (cada etapa es un PR aparte):**
+
+1. **Tablas nuevas** (motor y cualquier otra): `businessId` desde el día uno. Sin riesgo.
+2. **Nombre en el código, sin tocar la base:** en Prisma, `businessId String @map("empresaId")` por tabla (Prisma arma los nombres por defecto de índices y claves desde el nombre de la columna en la base, así que no deberían cambiar; el PR lo confirma con `prisma migrate diff` vacío: **NO VERIFICADO** todavía). La API y la extensión de scope pasan a una sola lista con `businessId`. El SQL crudo de los 5 archivos sigue usando `"empresaId"` hasta la etapa 4. **No hay migración**: `@map` solo cambia el nombre en el cliente. Se hace por dominio (ventas, caja, pedidos, compras, inventario, catálogo, personal, notificaciones, analytics) para que cada PR sea revisable.
+3. **Contrato API (opcional, aparte):** renombrar `empresaId` en el JWT y en las respuestas es un cambio de contrato; E-1 lo deja fuera salvo aprobación propia. Puede convivir: el token puede llevar los dos campos durante la transición.
+4. **Renombre físico de columnas:** `ALTER TABLE "X" RENAME COLUMN "empresaId" TO "businessId"` por tabla, en una migración por dominio, quitando el `@map` y cambiando el SQL crudo en el mismo PR. En PostgreSQL el renombre no reescribe filas y las políticas RLS, índices y claves foráneas siguen a la columna por su número interno, no por su nombre (comportamiento documentado de PostgreSQL; **NO VERIFICADO** en este entorno con una prueba). Los nombres de índices y constraints que contienen `empresaId` no cambian solos: se renombran en la misma migración o se dejan.
+
+**Riesgo principal de la etapa 4: el deploy y el rollback.** El deploy corre las migraciones mientras la imagen vieja sigue atendiendo, y recién después cambia la imagen (`scripts/deploy-docker.sh:76`, `:125`, `:150-157`). Con la columna ya renombrada, la imagen vieja falla en toda consulta a esa tabla, y el rollback automático vuelve a una imagen que tampoco sirve. Por eso la etapa 4 **rompe la regla 2 de §5** y necesita una de estas dos salidas, a decidir por el Owner:
+
+- **Ventana de mantenimiento corta** por dominio: se detiene la API, se migra, se levanta la imagen nueva. Rollback = restaurar el `pg_dump` del deploy (`deploy-docker.sh:121`).
+- **Quedarse en la etapa 2**: el código entero dice `businessId` y la base sigue diciendo `empresaId`. Cero riesgo de datos; la diferencia queda documentada en el schema.
+
+**Pruebas por etapa:** `b3-tenant-isolation` y `p18-1-roles-base-de-datos` en verde; las suites B4 shadow/enforce; una prueba nueva que compare, antes y después, la lista de políticas RLS (`pg_policies`) para confirmar que siguen apuntando a la columna correcta.
+
+#### 4.4.1 Tablas con `empresaId` (77)
+
+AnalyticsAggregation, AnalyticsDashboard, AnalyticsEvent, AperturaCaja, AplicacionPago, ArqueoCaja, AuditLog, Autorizacion, Caja, CheckoutPedido, CierreCaja, Cliente, Compra, CompraItem, CuentaCorriente, Deuda, DevTicket, DevolucionCliente, DevolucionClienteItem, DevolucionProveedor, DevolucionProveedorItem, DocumentoLegajo, EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Entrega, Familia, ImportacionCatalogo, Invitacion, Legajo, Lote, MovimientoCaja, MovimientoStock, Notificacion, NotificationDigest, NotificationPreference, OTPSession, Oferta, OfertaProducto, Pago, PagoProveedor, PagoRepartidor, Payment, PaymentIntent, PaymentWebhook, Pedido, PedidoItem, PedidoWapsell, PhoneNumber, PosicionRepartidor, Presentacion, Producto, ProductoFoto, ProductoProveedor, PropuestaCatalogoBase, Proveedor, RecepcionCompra, Reembolso, ReembolsoPedido, Refund, ReglaFidelizacion, RolNegocio, RolNegocioPermiso, RoleTemplate, SMSAlert, SMSLog, Subfamilia, Subtipo, Tipo, Ubicacion, UserEmpresa, Usuario, UsuarioPermiso, ValoracionPedido, Venta, VentaItem.
+
+> `DevTicket` y `RoleTemplate` son globales en la extensión de scope (`company-scope.extension.ts:110`); su `empresaId` es opcional y se renombra igual.
 
 ## 5. Reglas de migración (obligatorias)
 
@@ -113,7 +155,7 @@ No se aprueban una por una en este documento: cada una entra con su PR y su anex
 5. **Backfill** dentro de la migración solo si es determinista e idempotente (un `UPDATE … WHERE` que se puede repetir sin efecto). Si no, va como script versionado con conteo antes y después.
 6. **Multi-tenancy:** toda tabla de negocio nueva lleva la columna de empresa y `ENABLE ROW LEVEL SECURITY` con su política por empresa (por ejemplo, `20261210010000_mensajes_programados/migration.sql:37`) y FK compuestas `(empresaId, id)` con `Restrict` (patrón ADR-DAT-020, citado en la auditoría `:597`). Una tabla de plataforma sin empresa lleva política deny-all para `wapsell_app` (patrón `DevTicket`, `20261208010000`).
 7. **Privilegios:** toda tabla nueva entra en `apps/api/prisma/db-roles/grants.sql`. Si es append-only (`ProcessHistory`), va en sus excepciones (`apps/api/prisma/db-roles/README.md`, sección Files).
-8. **Nombre de la columna de empresa:** el schema mezcla `empresaId` y `businessId` (por ejemplo, `ValoracionPedido` usa `empresaId` y `ScheduledMessage` usa `businessId`). **Propuesta:** `empresaId` en las tablas del motor, porque sus FK compuestas apuntan a `Pedido`, `Venta`, `Caja` y `DevolucionCliente`, que usan `empresaId`. **Decisión pendiente (§8.2).**
+8. **Nombre de la columna de empresa:** `businessId` en toda tabla nueva (decisión del Owner, 2026-12-13). Mientras una tabla existente no pase la etapa 4 de §4.4, una FK compuesta desde una tabla nueva apunta a su `(empresaId, id)` en la base; el patrón ya existe (`Cart.businessId` → `Cliente.empresaId`, `schema.prisma:181`).
 9. **Tests en el mismo PR:**
    - integración del cambio;
    - aislamiento (`b3-tenant-isolation`);
@@ -155,9 +197,11 @@ SQL
 | Schema del motor creado antes de aprobar la spec D2 | La categoría A solo se habilita junto con la aprobación de D2 |
 | Cambios de enum de estado que el código viejo no conoce | `ADD VALUE` primero; el código que los escribe, en un PR posterior |
 | Cambios de tablas sin dueño de proceso | Cada B exige un defecto con evidencia (E-1) |
+| Renombre físico de `empresaId` (T-12, etapa 4) con la imagen vieja atendiendo | Ventana de mantenimiento o quedarse en la etapa 2 (§4.4) |
+| Mezcla de `empresaId` y `businessId` durante la transición | Etapa 2 por dominio completo; la extensión de scope maneja los dos nombres mientras dure (`company-scope.extension.ts:148`) |
 
 ### 8.2 Decisiones del Owner
 
 1. ¿Aprobás E-1, E-2 y E-3 tal como están?
-2. ¿Las tablas del motor usan `empresaId` (propuesta) o `businessId`?
+2. ~~¿`empresaId` o `businessId`?~~ **Decidido el 2026-12-13: `businessId` siempre.** Queda por decidir: ¿el renombre físico (§4.4, etapa 4) se hace con ventana de mantenimiento, o el proyecto se queda en la etapa 2?
 3. ¿Los B2 que reclasifican históricos (T-8) se aprueban caso por caso, o alcanza con este documento más el anexo?
