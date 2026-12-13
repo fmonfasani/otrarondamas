@@ -60,6 +60,42 @@ run_state() {
       else (.[-1] | "\(.status):\(.conclusion // "")#\(.id)") end' <<<"$json"
 }
 
+
+# check_state CHECK_NAME SHA → "missing" or "<status>:<conclusion>#<check run id>".
+# Reads the latest check run with the exact name on the exact commit SHA.
+check_state() {
+  local name="$1" sha="$2" json
+  json="$(gh_get "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" -f per_page=100)" || return $?
+  jq -r --arg n "$name" '
+    [.check_runs[] | select(.name == $n)]
+    | sort_by(.started_at // "")
+    | if length == 0 then "missing"
+      else (.[-1] | "\(.status):\(.conclusion // "")#\(.id)") end' <<<"$json"
+}
+
+# wait_for_check CHECK_NAME SHA DEADLINE_SECONDS → 0 only when the exact-SHA check succeeds.
+# Missing, failed, cancelled, neutral or timed-out checks fail closed.
+wait_for_check() {
+  local name="$1" sha="$2" deadline=$(( SECONDS + $3 )) state rc
+  while :; do
+    state="$(check_state "$name" "$sha")" || {
+      rc=$?
+      echo "::error::Cannot read check '$name' for $sha (exit $rc)"
+      return "$rc"
+    }
+    echo "Check '$name' @ ${sha:0:12}: $state"
+    case "$state" in
+      completed:success#*) return 0 ;;
+      completed:*) echo "::error::Check '$name' did not pass for $sha ($state)"; return 1 ;;
+    esac
+    if (( SECONDS >= deadline )); then
+      echo "::error::Timed out waiting for check '$name' on $sha (last state: $state)"
+      return 1
+    fi
+    sleep "${GH_POLL_INTERVAL:-20}"
+  done
+}
+
 # wait_for_run WORKFLOW_PATH SHA DEADLINE_SECONDS → 0 when that run succeeded.
 # Polls every GH_POLL_INTERVAL seconds (default 20) until a final state or the deadline.
 wait_for_run() {
