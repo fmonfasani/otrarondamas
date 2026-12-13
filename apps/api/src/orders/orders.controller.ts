@@ -162,7 +162,7 @@ export class OrdersController {
         await this.takesOnlinePayments(companyId),
       );
     } else if (order.estado === 'CANCELADO') {
-      await this.refunds?.enqueueForOrder(companyId, order.id, 'El negocio canceló el pedido');
+      void this.refunds?.processDue().catch(() => undefined);
       await this.orderNotices?.cancelled(companyId, order);
     } else {
       // #168: preparation, ready, on the way, delivered, failed delivery.
@@ -217,11 +217,7 @@ export class OrdersController {
     const companyId = await this.resolveCompanyIdFromContext(user);
     const motivo = dto.motivo?.trim() || undefined;
     const order = await this.ordersService.reject(id, companyId, user.id, motivo);
-    await this.refunds?.enqueueForOrder(
-      companyId,
-      order.id,
-      motivo ?? 'El negocio rechazó el pedido',
-    );
+    void this.refunds?.processDue().catch(() => undefined);
     await this.orderNotices?.rejected(companyId, order, motivo);
     return order;
   }
@@ -247,11 +243,7 @@ export class OrdersController {
   ) {
     const companyId = await this.resolveCompanyIdFromContext(user);
     const order = await this.ordersService.cancelOrder(id, companyId, user.id, dto.motivo);
-    await this.refunds?.enqueueForOrder(
-      companyId,
-      order.id,
-      dto.motivo?.trim() || 'El negocio canceló el pedido',
-    );
+    void this.refunds?.processDue().catch(() => undefined);
     await this.orderNotices?.cancelled(companyId, order, dto.motivo);
     return order;
   }
