@@ -137,7 +137,9 @@ describe('S-V1-01 — User + Membership foundation', () => {
       update: {},
     });
     const list = await memberships.getMembershipsForUser(user.id);
-    expect(list.map((m) => m.businessId).sort()).toEqual([companyA.id, companyB.id].sort());
+    const actualBusinessIds = list.map((m) => m.businessId).sort((a, b) => a.localeCompare(b));
+    const expectedBusinessIds = [companyA.id, companyB.id].sort((a, b) => a.localeCompare(b));
+    expect(actualBusinessIds).toEqual(expectedBusinessIds);
     // Cleanup of the simulated future state so as not to contaminate other
     // tests.
     await prisma.membership.delete({

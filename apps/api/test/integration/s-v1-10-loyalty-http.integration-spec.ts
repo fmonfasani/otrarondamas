@@ -356,7 +356,10 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     expect(idsA).not.toContain(ruleB1.id);
     expect(idsB).toEqual(expect.arrayContaining([ruleB1.id, ruleB2.id]));
     expect(idsB).not.toContain(ruleA1.id);
-    expect(asBwithClaimA.body.map((r: { id: string }) => r.id).sort()).toEqual(idsB.sort());
+    const returnedIds = asBwithClaimA.body
+      .map((r: { id: string }) => r.id)
+      .sort((a, b) => a.localeCompare(b));
+    expect(returnedIds).toEqual(idsB.sort((a, b) => a.localeCompare(b)));
   });
 
   // ------------------------------------------------------------------ T2.2 / T2.5
@@ -679,7 +682,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .expect(200);
     expect(Array.isArray(list.body)).toBe(true);
     const sample = list.body.find((r: { id: string }) => r.id === ruleA2.id);
-    expect(Object.keys(sample).sort()).toEqual(
+    expect(Object.keys(sample).sort((a, b) => a.localeCompare(b))).toEqual(
       [
         'activo',
         'cantidadMinima',
@@ -701,7 +704,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
         'Tipo',
         'tipoId',
         'updatedAt',
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     );
     expect(sample.descuentoPorcentaje).toBe('5');
     expect(sample.Subfamilia).toBeNull();

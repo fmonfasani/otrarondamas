@@ -24,7 +24,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = ({ navigation }) =
   const { user } = useAuthStore();
 
   useEffect(() => {
-    fetchOrders();
+    void fetchOrders();
   }, []);
 
   const fetchOrders = async () => {

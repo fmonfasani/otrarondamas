@@ -40,13 +40,14 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     },
     ref,
   ) => {
+    const isInteractive = interactive || Boolean(onClick);
     const cardClasses = cn(
       // Base card styles
       'rounded-lg p-4 transition-all duration-200',
       // Variant styling
       CARD_VARIANTS[variant],
       // Interactive state
-      interactive && INTERACTIVE_CLASSES,
+      isInteractive && INTERACTIVE_CLASSES,
       // Custom className
       className,
     );
@@ -56,8 +57,14 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         ref={ref}
         className={cardClasses}
         onClick={onClick}
-        role={interactive ? 'button' : 'region'}
-        tabIndex={interactive ? 0 : undefined}
+        role={isInteractive ? 'button' : 'region'}
+        tabIndex={isInteractive ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (isInteractive && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
         data-testid={dataTestId}
         {...rest}
       >

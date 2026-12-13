@@ -397,7 +397,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       ...cashController.matchAll(/@RequirePermission\('([^']+)'\)\s*@Post\('([^']+)'\)/g),
     ]
       .map((m) => `${m[1]}:${m[2]}`)
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
     expect(decorated).toEqual([`${PERM}:cierre`, `${PERM}:movimientos`]);
     expect((cashController.match(/^\s*@RequirePermission\(/gm) ?? []).length).toBe(2);
     expect(authzController).not.toMatch(/^\s*@RequirePermission\(/m);
