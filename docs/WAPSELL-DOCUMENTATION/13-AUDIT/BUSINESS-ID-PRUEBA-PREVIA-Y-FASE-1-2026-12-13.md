@@ -195,6 +195,7 @@ Va después de la fase 1 del catálogo (§8): la rama sale de la de ese PR y lo 
 - Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (14 en total), que corresponde a un índice que ya existe en la base.
 - Las relaciones que entran desde otros dominios ya decían `references: [businessId, id]` desde la fase 1; ahora eso es la columna `"businessId"`.
 - El código de servicios no cambia. El SQL crudo que nombra tablas del catálogo con `"empresaId"` sigue funcionando: la columna existe y el trigger la mantiene igual a `"businessId"`.
+- Las respuestas que devuelven filas completas del catálogo vuelven a traer `empresaId`, con el mismo valor que `businessId`, porque el campo está declarado otra vez. Se va en la fase 6, cuando se borra la columna. Prisma 5.22 solo puede ocultarlo con la función en vista previa `omitApi`, que no vale la pena activar para esto. El CI lo mostró en `s-v1-10` LH-16, que compara la lista exacta de claves de una regla de fidelización.
 
 **Qué hace la migración** (`apps/api/prisma/migrations/20261213050000_business_id_fase_3_catalogo/migration.sql`, generada desde el estado de las migraciones anteriores):
 

@@ -686,6 +686,8 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
         'createdAt',
         'descuentoPorcentaje',
         'businessId',
+        // T-12 fase 3 (D1 §4.4): the old column is declared again, nullable, until phase 6.
+        'empresaId',
         'Familia',
         'familiaId',
         'id',
