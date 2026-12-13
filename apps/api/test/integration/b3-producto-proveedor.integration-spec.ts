@@ -29,7 +29,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     subtypeId: string,
     internalCode: string,
   ) => ({
-    empresaId: companyId,
+    businessId: companyId,
     nombre: `B3 PP ${internalCode}`,
     codigoInterno: internalCode,
     familiaId: familyId,
@@ -63,17 +63,17 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
 
     familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `B3 PP Familia A ${s}`, prefijo: 'PPA' },
+      data: { businessId: companyA.id, nombre: `B3 PP Familia A ${s}`, prefijo: 'PPA' },
       select: { id: true },
     });
     familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `B3 PP Familia B ${s}`, prefijo: 'PPB' },
+      data: { businessId: companyB.id, nombre: `B3 PP Familia B ${s}`, prefijo: 'PPB' },
       select: { id: true },
     });
 
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `B3 PP Sub A ${s}`,
         prefijo: 'PSA',
@@ -82,7 +82,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `B3 PP Tipo A ${s}`,
         prefijo: 'PTA',
@@ -91,7 +91,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `B3 PP Subtipo A ${s}`,
         prefijo: 'PXA',
@@ -101,7 +101,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
 
     subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `B3 PP Sub B ${s}`,
         prefijo: 'PSB',
@@ -110,7 +110,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
     typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `B3 PP Tipo B ${s}`,
         prefijo: 'PTB',
@@ -119,7 +119,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
     subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `B3 PP Subtipo B ${s}`,
         prefijo: 'PXB',

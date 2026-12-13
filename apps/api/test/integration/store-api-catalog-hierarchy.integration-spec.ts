@@ -36,7 +36,7 @@ describe('Store API — Catalog and Hierarchy', () => {
     const suffix = Date.now();
     const familia = await prisma.familia.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         nombre: `SAC Fam ${suffix}`,
         prefijo: 'SAC',
       },
@@ -44,7 +44,7 @@ describe('Store API — Catalog and Hierarchy', () => {
 
     const subfamilia = await prisma.subfamilia.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         familiaId: familia.id,
         nombre: `SAC Sub ${suffix}`,
         prefijo: 'SAS',
@@ -53,7 +53,7 @@ describe('Store API — Catalog and Hierarchy', () => {
 
     const tipo = await prisma.tipo.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         subfamiliaId: subfamilia.id,
         nombre: `SAC Tip ${suffix}`,
         prefijo: 'SAT',
@@ -62,7 +62,7 @@ describe('Store API — Catalog and Hierarchy', () => {
 
     const subtipo = await prisma.subtipo.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         tipoId: tipo.id,
         nombre: `SAC Subt ${suffix}`,
         prefijo: 'SAU',
@@ -71,7 +71,7 @@ describe('Store API — Catalog and Hierarchy', () => {
 
     const producto = await prisma.producto.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         familiaId: familia.id,
         subfamiliaId: subfamilia.id,
         tipoId: tipo.id,
@@ -107,11 +107,11 @@ describe('Store API — Catalog and Hierarchy', () => {
     await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
     await prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.producto.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.tipo.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.familia.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.familia.deleteMany({ where: { businessId: testCompanyId } });
 
     await storeEmpresa.release();
     await app.close();

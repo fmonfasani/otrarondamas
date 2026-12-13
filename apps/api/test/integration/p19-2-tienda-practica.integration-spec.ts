@@ -37,13 +37,13 @@ describe('P19-2 — tienda práctica', () => {
     sub?: [string, string],
   ) {
     const familia = await prisma.familia.create({
-      data: { empresaId: companyId, nombre, prefijo },
+      data: { businessId: companyId, nombre, prefijo },
       select: { id: true },
     });
     const chain = async (subNombre: string, subPrefijo: string) => {
       const subfamilia = await prisma.subfamilia.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           familiaId: familia.id,
           nombre: subNombre,
           prefijo: subPrefijo,
@@ -52,7 +52,7 @@ describe('P19-2 — tienda práctica', () => {
       });
       const tipo = await prisma.tipo.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           subfamiliaId: subfamilia.id,
           nombre: 'General',
           prefijo: 'GEN',
@@ -60,7 +60,7 @@ describe('P19-2 — tienda práctica', () => {
         select: { id: true },
       });
       const subtipo = await prisma.subtipo.create({
-        data: { empresaId: companyId, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
+        data: { businessId: companyId, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
         select: { id: true },
       });
       return {
@@ -92,7 +92,7 @@ describe('P19-2 — tienda práctica', () => {
   ) {
     const created = await prisma.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         ...chain,
         nombre: data.nombre,
         codigoInterno: `${data.codigo}-${suffix}`,

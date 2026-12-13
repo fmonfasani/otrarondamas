@@ -66,12 +66,16 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     });
 
     const familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `B3 Devolucion Familia A ${suffix}`, prefijo: 'BDA' },
+      data: {
+        businessId: companyA.id,
+        nombre: `B3 Devolucion Familia A ${suffix}`,
+        prefijo: 'BDA',
+      },
       select: { id: true },
     });
     const subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `B3 Devolucion Subfamilia A ${suffix}`,
         prefijo: 'BSA',
@@ -81,7 +85,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     IDS.subfamilias.push(subfamilyA.id);
     const typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `B3 Devolucion Tipo A ${suffix}`,
         prefijo: 'BTA',
@@ -91,7 +95,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     IDS.tipos.push(typeA.id);
     const subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `B3 Devolucion Subtipo A ${suffix}`,
         prefijo: 'BXA',
@@ -101,14 +105,18 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     IDS.subtipos.push(subtypeA.id);
 
     const familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `B3 Devolucion Familia B ${suffix}`, prefijo: 'BDB' },
+      data: {
+        businessId: companyB.id,
+        nombre: `B3 Devolucion Familia B ${suffix}`,
+        prefijo: 'BDB',
+      },
       select: { id: true },
     });
     IDS.familias.push(familyB.id);
 
     const subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `B3 Devolucion Subfamilia B ${suffix}`,
         prefijo: 'BSB',
@@ -118,7 +126,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     IDS.subfamilias.push(subfamilyB.id);
     const typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `B3 Devolucion Tipo B ${suffix}`,
         prefijo: 'BTB',
@@ -128,7 +136,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     IDS.tipos.push(typeB.id);
     const subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `B3 Devolucion Subtipo B ${suffix}`,
         prefijo: 'BXB',
@@ -139,7 +147,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
 
     productA = await prisma.producto.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Devolucion Product A',
         codigoInterno: `B3DPA${suffix}`,
         familiaId: familyA.id,
@@ -154,7 +162,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     });
     productB = await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Devolucion Product B',
         codigoInterno: `B3DPB${suffix}`,
         familiaId: familyB.id,

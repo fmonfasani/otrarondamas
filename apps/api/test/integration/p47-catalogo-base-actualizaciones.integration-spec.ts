@@ -28,7 +28,7 @@ describe('P47 — avisos de cambios del catálogo base (F1e E4)', () => {
   const header = ['Nombre', 'Categoría', 'GTIN', 'Marca', 'Presentaciones'];
   const productOf = (nombre: string) =>
     system.producto.findFirstOrThrow({
-      where: { empresaId: shop, nombre: { startsWith: nombre } },
+      where: { businessId: shop, nombre: { startsWith: nombre } },
       include: { Presentacion: true },
     });
 

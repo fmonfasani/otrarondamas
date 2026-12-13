@@ -157,7 +157,7 @@ describe('P20-4 — regla de descuentos', () => {
     await prisma.venta.deleteMany({ where: { empresaId } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId } });
     await prisma.pedido.deleteMany({ where: { empresaId } });
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: empresaId } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
@@ -266,7 +266,7 @@ describe('P20-4 — regla de descuentos', () => {
   it('the loyalty discount competes instead of adding up', async () => {
     await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Nuevos 20 %',
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 20,

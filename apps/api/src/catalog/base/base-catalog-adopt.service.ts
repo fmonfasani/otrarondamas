@@ -123,7 +123,7 @@ export class BaseCatalogAdoptService {
           const price = wanted.get(item.id) as { costo: number; precioMinorista: number };
           const product = await tx.producto.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               nombre: item.contenido ? `${item.nombre} ${item.contenido}` : item.nombre,
               codigoInterno,
               codigoBarras: item.gtin,
@@ -142,7 +142,7 @@ export class BaseCatalogAdoptService {
           for (const [orden, p] of (item.presentaciones as BasePresentation[]).entries()) {
             await tx.presentacion.create({
               data: {
-                empresaId: companyId,
+                businessId: companyId,
                 productoId: product.id,
                 nombre: p.nombre,
                 factorConversion: p.factor,

@@ -118,6 +118,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
     const businessIds = [company.id];
     const scope = { where: { businessId: { in: businessIds } } };
     const empresaScope = { where: { empresaId: { in: businessIds } } };
+    const catalogScope = { where: { businessId: { in: businessIds } } };
     await prisma.messageReadReceipt.deleteMany(scope);
     // OR-B4-053: the order notice carries the order card.
     await prisma.attachment.deleteMany(scope);
@@ -137,11 +138,11 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await prisma.cliente.deleteMany(empresaScope);
     await prisma.movimientoStock.deleteMany(empresaScope);
     await prisma.lote.deleteMany(empresaScope);
-    await prisma.producto.deleteMany(empresaScope);
-    await prisma.subtipo.deleteMany(empresaScope);
-    await prisma.tipo.deleteMany(empresaScope);
-    await prisma.subfamilia.deleteMany(empresaScope);
-    await prisma.familia.deleteMany(empresaScope);
+    await prisma.producto.deleteMany(catalogScope);
+    await prisma.subtipo.deleteMany(catalogScope);
+    await prisma.tipo.deleteMany(catalogScope);
+    await prisma.subfamilia.deleteMany(catalogScope);
+    await prisma.familia.deleteMany(catalogScope);
     await prisma.empresa.deleteMany({ where: { id: company.id } });
     await prisma.$disconnect();
   });

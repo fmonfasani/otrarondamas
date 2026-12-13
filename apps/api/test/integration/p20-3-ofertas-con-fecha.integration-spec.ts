@@ -158,8 +158,8 @@ describe('P20-3 — ofertas con fecha', () => {
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ofertaProducto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.oferta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.ofertaProducto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.oferta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });

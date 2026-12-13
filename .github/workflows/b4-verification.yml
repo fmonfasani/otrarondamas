@@ -183,6 +183,9 @@ jobs:
           name: b4-status-${{ matrix.authz_mode }}-${{ matrix.shard }}
           path: b4-status/
           retention-days: 1
+          # A re-run of one shard must replace its earlier status: with two artifacts of the
+          # same name, the gathering jobs below can read the old one.
+          overwrite: true
 
   # Required check (branch protection): passes only if the 3 shadow shards passed.
   api-verification:

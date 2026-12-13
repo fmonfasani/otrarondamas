@@ -76,12 +76,12 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   const mkHierarchy = async (companyId: string, tag: string) => {
     const family = await prisma.familia.create({
-      data: { empresaId: companyId, nombre: `S-V1-ST Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+      data: { businessId: companyId, nombre: `S-V1-ST Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
       select: { id: true, nombre: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: family.id,
         nombre: `S-V1-ST Sub ${tag} ${suffix}`,
         prefijo: `S${tag}`,
@@ -90,7 +90,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamily.id,
         nombre: `S-V1-ST Tip ${tag} ${suffix}`,
         prefijo: `T${tag}`,
@@ -99,7 +99,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: type.id,
         nombre: `S-V1-ST Subt ${tag} ${suffix}`,
         prefijo: `U${tag}`,
@@ -117,7 +117,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
   ) =>
     prisma.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S-V1-ST Prod ${tag} ${suffix}`,
         codigoInterno: `STORE-${tag}-${suffix}`,
         familiaId: hier.family.id,
@@ -183,7 +183,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     hierB = await mkHierarchy(companyB.id, 'B');
     inactiveFamilyA = await prisma.familia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-ST Fam inactiva A ${suffix}`,
         prefijo: 'FIA',
         activo: false,
@@ -229,7 +229,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     // loyalty rule in either Business.
     ruleA = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-ST regla A ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 10,
@@ -239,7 +239,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     });
     ruleB = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-ST regla B ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 40,
@@ -263,15 +263,15 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });
@@ -382,7 +382,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     expect(subfamilyIds).not.toContain(hierB.subfamily.id);
     expect(
       [...res.body.familias, ...res.body.subfamilias].every(
-        (row: { empresaId: string }) => row.empresaId === companyA.id,
+        (row: { businessId: string }) => row.businessId === companyA.id,
       ),
     ).toBe(true);
   });

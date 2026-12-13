@@ -136,7 +136,7 @@ export class ProductPhotosService {
           }
           const photo = await tx.productoFoto.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: productId,
               orden: (photos[0]?.orden ?? -1) + 1,
               storageKey,

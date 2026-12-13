@@ -62,6 +62,7 @@ describe('STORE-V1-02 — public Business slug resolution', () => {
     const res = await request(BASE).get(`/${companyA.slug}/tienda/productos`).expect(200);
     expect(res.body.map((p: { productoId: string }) => p.productoId)).toEqual([productA.id]);
     expect(res.body[0]).not.toHaveProperty('empresaId');
+    expect(res.body[0]).not.toHaveProperty('businessId');
   });
 
   it('resolves Business B independently and never leaks A data', async () => {
@@ -73,8 +74,8 @@ describe('STORE-V1-02 — public Business slug resolution', () => {
     const res = await request(BASE).get(`/${companyA.slug}/tienda/jerarquia`).expect(200);
     expect(res.body.familias).toHaveLength(1);
     expect(res.body.subfamilias).toHaveLength(1);
-    expect(res.body.familias[0].empresaId).toBe(companyA.id);
-    expect(res.body.subfamilias[0].empresaId).toBe(companyA.id);
+    expect(res.body.familias[0].businessId).toBe(companyA.id);
+    expect(res.body.subfamilias[0].businessId).toBe(companyA.id);
   });
 
   /** A signed-in customer of A (OR-B4-055: only a signed-in customer pays an order). */
@@ -116,6 +117,6 @@ describe('STORE-V1-02 — public Business slug resolution', () => {
 
   it('the slug alone decides the Business', async () => {
     const res = await request(BASE).get(`/${companyB.slug}/tienda/jerarquia`).expect(200);
-    expect(res.body.familias[0].empresaId).toBe(companyB.id);
+    expect(res.body.familias[0].businessId).toBe(companyB.id);
   });
 });

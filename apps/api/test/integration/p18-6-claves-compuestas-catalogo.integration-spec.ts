@@ -30,11 +30,11 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     select: { id: true },
   });
   const familia = await prisma.familia.create({
-    data: { empresaId: id, nombre: `P18-6 F ${label}`, prefijo: `F${label}` },
+    data: { businessId: id, nombre: `P18-6 F ${label}`, prefijo: `F${label}` },
   });
   const subfamilia = await prisma.subfamilia.create({
     data: {
-      empresaId: id,
+      businessId: id,
       familiaId: familia.id,
       nombre: `P18-6 S ${label}`,
       prefijo: `S${label}`,
@@ -42,18 +42,18 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const tipo = await prisma.tipo.create({
     data: {
-      empresaId: id,
+      businessId: id,
       subfamiliaId: subfamilia.id,
       nombre: `P18-6 T ${label}`,
       prefijo: `T${label}`,
     },
   });
   const subtipo = await prisma.subtipo.create({
-    data: { empresaId: id, tipoId: tipo.id, nombre: `P18-6 X ${label}`, prefijo: `X${label}` },
+    data: { businessId: id, tipoId: tipo.id, nombre: `P18-6 X ${label}`, prefijo: `X${label}` },
   });
   const product = await prisma.producto.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-6 Product ${label} ${suffix}`,
       codigoInterno: `P186-${label}-${suffix}`,
       familiaId: familia.id,
@@ -102,13 +102,13 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
 
   afterAll(async () => {
     const empresaId = { in: [A?.id, B?.id].filter(Boolean) as string[] };
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId } });
-    await prisma.presentacion.deleteMany({ where: { empresaId } });
-    await prisma.producto.deleteMany({ where: { empresaId } });
-    await prisma.subtipo.deleteMany({ where: { empresaId } });
-    await prisma.tipo.deleteMany({ where: { empresaId } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId } });
-    await prisma.familia.deleteMany({ where: { empresaId } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: empresaId } });
+    await prisma.presentacion.deleteMany({ where: { businessId: empresaId } });
+    await prisma.producto.deleteMany({ where: { businessId: empresaId } });
+    await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
+    await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
+    await prisma.familia.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });
@@ -152,7 +152,7 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
       await rejection(
         prisma.subfamilia.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             familiaId: B.familia,
             nombre: `P18-6 cruzada ${suffix}`,
             prefijo: 'CRZ',
@@ -168,7 +168,7 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
     expect(
       await rejection(
         prisma.presentacion.create({
-          data: { empresaId: A.id, productoId: B.product, nombre: 'Caja', factorConversion: 12 },
+          data: { businessId: A.id, productoId: B.product, nombre: 'Caja', factorConversion: 12 },
         }),
       ),
     ).toBe('P2003');
@@ -176,7 +176,7 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
       await rejection(
         prisma.reglaFidelizacion.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             nombre: 'Cruzada',
             nivelRequerido: 'VIP',
             descuentoPorcentaje: 5,
@@ -190,7 +190,7 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
       await rejection(
         prisma.reglaFidelizacion.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             nombre: 'Propia',
             nivelRequerido: 'VIP',
             descuentoPorcentaje: 5,
@@ -205,11 +205,11 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
     expect(await rejection(prisma.familia.delete({ where: { id: A.familia } }))).toBe('P2003');
     expect(await rejection(prisma.subtipo.delete({ where: { id: A.subtipo } }))).toBe('P2003');
     expect(
-      await rejection(prisma.tipo.update({ where: { id: A.tipo }, data: { empresaId: B.id } })),
+      await rejection(prisma.tipo.update({ where: { id: A.tipo }, data: { businessId: B.id } })),
     ).toBe('P2003');
     expect(
       await rejection(
-        prisma.producto.update({ where: { id: A.product }, data: { empresaId: B.id } }),
+        prisma.producto.update({ where: { id: A.product }, data: { businessId: B.id } }),
       ),
     ).toBe('P2003');
   });

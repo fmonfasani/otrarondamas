@@ -137,7 +137,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     const mkHierarchy = async (companyId: string, tag: string) => {
       const family = await prisma.familia.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-04 HTTP Fam ${tag} ${suffix}`,
           prefijo: `F${tag}`,
         },
@@ -145,7 +145,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       });
       const subfamily = await prisma.subfamilia.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           familiaId: family.id,
           nombre: `S-V1-04 HTTP Sub ${tag} ${suffix}`,
           prefijo: `S${tag}`,
@@ -154,7 +154,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       });
       const type = await prisma.tipo.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           subfamiliaId: subfamily.id,
           nombre: `S-V1-04 HTTP Tip ${tag} ${suffix}`,
           prefijo: `T${tag}`,
@@ -163,7 +163,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       });
       const subtype = await prisma.subtipo.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           tipoId: type.id,
           nombre: `S-V1-04 HTTP Subt ${tag} ${suffix}`,
           prefijo: `B${tag}`,
@@ -240,7 +240,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
 
     productA = await prisma.producto.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-04 HTTP Prod A ${suffix}`,
         codigoInterno: `SV4HA-BASE-${suffix}`,
         familiaId: familyA.id,
@@ -255,7 +255,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     });
     productB = await prisma.producto.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-04 HTTP Prod B ${suffix}`,
         codigoInterno: `SV4HB-BASE-${suffix}`,
         familiaId: familyB.id,
@@ -275,11 +275,11 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
@@ -303,7 +303,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     const ids = res.body.map((p: { id: string }) => p.id);
     expect(ids).toContain(productA.id);
     expect(ids).not.toContain(productB.id);
-    expect(res.body.every((p: { empresaId: string }) => p.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((p: { businessId: string }) => p.businessId === companyA.id)).toBe(true);
   });
 
   it('SV4-H-03 (T2): producto de B por id desde A → 404, sin fuga', async () => {
@@ -337,7 +337,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
         ...res.body.subfamilias,
         ...res.body.tipos,
         ...res.body.subtipos,
-      ].every((n: { empresaId: string }) => n.empresaId === companyA.id),
+      ].every((n: { businessId: string }) => n.businessId === companyA.id),
     ).toBe(true);
   });
 
@@ -348,12 +348,12 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       .send(dtoOfA(`H05-${suffix}`))
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: res.body.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('SV4-H-06 (T5): empresaId arbitrario en el body no cambia el tenant', async () => {
@@ -363,12 +363,12 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       .send({ ...dtoOfA(`H06-${suffix}`), empresaId: companyB.id })
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: res.body.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('SV4-H-07 (T6): Producto A + Familia B → 404 y no persiste', async () => {
@@ -526,9 +526,9 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
       .expect(201);
     const row = await prisma.producto.findUniqueOrThrow({
       where: { id: created.body.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('SV4-H-17: POST sin asignación actual → 403 aunque el JWT no declare permisos', async () => {

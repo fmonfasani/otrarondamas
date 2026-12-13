@@ -61,7 +61,7 @@ describe('Explorar — los negocios de Wapsell', () => {
     internal = await prisma.empresa.findFirst({ where: { interno: true }, select: { slug: true } });
     const oferta = await prisma.oferta.create({
       data: {
-        empresaId: shops.almacen.id,
+        businessId: shops.almacen.id,
         nombre: 'Semana de la yerba',
         tipo: 'PORCENTAJE',
         descuentoPorcentaje: 20,
@@ -71,7 +71,7 @@ describe('Explorar — los negocios de Wapsell', () => {
     });
     ofertaId = oferta.id;
     await prisma.ofertaProducto.create({
-      data: { empresaId: shops.almacen.id, ofertaId: oferta.id, productoId: offered.id },
+      data: { businessId: shops.almacen.id, ofertaId: oferta.id, productoId: offered.id },
     });
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));

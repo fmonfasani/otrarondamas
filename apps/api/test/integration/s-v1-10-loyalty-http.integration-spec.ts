@@ -105,12 +105,12 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
 
   const mkHierarchy = async (companyId: string, tag: string) => {
     const family = await prisma.familia.create({
-      data: { empresaId: companyId, nombre: `S-V1-10 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+      data: { businessId: companyId, nombre: `S-V1-10 Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
       select: { id: true },
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: family.id,
         nombre: `S-V1-10 Sub ${tag} ${suffix}`,
         prefijo: `S${tag}`,
@@ -119,7 +119,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamily.id,
         nombre: `S-V1-10 Tip ${tag} ${suffix}`,
         prefijo: `T${tag}`,
@@ -128,7 +128,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: type.id,
         nombre: `S-V1-10 Subt ${tag} ${suffix}`,
         prefijo: `U${tag}`,
@@ -141,7 +141,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
   const snapshotBusiness = async (companyId: string) =>
     JSON.stringify(
       await prisma.reglaFidelizacion.findMany({
-        where: { empresaId: companyId },
+        where: { businessId: companyId },
         orderBy: { id: 'asc' },
       }),
     );
@@ -251,7 +251,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
 
     ruleA1 = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-10 regla A1 ${suffix}`,
         nivelRequerido: 'VIP',
         descuentoPorcentaje: 10,
@@ -260,7 +260,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     });
     ruleA2 = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-10 regla A2 ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 5,
@@ -271,7 +271,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     });
     ruleB1 = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-10 regla B1 ${suffix}`,
         nivelRequerido: 'VIP',
         descuentoPorcentaje: 50,
@@ -280,7 +280,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     });
     ruleB2 = await prisma.reglaFidelizacion.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `S-V1-10 regla B2 ${suffix}`,
         nivelRequerido: 'NUEVO',
         descuentoPorcentaje: 40,
@@ -295,11 +295,11 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.reglaFidelizacion.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
@@ -333,7 +333,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     expect(ids).toEqual(expect.arrayContaining([ruleA1.id, ruleA2.id]));
     expect(ids).not.toContain(ruleB1.id);
     expect(ids).not.toContain(ruleB2.id);
-    expect(res.body.every((r: { empresaId: string }) => r.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((r: { businessId: string }) => r.businessId === companyA.id)).toBe(true);
   });
 
   it('LH-03: LIST — A con claim A ve A, B con claim B ve B, y B con claim A ve solo B (simetría)', async () => {
@@ -367,7 +367,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .set('Authorization', bearer(legacyUserA.id, companyB.id))
       .expect(200);
     expect(own.body.id).toBe(ruleA2.id);
-    expect(own.body.empresaId).toBe(companyA.id);
+    expect(own.body.businessId).toBe(companyA.id);
     expect(own.body.Familia).toEqual({ nombre: `S-V1-10 Fam A ${suffix}` });
 
     for (const claim of [companyA.id, companyB.id]) {
@@ -394,11 +394,11 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .send(validBody(`S-V1-10 creada ${suffix}`, { empresaId: companyB.id }))
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     const persisted = await prisma.reglaFidelizacion.findUniqueOrThrow({
       where: { id: res.body.id },
     });
-    expect(persisted.empresaId).toBe(companyA.id);
+    expect(persisted.businessId).toBe(companyA.id);
     expect(persisted.nombre).toBe(`S-V1-10 creada ${suffix}`);
     expect(persisted.nivelRequerido).toBe('FRECUENTE');
     expect(Number(persisted.descuentoPorcentaje)).toBe(7);
@@ -458,7 +458,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .expect(200);
     expect(own.body.nombre).toBe(`S-V1-10 regla A1 mod ${suffix}`);
     expect(own.body.activo).toBe(false);
-    expect(own.body.empresaId).toBe(companyA.id);
+    expect(own.body.businessId).toBe(companyA.id);
     // restore for later tests
     await prisma.reglaFidelizacion.update({
       where: { id: ruleA1.id },
@@ -510,7 +510,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
       .set('Authorization', auth)
       .send(validBody(`S-V1-10 creada por B ${suffix}`))
       .expect(201);
-    expect(created.body.empresaId).toBe(companyB.id);
+    expect(created.body.businessId).toBe(companyB.id);
     expect(await snapshotBusiness(companyA.id)).toBe(beforeA);
   });
 
@@ -685,7 +685,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
         'cantidadMinima',
         'createdAt',
         'descuentoPorcentaje',
-        'empresaId',
+        'businessId',
         'Familia',
         'familiaId',
         'id',

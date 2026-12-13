@@ -58,7 +58,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     subtypeId: string,
     internalCode: string,
   ) => ({
-    empresaId: companyId,
+    businessId: companyId,
     nombre: `S-V1-05 P Prod ${internalCode}`,
     codigoInterno: internalCode,
     familiaId: familyId,
@@ -176,12 +176,12 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     userWithoutMemberships = noMembUserResult;
 
     familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-05 P Fam A ${suffix}`, prefijo: 'P5A' },
+      data: { businessId: companyA.id, nombre: `S-V1-05 P Fam A ${suffix}`, prefijo: 'P5A' },
       select: { id: true },
     });
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `S-V1-05 P Sub A ${suffix}`,
         prefijo: 'P5B',
@@ -190,7 +190,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `S-V1-05 P Tipo A ${suffix}`,
         prefijo: 'P5C',
@@ -199,7 +199,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `S-V1-05 P Subtipo A ${suffix}`,
         prefijo: 'P5D',
@@ -208,12 +208,12 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
 
     familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-05 P Fam B ${suffix}`, prefijo: 'P5E' },
+      data: { businessId: companyB.id, nombre: `S-V1-05 P Fam B ${suffix}`, prefijo: 'P5E' },
       select: { id: true },
     });
     subfamilyB = await prisma.subfamilia.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         familiaId: familyB.id,
         nombre: `S-V1-05 P Sub B ${suffix}`,
         prefijo: 'P5F',
@@ -222,7 +222,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
     typeB = await prisma.tipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         subfamiliaId: subfamilyB.id,
         nombre: `S-V1-05 P Tipo B ${suffix}`,
         prefijo: 'P5G',
@@ -231,7 +231,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
     subtypeB = await prisma.subtipo.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         tipoId: typeB.id,
         nombre: `S-V1-05 P Subtipo B ${suffix}`,
         prefijo: 'P5H',
@@ -287,11 +287,11 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
     await prisma.compra.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({
       where: { id: { in: [userA.id, userB.id, suspendedUser.id, userWithoutMemberships.id] } },

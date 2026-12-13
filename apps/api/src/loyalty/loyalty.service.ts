@@ -73,7 +73,7 @@ export class LoyaltyService {
     // annotation, through the generic type returned by companyScopeExtension,
     // TypeScript cannot resolve the Exact<XOR<...>> that Prisma requires for
     // `create` (same pattern as Cliente/Proveedor/Producto).
-    const data: Prisma.ReglaFidelizacionUncheckedCreateInput = { ...dto, empresaId: companyId };
+    const data: Prisma.ReglaFidelizacionUncheckedCreateInput = { ...dto, businessId: companyId };
     return db.reglaFidelizacion.create({ data });
   }
 

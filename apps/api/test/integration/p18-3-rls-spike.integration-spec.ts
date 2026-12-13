@@ -157,8 +157,8 @@ async function measure(n: number, run: () => Promise<unknown>) {
 
     A = (await system.empresa.create({ data: { nombre: 'A' } })).id;
     B = (await system.empresa.create({ data: { nombre: 'B' } })).id;
-    pA = await system.producto.create({ data: { empresaId: A, nombre: 'pA' } });
-    pB = await system.producto.create({ data: { empresaId: B, nombre: 'pB' } });
+    pA = await system.producto.create({ data: { businessId: A, nombre: 'pA' } });
+    pB = await system.producto.create({ data: { businessId: B, nombre: 'pB' } });
     cA = await system.cliente.create({ data: { empresaId: A, nombre: 'cA' } });
     cB = await system.cliente.create({ data: { empresaId: B, nombre: 'cB' } });
     for (const plantillas of [system.plantilla, system.plantillaUnaPolitica]) {
@@ -180,7 +180,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
   describe('a) the business, fixed per operation', () => {
     it('with no business fixed, wapsell_app sees no rows and cannot write', async () => {
       expect(await app.producto.findMany()).toEqual([]);
-      await expect(app.producto.create({ data: { empresaId: A, nombre: 'x' } })).rejects.toThrow(
+      await expect(app.producto.create({ data: { businessId: A, nombre: 'x' } })).rejects.toThrow(
         RLS_VIOLATION,
       );
     });
@@ -204,15 +204,15 @@ async function measure(n: number, run: () => Promise<unknown>) {
 
     it('business A can neither read, change, delete nor insert rows of business B', async () => {
       const db = app.$extends(businessPerOperation(A));
-      expect(await db.producto.findMany({ where: { empresaId: B } })).toEqual([]);
+      expect(await db.producto.findMany({ where: { businessId: B } })).toEqual([]);
       expect(
-        await db.producto.updateMany({ where: { empresaId: B }, data: { nombre: 'x' } }),
+        await db.producto.updateMany({ where: { businessId: B }, data: { nombre: 'x' } }),
       ).toEqual({
         count: 0,
       });
-      expect(await db.producto.deleteMany({ where: { empresaId: B } })).toEqual({ count: 0 });
+      expect(await db.producto.deleteMany({ where: { businessId: B } })).toEqual({ count: 0 });
       await expect(
-        db.producto.create({ data: { empresaId: B, nombre: 'intruso' } }),
+        db.producto.create({ data: { businessId: B, nombre: 'intruso' } }),
       ).rejects.toThrow(RLS_VIOLATION);
       await expect(
         db.cliente.updateMany({ where: { id: cA.id }, data: { empresaId: B } }),
@@ -243,9 +243,13 @@ async function measure(n: number, run: () => Promise<unknown>) {
         Array.from({ length: 20 }, (_, i) => {
           const business = i % 2 ? A : B;
           return forCompanyWithRls(app, business).$transaction(async (tx: any) => {
-            const rows = [...(await tx.cliente.findMany()), ...(await tx.producto.findMany())];
+            const clientes = await tx.cliente.findMany();
+            const productos = await tx.producto.findMany();
             return (
-              rows.length > 0 && rows.every((r: { empresaId: string }) => r.empresaId === business)
+              clientes.length > 0 &&
+              productos.length > 0 &&
+              clientes.every((r: { empresaId: string }) => r.empresaId === business) &&
+              productos.every((r: { businessId: string }) => r.businessId === business)
             );
           });
         }),

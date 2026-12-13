@@ -13,7 +13,7 @@ describe('B3 relation isolation — Producto → Familia ownership candidate', (
   let subtypeA: { id: string };
 
   const productData = (familyId: string, internalCode: string) => ({
-    empresaId: companyA.id,
+    businessId: companyA.id,
     nombre: `B3 PF ${internalCode}`,
     codigoInterno: internalCode,
     familiaId: familyId,
@@ -41,17 +41,17 @@ describe('B3 relation isolation — Producto → Familia ownership candidate', (
     });
 
     familyA = await prisma.familia.create({
-      data: { empresaId: companyA.id, nombre: `B3 PF Familia A ${s}`, prefijo: 'PFA' },
+      data: { businessId: companyA.id, nombre: `B3 PF Familia A ${s}`, prefijo: 'PFA' },
       select: { id: true },
     });
     familyB = await prisma.familia.create({
-      data: { empresaId: companyB.id, nombre: `B3 PF Familia B ${s}`, prefijo: 'PFB' },
+      data: { businessId: companyB.id, nombre: `B3 PF Familia B ${s}`, prefijo: 'PFB' },
       select: { id: true },
     });
 
     subfamilyA = await prisma.subfamilia.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         familiaId: familyA.id,
         nombre: `B3 PF Sub A ${s}`,
         prefijo: 'PSA',
@@ -60,7 +60,7 @@ describe('B3 relation isolation — Producto → Familia ownership candidate', (
     });
     typeA = await prisma.tipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         subfamiliaId: subfamilyA.id,
         nombre: `B3 PF Tipo A ${s}`,
         prefijo: 'PTA',
@@ -69,7 +69,7 @@ describe('B3 relation isolation — Producto → Familia ownership candidate', (
     });
     subtypeA = await prisma.subtipo.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         tipoId: typeA.id,
         nombre: `B3 PF Subtipo A ${s}`,
         prefijo: 'PXA',
@@ -93,9 +93,9 @@ describe('B3 relation isolation — Producto → Familia ownership candidate', (
     const code = `B3PFFA${Date.now()}`;
     const created = await db.producto.create({
       data: productData(familyA.id, code),
-      select: { empresaId: true, familiaId: true },
+      select: { businessId: true, familiaId: true },
     });
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.familiaId).toBe(familyA.id);
   });
 

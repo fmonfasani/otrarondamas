@@ -586,7 +586,7 @@ export class DevolucionesService {
     });
     // ADR-DAT-009: what comes back is valued at the product's average cost.
     const costed = await tx.producto.findFirst({
-      where: { id: productId, empresaId: companyId },
+      where: { id: productId, businessId: companyId },
       select: { costo: true, costoPromedio: true },
     });
     const productCost = costed ? valuationCost(costed) : null;

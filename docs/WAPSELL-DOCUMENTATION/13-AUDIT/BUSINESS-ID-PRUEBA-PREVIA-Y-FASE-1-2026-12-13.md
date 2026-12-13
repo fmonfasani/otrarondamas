@@ -165,3 +165,21 @@ Va después de la fase 2: la rama sale de la del PR de la fase 2 y lo incluye.
 - ~~Que compile y pasen todas las suites con el campo `empresaId` nuevo en los tipos de Prisma.~~ Verificado en el CI del PR: el chequeo de tipos, `test (22)`, `b3-tenant-isolation` y las suites de integración (con `t12-3` y `p18-9`) en verde.
 - Que la política RLS sobre `"empresaId"` siga rápida sin índice no único en esa columna: las 14 tablas están vacías y la política pasa a `"businessId"` en la fase 4.
 
+
+## 8. Fase 1, dominio 2: catálogo (12 tablas, PR aparte)
+
+Tablas: Familia, Subfamilia, Tipo, Subtipo, Producto, ProductoFoto, Presentacion, Oferta, OfertaProducto, ImportacionCatalogo, PropuestaCatalogoBase, ReglaFidelizacion.
+
+**Qué cambia:**
+
+1. `apps/api/prisma/schema.prisma`: en las 12 tablas, `businessId String @map("empresaId")`; sus `fields`, `@@unique` e `@@index` usan `businessId`. La columna sigue siendo `"empresaId"`: `prisma migrate diff --from-schema-datamodel` (schema de main) `--to-schema-datamodel` (este schema) da «This is an empty migration».
+2. Las relaciones que **entran** al catálogo desde otros dominios conservan su propio campo y apuntan a `businessId` del catálogo, que es la misma columna: `PedidoItem` y `VentaItem` (Producto, Presentacion, Oferta, ReglaFidelizacion), `CompraItem` y `ProductoProveedor` (Producto, Presentacion), `Lote`, `MovimientoStock`, `DevolucionClienteItem` y `DevolucionProveedorItem` (Producto). `CartItem` ya usaba `businessId` de su lado.
+3. `apps/api/src/prisma/company-scope.extension.ts`: los 12 modelos pasan a `MODELS_WITH_BUSINESS_ID`.
+4. Código que consulta el catálogo con el campo explícito: servicios de catálogo, importación, catálogo base, ofertas, fidelización, carrito, devoluciones, mensajería, explorador y administración de plataforma; `prisma/seed.ts` y `prisma/migrate-categoria-a-jerarquia.ts` (claves compuestas `businessId_nombre` y `businessId_codigoInterno`); pruebas unitarias e integración que arman datos del catálogo.
+5. Las respuestas que devuelven filas del catálogo traen `businessId` en lugar de `empresaId`. El front no lee ese campo: los usos de `empresaId` en `apps/wapsell-remix/app` son los mismos de §4, punto 5. `apps/mobile/src/types/index.ts:83` declara `empresaId` en el tipo de producto pero ninguna pantalla lo lee (las pantallas usan `user.empresaId`).
+
+**Qué no cambia:** el SQL crudo (la columna sigue siendo `"empresaId"`), el JWT, las políticas RLS, los parámetros de ruta y los demás dominios.
+
+**Verificado en local** (dependencias instaladas con el sí del Owner del 2026-12-13): `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores que ya tenía main en pruebas, ninguno nuevo; las 122 suites unitarias en verde. **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI de este PR.
+
+Primera corrida del CI: fallaron las pruebas de integración que leían `empresaId` en respuestas del catálogo (`s-v1-04`, `s-v1-10`, `s-v1-store-01`, `s-v1-store-02`) y el spike `p18-3-rls`, cuyo esquema propio copia los nombres de campo de `schema.prisma` para correr la extensión real de alcance por empresa. Se actualizaron esas pruebas a `businessId` y el `Producto` del spike a `businessId @map("empresaId")`, igual que el esquema real; las políticas del spike no cambian porque la columna sigue siendo `"empresaId"`.

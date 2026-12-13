@@ -84,7 +84,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
     if (server && !server.killed) server.kill();
     const companies = Object.values(shops);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.presentacion.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.presentacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });

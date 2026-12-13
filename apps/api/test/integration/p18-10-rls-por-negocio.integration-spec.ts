@@ -163,7 +163,7 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
     const name = `P18-10 deshecha ${suffix}`;
     await expect(
       db.$transaction(async (tx) => {
-        await tx.familia.create({ data: { empresaId: A.id, nombre: name, prefijo: 'DSH' } });
+        await tx.familia.create({ data: { businessId: A.id, nombre: name, prefijo: 'DSH' } });
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');

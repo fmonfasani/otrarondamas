@@ -102,7 +102,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
   const mkHierarchy = async (companyId: string, tag: string) => {
     const family = await prisma.familia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S-V1-06 ORD Fam ${tag} ${suffix}`,
         prefijo: `F${tag}`,
       },
@@ -110,7 +110,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     });
     const subfamily = await prisma.subfamilia.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         familiaId: family.id,
         nombre: `S-V1-06 ORD Sub ${tag} ${suffix}`,
         prefijo: `S${tag}`,
@@ -119,7 +119,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     });
     const type = await prisma.tipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         subfamiliaId: subfamily.id,
         nombre: `S-V1-06 ORD Tip ${tag} ${suffix}`,
         prefijo: `T${tag}`,
@@ -128,7 +128,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     });
     const subtype = await prisma.subtipo.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         tipoId: type.id,
         nombre: `S-V1-06 ORD Subt ${tag} ${suffix}`,
         prefijo: `U${tag}`,
@@ -144,7 +144,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     counter += 1;
     return prisma.producto.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S-V1-06 ORD Prod ${counter} ${suffix}`,
         codigoInterno: `SV6H-${counter}-${suffix}`,
         familiaId: hier.family.id,
@@ -313,11 +313,11 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.producto.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subtipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.tipo.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.subfamilia.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.familia.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);

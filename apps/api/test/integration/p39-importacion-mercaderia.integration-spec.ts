@@ -132,16 +132,16 @@ describe('P39 — importación masiva de mercadería', () => {
 
   async function category(companyId: string, name: string) {
     const fam = await prisma.familia.create({
-      data: { empresaId: companyId, nombre: name, prefijo: 'PT' },
+      data: { businessId: companyId, nombre: name, prefijo: 'PT' },
     });
     const sub = await prisma.subfamilia.create({
-      data: { empresaId: companyId, familiaId: fam.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: companyId, familiaId: fam.id, nombre: 'General', prefijo: 'GEN' },
     });
     const tipo = await prisma.tipo.create({
-      data: { empresaId: companyId, subfamiliaId: sub.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: companyId, subfamiliaId: sub.id, nombre: 'General', prefijo: 'GEN' },
     });
     const subtipo = await prisma.subtipo.create({
-      data: { empresaId: companyId, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
+      data: { businessId: companyId, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
     });
     return { familiaId: fam.id, subfamiliaId: sub.id, tipoId: tipo.id, subtipoId: subtipo.id };
   }
@@ -156,7 +156,7 @@ describe('P39 — importación masiva de mercadería', () => {
       .post(`/catalogo/importaciones/${id}/confirmar`)
       .set('Authorization', people[who].auth);
   const productOf = (key: string, empresaId = company) =>
-    prisma.producto.findFirst({ where: { empresaId, codigoInterno: code(key) } });
+    prisma.producto.findFirst({ where: { businessId: empresaId, codigoInterno: code(key) } });
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -179,7 +179,7 @@ describe('P39 — importación masiva de mercadería', () => {
     // An existing product, with its price suggestion pending, to be updated by the import.
     await prisma.producto.create({
       data: {
-        empresaId: company,
+        businessId: company,
         nombre: 'P39 Existente',
         codigoInterno: code('EXIST'),
         ...chain,
@@ -201,13 +201,13 @@ describe('P39 — importación masiva de mercadería', () => {
         await prisma.usuario.findMany({ where: { empresaId }, select: { id: true } })
       ).map((u) => u.id);
       await prisma.auditLog.deleteMany({ where: { empresaId } });
-      await prisma.importacionCatalogo.deleteMany({ where: { empresaId } });
-      await prisma.productoFoto.deleteMany({ where: { empresaId } });
-      await prisma.producto.deleteMany({ where: { empresaId } });
-      await prisma.subtipo.deleteMany({ where: { empresaId } });
-      await prisma.tipo.deleteMany({ where: { empresaId } });
-      await prisma.subfamilia.deleteMany({ where: { empresaId } });
-      await prisma.familia.deleteMany({ where: { empresaId } });
+      await prisma.importacionCatalogo.deleteMany({ where: { businessId: empresaId } });
+      await prisma.productoFoto.deleteMany({ where: { businessId: empresaId } });
+      await prisma.producto.deleteMany({ where: { businessId: empresaId } });
+      await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
+      await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
+      await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
+      await prisma.familia.deleteMany({ where: { businessId: empresaId } });
       await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
@@ -323,19 +323,19 @@ describe('P39 — importación masiva de mercadería', () => {
     const res = await confirm('owner', importId).expect(200);
     expect(res.body.resultado).toHaveLength(5);
     expect(
-      await prisma.producto.count({ where: { empresaId: company, codigoInterno: code('A') } }),
+      await prisma.producto.count({ where: { businessId: company, codigoInterno: code('A') } }),
     ).toBe(1);
   });
 
   it('a product of the same code in another business is not touched, and its imports are out of reach', async () => {
     await prisma.producto.create({
       data: {
-        empresaId: other,
+        businessId: other,
         nombre: 'P39 Ajeno',
         codigoInterno: code('AJENO'),
         ...(await prisma.subtipo
           .findFirstOrThrow({
-            where: { empresaId: other },
+            where: { businessId: other },
             include: { Tipo: { include: { Subfamilia: true } } },
           })
           .then((s) => ({
@@ -374,7 +374,7 @@ describe('P39 — importación masiva de mercadería', () => {
   let photoImport: string;
   const photosOf = async (key: string) =>
     prisma.productoFoto.findMany({
-      where: { empresaId: company, Producto: { codigoInterno: code(key) } },
+      where: { businessId: company, Producto: { codigoInterno: code(key) } },
       orderBy: { orden: 'asc' },
     });
 

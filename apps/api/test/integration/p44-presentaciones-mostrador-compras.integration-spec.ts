@@ -64,7 +64,7 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     pack = (
       await prisma.presentacion.create({
         data: {
-          empresaId: shop,
+          businessId: shop,
           productoId: product,
           nombre: 'Pack x6',
           factorConversion: 6,
@@ -74,13 +74,13 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     ).id;
     box = (
       await prisma.presentacion.create({
-        data: { empresaId: shop, productoId: product, nombre: 'Caja x12', factorConversion: 12 },
+        data: { businessId: shop, productoId: product, nombre: 'Caja x12', factorConversion: 12 },
       })
     ).id;
     const theirs = await createStoreProduct(prisma, other, 'P44', 'B', suffix);
     otherPack = (
       await prisma.presentacion.create({
-        data: { empresaId: other, productoId: theirs.id, nombre: 'Pack x6', factorConversion: 6 },
+        data: { businessId: other, productoId: theirs.id, nombre: 'Pack x6', factorConversion: 6 },
       })
     ).id;
   }, 60000);

@@ -116,6 +116,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     const ids = [company.id, other.id];
     const scope = { where: { businessId: { in: ids } } };
     const empresaScope = { where: { empresaId: { in: ids } } };
+    const catalogScope = { where: { businessId: { in: ids } } };
     await prisma.attachment.deleteMany({ where: { Message: { businessId: { in: ids } } } });
     await prisma.messageReadReceipt.deleteMany(scope);
     await prisma.message.deleteMany(scope);
@@ -131,11 +132,11 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     await prisma.cliente.deleteMany(empresaScope);
     await prisma.movimientoStock.deleteMany(empresaScope);
     await prisma.lote.deleteMany(empresaScope);
-    await prisma.producto.deleteMany(empresaScope);
-    await prisma.subtipo.deleteMany(empresaScope);
-    await prisma.tipo.deleteMany(empresaScope);
-    await prisma.subfamilia.deleteMany(empresaScope);
-    await prisma.familia.deleteMany(empresaScope);
+    await prisma.producto.deleteMany(catalogScope);
+    await prisma.subtipo.deleteMany(catalogScope);
+    await prisma.tipo.deleteMany(catalogScope);
+    await prisma.subfamilia.deleteMany(catalogScope);
+    await prisma.familia.deleteMany(catalogScope);
     await prisma.empresa.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
   });

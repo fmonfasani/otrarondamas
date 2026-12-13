@@ -131,7 +131,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
     });
 
     const alfajor = await system.producto.findFirstOrThrow({
-      where: { empresaId: shop, catalogoBaseItemId: ids['Alfajor triple'] },
+      where: { businessId: shop, catalogoBaseItemId: ids['Alfajor triple'] },
       include: { Familia: true, Subfamilia: true, Presentacion: true },
     });
     expect(alfajor).toMatchObject({
@@ -148,7 +148,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
       alfajor.Presentacion.map((p) => [p.nombre, Number(p.factorConversion), p.codigoBarras]),
     ).toEqual([['Caja x24', 24, '17790580100015']]);
     const caramels = await system.producto.findFirstOrThrow({
-      where: { empresaId: shop, catalogoBaseItemId: ids['Caramelos'] },
+      where: { businessId: shop, catalogoBaseItemId: ids['Caramelos'] },
       include: { Subfamilia: true },
     });
     expect(caramels.Subfamilia.prefijo).toBe('GEN');
@@ -165,7 +165,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
       }),
     ).toMatchObject({ copiados: 0 });
     // Nothing went to the other business.
-    expect(await system.producto.count({ where: { empresaId: other } })).toBe(0);
+    expect(await system.producto.count({ where: { businessId: other } })).toBe(0);
   });
 
   it('refuses a draft catalog and items of another catalog', async () => {

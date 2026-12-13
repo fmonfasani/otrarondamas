@@ -41,11 +41,11 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     select: { id: true },
   });
   const familia = await prisma.familia.create({
-    data: { empresaId: id, nombre: `P18-4 F ${label}`, prefijo: `F${label}` },
+    data: { businessId: id, nombre: `P18-4 F ${label}`, prefijo: `F${label}` },
   });
   const subfamilia = await prisma.subfamilia.create({
     data: {
-      empresaId: id,
+      businessId: id,
       familiaId: familia.id,
       nombre: `P18-4 S ${label}`,
       prefijo: `S${label}`,
@@ -53,14 +53,14 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const tipo = await prisma.tipo.create({
     data: {
-      empresaId: id,
+      businessId: id,
       subfamiliaId: subfamilia.id,
       nombre: `P18-4 T ${label}`,
       prefijo: `T${label}`,
     },
   });
   const subtipo = await prisma.subtipo.create({
-    data: { empresaId: id, tipoId: tipo.id, nombre: `P18-4 X ${label}`, prefijo: `X${label}` },
+    data: { businessId: id, tipoId: tipo.id, nombre: `P18-4 X ${label}`, prefijo: `X${label}` },
   });
   const user = await prisma.usuario.create({
     data: {
@@ -71,7 +71,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const product = await prisma.producto.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-4 P ${label}`,
       codigoInterno: `P184${label}${suffix}`,
       familiaId: familia.id,
@@ -92,7 +92,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const rule = await prisma.reglaFidelizacion.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-4 R ${label}`,
       nivelRequerido: 'VIP',
       descuentoPorcentaje: 10,
@@ -185,13 +185,13 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       await prisma.pedido.deleteMany({ where: { empresaId } });
       await prisma.ventaItem.deleteMany({ where: { empresaId } });
       await prisma.venta.deleteMany({ where: { empresaId } });
-      await prisma.reglaFidelizacion.deleteMany({ where: { empresaId } });
+      await prisma.reglaFidelizacion.deleteMany({ where: { businessId: empresaId } });
       await prisma.cliente.deleteMany({ where: { empresaId } });
-      await prisma.producto.deleteMany({ where: { empresaId } });
-      await prisma.subtipo.deleteMany({ where: { empresaId } });
-      await prisma.tipo.deleteMany({ where: { empresaId } });
-      await prisma.subfamilia.deleteMany({ where: { empresaId } });
-      await prisma.familia.deleteMany({ where: { empresaId } });
+      await prisma.producto.deleteMany({ where: { businessId: empresaId } });
+      await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
+      await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
+      await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
+      await prisma.familia.deleteMany({ where: { businessId: empresaId } });
       await prisma.usuario.deleteMany({ where: { empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
