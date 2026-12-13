@@ -204,7 +204,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
     await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA1.id,
         numeroLote: `L-${suffix}`,
         vencimiento: new Date('2099-01-01T00:00:00.000Z'),
@@ -216,7 +216,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     // STORE-03f uses a separate product with zero stock.
     await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA2.id,
         numeroLote: `L2-${suffix}`,
         vencimiento: new Date('2099-01-01T00:00:00.000Z'),
@@ -265,8 +265,8 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });

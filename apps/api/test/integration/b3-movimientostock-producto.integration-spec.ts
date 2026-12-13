@@ -40,7 +40,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
   };
 
   const movementData = (companyId: string, productId: string, reason: string) => ({
-    empresaId: companyId,
+    businessId: companyId,
     productoId: productId,
     tipoMovimiento: 'Ajuste',
     cantidad: 1,
@@ -147,7 +147,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 MS Proveedor A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `B3 MS Proveedor A ${suffix}` },
       select: { id: true },
     });
     userA = await prisma.usuario.create({
@@ -161,7 +161,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
 
     const purchase = await prisma.compra.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         proveedorId: supplierA.id,
         usuarioId: userA.id,
         estado: 'EMITIDA',
@@ -186,7 +186,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
 
     batchA = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `B3MS-LOTEA-${suffix}`,
         vencimiento: future(),
@@ -196,7 +196,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     batchD = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `B3MS-LOTED-${suffix}`,
         vencimiento: future(),
@@ -210,9 +210,9 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     const returns = await prisma.devolucionProveedor.findMany({
-      where: { empresaId: { in: companies } },
+      where: { businessId: { in: companies } },
       select: { id: true },
     });
     await prisma.devolucionProveedorItem.deleteMany({
@@ -221,12 +221,12 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     await prisma.devolucionProveedor.deleteMany({
       where: { id: { in: returns.map((d) => d.id) } },
     });
-    await prisma.recepcionCompra.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({ where: { compraId: purchaseA.id } });
     await prisma.compra.deleteMany({ where: { id: purchaseA.id } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     // Stage D1: each reception links the product to its supplier.
-    await prisma.productoProveedor.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.productoProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { id: supplierA.id } });
     await prisma.usuario.deleteMany({ where: { id: userA.id } });
@@ -243,10 +243,10 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const reason = uniqueReason('01');
     const created = await db.movimientoStock.create({
       data: movementData(companyA.id, productA.id, reason),
-      select: { empresaId: true, productoId: true },
+      select: { businessId: true, productoId: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.productoId).toBe(productA.id);
   });
 
@@ -399,7 +399,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const reason = uniqueReason('09A');
     const receiptMovement = await prisma.movimientoStock.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         loteId: batchD.id,
         tipoMovimiento: 'Entrada',
@@ -525,7 +525,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
   it('MS-P-14: concurrent negative adjustments cannot overdraw a batch or duplicate movements', async () => {
     const batch = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `B3MS-CONCURRENT-${suffix}`,
         vencimiento: future(),

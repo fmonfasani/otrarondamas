@@ -61,7 +61,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Create product with exactly 1 unit
       const lote = await prisma.lote.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           numeroLote: 'RACE-001',
           cantidad: 1,
@@ -124,7 +124,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       // Verify exactly 1 MovimientoStock was created (not 2)
       const movimientos = await prisma.movimientoStock.findMany({
-        where: { empresaId: testCompanyId, productoId: testProductId },
+        where: { businessId: testCompanyId, productoId: testProductId },
       });
       expect(movimientos.length).toBe(1);
       expect(Number(movimientos[0].cantidad)).toBe(1);
@@ -136,7 +136,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Create batch with 10 units
       const _lote = await prisma.lote.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           numeroLote: 'RET-001',
           cantidad: 10,
@@ -160,7 +160,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Create initial batch
       const lote = await prisma.lote.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           numeroLote: 'ATM-001',
           cantidad: 50,
@@ -200,7 +200,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Verify: No MovimientoStock was created
       const movimientos = await prisma.movimientoStock.findMany({
         where: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           loteId: lote.id,
         },
@@ -214,7 +214,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Create batch
       const lote = await prisma.lote.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           numeroLote: 'IDEM-001',
           cantidad: 100,
@@ -243,7 +243,7 @@ describe('F1: Inventory Security & Integrity', () => {
       // Verify: 1 MovimientoStock created
       const movimientos = await prisma.movimientoStock.findMany({
         where: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           productoId: testProductId,
           referenciaId: 'ref-idem',
         },
@@ -329,7 +329,7 @@ describe('F1: Inventory Security & Integrity', () => {
 
       const otherLote = await prisma.lote.create({
         data: {
-          empresaId: otherCompany.id,
+          businessId: otherCompany.id,
           productoId: otherProduct.id,
           numeroLote: 'XTENANT-001',
           cantidad: 50,

@@ -112,7 +112,7 @@ describe('P19-2 — tienda práctica', () => {
     if (data.stock) {
       await prisma.lote.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           productoId: created.id,
           numeroLote: `L-${data.key}-${suffix}`,
           vencimiento: new Date('2099-01-01'),

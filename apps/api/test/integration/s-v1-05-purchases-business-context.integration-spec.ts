@@ -263,30 +263,30 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-05 P Prov A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-05 P Prov A ${suffix}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-05 P Prov B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-05 P Prov B ${suffix}` },
       select: { id: true },
     });
   });
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.devolucionProveedorItem.deleteMany({
       where: { productoId: { in: [productA.id, productB.id] } },
     });
-    await prisma.devolucionProveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pagoProveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.recepcionCompra.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.devolucionProveedor.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pagoProveedor.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({
       where: { productoId: { in: [productA.id, productB.id] } },
     });
-    await prisma.compra.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.proveedor.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -316,7 +316,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
       { nombre: `S-V1-05 P New Prov ${suffix}` },
       session,
     );
-    expect(result.empresaId).toBe(companyA.id);
+    expect(result.businessId).toBe(companyA.id);
   });
 
   it('BC-03: listPurchases resolves empresaId from Membership', async () => {
@@ -334,7 +334,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
       },
       session,
     );
-    expect(result.empresaId).toBe(companyA.id);
+    expect(result.businessId).toBe(companyA.id);
     expect(result.estado).toBe('BORRADOR');
   });
 

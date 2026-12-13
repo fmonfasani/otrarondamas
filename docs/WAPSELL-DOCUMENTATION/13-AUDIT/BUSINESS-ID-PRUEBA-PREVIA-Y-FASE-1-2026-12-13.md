@@ -261,3 +261,20 @@ Filas en producción (conteo del Owner del 2026-12-13): RolNegocioPermiso 664, R
 - `p18-7` (claves compuestas de caja y cobros) ahora acepta que la FK de `Autorizacion` lleve `"businessId"` y que `ArqueoCaja` apunte al `"businessId"` de `Autorizacion`. `p18-9` ya aceptaba las dos columnas.
 
 **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI del PR.
+
+## 12. Fase 1, dominio 4: compras e inventario (11 tablas, PR aparte)
+
+Tablas: Proveedor, ProductoProveedor, Compra, CompraItem, RecepcionCompra, PagoProveedor, DevolucionProveedor, DevolucionProveedorItem, Lote, MovimientoStock, Ubicacion.
+
+**Qué cambia:**
+
+1. `apps/api/prisma/schema.prisma`: en las 11 tablas, `businessId String @map("empresaId")`. Sus `fields`, `@@unique` e `@@index` usan `businessId`. Las relaciones de `Compra`, `RecepcionCompra`, `PagoProveedor`, `DevolucionProveedor` y `MovimientoStock` hacia `Usuario` siguen apuntando a `[empresaId, id]` de `Usuario`, que todavía no se migró. `prisma migrate diff --from-schema-datamodel` (schema de main) `--to-schema-datamodel` (este schema) da «No difference detected».
+2. `apps/api/src/prisma/company-scope.extension.ts`: los 11 modelos pasan de `MODELS_WITH_COMPANY_ID` a `MODELS_WITH_BUSINESS_ID`.
+3. Código que consulta estas tablas con el campo explícito: compras, proveedores, inventario, el descuento de stock de pedidos (`orders.service.ts`), `prisma/seed.ts`, y las pruebas unitarias e integración que arman, filtran o leen estas filas.
+4. Las respuestas que devuelven filas de estas tablas traen `businessId` en lugar de `empresaId` (por ejemplo `GET /proveedores`, `POST /compras`, `POST /inventario/ajustes`). El front no lee ese campo: los usos de `empresaId` en `apps/wapsell-remix/app` son los mismos de §4, punto 5, más `utils/desarrollo.ts` y los de Kafka y websocket de §2, que arman sus propios mensajes y no leen estas filas. `apps/mobile/src/types/index.ts` no declara tipos para estas tablas. `packages/shared-types/src/index.ts:442` declara `empresaId` en `Lote`, pero ningún paquete de `apps/` importa `@otrarondamas/shared-types`.
+
+**Usos que `tsc` no marcaba:** se aplicó la lección de §10 y se recorrió cada llamada `.<modelo>.<operación>(...)` de las 11 tablas en `src/`, `test/` y `prisma/`. Aparecieron 67 usos de `empresaId` que pasaban `tsc` sin error (52 filtros `where`, 11 `select`, 4 `data`, uno de ellos en `prisma/seed.ts`). Tampoco los marcaba en la prueba unitaria `inventory.service.spec.ts`, cuyo `toHaveBeenCalledWith` esperaba `empresaId`, ni en ocho lecturas de `res.body.empresaId` en `s-v1-05-purchases-http` y `s-v1-05-inventory-http`. Además se corrigieron a mano cinco objetos auxiliares de pruebas que arman filas de estas tablas (`b3-lote-producto`, `b3-devolucion-proveedor-item`, `b3-movimientostock-producto`, `b3-tenant-isolation`, `b3-producto-proveedor`). No hay filtros anidados de otras tablas hacia estas que usen `empresaId`, y el esquema propio del spike `p18-3-rls` no incluye ninguna de estas tablas.
+
+**Qué no cambia:** el SQL crudo. `inventory.service.ts:309` (`UPDATE "Lote" ... WHERE "empresaId" = ...`) sigue usando la columna `"empresaId"`, que existe y la mantiene el trigger de la fase 2; pasa a `"businessId"` en la fase 3 de este dominio. Tampoco cambian el JWT, las políticas RLS, los eventos de Kafka (`kafka.service.ts` arma su propio `empresaId`), los parámetros de ruta ni los demás dominios.
+
+**Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores de main (dos mensajes de `b3-devolucion-proveedor-item` y `b3-tenant-isolation` ahora nombran `businessId` en vez de `empresaId`: son las pruebas que crean una línea sin negocio a propósito); los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores. **No verificado en local:** las suites de integración; las corre el CI de este PR.

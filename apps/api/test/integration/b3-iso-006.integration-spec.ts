@@ -158,7 +158,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     batchA = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `I6A-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -168,7 +168,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     });
     batchB = await prisma.lote.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         productoId: productB.id,
         numeroLote: `I6B-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -313,15 +313,15 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     const batch = await prisma.lote.findUnique({
       where: { id: batchA.id },
-      select: { cantidad: true, empresaId: true },
+      select: { cantidad: true, businessId: true },
     });
-    expect(batch).toEqual({ cantidad: new Prisma.Decimal(12), empresaId: companyA.id });
+    expect(batch).toEqual({ cantidad: new Prisma.Decimal(12), businessId: companyA.id });
   });
 
   it('RAW-02: the production raw-SQL method cannot update a B-owned lote when invoked with A context', async () => {
     const before = await prisma.lote.findUnique({
       where: { id: batchB.id },
-      select: { cantidad: true, empresaId: true },
+      select: { cantidad: true, businessId: true },
     });
 
     const db = scopedPrisma.forCompany(companyA.id);
@@ -344,7 +344,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     const after = await prisma.lote.findUnique({
       where: { id: batchB.id },
-      select: { cantidad: true, empresaId: true },
+      select: { cantidad: true, businessId: true },
     });
     expect(after).toEqual(before);
   });

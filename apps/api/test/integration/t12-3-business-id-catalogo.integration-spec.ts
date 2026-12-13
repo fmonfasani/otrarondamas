@@ -186,7 +186,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     const productOfA = await createStoreProduct(system, A, 'T12-3C', 'A', suffix);
     const productOfB = await createStoreProduct(system, B, 'T12-3C', 'B', suffix);
     const lot = (empresaId: string, productoId: string, numeroLote: string) =>
-      system.lote.create({ data: { empresaId, productoId, numeroLote, cantidad: 1 } });
+      system.lote.create({ data: { businessId: empresaId, productoId, numeroLote, cantidad: 1 } });
     expect(await rejection(lot(A, productOfB.id, `T12-3C-I-${suffix}`))).toBe('P2003');
     expect(await rejection(lot(A, productOfA.id, `T12-3C-P-${suffix}`))).toBe('written');
   });

@@ -107,7 +107,7 @@ describe('C5B Phase 2: Cart API', () => {
 
     await prisma.lote.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         productoId: prod1.id,
         numeroLote: 'C5B-LOTE-1',
         cantidad: 50,
@@ -135,7 +135,7 @@ describe('C5B Phase 2: Cart API', () => {
 
     await prisma.lote.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         productoId: prod2.id,
         numeroLote: 'C5B-LOTE-2',
         cantidad: 100,
@@ -149,8 +149,8 @@ describe('C5B Phase 2: Cart API', () => {
     await prisma.cart.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: testCompanyId } } });
     await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.cliente.deleteMany({ where: { empresaId: testCompanyId } });
     await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });

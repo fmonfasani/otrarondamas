@@ -42,7 +42,7 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
   });
 
   const batchData = (companyId: string, productId: string, batchNumber: string) => ({
-    empresaId: companyId,
+    businessId: companyId,
     productoId: productId,
     numeroLote: batchNumber,
     vencimiento: expiry,
@@ -145,7 +145,7 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
 
   afterAll(async () => {
     await prisma.lote.deleteMany({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     });
     await prisma.producto.deleteMany({ where: { id: { in: [productA.id, productB.id] } } });
     await prisma.subtipo.deleteMany({ where: { id: { in: [subtypeA.id, subtypeB.id] } } });
@@ -160,10 +160,10 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
     const db = scopedPrisma.forCompany(companyA.id);
     const created = await db.lote.create({
       data: batchData(companyA.id, productA.id, `LP-01-${suffix}`),
-      select: { empresaId: true, productoId: true },
+      select: { businessId: true, productoId: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.productoId).toBe(productA.id);
   });
 
@@ -174,7 +174,7 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
     ).rejects.toThrow();
 
     expect(
-      await prisma.lote.count({ where: { productoId: productB.id, empresaId: companyA.id } }),
+      await prisma.lote.count({ where: { productoId: productB.id, businessId: companyA.id } }),
     ).toBe(0);
   });
 
@@ -189,10 +189,10 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
 
     const persisted = await prisma.lote.findUnique({
       where: { id: batchUpdateA.id },
-      select: { productoId: true, empresaId: true },
+      select: { productoId: true, businessId: true },
     });
     expect(persisted?.productoId).toBe(productA.id);
-    expect(persisted?.empresaId).toBe(companyA.id);
+    expect(persisted?.businessId).toBe(companyA.id);
   });
 
   it('LP-04: cross-Business Producto reference rejects inside an interactive transaction', async () => {
@@ -204,7 +204,7 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
     ).rejects.toThrow();
 
     expect(
-      await prisma.lote.count({ where: { productoId: productB.id, empresaId: companyA.id } }),
+      await prisma.lote.count({ where: { productoId: productB.id, businessId: companyA.id } }),
     ).toBe(0);
   });
 
@@ -246,9 +246,9 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
 
     const persisted = await prisma.lote.findUnique({
       where: { id: created.id },
-      select: { empresaId: true, productoId: true },
+      select: { businessId: true, productoId: true },
     });
-    expect(persisted?.empresaId).toBe(companyA.id);
+    expect(persisted?.businessId).toBe(companyA.id);
     expect(persisted?.productoId).toBe(productA.id);
   });
 

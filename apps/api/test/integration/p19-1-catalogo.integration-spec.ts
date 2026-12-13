@@ -113,7 +113,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     });
     await prisma.lote.create({
       data: {
-        empresaId: base.businessId,
+        businessId: base.businessId,
         productoId: created.id,
         numeroLote: `L-${letter}-${suffix}`,
         vencimiento: new Date('2099-01-01'),

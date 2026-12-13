@@ -108,7 +108,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: shop.id } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
     await deleteStoreCompanies(prisma, [shop.id]);
     await prisma.$disconnect();

@@ -65,17 +65,17 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 Characterization Supplier A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `B3 Characterization Supplier A ${suffix}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `B3 Characterization Supplier B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `B3 Characterization Supplier B ${suffix}` },
       select: { id: true },
     });
 
     purchaseA = await prisma.compra.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         proveedorId: supplierA.id,
         usuarioId: userA.id,
         estado: 'BORRADOR',
@@ -87,7 +87,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     });
     purchaseB = await prisma.compra.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         proveedorId: supplierB.id,
         usuarioId: userB.id,
         estado: 'BORRADOR',
@@ -100,7 +100,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
 
     paymentA = await prisma.pagoProveedor.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         compraId: purchaseA.id,
         proveedorId: supplierA.id,
         usuarioId: userA.id,
@@ -111,7 +111,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     });
     paymentB = await prisma.pagoProveedor.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         compraId: purchaseB.id,
         proveedorId: supplierB.id,
         usuarioId: userB.id,
@@ -123,7 +123,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
 
     returnRecordA = await prisma.devolucionProveedor.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         compraId: purchaseA.id,
         proveedorId: supplierA.id,
         usuarioId: userA.id,
@@ -133,7 +133,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     });
     returnRecordB = await prisma.devolucionProveedor.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         compraId: purchaseB.id,
         proveedorId: supplierB.id,
         usuarioId: userB.id,
@@ -168,7 +168,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
   it('PAY-01: scoped read of PagoProveedor hides Business B', async () => {
     const record = await scopedPrisma.forCompany(companyA.id).pagoProveedor.findUnique({
       where: { id: paymentB.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     expect(record).toBeNull();
@@ -184,9 +184,9 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
 
     const record = await prisma.pagoProveedor.findUnique({
       where: { id: paymentB.id },
-      select: { notas: true, empresaId: true },
+      select: { notas: true, businessId: true },
     });
-    expect(record).toEqual({ notas: null, empresaId: companyB.id });
+    expect(record).toEqual({ notas: null, businessId: companyB.id });
   });
 
   it('PAY-03: public service listing remains bounded by an A-owned Compra', async () => {
@@ -198,7 +198,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
   it('DEV-01: scoped read of DevolucionProveedor hides Business B', async () => {
     const record = await scopedPrisma.forCompany(companyA.id).devolucionProveedor.findUnique({
       where: { id: returnRecordB.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     expect(record).toBeNull();
@@ -214,9 +214,9 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
 
     const record = await prisma.devolucionProveedor.findUnique({
       where: { id: returnRecordB.id },
-      select: { motivo: true, empresaId: true },
+      select: { motivo: true, businessId: true },
     });
-    expect(record).toEqual({ motivo: 'B original', empresaId: companyB.id });
+    expect(record).toEqual({ motivo: 'B original', businessId: companyB.id });
   });
 
   it('DEV-03: public service listing remains bounded by an A-owned Compra', async () => {

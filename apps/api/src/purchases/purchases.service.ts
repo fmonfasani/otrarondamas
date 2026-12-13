@@ -60,7 +60,7 @@ async function recordSupplierCosts(
     });
     await tx.productoProveedor.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: line.productoId,
         proveedorId: supplierId,
         costoUnitario: line.costoUnitario,
@@ -104,14 +104,14 @@ export class PurchasesService {
     // Explicit Prisma.ProveedorUncheckedCreateInput: without this annotation,
     // through the generic type returned by companyScopeExtension, TypeScript
     // cannot resolve the Exact<XOR<...>> that Prisma requires for `create`
-    // (same pattern as catalog.controller.ts with Producto). empresaId is still
+    // (same pattern as catalog.controller.ts with Producto). businessId is still
     // passed here (redundant with what the extension injects, but same
     // criterion already used in sales.service.ts: more explicit in code that
     // ends up in the database, less 'trusting the extension's magic').
     const data: Prisma.ProveedorUncheckedCreateInput = {
       ...dto,
       ...supplierTaxData(dto),
-      empresaId: companyId,
+      businessId: companyId,
     };
     return db.proveedor.create({ data });
   }
@@ -222,7 +222,7 @@ export class PurchasesService {
     });
 
     const data: Prisma.CompraUncheckedCreateInput = {
-      empresaId: companyId,
+      businessId: companyId,
       proveedorId: dto.proveedorId,
       usuarioId: userId,
       estado: 'BORRADOR',
@@ -320,7 +320,7 @@ export class PurchasesService {
     try {
       return await db.$transaction(async (tx) => {
         const receptionPayload: Prisma.RecepcionCompraUncheckedCreateInput = {
-          empresaId: companyId,
+          businessId: companyId,
           compraId: purchaseId,
           usuarioId: userId,
           observaciones: dto.observaciones,
@@ -355,7 +355,7 @@ export class PurchasesService {
           const item = itemsById.get(receipt.compraItemId)!;
 
           const batchPayload: Prisma.LoteUncheckedCreateInput = {
-            empresaId: companyId,
+            businessId: companyId,
             productoId: item.productoId,
             // Without a number, the reception names the lot (one line per product per reception).
             numeroLote: receipt.numeroLote?.trim() || receptionLotNumber(reception),
@@ -366,7 +366,7 @@ export class PurchasesService {
 
           await tx.movimientoStock.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: item.productoId,
               loteId: batch.id,
               tipoMovimiento: 'Entrada',
@@ -453,7 +453,7 @@ export class PurchasesService {
     return db.$transaction(async (tx) => {
       const payment = await tx.pagoProveedor.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           compraId: purchaseId,
           proveedorId: purchase.proveedorId,
           usuarioId: userId,
@@ -535,7 +535,7 @@ export class PurchasesService {
           selectedLot = await tx.lote.findFirst({
             where: {
               id: item.loteId,
-              empresaId: companyId,
+              businessId: companyId,
               productoId: item.productoId,
             },
             select: { id: true, cantidad: true },
@@ -548,7 +548,7 @@ export class PurchasesService {
         } else {
           const receiptMovements = await tx.movimientoStock.findMany({
             where: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: item.productoId,
               tipoMovimiento: 'Entrada',
               motivo: 'Compra',
@@ -569,7 +569,7 @@ export class PurchasesService {
             ? await tx.lote.findMany({
                 where: {
                   id: { in: candidateIds },
-                  empresaId: companyId,
+                  businessId: companyId,
                   productoId: item.productoId,
                 },
                 // Lots with a date first, expiring first; lots without one in arrival order.
@@ -603,7 +603,7 @@ export class PurchasesService {
 
       const returnRecord = await tx.devolucionProveedor.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           compraId: purchaseId,
           proveedorId: purchase.proveedorId,
           usuarioId: userId,
@@ -624,7 +624,7 @@ export class PurchasesService {
         const deduction = await tx.lote.updateMany({
           where: {
             id: item.loteId,
-            empresaId: companyId,
+            businessId: companyId,
             productoId: item.productoId,
             cantidad: { gte: item.cantidad },
           },
@@ -638,7 +638,7 @@ export class PurchasesService {
 
         await tx.movimientoStock.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             productoId: item.productoId,
             loteId: item.loteId,
             tipoMovimiento: 'Salida',

@@ -259,7 +259,7 @@ export class InventoryService {
 
       const movement = await tx.movimientoStock.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           productoId: batch.productoId,
           loteId: dto.loteId,
           tipoMovimiento: dto.cantidad > 0 ? 'Entrada' : 'Salida',
@@ -353,7 +353,7 @@ export class InventoryService {
     // OR-B4-046 rule 9: lots with a date leave first expiring first (FEFO); lots without a date
     // (products that do not control expiry) leave in arrival order (FIFO).
     const batches = await tx.lote.findMany({
-      where: { empresaId: companyId, productoId: productId, cantidad: { gt: 0 } },
+      where: { businessId: companyId, productoId: productId, cantidad: { gt: 0 } },
       orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
     });
     // ADR-DAT-009: each movement keeps the cost of what leaves (the product's average cost).
@@ -391,7 +391,7 @@ export class InventoryService {
       const deduction = await tx.lote.updateMany({
         where: {
           id: batch.id,
-          empresaId: companyId,
+          businessId: companyId,
           productoId: productId,
           cantidad: { gte: thisBatchQuantity },
         },
@@ -405,7 +405,7 @@ export class InventoryService {
 
       await tx.movimientoStock.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           productoId: productId,
           loteId: batch.id,
           tipoMovimiento: 'Salida',

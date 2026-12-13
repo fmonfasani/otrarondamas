@@ -165,7 +165,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     counter += 1;
     return prisma.lote.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: productId,
         numeroLote: `S6H-LOTE-${counter}-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -305,14 +305,14 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
     await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -568,7 +568,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',
       motivo: 'Venta',

@@ -148,7 +148,7 @@ export class SupplierProductsService {
         ? tx.productoProveedor.update({ where: { id: link.id }, data: fields })
         : tx.productoProveedor.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               productoId: productId,
               proveedorId: supplierId,
               ...fields,

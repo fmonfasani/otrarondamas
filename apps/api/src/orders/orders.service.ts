@@ -702,7 +702,7 @@ export class OrdersService {
     const wanted = wantedOf(items);
     const productIds = [...wanted.keys()];
     const lots = await tx.lote.findMany({
-      where: { empresaId: companyId, productoId: { in: productIds } },
+      where: { businessId: companyId, productoId: { in: productIds } },
       select: { productoId: true, cantidad: true },
     });
     const stock = new Map<string, number>();
@@ -824,7 +824,7 @@ export class OrdersService {
   /** What of the order is out of the business, per product: its exits minus what came back. */
   private async outOf(tx: CompanyScopedTx, companyId: string, orderId: string) {
     const movements = await tx.movimientoStock.findMany({
-      where: { empresaId: companyId, referenciaId: orderId },
+      where: { businessId: companyId, referenciaId: orderId },
       select: { productoId: true, tipoMovimiento: true, cantidad: true },
     });
     const out = new Map<string, number>();
@@ -847,7 +847,7 @@ export class OrdersService {
     reason: string,
   ) {
     const movements = await tx.movimientoStock.findMany({
-      where: { empresaId: companyId, referenciaId: orderId },
+      where: { businessId: companyId, referenciaId: orderId },
       orderBy: { createdAt: 'asc' },
       select: {
         productoId: true,
@@ -878,7 +878,7 @@ export class OrdersService {
       if (entry.net <= 0) continue;
       await tx.movimientoStock.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           productoId: entry.productoId,
           loteId,
           tipoMovimiento: 'Entrada',
@@ -891,7 +891,7 @@ export class OrdersService {
         },
       });
       const added = await tx.lote.updateMany({
-        where: { id: loteId, empresaId: companyId },
+        where: { id: loteId, businessId: companyId },
         data: { cantidad: { increment: entry.net } },
       });
       if (added.count !== 1) {

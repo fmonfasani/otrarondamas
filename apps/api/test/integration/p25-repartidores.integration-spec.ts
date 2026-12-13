@@ -170,7 +170,7 @@ describe('P25 — repartidores', () => {
     await deleteOrderSales(prisma, [shop.id]);
     await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
     await prisma.pagoRepartidor.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: shop.id } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
     await deleteStoreCompanies(prisma, [shop.id]);
     await prisma.$disconnect();
@@ -433,7 +433,7 @@ describe('P25 — repartidores', () => {
     expect(created).toBeTruthy();
     // The goods left once, when the courier went out; the sale moves no stock.
     const exits = await prisma.movimientoStock.count({
-      where: { empresaId: shop.id, referenciaId: sale.id },
+      where: { businessId: shop.id, referenciaId: sale.id },
     });
     expect(exits).toBe(0);
 
@@ -505,7 +505,7 @@ describe('P25 — repartidores', () => {
     }).expect(200, { id: order.id, estado: 'ENTREGADO' });
 
     const stockMovements = await prisma.movimientoStock.findMany({
-      where: { empresaId: shop.id, referenciaId: order.id },
+      where: { businessId: shop.id, referenciaId: order.id },
       select: { tipoMovimiento: true, cantidad: true },
     });
     expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(

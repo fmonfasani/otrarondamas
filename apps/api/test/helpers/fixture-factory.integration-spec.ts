@@ -143,7 +143,7 @@ describe('FixtureFactory', () => {
       const proveedor = await factory.createProveedor(tenant.id);
 
       expect(proveedor.id).toBeDefined();
-      expect(proveedor.empresaId).toBe(tenant.id);
+      expect(proveedor.businessId).toBe(tenant.id);
       expect(proveedor.nombre).toBeDefined();
       expect(proveedor.email).toBeDefined();
       expect(proveedor.telefono).toBeDefined();
@@ -172,7 +172,7 @@ describe('FixtureFactory', () => {
       const lote = await factory.createLote(tenant.id, producto.id);
 
       expect(lote.id).toBeDefined();
-      expect(lote.empresaId).toBe(tenant.id);
+      expect(lote.businessId).toBe(tenant.id);
       expect(lote.productoId).toBe(producto.id);
       expect(lote.numeroLote).toBeDefined();
       expect(lote.vencimiento).toBeDefined();
@@ -282,7 +282,7 @@ describe('FixtureFactory', () => {
       const movimiento = await factory.createMovimientoStock(tenant.id, lote.id, producto.id);
 
       expect(movimiento.id).toBeDefined();
-      expect(movimiento.empresaId).toBe(tenant.id);
+      expect(movimiento.businessId).toBe(tenant.id);
       expect(movimiento.productoId).toBe(producto.id);
       expect(movimiento.loteId).toBe(lote.id);
       expect(movimiento.tipoMovimiento).toBeDefined();
@@ -340,7 +340,7 @@ describe('FixtureFactory', () => {
       const compra = await factory.createCompra(tenant.id);
 
       expect(compra.id).toBeDefined();
-      expect(compra.empresaId).toBe(tenant.id);
+      expect(compra.businessId).toBe(tenant.id);
       expect(compra.proveedorId).toBeDefined();
       expect(compra.usuarioId).toBeDefined();
       expect(compra.estado).toBe('BORRADOR');

@@ -237,11 +237,11 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
     productB = await mkProduct(companyB.id, hierB, 'B');
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-05 PUR HTTP Prov A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-05 PUR HTTP Prov A ${suffix}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-05 PUR HTTP Prov B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-05 PUR HTTP Prov B ${suffix}` },
       select: { id: true },
     });
 
@@ -251,13 +251,13 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({
       where: { productoId: { in: [productA.id, productB.id] } },
     });
-    await prisma.compra.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.proveedor.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -285,7 +285,7 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
     const ids = res.body.map((s: { id: string }) => s.id);
     expect(ids).toContain(supplierA.id);
     expect(ids).not.toContain(supplierB.id);
-    expect(res.body.every((s: { empresaId: string }) => s.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((s: { businessId: string }) => s.businessId === companyA.id)).toBe(true);
   });
 
   it('SV5P-H-03: crear proveedor con claim B + Membership A → 201 y persiste en A', async () => {
@@ -295,13 +295,13 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
       .send({ nombre: `S-V1-05 PUR HTTP New ${suffix}` })
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
-    expect(res.body.empresaId).not.toBe(companyB.id);
+    expect(res.body.businessId).toBe(companyA.id);
+    expect(res.body.businessId).not.toBe(companyB.id);
     const row = await prisma.proveedor.findUniqueOrThrow({
       where: { id: res.body.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('SV5P-H-04: crear proveedor sin asignación actual → 403 y no persiste', async () => {
@@ -323,15 +323,15 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
       .send(purchaseDto(supplierA.id, productA.id))
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     expect(res.body.estado).toBe('BORRADOR');
     expect(Number(res.body.total)).toBe(20);
 
     const row = await prisma.compra.findUniqueOrThrow({
       where: { id: res.body.id },
-      select: { empresaId: true, usuarioId: true, CompraItem: { select: { productoId: true } } },
+      select: { businessId: true, usuarioId: true, CompraItem: { select: { productoId: true } } },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
     // Compra.usuarioId is a legacy Usuario id (the JWT `sub`), not the
     // canonical User id of the Membership.
     expect(row.usuarioId).toBe(legacyUserA.id);
@@ -339,24 +339,24 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
   });
 
   it('SV5P-H-06: compra con proveedor cross-tenant → 404 y nada persiste', async () => {
-    const before = await prisma.compra.count({ where: { empresaId: companyA.id } });
+    const before = await prisma.compra.count({ where: { businessId: companyA.id } });
     await request(BASE)
       .post('/compras')
       .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`)
       .send(purchaseDto(supplierB.id, productA.id))
       .expect(404);
-    const after = await prisma.compra.count({ where: { empresaId: companyA.id } });
+    const after = await prisma.compra.count({ where: { businessId: companyA.id } });
     expect(after).toBe(before);
   });
 
   it('SV5P-H-07: compra con producto cross-tenant → 404 y nada persiste', async () => {
-    const before = await prisma.compra.count({ where: { empresaId: companyA.id } });
+    const before = await prisma.compra.count({ where: { businessId: companyA.id } });
     await request(BASE)
       .post('/compras')
       .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`)
       .send(purchaseDto(supplierA.id, productB.id))
       .expect(404);
-    const after = await prisma.compra.count({ where: { empresaId: companyA.id } });
+    const after = await prisma.compra.count({ where: { businessId: companyA.id } });
     expect(after).toBe(before);
   });
 
@@ -399,7 +399,7 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
     // deduction must still be atomic if quantity changed after earlier reads.
     const batch = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `SV5P-RETURN-${suffix}`,
         vencimiento: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -408,10 +408,10 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
       select: { id: true, cantidad: true },
     });
     const returnsBefore = await prisma.devolucionProveedor.count({
-      where: { empresaId: companyA.id },
+      where: { businessId: companyA.id },
     });
     const movementsBefore = await prisma.movimientoStock.count({
-      where: { empresaId: companyA.id },
+      where: { businessId: companyA.id },
     });
 
     await request(BASE)
@@ -444,12 +444,12 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
     ).toBe(1);
     expect(
       await prisma.devolucionProveedor.count({
-        where: { empresaId: companyA.id },
+        where: { businessId: companyA.id },
       }),
     ).toBe(returnsBefore);
     expect(
       await prisma.movimientoStock.count({
-        where: { empresaId: companyA.id },
+        where: { businessId: companyA.id },
       }),
     ).toBe(movementsBefore);
   });
@@ -462,10 +462,10 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
       .expect(201);
 
     const returnsBefore = await prisma.devolucionProveedor.count({
-      where: { empresaId: companyA.id },
+      where: { businessId: companyA.id },
     });
     const movementsBefore = await prisma.movimientoStock.count({
-      where: { empresaId: companyA.id },
+      where: { businessId: companyA.id },
     });
 
     await request(BASE)
@@ -479,12 +479,12 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
 
     expect(
       await prisma.devolucionProveedor.count({
-        where: { empresaId: companyA.id },
+        where: { businessId: companyA.id },
       }),
     ).toBe(returnsBefore);
     expect(
       await prisma.movimientoStock.count({
-        where: { empresaId: companyA.id },
+        where: { businessId: companyA.id },
       }),
     ).toBe(movementsBefore);
   });
@@ -495,7 +495,7 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
       .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyB.id)}`)
       .expect(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.every((c: { empresaId: string }) => c.empresaId === companyA.id)).toBe(true);
-    expect(res.body.some((c: { empresaId: string }) => c.empresaId === companyB.id)).toBe(false);
+    expect(res.body.every((c: { businessId: string }) => c.businessId === companyA.id)).toBe(true);
+    expect(res.body.some((c: { businessId: string }) => c.businessId === companyB.id)).toBe(false);
   });
 });

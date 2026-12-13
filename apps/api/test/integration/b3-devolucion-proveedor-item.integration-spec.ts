@@ -57,11 +57,11 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 Devolucion Proveedor A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `B3 Devolucion Proveedor A ${suffix}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `B3 Devolucion Proveedor B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `B3 Devolucion Proveedor B ${suffix}` },
       select: { id: true },
     });
 
@@ -178,7 +178,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
 
     purchaseA = await prisma.compra.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         proveedorId: supplierA.id,
         usuarioId: userA.id,
         estado: 'BORRADOR',
@@ -189,7 +189,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
 
     batchA = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `B3DLA${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -199,7 +199,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
     });
     batchB = await prisma.lote.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         productoId: productB.id,
         numeroLote: `B3DLB${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -211,9 +211,9 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
 
   afterAll(async () => {
     await prisma.devolucionProveedorItem.deleteMany({
-      where: { DevolucionProveedor: { empresaId: companyA.id } },
+      where: { DevolucionProveedor: { businessId: companyA.id } },
     });
-    await prisma.devolucionProveedor.deleteMany({ where: { empresaId: companyA.id } });
+    await prisma.devolucionProveedor.deleteMany({ where: { businessId: companyA.id } });
     await prisma.lote.deleteMany({
       where: { id: { in: [batchA?.id, batchB?.id].filter(Boolean) as string[] } },
     });
@@ -235,7 +235,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
   });
 
   const baseReturn = (reason: string) => ({
-    empresaId: companyA.id,
+    businessId: companyA.id,
     compraId: purchaseA.id,
     proveedorId: supplierA.id,
     usuarioId: userA.id,
@@ -260,7 +260,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
       include: { DevolucionProveedorItem: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.DevolucionProveedorItem).toHaveLength(1);
     expect(created.DevolucionProveedorItem[0].productoId).toBe(productA.id);
     expect(created.DevolucionProveedorItem[0].loteId).toBe(batchA.id);

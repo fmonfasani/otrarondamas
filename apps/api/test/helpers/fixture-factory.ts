@@ -182,7 +182,7 @@ export class FixtureFactory {
     return await this.prisma.proveedor.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         nombre: overrides?.nombre || `Provider-${namespace.substring(0, 8)}`,
         email: overrides?.email || `provider-${namespace.substring(0, 8)}@test.com`,
         telefono: overrides?.telefono || '+5491112345678',
@@ -210,7 +210,7 @@ export class FixtureFactory {
     return await this.prisma.lote.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         productoId,
         numeroLote: overrides?.numeroLote || `LOT-${namespace.substring(0, 8)}`,
         vencimiento: overrides?.vencimiento || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days from now
@@ -318,7 +318,7 @@ export class FixtureFactory {
     return await this.prisma.movimientoStock.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         productoId,
         loteId,
         tipoMovimiento: overrides?.tipoMovimiento || 'ENTRADA',
@@ -389,7 +389,7 @@ export class FixtureFactory {
     return await this.prisma.compra.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         proveedorId: proveedor.id,
         usuarioId: usuario.id,
         total: overrides?.total || 1000,
@@ -432,11 +432,11 @@ export class FixtureFactory {
   private async _deleteByTenant(tenantId: string): Promise<void> {
     // Delete in reverse dependency order to avoid FK constraint violations
     await this.prisma.movimientoStock.deleteMany({
-      where: { empresaId: tenantId },
+      where: { businessId: tenantId },
     });
     await this.prisma.venta.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.compra.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.lote.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.compra.deleteMany({ where: { businessId: tenantId } });
+    await this.prisma.lote.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.reglaFidelizacion.deleteMany({
       where: { businessId: tenantId },
     });
@@ -444,7 +444,7 @@ export class FixtureFactory {
       where: { businessId: tenantId },
     });
     await this.prisma.usuario.deleteMany({ where: { empresaId: tenantId } });
-    await this.prisma.proveedor.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.proveedor.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.producto.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.subtipo.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.tipo.deleteMany({ where: { businessId: tenantId } });

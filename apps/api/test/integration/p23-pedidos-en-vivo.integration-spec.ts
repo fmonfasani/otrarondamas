@@ -137,7 +137,7 @@ describe('P23 — pedidos en vivo', () => {
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
     await deleteStoreCompanies(prisma, ids);
     await prisma.$disconnect();

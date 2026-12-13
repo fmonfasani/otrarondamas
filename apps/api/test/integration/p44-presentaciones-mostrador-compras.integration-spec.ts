@@ -88,10 +88,10 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
   afterAll(async () => {
     const companies = [shop, other];
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.compraItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.compra.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.proveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.compraItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
@@ -161,7 +161,7 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
 
   it('buys boxes x12: kept in base units with the cost per unit', async () => {
     const supplier = await prisma.proveedor.create({
-      data: { empresaId: shop, nombre: `P44 Proveedor ${suffix}` },
+      data: { businessId: shop, nombre: `P44 Proveedor ${suffix}` },
       select: { id: true },
     });
     const purchase = await purchases.createPurchase(

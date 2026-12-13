@@ -180,11 +180,11 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 Proveedor A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `B3 Proveedor A ${suffix}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `B3 Proveedor B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `B3 Proveedor B ${suffix}` },
       select: { id: true },
     });
 
@@ -227,9 +227,9 @@ describe('B3 tenant isolation — execution candidates', () => {
     await prisma.reglaFidelizacion.deleteMany({ where: { id: { in: [ruleA.id, ruleB.id] } } });
     await prisma.cliente.deleteMany({ where: { id: { in: [customerA.id, customerB.id] } } });
     await prisma.compraItem.deleteMany({
-      where: { Compra: { empresaId: { in: [companyA.id, companyB.id] } } },
+      where: { Compra: { businessId: { in: [companyA.id, companyB.id] } } },
     });
-    await prisma.compra.deleteMany({ where: { empresaId: { in: [companyA.id, companyB.id] } } });
+    await prisma.compra.deleteMany({ where: { businessId: { in: [companyA.id, companyB.id] } } });
     await prisma.proveedor.deleteMany({ where: { id: { in: [supplierA.id, supplierB.id] } } });
     await prisma.producto.deleteMany({
       where: { id: { in: [productA.id, productB.id] } },
@@ -865,7 +865,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
   describe('relation isolation — Compra → CompraItem → Producto (Gate 6.4)', () => {
     const basePurchase = (invoiceNumber: string) => ({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       proveedorId: supplierA.id,
       usuarioId: userA.id,
       estado: 'BORRADOR' as const,
@@ -887,14 +887,14 @@ describe('B3 tenant isolation — execution candidates', () => {
         data: { ...basePurchase('g64-positive'), CompraItem: { create: [itemOf(productA.id)] } },
         include: { CompraItem: true },
       });
-      expect(purchase.empresaId).toBe(companyA.id);
+      expect(purchase.businessId).toBe(companyA.id);
       expect(purchase.CompraItem).toHaveLength(1);
       expect(purchase.CompraItem[0].productoId).toBe(productA.id);
       const persisted = await prisma.compra.findUnique({
         where: { id: purchase.id },
         include: { CompraItem: true },
       });
-      expect(persisted?.empresaId).toBe(companyA.id);
+      expect(persisted?.businessId).toBe(companyA.id);
       expect(persisted?.CompraItem).toHaveLength(1);
       expect(persisted?.CompraItem[0].productoId).toBe(productA.id);
     });

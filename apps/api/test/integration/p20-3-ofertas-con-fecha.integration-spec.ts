@@ -151,7 +151,7 @@ describe('P20-3 — ofertas con fecha', () => {
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     // The counter sale moved stock in the name of a person: its movements go before the people.
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { empresaId: { in: companies } } });

@@ -134,7 +134,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     counter += 1;
     return prisma.lote.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: productId,
         numeroLote: `S7-LOTE-${counter}-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -304,13 +304,13 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -377,7 +377,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const movements = await prisma.movimientoStock.findMany({ where: { referenciaId: sale.id } });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       productoId: productA.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',
