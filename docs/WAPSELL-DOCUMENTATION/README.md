@@ -21,11 +21,11 @@ Wapsell es la plataforma SaaS objetivo. Otra Ronda Más es el ERP/POS operativo 
 
 ## Autoridad y estados
 
-Aplicar la precedencia documental aprobada en los Owner Rulings, especialmente ISS-08 / OR-B2, y sus actualizaciones posteriores:
+Aplicar exactamente la precedencia aprobada por ISS-08 / OR-B2-023:
 
-`OWNER RULING → DECISION REGISTER → GENERAL CANONICAL SPEC → SPECIALIZED SPEC / APPROVED DESIGN CONTRACTS → TO-BE → AS-IS / AUDIT EVIDENCE → WORKSHOP / HISTORICAL`.
+`OWNER RULING → DECISION REGISTER → CANONICAL SPEC → TO-BE → AUDIT (evidence only) → WORKSHOP / PREPARATION → HISTORICAL`.
 
-Esta precedencia no significa que todo artefacto de una categoría esté aprobado. La autoridad y el estado se verifican en cada documento y en el registro de decisiones. OR-B2-023 dejó expresamente abierta la ubicación normativa exacta de Requirements, Specialized Specs, Contracts y AS-IS; no se deben insertar en esta jerarquía por inferencia.
+Esta precedencia no significa que todo artefacto de una categoría esté aprobado. OR-B2-023 dejó expresamente abierta la ubicación normativa exacta de Requirements, Specialized Specs, Contracts y AS-IS; no se deben insertar en esta jerarquía por inferencia. AS-IS funciona como evidencia del comportamiento observado, no como aprobación del TO-BE.
 
 Mantener separadas tres dimensiones:
 
@@ -41,26 +41,24 @@ Un documento aprobado no demuestra implementación. Una implementación existent
 
 La estructura SDD existente se conserva como ciclo de vida de evidencia y decisiones. No se reemplaza por una segunda taxonomía paralela.
 
-| Sección | Responsabilidad | Rutas indexadas* |
-|---|---|---:|
-| `00-GOVERNANCE` | Autoridad, políticas, evidencia y reglas documentales | 17 |
-| `01-SOURCES` | Fuentes originales, inventario y clasificación | 16 |
-| `02-DISCOVERY` | Conflictos, descubrimiento y workshops | 46 |
-| `03-DECISIONS` | Decisiones, Owner Rulings y cierres | 83 |
-| `04-ASIS` | Estado actual y evidencia | 18 |
-| `05-REQUIREMENTS` | Requisitos funcionales y no funcionales | 3 |
-| `06-SPECIFICATIONS` | Especificaciones generales, especializadas y drafts | 27 |
-| `07-DESIGN` | Arquitectura, contratos, invariantes y tests/evals | 65 |
-| `08-TOBE` | Estado objetivo por dominio y procesos | 18 |
-| `09-TRANSFORMATION` | Brechas, cambios y migraciones | 60 |
-| `10-TRACEABILITY` | Relaciones entre requisitos, diseño, código y evidencia | 13 |
-| `11-IMPLEMENTATION-READINESS` | Planes, tareas, preparación y entregas | 63 |
-| `12-DOMAIN-WORK` | Paquetes de trabajo específicos de dominio | 56 |
-| `13-AUDIT` | Auditorías, verificaciones y evidencia histórica | 73 |
-| `14-OPERATIONS` | Operación, observabilidad, runbooks y deuda técnica | 8 |
-| `15-HISTORY` | Versiones anteriores, reconstrucciones y material histórico | 80 |
-
-*Los valores son cantidades de rutas (archivos y directorios) del baseline indicado, no cantidades de documentos aprobados. Se deben recalcular al actualizar el inventario.*
+| Sección | Responsabilidad |
+|---|---|
+| `00-GOVERNANCE` | Autoridad, políticas, evidencia y reglas documentales |
+| `01-SOURCES` | Fuentes originales, inventario y clasificación |
+| `02-DISCOVERY` | Conflictos, descubrimiento y workshops |
+| `03-DECISIONS` | Decisiones, Owner Rulings y cierres |
+| `04-ASIS` | Estado actual y evidencia |
+| `05-REQUIREMENTS` | Requisitos funcionales y no funcionales |
+| `06-SPECIFICATIONS` | Especificaciones generales, especializadas y drafts |
+| `07-DESIGN` | Arquitectura, contratos, invariantes y tests/evals |
+| `08-TOBE` | Estado objetivo por dominio y procesos |
+| `09-TRANSFORMATION` | Brechas, cambios y migraciones |
+| `10-TRACEABILITY` | Relaciones entre requisitos, diseño, código y evidencia |
+| `11-IMPLEMENTATION-READINESS` | Planes, tareas, preparación y entregas |
+| `12-DOMAIN-WORK` | Paquetes de trabajo específicos de dominio |
+| `13-AUDIT` | Auditorías, verificaciones y evidencia histórica |
+| `14-OPERATIONS` | Operación, observabilidad, runbooks y deuda técnica |
+| `15-HISTORY` | Versiones anteriores, reconstrucciones y material histórico |*
 
 ## Inventario documental
 
