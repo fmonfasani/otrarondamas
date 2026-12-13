@@ -22,3 +22,22 @@ A specification is not proof that functionality is implemented.
 > - Texto verbatim: `03-DECISIONS/20-OR-B2-OWNER-DECISIONS-2026-10-03.md`; registro: `03-DECISIONS/00-DECISION-REGISTER.md` §9. `TECHNICAL SPECIFICATION = NOT APPROVED`. `IMPLEMENTATION = NOT AUTHORIZED`.
 
 > **POST-OR-B3 note (2026-10-03) — additive.** OR-B3-001…OR-B3-014 son Owner Rulings posteriores y, por ISS-08, prevalecen sobre cualquier contenido anterior que las contradiga. El registro completo está en `03-DECISIONS/22-OR-B3-OWNER-DECISIONS-2026-10-03.md`. No modifican la regla de precedencia ni implican aprobación de la Technical Specification o autorización de implementación.
+
+
+---
+
+## Reconciliación de autoridad — 2026-12-13 (adenda)
+
+ISS-08 quedó formalmente aprobada por OR-B2-023. La precedencia exacta aprobada es:
+
+`OWNER RULING → DECISION REGISTER → CANONICAL SPEC → TO-BE → AUDIT (evidence only) → WORKSHOP / PREPARATION → HISTORICAL`.
+
+Esta regla no aprueba este documento ni los demás documentos de `00-GOVERNANCE`; su estado continúa `PROPOSED`.
+
+La ubicación normativa exacta de Requirements, Specialized Specs, Contracts y AS-IS dentro de esa precedencia quedó expresamente abierta en OR-B2-023. Por lo tanto:
+- no insertar esas categorías en la jerarquía aprobada por inferencia;
+- verificar el estado de aprobación y el alcance de cada documento;
+- tratar AS-IS como evidencia del estado observado, no como autorización de comportamiento objetivo;
+- resolver contradicciones mediante registro de conflicto y decisión explícita, no por fecha del archivo ni por presencia en Git.
+
+OR-B4-001 (2026-11-10) aprobó la SPEC General v0.5 y autorizó implementación incremental mediante PR revisados, pruebas y CI requerido. OR-B4-005 mantiene las especificaciones especializadas subordinadas y pendientes de reconciliación. OR-B4-043 aprobó la dirección de preparar v0.6 y TO-BE por dominio, pero el texto v0.6 requería aprobación propia. Ninguna de estas decisiones aprueba automáticamente D1/D2 de Process Platform.

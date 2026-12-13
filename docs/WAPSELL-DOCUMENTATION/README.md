@@ -25,7 +25,7 @@ Aplicar la precedencia documental aprobada en los Owner Rulings, especialmente I
 
 `OWNER RULING → DECISION REGISTER → GENERAL CANONICAL SPEC → SPECIALIZED SPEC / APPROVED DESIGN CONTRACTS → TO-BE → AS-IS / AUDIT EVIDENCE → WORKSHOP / HISTORICAL`.
 
-Esta precedencia no significa que todo artefacto de una categoría esté aprobado. La autoridad y el estado se verifican en cada documento y en el registro de decisiones.
+Esta precedencia no significa que todo artefacto de una categoría esté aprobado. La autoridad y el estado se verifican en cada documento y en el registro de decisiones. OR-B2-023 dejó expresamente abierta la ubicación normativa exacta de Requirements, Specialized Specs, Contracts y AS-IS; no se deben insertar en esta jerarquía por inferencia.
 
 Mantener separadas tres dimensiones:
 
