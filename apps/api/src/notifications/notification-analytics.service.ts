@@ -174,8 +174,7 @@ export class NotificationAnalyticsService {
     }
 
     const preferredChannel = (Object.keys(byChannel) as Array<keyof typeof byChannel>).reduce(
-      (preferred, channel) =>
-        byChannel[channel] > byChannel[preferred] ? channel : preferred,
+      (preferred, channel) => (byChannel[channel] > byChannel[preferred] ? channel : preferred),
       'push',
     ) as 'push' | 'email' | 'sms' | null;
 
