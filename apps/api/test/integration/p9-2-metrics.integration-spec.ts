@@ -809,7 +809,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     }
 
     // Create sales (only for company 1 - sales array not empty)
-    if (sales.length !== undefined && sales !== []) {
+    if (sales.length > 0) {
       for (let i = 0; i < 30; i++) {
         const customerId = customers[i % customers.length];
         const product = productos[i % productos.length];
