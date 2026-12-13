@@ -9,7 +9,7 @@
  *   and compares against the total list of supported relations.
  *
  * Usage:
- *   node apps/api/test/helpers/coverage-analysis.js <jest-results.json>
+ *   node test/helpers/coverage-analysis.js
  *
  * Exit codes:
  *   0 = coverage >= threshold
@@ -17,7 +17,6 @@
  */
 
 import fs from 'node:fs';
-import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // ============================================================================
@@ -160,40 +159,18 @@ const ALLOWLIST = new Set([
 // ============================================================================
 
 function main() {
-  const resultsFile = process.argv[2];
+  // The report input is fixed by the npm script; never accept a filesystem
+  // path from CLI arguments.
+  const resultsFile = 'test-results.json';
 
-  if (!resultsFile) {
-    console.error('Usage: node coverage-analysis.js <jest-results.json>');
-    process.exit(1);
-  }
-
-  let resolvedResultsFile;
-  try {
-    const allowedRoot = fs.realpathSync(process.cwd());
-    const requestedPath = path.resolve(allowedRoot, resultsFile);
-    const canonicalPath = fs.realpathSync(requestedPath);
-    const relativePath = path.relative(allowedRoot, canonicalPath);
-
-    // The CLI argument is untrusted input. Do not read files outside the
-    // current project directory, including paths reached through symlinks.
-    if (
-      relativePath === '..' ||
-      relativePath.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relativePath)
-    ) {
-      console.error('Error: Results file must be inside the current project directory.');
-      process.exit(1);
-    }
-
-    resolvedResultsFile = canonicalPath;
-  } catch {
-    console.error(`Error: Results file not found or inaccessible: ${resultsFile}`);
+  if (!fs.existsSync(resultsFile)) {
+    console.error(`Error: Results file not found: ${resultsFile}`);
     process.exit(1);
   }
 
   let jestResults;
   try {
-    const fileContent = fs.readFileSync(resolvedResultsFile, 'utf8');
+    const fileContent = fs.readFileSync(resultsFile, 'utf8');
     jestResults = JSON.parse(fileContent);
   } catch (e) {
     console.error(`Error parsing Jest results file: ${e.message}`);
