@@ -143,7 +143,7 @@ Se aprueba **una versión** de un proceso (su hash), no el proceso en abstracto.
 | 4 | Aprobado | El Owner firma la versión, y solo él (decisión 2). Es una User Task asignada a su usuario; queda en `ProcessHistory` con quién y cuándo. Habilita `ON` en un negocio piloto (D2 §10 fase 4) |
 | 5 | En producción | Mismos controles en `ON`. Una `VIOLACION` nueva abre incidente, avisa y devuelve el proceso a `SHADOW` en ese negocio sin intervención (decisión 5; no requiere deploy, D2 §8). Volver a `ON` requiere la firma del Owner |
 
-**Valores (decisión 1 del Owner, 2026-12-13):** se fijan después de la línea base del paso 1 de §7, con el volumen real de cada proceso. Punto de partida: D = 14 días, C = 200 casos cerrados por proceso, 1 negocio piloto. El volumen real **NO VERIFICADO** todavía.
+**Valores (decisión 1 del Owner, 2026-12-13):** se fijan después de la línea base del paso 1 de §7, con el volumen real de cada proceso. La línea base del 2026-12-13 dio 7 pedidos en total, todos de un mismo negocio (`13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md` §1), así que 200 casos no se alcanza. La propuesta con números reales está en ese documento, §6: 14 días, cada camino del BPMN recorrido al menos una vez y 10 casos reales o 30 días. Pendiente de aprobación del Owner.
 
 Un tablero por proceso muestra el nivel, los controles en verde y en rojo, y los incidentes abiertos. Sale de `ProcessCheckRun` y `ProcessIncident`.
 
@@ -196,7 +196,7 @@ docker exec wapsell-api node --loader ./apps/api/esm-loader.mjs \
 
 | # | Decisión | Qué decidió el Owner |
 |---|---|---|
-| 1 | Umbrales del nivel 3 | Se fijan después de la línea base; punto de partida 14 días, 200 casos, 1 negocio piloto (§5) |
+| 1 | Umbrales del nivel 3 | Se fijan después de la línea base; propuesta con datos reales en `13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md` §6, pendiente de aprobación (§5) |
 | 2 | Quién firma una versión | Solo el Owner |
 | 3 | Tabla `ProcessCheckRun` | Sí (categoría A de D1; entra con su propio PR de migración) |
 | 4 | Línea base de solo lectura en producción | Sí (§7.1) |
