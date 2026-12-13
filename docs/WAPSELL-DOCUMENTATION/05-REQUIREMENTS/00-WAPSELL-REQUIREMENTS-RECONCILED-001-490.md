@@ -7,6 +7,8 @@
 **Fuente primaria:** Owner Workshop 001–490 + Reconciliation 001–490 + Decision Register  
 **Propósito:** convertir el relevamiento funcional reconciliado en requisitos funcionales trazables, sin convertir automáticamente cada respuesta en contrato, esquema o implementación.
 
+> **Reconciliación 2026-12-13:** el estado de R1 sigue siendo `DRAFT / PROCESS ARTIFACT / NOT APPROVED`. OR-B4-001 autoriza implementación incremental contra la General SPEC v0.5 aprobada, pero no aprueba automáticamente los 88 REQ de este documento. Consultar [REQ-SPEC Coverage Reconciliation](01-REQ-SPEC-COVERAGE-RECONCILIATION-2026-12-13.md) y su matriz CSV.
+
 > Este documento no modifica el Decision Register, las TO-BE Specs, Contracts, Invariants, Architecture, Plan ni código.  
 > Los puntos marcados OPEN/BLOCKED no deben implementarse por inferencia.
 
