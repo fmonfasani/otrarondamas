@@ -45,7 +45,7 @@ Los 6 pedidos se entregaron **antes** de que el PR #301 llegara a producción. P
 
 ## 4. Consulta para confirmar (solo lectura)
 
-Corre dentro de una transacción `READ ONLY`, así que no puede escribir. Usa el usuario y la base que ya tiene configurados el contenedor de Postgres. El nombre `wapsell-postgres` sale de `docker-compose.wapsell.yml:33`; el compose de producción (`/opt/wapsell/docker-compose.wapsell.core.yml`) no está en el repo, así que el nombre del contenedor está **NO VERIFICADO**.
+Corre dentro de una transacción `READ ONLY`, así que no puede escribir. Usa el usuario y la base que ya tiene configurados el contenedor de Postgres. El nombre `wapsell-postgres` sale de `docker-compose.wapsell.yml:33` y es el mismo que usa el deploy de producción para el backup (`scripts/deploy-docker.sh:121`).
 
 ```bash
 docker exec -i wapsell-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
@@ -101,5 +101,4 @@ Los procesos con menos actividad, como compras, caja y devoluciones, usan el mis
 ## 8. Qué no verifiqué
 
 - Las fechas de entrega de los 6 pedidos (§4).
-- El nombre del contenedor de Postgres en producción.
 - Si alguno de los 6 tiene pagos aprobados, lo que importa para la opción B.
