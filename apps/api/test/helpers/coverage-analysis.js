@@ -9,7 +9,7 @@
  *   and compares against the total list of supported relations.
  *
  * Usage:
- *   node apps/api/test/helpers/coverage-analysis.js <jest-results.json>
+ *   node test/helpers/coverage-analysis.js
  *
  * Exit codes:
  *   0 = coverage >= threshold
@@ -159,12 +159,9 @@ const ALLOWLIST = new Set([
 // ============================================================================
 
 function main() {
-  const resultsFile = process.argv[2];
-
-  if (!resultsFile) {
-    console.error('Usage: node coverage-analysis.js <jest-results.json>');
-    process.exit(1);
-  }
+  // The report input is fixed by the npm script; never accept a filesystem
+  // path from CLI arguments.
+  const resultsFile = 'test-results.json';
 
   if (!fs.existsSync(resultsFile)) {
     console.error(`Error: Results file not found: ${resultsFile}`);
