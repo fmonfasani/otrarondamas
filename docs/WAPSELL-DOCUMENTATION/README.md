@@ -18,6 +18,7 @@ Wapsell es la plataforma SaaS objetivo. Otra Ronda Más es el ERP/POS operativo 
 | Identificar módulos y responsabilidades | [Capability and Module Catalog](07-DESIGN/ARCHITECTURE/09-CAPABILITY-MODULE-CATALOG-v0.1.md) |
 | Entender procesos de punta a punta | [Cross-domain Process Catalog](08-TOBE/16-CROSS-DOMAIN-PROCESS-CATALOG-v0.1.md) |
 | Seguir una implementación hasta su evidencia | [Implementation Traceability Model](10-TRACEABILITY/11-IMPLEMENTATION-TRACEABILITY-MODEL-v0.1.md) |
+| Conocer el estado actual real del repositorio | [AS-IS Current Reconciliation](04-ASIS/16-ASIS-CURRENT-RECONCILIATION-2026-12-13.md) |
 
 ## Autoridad y estados
 
