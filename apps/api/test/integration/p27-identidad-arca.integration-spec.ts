@@ -208,7 +208,7 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     await new Promise<void>((resolve) => fakeArca.close(() => resolve()));
-    await prisma.legajo.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.legajo.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
@@ -314,7 +314,7 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
       data: { estadoLegajo: 'APROBADO' },
     });
     await prisma.legajo.create({
-      data: { empresaId: shop, usuarioId: martin.usuarioId, dni: '31456789' },
+      data: { businessId: shop, usuarioId: martin.usuarioId, dni: '31456789' },
     });
     const until = Date.now() + 20000;
     let d = await dossierOf(martin.usuarioId);

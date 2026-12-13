@@ -110,7 +110,7 @@ export class BusinessRolesDesignService {
       if (taken) throw new ConflictException('Ya hay un rol con ese nombre en este negocio');
       const rol = await tx.rolNegocio.create({
         data: {
-          empresaId: businessId,
+          businessId,
           codigo,
           nombre,
           base: input.base as (typeof DESIGN_BASES)[number],
@@ -119,7 +119,7 @@ export class BusinessRolesDesignService {
         },
       });
       await tx.rolNegocioPermiso.createMany({
-        data: clean.map((permiso) => ({ empresaId: businessId, rolId: rol.id, permiso })),
+        data: clean.map((permiso) => ({ businessId, rolId: rol.id, permiso })),
       });
       await this.audit(tx, businessId, actor, 'PLATFORM_ROL_DISENADO', rol.id, null, {
         nombre,
@@ -146,7 +146,7 @@ export class BusinessRolesDesignService {
       await tx.rolNegocio.update({ where: { id: rol.id }, data: { nombre } });
       await tx.rolNegocioPermiso.deleteMany({ where: { rolId: rol.id } });
       await tx.rolNegocioPermiso.createMany({
-        data: clean.map((permiso) => ({ empresaId: businessId, rolId: rol.id, permiso })),
+        data: clean.map((permiso) => ({ businessId, rolId: rol.id, permiso })),
       });
       await this.audit(
         tx,

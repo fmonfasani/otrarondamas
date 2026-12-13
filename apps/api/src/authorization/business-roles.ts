@@ -9,10 +9,10 @@ import { ROLE_TEMPLATES } from './role-templates';
  * Gives a Business its 8 role templates (OR-B4-060 stage C). Idempotent: existing roles and
  * permissions are kept as they are. Called inside the transaction that creates a Business.
  */
-export async function ensureRoleTemplates(tx: Prisma.TransactionClient, empresaId: string) {
+export async function ensureRoleTemplates(tx: Prisma.TransactionClient, businessId: string) {
   await tx.rolNegocio.createMany({
     data: ROLE_TEMPLATES.map((t) => ({
-      empresaId,
+      businessId,
       codigo: t.codigo,
       nombre: t.nombre,
       base: t.base,
@@ -22,13 +22,13 @@ export async function ensureRoleTemplates(tx: Prisma.TransactionClient, empresaI
     skipDuplicates: true,
   });
   const roles = await tx.rolNegocio.findMany({
-    where: { empresaId, codigo: { in: ROLE_TEMPLATES.map((t) => t.codigo) } },
+    where: { businessId, codigo: { in: ROLE_TEMPLATES.map((t) => t.codigo) } },
     select: { id: true, codigo: true },
   });
   const idOf = new Map(roles.map((r) => [r.codigo, r.id]));
   await tx.rolNegocioPermiso.createMany({
     data: ROLE_TEMPLATES.flatMap((t) =>
-      t.permisos.map((permiso) => ({ empresaId, rolId: idOf.get(t.codigo) as string, permiso })),
+      t.permisos.map((permiso) => ({ businessId, rolId: idOf.get(t.codigo) as string, permiso })),
     ),
     skipDuplicates: true,
   });

@@ -29,7 +29,11 @@ export async function seedUsuarioPermissions(
     select: { id: true, empresaId: true },
   });
   const data = owners.flatMap(({ id: usuarioId, empresaId }) =>
-    [...permissionIds.values()].map((permisoId) => ({ empresaId, usuarioId, permisoId })),
+    [...permissionIds.values()].map((permisoId) => ({
+      businessId: empresaId,
+      usuarioId,
+      permisoId,
+    })),
   );
   if (data.length > 0) {
     await prisma.usuarioPermiso.createMany({ data, skipDuplicates: true });

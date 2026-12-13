@@ -62,7 +62,7 @@ describe('Role conversion ASISTENTE_LOCAL → VENDEDOR (#160)', () => {
     invitacionId = (
       await prisma.invitacion.create({
         data: {
-          empresaId,
+          businessId: empresaId,
           email: `invited-${tag}@example.test`,
           rol: 'ASISTENTE_LOCAL',
           token: `roles-${randomUUID()}`,
@@ -78,7 +78,7 @@ describe('Role conversion ASISTENTE_LOCAL → VENDEDOR (#160)', () => {
     // Leave the shared test database as it was, even if an assertion failed midway.
     if (applied) await revertAsistenteLocalConversion(prisma, applied).catch(() => undefined);
     if (empresaId) {
-      await prisma.invitacion.deleteMany({ where: { empresaId } });
+      await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { id: canonicalUserId } });
       await prisma.usuario.deleteMany({ where: { empresaId } });

@@ -26,9 +26,7 @@ export const MODELS_WITH_COMPANY_ID = [
   'ReembolsoPedido',
   'PosicionRepartidor',
   'PagoRepartidor',
-  'RolNegocio', // OR-B4-060 stage C
   'PedidoWapsell',
-  'RolNegocioPermiso',
   'Pago',
   'Caja',
   'Proveedor',
@@ -42,10 +40,8 @@ export const MODELS_WITH_COMPANY_ID = [
   'PaymentWebhook',
   'Refund',
   'AuditLog',
-  'Autorizacion',
   'PagoProveedor',
   'DevolucionProveedor',
-  'Invitacion',
   // ADR-DAT-020 (INIT-019 PR 4): lines that now carry their business.
   'VentaItem',
   'PedidoItem',
@@ -61,10 +57,6 @@ export const MODELS_WITH_COMPANY_ID = [
   'CierreCaja',
   'MovimientoCaja',
   'AplicacionPago',
-  // INIT-019 PR 4, module 4c: dossiers, their documents and user permissions.
-  'Legajo',
-  'DocumentoLegajo',
-  'UsuarioPermiso',
   // P04-V05: the customer's rating of a delivered order.
   'ValoracionPedido',
 ] as const;
@@ -143,6 +135,17 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ImportacionCatalogo',
   'PropuestaCatalogoBase',
   'ReglaFidelizacion',
+  // Business-id rename, phase 1, domain «personal y permisos» (D1 §4.4): the Prisma field is
+  // businessId; the column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  // RoleTemplate is in the same domain but stays in GLOBAL_MODELS.
+  'RolNegocio', // OR-B4-060 stage C
+  'RolNegocioPermiso',
+  'Autorizacion',
+  'Invitacion',
+  // INIT-019 PR 4, module 4c: dossiers, their documents and user permissions.
+  'Legajo',
+  'DocumentoLegajo',
+  'UsuarioPermiso',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

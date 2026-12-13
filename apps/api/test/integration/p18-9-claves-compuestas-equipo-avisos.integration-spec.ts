@@ -65,7 +65,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     data: { empresaId: id, nombre: `P18-9 Customer ${label}` },
   });
   const authorization = await prisma.autorizacion.create({
-    data: { empresaId: id, autorizadorId: usuario.id, operacion: 'P18-9' },
+    data: { businessId: id, autorizadorId: usuario.id, operacion: 'P18-9' },
   });
   const user = await prisma.user.create({
     data: { email: `p18-9-user-${label}-${suffix}@example.test`, nombre: `P18-9 ${label}` },
@@ -122,14 +122,14 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     await prisma.auditLog.deleteMany({ where: { empresaId } });
     await prisma.notificationPreference.deleteMany({ where: { businessId: empresaId } });
     await prisma.phoneNumber.deleteMany({ where: { businessId: empresaId } });
-    await prisma.invitacion.deleteMany({ where: { empresaId } });
-    await prisma.usuarioPermiso.deleteMany({ where: { empresaId } });
-    await prisma.legajo.deleteMany({ where: { empresaId } });
+    await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
+    await prisma.usuarioPermiso.deleteMany({ where: { businessId: empresaId } });
+    await prisma.legajo.deleteMany({ where: { businessId: empresaId } });
     await prisma.membership.deleteMany({ where: { businessId: empresaId } });
     await prisma.user.deleteMany({
       where: { id: { in: [A?.user, B?.user].filter(Boolean) as string[] } },
     });
-    await prisma.autorizacion.deleteMany({ where: { empresaId } });
+    await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.cliente.deleteMany({ where: { empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
@@ -185,18 +185,18 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     expect(
       await rejection(
         prisma.usuarioPermiso.create({
-          data: { empresaId: A.id, usuarioId: B.usuario, permisoId },
+          data: { businessId: A.id, usuarioId: B.usuario, permisoId },
         }),
       ),
     ).toBe('P2003');
     expect(
-      await rejection(prisma.legajo.create({ data: { empresaId: A.id, usuarioId: B.usuario } })),
+      await rejection(prisma.legajo.create({ data: { businessId: A.id, usuarioId: B.usuario } })),
     ).toBe('P2003');
     expect(
       await rejection(
         prisma.invitacion.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             email: `p18-9-invite-${suffix}@example.test`,
             rol: 'VENDEDOR',
             token: `p18-9-${suffix}`,
@@ -260,7 +260,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
 
   it('a referenced user cannot be deleted; a membership takes its role grant and capabilities with it', async () => {
     await prisma.usuarioPermiso.create({
-      data: { empresaId: A.id, usuarioId: A.usuario, permisoId },
+      data: { businessId: A.id, usuarioId: A.usuario, permisoId },
     });
     expect(await rejection(prisma.usuario.delete({ where: { id: A.usuario } }))).toBe('P2003');
 

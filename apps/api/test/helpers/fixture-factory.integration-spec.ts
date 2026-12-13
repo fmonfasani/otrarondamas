@@ -229,7 +229,7 @@ describe('FixtureFactory', () => {
       const rol = await factory.createRol(tenant.id);
 
       expect(rol.id).toBeDefined();
-      expect(rol.empresaId).toBe(tenant.id);
+      expect(rol.businessId).toBe(tenant.id);
       expect(rol.name).toBeDefined();
       expect(rol.description).toBeDefined();
     });

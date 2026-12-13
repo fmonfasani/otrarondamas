@@ -74,7 +74,7 @@ export class MembershipRevocationService {
     const rejectionOf = new Map<string, string | null>();
     if (hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
       const dossiers = await this.prisma.legajo.findMany({
-        where: { usuarioId: { in: legacyIds }, empresaId: context.businessId },
+        where: { usuarioId: { in: legacyIds }, businessId: context.businessId },
         select: {
           usuarioId: true,
           identidadEstado: true,

@@ -82,7 +82,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: ids } } });
     await prisma.userEmpresa.deleteMany({ where: { empresaId: company.id } });
-    await prisma.invitacion.deleteMany({ where: { empresaId: company.id } });
+    await prisma.invitacion.deleteMany({ where: { businessId: company.id } });
     await prisma.legajo.deleteMany({ where: { usuarioId: { in: ids } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { empresaId: company.id } });

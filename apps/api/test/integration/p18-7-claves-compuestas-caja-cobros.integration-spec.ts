@@ -47,7 +47,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     data: { empresaId: id, cajaId: register.id, usuarioId: user.id, montoInicial: 100 },
   });
   const authorization = await prisma.autorizacion.create({
-    data: { empresaId: id, autorizadorId: user.id, operacion: 'P18-7' },
+    data: { businessId: id, autorizadorId: user.id, operacion: 'P18-7' },
   });
   const account = await prisma.cuentaCorriente.create({
     data: { empresaId: id, clienteId: customer.id },
@@ -112,7 +112,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     await prisma.arqueoCaja.deleteMany({ where: { empresaId } });
     await prisma.movimientoCaja.deleteMany({ where: { empresaId } });
     await prisma.aperturaCaja.deleteMany({ where: { empresaId } });
-    await prisma.autorizacion.deleteMany({ where: { empresaId } });
+    await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.caja.deleteMany({ where: { empresaId } });
     await prisma.cliente.deleteMany({ where: { empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });

@@ -266,7 +266,7 @@ export class FixtureFactory {
         id: uuidv4(),
         name: overrides?.name || `Role-${namespace.substring(0, 8)}`,
         description: overrides?.description || `Test role for ${namespace.substring(0, 8)}`,
-        empresaId: tenantId,
+        businessId: tenantId,
       },
     });
   }
@@ -441,7 +441,7 @@ export class FixtureFactory {
       where: { businessId: tenantId },
     });
     await this.prisma.roleTemplate.deleteMany({
-      where: { empresaId: tenantId },
+      where: { businessId: tenantId },
     });
     await this.prisma.usuario.deleteMany({ where: { empresaId: tenantId } });
     await this.prisma.proveedor.deleteMany({ where: { empresaId: tenantId } });

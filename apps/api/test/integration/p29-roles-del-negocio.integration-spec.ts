@@ -52,8 +52,8 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.rolNegocioPermiso.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.rolNegocio.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.rolNegocio.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.empresa.deleteMany({ where: { id: { in: ids } } });
     await app.$disconnect();
     await prisma.$disconnect();
@@ -85,9 +85,9 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
   it('giving the templates again changes nothing (idempotent)', async () => {
     const id = await create('b');
     await prisma.$transaction((tx) => ensureRoleTemplates(tx, id));
-    expect(await prisma.rolNegocio.count({ where: { empresaId: id } })).toBe(8);
+    expect(await prisma.rolNegocio.count({ where: { businessId: id } })).toBe(8);
     const expected = ROLE_TEMPLATES.reduce((n, t) => n + t.permisos.length, 0);
-    expect(await prisma.rolNegocioPermiso.count({ where: { empresaId: id } })).toBe(expected);
+    expect(await prisma.rolNegocioPermiso.count({ where: { businessId: id } })).toBe(expected);
   });
 
   it('the shadow finds no difference for any role and permission, reading inside the Business', async () => {
@@ -114,13 +114,13 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
 
   it("one Business never sees another's roles, even asking for them (scope + RLS)", async () => {
     const [a, b] = ids;
-    const fromA = await scoped.forCompany(a).rolNegocio.findMany({ where: { empresaId: b } });
+    const fromA = await scoped.forCompany(a).rolNegocio.findMany({ where: { businessId: b } });
     // The scope replaces the business with the one fixed for the request: only A's rows.
     expect(fromA.length).toBe(8);
-    expect(fromA.every((r) => r.empresaId === a)).toBe(true);
+    expect(fromA.every((r) => r.businessId === a)).toBe(true);
     const perms = await scoped
       .forCompany(a)
-      .rolNegocioPermiso.findMany({ where: { empresaId: b } });
-    expect(perms.some((p) => p.empresaId === b)).toBe(false);
+      .rolNegocioPermiso.findMany({ where: { businessId: b } });
+    expect(perms.some((p) => p.businessId === b)).toBe(false);
   });
 });

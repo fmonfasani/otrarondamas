@@ -84,7 +84,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
       data: {
         name: 'Admin',
         description: 'Administrator role',
-        empresaId: businessId,
+        businessId,
         RoleCapability: {
           create: capabilities.map((cap) => ({
             capabilityDefId: cap.id,
@@ -131,7 +131,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
   async function cleanupTestData() {
     // Cleanup in reverse order
     await prisma.roleGrant.deleteMany({ where: { roleTemplate: { empresaId: businessId } } });
-    await prisma.roleTemplate.deleteMany({ where: { empresaId: businessId } });
+    await prisma.roleTemplate.deleteMany({ where: { businessId } });
     await prisma.membership.deleteMany({ where: { businessId } });
     await prisma.user.deleteMany({ where: { id: userId } });
     await prisma.capabilityDefinition.deleteMany({

@@ -126,7 +126,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     });
     try {
       return await this.prisma.legajo.create({
-        data: { empresaId, usuarioId: userId },
+        data: { businessId: empresaId, usuarioId: userId },
         include: { DocumentoLegajo: true },
       });
     } catch (error) {
@@ -152,7 +152,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     });
     try {
       return await this.prisma.legajo.create({
-        data: { empresaId, clienteId: customerId },
+        data: { businessId: empresaId, clienteId: customerId },
         include: { DocumentoLegajo: true },
       });
     } catch (error) {
@@ -351,7 +351,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
 
     return this.prisma.documentoLegajo.create({
       data: {
-        empresaId: dossier.empresaId,
+        businessId: dossier.businessId,
         legajoId: dossierId,
         tipo: dto.tipo,
         rutaArchivo: relativePath,

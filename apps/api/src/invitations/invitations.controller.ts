@@ -57,7 +57,7 @@ export class InvitationsController {
   @Get()
   async list(@ExtractBusinessContext() businessId: string) {
     return this.prisma.invitacion.findMany({
-      where: { empresaId: businessId },
+      where: { businessId },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,

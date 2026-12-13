@@ -167,7 +167,7 @@ export class DossierController {
       throw new NotFoundException('Usuario no encontrado');
     }
     await this.prisma.legajo.updateMany({
-      where: { usuarioId: userId, empresaId: businessId },
+      where: { usuarioId: userId, businessId },
       data: { rechazoMotivo: null, rechazadoAt: null },
     });
     // OR-B4-041.
