@@ -1,6 +1,6 @@
 # D3 — Plan: controles y validaciones del motor BPMN para aprobar cada proceso de punta a punta (v0.1)
 
-- **Estado:** borrador para aprobación del Owner. No autoriza código, migraciones ni cambios en producción.
+- **Estado:** documento incorporado a main con el PR #472. Las seis decisiones de §8 las tomó el Owner el 2026-12-13. No autoriza código, migraciones ni cambios en producción: cada paso de §7 es un PR aparte con aprobación.
 - **Depende de:** D1 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md`), D2 (`06-SPECIFICATIONS/DRAFTS/01-PROCESS-PLATFORM-D2-SPEC-MOTOR-BPMN-v0.1.md`) y F1 (`04-ASIS/15-PROCESS-PLATFORM-F1-MAPA-DE-PROCESOS-2026-12-13.md`).
 - **Regla de este documento:** cada afirmación sobre el código cita archivo y línea en `otrarondamas` (rutas de la API relativas a `apps/api/src/`). Lo que no verifiqué dice **NO VERIFICADO**. Lo que es propuesta dice **propuesta**.
 
@@ -126,7 +126,9 @@ Específicos ya visibles en F1 §3.5 y §3.6: aprobación de legajo que no parte
 
 ### 4.7 INV-5 e INV-6
 
-La auditoría registra que no tienen comportamiento que verificar porque `Deuda`, `CuentaCorriente` y `AplicacionPago` no se usan en `apps/api/src` (hallazgo I-08, `13-AUDIT/PROCESS-PLATFORM-FASE-0-AUDITORIA-2026-12-07.md:692`). Su definición exacta no la verifiqué en esta pasada. Dependen de una decisión de producto: si el Owner decide tener cuenta corriente, entran como C4 de PR-04 y PR-05 (y resuelven F1 5-e); si no, esas tablas se marcan sin uso en D1.
+La auditoría registra que no tienen comportamiento que verificar porque `Deuda`, `CuentaCorriente` y `AplicacionPago` no se usan en `apps/api/src` (hallazgo I-08, `13-AUDIT/PROCESS-PLATFORM-FASE-0-AUDITORIA-2026-12-07.md:692`). Su definición exacta no la verifiqué en esta pasada.
+
+**Decidido (Owner, 2026-12-13): Wapsell va a tener cuenta corriente.** INV-5 e INV-6 entran como controles C4 de PR-04 (venta a cuenta) y PR-05 (compra a cuenta), y la cuenta corriente pasa a ser un proceso nuevo del catálogo de F1. Su texto exacto se escribe con el diseño de la cuenta corriente, porque hoy no hay código que las tablas reflejen. Ese diseño también resuelve F1 5-e (la devolución al proveedor no baja la deuda, `purchases.service.ts:497-499`).
 
 ## 5. Qué significa "aprobado de punta a punta"
 
@@ -138,10 +140,10 @@ Se aprueba **una versión** de un proceso (su hash), no el proceso en abstracto.
 | 1 | Diseñado | TO-BE publicado con hash; pasa el validador del perfil (D2 §9.1); el 100 % de las transiciones del estado de la entidad (para PR-01, las 29 de `order-states.ts:24-35`) está en el BPMN o marcada como eliminada a propósito; cada Service Task apunta a una capacidad existente; cada defecto de F1 tiene un control |
 | 2 | Probado | En CI, una prueba de integración por camino feliz y una por control, que planta la falla y ve que el control la detecta (el patrón de P29, `p29-invariantes-pedido.integration-spec.ts:205-233`); todas en verde |
 | 3 | Sombra limpia | En `SHADOW` (D2 §8) durante D días y C casos cerrados en los negocios piloto: 0 `VIOLACION` abiertas; 0 `DESVIO` sin explicar; cada `DESVIO` explicado está `CORREGIDO` o `ACEPTADO` por el Owner; cada control corrió al menos una vez por día con resultado guardado |
-| 4 | Aprobado | El Owner firma la versión (User Task con permiso; queda en `ProcessHistory` con quién y cuándo). Habilita `ON` en un negocio piloto (D2 §10 fase 4) |
-| 5 | En producción | Mismos controles en `ON`. Una `VIOLACION` nueva abre incidente y avisa; el Owner decide si vuelve a `SHADOW` (no requiere deploy, D2 §8) |
+| 4 | Aprobado | El Owner firma la versión, y solo él (decisión 2). Es una User Task asignada a su usuario; queda en `ProcessHistory` con quién y cuándo. Habilita `ON` en un negocio piloto (D2 §10 fase 4) |
+| 5 | En producción | Mismos controles en `ON`. Una `VIOLACION` nueva abre incidente, avisa y devuelve el proceso a `SHADOW` en ese negocio sin intervención (decisión 5; no requiere deploy, D2 §8). Volver a `ON` requiere la firma del Owner |
 
-**Valores a decidir (propuesta inicial):** D = 14 días, C = 200 casos cerrados por proceso, 1 negocio piloto. El número de casos depende del volumen real, que **NO VERIFIQUÉ** en producción.
+**Valores (decisión 1 del Owner, 2026-12-13):** se fijan después de la línea base del paso 1 de §7, con el volumen real de cada proceso. Punto de partida: D = 14 días, C = 200 casos cerrados por proceso, 1 negocio piloto. El volumen real **NO VERIFICADO** todavía.
 
 Un tablero por proceso muestra el nivel, los controles en verde y en rojo, y los incidentes abiertos. Sale de `ProcessCheckRun` y `ProcessIncident`.
 
@@ -165,28 +167,45 @@ Cada paso es un PR aparte con aprobación. Ninguno corre migraciones en producci
 | Paso | Qué | Necesita | Resultado |
 |---|---|---|---|
 | 0 | Aprobar D1, D2, F1 y este D3 | Owner | Plan cerrado |
-| 1 | Línea base: correr el chequeo actual (`process-check.cli.ts`) una vez en producción, solo lectura | Sí del Owner; lo corre el Owner o con su autorización | Cuántas violaciones hay hoy por negocio |
-| 2 | Catálogo de controles en código + `ProcessCheckRun` + job diario de solo lectura que reemplaza la corrida manual | Paso 0; tabla nueva categoría A | PR-01 en nivel 0 con resultados guardados |
+| 1 | Línea base: correr el chequeo actual (`process-check.cli.ts`) una vez en producción, solo lectura (decisión 4; comando en §7.1) | Lo corre el Owner, o alguien con acceso al servidor y su autorización | Cuántas violaciones hay hoy por negocio, y el volumen para fijar los umbrales |
+| 2 | Catálogo de controles en código + `ProcessCheckRun` (aprobada, decisión 3) + job diario de solo lectura que reemplaza la corrida manual | Paso 0; migración de la tabla nueva con su propio PR | PR-01 en nivel 0 con resultados guardados |
 | 3 | Pruebas de los controles de PR-01 que hoy fallan (CTL-01-16 a 18), con el patrón de P29 | Paso 2 | PR-01 nivel 2 |
 | 4 | Fases 0 a 2 del renombre a `businessId` en los dominios de pedidos (D1 §4.4) | D1 aprobada | Base para las FK del motor |
 | 5 | Motor fases 1 y 2 (D2 §10) con PR-01 en `SHADOW` en el piloto | Pasos 3 y 4 | Desvíos reales medidos |
 | 6 | Corregir los defectos de PR-01 y PR-09 (F1 §4 punto 1) hasta sombra limpia | Paso 5 | PR-01 nivel 3, firma, nivel 4 y `ON` en el piloto |
 | 7 | PR-02, luego PR-03 y PR-05, luego PR-04 y PR-13 (orden de F1 §4) | Paso 6 por proceso | Cada uno sube de nivel con los mismos criterios |
 | 8 | PR-06 a PR-12 con los tres controles comunes (§4.6) | Paso 7 | Nivel 2 o 3 |
-| 9 | Decisión I-08 y, si corresponde, INV-5 e INV-6 | Owner | Cierre de PR-04 y PR-05 |
+| 9 | Diseñar la cuenta corriente (decisión 6) y escribir INV-5 e INV-6 | Spec aparte, aprobada por el Owner | Cierre de PR-04 y PR-05 |
 
-## 8. Decisiones del Owner
+### 7.1 Comando de la línea base (paso 1)
 
-1. Los umbrales del nivel 3 (D días, C casos, cuántos negocios piloto).
-2. Quién firma una versión: solo el Owner o un permiso canónico.
-3. La tabla `ProcessCheckRun` (categoría A de D1).
-4. Correr la línea base de solo lectura en producción (paso 1).
-5. Ante una `VIOLACION` en `ON`: volver solo a `SHADOW` o avisar y esperar.
-6. Cuenta corriente (I-08), que define INV-5 e INV-6.
+Corre dentro del contenedor de la API en producción, que ya tiene el CLI compilado: el Dockerfile compila todo `src/` (`apps/api/tsconfig.build.json`), copia `dist` y trabaja en `/repo` (`apps/api/Dockerfile:45`, `:59`, `:73`). El contenedor se llama `wapsell-api` (`scripts/deploy-docker.sh:33`).
+
+```bash
+docker exec wapsell-api node --loader ./apps/api/esm-loader.mjs \
+  apps/api/dist/src/process-intelligence/process-check.cli.js \
+  > process-check-$(date +%F).jsonl; echo "exit $?"
+```
+
+- Imprime una línea JSON por negocio: pedidos, eventos y violaciones por invariante (`process-report.ts:9-15`). Solo ids, estados y conteos, sin nombres (`process-report.ts:4-7`).
+- No escribe en la base (`process-check.cli.ts:6-8`). Usa el cliente de sistema (`prisma/prisma.service.ts:5-16`) para listar negocios y el cliente con RLS para cada chequeo.
+- Salida `exit 0`: sin violaciones; `exit 1`: hay al menos una; `exit 2`: error (`process-check.cli.ts:39`, `:47`).
+- **NO VERIFICADO:** que la imagen desplegada hoy incluya `process-intelligence` y que el rol de sistema tenga lectura sobre todas las tablas que consulta el chequeo. Si falla con `exit 2`, el error lo dice.
+
+## 8. Decisiones del Owner (tomadas el 2026-12-13)
+
+| # | Decisión | Qué decidió el Owner |
+|---|---|---|
+| 1 | Umbrales del nivel 3 | Se fijan después de la línea base; punto de partida 14 días, 200 casos, 1 negocio piloto (§5) |
+| 2 | Quién firma una versión | Solo el Owner |
+| 3 | Tabla `ProcessCheckRun` | Sí (categoría A de D1; entra con su propio PR de migración) |
+| 4 | Línea base de solo lectura en producción | Sí (§7.1) |
+| 5 | `VIOLACION` con el proceso en `ON` | Vuelve sola a `SHADOW` en ese negocio y avisa (§5, nivel 5) |
+| 6 | Cuenta corriente (I-08) | Sí: se usa cuenta corriente; INV-5 e INV-6 entran con su diseño (§4.7) |
 
 ## 9. Qué no verifiqué
 
-- La definición exacta de INV-5 e INV-6 más allá de la auditoría `:692`.
+- La definición exacta de INV-5 e INV-6 más allá de la auditoría `:692` (se escribe con el diseño de la cuenta corriente).
 - Si las devoluciones ya impiden reembolsar más de lo cobrado (CTL-02-7).
 - Cómo calcula hoy el saldo de caja `cash-register.service.ts` (CTL-03-6).
 - El volumen de pedidos por negocio en producción (umbral C del nivel 3).
