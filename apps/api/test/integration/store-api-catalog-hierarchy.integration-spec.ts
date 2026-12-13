@@ -203,8 +203,8 @@ describe('Store API — Catalog and Hierarchy', () => {
       const subfamilyNames = response.body.subfamilias.map((s) => s.nombre);
 
       // Check if arrays are sorted
-      expect(familyNames).toEqual([...familyNames].sort());
-      expect(subfamilyNames).toEqual([...subfamilyNames].sort());
+      expect(familyNames).toEqual([...familyNames].sort((a, b) => a.localeCompare(b)));
+      expect(subfamilyNames).toEqual([...subfamilyNames].sort((a, b) => a.localeCompare(b)));
     });
 
     it('should not expose Tipo/Subtipo (hierarchy stops at Subfamilia)', async () => {
