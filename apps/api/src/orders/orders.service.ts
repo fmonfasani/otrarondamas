@@ -551,15 +551,6 @@ export class OrdersService {
     const moved = await db.$transaction(async (tx) => {
       const order = await tx.pedido.findUnique({ where: { id }, select: { estado: true } });
       if (!order) throw new NotFoundException('Pedido no encontrado');
-      if (order.estado === to && to === 'RECHAZADO') {
-        await this.refunds?.enqueueForOrderInTransaction(
-          tx,
-          companyId,
-          id,
-          motivo ?? 'El negocio rechazó el pedido',
-        );
-        return tx.pedido.findUniqueOrThrow({ where: { id }, include: { PedidoItem: true } });
-      }
       if (order.estado !== from) {
         throw new ConflictException(
           from === 'RECIBIDO'
