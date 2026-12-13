@@ -130,8 +130,8 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });
     await prisma.cliente.deleteMany(empresaScope);
-    await prisma.movimientoStock.deleteMany(empresaScope);
-    await prisma.lote.deleteMany(empresaScope);
+    await prisma.movimientoStock.deleteMany(catalogScope);
+    await prisma.lote.deleteMany(catalogScope);
     await prisma.producto.deleteMany(catalogScope);
     await prisma.subtipo.deleteMany(catalogScope);
     await prisma.tipo.deleteMany(catalogScope);

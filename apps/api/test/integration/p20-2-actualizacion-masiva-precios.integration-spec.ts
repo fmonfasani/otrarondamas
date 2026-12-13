@@ -134,12 +134,12 @@ describe('P20-2 — actualización masiva de precios', () => {
     await product(company, frescos, 'Queso', 'Campo', 0, 3000);
     // Fideos was bought from the supplier; it has a pending suggested price (stage C1).
     const supplier = await prisma.proveedor.create({
-      data: { empresaId: company, nombre: `P20-2 ${suffix}` },
+      data: { businessId: company, nombre: `P20-2 ${suffix}` },
     });
     ids.supplier = supplier.id;
     const compra = await prisma.compra.create({
       data: {
-        empresaId: company,
+        businessId: company,
         proveedorId: supplier.id,
         usuarioId: people.owner.usuarioId,
         estado: 'BORRADOR',
@@ -148,7 +148,7 @@ describe('P20-2 — actualización masiva de precios', () => {
     });
     await prisma.compraItem.create({
       data: {
-        empresaId: company,
+        businessId: company,
         compraId: compra.id,
         productoId: ids.Fideos,
         cantidadPedida: 1,
@@ -172,9 +172,9 @@ describe('P20-2 — actualización masiva de precios', () => {
         await prisma.usuario.findMany({ where: { empresaId }, select: { id: true } })
       ).map((u) => u.id);
       await prisma.auditLog.deleteMany({ where: { empresaId } });
-      await prisma.compraItem.deleteMany({ where: { empresaId } });
-      await prisma.compra.deleteMany({ where: { empresaId } });
-      await prisma.proveedor.deleteMany({ where: { empresaId } });
+      await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.compra.deleteMany({ where: { businessId: empresaId } });
+      await prisma.proveedor.deleteMany({ where: { businessId: empresaId } });
       await prisma.producto.deleteMany({ where: { businessId: empresaId } });
       await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

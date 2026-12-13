@@ -4,7 +4,7 @@ import { InventoryService } from './inventory.service';
 describe('InventoryService.deductStock', () => {
   const batch = {
     id: 'batch-a',
-    empresaId: 'company-a',
+    businessId: 'company-a',
     productoId: 'product-a',
     cantidad: 5,
     vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -36,7 +36,7 @@ describe('InventoryService.deductStock', () => {
     expect(tx.lote.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'batch-a',
-        empresaId: 'company-a',
+        businessId: 'company-a',
         productoId: 'product-a',
         cantidad: { gte: 3 },
       },
@@ -61,7 +61,7 @@ describe('InventoryService.deductStock', () => {
     expect(tx.movimientoStock.create).toHaveBeenCalledTimes(1);
     expect(tx.movimientoStock.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        empresaId: 'company-a',
+        businessId: 'company-a',
         productoId: 'product-a',
         loteId: 'batch-a',
         tipoMovimiento: 'Salida',

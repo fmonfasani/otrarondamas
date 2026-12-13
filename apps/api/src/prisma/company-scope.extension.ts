@@ -13,8 +13,6 @@ import { Prisma } from '@prisma/client';
  */
 export const MODELS_WITH_COMPANY_ID = [
   'Usuario',
-  'ProductoProveedor',
-  'Lote',
   'Cliente',
   'DevolucionCliente',
   'Reembolso',
@@ -29,10 +27,6 @@ export const MODELS_WITH_COMPANY_ID = [
   'PedidoWapsell',
   'Pago',
   'Caja',
-  'Proveedor',
-  'Compra',
-  'RecepcionCompra',
-  'MovimientoStock',
   'Entrega',
   'UserEmpresa',
   'Payment',
@@ -40,17 +34,10 @@ export const MODELS_WITH_COMPANY_ID = [
   'PaymentWebhook',
   'Refund',
   'AuditLog',
-  'PagoProveedor',
-  'DevolucionProveedor',
   // ADR-DAT-020 (INIT-019 PR 4): lines that now carry their business.
   'VentaItem',
   'PedidoItem',
   'DevolucionClienteItem',
-  // INIT-019 PR 4, module 2: purchase and supplier return lines.
-  'CompraItem',
-  'DevolucionProveedorItem',
-  // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
-  'Ubicacion',
   // INIT-019 PR 4, module 4a: cash openings, counts, closings, movements and payment applications.
   'AperturaCaja',
   'ArqueoCaja',
@@ -146,6 +133,21 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Legajo',
   'DocumentoLegajo',
   'UsuarioPermiso',
+  // Business-id rename, phase 1, domain «compras e inventario» (D1 §4.4): the Prisma field is
+  // businessId; the column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  'Proveedor',
+  'ProductoProveedor',
+  'Compra',
+  'RecepcionCompra',
+  'PagoProveedor',
+  'DevolucionProveedor',
+  // INIT-019 PR 4, module 2: purchase and supplier return lines.
+  'CompraItem',
+  'DevolucionProveedorItem',
+  'Lote',
+  'MovimientoStock',
+  // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
+  'Ubicacion',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

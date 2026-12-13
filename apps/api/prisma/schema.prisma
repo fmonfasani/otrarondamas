@@ -290,7 +290,7 @@ model Cliente {
 
 model Compra {
   id                     String                @id @default(uuid())
-  empresaId              String
+  businessId             String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   proveedorId            String
   usuarioId              String
@@ -304,20 +304,20 @@ model Compra {
   numeroFactura          String?
   saldo                  Decimal               @default(0) @db.Decimal(18, 2)
   totalPagado            Decimal               @default(0) @db.Decimal(18, 2)
-  Empresa                Empresa               @relation(fields: [empresaId], references: [id])
-  Proveedor              Proveedor             @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                Usuario               @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa                Empresa               @relation(fields: [businessId], references: [id])
+  Proveedor              Proveedor             @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                Usuario               @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   CompraItem             CompraItem[]
   DevolucionProveedor    DevolucionProveedor[]
   PagoProveedor          PagoProveedor[]
   RecepcionCompra        RecepcionCompra[]
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model CompraItem {
   id               String        @id @default(uuid())
-  empresaId        String
+  businessId       String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId         String
   productoId       String
@@ -330,9 +330,9 @@ model CompraItem {
   costoUnitario    Decimal       @db.Decimal(18, 4)
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
-  Compra           Compra        @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto         Producto      @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Presentacion     Presentacion? @relation(fields: [empresaId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Compra           Compra        @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto         Producto      @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion     Presentacion? @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Conversation {
@@ -609,7 +609,7 @@ model Reembolso {
 
 model DevolucionProveedor {
   id                      String                    @id @default(uuid())
-  empresaId               String
+  businessId              String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId                String
   proveedorId             String
@@ -618,27 +618,27 @@ model DevolucionProveedor {
   fecha                   DateTime                  @default(now())
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
-  Compra                  Compra                    @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
-  Proveedor               Proveedor                 @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                 Usuario                   @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Compra                  Compra                    @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
+  Proveedor               Proveedor                 @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                 Usuario                   @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionProveedorItem DevolucionProveedorItem[]
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model DevolucionProveedorItem {
   id                  String              @id @default(uuid())
-  empresaId           String
+  businessId          String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   devolucionId        String
   productoId          String
   loteId              String?
   cantidad            Decimal             @db.Decimal(18, 4)
   costoUnitario       Decimal             @db.Decimal(18, 4)
-  DevolucionProveedor DevolucionProveedor @relation(fields: [empresaId, devolucionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Lote                Lote?               @relation(fields: [empresaId, loteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto            Producto            @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  DevolucionProveedor DevolucionProveedor @relation(fields: [businessId, devolucionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Lote                Lote?               @relation(fields: [businessId, loteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto            Producto            @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model DocumentoLegajo {
@@ -915,7 +915,7 @@ model Legajo {
 
 model Lote {
   id                      String                    @id @default(uuid())
-  empresaId               String
+  businessId              String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId              String
   numeroLote              String
@@ -929,13 +929,13 @@ model Lote {
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
   DevolucionProveedorItem DevolucionProveedorItem[]
-  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
-  Producto                Producto                  @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Ubicacion               Ubicacion                 @relation(fields: [empresaId, ubicacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
+  Producto                Producto                  @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Ubicacion               Ubicacion                 @relation(fields: [businessId, ubicacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   MovimientoStock         MovimientoStock[]
 
-  @@unique([productoId, numeroLote, empresaId])
-  @@unique([empresaId, id])
+  @@unique([productoId, numeroLote, businessId])
+  @@unique([businessId, id])
   @@index([ubicacionId])
 }
 
@@ -1069,7 +1069,7 @@ model MovimientoCaja {
 
 model MovimientoStock {
   id                   String           @id @default(uuid())
-  empresaId            String
+  businessId           String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId           String
   loteId               String?
@@ -1084,11 +1084,11 @@ model MovimientoStock {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
   loteVencidoAlMomento Boolean          @default(false)
-  Empresa              Empresa          @relation(fields: [empresaId], references: [id])
-  Lote                 Lote?            @relation(fields: [empresaId, loteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto             Producto         @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  RecepcionCompra      RecepcionCompra? @relation(fields: [empresaId, recepcionCompraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario              Usuario?         @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa              Empresa          @relation(fields: [businessId], references: [id])
+  Lote                 Lote?            @relation(fields: [businessId, loteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto             Producto         @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  RecepcionCompra      RecepcionCompra? @relation(fields: [businessId, recepcionCompraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario              Usuario?         @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Notificacion {
@@ -1141,7 +1141,7 @@ model Pago {
 
 model PagoProveedor {
   id          String    @id @default(uuid())
-  empresaId   String
+  businessId  String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId    String
   proveedorId String
@@ -1153,10 +1153,10 @@ model PagoProveedor {
   notas       String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  Compra      Compra    @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa     Empresa   @relation(fields: [empresaId], references: [id])
-  Proveedor   Proveedor @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario     Usuario   @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Compra      Compra    @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa     Empresa   @relation(fields: [businessId], references: [id])
+  Proveedor   Proveedor @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario     Usuario   @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Pedido {
@@ -1517,7 +1517,7 @@ model ProductoFoto {
 
 model ProductoProveedor {
   id              String        @id @default(uuid())
-  empresaId       String
+  businessId      String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   productoId      String
   proveedorId     String
@@ -1538,17 +1538,17 @@ model ProductoProveedor {
   listaFecha      DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
-  Empresa         Empresa       @relation(fields: [empresaId], references: [id])
-  Presentacion    Presentacion? @relation(fields: [empresaId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto        Producto      @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Proveedor       Proveedor     @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa         Empresa       @relation(fields: [businessId], references: [id])
+  Presentacion    Presentacion? @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto        Producto      @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Proveedor       Proveedor     @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([productoId, proveedorId])
 }
 
 model Proveedor {
   id                  String                @id @default(uuid())
-  empresaId           String
+  businessId          String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre              String
   email               String?
@@ -1565,10 +1565,10 @@ model Proveedor {
   DevolucionProveedor DevolucionProveedor[]
   PagoProveedor       PagoProveedor[]
   ProductoProveedor   ProductoProveedor[]
-  Empresa             Empresa               @relation(fields: [empresaId], references: [id])
+  Empresa             Empresa               @relation(fields: [businessId], references: [id])
 
-  @@unique([empresaId, nombre])
-  @@unique([empresaId, id])
+  @@unique([businessId, nombre])
+  @@unique([businessId, id])
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a
@@ -1607,7 +1607,7 @@ model MessageStar {
 
 model RecepcionCompra {
   id              String            @id @default(uuid())
-  empresaId       String
+  businessId      String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   compraId        String
   usuarioId       String
@@ -1616,11 +1616,11 @@ model RecepcionCompra {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   MovimientoStock MovimientoStock[]
-  Compra          Compra            @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa         Empresa           @relation(fields: [empresaId], references: [id])
-  Usuario         Usuario           @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Compra          Compra            @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa         Empresa           @relation(fields: [businessId], references: [id])
+  Usuario         Usuario           @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model ReglaFidelizacion {
@@ -1770,18 +1770,18 @@ model Tipo {
 /// D3); a location that still holds lots cannot be deleted.
 model Ubicacion {
   id        String   @id @default(uuid())
-  empresaId String
+  businessId String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre    String
   principal Boolean  @default(false)
   activo    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  Empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  Empresa   Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
   Lote      Lote[]
 
-  @@unique([empresaId, id])
-  @@unique([empresaId, nombre])
+  @@unique([businessId, id])
+  @@unique([businessId, nombre])
 }
 
 model User {

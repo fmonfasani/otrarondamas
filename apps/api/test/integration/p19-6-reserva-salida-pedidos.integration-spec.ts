@@ -62,7 +62,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
       },
     });
     const lot = await prisma.lote.create({
-      data: { empresaId: company, productoId: created.id, numeroLote: `L-${name}`, cantidad },
+      data: { businessId: company, productoId: created.id, numeroLote: `L-${name}`, cantidad },
     });
     return { id: created.id, lot: lot.id };
   }
@@ -130,7 +130,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
   afterAll(async () => {
     const empresaId = company;
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { empresaId } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId } } });
     await deleteOrderSales(prisma, [empresaId]);
@@ -138,7 +138,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     await prisma.pedidoItem.deleteMany({ where: { empresaId } });
     await prisma.pedido.deleteMany({ where: { empresaId } });
     await prisma.cliente.deleteMany({ where: { empresaId } });
-    await prisma.lote.deleteMany({ where: { empresaId } });
+    await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

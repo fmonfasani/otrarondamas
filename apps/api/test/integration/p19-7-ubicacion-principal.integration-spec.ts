@@ -26,7 +26,7 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
       })
     ).id;
   const mainOf = (empresaId: string) =>
-    prisma.ubicacion.findFirstOrThrow({ where: { empresaId, principal: true } });
+    prisma.ubicacion.findFirstOrThrow({ where: { businessId: empresaId, principal: true } });
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -67,7 +67,7 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
 
   afterAll(async () => {
     for (const empresaId of [company, other]) {
-      await prisma.lote.deleteMany({ where: { empresaId } });
+      await prisma.lote.deleteMany({ where: { businessId: empresaId } });
       await prisma.producto.deleteMany({ where: { businessId: empresaId } });
       await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
@@ -80,16 +80,16 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
   });
 
   it('a new business is born with one main location, and only one can be main', async () => {
-    const locations = await prisma.ubicacion.findMany({ where: { empresaId: company } });
+    const locations = await prisma.ubicacion.findMany({ where: { businessId: company } });
     expect(locations).toEqual([
       expect.objectContaining({ nombre: 'Principal', principal: true, activo: true }),
     ]);
     await expect(
-      prisma.ubicacion.create({ data: { empresaId: company, nombre: 'Otra', principal: true } }),
+      prisma.ubicacion.create({ data: { businessId: company, nombre: 'Otra', principal: true } }),
     ).rejects.toThrow();
     // More locations are allowed (a warehouse, later with transfers).
     const warehouse = await prisma.ubicacion.create({
-      data: { empresaId: company, nombre: 'Depósito' },
+      data: { businessId: company, nombre: 'Depósito' },
     });
     expect(warehouse.principal).toBe(false);
   });
@@ -98,7 +98,7 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
     const main = await mainOf(company);
     const lot = await prisma.lote.create({
       data: {
-        empresaId: company,
+        businessId: company,
         productoId: product,
         numeroLote: `P197-A-${suffix}`,
         cantidad: 5,
@@ -107,11 +107,11 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
     expect(lot.ubicacionId).toBe(main.id);
 
     const warehouse = await prisma.ubicacion.findFirstOrThrow({
-      where: { empresaId: company, nombre: 'Depósito' },
+      where: { businessId: company, nombre: 'Depósito' },
     });
     const stored = await prisma.lote.create({
       data: {
-        empresaId: company,
+        businessId: company,
         productoId: product,
         numeroLote: `P197-B-${suffix}`,
         cantidad: 3,
@@ -126,7 +126,7 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
     await expect(
       prisma.lote.create({
         data: {
-          empresaId: company,
+          businessId: company,
           productoId: product,
           numeroLote: `P197-X-${suffix}`,
           cantidad: 1,
@@ -138,21 +138,21 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
 
   it('a location that holds lots cannot be deleted; an empty business takes its locations with it', async () => {
     const warehouse = await prisma.ubicacion.findFirstOrThrow({
-      where: { empresaId: company, nombre: 'Depósito' },
+      where: { businessId: company, nombre: 'Depósito' },
     });
     await expect(prisma.ubicacion.delete({ where: { id: warehouse.id } })).rejects.toMatchObject({
       code: 'P2003',
     });
 
     const empty = await business('vacio');
-    expect(await prisma.ubicacion.count({ where: { empresaId: empty } })).toBe(1);
+    expect(await prisma.ubicacion.count({ where: { businessId: empty } })).toBe(1);
     await prisma.empresa.delete({ where: { id: empty } });
-    expect(await prisma.ubicacion.count({ where: { empresaId: empty } })).toBe(0);
+    expect(await prisma.ubicacion.count({ where: { businessId: empty } })).toBe(0);
   });
 
   it("the business's client only sees its own locations", async () => {
     const seen = await scoped.forCompany(company).ubicacion.findMany();
-    expect(seen.map((l) => l.empresaId)).toEqual(seen.map(() => company));
+    expect(seen.map((l) => l.businessId)).toEqual(seen.map(() => company));
     expect(seen.map((l) => l.nombre).sort()).toEqual(['Depósito', 'Principal']);
   });
 });

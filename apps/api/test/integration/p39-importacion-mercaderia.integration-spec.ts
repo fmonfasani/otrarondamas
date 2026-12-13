@@ -315,8 +315,8 @@ describe('P39 — importación masiva de mercadería', () => {
       'PRODUCTO_CREADO',
       'PRODUCTO_PRECIO_CAMBIADO',
     ]);
-    expect(await prisma.movimientoStock.count({ where: { empresaId: company } })).toBe(0);
-    expect(await prisma.lote.count({ where: { empresaId: company } })).toBe(0);
+    expect(await prisma.movimientoStock.count({ where: { businessId: company } })).toBe(0);
+    expect(await prisma.lote.count({ where: { businessId: company } })).toBe(0);
   });
 
   it('confirming again creates nothing twice', async () => {

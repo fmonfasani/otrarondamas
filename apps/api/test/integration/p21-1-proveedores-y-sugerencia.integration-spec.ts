@@ -122,7 +122,7 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
     }
     ids.otherSupplier = (
       await prisma.proveedor.create({
-        data: { empresaId: other.id, nombre: `P21-1 Ajeno ${suffix}` },
+        data: { businessId: other.id, nombre: `P21-1 Ajeno ${suffix}` },
       })
     ).id;
     server = spawnApi({ PORT });
@@ -136,12 +136,12 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.recepcionCompra.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.compraItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.compra.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.productoProveedor.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.proveedor.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.compraItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.productoProveedor.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });

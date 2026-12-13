@@ -158,7 +158,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
     await person('OWNER', 'owner', ['productos.gestionar']);
     await person('VENDEDOR', 'seller', []);
     supplier = (
-      await prisma.proveedor.create({ data: { empresaId: company, nombre: `P20-1 ${suffix}` } })
+      await prisma.proveedor.create({ data: { businessId: company, nombre: `P20-1 ${suffix}` } })
     ).id;
     yerba = await product('Yerba', 100, 150);
     fideos = await product('Fideos', 40, 60);
@@ -171,14 +171,14 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
     const empresaId = company;
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
-    await prisma.recepcionCompra.deleteMany({ where: { empresaId } });
-    await prisma.compraItem.deleteMany({ where: { empresaId } });
-    await prisma.compra.deleteMany({ where: { empresaId } });
-    await prisma.lote.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
+    await prisma.recepcionCompra.deleteMany({ where: { businessId: empresaId } });
+    await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.compra.deleteMany({ where: { businessId: empresaId } });
+    await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     // Stage D1: each reception links the product to its supplier.
-    await prisma.productoProveedor.deleteMany({ where: { empresaId } });
-    await prisma.proveedor.deleteMany({ where: { empresaId } });
+    await prisma.productoProveedor.deleteMany({ where: { businessId: empresaId } });
+    await prisma.proveedor.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

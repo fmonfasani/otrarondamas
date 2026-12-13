@@ -81,7 +81,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
   ) =>
     prisma.lote.create({
       data: {
-        empresaId: company,
+        businessId: company,
         productoId: productId,
         numeroLote,
         cantidad,
@@ -108,7 +108,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
       })
     ).id;
     supplier = (
-      await prisma.proveedor.create({ data: { empresaId: company, nombre: `P19-4 ${suffix}` } })
+      await prisma.proveedor.create({ data: { businessId: company, nombre: `P19-4 ${suffix}` } })
     ).id;
     plain = await product('Yerba', false, 10);
     dated = await product('Leche', true, 20);
@@ -117,14 +117,14 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
   afterAll(async () => {
     const empresaId = company;
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
-    await prisma.recepcionCompra.deleteMany({ where: { empresaId } });
-    await prisma.compraItem.deleteMany({ where: { empresaId } });
-    await prisma.compra.deleteMany({ where: { empresaId } });
-    await prisma.lote.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
+    await prisma.recepcionCompra.deleteMany({ where: { businessId: empresaId } });
+    await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.compra.deleteMany({ where: { businessId: empresaId } });
+    await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     // Stage D1: each reception links the product to its supplier.
-    await prisma.productoProveedor.deleteMany({ where: { empresaId } });
-    await prisma.proveedor.deleteMany({ where: { empresaId } });
+    await prisma.productoProveedor.deleteMany({ where: { businessId: empresaId } });
+    await prisma.proveedor.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

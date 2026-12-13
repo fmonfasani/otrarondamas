@@ -71,7 +71,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
   });
 
   const batchData = (companyId: string, productId: string, batchNumber: string) => ({
-    empresaId: companyId,
+    businessId: companyId,
     productoId: productId,
     numeroLote: batchNumber,
     vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -286,8 +286,8 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -332,8 +332,8 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
       { loteId: batchA.id, cantidad: 5, motivo: 'S-V1-05 Test' },
       session,
     );
-    expect(result.empresaId).toBe(companyA.id);
-    expect(result.empresaId).not.toBe(session.empresaId);
+    expect(result.businessId).toBe(companyA.id);
+    expect(result.businessId).not.toBe(session.empresaId);
     expect(result.loteId).toBe(batchA.id);
   });
 

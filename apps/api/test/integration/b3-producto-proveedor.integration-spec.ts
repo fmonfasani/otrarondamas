@@ -42,7 +42,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
   });
 
   const relationData = (companyId: string, productId: string, supplierId: string) => ({
-    empresaId: companyId,
+    businessId: companyId,
     productoId: productId,
     proveedorId: supplierId,
   });
@@ -128,19 +128,19 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     });
 
     supplierA = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 PP Proveedor A ${s}` },
+      data: { businessId: companyA.id, nombre: `B3 PP Proveedor A ${s}` },
       select: { id: true },
     });
     supplierB = await prisma.proveedor.create({
-      data: { empresaId: companyB.id, nombre: `B3 PP Proveedor B ${s}` },
+      data: { businessId: companyB.id, nombre: `B3 PP Proveedor B ${s}` },
       select: { id: true },
     });
     supplierA5 = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 PP Proveedor A PP-05 ${s}` },
+      data: { businessId: companyA.id, nombre: `B3 PP Proveedor A PP-05 ${s}` },
       select: { id: true },
     });
     supplierA6 = await prisma.proveedor.create({
-      data: { empresaId: companyA.id, nombre: `B3 PP Proveedor A PP-06 ${s}` },
+      data: { businessId: companyA.id, nombre: `B3 PP Proveedor A PP-06 ${s}` },
       select: { id: true },
     });
 
@@ -174,10 +174,10 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
     const db = scopedPrisma.forCompany(companyA.id);
     const created = await db.productoProveedor.create({
       data: relationData(companyA.id, productA.id, supplierA.id),
-      select: { empresaId: true, productoId: true, proveedorId: true },
+      select: { businessId: true, productoId: true, proveedorId: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     expect(created.productoId).toBe(productA.id);
     expect(created.proveedorId).toBe(supplierA.id);
   });
@@ -192,7 +192,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
 
     expect(
       await prisma.productoProveedor.count({
-        where: { empresaId: companyA.id, productoId: productB.id, proveedorId: supplierA.id },
+        where: { businessId: companyA.id, productoId: productB.id, proveedorId: supplierA.id },
       }),
     ).toBe(0);
   });
@@ -207,7 +207,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
 
     expect(
       await prisma.productoProveedor.count({
-        where: { empresaId: companyA.id, productoId: productA.id, proveedorId: supplierB.id },
+        where: { businessId: companyA.id, productoId: productA.id, proveedorId: supplierB.id },
       }),
     ).toBe(0);
   });
@@ -231,7 +231,7 @@ describe('B3 relation isolation — ProductoProveedor ownership candidate', () =
       }),
     ).rejects.toThrow();
 
-    expect(await prisma.productoProveedor.count({ where: { empresaId: companyA.id } })).toBe(1);
+    expect(await prisma.productoProveedor.count({ where: { businessId: companyA.id } })).toBe(1);
   });
 
   it('PP-05: update cannot switch an existing relation to another Business Producto', async () => {

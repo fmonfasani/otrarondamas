@@ -266,7 +266,7 @@ export class StockEntriesService {
             rows.set(product.id, row);
             const lot = await tx.lote.create({
               data: {
-                empresaId: companyId,
+                businessId: companyId,
                 productoId: product.id,
                 numeroLote: item.numeroLote?.trim() || lotName('INI', loadId, row, now),
                 vencimiento: item.vencimiento ? new Date(item.vencimiento) : null,
@@ -275,7 +275,7 @@ export class StockEntriesService {
             });
             await tx.movimientoStock.create({
               data: {
-                empresaId: companyId,
+                businessId: companyId,
                 productoId: product.id,
                 loteId: lot.id,
                 tipoMovimiento: 'Entrada',
@@ -382,7 +382,7 @@ export class StockEntriesService {
             if (line.lot) {
               const lot = line.lot;
               const set = await tx.lote.updateMany({
-                where: { id: lot.id, empresaId: companyId, cantidad: line.current },
+                where: { id: lot.id, businessId: companyId, cantidad: line.current },
                 data: { cantidad: counted },
               });
               if (set.count !== 1) {
@@ -401,7 +401,7 @@ export class StockEntriesService {
               found.set(product.id, row);
               const lot = await tx.lote.create({
                 data: {
-                  empresaId: companyId,
+                  businessId: companyId,
                   productoId: product.id,
                   numeroLote: item.numeroLote?.trim() || lotName('CONTEO', countId, row, now),
                   vencimiento: new Date(item.vencimiento),
@@ -431,7 +431,7 @@ export class StockEntriesService {
               let lotId: string;
               if (newest) {
                 const added = await tx.lote.updateMany({
-                  where: { id: newest.id, empresaId: companyId },
+                  where: { id: newest.id, businessId: companyId },
                   data: { cantidad: { increment: difference } },
                 });
                 if (added.count !== 1) {
@@ -443,7 +443,7 @@ export class StockEntriesService {
               } else {
                 const lot = await tx.lote.create({
                   data: {
-                    empresaId: companyId,
+                    businessId: companyId,
                     productoId: product.id,
                     numeroLote: lotName('CONTEO', countId, 1, now),
                     vencimiento: null,
@@ -555,7 +555,7 @@ export class StockEntriesService {
   ) {
     return tx.movimientoStock.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: product.id,
         loteId: lotId,
         tipoMovimiento: difference.isNegative() ? 'Salida' : 'Entrada',

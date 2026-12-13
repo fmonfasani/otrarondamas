@@ -105,11 +105,11 @@ export class OrderIntegrityService {
   /** INV-4: each lot holds its entries minus its exits. */
   private async lotBalances(db: Db, companyId: string): Promise<Violation[]> {
     const lots = await db.lote.findMany({
-      where: { empresaId: companyId },
+      where: { businessId: companyId },
       select: { id: true, cantidad: true },
     });
     const movements = await db.movimientoStock.findMany({
-      where: { empresaId: companyId, loteId: { not: null } },
+      where: { businessId: companyId, loteId: { not: null } },
       select: { loteId: true, tipoMovimiento: true, cantidad: true },
     });
     const net = new Map<string, Prisma.Decimal>();
@@ -145,7 +145,7 @@ export class OrderIntegrityService {
   /** INV-3: what is out of the business per product matches the order's state. */
   private async stockOut(db: Db, companyId: string, orders: OrderFacts[]): Promise<Violation[]> {
     const movements = await db.movimientoStock.findMany({
-      where: { empresaId: companyId, referenciaId: { in: orders.map((o) => o.id) } },
+      where: { businessId: companyId, referenciaId: { in: orders.map((o) => o.id) } },
       select: { referenciaId: true, productoId: true, tipoMovimiento: true, cantidad: true },
     });
     const out = new Map<string, PerProduct>();

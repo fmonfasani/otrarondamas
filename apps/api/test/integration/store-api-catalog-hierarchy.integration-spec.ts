@@ -93,7 +93,7 @@ describe('Store API — Catalog and Hierarchy', () => {
     // Create stock (lote)
     await prisma.lote.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         productoId: testProductId,
         numeroLote: `SAC-LOTE-${suffix}`,
         cantidad: 50,
@@ -105,8 +105,8 @@ describe('Store API — Catalog and Hierarchy', () => {
   afterAll(async () => {
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: testCompanyId } } });
     await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });

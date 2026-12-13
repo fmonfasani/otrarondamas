@@ -126,8 +126,8 @@ export class InventoryTestFactory {
     const cleanup = async () => {
       try {
         // Delete in reverse dependency order
-        await this.prisma.movimientoStock.deleteMany({ where: { empresaId: testCompanyId } });
-        await this.prisma.lote.deleteMany({ where: { empresaId: testCompanyId } });
+        await this.prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
+        await this.prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
         await this.prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
         await this.prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
         await this.prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });

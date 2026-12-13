@@ -130,7 +130,7 @@ describe('P24 — seguimiento del pedido', () => {
     await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: ids } } });
     await deleteOrderSales(prisma, ids);
     await prisma.pedido.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
     await deleteStoreCompanies(prisma, ids);
     await prisma.$disconnect();

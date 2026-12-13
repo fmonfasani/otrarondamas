@@ -151,7 +151,7 @@ describe('P20-4 — regla de descuentos', () => {
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [empresaId]);
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { empresaId } });
     await prisma.ventaItem.deleteMany({ where: { empresaId } });
     await prisma.venta.deleteMany({ where: { empresaId } });

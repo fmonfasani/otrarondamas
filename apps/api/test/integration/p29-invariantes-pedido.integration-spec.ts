@@ -99,12 +99,12 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     // As a stock entry does it: the lot and the movement that brought it (INV-4).
     lot = (
       await prisma.lote.create({
-        data: { empresaId: company, productoId: product, numeroLote: 'L-P29', cantidad: 20 },
+        data: { businessId: company, productoId: product, numeroLote: 'L-P29', cantidad: 20 },
       })
     ).id;
     await prisma.movimientoStock.create({
       data: {
-        empresaId: company,
+        businessId: company,
         productoId: product,
         loteId: lot,
         tipoMovimiento: 'Entrada',
@@ -119,7 +119,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
   afterAll(async () => {
     const empresaId = company;
     await prisma.auditLog.deleteMany({ where: { empresaId } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { empresaId } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId } } });
     await deleteOrderSales(prisma, [empresaId]);
@@ -127,7 +127,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     await prisma.pedidoItem.deleteMany({ where: { empresaId } });
     await prisma.pedido.deleteMany({ where: { empresaId } });
     await prisma.cliente.deleteMany({ where: { empresaId } });
-    await prisma.lote.deleteMany({ where: { empresaId } });
+    await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

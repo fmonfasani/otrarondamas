@@ -77,11 +77,11 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     },
   });
   const supplier = await prisma.proveedor.create({
-    data: { empresaId: id, nombre: `P18-5 Proveedor ${label} ${suffix}` },
+    data: { businessId: id, nombre: `P18-5 Proveedor ${label} ${suffix}` },
   });
   const lot = await prisma.lote.create({
     data: {
-      empresaId: id,
+      businessId: id,
       productoId: product.id,
       numeroLote: `L-${label}-${suffix}`,
       vencimiento: new Date('2099-01-01'),
@@ -102,7 +102,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
   const purchase = (b: Business, lines: string[] = []) =>
     prisma.compra.create({
       data: {
-        empresaId: b.id,
+        businessId: b.id,
         proveedorId: b.supplier,
         usuarioId: b.user,
         total: 10,
@@ -113,7 +113,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
   const supplierReturn = (b: Business, compraId: string, lines: string[] = []) =>
     prisma.devolucionProveedor.create({
       data: {
-        empresaId: b.id,
+        businessId: b.id,
         compraId,
         proveedorId: b.supplier,
         usuarioId: b.user,
@@ -139,16 +139,16 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
     const ids = [A?.id, B?.id].filter(Boolean) as string[];
     if (ids.length) {
       const empresaId = { in: ids };
-      await prisma.movimientoStock.deleteMany({ where: { empresaId } });
-      await prisma.devolucionProveedorItem.deleteMany({ where: { empresaId } });
-      await prisma.devolucionProveedor.deleteMany({ where: { empresaId } });
-      await prisma.pagoProveedor.deleteMany({ where: { empresaId } });
-      await prisma.recepcionCompra.deleteMany({ where: { empresaId } });
-      await prisma.compraItem.deleteMany({ where: { empresaId } });
-      await prisma.compra.deleteMany({ where: { empresaId } });
-      await prisma.productoProveedor.deleteMany({ where: { empresaId } });
-      await prisma.lote.deleteMany({ where: { empresaId } });
-      await prisma.proveedor.deleteMany({ where: { empresaId } });
+      await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
+      await prisma.devolucionProveedorItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.devolucionProveedor.deleteMany({ where: { businessId: empresaId } });
+      await prisma.pagoProveedor.deleteMany({ where: { businessId: empresaId } });
+      await prisma.recepcionCompra.deleteMany({ where: { businessId: empresaId } });
+      await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.compra.deleteMany({ where: { businessId: empresaId } });
+      await prisma.productoProveedor.deleteMany({ where: { businessId: empresaId } });
+      await prisma.lote.deleteMany({ where: { businessId: empresaId } });
+      await prisma.proveedor.deleteMany({ where: { businessId: empresaId } });
       await prisma.producto.deleteMany({ where: { businessId: empresaId } });
       await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
@@ -204,20 +204,20 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
   it('each line takes its business from its header', async () => {
     const compra = await purchase(A, [A.product]);
     const devolucion = await supplierReturn(A, compra.id, [A.product]);
-    expect(compra.CompraItem.map((i) => i.empresaId)).toEqual([A.id]);
-    expect(devolucion.DevolucionProveedorItem.map((i) => i.empresaId)).toEqual([A.id]);
+    expect(compra.CompraItem.map((i) => i.businessId)).toEqual([A.id]);
+    expect(devolucion.DevolucionProveedorItem.map((i) => i.businessId)).toEqual([A.id]);
   });
 
   it('the database rejects a reference to another business, even for the system role', async () => {
     const purchaseA = await purchase(A);
     const purchaseB = await purchase(B);
     const receptionB = await prisma.recepcionCompra.create({
-      data: { empresaId: B.id, compraId: purchaseB.id, usuarioId: B.user },
+      data: { businessId: B.id, compraId: purchaseB.id, usuarioId: B.user },
     });
     const returnA = await supplierReturn(A, purchaseA.id);
     const returnB = await supplierReturn(B, purchaseB.id);
     const movement = (extra: Record<string, string>) => ({
-      empresaId: A.id,
+      businessId: A.id,
       productoId: A.product,
       tipoMovimiento: 'AJUSTE',
       cantidad: 1,
@@ -230,42 +230,42 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         'a purchase of A from a supplier of B',
         () =>
           prisma.compra.create({
-            data: { empresaId: A.id, proveedorId: B.supplier, usuarioId: A.user, total: 1 },
+            data: { businessId: A.id, proveedorId: B.supplier, usuarioId: A.user, total: 1 },
           }),
       ],
       [
         'a purchase of A by a user of B',
         () =>
           prisma.compra.create({
-            data: { empresaId: A.id, proveedorId: A.supplier, usuarioId: B.user, total: 1 },
+            data: { businessId: A.id, proveedorId: A.supplier, usuarioId: B.user, total: 1 },
           }),
       ],
       [
         'a purchase line with a product of B',
         () =>
           prisma.compraItem.create({
-            data: { empresaId: A.id, compraId: purchaseA.id, ...line(B.product) },
+            data: { businessId: A.id, compraId: purchaseA.id, ...line(B.product) },
           }),
       ],
       [
         'a purchase line of A on a purchase of B',
         () =>
           prisma.compraItem.create({
-            data: { empresaId: A.id, compraId: purchaseB.id, ...line(A.product) },
+            data: { businessId: A.id, compraId: purchaseB.id, ...line(A.product) },
           }),
       ],
       [
         'a reception of A for a purchase of B',
         () =>
           prisma.recepcionCompra.create({
-            data: { empresaId: A.id, compraId: purchaseB.id, usuarioId: A.user },
+            data: { businessId: A.id, compraId: purchaseB.id, usuarioId: A.user },
           }),
       ],
       [
         'a reception of A by a user of B',
         () =>
           prisma.recepcionCompra.create({
-            data: { empresaId: A.id, compraId: purchaseA.id, usuarioId: B.user },
+            data: { businessId: A.id, compraId: purchaseA.id, usuarioId: B.user },
           }),
       ],
       [
@@ -273,7 +273,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.pagoProveedor.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               compraId: purchaseB.id,
               proveedorId: A.supplier,
               usuarioId: A.user,
@@ -287,7 +287,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.pagoProveedor.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               compraId: purchaseA.id,
               proveedorId: B.supplier,
               usuarioId: A.user,
@@ -301,7 +301,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.pagoProveedor.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               compraId: purchaseA.id,
               proveedorId: A.supplier,
               usuarioId: B.user,
@@ -316,7 +316,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.devolucionProveedorItem.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               devolucionId: returnB.id,
               productoId: A.product,
               cantidad: 1,
@@ -329,7 +329,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.devolucionProveedorItem.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               devolucionId: returnA.id,
               productoId: A.product,
               loteId: B.lot,
@@ -342,7 +342,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         'a supplier of B for a product of A',
         () =>
           prisma.productoProveedor.create({
-            data: { empresaId: A.id, productoId: A.product, proveedorId: B.supplier },
+            data: { businessId: A.id, productoId: A.product, proveedorId: B.supplier },
           }),
       ],
       [
@@ -350,7 +350,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
         () =>
           prisma.lote.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               productoId: B.product,
               numeroLote: 'x',
               vencimiento: new Date('2099-01-01'),
@@ -400,12 +400,12 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
       code: 'P2003',
     });
     await expect(
-      prisma.lote.update({ where: { id: A.lot }, data: { empresaId: B.id } }),
+      prisma.lote.update({ where: { id: A.lot }, data: { businessId: B.id } }),
     ).rejects.toMatchObject({
       code: 'P2003',
     });
     await expect(
-      prisma.proveedor.update({ where: { id: A.supplier }, data: { empresaId: B.id } }),
+      prisma.proveedor.update({ where: { id: A.supplier }, data: { businessId: B.id } }),
     ).rejects.toMatchObject({ code: 'P2003' });
   });
 
@@ -419,7 +419,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
 
     await scoped.forCompany(A.id).compraItem.createMany({ data: [withoutBusiness] });
     expect(
-      (await prisma.compraItem.findFirstOrThrow({ where: { compraId: compra.id } })).empresaId,
+      (await prisma.compraItem.findFirstOrThrow({ where: { compraId: compra.id } })).businessId,
     ).toBe(A.id);
 
     // Business B cannot hang a line on a purchase of A, even with its own product.

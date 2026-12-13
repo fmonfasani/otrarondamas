@@ -576,7 +576,7 @@ export class DevolucionesService {
   ) {
     const outflows = await tx.movimientoStock.findMany({
       where: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: productId,
         referenciaId: saleId,
         tipoMovimiento: 'Salida',
@@ -602,7 +602,7 @@ export class DevolucionesService {
       // The sale's movements cover less than what comes back (e.g. data loaded before
       // movements existed): the rest goes to the product's newest lot.
       const newest = await tx.lote.findFirst({
-        where: { empresaId: companyId, productoId: productId },
+        where: { businessId: companyId, productoId: productId },
         orderBy: [{ vencimiento: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       });
       if (!newest)
@@ -611,12 +611,12 @@ export class DevolucionesService {
     }
     for (const target of targets) {
       await tx.lote.updateMany({
-        where: { id: target.loteId, empresaId: companyId },
+        where: { id: target.loteId, businessId: companyId },
         data: { cantidad: { increment: target.cantidad } },
       });
       await tx.movimientoStock.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           productoId: productId,
           loteId: target.loteId,
           tipoMovimiento: 'Entrada',

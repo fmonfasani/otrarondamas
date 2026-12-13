@@ -2965,7 +2965,7 @@ export class MessagingService {
         break;
       case MessagingAssociationType.PURCHASE:
         exists = !!(await db.compra.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { id: true },
         }));
         break;
@@ -3012,7 +3012,7 @@ export class MessagingService {
       }
       case MessagingAssociationType.PURCHASE: {
         const row = await db.compra.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { estado: true },
         });
         return row ? `Compra · ${row.estado}` : 'Compra no disponible';

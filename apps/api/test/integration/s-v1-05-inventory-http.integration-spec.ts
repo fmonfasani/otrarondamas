@@ -235,7 +235,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
 
     batchA = await prisma.lote.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         productoId: productA.id,
         numeroLote: `SV5IHA-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -245,7 +245,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     });
     batchB = await prisma.lote.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         productoId: productB.id,
         numeroLote: `SV5IHB-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),
@@ -262,8 +262,8 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.movimientoStock.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.lote.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -307,9 +307,9 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
 
     const row = await prisma.lote.findUniqueOrThrow({
       where: { id: batchB.id },
-      select: { cantidad: true, empresaId: true },
+      select: { cantidad: true, businessId: true },
     });
-    expect(row.empresaId).toBe(companyB.id);
+    expect(row.businessId).toBe(companyB.id);
     expect(Number(row.cantidad)).toBe(7);
   });
 
@@ -333,23 +333,23 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
       .send({ loteId: batchA.id, cantidad: 5, motivo: 'S-V1-05 INV HTTP' })
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
-    expect(res.body.empresaId).not.toBe(companyB.id);
+    expect(res.body.businessId).toBe(companyA.id);
+    expect(res.body.businessId).not.toBe(companyB.id);
     expect(res.body.loteId).toBe(batchA.id);
 
     const lote = await prisma.lote.findUniqueOrThrow({
       where: { id: batchA.id },
-      select: { cantidad: true, empresaId: true },
+      select: { cantidad: true, businessId: true },
     });
-    expect(lote.empresaId).toBe(companyA.id);
+    expect(lote.businessId).toBe(companyA.id);
     expect(Number(lote.cantidad)).toBe(15);
 
     const movements = await prisma.movimientoStock.findMany({
       where: { loteId: batchA.id, motivo: { contains: 'S-V1-05 INV HTTP' } },
-      select: { empresaId: true, cantidad: true },
+      select: { businessId: true, cantidad: true },
     });
     expect(movements).toHaveLength(1);
-    expect(movements[0].empresaId).toBe(companyA.id);
+    expect(movements[0].businessId).toBe(companyA.id);
     expect(Number(movements[0].cantidad)).toBe(5);
   });
 

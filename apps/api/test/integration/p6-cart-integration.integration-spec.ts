@@ -77,7 +77,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     counter += 1;
     return prisma.lote.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         productoId: productId,
         numeroLote: `P6-LOTE-${counter}-${suffix}`,
         vencimiento: new Date('2030-01-01T00:00:00.000Z'),

@@ -497,7 +497,7 @@ async function main() {
         const batch = createdProducts.slice(i, i + BATCH_SIZE);
         await prisma.lote.createMany({
           data: batch.map((p) => ({
-            empresaId: company.id,
+            businessId: company.id,
             productoId: p.id,
             numeroLote: `DEMO-${p.codigoInterno}`,
             vencimiento: expiryPlaceholder,

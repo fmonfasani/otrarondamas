@@ -79,7 +79,7 @@ export async function createStoreProduct(
   });
   await prisma.lote.create({
     data: {
-      empresaId: companyId,
+      businessId: companyId,
       productoId: product.id,
       numeroLote: `L-${tag}-${suffix}`,
       vencimiento: new Date('2099-01-01'),
@@ -153,8 +153,8 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.cartItem.deleteMany({ where: { businessId: { in: companies } } });
   await prisma.cart.deleteMany({ where: { businessId: { in: companies } } });
   await prisma.cliente.deleteMany(scope);
-  await prisma.movimientoStock.deleteMany(scope);
-  await prisma.lote.deleteMany(scope);
+  await prisma.movimientoStock.deleteMany(catalogScope);
+  await prisma.lote.deleteMany(catalogScope);
   // Bulk loads of goods restrict deleting their business.
   await prisma.importacionCatalogo.deleteMany(catalogScope);
   // Product photos restrict deleting their product (ADR-DAT-020).

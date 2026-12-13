@@ -136,8 +136,8 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await prisma.user.deleteMany({ where: { id: owner.id } });
     await prisma.usuario.deleteMany({ where: { id: legacyOwner.id } });
     await prisma.cliente.deleteMany(empresaScope);
-    await prisma.movimientoStock.deleteMany(empresaScope);
-    await prisma.lote.deleteMany(empresaScope);
+    await prisma.movimientoStock.deleteMany(catalogScope);
+    await prisma.lote.deleteMany(catalogScope);
     await prisma.producto.deleteMany(catalogScope);
     await prisma.subtipo.deleteMany(catalogScope);
     await prisma.tipo.deleteMany(catalogScope);
