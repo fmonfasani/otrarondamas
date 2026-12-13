@@ -20,25 +20,8 @@ RUN mkdir -p /etc/letsencrypt/live/api.wapsell.com \
     && mkdir -p /etc/letsencrypt/live/wapsell.com \
     && mkdir -p /etc/letsencrypt/live/admin.wapsell.com
 
-# Generate placeholder self-signed certs (will be replaced by certbot)
-RUN openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/api.wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/api.wapsell.com/fullchain.pem \
-    -subj "/CN=api.wapsell.com" 2>/dev/null || true && \
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/wapsell.com/fullchain.pem \
-    -subj "/CN=wapsell.com" 2>/dev/null || true && \
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/admin.wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/admin.wapsell.com/fullchain.pem \
-    -subj "/CN=admin.wapsell.com" 2>/dev/null || true
-
-# Copy certificate chain stub (created by certbot)
-RUN echo "-----BEGIN CERTIFICATE-----" > /etc/letsencrypt/live/api.wapsell.com/chain.pem && \
-    echo "-----END CERTIFICATE-----" >> /etc/letsencrypt/live/api.wapsell.com/chain.pem && \
-    cp /etc/letsencrypt/live/api.wapsell.com/chain.pem /etc/letsencrypt/live/wapsell.com/chain.pem && \
-    cp /etc/letsencrypt/live/api.wapsell.com/chain.pem /etc/letsencrypt/live/admin.wapsell.com/chain.pem
+# Certificates and private keys must be supplied at runtime through the
+# /etc/letsencrypt volume. Never bake private key material into image layers.
 
 # Expose ports
 EXPOSE 80 443
