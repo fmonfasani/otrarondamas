@@ -143,7 +143,7 @@ Se aprueba **una versión** de un proceso (su hash), no el proceso en abstracto.
 | 4 | Aprobado | El Owner firma la versión, y solo él (decisión 2). Es una User Task asignada a su usuario; queda en `ProcessHistory` con quién y cuándo. Habilita `ON` en un negocio piloto (D2 §10 fase 4) |
 | 5 | En producción | Mismos controles en `ON`. Una `VIOLACION` nueva abre incidente, avisa y devuelve el proceso a `SHADOW` en ese negocio sin intervención (decisión 5; no requiere deploy, D2 §8). Volver a `ON` requiere la firma del Owner |
 
-**Valores (decisión 1 del Owner, 2026-12-13):** se fijan después de la línea base del paso 1 de §7, con el volumen real de cada proceso. Punto de partida: D = 14 días, C = 200 casos cerrados por proceso, 1 negocio piloto. El volumen real **NO VERIFICADO** todavía.
+**Valores (decisión 1 del Owner, 2026-12-13):** se fijan después de la línea base del paso 1 de §7, con el volumen real de cada proceso. La línea base del 2026-12-13 dio 7 pedidos en total, todos de un mismo negocio (`13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md` §1), así que 200 casos no se alcanza. La propuesta con números reales está en ese documento, §6: 14 días, cada camino del BPMN recorrido al menos una vez y 10 casos reales o 30 días. Pendiente de aprobación del Owner.
 
 Un tablero por proceso muestra el nivel, los controles en verde y en rojo, y los incidentes abiertos. Sale de `ProcessCheckRun` y `ProcessIncident`.
 
@@ -170,8 +170,8 @@ Cada paso es un PR aparte con aprobación. Ninguno corre migraciones en producci
 | 1 | Línea base: correr el chequeo actual (`process-check.cli.ts`) una vez en producción, solo lectura (decisión 4; comando en §7.1) | Lo corre el Owner, o alguien con acceso al servidor y su autorización | Cuántas violaciones hay hoy por negocio, y el volumen para fijar los umbrales |
 | 2 | Catálogo de controles en código + `ProcessCheckRun` (aprobada, decisión 3) + job diario de solo lectura que reemplaza la corrida manual | Paso 0; migración de la tabla nueva con su propio PR | PR-01 en nivel 0 con resultados guardados |
 | 3 | Pruebas de los controles de PR-01 que hoy fallan (CTL-01-16 a 18), con el patrón de P29 | Paso 2 | PR-01 nivel 2 |
-| 4 | Fases 0 a 2 del renombre a `businessId` en los dominios de pedidos (D1 §4.4) | D1 aprobada | Base para las FK del motor |
-| 5 | Motor fases 1 y 2 (D2 §10) con PR-01 en `SHADOW` en el piloto | Pasos 3 y 4 | Desvíos reales medidos |
+| 4 | Renombre a `businessId` (D1 §4.4), fases 0 a 4 en los 7 dominios (decisión 7) | D1 aprobada; cada fase que toca la base con el sí del Owner | Todas las tablas con `businessId`, FK y RLS sobre la columna nueva; el motor nace sin `empresaId` |
+| 5 | Motor fases 1 y 2 (D2 §10) con PR-01 en `SHADOW` en el piloto | Pasos 3 y 4 (las fases 5 y 6 del renombre pueden seguir en paralelo) | Desvíos reales medidos |
 | 6 | Corregir los defectos de PR-01 y PR-09 (F1 §4 punto 1) hasta sombra limpia | Paso 5 | PR-01 nivel 3, firma, nivel 4 y `ON` en el piloto |
 | 7 | PR-02, luego PR-03 y PR-05, luego PR-04 y PR-13 (orden de F1 §4) | Paso 6 por proceso | Cada uno sube de nivel con los mismos criterios |
 | 8 | PR-06 a PR-12 con los tres controles comunes (§4.6) | Paso 7 | Nivel 2 o 3 |
@@ -196,17 +196,18 @@ docker exec wapsell-api node --loader ./apps/api/esm-loader.mjs \
 
 | # | Decisión | Qué decidió el Owner |
 |---|---|---|
-| 1 | Umbrales del nivel 3 | Se fijan después de la línea base; punto de partida 14 días, 200 casos, 1 negocio piloto (§5) |
+| 1 | Umbrales del nivel 3 | Se fijan después de la línea base; propuesta con datos reales en `13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md` §6, pendiente de aprobación (§5) |
 | 2 | Quién firma una versión | Solo el Owner |
 | 3 | Tabla `ProcessCheckRun` | Sí (categoría A de D1; entra con su propio PR de migración) |
 | 4 | Línea base de solo lectura en producción | Sí (§7.1) |
 | 5 | `VIOLACION` con el proceso en `ON` | Vuelve sola a `SHADOW` en ese negocio y avisa (§5, nivel 5) |
 | 6 | Cuenta corriente (I-08) | Sí: se usa cuenta corriente; INV-5 e INV-6 entran con su diseño (§4.7) |
+| 7 | Orden entre renombre y motor | El renombre a `businessId` va antes del motor (paso 4 antes del paso 5). Lectura de esta spec, a confirmar: «antes» son las fases 0 a 4 en todos los dominios; las fases 5 (JWT y front) y 6 (borrar `empresaId`) no cambian lo que el motor lee y pueden ir en paralelo |
+| 8 | Los 6 pedidos entregados sin venta de la línea base | Se aceptan como históricos; INV-1 vigila solo pedidos nuevos (`13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md` §5) |
 
 ## 9. Qué no verifiqué
 
 - La definición exacta de INV-5 e INV-6 más allá de la auditoría `:692` (se escribe con el diseño de la cuenta corriente).
 - Si las devoluciones ya impiden reembolsar más de lo cobrado (CTL-02-7).
 - Cómo calcula hoy el saldo de caja `cash-register.service.ts` (CTL-03-6).
-- El volumen de pedidos por negocio en producción (umbral C del nivel 3).
 - Los permisos exactos de cada controller (ya marcado en D2 §6.2 y F1 §5).
