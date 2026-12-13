@@ -74,7 +74,9 @@ Muestra el número de pedido, no datos del cliente. Si las dos fechas de entrega
 | **A. Aceptarlos como históricos** | Los 6 quedan como incidentes `ACEPTADO` con el motivo «entregado antes de OR-B4-056». El control INV-1 los excluye por id y sigue vigilando todo lo nuevo | Ninguno sobre los datos. Esas entregas no aparecen como ventas en los reportes |
 | B. Crear las ventas que faltan | Un script crea una venta por pedido, con la fecha de entrega | Escribe en producción. Cambia reportes y numeración de ventas pasados. Si los pedidos tenían pagos, también los mueve a las ventas nuevas (`orders.service.ts:774-777`). Necesita su propio PR, prueba y sí del Owner |
 
-Recomendación: **A**. Son 6 pedidos de antes de la regla, y crear ventas con fecha pasada toca números que ya se usaron. Hasta que el Owner decida, nada cambia en producción.
+Recomendación: **A**. Son 6 pedidos de antes de la regla, y crear ventas con fecha pasada toca números que ya se usaron.
+
+**Decisión del Owner (2026-12-13): A.** Los 6 se aceptan como históricos y el control INV-1 vigila solo pedidos nuevos. Cómo se recorta (fecha de corte o lista de los 6 ids) se fija al escribir el control en el motor; mientras tanto nada cambia en producción y el CLI actual sigue contando los 6 (`order-integrity.service.ts:130-142` no tiene filtro de fecha).
 
 ## 6. Umbrales realistas para aprobar un proceso
 
@@ -90,8 +92,11 @@ Los procesos con menos actividad, como compras, caja y devoluciones, usan el mis
 
 ## 7. Decisiones del Owner
 
-1. Qué hacer con los 6 pedidos: A (aceptarlos como históricos) o B (crear las ventas).
-2. Los umbrales de §6.
+| # | Pregunta | Respuesta (2026-12-13) |
+|---|---|---|
+| 1 | Qué hacer con los 6 pedidos | **A:** se aceptan como históricos; el control vigila solo pedidos nuevos |
+| 2 | Los umbrales de §6 | Pendiente |
+| 3 | Orden de trabajo | **El renombre a `businessId` (D1 §4.4) va antes del motor.** El motor arranca cuando las tablas que usa ya tengan `businessId` |
 
 ## 8. Qué no verifiqué
 
