@@ -1,8 +1,9 @@
 # Wapsell — Canonical Decision Register
 
-**Status:** RECONCILED
-**Reconciliation date:** 2026-09-28
-**Authority per `00-GOVERNANCE/01-SOURCE-OF-TRUTH.md`:** "Approved decisions → Decision Register"
+**Status:** ACTIVE — RECONCILED THROUGH 2026-12-13 (see §14)
+**Last reconciliation:** 2026-12-13
+**Historical baseline:** first reconciliation 2026-09-28
+**Authority:** ISS-08 / OR-B2-023; this register indexes and consolidates Owner Rulings but does not replace their verbatim records.
 
 > **READ THIS FIRST — revised 2026-09-28.** This register was first reconciled on 2026-09-28 and
 > revised the same day after four **root-level** audit artifacts were discovered. The Owner confirms
@@ -1288,3 +1289,73 @@ The Owner explicitly selected option A for TECH-01 through TECH-12, without addi
 | TECH-12 | A | Integral read-only diagnostic across all financial domains, grouped by Business and period, with classifications and coverage metrics. |
 
 **Authority boundary:** these selections close the 12 technical option choices, but do not approve the complete technical contract, Prisma schema, migrations, API implementation, permission changes, provider activation, production diagnostic execution or financial-data repair. Remaining provider-specific, security, retention, threshold, timeout, schema and API parameters are enumerated in §15.2 of contract v0.2 and must be specified/reviewed before implementation. No financial data may be modified under this decision closure.
+
+
+---
+
+## 14. Process Platform — Owner decisions and authorization boundary (2026-12-13)
+
+**Status:** PARTIALLY RECONCILED — documentary addendum.  
+**Baseline used by source artifacts:** `669ee89c` (2026-12-12), not the later `main@5a37f7aa1fc6d0c322ee325d40a2c64db11b7969` baseline used by this documentation branch.  
+**Sources:**
+- D1 amendment: `03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md`
+- D2 engine specification: `06-SPECIFICATIONS/DRAFTS/01-PROCESS-PLATFORM-D2-SPEC-MOTOR-BPMN-v0.1.md`
+- D3 controls and E2E approval plan: `06-SPECIFICATIONS/DRAFTS/02-PROCESS-PLATFORM-D3-CONTROLES-APROBACION-E2E-v0.1.md`
+- F1 process map: `04-ASIS/15-PROCESS-PLATFORM-F1-MAPA-DE-PROCESOS-2026-12-13.md`
+- Production baseline evidence: `13-AUDIT/PROCESS-PLATFORM-LINEA-BASE-PRODUCCION-2026-12-13.md`
+
+### 14.1 Keep the three documents and their authority separate
+
+| Artifact | Documentary status | What is approved / decided | What is not approved by the artifact |
+|---|---|---|---|
+| **D1 — modernization-plan amendment** | `PROPUESTA — pendiente de aprobación del Owner` | The source records a separate Owner direction on 2026-12-13 to use `businessId` consistently as the target tenant-column name, including gradual replacement of `empresaId`. This is a naming/target direction only. | The amendment E-1/E-2 to permit Process Platform schema changes and changes to existing tables remains pending approval. No blanket authorization for schema, migration, code, data correction or deployment follows from the naming direction. |
+| **D2 — BPMN runtime specification** | `BORRADOR PARA APROBAR` | A technical proposal for a runtime engine, with a first shadow-mode use case around PR-01 and later incremental processes. | No engine code, runtime schema, migrations, contracts or production activation are authorized by D2 itself. |
+| **D3 — process controls / E2E plan** | Incorporated in main through PR #472; decision content recorded as Owner-selected on 2026-12-13 | The eight entries in §8 are recorded below with their individual scope and limitations. | D3 explicitly says it does not authorize code, migrations or production changes; each implementation step requires a separate PR and approval. |
+| **F1 — process map** | `BORRADOR PARA REVISAR` | A source-based process inventory and proposed correction sequence. | It is not an approved TO-BE, technical contract or implementation authorization. |
+
+**Important distinction:** a decision embedded in a draft may have authority only for the exact Owner-selected point it records. It does not elevate the whole draft to APPROVED.
+
+### 14.2 D3 Owner selections — 2026-12-13
+
+D3 §8 contains **eight** numbered entries, although the introductory line of D3 currently says “las seis decisiones”. The count mismatch is a documentation defect. Do not silently delete or renumber entries; reconcile the header with the eight rows in a controlled revision.
+
+| D3 §8 item | Owner-selected direction | Canonical status / limit |
+|---|---|---|
+| 1 — Level 3 thresholds | Minimum 14 days in SHADOW; every path exercised at least once (test order accepted); 10 real cases or 30 days; zero pending incidents; one pilot Business. Volume-based review remains a proposal. | **OWNER-SELECTED** as recorded in D3. The volume-based rule is not approved. |
+| 2 — Version signature | Only the Owner signs a process version. | **OWNER-SELECTED**. Technical signature mechanism remains open. |
+| 3 — `ProcessCheckRun` | Yes; a new table in D1 category A, delivered through its own migration PR. | **OWNER-SELECTED in principle**. The table and migration remain subject to D1/schema authorization, technical design, tests and a separate PR. |
+| 4 — Production baseline | Yes to the read-only baseline procedure in D3 §7.1. | **OWNER-SELECTED**. The production baseline artifact records an execution by the Owner on 2026-12-13; this register does not independently validate the server or its output. |
+| 5 — Violation while process is ON | A `VIOLACION` automatically returns that Business/process to `SHADOW` and notifies. | **OWNER-SELECTED**. Notification mechanism and safe transition implementation remain technical design. |
+| 6 — Accounts Receivable / current account | Yes; use current account. INV-5 and INV-6 enter with its design. | **OWNER-SELECTED direction**. Detailed AR lifecycle, invariants and technical contract remain separate work; do not infer the missing rules. |
+| 7 — Tenant-column rename vs. engine | The rename to `businessId` precedes the engine (D3 says step 4 before step 5). D3's interpretation that phases 0–4 across all domains must finish first, while phases 5 and 6 may run in parallel, is explicitly marked “a confirmar”. | **PARTIALLY RESOLVED**. The ordering principle is recorded; exact phase boundary and parallelism require confirmation. |
+| 8 — Six historical delivered Orders without Sale | Accept these six as historical; INV-1 should monitor new Orders only. | **OWNER-SELECTED historical treatment**. The exclusion must be reflected in the checker and verified; the decision alone does not prove code implementation. |
+
+No new `OR-B4` or `D-` IDs are invented for these entries. D3's numbered items remain referenced as `D3 §8 item 1…8` until the Owner-approved ID convention and exact verbatim source are reconciled.
+
+### 14.3 Process Platform decisions still open
+
+1. **D1 amendment approval:** E-1/E-2 remain proposed in the D1 artifact. The fact that schema migrations or PRs may already exist does not retroactively prove approval of the amendment. Reconcile the migration/PR history and Owner authorization separately.
+2. **D2 approval:** the runtime engine specification remains draft. No Process Platform runtime should be treated as authorized solely because the BPMN editor and `DevProceso` / `DevProcesoVersion` design-time models exist.
+3. **D3 header defect:** “six decisions” conflicts with eight entries in §8.
+4. **D3 item 7:** exact interpretation of “rename before engine” (phases 0–4 vs. phases 5–6) remains to be confirmed.
+5. **ProcessCheckRun:** D3 approves the concept, not a migration or implementation. It needs a requirement, schema contract, tenant/RLS policy, grants, invariants, tests and task-local approval.
+6. **INV-5 / INV-6:** the current-account decision is not a substitute for their detailed definitions and acceptance criteria.
+7. **Historical Order exception:** code/CLI behavior must be reconciled with the Owner's accepted historical exception; evidence of the decision is not evidence that the checker implements it.
+
+### 14.4 Baseline and evidence caveats
+
+- D1, D2 and F1 cite baseline `669ee89c`, which is behind the current documentation baseline. Their code references and claims must be revalidated against the current SHA before implementation.
+- D3 reports eight Owner selections and states that each implementation step requires a separate PR and approval.
+- The production baseline report is an artifact of a read-only run attributed to the Owner. It is not a substitute for a fresh execution or a code-level verification.
+- The Process Platform design-time editor and models are not a runtime BPMN engine.
+- The Decision Register records authority and open decisions; it does not certify code, CI, deployment or production state.
+
+### 14.5 Relationship to existing authority
+
+- ISS-08 / OR-B2-023 remains the approved documentary precedence.
+- OR-B4-001 remains the authorization for incremental implementation against the approved General SPEC v0.5 through reviewed, tested PRs and required CI gates, within its scope.
+- OR-B4-005 keeps specialized specifications subordinate and subject to reconciliation; the General SPEC prevails where an applicable specialized draft conflicts with it.
+- OR-B4-001 does not approve D1, D2 or every Process Platform change. The explicit limitations in D1, D2 and D3 remain applicable until the relevant Owner approval is recorded.
+- Destructive data changes, legacy cutovers and production deployments remain subject to their specific approval gates.
+
+**Next required governance action:** obtain an explicit Owner ruling on D1 E-1/E-2 and D2, or record a formal decision to defer them. Until then, keep Process Platform runtime implementation blocked at those gates.
