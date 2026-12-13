@@ -17,6 +17,7 @@
  */
 
 import fs from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // ============================================================================
@@ -166,14 +167,33 @@ function main() {
     process.exit(1);
   }
 
-  if (!fs.existsSync(resultsFile)) {
-    console.error(`Error: Results file not found: ${resultsFile}`);
+  let resolvedResultsFile;
+  try {
+    const allowedRoot = fs.realpathSync(process.cwd());
+    const requestedPath = path.resolve(allowedRoot, resultsFile);
+    const canonicalPath = fs.realpathSync(requestedPath);
+    const relativePath = path.relative(allowedRoot, canonicalPath);
+
+    // The CLI argument is untrusted input. Do not read files outside the
+    // current project directory, including paths reached through symlinks.
+    if (
+      relativePath === '..' ||
+      relativePath.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativePath)
+    ) {
+      console.error('Error: Results file must be inside the current project directory.');
+      process.exit(1);
+    }
+
+    resolvedResultsFile = canonicalPath;
+  } catch {
+    console.error(`Error: Results file not found or inaccessible: ${resultsFile}`);
     process.exit(1);
   }
 
   let jestResults;
   try {
-    const fileContent = fs.readFileSync(resultsFile, 'utf8');
+    const fileContent = fs.readFileSync(resolvedResultsFile, 'utf8');
     jestResults = JSON.parse(fileContent);
   } catch (e) {
     console.error(`Error parsing Jest results file: ${e.message}`);
