@@ -142,7 +142,10 @@ export const Modal: React.FC<ModalProps> & {
       tabIndex={-1}
       onClick={handleBackdropClick}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') closeModal();
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          closeModal();
+        }
       }}
     >
       <div
