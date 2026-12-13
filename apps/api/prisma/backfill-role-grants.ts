@@ -136,4 +136,6 @@ async function backfillRoleGrants() {
   }
 }
 
-backfillRoleGrants();
+void backfillRoleGrants().catch(() => {
+  process.exitCode = 1;
+});
