@@ -751,8 +751,8 @@ model Empresa {
 
 model AnalyticsEvent {
   id        String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   userId    String?
   eventType String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
   eventName String // e.g., 'checkout_started', 'product_viewed'
@@ -771,8 +771,8 @@ model AnalyticsEvent {
 
 model AnalyticsAggregation {
   id          String   @id @default(uuid())
-  businessId  String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId  String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   period      String // 'DAILY', 'WEEKLY', 'MONTHLY'
   periodStart DateTime
   periodEnd   DateTime
@@ -787,13 +787,14 @@ model AnalyticsAggregation {
   Empresa     Empresa  @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, period, periodStart, eventType, eventName])
+  @@unique([empresaId, period, periodStart, eventType, eventName]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, period, periodStart])
 }
 
 model AnalyticsDashboard {
   id              String   @id @default(uuid())
-  businessId      String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId      String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   name            String
   description     String?
   dashboardConfig Json // {widgets: [{type, metric, period, filters}]}
@@ -1085,8 +1086,8 @@ model MovimientoStock {
 
 model Notificacion {
   id           String   @id @default(uuid())
-  businessId   String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId   String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId     String?
   evento       String
   canal        String
@@ -1842,8 +1843,8 @@ model Usuario {
 model NotificationPreference {
   id        String @id @default(uuid())
   usuarioId String
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
 
   /// Channel settings
   pushEnabled  Boolean @default(true)
@@ -1872,6 +1873,7 @@ model NotificationPreference {
   Empresa Empresa @relation(fields: [businessId], references: [id])
 
   @@unique([usuarioId, businessId])
+  @@unique([usuarioId, empresaId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, usuarioId])
 }
 
@@ -1879,8 +1881,8 @@ model NotificationPreference {
 model NotificationDigest {
   id        String       @id @default(uuid())
   usuarioId String
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   period    DigestPeriod
   startDate DateTime
   endDate   DateTime
@@ -2391,8 +2393,8 @@ model PhoneNumber {
   id                      String    @id @default(uuid())
   usuarioId               String?
   clienteId               String?
-  businessId              String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId              String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   phoneNumber             String
   countryCode             String    @default("+54") // Argentina by default
   isVerified              Boolean   @default(false)
@@ -2411,8 +2413,10 @@ model PhoneNumber {
   smsAlerts   SMSAlert[]
 
   @@unique([businessId, phoneNumber])
+  @@unique([empresaId, phoneNumber]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([usuarioId])
   @@index([clienteId])
   @@index([businessId])
@@ -2420,8 +2424,8 @@ model PhoneNumber {
 
 model OTPSession {
   id            String     @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   phoneNumberId String
   purpose       OTPPurpose
   code          String
@@ -2440,8 +2444,8 @@ model OTPSession {
 
 model SMSLog {
   id            String    @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   phoneNumberId String
   toPhone       String    @db.VarChar(20)
   message       String    @db.VarChar(160)
@@ -2465,8 +2469,8 @@ model SMSLog {
 
 model SMSAlert {
   id            String   @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId     String?
   clienteId     String?
   trigger       String // "order_confirmation", "inventory_low", "payment_received", etc
@@ -2489,8 +2493,8 @@ model SMSAlert {
 // P8-2: Email Notifications models
 model EmailTemplate {
   id            String    @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre        String
   tipo          TipoEmail @default(TRANSACCIONAL)
   asunto        String
@@ -2506,15 +2510,17 @@ model EmailTemplate {
   EmailCampaign EmailCampaign[]
 
   @@unique([businessId, nombre, versionActual])
+  @@unique([empresaId, nombre, versionActual]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, tipo, activo])
 }
 
 model EmailLog {
   id                String    @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   templateId        String?
   destinatario      String
   asunto            String
@@ -2542,8 +2548,8 @@ model EmailLog {
 
 model EmailPreference {
   id                  String    @id @default(uuid())
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId           String?   @unique
   clienteId           String?   @unique // For non-staff customers
   email               String
@@ -2561,17 +2567,20 @@ model EmailPreference {
   Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, email])
+  @@unique([empresaId, email]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, usuarioId])
+  @@unique([empresaId, usuarioId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@unique([clienteId, businessId])
+  @@unique([clienteId, empresaId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, suscrito])
   @@index([businessId, desuscritaEn])
 }
 
 model EmailCampaign {
   id                    String         @id @default(uuid())
-  businessId            String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId            String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   templateId            String
   nombre                String
   descripcion           String?
