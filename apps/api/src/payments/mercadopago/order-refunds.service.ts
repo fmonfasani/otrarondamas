@@ -8,11 +8,11 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { CompanyScopedPrismaService } from '../../prisma/company-scoped-prisma.service';
+import { OrderNoticeService } from '../../customer-notices/order-notice.service';
+import { MercadoPagoAccountService } from './mercadopago-account.service';
 
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
-import { OrderNoticeService } from '../../customer-notices/order-notice.service';
-import { MercadoPagoAccountService } from './mercadopago-account.service';
 
 /** Minutes to wait after each failed attempt; after the last one the refund is FALLIDO. */
 export const REFUND_BACKOFF_MINUTES = [1, 5, 15, 60, 180, 720];
