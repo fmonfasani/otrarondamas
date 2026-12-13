@@ -17,6 +17,10 @@ Este repositorio contiene dos planos relacionados que deben mantenerse separados
 | CI/CD y operación vigente | [CI/CD Operations](./engineering/CI-CD-OPERATIONS.md) |
 | Código y contratos HTTP actuales | Inspeccionar `apps/api`, los frontends presentes y sus pruebas |
 
+## Inventario y reconciliación
+
+El inventario de los documentos SDD está en [DOCUMENT-INVENTORY-2026-12-13.csv](./WAPSELL-DOCUMENTATION/00-GOVERNANCE/MANIFESTS/DOCUMENT-INVENTORY-2026-12-13.csv). Sus estados iniciales son `NOT_REVIEWED` y `NOT_CLASSIFIED`; no debe confundirse con una auditoría semántica.
+
 ## Advertencia sobre documentación heredada
 
 Varios documentos históricos de `docs/` describen stacks, endpoints, servicios o procedimientos que pueden haber cambiado. No deben utilizarse como instrucciones operativas sin contrastarlos con los workflows activos, scripts, manifests y código de la rama actual.

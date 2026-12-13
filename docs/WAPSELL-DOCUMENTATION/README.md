@@ -62,6 +62,10 @@ La estructura SDD existente se conserva como ciclo de vida de evidencia y decisi
 
 *Los valores son cantidades de rutas (archivos y directorios) del baseline indicado, no cantidades de documentos aprobados. Se deben recalcular al actualizar el inventario.*
 
+## Inventario documental
+
+El [inventario CSV de documentos](00-GOVERNANCE/MANIFESTS/DOCUMENT-INVENTORY-2026-12-13.csv) registra ruta, sección, extensión, blob SHA y tamaño para cada archivo del baseline. Su estado inicial es `NOT_REVIEWED` / `NOT_CLASSIFIED`: es un inventario técnico reproducible, no una clasificación semántica ni una aprobación documental.
+
 ## Cómo usar esta estructura
 
 - **Gobierno y autoridad:** `00-GOVERNANCE` y `03-DECISIONS`.
