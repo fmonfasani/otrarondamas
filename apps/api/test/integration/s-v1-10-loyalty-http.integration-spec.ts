@@ -356,7 +356,10 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     expect(idsA).not.toContain(ruleB1.id);
     expect(idsB).toEqual(expect.arrayContaining([ruleB1.id, ruleB2.id]));
     expect(idsB).not.toContain(ruleA1.id);
-    expect(asBwithClaimA.body.map((r: { id: string }) => r.id).sort((a, b) => a.localeCompare(b))).toEqual(idsB.sort((a, b) => a.localeCompare(b)));
+    const returnedIds = asBwithClaimA.body
+      .map((r: { id: string }) => r.id)
+      .sort((a, b) => a.localeCompare(b));
+    expect(returnedIds).toEqual(idsB.sort((a, b) => a.localeCompare(b)));
   });
 
   // ------------------------------------------------------------------ T2.2 / T2.5
