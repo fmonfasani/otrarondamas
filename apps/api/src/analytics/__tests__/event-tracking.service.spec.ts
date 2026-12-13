@@ -47,7 +47,7 @@ describe('EventTrackingService (Unit)', () => {
 
       const mockEvent = {
         id: 'event-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         userId: 'user-1',
         ...dto,
         timestamp: new Date(),
@@ -64,7 +64,7 @@ describe('EventTrackingService (Unit)', () => {
       expect(prismaService.analyticsEvent.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            empresaId: 'company-1',
+            businessId: 'company-1',
             userId: 'user-1',
             eventType: 'PAGE_VIEW',
             eventName: 'home_viewed',
@@ -91,7 +91,7 @@ describe('EventTrackingService (Unit)', () => {
     it('should track a page view event', async () => {
       const mockEvent = {
         id: 'event-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         userId: 'user-1',
         eventType: 'PAGE_VIEW',
         eventName: 'page_viewed_home',
@@ -123,7 +123,7 @@ describe('EventTrackingService (Unit)', () => {
     it('should track a conversion event with value', async () => {
       const mockEvent = {
         id: 'event-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         userId: 'user-1',
         eventType: 'CONVERSION',
         eventName: 'order_completed',
@@ -154,7 +154,7 @@ describe('EventTrackingService (Unit)', () => {
     it('should track an error event with stack trace', async () => {
       const mockEvent = {
         id: 'event-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         userId: undefined,
         eventType: 'ERROR',
         eventName: 'validation_error',
@@ -187,7 +187,7 @@ describe('EventTrackingService (Unit)', () => {
     it('should track a performance metric', async () => {
       const mockEvent = {
         id: 'event-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         userId: undefined,
         eventType: 'PERFORMANCE',
         eventName: 'api_latency',
@@ -268,7 +268,7 @@ describe('EventTrackingService (Unit)', () => {
       const mockEvents = [
         {
           id: 'event-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           eventType: 'PAGE_VIEW',
           eventName: 'home_viewed',
           userId: 'user-1',
@@ -289,7 +289,7 @@ describe('EventTrackingService (Unit)', () => {
       expect(prismaService.analyticsEvent.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            empresaId: 'company-1',
+            businessId: 'company-1',
             timestamp: {
               gte: startDate,
               lte: endDate,
@@ -318,7 +318,7 @@ describe('EventTrackingService (Unit)', () => {
       expect(prismaService.analyticsEvent.count).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            empresaId: 'company-1',
+            businessId: 'company-1',
             eventType: 'PAGE_VIEW',
           }),
         }),

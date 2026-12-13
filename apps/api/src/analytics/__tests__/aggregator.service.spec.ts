@@ -36,7 +36,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       const mockEvents = [
         {
           id: 'event-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           userId: 'user-1',
           eventType: 'PAGE_VIEW',
           eventName: 'home_viewed',
@@ -49,7 +49,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
         },
         {
           id: 'event-2',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           userId: 'user-2',
           eventType: 'PAGE_VIEW',
           eventName: 'home_viewed',
@@ -65,7 +65,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       jest.spyOn(prismaService.analyticsEvent, 'findMany').mockResolvedValue(mockEvents);
       jest.spyOn(prismaService.analyticsAggregation, 'create').mockResolvedValue({
         id: 'agg-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         period: 'DAILY',
         periodStart: new Date('2026-01-15'),
         periodEnd: new Date('2026-01-15T23:59:59'),
@@ -100,7 +100,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       const mockEvents = [
         {
           id: 'event-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           userId: 'user-1',
           eventType: 'CONVERSION',
           eventName: 'purchase',
@@ -113,7 +113,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
         },
         {
           id: 'event-2',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           userId: 'user-2',
           eventType: 'CONVERSION',
           eventName: 'purchase',
@@ -129,7 +129,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       jest.spyOn(prismaService.analyticsEvent, 'findMany').mockResolvedValue(mockEvents);
       jest.spyOn(prismaService.analyticsAggregation, 'create').mockResolvedValue({
         id: 'agg-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         period: 'DAILY',
         periodStart: new Date('2026-01-15'),
         periodEnd: new Date('2026-01-15T23:59:59'),
@@ -155,7 +155,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       const mockDailyAggs = [
         {
           id: 'daily-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           period: 'DAILY',
           periodStart: new Date('2026-01-12'),
           periodEnd: new Date('2026-01-12T23:59:59'),
@@ -170,7 +170,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
         },
         {
           id: 'daily-2',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           period: 'DAILY',
           periodStart: new Date('2026-01-13'),
           periodEnd: new Date('2026-01-13T23:59:59'),
@@ -188,7 +188,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       jest.spyOn(prismaService.analyticsAggregation, 'findMany').mockResolvedValue(mockDailyAggs);
       jest.spyOn(prismaService.analyticsAggregation, 'create').mockResolvedValue({
         id: 'weekly-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         period: 'WEEKLY',
         periodStart: weekStart,
         periodEnd: new Date('2026-01-18'),
@@ -215,7 +215,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       const mockDailyAggs = [
         {
           id: 'daily-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           period: 'DAILY',
           periodStart: new Date('2026-01-01'),
           periodEnd: new Date('2026-01-01T23:59:59'),
@@ -233,7 +233,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       jest.spyOn(prismaService.analyticsAggregation, 'findMany').mockResolvedValue(mockDailyAggs);
       jest.spyOn(prismaService.analyticsAggregation, 'create').mockResolvedValue({
         id: 'monthly-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         period: 'MONTHLY',
         periodStart: new Date('2026-01-01'),
         periodEnd: new Date('2026-01-31T23:59:59'),
@@ -264,7 +264,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       const mockAggs = [
         {
           id: 'agg-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           period: 'DAILY',
           periodStart: startDate,
           periodEnd: new Date('2026-01-01T23:59:59'),
@@ -295,7 +295,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
       jest.spyOn(prismaService.analyticsEvent, 'findMany').mockResolvedValue([
         {
           id: 'event-1',
-          empresaId: 'company-1',
+          businessId: 'company-1',
           userId: 'user-1',
           eventType: 'PAGE_VIEW',
           eventName: 'home_viewed',
@@ -310,7 +310,7 @@ describe('AnalyticsAggregatorService (Unit)', () => {
 
       jest.spyOn(prismaService.analyticsAggregation, 'create').mockResolvedValue({
         id: 'agg-1',
-        empresaId: 'company-1',
+        businessId: 'company-1',
         period: 'DAILY',
         periodStart: startDate,
         periodEnd: new Date('2026-01-01T23:59:59'),

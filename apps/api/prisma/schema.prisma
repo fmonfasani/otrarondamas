@@ -733,7 +733,7 @@ model Empresa {
 
 model AnalyticsEvent {
   id        String   @id @default(uuid())
-  empresaId String
+  businessId String @map("empresaId")
   userId    String?
   eventType String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
   eventName String // e.g., 'checkout_started', 'product_viewed'
@@ -743,16 +743,16 @@ model AnalyticsEvent {
   sessionId String? // For session-based tracking
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  Empresa   Empresa  @relation(fields: [empresaId], references: [id])
+  Empresa   Empresa  @relation(fields: [businessId], references: [id])
 
-  @@index([empresaId, eventType, timestamp])
-  @@index([empresaId, userId, timestamp])
+  @@index([businessId, eventType, timestamp])
+  @@index([businessId, userId, timestamp])
   @@index([sessionId])
 }
 
 model AnalyticsAggregation {
   id          String   @id @default(uuid())
-  empresaId   String
+  businessId  String @map("empresaId")
   period      String // 'DAILY', 'WEEKLY', 'MONTHLY'
   periodStart DateTime
   periodEnd   DateTime
@@ -764,15 +764,15 @@ model AnalyticsAggregation {
   metadata    Json? // {topProducts, topPages, errorRate, ...}
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  Empresa     Empresa  @relation(fields: [empresaId], references: [id])
+  Empresa     Empresa  @relation(fields: [businessId], references: [id])
 
-  @@unique([empresaId, period, periodStart, eventType, eventName])
-  @@index([empresaId, period, periodStart])
+  @@unique([businessId, period, periodStart, eventType, eventName])
+  @@index([businessId, period, periodStart])
 }
 
 model AnalyticsDashboard {
   id              String   @id @default(uuid())
-  empresaId       String
+  businessId      String @map("empresaId")
   name            String
   description     String?
   dashboardConfig Json // {widgets: [{type, metric, period, filters}]}
@@ -780,9 +780,9 @@ model AnalyticsDashboard {
   createdBy       String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-  Empresa         Empresa  @relation(fields: [empresaId], references: [id])
+  Empresa         Empresa  @relation(fields: [businessId], references: [id])
 
-  @@index([empresaId])
+  @@index([businessId])
 }
 
 model Entrega {
@@ -1057,7 +1057,7 @@ model MovimientoStock {
 
 model Notificacion {
   id           String   @id @default(uuid())
-  empresaId    String
+  businessId   String @map("empresaId")
   pedidoId     String?
   evento       String
   canal        String
@@ -1066,8 +1066,8 @@ model Notificacion {
   mensaje      String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  Empresa      Empresa  @relation(fields: [empresaId], references: [id])
-  Pedido       Pedido?  @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa      Empresa  @relation(fields: [businessId], references: [id])
+  Pedido       Pedido?  @relation(fields: [businessId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Pago {
@@ -1791,7 +1791,7 @@ model Usuario {
 model NotificationPreference {
   id        String @id @default(uuid())
   usuarioId String
-  empresaId String
+  businessId String @map("empresaId")
 
   /// Channel settings
   pushEnabled  Boolean @default(true)
@@ -1816,18 +1816,18 @@ model NotificationPreference {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa Empresa @relation(fields: [empresaId], references: [id])
+  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [businessId], references: [id])
 
-  @@unique([usuarioId, empresaId])
-  @@index([empresaId, usuarioId])
+  @@unique([usuarioId, businessId])
+  @@index([businessId, usuarioId])
 }
 
 /// Notification Digest - Batched notifications sent at scheduled intervals
 model NotificationDigest {
   id        String       @id @default(uuid())
   usuarioId String
-  empresaId String
+  businessId String @map("empresaId")
   period    DigestPeriod
   startDate DateTime
   endDate   DateTime
@@ -1839,10 +1839,10 @@ model NotificationDigest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa Empresa @relation(fields: [empresaId], references: [id])
+  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [businessId], references: [id])
 
-  @@index([empresaId, usuarioId, period])
+  @@index([businessId, usuarioId, period])
   @@index([usuarioId, sentAt])
 }
 
@@ -2332,7 +2332,7 @@ model PhoneNumber {
   id                      String    @id @default(uuid())
   usuarioId               String?
   clienteId               String?
-  empresaId               String
+  businessId              String @map("empresaId")
   phoneNumber             String
   countryCode             String    @default("+54") // Argentina by default
   isVerified              Boolean   @default(false)
@@ -2343,24 +2343,24 @@ model PhoneNumber {
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
-  Usuario     Usuario?     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Cliente     Cliente?     @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
-  Empresa     Empresa      @relation(fields: [empresaId], references: [id])
+  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente     Cliente?     @relation(fields: [clienteId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa     Empresa      @relation(fields: [businessId], references: [id])
   smsLogs     SMSLog[]
   otpSessions OTPSession[]
   smsAlerts   SMSAlert[]
 
-  @@unique([empresaId, phoneNumber])
+  @@unique([businessId, phoneNumber])
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
   @@index([usuarioId])
   @@index([clienteId])
-  @@index([empresaId])
+  @@index([businessId])
 }
 
 model OTPSession {
   id            String     @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   phoneNumberId String
   purpose       OTPPurpose
   code          String
@@ -2371,7 +2371,7 @@ model OTPSession {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  phoneNumber PhoneNumber @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  phoneNumber PhoneNumber @relation(fields: [businessId, phoneNumberId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([phoneNumberId])
   @@index([expiresAt])
@@ -2379,7 +2379,7 @@ model OTPSession {
 
 model SMSLog {
   id            String    @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   phoneNumberId String
   toPhone       String    @db.VarChar(20)
   message       String    @db.VarChar(160)
@@ -2393,7 +2393,7 @@ model SMSLog {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  phoneNumber PhoneNumber @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  phoneNumber PhoneNumber @relation(fields: [businessId, phoneNumberId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([phoneNumberId])
   @@index([status])
@@ -2403,7 +2403,7 @@ model SMSLog {
 
 model SMSAlert {
   id            String   @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   usuarioId     String?
   clienteId     String?
   trigger       String // "order_confirmation", "inventory_low", "payment_received", etc
@@ -2413,12 +2413,12 @@ model SMSAlert {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  Empresa     Empresa      @relation(fields: [empresaId], references: [id])
-  Usuario     Usuario?     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Cliente     Cliente?     @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
-  PhoneNumber PhoneNumber? @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa     Empresa      @relation(fields: [businessId], references: [id])
+  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente     Cliente?     @relation(fields: [clienteId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  PhoneNumber PhoneNumber? @relation(fields: [businessId, phoneNumberId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@index([empresaId])
+  @@index([businessId])
   @@index([usuarioId])
   @@index([clienteId])
 }
@@ -2426,7 +2426,7 @@ model SMSAlert {
 // P8-2: Email Notifications models
 model EmailTemplate {
   id            String    @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   nombre        String
   tipo          TipoEmail @default(TRANSACCIONAL)
   asunto        String
@@ -2437,19 +2437,19 @@ model EmailTemplate {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  Empresa       Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  Empresa       Empresa         @relation(fields: [businessId], references: [id], onDelete: Cascade)
   EmailLog      EmailLog[]
   EmailCampaign EmailCampaign[]
 
-  @@unique([empresaId, nombre, versionActual])
+  @@unique([businessId, nombre, versionActual])
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
-  @@unique([empresaId, id])
-  @@index([empresaId, tipo, activo])
+  @@unique([businessId, id])
+  @@index([businessId, tipo, activo])
 }
 
 model EmailLog {
   id                String    @id @default(uuid())
-  empresaId         String
+  businessId        String @map("empresaId")
   templateId        String?
   destinatario      String
   asunto            String
@@ -2466,18 +2466,18 @@ model EmailLog {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  Empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  EmailTemplate EmailTemplate? @relation(fields: [empresaId, templateId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa       Empresa        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  EmailTemplate EmailTemplate? @relation(fields: [businessId, templateId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@index([empresaId, destinatario, createdAt])
-  @@index([empresaId, tipoReferencia, idReferencia])
+  @@index([businessId, destinatario, createdAt])
+  @@index([businessId, tipoReferencia, idReferencia])
   @@index([proveedor, providerMessageId])
   @@index([proxRetento]) // For retry queries
 }
 
 model EmailPreference {
   id                  String    @id @default(uuid())
-  empresaId           String
+  businessId          String @map("empresaId")
   usuarioId           String?   @unique
   clienteId           String?   @unique // For non-staff customers
   email               String
@@ -2490,21 +2490,21 @@ model EmailPreference {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  Empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  Usuario Usuario? @relation("EmailPreference_usuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Usuario Usuario? @relation("EmailPreference_usuario", fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([empresaId, email])
+  @@unique([businessId, email])
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
-  @@unique([empresaId, usuarioId])
-  @@unique([clienteId, empresaId])
-  @@index([empresaId, suscrito])
-  @@index([empresaId, desuscritaEn])
+  @@unique([businessId, usuarioId])
+  @@unique([clienteId, businessId])
+  @@index([businessId, suscrito])
+  @@index([businessId, desuscritaEn])
 }
 
 model EmailCampaign {
   id                    String         @id @default(uuid())
-  empresaId             String
+  businessId            String @map("empresaId")
   templateId            String
   nombre                String
   descripcion           String?
@@ -2522,12 +2522,12 @@ model EmailCampaign {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
-  Empresa       Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  EmailTemplate EmailTemplate @relation(fields: [empresaId, templateId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa       Empresa       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  EmailTemplate EmailTemplate @relation(fields: [businessId, templateId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@index([empresaId, estadio])
-  @@index([empresaId, programadaPara])
-  @@index([empresaId, iniciadaEn])
+  @@index([businessId, estadio])
+  @@index([businessId, programadaPara])
+  @@index([businessId, iniciadaEn])
 }
 
 // P8-2: Email enums

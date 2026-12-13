@@ -21,7 +21,7 @@ describe('NotificationPreferencesService', () => {
   const mockPreference = {
     id: 'pref-1',
     usuarioId: 'user-1',
-    empresaId: 'biz-1',
+    businessId: 'biz-1',
     pushEnabled: true,
     emailEnabled: true,
     smsEnabled: false,
@@ -73,7 +73,7 @@ describe('NotificationPreferencesService', () => {
 
       expect(result).toEqual(mockPreference);
       expect(prisma.notificationPreference.findUnique).toHaveBeenCalledWith({
-        where: { usuarioId_empresaId: { usuarioId: 'user-1', empresaId: 'biz-1' } },
+        where: { usuarioId_businessId: { usuarioId: 'user-1', businessId: 'biz-1' } },
       });
     });
 
@@ -133,7 +133,7 @@ describe('NotificationPreferencesService', () => {
       expect(prisma.notificationPreference.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           usuarioId: 'user-1',
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           pushEnabled: true,
           emailEnabled: true,
           smsEnabled: false,

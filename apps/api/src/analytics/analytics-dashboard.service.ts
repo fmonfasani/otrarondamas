@@ -8,7 +8,7 @@ import { AnalyticsDashboard } from '@prisma/client';
  * AnalyticsDashboardService manages dashboard configuration and metrics queries.
  * Dashboards are company-scoped and contain widgets that query aggregated metrics.
  *
- * Scope: All operations automatically filter by empresaId via CompanyScopedPrisma.
+ * Scope: All operations automatically filter by businessId via CompanyScopedPrisma.
  */
 @Injectable()
 export class AnalyticsDashboardService {
@@ -21,7 +21,7 @@ export class AnalyticsDashboardService {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async createDashboard(
-    empresaId: string,
+    businessId: string,
     name: string,
     dashboardConfig: Record<string, any>,
     description?: string,
@@ -31,7 +31,7 @@ export class AnalyticsDashboardService {
       return await this.prisma.analyticsDashboard.create({
         data: {
           id: randomUUID(),
-          empresaId,
+          businessId,
           name,
           description,
           dashboardConfig,
@@ -41,7 +41,7 @@ export class AnalyticsDashboardService {
       });
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to create dashboard:', {
-        empresaId,
+        businessId,
         name,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -52,18 +52,18 @@ export class AnalyticsDashboardService {
   /**
    * Get a dashboard by ID (company-scoped).
    */
-  async getDashboard(dashboardId: string, empresaId: string): Promise<AnalyticsDashboard | null> {
+  async getDashboard(dashboardId: string, businessId: string): Promise<AnalyticsDashboard | null> {
     try {
       return await this.prisma.analyticsDashboard.findFirst({
         where: {
           id: dashboardId,
-          empresaId,
+          businessId,
         },
       });
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to get dashboard:', {
         dashboardId,
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return null;
@@ -73,15 +73,15 @@ export class AnalyticsDashboardService {
   /**
    * List all dashboards for a company.
    */
-  async listDashboards(empresaId: string): Promise<AnalyticsDashboard[]> {
+  async listDashboards(businessId: string): Promise<AnalyticsDashboard[]> {
     try {
       return await this.prisma.analyticsDashboard.findMany({
-        where: { empresaId },
+        where: { businessId },
         orderBy: { createdAt: 'desc' },
       });
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to list dashboards:', {
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return [];
@@ -93,7 +93,7 @@ export class AnalyticsDashboardService {
    */
   async updateDashboard(
     dashboardId: string,
-    empresaId: string,
+    businessId: string,
     updates: {
       name?: string;
       description?: string;
@@ -107,15 +107,15 @@ export class AnalyticsDashboardService {
         .updateMany({
           where: {
             id: dashboardId,
-            empresaId,
+            businessId,
           },
           data: updates,
         })
-        .then(async () => this.getDashboard(dashboardId, empresaId));
+        .then(async () => this.getDashboard(dashboardId, businessId));
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to update dashboard:', {
         dashboardId,
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return null;
@@ -125,19 +125,19 @@ export class AnalyticsDashboardService {
   /**
    * Delete a dashboard.
    */
-  async deleteDashboard(dashboardId: string, empresaId: string): Promise<boolean> {
+  async deleteDashboard(dashboardId: string, businessId: string): Promise<boolean> {
     try {
       const result = await this.prisma.analyticsDashboard.deleteMany({
         where: {
           id: dashboardId,
-          empresaId,
+          businessId,
         },
       });
       return result.count > 0;
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to delete dashboard:', {
         dashboardId,
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return false;
@@ -150,7 +150,7 @@ export class AnalyticsDashboardService {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async queryWidgetMetrics(
-    empresaId: string,
+    businessId: string,
     widget: Record<string, any>,
   ): Promise<Record<string, any> | null> {
     try {
@@ -169,7 +169,7 @@ export class AnalyticsDashboardService {
       // Query aggregations based on metric
       const aggregations = await this.prisma.analyticsAggregation.findMany({
         where: {
-          empresaId,
+          businessId,
           period: period.toUpperCase(),
           periodStart: { gte: start },
           periodEnd: { lte: end },
@@ -187,7 +187,7 @@ export class AnalyticsDashboardService {
       return this.transformMetricData(metric, aggregations, widget);
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to query widget metrics:', {
-        empresaId,
+        businessId,
         metric: widget.metric,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -260,10 +260,10 @@ export class AnalyticsDashboardService {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async getDashboardWithMetrics(
     dashboardId: string,
-    empresaId: string,
+    businessId: string,
   ): Promise<{ dashboard: AnalyticsDashboard; widgets: Record<string, any>[] } | null> {
     try {
-      const dashboard = await this.getDashboard(dashboardId, empresaId);
+      const dashboard = await this.getDashboard(dashboardId, businessId);
       if (!dashboard) {
         return null;
       }
@@ -273,7 +273,7 @@ export class AnalyticsDashboardService {
         Record<string, any>
       >;
       const widgetResults = await Promise.all(
-        widgets.map((widget) => this.queryWidgetMetrics(empresaId, widget)),
+        widgets.map((widget) => this.queryWidgetMetrics(businessId, widget)),
       );
 
       return {
@@ -283,7 +283,7 @@ export class AnalyticsDashboardService {
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to get dashboard with metrics:', {
         dashboardId,
-        empresaId,
+        businessId,
         error: err instanceof Error ? err.message : String(err),
       });
       return null;

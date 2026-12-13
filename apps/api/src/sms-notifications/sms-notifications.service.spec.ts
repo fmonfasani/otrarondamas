@@ -93,7 +93,7 @@ describe('SMSNotificationsService', () => {
       prisma.phoneNumber.create.mockResolvedValueOnce({
         id: 'phone-123',
         phoneNumber: '+541112345678',
-        empresaId: 'empresa-123',
+        businessId: 'empresa-123',
         usuarioId: 'user-123',
         clienteId: null,
         countryCode: '+54',
@@ -182,7 +182,7 @@ describe('SMSNotificationsService', () => {
       const mockPhoneRecord = {
         id: 'phone-123',
         phoneNumber: '+541112345678',
-        empresaId: 'empresa-123',
+        businessId: 'empresa-123',
         usuarioId: 'user-123',
         isVerified: false,
       };
@@ -290,7 +290,7 @@ describe('SMSNotificationsService', () => {
       const mockPhoneRecord = {
         id: phoneId,
         phoneNumber: '+541112345678',
-        empresaId: 'empresa-123',
+        businessId: 'empresa-123',
         usuarioId: 'user-123',
         clienteId: null,
         isPrimary: false,
@@ -322,7 +322,7 @@ describe('SMSNotificationsService', () => {
       const mockPhoneRecord = {
         id: phoneId,
         phoneNumber: '+541112345678',
-        empresaId: 'empresa-123',
+        businessId: 'empresa-123',
         usuarioId: 'user-123',
         isPrimary: true,
       };
@@ -399,7 +399,7 @@ describe('SMSNotificationsService', () => {
 
       const mockAlert = {
         id: alertId,
-        empresaId: 'empresa-123',
+        businessId: 'empresa-123',
         usuarioId: 'user-123',
         clienteId: null,
       };

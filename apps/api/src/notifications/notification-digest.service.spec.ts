@@ -13,7 +13,7 @@ describe('NotificationDigestService', () => {
   const mockDigest = {
     id: 'digest-1',
     usuarioId: 'user-1',
-    empresaId: 'biz-1',
+    businessId: 'biz-1',
     period: DigestPeriod.DAILY,
     startDate: new Date('2026-10-25'),
     endDate: new Date('2026-10-26'),
@@ -177,7 +177,7 @@ describe('NotificationDigestService', () => {
         where: {
           id: 'digest-1',
           usuarioId: 'user-1',
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
         },
         data: { openedAt: expect.any(Date) },
       });

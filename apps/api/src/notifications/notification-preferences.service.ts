@@ -31,7 +31,7 @@ export interface UpdateNotificationPreferencesDto {
 export interface NotificationPreferenceResponse {
   id: string;
   usuarioId: string;
-  empresaId: string;
+  businessId: string;
   pushEnabled: boolean;
   emailEnabled: boolean;
   smsEnabled: boolean;
@@ -89,9 +89,9 @@ export class NotificationPreferencesService {
 
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
     });
@@ -116,9 +116,9 @@ export class NotificationPreferencesService {
   ): Promise<NotificationPreferenceResponse> {
     const existing = await this.prisma.notificationPreference.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
     });
@@ -131,7 +131,7 @@ export class NotificationPreferencesService {
     const created = await this.prisma.notificationPreference.create({
       data: {
         usuarioId,
-        empresaId,
+        businessId: empresaId,
         pushEnabled: true,
         emailEnabled: true,
         smsEnabled: false,
@@ -190,9 +190,9 @@ export class NotificationPreferencesService {
 
     const updated = await this.prisma.notificationPreference.update({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
       data: updates as Prisma.NotificationPreferenceUpdateInput,
@@ -216,9 +216,9 @@ export class NotificationPreferencesService {
   ): Promise<NotificationFrequency> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
       select: {
@@ -265,9 +265,9 @@ export class NotificationPreferencesService {
   ): Promise<boolean> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
       select: {
@@ -390,9 +390,9 @@ export class NotificationPreferencesService {
   async isInQuietHours(usuarioId: string, empresaId: string): Promise<boolean> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
       select: {
@@ -426,7 +426,7 @@ export class NotificationPreferencesService {
     return {
       id: preference.id,
       usuarioId: preference.usuarioId,
-      empresaId: preference.empresaId,
+      businessId: preference.businessId,
       pushEnabled: preference.pushEnabled,
       emailEnabled: preference.emailEnabled,
       smsEnabled: preference.smsEnabled,

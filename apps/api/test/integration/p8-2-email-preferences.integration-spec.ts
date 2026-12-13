@@ -30,7 +30,7 @@ describe('P8-2: email preferences are enforced when sending', () => {
     for (const tipo of ['TRANSACCIONAL', 'MARKETING', 'ALERTAS'] as const) {
       await prisma.emailTemplate.create({
         data: {
-          empresaId: empresa.id,
+          businessId: empresa.id,
           nombre: `p8-2-${tipo.toLowerCase()}`,
           tipo,
           asunto: `P8-2 ${tipo}`,
@@ -47,7 +47,7 @@ describe('P8-2: email preferences are enforced when sending', () => {
     pref: { suscrito?: boolean; frecuencia?: string; categoriasOptIn?: Record<string, boolean> },
   ) =>
     prisma.emailPreference.create({
-      data: { empresaId, email, unsubscribeToken: `p8-2-${randomUUID()}`, ...pref },
+      data: { businessId: empresaId, email, unsubscribeToken: `p8-2-${randomUUID()}`, ...pref },
     });
 
   const send = async (empresaId: string, tipo: string, to: string) => {
@@ -70,7 +70,7 @@ describe('P8-2: email preferences are enforced when sending', () => {
 
   afterAll(async () => {
     if (prisma) {
-      const where = { empresaId: { in: businessIds } };
+      const where = { businessId: { in: businessIds } };
       await prisma.emailLog.deleteMany({ where });
       await prisma.emailPreference.deleteMany({ where });
       await prisma.emailTemplate.deleteMany({ where });

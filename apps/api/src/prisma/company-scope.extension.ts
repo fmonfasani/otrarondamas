@@ -43,23 +43,11 @@ export const MODELS_WITH_COMPANY_ID = [
   'RecepcionCompra',
   'MovimientoStock',
   'Entrega',
-  'AnalyticsEvent',
-  'AnalyticsAggregation',
-  'AnalyticsDashboard',
-  'NotificationPreference',
-  'NotificationDigest',
   'UserEmpresa',
-  'PhoneNumber',
-  'SMSAlert',
-  'EmailTemplate',
-  'EmailLog',
-  'EmailPreference',
-  'EmailCampaign',
   'Payment',
   'PaymentIntent',
   'PaymentWebhook',
   'Refund',
-  'Notificacion',
   'AuditLog',
   'Autorizacion',
   'PagoProveedor',
@@ -87,12 +75,10 @@ export const MODELS_WITH_COMPANY_ID = [
   'CierreCaja',
   'MovimientoCaja',
   'AplicacionPago',
-  // INIT-019 PR 4, module 4c: dossiers, their documents, user permissions and SMS rows.
+  // INIT-019 PR 4, module 4c: dossiers, their documents and user permissions.
   'Legajo',
   'DocumentoLegajo',
   'UsuarioPermiso',
-  'OTPSession',
-  'SMSLog',
   // P04-V05: the customer's rating of a delivered order.
   'ValoracionPedido',
 ] as const;
@@ -141,6 +127,22 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Poll',
   'PollOption',
   'PollVote',
+  // Business-id rename, phase 1, domain «avisos y métricas» (D1 §4.4): the Prisma field is
+  // businessId; the database column is still "empresaId" (@map) until phase 2.
+  'EmailCampaign',
+  'EmailLog',
+  'EmailPreference',
+  'EmailTemplate',
+  'Notificacion',
+  'NotificationDigest',
+  'NotificationPreference',
+  'SMSAlert',
+  'SMSLog',
+  'PhoneNumber',
+  'OTPSession',
+  'AnalyticsAggregation',
+  'AnalyticsDashboard',
+  'AnalyticsEvent',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];
