@@ -161,7 +161,7 @@ Va después de la fase 2: la rama sale de la del PR de la fase 2 y lo incluye.
 
 **Qué no verifiqué:**
 
-- Que `prisma migrate diff` quede vacío, en particular los nombres de índices largos que Prisma recorta (`AnalyticsAggregation_businessId_period_periodStart_eventTyp_key`, calculado con la misma regla que reproduce el nombre viejo) y que no le importe que las FKs estén `NOT VALID`: lo dice el CI del PR.
-- Que compile y pasen todas las suites con el campo `empresaId` nuevo en los tipos de Prisma: no tengo las dependencias instaladas acá; lo dice el CI del PR.
+- ~~Que `prisma migrate diff` quede vacío, en particular los nombres de índices largos que Prisma recorta (`AnalyticsAggregation_businessId_period_periodStart_eventTyp_key`, calculado con la misma regla que reproduce el nombre viejo) y que no le importe que las FKs estén `NOT VALID`.~~ Verificado en el CI del PR: «No difference detected» en los pasos B4.
+- ~~Que compile y pasen todas las suites con el campo `empresaId` nuevo en los tipos de Prisma.~~ Verificado en el CI del PR: el chequeo de tipos, `test (22)`, `b3-tenant-isolation` y las suites de integración (con `t12-3` y `p18-9`) en verde.
 - Que la política RLS sobre `"empresaId"` siga rápida sin índice no único en esa columna: las 14 tablas están vacías y la política pasa a `"businessId"` en la fase 4.
 
