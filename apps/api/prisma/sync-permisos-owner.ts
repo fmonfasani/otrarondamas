@@ -52,7 +52,7 @@ async function main() {
 
     await prisma.usuarioPermiso.createMany({
       data: missing.map((p) => ({
-        empresaId: user.empresaId,
+        businessId: user.empresaId,
         usuarioId: user.id,
         permisoId: p.id,
       })),

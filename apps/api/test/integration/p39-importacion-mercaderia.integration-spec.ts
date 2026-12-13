@@ -121,7 +121,7 @@ describe('P39 — importación masiva de mercadería', () => {
         select: { id: true },
       });
       await prisma.usuarioPermiso.create({
-        data: { empresaId: companyId, usuarioId: usuario.id, permisoId: permiso.id },
+        data: { businessId: companyId, usuarioId: usuario.id, permisoId: permiso.id },
       });
     }
     people[key] = {

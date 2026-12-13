@@ -214,3 +214,20 @@ El catálogo tiene filas en producción (conteo del Owner, §3: Producto 13, Fam
 - `p18-6` (claves compuestas del catálogo) ahora exige que cada FK lleve `"businessId"` de los dos lados; `p18-5` (compras e inventario) acepta que la referencia a un producto o presentación vaya a `"businessId"`. `p18-4` ya aceptaba las dos columnas. `t12-2` solo cambia un comentario: una fila sin negocio sigue rechazándose con `23502`, ahora por `"businessId"`.
 
 **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI del PR.
+
+## 10. Fase 1, dominio 3: personal y permisos (8 tablas, PR aparte)
+
+Tablas: Invitacion, Legajo, DocumentoLegajo, RolNegocio, RolNegocioPermiso, RoleTemplate, UsuarioPermiso, Autorizacion.
+
+**Qué cambia:**
+
+1. `apps/api/prisma/schema.prisma`: en las 7 tablas del negocio, `businessId String @map("empresaId")`; en `RoleTemplate`, que es global y tiene la columna opcional, `businessId String? @map("empresaId")`. Sus `fields`, `@@unique` e `@@index` usan `businessId`. Las relaciones de estas tablas hacia `Usuario` y `Cliente` siguen apuntando a `[empresaId, id]` de esos modelos, que todavía no se migraron. `prisma migrate diff --from-schema-datamodel` (schema de main) `--to-schema-datamodel` (este schema) da «This is an empty migration».
+2. `apps/api/src/prisma/company-scope.extension.ts`: los 7 modelos del negocio pasan de `MODELS_WITH_COMPANY_ID` a `MODELS_WITH_BUSINESS_ID`. `RoleTemplate` sigue en `GLOBAL_MODELS`.
+3. Código que consulta estas tablas con el campo explícito: invitaciones, legajos, roles del negocio y su diseño desde la plataforma, autorizaciones y revocación de membresías; `prisma/sync-permisos-owner.ts`; pruebas unitarias e integración que arman o leen estas filas.
+4. Las respuestas que devuelven filas de estas tablas traen `businessId` en lugar de `empresaId` (por ejemplo `POST /autorizaciones`). El front no lee ese campo: los usos de `empresaId` en `apps/wapsell-remix/app` son los mismos de §4, punto 5, más `utils/desarrollo.ts`, que es de `DevTicket`; `packages/shared-types` no declara tipos para estas tablas.
+
+**Hallazgo:** el compilador no marcó todos los usos. Ocho usos de `empresaId` sobre estas tablas pasaban `tsc` sin error: seis filtros `where` (`invitations.service.ts` ×4, `dossier.controller.ts`, `membership-revocation.service.ts`) y dos `create` de `RoleTemplate` en pruebas (`test/helpers/fixture-factory.ts`, `p16-1-admin`), y un `toHaveBeenCalledWith` de `invitations.cancel-resend.spec.ts` lo confirmó al fallar. Se encontraron recorriendo cada llamada `.<modelo>.<operación>(...)` de las 8 tablas y cada filtro anidado por sus relaciones, y se corrigieron. Lección para los dominios que siguen: no alcanza con dejar `tsc` en la línea de base; hay que hacer ese recorrido.
+
+**Qué no cambia:** el SQL crudo (la columna sigue siendo `"empresaId"`), el JWT, las políticas RLS, los parámetros de ruta y los demás dominios.
+
+**Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores de main; los scripts de `prisma/` sin errores nuevos; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores. **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI de este PR.

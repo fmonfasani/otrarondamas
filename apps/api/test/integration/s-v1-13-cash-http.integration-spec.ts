@@ -152,7 +152,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
         orderBy: { id: 'asc' },
       }),
       autorizaciones: await prisma.autorizacion.findMany({
-        where: { empresaId: companyId },
+        where: { businessId: companyId },
         orderBy: { id: 'asc' },
       }),
     });
@@ -358,7 +358,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.autorizacion.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({
       where: { Usuario: { empresaId: { in: companies } } },
     });
@@ -834,7 +834,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const authorization = await prisma.autorizacion.findUniqueOrThrow({
       where: { id: res.body.autorizacionId },
     });
-    expect(authorization.empresaId).toBe(companyA.id);
+    expect(authorization.businessId).toBe(companyA.id);
     expect(authorization.autorizadorId).toBe(authorizerA.id);
     expect(authorization.operacion).toBe(OPERATION);
     expect(authorization.entidadAfectada).toBe('ArqueoCaja');
@@ -869,7 +869,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       entidadId: cashCountA.id,
       motivo: 'S-V1-13 directa',
     }).expect(201);
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     expect(res.body.autorizadorId).toBe(authorizerA.id);
     expect(res.body.operacion).toBe(OPERATION);
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
@@ -948,7 +948,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       entidadAfectada: 'ArqueoCaja',
       entidadId: cashCountB.id,
     }).expect(201);
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     expect(res.body.entidadId).toBe(cashCountB.id);
 
     const untouched = await prisma.arqueoCaja.findUniqueOrThrow({ where: { id: cashCountB.id } });
@@ -984,7 +984,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const authorization = await prisma.autorizacion.findUniqueOrThrow({
       where: { id: authorized.body.autorizacionId },
     });
-    expect(authorization.empresaId).toBe(companyB.id);
+    expect(authorization.businessId).toBe(companyB.id);
 
     const closing = await call('post', '/caja/cierre', auth).expect(201);
     expect(Number(closing.body.montoFinal)).toBe(12300);

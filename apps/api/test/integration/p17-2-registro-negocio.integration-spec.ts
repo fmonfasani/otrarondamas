@@ -64,8 +64,8 @@ describe('P17-2 — alta de negocio (registro)', () => {
     await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
     // OR-B4-060: every Business now starts with its role templates.
-    await prisma.rolNegocioPermiso.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.rolNegocio.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.rolNegocio.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarios } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });

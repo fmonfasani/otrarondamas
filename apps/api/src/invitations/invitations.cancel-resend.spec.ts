@@ -13,7 +13,7 @@ describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
   const future = () => new Date(Date.now() + 86_400_000);
   const pending = (over: Record<string, unknown> = {}) => ({
     id: 'inv-1',
-    empresaId: 'business-a',
+    businessId: 'business-a',
     email: 'nueva@x.test',
     rol: 'VENDEDOR',
     token: 'old-token',
@@ -35,10 +35,10 @@ describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
       anulada: true,
     });
     expect(prisma.invitacion.findFirst).toHaveBeenCalledWith({
-      where: { id: 'inv-1', empresaId: 'business-a', rol: { not: 'PROVEEDOR' } },
+      where: { id: 'inv-1', businessId: 'business-a', rol: { not: 'PROVEEDOR' } },
     });
     expect(prisma.invitacion.updateMany).toHaveBeenCalledWith({
-      where: { id: 'inv-1', empresaId: 'business-a', usadaEn: null },
+      where: { id: 'inv-1', businessId: 'business-a', usadaEn: null },
       data: { expiraEn: expect.any(Date) },
     });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({

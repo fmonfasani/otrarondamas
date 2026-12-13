@@ -48,7 +48,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
       select: { id: true },
     });
     await prisma.usuarioPermiso.create({
-      data: { empresaId: companyId, usuarioId: usuario.id, permisoId: permiso.id },
+      data: { businessId: companyId, usuarioId: usuario.id, permisoId: permiso.id },
     });
     auth[key] =
       `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;

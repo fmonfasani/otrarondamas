@@ -159,7 +159,7 @@ describe('AuthorizationGuard', () => {
         id: opts.roleTemplateId,
         name: opts.role,
         description: opts.description,
-        empresaId: null,
+        businessId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
         RoleCapability: opts.capabilities.map((code) => ({

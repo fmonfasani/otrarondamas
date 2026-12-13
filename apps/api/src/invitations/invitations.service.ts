@@ -50,7 +50,7 @@ export class InvitationsService {
    */
   private async newInvitationExpiry(companyId: string, email: string) {
     const invitationPending = await this.prisma.invitacion.findFirst({
-      where: { empresaId: companyId, email, usadaEn: null, expiraEn: { gt: new Date() } },
+      where: { businessId: companyId, email, usadaEn: null, expiraEn: { gt: new Date() } },
     });
     if (invitationPending) {
       throw new BadRequestException(`Ya hay una invitación pendiente para ${email}`);
@@ -80,7 +80,7 @@ export class InvitationsService {
 
     const invitation = await this.prisma.invitacion.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         email: dto.email,
         rol: dto.rol,
         token: crypto.randomBytes(32).toString('hex'),
@@ -137,7 +137,7 @@ export class InvitationsService {
   /** A team invitation of this Business that was not used yet (never a wholesale one). */
   private async openInvitation(companyId: string, invitationId: string) {
     const invitation = await this.prisma.invitacion.findFirst({
-      where: { id: invitationId, empresaId: companyId, rol: { not: 'PROVEEDOR' } },
+      where: { id: invitationId, businessId: companyId, rol: { not: 'PROVEEDOR' } },
     });
     if (!invitation) throw new NotFoundException('Invitación no encontrada');
     if (invitation.usadaEn) {
@@ -157,7 +157,7 @@ export class InvitationsService {
       throw new BadRequestException('Esa invitación ya no está vigente');
     }
     const result = await this.prisma.invitacion.updateMany({
-      where: { id: invitation.id, empresaId: companyId, usadaEn: null },
+      where: { id: invitation.id, businessId: companyId, usadaEn: null },
       data: { expiraEn: now },
     });
     if (result.count !== 1)
@@ -185,7 +185,7 @@ export class InvitationsService {
     expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
     const token = crypto.randomBytes(32).toString('hex');
     const result = await this.prisma.invitacion.updateMany({
-      where: { id: invitation.id, empresaId: companyId, usadaEn: null },
+      where: { id: invitation.id, businessId: companyId, usadaEn: null },
       data: { token, expiraEn: expiresIn },
     });
     if (result.count !== 1)
@@ -245,7 +245,7 @@ export class InvitationsService {
     const user = await this.prisma.$transaction(async (tx) => {
       const usuario = await tx.usuario.create({
         data: {
-          empresaId: invitation.empresaId,
+          empresaId: invitation.businessId,
           nombre: dto.nombre,
           email: invitation.email,
           passwordHash,
@@ -266,7 +266,7 @@ export class InvitationsService {
       await tx.membership.create({
         data: {
           userId: canonicalUser.id,
-          businessId: invitation.empresaId,
+          businessId: invitation.businessId,
           role,
           status: MembershipStatus.ACTIVE,
         },
@@ -274,7 +274,7 @@ export class InvitationsService {
       await tx.userEmpresa.create({
         data: {
           usuarioId: usuario.id,
-          empresaId: invitation.empresaId,
+          empresaId: invitation.businessId,
           role: role === 'ADMIN' ? 'admin' : 'user',
         },
       });
@@ -287,7 +287,7 @@ export class InvitationsService {
       if (claimed.count !== 1) {
         throw new BadRequestException('Esta invitación ya no es válida — pedí una nueva');
       }
-      await recordAudit(tx, invitation.empresaId, usuario.id, {
+      await recordAudit(tx, invitation.businessId, usuario.id, {
         accion: 'EQUIPO_ALTA',
         entidad: 'Usuario',
         entidadId: usuario.id,
@@ -326,7 +326,7 @@ export class InvitationsService {
     // for the wholesaler the real discriminator is the activation endpoint.
     const invitation = await this.prisma.invitacion.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         email: dto.email,
         rol: 'PROVEEDOR',
         token: crypto.randomBytes(32).toString('hex'),
@@ -382,7 +382,7 @@ export class InvitationsService {
     const [customer] = await this.prisma.$transaction([
       this.prisma.cliente.create({
         data: {
-          empresaId: invitation.empresaId,
+          empresaId: invitation.businessId,
           nombre: dto.nombre,
           email: invitation.email,
           passwordHash,

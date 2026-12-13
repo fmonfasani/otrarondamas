@@ -64,7 +64,7 @@ model ArqueoCaja {
   updatedAt                                     DateTime      @updatedAt
   usuarioEntranteId                             String
   AperturaCaja                                  AperturaCaja  @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Autorizacion                                  Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Autorizacion                                  Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Caja                                          Caja          @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [empresaId, usuarioEntranteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -104,7 +104,7 @@ model AuditLog {
   ventaId            String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
-  Autorizacion       Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Autorizacion       Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa       @relation(fields: [empresaId], references: [id])
   Usuario            Usuario?      @relation(fields: [usuarioId], references: [id])
   Venta              Venta?        @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -112,7 +112,7 @@ model AuditLog {
 
 model Autorizacion {
   id                String       @id @default(uuid())
-  empresaId         String
+  businessId        String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   autorizadorId     String
   operacion         String
@@ -124,11 +124,11 @@ model Autorizacion {
   updatedAt         DateTime     @updatedAt
   ArqueoCaja        ArqueoCaja[]
   AuditLog          AuditLog[]
-  Usuario           Usuario      @relation(fields: [empresaId, autorizadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa           Empresa      @relation(fields: [empresaId], references: [id])
+  Usuario           Usuario      @relation(fields: [businessId, autorizadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa           Empresa      @relation(fields: [businessId], references: [id])
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model Caja {
@@ -642,7 +642,7 @@ model DevolucionProveedorItem {
 
 model DocumentoLegajo {
   id            String              @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   legajoId      String
   tipo          TipoDocumentoLegajo
@@ -651,7 +651,7 @@ model DocumentoLegajo {
   vencimiento   DateTime
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
-  Legajo        Legajo              @relation(fields: [empresaId, legajoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Legajo        Legajo              @relation(fields: [businessId, legajoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Empresa {
@@ -855,7 +855,7 @@ model Familia {
 
 model Invitacion {
   id            String     @id @default(uuid())
-  empresaId     String
+  businessId    String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   email         String
   rol           RolUsuario
@@ -865,13 +865,13 @@ model Invitacion {
   usadaEn       DateTime?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
-  Empresa       Empresa    @relation(fields: [empresaId], references: [id])
-  Usuario       Usuario    @relation(fields: [empresaId, invitadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa       Empresa    @relation(fields: [businessId], references: [id])
+  Usuario       Usuario    @relation(fields: [businessId, invitadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Legajo {
   id                        String            @id @default(uuid())
-  empresaId                 String
+  businessId                String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId                 String?           @unique
   clienteId                 String?           @unique
@@ -900,13 +900,13 @@ model Legajo {
   createdAt                 DateTime          @default(now())
   updatedAt                 DateTime          @updatedAt
   DocumentoLegajo           DocumentoLegajo[]
-  Cliente                   Cliente?          @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                   Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente                   Cliente?          @relation(fields: [clienteId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                   Usuario?          @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
-  @@unique([empresaId, id])
-  @@unique([empresaId, usuarioId])
-  @@unique([clienteId, empresaId])
+  @@unique([businessId, id])
+  @@unique([businessId, usuarioId])
+  @@unique([clienteId, businessId])
 }
 
 model Lote {
@@ -1680,7 +1680,7 @@ model RoleTemplate {
   id             String           @id @default(uuid())
   name           String           @unique
   description    String?
-  empresaId      String?
+  businessId     String? @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -1947,14 +1947,14 @@ model PasswordResetToken {
 
 model UsuarioPermiso {
   id        String   @id @default(uuid())
-  empresaId String
+  businessId String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId String
   permisoId String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   Permiso   Permiso  @relation(fields: [permisoId], references: [id])
-  Usuario   Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([usuarioId, permisoId])
 }
@@ -2917,7 +2917,7 @@ enum DesignTokenVersionStatus {
 /// «the Owner assigns, Wapsell designs»: role contents change only from the platform admin.
 model RolNegocio {
   id          String              @id @default(uuid())
-  empresaId   String
+  businessId  String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   /// Stable code, unique per Business (the 5 existing roles keep their RolUsuario name).
   codigo      String
@@ -2934,24 +2934,24 @@ model RolNegocio {
   bajaAt      DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
-  Empresa     Empresa             @relation(fields: [empresaId], references: [id])
+  Empresa     Empresa             @relation(fields: [businessId], references: [id])
   Permisos    RolNegocioPermiso[]
 
-  @@unique([empresaId, codigo])
-  @@unique([empresaId, id])
+  @@unique([businessId, codigo])
+  @@unique([businessId, id])
 }
 
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
 model RolNegocioPermiso {
-  empresaId String
+  businessId String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   rolId     String
   permiso   String
   createdAt DateTime   @default(now())
-  Rol       RolNegocio @relation(fields: [empresaId, rolId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Rol       RolNegocio @relation(fields: [businessId, rolId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([rolId, permiso])
-  @@index([empresaId])
+  @@index([businessId])
 }
 
 /// OR-B4-060 C3 (Owner 2026-12-03) — «Pedidos a Wapsell»: what a Business asks Wapsell to do

@@ -34,7 +34,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
   const createInvitation = (email: string) =>
     prisma.invitacion.create({
       data: {
-        empresaId,
+        businessId: empresaId,
         email,
         rol: 'ASISTENTE_LOCAL',
         token: `inv-${randomUUID()}`,
@@ -64,7 +64,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
     if (prisma && empresaId) {
       // OR-B4-041: these operations now leave audit entries.
       await prisma.auditLog.deleteMany({ where: { empresaId } });
-      await prisma.invitacion.deleteMany({ where: { empresaId } });
+      await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
       await prisma.cliente.deleteMany({ where: { empresaId } });
       // Activation also creates the canonical User + Membership + UserEmpresa (S-V1-02).
       const usuarios = await prisma.usuario.findMany({

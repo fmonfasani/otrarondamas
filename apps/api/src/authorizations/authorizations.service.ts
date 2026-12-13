@@ -81,7 +81,7 @@ export class AuthorizationsService {
     // the generic type returned by companyScopeExtension, TypeScript does not
     // resolve the Exact<XOR<...>> that Prisma requires.
     const data: Prisma.AutorizacionUncheckedCreateInput = {
-      empresaId: companyId,
+      businessId: companyId,
       autorizadorId: authorizer.id,
       operacion: dto.operacion,
       entidadAfectada: dto.entidadAfectada,
