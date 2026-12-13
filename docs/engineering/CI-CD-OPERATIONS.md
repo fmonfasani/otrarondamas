@@ -1,6 +1,6 @@
 # CI/CD Operations Runbook
 
-**Last reviewed:** 2026-12-04  
+**Last reviewed:** 2026-12-13  
 **Repository:** `fmonfasani/otrarondamas`
 
 ## Source of truth
@@ -15,12 +15,14 @@ Do not use legacy PM2 deployment instructions or hardcoded server IP addresses f
 
 ## Pull request validation
 
-The required PR status checks on `main` are currently:
+The required PR status checks on `main` are currently documented as:
 
 - `Lint and Type Check`
 - `api-verification`
 - `b3-tenant-isolation`
 - `test (22)`
+
+SonarCloud's `SonarCloud Code Analysis` check is currently not listed among those branch-protection contexts. It is being added as an exact-SHA release gate in `deploy.yml`; repository branch protection should also be updated to require it for PRs, after confirming the SonarCloud analysis is reliably produced for every PR.
 
 The Phase 1 consolidation keeps the required `Lint and Type Check` context and makes it aggregate API lint/typecheck, CI helper verification, and Remix typecheck/lint/tests/build when Remix files or the related workflow change. The frontend dependency audit is visible in PR validation with a warning, while the deployment workflow enforces the same audit as a hard gate.
 
@@ -32,7 +34,7 @@ The `Deploy to Hetzner` workflow:
 
 1. Starts after B4 completes successfully on `main`, or from a manual dispatch on `main`.
 2. Validates the exact 40-character commit SHA and checks out that SHA in the unprivileged gate job.
-3. Verifies B4 and checks B3 for commits that touch B3-scoped files.
+3. Verifies B4, requires the `SonarCloud Code Analysis` Quality Gate to pass for the exact deployment SHA, and checks B3 for commits that touch B3-scoped files.
 4. Packages the deployment scripts from that exact commit as an artifact and verifies their SHA-256 before the privileged job uses them.
 5. Runs API lint/typecheck, API build, API unit tests, dependency audit and Remix quality/security checks.
 6. Uses the protected GitHub environment named `production`.
