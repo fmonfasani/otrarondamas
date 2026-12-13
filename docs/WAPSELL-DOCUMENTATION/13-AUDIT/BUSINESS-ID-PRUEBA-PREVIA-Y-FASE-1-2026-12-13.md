@@ -93,7 +93,7 @@ Tablas: EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Notificacion, N
 
 **Qué hace la migración** (`apps/api/prisma/migrations/20261213030000_business_id_fase_2_columna_doble/migration.sql`):
 
-1. Una función, `wapsell_sincronizar_business_id()`: al insertar, completa la columna que venga vacía con la otra; al actualizar, copia la que cambió; si las dos quedan distintas, rechaza la escritura.
+1. Una función, `wapsell_sincronizar_business_id()`: al insertar, completa la columna que venga vacía con la otra; al actualizar, copia la que cambió; si las dos quedan distintas, rechaza la escritura. Al actualizar, una columna que queda con el mismo valor cuenta como no tocada, porque el trigger no distingue «se asignó su valor actual» de «no se asignó». Por eso `SET "empresaId" = <el actual>, "businessId" = <otro>` mueve la fila al otro negocio en lugar de rechazarse. La API no escribe así: Prisma solo manda una de las dos columnas.
 2. En cada una de las 77 tablas: `ADD COLUMN "businessId" TEXT`, el trigger `"<Tabla>_sincronizar_business_id"`, el backfill y, salvo en `RoleTemplate` y `DevTicket` (empresa opcional), `CHECK ("businessId" IS NOT NULL) NOT VALID`.
 3. En `schema.prisma`, cada uno de los 77 modelos declara `businessIdColumna String? @map("businessId") @ignore`. El cliente de Prisma no lo ve; existe para que `prisma migrate diff` no pida borrar la columna. El nombre no puede ser `businessId` porque el dominio 1 ya lo usa desde la fase 1 para la columna `"empresaId"`.
 
@@ -110,8 +110,8 @@ Tablas: EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Notificacion, N
 
 **Qué no verifiqué en la fase 2:**
 
-- Que `prisma migrate diff` quede vacío con el campo `@ignore` y que no proponga tocar el `CHECK` ni los triggers. Prisma no lee `CHECK` ni triggers al comparar, y otro reporte muestra que sí compara los campos `@ignore` ([prisma/orm#28972](https://github.com/prisma/orm/issues/28972)), pero no lo probé: lo dice el paso «Migrations match schema.prisma» del CI.
-- Que compile y pasen las suites, incluida la nueva: lo dice el CI.
+- ~~Que `prisma migrate diff` quede vacío con el campo `@ignore`.~~ Verificado en el CI de este PR: «No difference detected» en el paso «Migrations match schema.prisma», con la migración, el `CHECK` y los triggers aplicados.
+- Que pasen todas las suites: lo dice el CI de este PR.
 - Cuánto tarda la migración en producción. Con este volumen deberían ser segundos, pero toma un lock exclusivo breve en cada una de las 77 tablas mientras la imagen vieja atiende. Si choca con una transacción larga, la migración falla y el deploy se corta antes de cambiar la imagen (`scripts/deploy-docker.sh:150-157`).
 
 **Consulta para después del deploy (solo lectura), para el Owner:**

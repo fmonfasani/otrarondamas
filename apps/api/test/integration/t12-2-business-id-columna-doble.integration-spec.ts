@@ -116,9 +116,11 @@ describe('T12-2 — businessId como columna doble sincronizada (fase 2)', () => 
     expect(await pair(id)).toEqual({ empresaId: B, businessId: B });
     await system.$executeRaw`UPDATE "Familia" SET "businessId" = ${A} WHERE "id" = ${id}`;
     expect(await pair(id)).toEqual({ empresaId: A, businessId: A });
+    // On UPDATE the trigger cannot tell "set to its current value" from "not set": a column that
+    // keeps its value counts as untouched. So the refusal needs both columns to change, apart.
     expect(
       await failure(
-        system.$executeRaw`UPDATE "Familia" SET "empresaId" = ${A}, "businessId" = ${B}
+        system.$executeRaw`UPDATE "Familia" SET "empresaId" = ${B}, "businessId" = 'otro'
                            WHERE "id" = ${id}`,
       ),
     ).toMatch(/empresaId y businessId difieren en Familia/);
@@ -131,7 +133,7 @@ describe('T12-2 — businessId como columna doble sincronizada (fase 2)', () => 
         system.$executeRaw`INSERT INTO "Familia" ("id", "nombre", "prefijo", "updatedAt")
                            VALUES (gen_random_uuid()::text, 'T12-2 sin negocio', 'TSN', now())`,
       ),
-    ).toMatch(/null value|violates/);
+    ).toMatch(/23502/); // not_null_violation on "empresaId"
   });
 
   it('RLS still applies to the copied business: wapsell_app writes only its own', async () => {
