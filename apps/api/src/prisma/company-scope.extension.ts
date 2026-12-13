@@ -127,8 +127,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Poll',
   'PollOption',
   'PollVote',
-  // Business-id rename, phase 1, domain «avisos y métricas» (D1 §4.4): the Prisma field is
-  // businessId; the database column is still "empresaId" (@map) until phase 2.
+  // Business-id rename, domain «avisos y métricas» (D1 §4.4): since phase 3 the Prisma field
+  // businessId is the database column "businessId"; "empresaId" stays, filled by a trigger.
   'EmailCampaign',
   'EmailLog',
   'EmailPreference',

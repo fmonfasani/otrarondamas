@@ -106,7 +106,7 @@ Tablas: EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Notificacion, N
 
 **Prueba nueva:** `apps/api/test/integration/t12-2-business-id-columna-doble.integration-spec.ts`. Verifica que las 77 tablas tengan la columna y el trigger y ninguna fila distinta; que un insert solo con `empresaId` (la imagen vieja) complete `businessId`, y al revés; que un update de una arrastre la otra y que dos valores distintos se rechacen; y que RLS siga aplicando cuando se escribe solo `businessId`.
 
-**Corrección a la fase 3.** D1 decía que `empresaId` quedaría como campo requerido con `@ignore`. Prisma le quita `create`, `update` y `upsert` a un modelo que tiene un campo requerido ignorado, y lo considera intencional ([prisma/orm#13467](https://github.com/prisma/orm/issues/13467)). Con un campo opcional no pasa. Por eso, en la fase 3, `empresaId` pasa a `String? @ignore` con `DROP NOT NULL` y un `CHECK NOT VALID` propio. D1 §4.4 ya lo dice.
+**Corrección a la fase 3.** D1 decía que `empresaId` quedaría como campo requerido con `@ignore`. Prisma le quita `create`, `update` y `upsert` a un modelo que tiene un campo requerido ignorado, y lo considera intencional ([prisma/orm#13467](https://github.com/prisma/orm/issues/13467)). Con un campo opcional no pasa. La forma final, al escribir el dominio 1, está en §7.
 
 **Qué no verifiqué en la fase 2:**
 
@@ -130,3 +130,38 @@ ROLLBACK;
 ```
 
 Debe devolver 0 filas.
+
+## 7. Fase 3, dominio 1: avisos y métricas pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 2: la rama sale de la del PR de la fase 2 y lo incluye.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 14 modelos de D1 §4.4, dominio 1):
+
+- `businessId String @map("empresaId")` pasa a `businessId String`: el campo que el código ya usa desde la fase 1 ahora es la columna `"businessId"`.
+- `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`: la columna vieja queda declarada, opcional y sin `@ignore`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (9 en total), que corresponde a un índice que ya existe en la base.
+- El código de servicios no cambia: ya usaba `businessId` y los nombres compuestos (`businessId_phoneNumber`, `usuarioId_businessId`, `businessId_email`) siguen iguales. El dominio no tiene SQL crudo: ninguno de los archivos con `$queryRaw`/`$executeRaw` de `apps/api/src` nombra estas tablas.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213040000_business_id_fase_3_avisos/migration.sql`, generada desde el estado de las migraciones anteriores):
+
+1. En las 14 tablas: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"` (Postgres no recorre la tabla porque el `CHECK` validado ya lo garantiza) y se borra el `CHECK`; `DROP NOT NULL` en `"empresaId"`.
+2. Borra las 26 FKs y los 16 índices no únicos que usan `"empresaId"` y los crea sobre `"businessId"` con los nombres que genera Prisma. Las FKs nuevas van `NOT VALID` (regla 4 de §5): valen para toda fila nueva y se validan en la fase 4. Las que apuntaban a `EmailTemplate` y `PhoneNumber` por `("empresaId", "id")` ahora apuntan por `("businessId", "id")`; las que apuntan a `Usuario`, `Cliente` y `Pedido` siguen yendo a su `"empresaId"`, porque esos dominios todavía no pasaron.
+3. Crea los 9 índices únicos sobre `"businessId"` y **deja** los 9 sobre `"empresaId"`.
+
+**Dos correcciones al plan** (D1 §4.4, filas de las fases 3 y 4):
+
+| Antes | Ahora | Por qué |
+|---|---|---|
+| FKs e índices nuevos en la fase 4 | FKs e índices no únicos en la fase 3, en la misma migración | Al apuntar el campo de Prisma a la columna nueva, las relaciones e índices que Prisma declara pasan a esa columna, y el paso B4 del CI («Migrations match schema.prisma») exige que la base coincida. Las políticas RLS no las declara Prisma, así que siguen en la fase 4 |
+| `empresaId String? @ignore` con un `CHECK NOT VALID` | `empresaId String?` común, sin `CHECK` | Prisma tiene que poder declarar los índices únicos viejos, y un campo ignorado no puede ir en `@@unique` (fila de la fase 2). El `CHECK` sobra: el trigger rechaza si `"empresaId"` difiere de `"businessId"`, que ya es `NOT NULL` |
+
+**Por qué quedan los índices únicos viejos.** Entre la migración y el cambio de imagen atiende la imagen de la fase 2 (`scripts/deploy-docker.sh:76`, `:125`, `:150-157`), y si el deploy falla vuelve a esa misma imagen. Su `phoneNumber.upsert` (`apps/api/src/sms-notifications/sms-notifications.service.ts:330`) puede ir a la base como `INSERT … ON CONFLICT ("empresaId", "phoneNumber")`, que falla si ese índice no existe. Es el único `upsert` del dominio; los otros 8 índices quedan por la misma regla y se borran todos en la fase 4.
+
+**Prueba nueva:** `apps/api/test/integration/t12-3-business-id-avisos.integration-spec.ts`. Verifica que en las 14 tablas `"businessId"` sea obligatoria y `"empresaId"` opcional; que ninguna FK ni índice no único use `"empresaId"` y que queden exactamente los 9 únicos; que el `upsert` de la API escriba `"businessId"` y el trigger complete `"empresaId"`; que el `upsert` de la imagen anterior (`ON CONFLICT ("empresaId", "phoneNumber")`) siga funcionando; y que la FK compuesta nueva rechace una campaña con la plantilla de otro negocio. `p18-9` sigue contando 27 FKs compuestas en su módulo, porque cada FK vieja se reemplaza por una nueva.
+
+**Qué no verifiqué:**
+
+- ~~Que `prisma migrate diff` quede vacío, en particular los nombres de índices largos que Prisma recorta (`AnalyticsAggregation_businessId_period_periodStart_eventTyp_key`, calculado con la misma regla que reproduce el nombre viejo) y que no le importe que las FKs estén `NOT VALID`.~~ Verificado en el CI del PR: «No difference detected» en los pasos B4.
+- ~~Que compile y pasen todas las suites con el campo `empresaId` nuevo en los tipos de Prisma.~~ Verificado en el CI del PR: el chequeo de tipos, `test (22)`, `b3-tenant-isolation` y las suites de integración (con `t12-3` y `p18-9`) en verde.
+- Que la política RLS sobre `"empresaId"` siga rápida sin índice no único en esa columna: las 14 tablas están vacías y la política pasa a `"businessId"` en la fase 4.
+
