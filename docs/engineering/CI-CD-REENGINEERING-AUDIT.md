@@ -222,3 +222,22 @@ This audit is paired with a Phase 1 branch that:
 - fixes the diagnostic workflow's missing Actions read permission and removes its no-op retry job.
 
 No production deployment, database migration, or production host operation is part of this branch.
+
+
+## Post-merge evidence — 2026-12-13
+
+The documentation operating-model merge `25e8e819069e49ff2c36b29dd0f8c858ffcba6b8` triggered B4 on `main`. All six B4 shadow/enforce shards and both aggregation checks passed. The deployment workflow then completed API and web deployment to Hetzner.
+
+The deployment job logs confirm:
+
+- Prisma found 71 migrations and reported no pending migrations.
+- The API candidate passed its isolated `/health` preflight and the live `wapsell-api` container reported `healthy`.
+- The web candidate passed its `/api/health` and `/es/auth/login` preflights; the live `wapsell-web` container reported `healthy`.
+
+The same commit had a failed SonarCloud check named `SonarCloud Code Analysis`. Its Quality Gate reported Reliability Rating on New Code below A (D) and Security Rating on New Code below A (E). The deployment workflow did not depend on or inspect this check, so deployment proceeded despite the failed SonarCloud Quality Gate.
+
+### Corrective action
+
+The deployment gate must require the SonarCloud check run with the exact candidate SHA and fail closed when it is missing, pending beyond the timeout, or concludes anything other than `success`. The GitHub token needs `checks: read` for this read-only verification. Branch protection should separately require the SonarCloud status context for PRs once its availability on every PR is confirmed.
+
+The underlying SonarCloud issues remain to be inspected and remediated. Do not weaken the Reliability or Security Quality Gate thresholds to make the pipeline green. This is a release-control correction; it does not itself resolve the underlying code findings.
