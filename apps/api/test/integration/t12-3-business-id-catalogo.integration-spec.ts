@@ -181,8 +181,8 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
       ),
     ).toBe('P2003');
 
-    // Lote is in the stock domain: its column is still "empresaId", its target is now
-    // Producto("businessId", "id").
+    // Lote is in the stock domain: since its own phase 3 it also carries "businessId", and its
+    // target is Producto("businessId", "id").
     const productOfA = await createStoreProduct(system, A, 'T12-3C', 'A', suffix);
     const productOfB = await createStoreProduct(system, B, 'T12-3C', 'B', suffix);
     const lot = (empresaId: string, productoId: string, numeroLote: string) =>

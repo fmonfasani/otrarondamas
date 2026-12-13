@@ -186,14 +186,15 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
     // Mercadería F1a: CompraItem -> the presentation bought: + 1.
     // Mercadería F2b-1: ProductoProveedor -> the box the supplier sells in: + 1.
     expect(fks).toHaveLength(25);
-    expect(fks.map((fk) => fk.name)).toContain('Lote_empresaId_ubicacionId_fkey');
-    expect(fks.map((fk) => fk.name)).toContain('CompraItem_empresaId_presentacionId_fkey');
-    expect(fks.map((fk) => fk.name)).toContain('ProductoProveedor_empresaId_presentacionId_fkey');
+    expect(fks.map((fk) => fk.name)).toContain('Lote_businessId_ubicacionId_fkey');
+    expect(fks.map((fk) => fk.name)).toContain('CompraItem_businessId_presentacionId_fkey');
+    expect(fks.map((fk) => fk.name)).toContain('ProductoProveedor_businessId_presentacionId_fkey');
     const wrong = fks
       .filter((fk) => {
-        const at = fk.columns.indexOf('empresaId');
-        // T-12 fase 3 of the catalog (D1 §4.4): a reference to a product or a presentation goes to
-        // its "businessId", which the phase 2 trigger keeps equal to its "empresaId".
+        // T-12 fase 3 of compras e inventario (D1 §4.4): the module's keys carry "businessId". They
+        // point at "businessId" inside the module and in the catalog, and at "empresaId" of
+        // Usuario until that domain's phase 3; the phase 2 trigger keeps both columns equal.
+        const at = fk.columns.indexOf('businessId');
         const carries = at >= 0 && ['empresaId', 'businessId'].includes(fk.referenced_columns[at]);
         return !carries || fk.on_delete !== 'r' || fk.on_update !== 'r';
       })

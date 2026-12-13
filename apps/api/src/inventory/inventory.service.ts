@@ -298,15 +298,15 @@ export class InventoryService {
   ) {
     // Prisma does not support `cantidad: { gte: <expression with the field> }`
     // in a typed updateMany — a parameterized $executeRaw is used (never
-    // string interpolation) for the atomic conditional UPDATE. empresaId is
-    // explicitly included in the WHERE: $executeRaw does NOT go through
+    // string interpolation) for the atomic conditional UPDATE. The business
+    // ("businessId" since T-12 fase 3) is explicitly included in the WHERE: $executeRaw does NOT go through
     // companyScopeExtension (that extension only intercepts calls to the normal
     // Prisma Client, not raw SQL), so multi-company isolation here is the
     // responsibility of this query, not of the extension.
     const rows = await tx.$executeRaw(Prisma.sql`
       UPDATE "Lote"
       SET "cantidad" = "cantidad" + ${quantity}, "updatedAt" = now()
-      WHERE "id" = ${batchId} AND "empresaId" = ${companyId} AND "cantidad" + ${quantity} >= 0
+      WHERE "id" = ${batchId} AND "businessId" = ${companyId} AND "cantidad" + ${quantity} >= 0
     `);
     return { count: rows };
   }

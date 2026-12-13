@@ -278,3 +278,39 @@ Tablas: Proveedor, ProductoProveedor, Compra, CompraItem, RecepcionCompra, PagoP
 **Qué no cambia:** el SQL crudo. `inventory.service.ts:309` (`UPDATE "Lote" ... WHERE "empresaId" = ...`) sigue usando la columna `"empresaId"`, que existe y la mantiene el trigger de la fase 2; pasa a `"businessId"` en la fase 3 de este dominio. Tampoco cambian el JWT, las políticas RLS, los eventos de Kafka (`kafka.service.ts` arma su propio `empresaId`), los parámetros de ruta ni los demás dominios.
 
 **Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores de main (dos mensajes de `b3-devolucion-proveedor-item` y `b3-tenant-isolation` ahora nombran `businessId` en vez de `empresaId`: son las pruebas que crean una línea sin negocio a propósito); los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores. **No verificado en local:** las suites de integración; las corre el CI de este PR.
+
+## 13. Fase 3, dominio 4: compras e inventario pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 de este dominio (§12, PR 483, ya en `main`). Sigue el mismo esquema que §11.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 11 modelos de §12):
+
+- `businessId String @map("empresaId")` pasa a `businessId String`, y `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (9 en total: `Compra` 1, `DevolucionProveedor` 1, `Lote` 2, `Proveedor` 2, `RecepcionCompra` 1, `Ubicacion` 2), que corresponde a un índice que ya existe en la base.
+- Las relaciones de `Compra`, `RecepcionCompra`, `PagoProveedor`, `DevolucionProveedor` y `MovimientoStock` hacia `Usuario` siguen apuntando a `[empresaId, id]` de `Usuario` hasta la fase 3 de identidad.
+
+**Qué cambia en el código:**
+
+- `apps/api/src/inventory/inventory.service.ts:309`: el `UPDATE "Lote"` en SQL crudo filtra por `"businessId"` en vez de `"empresaId"`. Era el único SQL crudo de `src` sobre estas tablas.
+- `apps/api/src/prisma/company-scope.extension.ts`: el comentario del grupo dice que desde la fase 3 el campo es la columna `"businessId"`.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213070000_business_id_fase_3_compras/migration.sql`):
+
+1. En las 11 tablas: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`.
+2. Crea los 9 índices únicos sobre `"businessId"` antes de mover las FKs y deja los 9 sobre `"empresaId"`. Además crea `Ubicacion_una_principal_por_businessId`, espejo del índice único parcial `Ubicacion_una_principal_por_negocio` (una sola ubicación principal por negocio, de `20261120010000_ubicacion_principal`), que Prisma no declara. Ese paso lo agregué a mano sobre lo que genera la herramienta.
+3. Borra las 34 FKs propias del dominio y las crea sobre `"businessId"`, `NOT VALID`. Las 5 que van a `Usuario` mantienen su destino `"empresaId"`.
+4. Ninguna tabla de otro dominio apunta a estas y el dominio no tiene índices no únicos sobre `"empresaId"`.
+
+Filas en producción (conteo del Owner del 2026-12-13): MovimientoStock 18, Lote 10, Ubicacion 4; el resto 0.
+
+**Triggers que siguen escribiendo `"empresaId"`:** `wapsell_lote_ubicacion_principal` (un lote sin ubicación va a la principal) y `wapsell_ubicacion_principal_de_empresa` insertan y buscan por `"empresaId"`. Siguen funcionando porque el trigger de la fase 2 de `Lote` (`Lote_sincronizar_business_id`) corre antes que `Lote_ubicacion_principal` (Postgres los ejecuta en orden alfabético) y completa `"empresaId"`. Lo prueba la nueva t12-3. Hay que pasarlos a `"businessId"` antes de borrar la columna vieja.
+
+**Comprobado en local** (Postgres 16, base nueva): `prisma migrate deploy` aplica todas las migraciones y `prisma migrate diff --from-url --to-schema-datamodel` da «No difference detected»; `prisma validate`; `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de base; los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores. Contra esa base corrieron en verde la nueva t12-3, `p18-5`, `p19-7` y la t12-3 del catálogo.
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-compras.integration-spec.ts`. Verifica la nulidad en las 11 tablas; que ninguna FK ni índice no único del dominio use `"empresaId"` y que queden exactamente los 10 únicos (9 más el parcial); que solo las 5 FKs hacia `Usuario` apunten a un `"empresaId"`; el `upsert` de la API sobre `businessId_nombre` de `Proveedor` y el de la imagen anterior con `ON CONFLICT ("empresaId", "nombre")`; que un lote escrito solo con `businessId` quede en la ubicación principal y que no haya dos principales; y que la clave compuesta de `Lote` → `Ubicacion` rechace otro negocio.
+- `p18-5` (claves compuestas de compras) espera los nombres nuevos de las FKs (`Lote_businessId_ubicacionId_fkey`, `CompraItem_businessId_presentacionId_fkey`, `ProductoProveedor_businessId_presentacionId_fkey`) y la columna de origen `"businessId"`.
+- La t12-3 del catálogo solo cambia un comentario sobre `Lote`.
+
+**No verificado en local:** el resto de las suites de integración; las corre el CI del PR.
