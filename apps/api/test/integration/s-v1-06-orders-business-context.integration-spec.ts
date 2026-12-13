@@ -381,7 +381,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       productoId: freshProduct.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',

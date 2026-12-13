@@ -186,7 +186,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
       where: { id: paymentB.id },
       select: { notas: true, businessId: true },
     });
-    expect(record).toEqual({ notas: null, empresaId: companyB.id });
+    expect(record).toEqual({ notas: null, businessId: companyB.id });
   });
 
   it('PAY-03: public service listing remains bounded by an A-owned Compra', async () => {
@@ -216,7 +216,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
       where: { id: returnRecordB.id },
       select: { motivo: true, businessId: true },
     });
-    expect(record).toEqual({ motivo: 'B original', empresaId: companyB.id });
+    expect(record).toEqual({ motivo: 'B original', businessId: companyB.id });
   });
 
   it('DEV-03: public service listing remains bounded by an A-owned Compra', async () => {

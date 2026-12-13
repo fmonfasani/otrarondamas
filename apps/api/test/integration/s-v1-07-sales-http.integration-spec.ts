@@ -527,7 +527,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       productoId: productA.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',

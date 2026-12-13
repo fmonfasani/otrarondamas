@@ -315,7 +315,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
       where: { id: batchA.id },
       select: { cantidad: true, businessId: true },
     });
-    expect(batch).toEqual({ cantidad: new Prisma.Decimal(12), empresaId: companyA.id });
+    expect(batch).toEqual({ cantidad: new Prisma.Decimal(12), businessId: companyA.id });
   });
 
   it('RAW-02: the production raw-SQL method cannot update a B-owned lote when invoked with A context', async () => {

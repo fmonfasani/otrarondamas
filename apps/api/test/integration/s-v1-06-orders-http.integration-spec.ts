@@ -568,7 +568,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',
       motivo: 'Venta',

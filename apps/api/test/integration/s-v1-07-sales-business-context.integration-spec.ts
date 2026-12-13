@@ -377,7 +377,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const movements = await prisma.movimientoStock.findMany({ where: { referenciaId: sale.id } });
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       productoId: productA.id,
       loteId: batchA.id,
       tipoMovimiento: 'Salida',
