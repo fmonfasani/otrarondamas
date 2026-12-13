@@ -20,6 +20,8 @@ const DOMAIN = [
   'UsuarioPermiso',
 ];
 const GLOBAL = 'RoleTemplate';
+/** DOMAIN plus GLOBAL, in the same byte order: "RoleTemplate" sorts before "UsuarioPermiso". */
+const ALL = [...DOMAIN.slice(0, 6), GLOBAL, ...DOMAIN.slice(6)];
 
 describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', () => {
   let system: PrismaService;
@@ -87,11 +89,11 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     >`
       SELECT table_name::text AS table, column_name::text AS column, is_nullable::text AS nullable
       FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = ANY(${[...DOMAIN, GLOBAL]})
+      WHERE table_schema = 'public' AND table_name = ANY(${ALL})
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      [...DOMAIN, GLOBAL].flatMap((table) => [
+      ALL.flatMap((table) => [
         { table, column: 'businessId', nullable: table === GLOBAL ? 'YES' : 'NO' },
         { table, column: 'empresaId', nullable: 'YES' },
       ]),
