@@ -129,8 +129,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'AnalyticsAggregation',
   'AnalyticsDashboard',
   'AnalyticsEvent',
-  // Business-id rename, phase 1, domain «catálogo» (D1 §4.4): the Prisma field is businessId; the
-  // column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  // Business-id rename, domain «catálogo» (D1 §4.4): since phase 3 the Prisma field businessId is
+  // the database column "businessId"; "empresaId" stays, filled by a trigger.
   'Familia',
   'Subfamilia',
   'Tipo',

@@ -829,8 +829,8 @@ model Entrega {
 
 model Familia {
   id                String              @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre            String
   prefijo           String              @db.Char(3)
   activo            Boolean             @default(true)
@@ -845,9 +845,12 @@ model Familia {
   Oferta            Oferta[]
 
   @@unique([businessId, nombre])
+  @@unique([empresaId, nombre]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, prefijo])
+  @@unique([empresaId, prefijo]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   /// ADR-DAT-020: lets a new reference carry the business (Oferta, stage C3).
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Invitacion {
@@ -1297,8 +1300,8 @@ model Permiso {
 
 model Presentacion {
   id                String              @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   productoId        String
   nombre            String
   /// How many base units it holds (pack x6 → 6). Stock is always counted in base units.
@@ -1322,13 +1325,15 @@ model Presentacion {
 
   @@unique([productoId, nombre])
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, codigoBarras])
+  @@unique([empresaId, codigoBarras]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Producto {
   id                      String                    @id @default(uuid())
-  businessId              String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId              String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre                  String
   codigoInterno           String
   codigoBarras            String?
@@ -1387,7 +1392,9 @@ model Producto {
   PropuestaCatalogoBase PropuestaCatalogoBase[]
 
   @@unique([businessId, codigoInterno])
+  @@unique([empresaId, codigoInterno]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, catalogoBaseItemId])
 }
 
@@ -1397,8 +1404,8 @@ model Producto {
 /// deleted: it ends (`hasta`), and the lines it priced keep pointing at it.
 model Oferta {
   id                  String           @id @default(uuid())
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre              String
   tipo                TipoOferta
   /// PORCENTAJE: the percent off the list price.
@@ -1422,14 +1429,15 @@ model Oferta {
   VentaItem           VentaItem[]
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, hasta])
 }
 
 /// The products of an offer that is not by category.
 model OfertaProducto {
   id         String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   ofertaId   String
   productoId String
   createdAt  DateTime @default(now())
@@ -1449,8 +1457,8 @@ model OfertaProducto {
 /// `aplicadas` without creating a product twice.
 model ImportacionCatalogo {
   id             String            @id @default(uuid())
-  businessId     String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   /// Who uploaded it (kept as data, like the audit trail's actor).
   usuarioId      String
   archivoNombre  String
@@ -1471,6 +1479,7 @@ model ImportacionCatalogo {
   Empresa        Empresa           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, createdAt])
 }
 
@@ -1482,8 +1491,8 @@ enum EstadoImportacion {
 
 model ProductoFoto {
   id               String   @id @default(uuid())
-  businessId       String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId       String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   productoId       String
   orden            Int
   storageKey       String
@@ -1612,8 +1621,8 @@ model RecepcionCompra {
 
 model ReglaFidelizacion {
   id                  String         @id @default(uuid())
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre              String
   nivelRequerido      NivelFidelidad
   descuentoPorcentaje Decimal        @db.Decimal(5, 2)
@@ -1635,6 +1644,7 @@ model ReglaFidelizacion {
   VentaItem           VentaItem[]
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model RoleCapability {
@@ -1680,8 +1690,8 @@ model RoleTemplate {
 
 model Subfamilia {
   id                String              @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   familiaId         String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1700,12 +1710,13 @@ model Subfamilia {
   @@unique([familiaId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Subtipo {
   id                String              @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   tipoId            String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1721,12 +1732,13 @@ model Subtipo {
   @@unique([tipoId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Tipo {
   id                String              @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   subfamiliaId      String
   nombre            String
   prefijo           String              @db.Char(3)
@@ -1743,6 +1755,7 @@ model Tipo {
   @@unique([subfamiliaId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// OR-B4-015 / R8-INV-003 (#166): where the stock is. Every business has one main location
@@ -3508,8 +3521,8 @@ enum EstadoCatalogoBase {
 /// Only the product's data travels (a snapshot): never its price or cost.
 model PropuestaCatalogoBase {
   id                 String                  @id @default(uuid())
-  businessId         String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId         String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   productoId         String
   usuarioId          String
   /// { nombre, marca, gtin, unidadBase, categoria, subcategoria, presentaciones } when proposed.
@@ -3526,6 +3539,7 @@ model PropuestaCatalogoBase {
   Producto           Producto                @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, createdAt])
   @@index([businessId, productoId])
 }

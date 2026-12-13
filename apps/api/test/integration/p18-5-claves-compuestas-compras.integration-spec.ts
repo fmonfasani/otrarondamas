@@ -192,7 +192,9 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
     const wrong = fks
       .filter((fk) => {
         const at = fk.columns.indexOf('empresaId');
-        const carries = at >= 0 && fk.referenced_columns[at] === 'empresaId';
+        // T-12 fase 3 of the catalog (D1 §4.4): a reference to a product or a presentation goes to
+        // its "businessId", which the phase 2 trigger keeps equal to its "empresaId".
+        const carries = at >= 0 && ['empresaId', 'businessId'].includes(fk.referenced_columns[at]);
         return !carries || fk.on_delete !== 'r' || fk.on_update !== 'r';
       })
       .map((fk) => fk.name);

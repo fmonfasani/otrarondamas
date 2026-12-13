@@ -183,3 +183,34 @@ Tablas: Familia, Subfamilia, Tipo, Subtipo, Producto, ProductoFoto, Presentacion
 **Verificado en local** (dependencias instaladas con el sí del Owner del 2026-12-13): `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores que ya tenía main en pruebas, ninguno nuevo; las 122 suites unitarias en verde. **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI de este PR.
 
 Primera corrida del CI: fallaron las pruebas de integración que leían `empresaId` en respuestas del catálogo (`s-v1-04`, `s-v1-10`, `s-v1-store-01`, `s-v1-store-02`) y el spike `p18-3-rls`, cuyo esquema propio copia los nombres de campo de `schema.prisma` para correr la extensión real de alcance por empresa. Se actualizaron esas pruebas a `businessId` y el `Producto` del spike a `businessId @map("empresaId")`, igual que el esquema real; las políticas del spike no cambian porque la columna sigue siendo `"empresaId"`.
+
+## 9. Fase 3, dominio 2: el catálogo pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 del catálogo (§8): la rama sale de la de ese PR y lo incluye. Sigue el mismo esquema que §7.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 12 modelos de §8):
+
+- `businessId String @map("empresaId")` pasa a `businessId String`.
+- `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (14 en total), que corresponde a un índice que ya existe en la base.
+- Las relaciones que entran desde otros dominios ya decían `references: [businessId, id]` desde la fase 1; ahora eso es la columna `"businessId"`.
+- El código de servicios no cambia. El SQL crudo que nombra tablas del catálogo con `"empresaId"` sigue funcionando: la columna existe y el trigger la mantiene igual a `"businessId"`.
+- Las respuestas que devuelven filas completas del catálogo vuelven a traer `empresaId`, con el mismo valor que `businessId`, porque el campo está declarado otra vez. Se va en la fase 6, cuando se borra la columna. Prisma 5.22 solo puede ocultarlo con la función en vista previa `omitApi`, que no vale la pena activar para esto. El CI lo mostró en `s-v1-10` LH-16, que compara la lista exacta de claves de una regla de fidelización.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213050000_business_id_fase_3_catalogo/migration.sql`, generada desde el estado de las migraciones anteriores):
+
+1. En las 12 tablas: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`.
+2. Crea los 14 índices únicos sobre `"businessId"` **antes** de mover las FKs, porque las FKs que apuntan al catálogo los usan como destino; deja los 14 sobre `"empresaId"`.
+3. Borra las 29 FKs propias del catálogo y los 5 índices no únicos sobre `"empresaId"` y los crea sobre `"businessId"`, con las FKs `NOT VALID`.
+4. Las 18 FKs de otros dominios que apuntan al catálogo (`CartItem`, `CompraItem`, `DevolucionClienteItem`, `DevolucionProveedorItem`, `Lote`, `MovimientoStock`, `PedidoItem`, `ProductoProveedor`, `VentaItem`) se borran y se crean con el **mismo nombre y la misma columna de origen**, apuntando a `("businessId", "id")` de la tabla del catálogo, `NOT VALID`. Su origen pasa a `"businessId"` en la fase 3 de su dominio.
+
+El catálogo tiene filas en producción (conteo del Owner, §3: Producto 13, Familia 5, Subfamilia, Tipo y Subtipo 13, ProductoFoto 7). El `VALIDATE` y los índices nuevos las recorren; con ese volumen no hay bloqueo apreciable. Los `VALIDATE` de las FKs quedan para la fase 4.
+
+**Comprobado en local:** `prisma migrate diff --from-schema-datamodel` (schema de la fase 1) `--to-schema-datamodel` (este schema) da las mismas sentencias que la migración, salvo que Prisma junta los dos cambios de nulidad de cada tabla en un solo `ALTER TABLE` y no escribe ni el `CHECK` ni `NOT VALID`; `prisma validate`; `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de base; las 122 suites unitarias en verde.
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-catalogo.integration-spec.ts`. Verifica la nulidad en las 12 tablas; que ninguna FK ni índice no único del catálogo use `"empresaId"` y que queden exactamente los 14 únicos; que ninguna FK de la base apunte al `"empresaId"` del catálogo; el `upsert` de la API sobre `businessId_nombre` y el de la imagen anterior con `ON CONFLICT ("empresaId", "nombre")`; y que las claves compuestas nuevas rechacen otro negocio dentro del catálogo (`Subfamilia` → `Familia`) y desde otro dominio (`Lote` → `Producto`).
+- `p18-6` (claves compuestas del catálogo) ahora exige que cada FK lleve `"businessId"` de los dos lados; `p18-5` (compras e inventario) acepta que la referencia a un producto o presentación vaya a `"businessId"`. `p18-4` ya aceptaba las dos columnas. `t12-2` solo cambia un comentario: una fila sin negocio sigue rechazándose con `23502`, ahora por `"businessId"`.
+
+**No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI del PR.
