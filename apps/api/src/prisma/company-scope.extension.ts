@@ -135,8 +135,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ImportacionCatalogo',
   'PropuestaCatalogoBase',
   'ReglaFidelizacion',
-  // Business-id rename, phase 1, domain «personal y permisos» (D1 §4.4): the Prisma field is
-  // businessId; the column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  // Business-id rename, domain «personal y permisos» (D1 §4.4): since phase 3 the Prisma field
+  // businessId is the database column "businessId"; "empresaId" stays, filled by a trigger.
   // RoleTemplate is in the same domain but stays in GLOBAL_MODELS.
   'RolNegocio', // OR-B4-060 stage C
   'RolNegocioPermiso',

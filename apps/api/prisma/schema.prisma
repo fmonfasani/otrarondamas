@@ -112,8 +112,8 @@ model AuditLog {
 
 model Autorizacion {
   id                String       @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   autorizadorId     String
   operacion         String
   entidadAfectada   String?
@@ -129,6 +129,7 @@ model Autorizacion {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Caja {
@@ -642,8 +643,8 @@ model DevolucionProveedorItem {
 
 model DocumentoLegajo {
   id            String              @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   legajoId      String
   tipo          TipoDocumentoLegajo
   rutaArchivo   String
@@ -855,8 +856,8 @@ model Familia {
 
 model Invitacion {
   id            String     @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   email         String
   rol           RolUsuario
   token         String     @unique
@@ -871,8 +872,8 @@ model Invitacion {
 
 model Legajo {
   id                        String            @id @default(uuid())
-  businessId                String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId                 String?           @unique
   clienteId                 String?           @unique
   cuit                      String?
@@ -905,8 +906,11 @@ model Legajo {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, usuarioId])
+  @@unique([empresaId, usuarioId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([clienteId, businessId])
+  @@unique([clienteId, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Lote {
@@ -1680,8 +1684,8 @@ model RoleTemplate {
   id             String           @id @default(uuid())
   name           String           @unique
   description    String?
-  businessId     String? @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String?
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   RoleCapability RoleCapability[]
@@ -1947,8 +1951,8 @@ model PasswordResetToken {
 
 model UsuarioPermiso {
   id        String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId String
   permisoId String
   createdAt DateTime @default(now())
@@ -2917,8 +2921,8 @@ enum DesignTokenVersionStatus {
 /// «the Owner assigns, Wapsell designs»: role contents change only from the platform admin.
 model RolNegocio {
   id          String              @id @default(uuid())
-  businessId  String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId  String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   /// Stable code, unique per Business (the 5 existing roles keep their RolUsuario name).
   codigo      String
   nombre      String
@@ -2938,13 +2942,15 @@ model RolNegocio {
   Permisos    RolNegocioPermiso[]
 
   @@unique([businessId, codigo])
+  @@unique([empresaId, codigo]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
 model RolNegocioPermiso {
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   rolId     String
   permiso   String
   createdAt DateTime   @default(now())

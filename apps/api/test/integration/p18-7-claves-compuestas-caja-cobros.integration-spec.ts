@@ -147,8 +147,11 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(fks).toHaveLength(23);
     const wrong = fks
       .filter((fk) => {
-        const at = fk.columns.indexOf('empresaId');
-        const carries = at >= 0 && fk.referenced_columns[at] === 'empresaId';
+        // T-12 fase 3 de personal y permisos (D1 §4.4): Autorizacion lleva y apunta a "businessId";
+        // ArqueoCaja sigue con "empresaId" y apunta a "businessId" de Autorizacion.
+        const own = fk.columns.includes('businessId') ? 'businessId' : 'empresaId';
+        const at = fk.columns.indexOf(own);
+        const carries = at >= 0 && ['businessId', 'empresaId'].includes(fk.referenced_columns[at]);
         return !carries || fk.on_delete !== 'r' || fk.on_update !== 'r';
       })
       .map((fk) => fk.name);

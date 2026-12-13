@@ -231,3 +231,33 @@ Tablas: Invitacion, Legajo, DocumentoLegajo, RolNegocio, RolNegocioPermiso, Role
 **Qué no cambia:** el SQL crudo (la columna sigue siendo `"empresaId"`), el JWT, las políticas RLS, los parámetros de ruta y los demás dominios.
 
 **Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los mismos 181 errores de main; los scripts de `prisma/` sin errores nuevos; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores. **No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI de este PR.
+
+## 11. Fase 3, dominio 3: personal y permisos pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 de este dominio (§10): la rama sale de la de ese PR y lo incluye. Sigue el mismo esquema que §9.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 8 modelos de §10):
+
+- En las 7 tablas del negocio, `businessId String @map("empresaId")` pasa a `businessId String`; en `RoleTemplate`, `businessId String? @map("empresaId")` pasa a `businessId String?`, porque es global y la columna sigue siendo opcional.
+- `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (6 en total: `Autorizacion` 1, `Legajo` 3, `RolNegocio` 2), que corresponde a un índice que ya existe en la base.
+- Las relaciones hacia `Usuario` y `Cliente` siguen apuntando a `[empresaId, id]` de esos modelos hasta su propia fase 3. `ArqueoCaja` y `AuditLog` conservan su campo `empresaId` y apuntan a `[businessId, id]` de `Autorizacion`.
+- El código de servicios no cambia. Las respuestas que devuelven filas completas de estas tablas vuelven a traer `empresaId`, con el mismo valor que `businessId`, igual que en §9.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213060000_business_id_fase_3_personal/migration.sql`):
+
+1. En las 7 tablas del negocio: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`. `RoleTemplate` no se toca: sus dos columnas ya son opcionales.
+2. Crea los 6 índices únicos sobre `"businessId"` antes de mover las FKs; deja los 6 sobre `"empresaId"`.
+3. Borra las 10 FKs propias del dominio y el índice `RolNegocioPermiso_empresaId_idx` y los crea sobre `"businessId"`, con las FKs `NOT VALID`. Las que van a `Usuario` y `Cliente` mantienen su destino `"empresaId"`.
+4. Las 2 FKs de otros dominios que apuntan a `Autorizacion` (`ArqueoCaja_empresaId_autorizacionId_fkey` y `AuditLog_empresaId_autorizacionId_fkey`) se crean con el mismo nombre y la misma columna de origen, apuntando a `Autorizacion("businessId", "id")`, `NOT VALID`.
+
+Filas en producción (conteo del Owner del 2026-12-13): RolNegocioPermiso 664, RolNegocio 32, Legajo 3, DocumentoLegajo 2, Invitacion 1; RoleTemplate, Autorizacion y UsuarioPermiso 0. El `VALIDATE` y los índices nuevos las recorren; con ese volumen no hay bloqueo apreciable.
+
+**Comprobado en local:** `prisma migrate diff --from-schema-datamodel` (schema de la fase 1) `--to-schema-datamodel` (este schema) da las mismas sentencias que la migración, con las mismas diferencias que en §9; `prisma validate`; `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de base; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores.
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-personal.integration-spec.ts`. Verifica la nulidad en las 7 tablas y en `RoleTemplate`; que ninguna FK ni índice no único del dominio use `"empresaId"` y que queden exactamente los 6 únicos; que ninguna FK de la base apunte al `"empresaId"` del dominio; el `upsert` de la API sobre `businessId_codigo` de `RolNegocio` y el de la imagen anterior con `ON CONFLICT ("empresaId", "codigo")`; y que las claves compuestas nuevas rechacen otro negocio dentro del dominio (`RolNegocioPermiso` → `RolNegocio`) y desde otro dominio (`AuditLog` → `Autorizacion`).
+- `p18-7` (claves compuestas de caja y cobros) ahora acepta que la FK de `Autorizacion` lleve `"businessId"` y que `ArqueoCaja` apunte al `"businessId"` de `Autorizacion`. `p18-9` ya aceptaba las dos columnas.
+
+**No verificado en local:** las suites de integración (necesitan Postgres); las corre el CI del PR.
