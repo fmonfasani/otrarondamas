@@ -126,11 +126,11 @@ describe('P3-2 — devoluciones', () => {
     await prisma.lote.updateMany({ where: { productoId: product.id }, data: { cantidad: 20 } });
     lotId = (await prisma.lote.findFirstOrThrow({ where: { productoId: product.id } })).id;
     const caja = await prisma.caja.create({
-      data: { empresaId: company.id, fondoFijo: 0, estado: 'ABIERTA' },
+      data: { businessId: company.id, fondoFijo: 0, estado: 'ABIERTA' },
     });
     await prisma.aperturaCaja.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         cajaId: caja.id,
         usuarioId: people.owner.usuarioId,
         montoInicial: 1000,
@@ -154,14 +154,14 @@ describe('P3-2 — devoluciones', () => {
     });
     await prisma.devolucionCliente.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.arqueoCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
-    await prisma.movimientoCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
+    await prisma.arqueoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
+    await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.cierreCaja.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.aperturaCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cierreCaja.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.aperturaCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.message.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.conversationAssociation.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.conversationParticipant.deleteMany({ where: { businessId: { in: companies } } });

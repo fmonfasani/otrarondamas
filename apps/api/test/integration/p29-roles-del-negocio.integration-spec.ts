@@ -51,7 +51,7 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
     });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.rolNegocio.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.empresa.deleteMany({ where: { id: { in: ids } } });

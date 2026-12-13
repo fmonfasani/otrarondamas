@@ -87,7 +87,7 @@ describe('P15-1 — auditoría del negocio', () => {
       data: { nombre: `P15-1 otro ${suffix}`, slug: `p15-1-otro-${suffix}`, configuracion: {} },
       select: { id: true },
     });
-    await prisma.caja.create({ data: { empresaId: shop.id, fondoFijo: 0 } });
+    await prisma.caja.create({ data: { businessId: shop.id, fondoFijo: 0 } });
     await person(shop.id, 'OWNER', 'owner', [
       'productos.gestionar',
       'audit.leer',
@@ -126,9 +126,9 @@ describe('P15-1 — auditoría del negocio', () => {
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-    await prisma.movimientoCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
-    await prisma.aperturaCaja.deleteMany({ where: { Caja: { empresaId: { in: companies } } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
+    await prisma.aperturaCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });

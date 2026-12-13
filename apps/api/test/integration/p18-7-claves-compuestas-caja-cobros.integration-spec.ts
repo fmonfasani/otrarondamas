@@ -42,9 +42,9 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   const customer = await prisma.cliente.create({
     data: { empresaId: id, nombre: `P18-7 Customer ${label}` },
   });
-  const register = await prisma.caja.create({ data: { empresaId: id, fondoFijo: 0 } });
+  const register = await prisma.caja.create({ data: { businessId: id, fondoFijo: 0 } });
   const opening = await prisma.aperturaCaja.create({
-    data: { empresaId: id, cajaId: register.id, usuarioId: user.id, montoInicial: 100 },
+    data: { businessId: id, cajaId: register.id, usuarioId: user.id, montoInicial: 100 },
   });
   const authorization = await prisma.autorizacion.create({
     data: { businessId: id, autorizadorId: user.id, operacion: 'P18-7' },
@@ -108,12 +108,12 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     await prisma.pago.deleteMany({ where: { empresaId } });
     await prisma.deuda.deleteMany({ where: { empresaId } });
     await prisma.cuentaCorriente.deleteMany({ where: { empresaId } });
-    await prisma.cierreCaja.deleteMany({ where: { empresaId } });
-    await prisma.arqueoCaja.deleteMany({ where: { empresaId } });
-    await prisma.movimientoCaja.deleteMany({ where: { empresaId } });
-    await prisma.aperturaCaja.deleteMany({ where: { empresaId } });
+    await prisma.cierreCaja.deleteMany({ where: { businessId: empresaId } });
+    await prisma.arqueoCaja.deleteMany({ where: { businessId: empresaId } });
+    await prisma.movimientoCaja.deleteMany({ where: { businessId: empresaId } });
+    await prisma.aperturaCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
-    await prisma.caja.deleteMany({ where: { empresaId } });
+    await prisma.caja.deleteMany({ where: { businessId: empresaId } });
     await prisma.cliente.deleteMany({ where: { empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
@@ -163,7 +163,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(
       await rejection(
         prisma.aperturaCaja.create({
-          data: { empresaId: A.id, cajaId: B.register, usuarioId: A.user, montoInicial: 0 },
+          data: { businessId: A.id, cajaId: B.register, usuarioId: A.user, montoInicial: 0 },
         }),
       ),
     ).toBe('P2003');
@@ -171,7 +171,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
       await rejection(
         prisma.movimientoCaja.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             cajaId: A.register,
             aperturaCajaId: A.opening,
             usuarioId: B.user,
@@ -186,7 +186,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
       await rejection(
         prisma.arqueoCaja.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             cajaId: A.register,
             aperturaCajaId: A.opening,
             usuarioId: A.user,
@@ -207,7 +207,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(
       await rejection(
         prisma.cierreCaja.create({
-          data: { empresaId: A.id, aperturaCajaId: B.opening, usuarioId: A.user, montoFinal: 0 },
+          data: { businessId: A.id, aperturaCajaId: B.opening, usuarioId: A.user, montoFinal: 0 },
         }),
       ),
     ).toBe('P2003');
@@ -255,7 +255,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(await rejection(prisma.cliente.delete({ where: { id: A.customer } }))).toBe('P2003');
     expect(
       await rejection(
-        prisma.aperturaCaja.update({ where: { id: A.opening }, data: { empresaId: B.id } }),
+        prisma.aperturaCaja.update({ where: { id: A.opening }, data: { businessId: B.id } }),
       ),
     ).toBe('P2003');
     expect(
