@@ -49,7 +49,7 @@ Fuente: `wapsell:apps/wapsell-remix/UPGRADE-ERP-BPMN-DATA-INTEGRATION.md:304-321
 
 Ajustes sobre la auditoría D.3 (`:245-260`):
 
-1. **Columna de empresa:** `businessId` (decisión del Owner, 2026-12-13). Las FK compuestas `(businessId, …)` hacia `Pedido`, `Venta`, `Caja` y `DevolucionCliente` apuntan a su `(empresaId, id)` en la base mientras esas tablas no pasen la etapa 4 de D1 §4.4; el patrón ya existe en `Cart.businessId` → `Cliente.empresaId` (`apps/api/prisma/schema.prisma:181`). En Prisma, esas tablas ya se ven como `businessId` desde la etapa 2.
+1. **Columna de empresa:** `businessId` (decisión del Owner, 2026-12-13). Las FK compuestas `(businessId, …)` hacia `Pedido`, `Venta`, `Caja` y `DevolucionCliente` necesitan el `UNIQUE ("businessId", id)` de esas tablas, que crea la fase 2 del renombre (D1 §4.4). Por eso la fase 1 del motor va **después** de la fase 2 del renombre en esos dominios.
 2. **Vínculo con el diseño:** `ProcessVersion` guarda `devProcesoVersionId` (nullable, sin FK entre planos) para saber de qué versión de Gestión de Desarrollo salió. El XML se **copia** al publicar: `DevProcesoVersion` es de plataforma y `wapsell_app` no la puede leer (`20261208040000_gestion_desarrollo_procesos/migration.sql:1-4`).
 3. **Hash completo:** `ProcessVersion.hash` = SHA-256 de 64 caracteres hex. El de `DevProcesoVersion` se trunca a 16 (`apps/api/src/platform-admin/development/architecture.service.ts:185`). Sirve para mostrar, no para identificar una versión ejecutable.
 4. **`ProcessInstance.businessKey` tipado:** `businessKeyType` (`PEDIDO`, `DEVOLUCION`, `COMPRA`, `CAJA`…) + `businessKeyId`, con índice único parcial `(businessId, versionId, businessKeyType, businessKeyId)` mientras la instancia está activa. Así no hay dos instancias vivas del mismo proceso para el mismo pedido.
@@ -197,7 +197,7 @@ El modo sombra es lo que da el **mapa de correcciones**: cada desvío es un proc
 | Fase | Entregable | Necesita |
 |---|---|---|
 | 0 | Esta spec + D1 + F1 aprobadas | Owner |
-| 1 | Tablas del motor (categoría A) + publicación desde `DevProcesoVersion` + validador de perfil | D1, D2 |
+| 1 | Tablas del motor (categoría A) + publicación desde `DevProcesoVersion` + validador de perfil | D1, D2, y la fase 2 del renombre `businessId` (D1 §4.4) |
 | 2 | Runtime 0.1 + registro con capacidades de PR-01 + worker + outbox. Todo en `SHADOW` | Fase 1 |
 | 3 | Perfil 0.2 (timers). Reemplazo de `order-deadline` y vencimiento de checkout | Fase 2 |
 | 4 | PR-01 en `ON` para un negocio piloto | Fase 3 + desvíos de PR-01 corregidos |

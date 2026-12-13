@@ -101,7 +101,7 @@ No se aprueban una por una en este documento: cada una entra con su PR y su anex
 | T-9 | `Reembolso` | `PENDIENTE_MANUAL` no tiene salida; `EN_PROCESO` no lo usa nadie | `schema.prisma:1969-1976`; `devoluciones.service.ts:684` | B1 (columnas de cierre manual) |
 | T-10 | `Pedido` | La creación no deja auditoría (I-06); no hay historial formal de transiciones | `apps/api/src/store/store.service.ts:467-545` (sin `recordAudit`); auditoría `:614` | A (historial en el motor) o B1 (`PedidoTransicion`) |
 | T-11 | `Deuda`, `CuentaCorriente`, `AplicacionPago` | Ningún código las usa (I-08) | auditoría `:692` | **Ninguna**: la enmienda no autoriza borrarlas; es una decisión de producto pendiente |
-| T-12 | Columna de empresa en 77 tablas | El schema usa dos nombres para lo mismo: `empresaId` y `businessId` | §4.4 | B2 (renombre, en etapas) |
+| T-12 | Columna de empresa en 77 tablas | El schema usa dos nombres para lo mismo: `empresaId` y `businessId` | §4.4 | B1 (fase 2) + B2 (fases 4 y 6) |
 
 ### 4.4 T-12: unificar la columna de empresa en `businessId` (decisión del Owner, 2026-12-13)
 
@@ -124,19 +124,47 @@ El Owner decidió usar siempre `businessId`: las tablas nuevas nacen con `busine
 | Scope automático por empresa | Dos listas de modelos y un tipo `'empresaId' \| 'businessId'` | `apps/api/src/prisma/company-scope.extension.ts:14`, `:112`, `:148`, `:159-160` |
 | Contrato API | El JWT lleva `empresaId` (`apps/api/src/auth/jwt.strategy.ts:42`) y el front lo tipa (`apps/wapsell-remix/app/types/auth.ts:23`); 15 archivos del front lo nombran | `grep` en `apps/wapsell-remix` |
 
-**Orden propuesto (cada etapa es un PR aparte):**
+**Decisión del Owner (2026-12-13, segunda respuesta):** reemplazar `empresaId` **en todos lados**: base, Prisma, API, frontend y JWT. Puede ser gradual y llevar tiempo. Por eso el plan elige el camino sin cortes (columna doble sincronizada) en lugar de una ventana de mantenimiento.
 
-1. **Tablas nuevas** (motor y cualquier otra): `businessId` desde el día uno. Sin riesgo.
-2. **Nombre en el código, sin tocar la base:** en Prisma, `businessId String @map("empresaId")` por tabla (Prisma arma los nombres por defecto de índices y claves desde el nombre de la columna en la base, así que no deberían cambiar; el PR lo confirma con `prisma migrate diff` vacío: **NO VERIFICADO** todavía). La API y la extensión de scope pasan a una sola lista con `businessId`. El SQL crudo de los 5 archivos sigue usando `"empresaId"` hasta la etapa 4. **No hay migración**: `@map` solo cambia el nombre en el cliente. Se hace por dominio (ventas, caja, pedidos, compras, inventario, catálogo, personal, notificaciones, analytics) para que cada PR sea revisable.
-3. **Contrato API (opcional, aparte):** renombrar `empresaId` en el JWT y en las respuestas es un cambio de contrato; E-1 lo deja fuera salvo aprobación propia. Puede convivir: el token puede llevar los dos campos durante la transición.
-4. **Renombre físico de columnas:** `ALTER TABLE "X" RENAME COLUMN "empresaId" TO "businessId"` por tabla, en una migración por dominio, quitando el `@map` y cambiando el SQL crudo en el mismo PR. En PostgreSQL el renombre no reescribe filas y las políticas RLS, índices y claves foráneas siguen a la columna por su número interno, no por su nombre (comportamiento documentado de PostgreSQL; **NO VERIFICADO** en este entorno con una prueba). Los nombres de índices y constraints que contienen `empresaId` no cambian solos: se renombran en la misma migración o se dejan.
+**Por qué no un `RENAME COLUMN` directo:** el deploy corre las migraciones mientras la imagen vieja sigue atendiendo y recién después cambia la imagen (`scripts/deploy-docker.sh:76`, `:125`, `:150-157`). Con la columna renombrada, la imagen vieja falla en cada consulta a esa tabla, y el rollback automático vuelve a esa misma imagen. La columna doble hace que **cada fase funcione con la imagen anterior**, que es la regla 2 de §5.
 
-**Riesgo principal de la etapa 4: el deploy y el rollback.** El deploy corre las migraciones mientras la imagen vieja sigue atendiendo, y recién después cambia la imagen (`scripts/deploy-docker.sh:76`, `:125`, `:150-157`). Con la columna ya renombrada, la imagen vieja falla en toda consulta a esa tabla, y el rollback automático vuelve a una imagen que tampoco sirve. Por eso la etapa 4 **rompe la regla 2 de §5** y necesita una de estas dos salidas, a decidir por el Owner:
+**Base técnica relevada:** PostgreSQL 16 (`docker-compose.wapsell.yml:32`); el repo ya usa triggers en migraciones (`20261118060000_negocio_interno/migration.sql:25`, `20261208010000_gestion_desarrollo_tickets/migration.sql:137`); el JWT de sesión vence a las 8 h (`apps/api/src/auth/auth-jwt.module.ts:14`).
 
-- **Ventana de mantenimiento corta** por dominio: se detiene la API, se migra, se levanta la imagen nueva. Rollback = restaurar el `pg_dump` del deploy (`deploy-docker.sh:121`).
-- **Quedarse en la etapa 2**: el código entero dice `businessId` y la base sigue diciendo `empresaId`. Cero riesgo de datos; la diferencia queda documentada en el schema.
+#### Fases
 
-**Pruebas por etapa:** `b3-tenant-isolation` y `p18-1-roles-base-de-datos` en verde; las suites B4 shadow/enforce; una prueba nueva que compare, antes y después, la lista de políticas RLS (`pg_policies`) para confirmar que siguen apuntando a la columna correcta.
+Cada fase es uno o varios PR, con aprobación del Owner antes de ejecutarse en producción. Las fases 2, 4 y 6 tocan la base; las demás solo código.
+
+| Fase | Qué se hace | Dónde | Funciona con la imagen anterior | Verificación | Vuelta atrás |
+|---|---|---|---|---|---|
+| **0. Preparación** | Script de solo lectura que guarda `pg_policies`, índices y FKs de las 77 tablas; conteo de filas por tabla (**NO VERIFICADO** hoy: va en la consulta de §7); prueba de CI que cuenta apariciones de `empresaId` en `apps/api/src` y `apps/wapsell-remix/app` y solo deja bajar el número | Scripts y CI | Sí (no cambia nada) | El script corre en local y en CI | Borrar el PR |
+| **1. Nombre en el código** | En Prisma, `businessId String @map("empresaId")` en las 77 tablas; la extensión de scope pasa a una sola lista con `businessId` (`apps/api/src/prisma/company-scope.extension.ts:14`, `:112`, `:148`, `:159-160`). El SQL crudo de los 5 archivos sigue con `"empresaId"` | API, por dominio | Sí: **sin migración** | `prisma migrate diff` vacío (**NO VERIFICADO** que lo sea); suites B4, `b3-tenant-isolation`, `test` | Revertir el PR; la base no cambió |
+| **2. Expandir la base** | En **todas** las tablas: `ADD COLUMN "businessId"` nullable; trigger `BEFORE INSERT OR UPDATE` que copia en ambos sentidos y rechaza si difieren; backfill por lotes (`AuditLog` y `MovimientoStock` primero en tamaño, a confirmar con el conteo); `CHECK ("businessId" IS NOT NULL) NOT VALID` + `VALIDATE` y luego `SET NOT NULL`; `UNIQUE ("businessId", id)` e índices espejo de los 104 que empiezan con `empresaId` | Migraciones, una por dominio | Sí: la imagen vieja escribe `empresaId` y el trigger completa `businessId` | Consulta: 0 filas con `"businessId" IS DISTINCT FROM "empresaId"`; `pg_policies` igual al de la fase 0 | Migración inversa: `DROP` trigger, índices y columna nueva (nadie la lee todavía) |
+| **3. El código usa la columna nueva** | Se quita el `@map`: `businessId` es la columna `"businessId"`. `empresaId` queda declarado como campo ignorado (`@ignore`) para que Prisma no proponga borrarlo; el trigger lo completa al insertar. El SQL crudo de los 5 archivos pasa a `"businessId"` (por ejemplo, `apps/api/src/cash-register/cash-lock.ts:20`) | API, por dominio | Sí: si vuelve la imagen de la fase 1, escribe `empresaId` y el trigger copia | Suites completas; prueba nueva que inserta por un nombre y lee por el otro. **NO VERIFICADO:** que `@ignore` sobre un campo `NOT NULL` deje insertar con el trigger; se prueba en un spike antes de esta fase | Revertir el PR |
+| **4. Constraints y RLS sobre la columna nueva** | Por dominio: FK compuestas nuevas sobre `("businessId", …)` como `NOT VALID` + `VALIDATE`; reemplazo de la política `negocio` por una sobre `"businessId"` (`DROP POLICY` + `CREATE POLICY` en la misma transacción); se borran FKs e índices viejos. **Orden:** primero las tablas apuntadas (catálogo, clientes, caja) y después las que apuntan (pedidos, ventas, pagos), porque una FK nueva necesita el `UNIQUE ("businessId", id)` de la fase 2 en la tabla destino | Migraciones | Sí: la imagen de la fase 3 ya no usa los constraints viejos; la de la fase 1 escribe `empresaId` y el trigger mantiene las dos iguales | `pg_policies` muestra `"businessId"` en las 77 tablas; `b3-tenant-isolation` y `p18-1` en verde | Migración inversa que recrea FKs, índices y políticas viejas (los nombres salen del snapshot de la fase 0) |
+| **5. JWT y frontend** | El token lleva `businessId` y `empresaId` con el mismo valor; `jwt.strategy.ts` lee `businessId ?? empresaId` (`apps/api/src/auth/jwt.strategy.ts:42`); el front pasa a `businessId` (`apps/wapsell-remix/app/types/auth.ts:23` y los otros 14 archivos, incluidos `services/kafka.server.ts` y `services/websocket.server.ts`). Pasadas 8 h del último deploy que emitía solo `empresaId` y una versión estable, el token deja de llevar `empresaId`. **NO VERIFICADO:** si los otros tokens (comprador, MFA, alta) llevan `empresaId`; se releva antes de esta fase | API + front | Sí: las sesiones viejas siguen valiendo hasta vencer | Prueba de login con token viejo y nuevo; `apps/wapsell-remix/tests/auth.test.ts` | Volver a emitir los dos campos |
+| **6. Contraer** | Por dominio, una versión después de la fase 4 y sin lecturas de `empresaId` (la prueba de CI de la fase 0 en 0): `DROP TRIGGER`, `DROP COLUMN "empresaId"`, se quita el campo `@ignore`; se renombran índices y constraints que aún digan `empresaId` | Migraciones | **No**: la imagen de la fase 1 ya no funciona. Se ejecuta recién cuando la imagen anterior es la de la fase 5 | Búsqueda de `empresaId` en código y en `pg_constraint`/`pg_indexes`: 0 | **Irreversible sin datos**: restaurar el `pg_dump` del deploy (`deploy-docker.sh:121`). Requiere el sí del Owner y un backup restaurable verificado del día |
+
+#### Orden por dominio (las 77 tablas)
+
+De menor a mayor riesgo. La fase 2 se hace en todos los dominios antes de la fase 4 de cualquiera.
+
+1. **Avisos y métricas (14):** EmailCampaign, EmailLog, EmailPreference, EmailTemplate, Notificacion, NotificationDigest, NotificationPreference, SMSAlert, SMSLog, PhoneNumber, OTPSession, AnalyticsAggregation, AnalyticsDashboard, AnalyticsEvent.
+2. **Catálogo (12):** Familia, Subfamilia, Tipo, Subtipo, Producto, ProductoFoto, Presentacion, Oferta, OfertaProducto, ImportacionCatalogo, PropuestaCatalogoBase, ReglaFidelizacion.
+3. **Personal y permisos (8):** Invitacion, Legajo, DocumentoLegajo, RolNegocio, RolNegocioPermiso, RoleTemplate, UsuarioPermiso, Autorizacion.
+4. **Compras e inventario (11):** Proveedor, ProductoProveedor, Compra, CompraItem, RecepcionCompra, PagoProveedor, DevolucionProveedor, DevolucionProveedorItem, Lote, MovimientoStock, Ubicacion.
+5. **Caja (5):** Caja, AperturaCaja, ArqueoCaja, CierreCaja, MovimientoCaja.
+6. **Clientes, pedidos, ventas y pagos (22):** Cliente, Pedido, PedidoItem, CheckoutPedido, Entrega, PosicionRepartidor, PagoRepartidor, ValoracionPedido, Venta, VentaItem, Pago, Payment, PaymentIntent, PaymentWebhook, Refund, Reembolso, ReembolsoPedido, DevolucionCliente, DevolucionClienteItem, Deuda, CuentaCorriente, AplicacionPago.
+7. **Identidad y plataforma (5):** Usuario, UserEmpresa, AuditLog, DevTicket, PedidoWapsell. Van últimas porque `Usuario.empresaId` y `UserEmpresa` sostienen el cambio de negocio en el login (`apps/api/src/auth/auth.service.ts:96-104`). El nombre de la tabla `UserEmpresa` y la tabla `Empresa` **no** cambian: eso es la migración de identidad que E-1 excluye.
+
+#### Riesgos propios del renombre
+
+| Riesgo | Tratamiento |
+|---|---|
+| El trigger agrega costo a cada escritura | Es una asignación por fila; se mide con las suites de performance antes de la fase 2 en caja y pedidos |
+| Backfill largo bloquea tablas grandes | Lotes por rango de `id` y fuera de hora pico; el conteo de §7 dice qué tablas lo necesitan |
+| Doble política RLS mal escrita deja ver otra empresa | La política se reemplaza, no se suma; `b3-tenant-isolation` en el mismo PR |
+| Consumidores externos de eventos (Kafka, websocket) esperan `empresaId` | Fase 5 emite los dos campos; se relevan consumidores antes de quitar el viejo (**NO VERIFICADO** quiénes son) |
+| Fase 6 no tiene vuelta atrás sin restaurar | Una versión de espera, CI en 0 apariciones, sí del Owner y backup verificado |
 
 #### 4.4.1 Tablas con `empresaId` (77)
 
@@ -155,7 +183,7 @@ AnalyticsAggregation, AnalyticsDashboard, AnalyticsEvent, AperturaCaja, Aplicaci
 5. **Backfill** dentro de la migración solo si es determinista e idempotente (un `UPDATE … WHERE` que se puede repetir sin efecto). Si no, va como script versionado con conteo antes y después.
 6. **Multi-tenancy:** toda tabla de negocio nueva lleva la columna de empresa y `ENABLE ROW LEVEL SECURITY` con su política por empresa (por ejemplo, `20261210010000_mensajes_programados/migration.sql:37`) y FK compuestas `(empresaId, id)` con `Restrict` (patrón ADR-DAT-020, citado en la auditoría `:597`). Una tabla de plataforma sin empresa lleva política deny-all para `wapsell_app` (patrón `DevTicket`, `20261208010000`).
 7. **Privilegios:** toda tabla nueva entra en `apps/api/prisma/db-roles/grants.sql`. Si es append-only (`ProcessHistory`), va en sus excepciones (`apps/api/prisma/db-roles/README.md`, sección Files).
-8. **Nombre de la columna de empresa:** `businessId` en toda tabla nueva (decisión del Owner, 2026-12-13). Mientras una tabla existente no pase la etapa 4 de §4.4, una FK compuesta desde una tabla nueva apunta a su `(empresaId, id)` en la base; el patrón ya existe (`Cart.businessId` → `Cliente.empresaId`, `schema.prisma:181`).
+8. **Nombre de la columna de empresa:** `businessId` en toda tabla nueva (decisión del Owner, 2026-12-13). Mientras una tabla existente no pase la fase 4 de §4.4, una FK compuesta desde una tabla nueva apunta a su `(empresaId, id)` en la base; el patrón ya existe (`Cart.businessId` → `Cliente.empresaId`, `schema.prisma:181`).
 9. **Tests en el mismo PR:**
    - integración del cambio;
    - aislamiento (`b3-tenant-isolation`);
@@ -197,11 +225,11 @@ SQL
 | Schema del motor creado antes de aprobar la spec D2 | La categoría A solo se habilita junto con la aprobación de D2 |
 | Cambios de enum de estado que el código viejo no conoce | `ADD VALUE` primero; el código que los escribe, en un PR posterior |
 | Cambios de tablas sin dueño de proceso | Cada B exige un defecto con evidencia (E-1) |
-| Renombre físico de `empresaId` (T-12, etapa 4) con la imagen vieja atendiendo | Ventana de mantenimiento o quedarse en la etapa 2 (§4.4) |
-| Mezcla de `empresaId` y `businessId` durante la transición | Etapa 2 por dominio completo; la extensión de scope maneja los dos nombres mientras dure (`company-scope.extension.ts:148`) |
+| Renombre de `empresaId` (T-12) con la imagen vieja atendiendo | Columna doble sincronizada por trigger; cada fase compatible con la imagen anterior salvo la 6 (§4.4) |
+| Mezcla de `empresaId` y `businessId` durante la transición | Fase 1 por dominio completo; la extensión de scope maneja los dos nombres mientras dure (`company-scope.extension.ts:148`) |
 
 ### 8.2 Decisiones del Owner
 
 1. ¿Aprobás E-1, E-2 y E-3 tal como están?
-2. ~~¿`empresaId` o `businessId`?~~ **Decidido el 2026-12-13: `businessId` siempre.** Queda por decidir: ¿el renombre físico (§4.4, etapa 4) se hace con ventana de mantenimiento, o el proyecto se queda en la etapa 2?
+2. ~~¿`empresaId` o `businessId`?~~ **Decidido el 2026-12-13: `businessId` siempre.** Y el renombre es completo (base, Prisma, API, front y JWT), gradual y sin cortes (§4.4). Cada fase que toque producción vuelve al Owner para su sí.
 3. ¿Los B2 que reclasifican históricos (T-8) se aprueban caso por caso, o alcanza con este documento más el anexo?
