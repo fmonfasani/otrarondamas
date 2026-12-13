@@ -65,7 +65,7 @@ export class OrderDeadlineService implements OnModuleInit, OnModuleDestroy {
         // NOSONAR: one after another, each in its own transaction
         const reason = order.estado === 'RECIBIDO' ? LATE_REJECTION : LATE_CHANGE_ANSWER;
         const cancelled = await this.orders.cancelOrder(order.id, order.empresaId, null, reason);
-        await this.refunds.enqueueForOrder(order.empresaId, order.id, reason);
+        void this.refunds.processDue().catch(() => undefined);
         await this.notices?.cancelled(order.empresaId, cancelled, reason);
       } catch (error) {
         this.logger.warn(
