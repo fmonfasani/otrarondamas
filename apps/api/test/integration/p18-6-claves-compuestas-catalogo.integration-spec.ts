@@ -139,8 +139,9 @@ describe('P18-6 — claves compuestas: catálogo y fidelización (ADR-DAT-020)',
     expect(fks).toHaveLength(12);
     const wrong = fks
       .filter((fk) => {
-        const at = fk.columns.indexOf('empresaId');
-        const carries = at >= 0 && fk.referenced_columns[at] === 'empresaId';
+        // T-12 fase 3 (D1 §4.4): the catalog's own business column is now "businessId".
+        const at = fk.columns.indexOf('businessId');
+        const carries = at >= 0 && fk.referenced_columns[at] === 'businessId';
         return !carries || fk.on_delete !== 'r' || fk.on_update !== 'r';
       })
       .map((fk) => fk.name);

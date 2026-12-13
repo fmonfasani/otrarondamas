@@ -133,7 +133,7 @@ describe('T12-2 — businessId como columna doble sincronizada (fase 2)', () => 
         system.$executeRaw`INSERT INTO "Familia" ("id", "nombre", "prefijo", "updatedAt")
                            VALUES (gen_random_uuid()::text, 'T12-2 sin negocio', 'TSN', now())`,
       ),
-    ).toMatch(/23502/); // not_null_violation on "empresaId"
+    ).toMatch(/23502/); // not_null_violation ("businessId" since phase 3 of the catalog)
   });
 
   it('RLS still applies to the copied business: wapsell_app writes only its own', async () => {
