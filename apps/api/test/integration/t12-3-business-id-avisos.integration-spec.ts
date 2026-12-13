@@ -7,6 +7,7 @@ import { deleteStoreCompanies } from './helpers/store-catalog.fixture';
  * (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved to
  * "businessId"; the unique indexes on "empresaId" stay until phase 4 for the previous image's upsert.
  */
+/** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
   'AnalyticsAggregation',
   'AnalyticsDashboard',
@@ -85,7 +86,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      [...DOMAIN].sort().flatMap((table) => [
+      DOMAIN.flatMap((table) => [
         { table, column: 'businessId', nullable: 'NO' },
         { table, column: 'empresaId', nullable: 'YES' },
       ]),
@@ -110,19 +111,17 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
     expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual(
-      [
-        'AnalyticsAggregation_empresaId_period_periodStart_eventType_key',
-        'EmailPreference_clienteId_empresaId_key',
-        'EmailPreference_empresaId_email_key',
-        'EmailPreference_empresaId_usuarioId_key',
-        'EmailTemplate_empresaId_id_key',
-        'EmailTemplate_empresaId_nombre_versionActual_key',
-        'NotificationPreference_usuarioId_empresaId_key',
-        'PhoneNumber_empresaId_id_key',
-        'PhoneNumber_empresaId_phoneNumber_key',
-      ].sort(),
-    );
+    expect(indexes.map((index) => index.name)).toEqual([
+      'AnalyticsAggregation_empresaId_period_periodStart_eventType_key',
+      'EmailPreference_clienteId_empresaId_key',
+      'EmailPreference_empresaId_email_key',
+      'EmailPreference_empresaId_usuarioId_key',
+      'EmailTemplate_empresaId_id_key',
+      'EmailTemplate_empresaId_nombre_versionActual_key',
+      'NotificationPreference_usuarioId_empresaId_key',
+      'PhoneNumber_empresaId_id_key',
+      'PhoneNumber_empresaId_phoneNumber_key',
+    ]);
   });
 
   it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
