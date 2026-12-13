@@ -372,9 +372,10 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
   it('STORE-02a: GET /tienda/jerarquia sin token → 200, solo Familia/Subfamilia activas de A', async () => {
     const res = await request(BASE).get(`${storeA()}/jerarquia`).expect(200);
 
-    expect(Object.keys(res.body).sort((a, b) => a.localeCompare(b))).toEqual(
-      ['familias', 'subfamilias'],
-    );
+    expect(Object.keys(res.body).sort((a, b) => a.localeCompare(b))).toEqual([
+      'familias',
+      'subfamilias',
+    ]);
     const familyIds = res.body.familias.map((f: { id: string }) => f.id);
     const subfamilyIds = res.body.subfamilias.map((s: { id: string }) => s.id);
     expect(familyIds).toEqual([hierA.family.id]);
