@@ -25,4 +25,9 @@ async function main() {
   }
 }
 
-main().finally(() => prisma.$disconnect());
+void main()
+  .finally(() => prisma.$disconnect())
+  .catch((error: unknown) => {
+    console.error('❌ Test empresa setup failed:', error);
+    process.exitCode = 1;
+  });
