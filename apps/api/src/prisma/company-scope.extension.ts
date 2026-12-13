@@ -26,7 +26,6 @@ export const MODELS_WITH_COMPANY_ID = [
   'PagoRepartidor',
   'PedidoWapsell',
   'Pago',
-  'Caja',
   'Entrega',
   'UserEmpresa',
   'Payment',
@@ -38,11 +37,7 @@ export const MODELS_WITH_COMPANY_ID = [
   'VentaItem',
   'PedidoItem',
   'DevolucionClienteItem',
-  // INIT-019 PR 4, module 4a: cash openings, counts, closings, movements and payment applications.
-  'AperturaCaja',
-  'ArqueoCaja',
-  'CierreCaja',
-  'MovimientoCaja',
+  // INIT-019 PR 4, module 4a: payment applications (the cash tables moved to MODELS_WITH_BUSINESS_ID).
   'AplicacionPago',
   // P04-V05: the customer's rating of a delivered order.
   'ValoracionPedido',
@@ -148,6 +143,14 @@ export const MODELS_WITH_BUSINESS_ID = [
   'MovimientoStock',
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
+  // Business-id rename, phase 1, domain «caja» (D1 §4.4): the Prisma field is businessId; the
+  // column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  'Caja',
+  // INIT-019 PR 4, module 4a: cash openings, counts, closings and movements.
+  'AperturaCaja',
+  'ArqueoCaja',
+  'CierreCaja',
+  'MovimientoCaja',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

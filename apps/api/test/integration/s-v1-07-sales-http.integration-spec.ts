@@ -319,12 +319,12 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
 
     cashRegisterA = await prisma.caja.create({
-      data: { empresaId: companyA.id, fondoFijo: 0 },
+      data: { businessId: companyA.id, fondoFijo: 0 },
       select: { id: true },
     });
     openingA = await prisma.aperturaCaja.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         cajaId: cashRegisterA.id,
         usuarioId: legacyUserA.id,
         montoInicial: 0,
@@ -340,7 +340,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const companies = [companyA.id, companyB.id];
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });

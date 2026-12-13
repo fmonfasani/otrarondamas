@@ -28,8 +28,8 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
     }));
 
   const caja =
-    (await tx.caja.findUnique({ where: { empresaId: empresa.id } })) ??
-    (await tx.caja.create({ data: { empresaId: empresa.id, fondoFijo: input.fondoFijo ?? 0 } }));
+    (await tx.caja.findUnique({ where: { businessId: empresa.id } })) ??
+    (await tx.caja.create({ data: { businessId: empresa.id, fondoFijo: input.fondoFijo ?? 0 } }));
   // OR-B4-060 stage C: every Business starts with the 8 role templates.
   await ensureRoleTemplates(tx, empresa.id);
 

@@ -314,3 +314,20 @@ Filas en producción (conteo del Owner del 2026-12-13): MovimientoStock 18, Lote
 - La t12-3 del catálogo solo cambia un comentario sobre `Lote`.
 
 **No verificado en local:** el resto de las suites de integración; las corre el CI del PR.
+
+## 14. Fase 1, dominio 5: caja (5 tablas, PR aparte)
+
+Tablas: Caja, AperturaCaja, ArqueoCaja, CierreCaja, MovimientoCaja.
+
+**Qué cambia:**
+
+1. `apps/api/prisma/schema.prisma`: en las 5 tablas, `businessId String @map("empresaId")`; en `Caja`, que tiene una caja por negocio, `businessId String @unique @map("empresaId")`. Sus `fields`, `@@unique` e `@@index` usan `businessId`. `prisma migrate diff --from-schema-datamodel` (schema de main) `--to-schema-datamodel` (este schema) da «No difference detected».
+2. `apps/api/src/prisma/company-scope.extension.ts`: los 5 modelos pasan de `MODELS_WITH_COMPANY_ID` a `MODELS_WITH_BUSINESS_ID`.
+3. Código que consulta estas tablas con el campo explícito: `cash-register.service.ts`, `cash-lock.ts`, `sales.service.ts`, `devoluciones.service.ts` (los movimientos de caja de un reembolso), `platform-admin/create-business.ts` (la caja de un negocio nuevo), `process-intelligence/order-integrity.service.ts`, `prisma/seed.ts` y las pruebas de integración que arman o filtran estas filas.
+4. Las respuestas que devuelven filas de estas tablas traen `businessId` en lugar de `empresaId` (por ejemplo `res.body.caja` en `s-v1-13-cash-http`). Ningún archivo de `apps/` fuera de `apps/api` lee `empresaId` de una caja o de sus movimientos.
+
+**Usos que `tsc` no marcaba:** se recorrieron las llamadas `.<modelo>.<operación>(...)` de los 5 modelos en `src/`, `test/` y `prisma/`, las aserciones `toEqual`, `toMatchObject` y `toHaveBeenCalledWith` con `empresaId` cerca de estas tablas, y las lecturas de `res.body`. Aparecieron dos lecturas de `res.body.caja.empresaId` en `s-v1-13-cash-http` y una de `caja.empresaId` en `p9-3-reportes`. No hay pruebas unitarias con mocks de estas tablas.
+
+**Qué no cambia:** el SQL crudo de `cash-lock.ts:20` (`SELECT "id" FROM "Caja" WHERE "empresaId" = ... FOR UPDATE`) sigue sobre `"empresaId"` hasta la fase 3 de este dominio. Tampoco cambian el JWT, las políticas RLS ni los demás dominios. `AplicacionPago` queda en `MODELS_WITH_COMPANY_ID`: es del dominio de cobros.
+
+**Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de main (los mensajes que cambian son los mismos que en §12 más uno de `business-migration.spec.ts` que nombra otro modelo); los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier sin cambios y eslint sin errores. Contra Postgres 16 con todas las migraciones de main corrieron en verde 15 suites de integración (195 pruebas): `s-v1-13-cash-http`, `p18-7`, `p9-3`, `p3-2`, las dos `s-v1-07`, `p14-1`, `p15-1`, `p17-2`, `p17-3`, las dos `p29`, las dos `p31` y `b3-tenant-isolation`.

@@ -37,7 +37,7 @@ export class CashRegisterService {
 
   private async getCashRegisterForCompany(companyId: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    const cashRegister = await db.caja.findUnique({ where: { empresaId: companyId } });
+    const cashRegister = await db.caja.findUnique({ where: { businessId: companyId } });
     if (!cashRegister) {
       throw new NotFoundException(
         'La empresa no tiene una caja configurada. Debe crearse desde el seed o un endpoint de configuración (no implementado en este incremento).',
@@ -71,7 +71,7 @@ export class CashRegisterService {
       }
       const opening = await tx.aperturaCaja.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           cajaId: cashRegister.id,
           usuarioId: userId,
           montoInicial: dto.montoInicial,
@@ -108,7 +108,7 @@ export class CashRegisterService {
 
       const movement = await tx.movimientoCaja.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           cajaId: lockedCashRegister.id,
           aperturaCajaId: opening.id,
           usuarioId: userId,
@@ -216,7 +216,7 @@ export class CashRegisterService {
 
       const cashCount = await tx.arqueoCaja.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           cajaId: lockedCashRegister.id,
           aperturaCajaId: opening.id,
           usuarioId: outgoingUserId,
@@ -341,7 +341,7 @@ export class CashRegisterService {
 
       const closing = await tx.cierreCaja.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           aperturaCajaId: opening.id,
           usuarioId: userId,
           montoFinal: lastCashCount.efectivoContado,

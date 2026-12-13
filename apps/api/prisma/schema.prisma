@@ -10,7 +10,7 @@ datasource db {
 
 model AperturaCaja {
   id             String           @id @default(uuid())
-  empresaId      String
+  businessId     String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId         String
   usuarioId      String
@@ -19,14 +19,14 @@ model AperturaCaja {
   fechaCierre    DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
-  Caja           Caja             @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja           Caja             @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario          @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
   ArqueoCaja     ArqueoCaja[]
   CierreCaja     CierreCaja?
   MovimientoCaja MovimientoCaja[]
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model AplicacionPago {
@@ -46,7 +46,7 @@ model AplicacionPago {
 
 model ArqueoCaja {
   id                                            String        @id @default(uuid())
-  empresaId                                     String
+  businessId                                    String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId                                        String
   aperturaCajaId                                String
@@ -63,11 +63,11 @@ model ArqueoCaja {
   createdAt                                     DateTime      @default(now())
   updatedAt                                     DateTime      @updatedAt
   usuarioEntranteId                             String
-  AperturaCaja                                  AperturaCaja  @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Autorizacion                                  Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Caja                                          Caja          @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [empresaId, usuarioEntranteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  AperturaCaja                                  AperturaCaja  @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Autorizacion                                  Autorizacion? @relation(fields: [businessId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja                                          Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [businessId, usuarioEntranteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Attachment {
@@ -134,7 +134,7 @@ model Autorizacion {
 
 model Caja {
   id             String           @id @default(uuid())
-  empresaId      String           @unique
+  businessId     String           @unique @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre         String           @default("Caja Principal")
   fondoFijo      Decimal          @db.Decimal(18, 2)
@@ -143,11 +143,11 @@ model Caja {
   updatedAt      DateTime         @updatedAt
   AperturaCaja   AperturaCaja[]
   ArqueoCaja     ArqueoCaja[]
-  Empresa        Empresa          @relation(fields: [empresaId], references: [id])
+  Empresa        Empresa          @relation(fields: [businessId], references: [id])
   MovimientoCaja MovimientoCaja[]
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 model CapabilityDefinition {
@@ -217,7 +217,7 @@ model CartItem {
 
 model CierreCaja {
   id             String       @id @default(uuid())
-  empresaId      String
+  businessId     String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   aperturaCajaId String       @unique
   usuarioId      String
@@ -225,11 +225,11 @@ model CierreCaja {
   montoFinal     Decimal      @db.Decimal(18, 2)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-  AperturaCaja   AperturaCaja @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario      @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  AperturaCaja   AperturaCaja @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario      @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): the one-to-one reference carries the business.
-  @@unique([empresaId, aperturaCajaId])
+  @@unique([businessId, aperturaCajaId])
 }
 
 model Cliente {
@@ -1055,7 +1055,7 @@ model MessagingReadPreference {
 
 model MovimientoCaja {
   id             String        @id @default(uuid())
-  empresaId      String
+  businessId     String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   cajaId         String
   aperturaCajaId String?
@@ -1066,9 +1066,9 @@ model MovimientoCaja {
   referenciaId   String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
-  AperturaCaja   AperturaCaja? @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Caja           Caja          @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario       @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  AperturaCaja   AperturaCaja? @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja           Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario       @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model MovimientoStock {

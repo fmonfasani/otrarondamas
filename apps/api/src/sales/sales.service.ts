@@ -170,7 +170,7 @@ export class SalesService {
   // startup) — in that case it is treated as a closed cash register.
   private async isCashRegisterOpen(companyId: string): Promise<boolean> {
     const db = this.prismaFactory.forCompany(companyId);
-    const cashRegister = await db.caja.findUnique({ where: { empresaId: companyId } });
+    const cashRegister = await db.caja.findUnique({ where: { businessId: companyId } });
     if (!cashRegister) return false;
     const opening = await db.aperturaCaja.findFirst({
       where: { cajaId: cashRegister.id, fechaCierre: null },
@@ -522,7 +522,7 @@ export class SalesService {
 
         await tx.movimientoCaja.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             cajaId: register.cajaId,
             aperturaCajaId: register.aperturaCajaId,
             usuarioId: userId,

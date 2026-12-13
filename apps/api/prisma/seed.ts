@@ -255,10 +255,10 @@ async function main() {
 
   // Caja
   const cashRegister = await prisma.caja.upsert({
-    where: { empresaId: company.id }, // Assuming one box per company for simplicity
+    where: { businessId: company.id }, // Assuming one box per company for simplicity
     update: {},
     create: {
-      empresaId: company.id,
+      businessId: company.id,
       fondoFijo: 25000.0,
       estado: 'CERRADA',
       // No apertura inicial, se hace al iniciar el día

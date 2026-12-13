@@ -63,7 +63,7 @@ describe('P31 — diseño de roles desde Wapsell', () => {
     await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

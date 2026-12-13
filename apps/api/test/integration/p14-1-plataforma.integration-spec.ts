@@ -152,7 +152,7 @@ describe('P14-1 — administración de la plataforma', () => {
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     // OR-B4-060: every Business now starts with its role templates.
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.rolNegocio.deleteMany({ where: { businessId: { in: companies } } });
@@ -323,7 +323,7 @@ describe('P14-1 — administración de la plataforma', () => {
         estadoLegajo: 'APROBADO',
         passwordHash: null,
       });
-      expect(await prisma.caja.count({ where: { empresaId: res.body.id } })).toBe(1);
+      expect(await prisma.caja.count({ where: { businessId: res.body.id } })).toBe(1);
       expect(
         await prisma.membership.count({
           where: { businessId: res.body.id, role: 'OWNER', status: 'ACTIVE' },

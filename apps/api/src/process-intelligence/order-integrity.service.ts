@@ -175,7 +175,7 @@ export class OrderIntegrityService {
   /** INV-7: cash movement references name a sale or a payment of this Business. */
   private async cashReferences(db: Db, companyId: string): Promise<Violation[]> {
     const cash = await db.movimientoCaja.findMany({
-      where: { empresaId: companyId, referenciaId: { not: null } },
+      where: { businessId: companyId, referenciaId: { not: null } },
       select: { id: true, referenciaId: true },
     });
     const referenced = cash.flatMap((c) =>

@@ -132,7 +132,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   // Every persisted Cash resource of one Business (Caja, Apertura, Movimiento,
   // Arqueo, Cierre, Autorizacion), used to prove that a request did not touch it.
   const snapshotCash = async (companyId: string) => {
-    const cash = await prisma.caja.findUniqueOrThrow({ where: { empresaId: companyId } });
+    const cash = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyId } });
     return JSON.stringify({
       caja: cash,
       aperturas: await prisma.aperturaCaja.findMany({
@@ -294,11 +294,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // userNoMembership: deliberately no Membership; legacyUnlinked: no canonical User.
 
     cashA = await prisma.caja.create({
-      data: { empresaId: companyA.id, fondoFijo: 1000 },
+      data: { businessId: companyA.id, fondoFijo: 1000 },
       select: { id: true },
     });
     cashB = await prisma.caja.create({
-      data: { empresaId: companyB.id, fondoFijo: 2000, estado: 'EN_ARQUEO' },
+      data: { businessId: companyB.id, fondoFijo: 2000, estado: 'EN_ARQUEO' },
       select: { id: true },
     });
 
@@ -306,7 +306,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // count (difference 10000 > 5000): cross-tenant targets for A.
     openingB = await prisma.aperturaCaja.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         cajaId: cashB.id,
         usuarioId: legacyUserB.id,
         montoInicial: 2000,
@@ -315,7 +315,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     });
     movementB = await prisma.movimientoCaja.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         cajaId: cashB.id,
         aperturaCajaId: openingB.id,
         usuarioId: legacyUserB.id,
@@ -327,7 +327,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     });
     cashCountB = await prisma.arqueoCaja.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         cajaId: cashB.id,
         aperturaCajaId: openingB.id,
         usuarioId: legacyUserB.id,
@@ -357,7 +357,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await prisma.cierreCaja.deleteMany({ where: { AperturaCaja: { cajaId: { in: cashIds } } } });
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
-    await prisma.caja.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({
       where: { Usuario: { empresaId: { in: companies } } },
@@ -408,7 +408,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-03 (caso 1): usuario A + Membership A, claim A → opera sobre la Caja de A', async () => {
     const res = await call('get', '/caja/estado', bearer(legacyUserA.id, companyA.id)).expect(200);
     expect(res.body.caja.id).toBe(cashA.id);
-    expect(res.body.caja.empresaId).toBe(companyA.id);
+    expect(res.body.caja.businessId).toBe(companyA.id);
     expect(res.body.caja.estado).toBe('CERRADA');
     expect(res.body.aperturaVigente).toBeNull();
   });
@@ -416,7 +416,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-04 (caso 2): claim B + Membership A → opera sobre A (el claim no es autoridad)', async () => {
     const res = await call('get', '/caja/estado', bearer(legacyUserA.id, companyB.id)).expect(200);
     expect(res.body.caja.id).toBe(cashA.id);
-    expect(res.body.caja.empresaId).toBe(companyA.id);
+    expect(res.body.caja.businessId).toBe(companyA.id);
     const movements = await call(
       'get',
       '/caja/movimientos',
