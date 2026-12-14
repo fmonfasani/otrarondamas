@@ -237,8 +237,8 @@ export class PlatformInsightsService {
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, 0::float AS v
         FROM "Message" WHERE "createdAt" >= ${from} GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT m, count(DISTINCT b)::int AS n, 0::float AS v FROM (
-          SELECT ${month('createdAt')} AS m, "empresaId" AS b FROM "Venta" WHERE "createdAt" >= ${from}
-          UNION ALL SELECT ${month('createdAt')}, "empresaId" FROM "Pedido" WHERE "createdAt" >= ${from}
+          SELECT ${month('createdAt')} AS m, "businessId" AS b FROM "Venta" WHERE "createdAt" >= ${from}
+          UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Pedido" WHERE "createdAt" >= ${from}
           UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Message" WHERE "createdAt" >= ${from}
         ) a GROUP BY m`,
     ]);

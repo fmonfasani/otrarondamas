@@ -25,8 +25,8 @@ const MODULE_TABLES = [
 /** Header → lines: deleting the header still deletes its lines, as before. */
 const CASCADE = new Set([
   'CartItem_businessId_cartId_fkey',
-  'DevolucionClienteItem_empresaId_devolucionClienteId_fkey',
-  'Reembolso_empresaId_devolucionClienteId_fkey',
+  'DevolucionClienteItem_businessId_devolucionClienteId_fkey',
+  'Reembolso_businessId_devolucionClienteId_fkey',
 ]);
 
 type Business = Awaited<ReturnType<typeof createBusiness>>;
@@ -228,14 +228,14 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
     expect(fks).toHaveLength(31);
     expect(fks.map((fk) => fk.name)).toEqual(
       expect.arrayContaining([
-        'VentaItem_empresaId_ofertaId_fkey',
-        'PedidoItem_empresaId_ofertaId_fkey',
-        'Pedido_empresaId_repartidorId_fkey',
-        'Pedido_empresaId_pagoRepartidorId_fkey',
-        'Venta_empresaId_pedidoId_fkey',
+        'VentaItem_businessId_ofertaId_fkey',
+        'PedidoItem_businessId_ofertaId_fkey',
+        'Pedido_businessId_repartidorId_fkey',
+        'Pedido_businessId_pagoRepartidorId_fkey',
+        'Venta_businessId_pedidoId_fkey',
         'CartItem_businessId_presentacionId_fkey',
-        'PedidoItem_empresaId_presentacionId_fkey',
-        'VentaItem_empresaId_presentacionId_fkey',
+        'PedidoItem_businessId_presentacionId_fkey',
+        'VentaItem_businessId_presentacionId_fkey',
       ]),
     );
     const wrong = fks

@@ -32,8 +32,8 @@ model AperturaCaja {
 
 model AplicacionPago {
   id            String   @id @default(uuid())
-  businessId    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pagoId        String
   deudaId       String
   montoAplicado Decimal  @db.Decimal(18, 2)
@@ -237,8 +237,8 @@ model CierreCaja {
 
 model Cliente {
   id                      String                    @id @default(uuid())
-  businessId              String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId              String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre                  String
   email                   String?
   telefono                String?
@@ -287,8 +287,11 @@ model Cliente {
   ValoracionPedido ValoracionPedido[]
 
   @@unique([businessId, email])
+  @@unique([empresaId, email]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, compradorId])
+  @@unique([empresaId, compradorId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([id, businessId])
+  @@unique([id, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Compra {
@@ -478,8 +481,8 @@ model ConversationReadState {
 
 model CuentaCorriente {
   id        String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   clienteId String
   saldo     Decimal  @default(0) @db.Decimal(18, 2)
   createdAt DateTime @default(now())
@@ -490,14 +493,16 @@ model CuentaCorriente {
   Pago      Pago[]
 
   @@unique([businessId, clienteId])
+  @@unique([empresaId, clienteId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Deuda {
   id                String           @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   clienteId         String
   ventaId           String?
   montoTotal        Decimal          @db.Decimal(18, 2)
@@ -514,12 +519,13 @@ model Deuda {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model DevolucionCliente {
   id                String           @id @default(uuid())
-  businessId        String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId        String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   negocioId         String?
   clienteId         String
   ventaId           String
@@ -549,7 +555,9 @@ model DevolucionCliente {
   Reembolso             Reembolso?
 
   @@unique([businessId, numeroDevolucion])
+  @@unique([empresaId, numeroDevolucion]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([businessId, clienteId])
   @@index([businessId, ventaId])
@@ -559,8 +567,8 @@ model DevolucionCliente {
 
 model DevolucionClienteItem {
   id                     String   @id @default(uuid())
-  businessId             String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId             String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   devolucionClienteId    String
   ventaItemId            String
   productoId             String
@@ -586,8 +594,8 @@ model DevolucionClienteItem {
 model Reembolso {
   id                  String          @id @default(uuid())
   devolucionClienteId String          @unique
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   referenceId         String?
   estado              EstadoReembolso @default(PENDIENTE)
   montoReembolsable   Decimal         @db.Decimal(18, 2)
@@ -606,6 +614,7 @@ model Reembolso {
   Empresa           Empresa           @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, devolucionClienteId])
+  @@unique([empresaId, devolucionClienteId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([businessId, createdAt])
   @@index([estado, proximoIntento])
@@ -815,8 +824,8 @@ model AnalyticsDashboard {
 
 model Entrega {
   id                                    String    @id @default(uuid())
-  businessId                            String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                            String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId                              String    @unique
   preparadorId                          String?
   repartidorId                          String?
@@ -831,6 +840,7 @@ model Entrega {
   Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [businessId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, pedidoId])
+  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Familia {
@@ -1116,8 +1126,8 @@ model Notificacion {
 
 model Pago {
   id              String            @id @default(uuid())
-  businessId      String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId      String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId       String?
   ventaId         String?
   deudaId         String?
@@ -1143,7 +1153,9 @@ model Pago {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, idempotencyKey])
+  @@unique([empresaId, idempotencyKey]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model PagoProveedor {
@@ -1168,8 +1180,8 @@ model PagoProveedor {
 
 model Pedido {
   id                  String               @id @default(uuid())
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   clienteId           String
   usuarioId           String?
   estado              EstadoPedido         @default(RECIBIDO)
@@ -1230,7 +1242,9 @@ model Pedido {
   ValoracionPedido ValoracionPedido[]
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, numero])
+  @@unique([empresaId, numero]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, aceptarAntes])
   @@index([businessId, repartidorId, estado])
 }
@@ -1239,8 +1253,8 @@ model Pedido {
 /// customer sees the path done. Deleted after 30 days.
 model PosicionRepartidor {
   id        String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId  String
   usuarioId String
   lat       Float
@@ -1251,6 +1265,7 @@ model PosicionRepartidor {
   Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, pedidoId, createdAt])
   @@index([createdAt])
 }
@@ -1258,8 +1273,8 @@ model PosicionRepartidor {
 /// Fase 5 (OR-B4-054 #10) — the store paid a courier the fees of their deliveries (100 % theirs).
 model PagoRepartidor {
   id           String   @id @default(uuid())
-  businessId   String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId   String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   repartidorId String
   monto        Decimal  @db.Decimal(18, 2)
   envios       Int
@@ -1269,13 +1284,14 @@ model PagoRepartidor {
   Pedido       Pedido[]
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, repartidorId])
 }
 
 model PedidoItem {
   id                              String             @id @default(uuid())
-  businessId                      String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                      String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId                        String
   productoId                      String
   /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
@@ -1977,8 +1993,8 @@ model UsuarioPermiso {
 
 model Venta {
   id                 String              @id @default(uuid())
-  businessId         String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId         String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId          String
   clienteId          String?
   canal              String
@@ -2007,14 +2023,16 @@ model Venta {
   VentaItem          VentaItem[]
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
+  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, numero])
 }
 
 model VentaItem {
   id                              String                  @id @default(uuid())
-  businessId                      String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                      String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   ventaId                         String
   productoId                      String
   /// F1: the presentation chosen (null = the base unit) and its factor, frozen at that moment.
@@ -2040,6 +2058,7 @@ model VentaItem {
   Venta                           Venta                   @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 enum CapabilityGrantType {
@@ -2099,8 +2118,8 @@ enum EstadoPago {
 /// are frozen here: they are what the customer pays.
 model CheckoutPedido {
   id                  String         @id @default(uuid())
-  businessId          String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   clienteId           String
   /// 'web' (the store) or 'messaging' (built by the business in the chat).
   canalOrigen         String
@@ -2127,7 +2146,9 @@ model CheckoutPedido {
   Pedido              Pedido?        @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
+  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, venceAt])
 }
 
@@ -2137,8 +2158,8 @@ model CheckoutPedido {
 /// loses nothing; Mercado Pago is asked again with a growing wait until it answers.
 model ReembolsoPedido {
   id             String                @id @default(uuid())
-  businessId     String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId       String
   pagoId         String
   monto          Decimal               @db.Decimal(18, 2)
@@ -2158,7 +2179,9 @@ model ReembolsoPedido {
   Pago           Pago                  @relation(fields: [businessId, pagoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pagoId])
+  @@unique([empresaId, pagoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, proximoIntento])
 }
 
@@ -2653,8 +2676,8 @@ enum EstadoCampaign {
 // P11-1: Payment Gateway Models
 model Payment {
   id        String  @id @default(cuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   ventaId String
@@ -2679,6 +2702,7 @@ model Payment {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([ventaId])
   @@index([businessId, createdAt])
@@ -2686,8 +2710,8 @@ model Payment {
 
 model PaymentIntent {
   id        String  @id @default(cuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
   paymentId String
   payment   Payment @relation(fields: [businessId, paymentId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
@@ -2706,8 +2730,8 @@ model PaymentIntent {
 
 model PaymentWebhook {
   id        String  @id @default(cuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   tipo            String // "payment.success" | "payment.failed" | "refund.completed" | etc
@@ -2726,8 +2750,8 @@ model PaymentWebhook {
 
 model Refund {
   id        String  @id @default(cuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
   paymentId String
@@ -3464,8 +3488,8 @@ model DevReleaseEntregable {
 /// optional comment. One per order; born with its business (ADR-DAT-020) and isolated by RLS.
 model ValoracionPedido {
   id         String   @id @default(uuid())
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoId   String
   clienteId  String
   estrellas  Int
@@ -3475,7 +3499,9 @@ model ValoracionPedido {
   Cliente    Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
+  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, createdAt])
 }
 

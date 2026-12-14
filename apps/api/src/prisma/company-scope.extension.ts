@@ -126,8 +126,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ArqueoCaja',
   'CierreCaja',
   'MovimientoCaja',
-  // Business-id rename, domain «clientes, pedidos, ventas y pagos» (D1 §4.4): since phase 1 the
-  // Prisma field is businessId; until phase 3 it maps the database column "empresaId".
+  // Business-id rename, domain «clientes, pedidos, ventas y pagos» (D1 §4.4): since phase 3 the
+  // Prisma field businessId is the database column "businessId"; "empresaId" stays, filled by a
+  // trigger.
   'Cliente',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.

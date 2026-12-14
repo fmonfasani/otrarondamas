@@ -480,7 +480,7 @@ export class SalesService {
     return db.$transaction(async (tx) => {
       // One payment at a time per sale: the balance is re-read under this lock, so two
       // simultaneous payments can never add up to more than the sale.
-      await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "empresaId" = ${companyId} AND "id" = ${saleId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "businessId" = ${companyId} AND "id" = ${saleId} FOR UPDATE`;
       if (dto.idempotencyKey) {
         const replay = await this.paymentReplay(tx, saleId, dto.idempotencyKey);
         if (replay) return replay;

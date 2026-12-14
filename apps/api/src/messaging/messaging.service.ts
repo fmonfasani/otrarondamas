@@ -2404,7 +2404,7 @@ export class MessagingService {
     } else if (context.customerId) {
       await this.prisma.$executeRaw`
         UPDATE "Cliente" SET "lastSeenAt" = ${at}
-        WHERE id = ${context.customerId} AND "empresaId" = ${context.businessId}`;
+        WHERE id = ${context.customerId} AND "businessId" = ${context.businessId}`;
     }
   }
 

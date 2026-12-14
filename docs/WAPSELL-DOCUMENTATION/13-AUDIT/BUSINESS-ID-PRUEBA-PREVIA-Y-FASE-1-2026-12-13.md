@@ -393,3 +393,35 @@ Tablas: Cliente, Pedido, PedidoItem, CheckoutPedido, Entrega, PosicionRepartidor
 **Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con 178 errores, todos de main (tres de main desaparecen: dos de `business-migration.spec.ts` y uno de `p9-2-metrics`, que ahora encuentran el campo; los mensajes que cambian nombran `businessId` en vez de `empresaId`, como en §12); los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores.
 
 **Integración en local** (PostgreSQL 16 con todas las migraciones de main, `dist` recompilado): de 155 suites, 141 pasaron en la primera corrida, 4 se omiten siempre y 10 fallaron. Seis eran de este cambio y ya están corregidas (las de la lista de arriba, más las lecturas de `s-v1-06-orders-http` y `p25-repartidores`); al volver a correr esas suites y las que se tocaron después, 16 pasan y `p18-3-rls-spike` sigue omitida (`describe.skip` en main). Las otras cuatro (`t12-2`, `p18-10`, `p45-catalogo-base` y `p48-catalogo-base-propuestas`) prueban RLS con los roles `wapsell_app` y `wapsell_system`, que esa base local no tenía: se conecta como superusuario, que se saltea RLS. En una base local nueva, armada como el CI (`roles.sql`, `migrate deploy` como `wapsell_owner` y `grants.sql`), esas cuatro y `p18-3-rls-spike` pasan (5 suites, 39 pruebas).
+
+## 17. Fase 3, dominio 6: clientes, pedidos, ventas y pagos pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 de este dominio (§16, PR 510, ya en `main` y desplegada). Sigue el mismo esquema que §9, porque, como el catálogo, hay tablas de otros dominios que apuntan a estas.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 22 modelos de §16):
+
+- `businessId String @map("empresaId")` pasa a `businessId String`, y `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (26: `Cliente` 3; `CheckoutPedido`, `CuentaCorriente`, `DevolucionCliente`, `Pago`, `Pedido`, `ReembolsoPedido`, `ValoracionPedido` y `Venta` 2 cada uno; `Deuda`, `Entrega`, `PagoRepartidor`, `Payment`, `PosicionRepartidor`, `Reembolso` y `VentaItem` 1 cada uno), que corresponde a un índice que ya existe en la base.
+- Las relaciones hacia `Usuario` siguen apuntando a `[empresaId, id]` de `Usuario` hasta la fase 3 de identidad.
+
+**Qué cambia en el código:** el SQL crudo de §16 pasa a `"businessId"`: `apps/api/src/sales/sales.service.ts:483` (`SELECT ... FROM "Venta" ... FOR UPDATE`), `apps/api/src/messaging/messaging.service.ts:2407` (`UPDATE "Cliente"`) y `apps/api/src/platform-admin/platform-insights.service.ts:240-241` (`Venta` y `Pedido`). Eran los únicos de `src` sobre estas tablas. `apps/api/src/prisma/company-scope.extension.ts` cambia solo el comentario del grupo. `apps/api/prisma/migrate-categoria-a-jerarquia.ts:191` sigue sobre `"empresaId"`, pero lee `Producto` (catálogo), no estas tablas.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261214090000_business_id_fase_3_cobros/migration.sql`):
+
+1. En las 22 tablas: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`.
+2. Crea los 26 índices únicos sobre `"businessId"` antes de mover las FKs y deja los 26 sobre `"empresaId"`.
+3. Borra las 66 FKs propias del dominio y las crea sobre `"businessId"`, `NOT VALID`. Las 9 que van a `Usuario` mantienen su destino `"empresaId"`.
+4. Borra los 17 índices no únicos sobre `"empresaId"` y los crea sobre `"businessId"`.
+5. Las 14 FKs de otros dominios que apuntan a `Cliente`, `Pedido` o `Venta` (`AuditLog`, `Cart`, `ConversationParticipant`, `CustomerLabelAssignment`, `EmailPreference`, `Legajo`, `Message`, `MessageReadReceipt`, `MessagingReadPreference`, `Notificacion`, `PhoneNumber`, `PushSubscription`, `Reaction`, `SMSAlert`) conservan su columna de origen y su nombre; su destino pasa a `"businessId"`, `NOT VALID`. Comparé sus acciones con la migración que las creó: todas son `ON DELETE RESTRICT ON UPDATE RESTRICT`.
+6. Reemplaza la función `wapsell_numerar_pedido()` de `20261126010000_numero_pedido`. Los triggers `BEFORE` corren en orden alfabético de nombre: `Pedido_numerar` corre antes que `Pedido_sincronizar_business_id`. Con la imagen nueva, que solo escribe `"businessId"`, la función vieja veía `NEW."empresaId"` vacío. Lo probé en una copia local con datos: con la función vieja, el segundo pedido de un negocio falla por `Pedido_empresaId_numero_key` duplicado. La función nueva toma el negocio de `"businessId"` y, si falta (imagen anterior), de `"empresaId"`; la clave del lock no cambia.
+
+Las políticas RLS `negocio` siguen sobre `"empresaId"` hasta la fase 4, como en los otros dominios.
+
+**No verificado:** cuántas filas tienen estas tablas en producción. Según §3 ninguna pasa de unas decenas; la consulta de verificación las cuenta.
+
+**Comprobado en local** (Postgres 16): en una base nueva armada como el CI (`roles.sql`, `prisma migrate deploy` como `wapsell_owner`, `grants.sql`), la migración se aplica y `prisma migrate diff --from-url --to-schema-datamodel` da «No difference detected»; `prisma validate`. En una copia de una base con datos (13 clientes y 2 pedidos con número 1 creados antes de la migración) la migración se aplica, los pedidos nuevos que solo escriben `"businessId"` reciben el número 2 y `"empresaId"` queda igual a `"businessId"` en todas las filas. `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con 178 errores, los mismos de §16; las 122 suites unitarias (889 pruebas) en verde; prettier sin cambios. Contra la base nueva armada como el CI, con `dist` recompilado, corrió la integración completa: 155 suites en verde (2 omitidas, como en main), incluidas las de RLS. La t12-3 nueva falló en esa corrida por un `ORDER BY 1 COLLATE "C"` mal armado en su propia consulta; corregida, pasa sola (7 pruebas).
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-cobros.integration-spec.ts`. Verifica la nulidad en las 22 tablas; que ninguna FK ni índice no único del dominio use `"empresaId"` y que queden exactamente los 26 únicos; que solo las 9 FKs hacia `Usuario` apunten a un `"empresaId"` y ninguna de las que llegan de otros dominios; que la API escriba `businessId`, el trigger complete `"empresaId"` y el `upsert` funcione; que la imagen anterior pueda hacer `upsert` con `ON CONFLICT ("empresaId", "email")`; que los pedidos se numeren 1, 2, 3 dentro de un negocio, los escriba la imagen nueva o la anterior; y que la clave compuesta `Pedido` → `Cliente` rechace otro negocio.
+- `p18-4` (claves compuestas de ventas) y `p18-9` (equipo y avisos): los nombres de FK del dominio que listan pasan de `_empresaId_` a `_businessId_`.
