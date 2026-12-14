@@ -41,11 +41,11 @@ log_blue() { echo -e "${BLUE}ℹ️  $1${NC}"; }
 # VALIDATION
 ###############################################################################
 
-if [ -z "$HOST" ]; then
+if [[ -z "$HOST" ]]; then
   log_error "HOST is required. Usage: ./github-deploy.sh <HOST> <USER> <SSH_KEY> [SSH_PORT]"
 fi
 
-if [ ! -f "$SSH_KEY" ]; then
+if [[ ! -f "$SSH_KEY" ]]; then
   log_error "SSH key not found: $SSH_KEY"
 fi
 
@@ -78,14 +78,14 @@ mkdir -p "$BACKUPS_DIR"
 
 # Keep only the 3 most recent backups
 BACKUP_COUNT=$(ls -1d "$BACKUPS_DIR"/* 2>/dev/null | wc -l)
-if [ "$BACKUP_COUNT" -ge 3 ]; then
+if [[ "$BACKUP_COUNT" -ge 3 ]]; then
   OLDEST=$(ls -td "$BACKUPS_DIR"/* | tail -1)
   rm -rf "$OLDEST"
   echo "  Removed old backup: $(basename $OLDEST)"
 fi
 
 # Backup current dist if it exists
-if [ -d "$DEPLOY_DIR/dist" ]; then
+if [[ -d "$DEPLOY_DIR/dist" ]]; then
   BACKUP_PATH="$BACKUPS_DIR/dist_${TIMESTAMP}"
   cp -r "$DEPLOY_DIR/dist" "$BACKUP_PATH"
   echo "  ✓ Backed up to: $(basename $BACKUP_PATH)"
