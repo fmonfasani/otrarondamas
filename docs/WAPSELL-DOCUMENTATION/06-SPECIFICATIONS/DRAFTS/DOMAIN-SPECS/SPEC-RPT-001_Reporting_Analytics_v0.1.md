@@ -209,3 +209,115 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Entidades, atributos y tipos propuestos para diseño lógico. No representan schema físico ni implementación existente. El dominio administra únicamente sus agregados; los datos transaccionales fuente pertenecen a sus dominios propietarios.
+
+### 17.1 ERD detallado con campos
+```mermaid
+erDiagram
+REPORT_DEFINITION ||--o{ REPORT_RUN : runs
+DASHBOARD ||--o{ DASHBOARD_WIDGET : contains
+METRIC_DEFINITION ||--o{ ANALYTIC_SNAPSHOT : materializes
+    REPORT_DEFINITION {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) key
+        VARCHAR(160) name
+        INTEGER definition_version
+        VARCHAR(24) status
+    }
+    REPORT_RUN {
+        UUID id PK
+        UUID definition_id FK
+        UUID requested_by
+        JSONB parameters
+        VARCHAR(24) status
+        TIMESTAMP started_at
+        TIMESTAMP completed_at
+    }
+    DASHBOARD {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(160) name
+        VARCHAR(24) visibility
+        UUID owner_ref
+    }
+    DASHBOARD_WIDGET {
+        UUID id PK
+        UUID dashboard_id FK
+        UUID report_ref
+        JSONB position
+        VARCHAR(40) visualization
+    }
+    METRIC_DEFINITION {
+        UUID id PK
+        VARCHAR(100) metric_key
+        INTEGER formula_version
+        VARCHAR(40) unit
+        VARCHAR(60) source_domain
+        TEXT definition
+    }
+    ANALYTIC_SNAPSHOT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) metric_key
+        VARCHAR(120) dimension_key
+        TIMESTAMP period_start
+        TIMESTAMP period_end
+        DECIMAL(20,6) value
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / regla |
+|---|---|---|---|---|
+| `REPORT_DEFINITION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_DEFINITION` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
+| `REPORT_DEFINITION` | `key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_DEFINITION` | `name` | `VARCHAR(160)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_DEFINITION` | `definition_version` | `INTEGER` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_DEFINITION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `REPORT_RUN` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_RUN` | `definition_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `REPORT_RUN` | `requested_by` | `UUID` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `REPORT_RUN` | `parameters` | `JSONB` | — | Definición estructurada/versionada; validar esquema y permisos. |
+| `REPORT_RUN` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `REPORT_RUN` | `started_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `REPORT_RUN` | `completed_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `DASHBOARD` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `DASHBOARD` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
+| `DASHBOARD` | `name` | `VARCHAR(160)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `DASHBOARD` | `visibility` | `VARCHAR(24)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `DASHBOARD` | `owner_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `DASHBOARD_WIDGET` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `DASHBOARD_WIDGET` | `dashboard_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `DASHBOARD_WIDGET` | `report_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `DASHBOARD_WIDGET` | `position` | `JSONB` | — | Definición estructurada/versionada; validar esquema y permisos. |
+| `DASHBOARD_WIDGET` | `visualization` | `VARCHAR(40)` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `METRIC_DEFINITION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `METRIC_DEFINITION` | `metric_key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `METRIC_DEFINITION` | `formula_version` | `INTEGER` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `METRIC_DEFINITION` | `unit` | `VARCHAR(40)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `METRIC_DEFINITION` | `source_domain` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `METRIC_DEFINITION` | `definition` | `TEXT` | — | Definición estructurada/versionada; validar esquema y permisos. |
+| `ANALYTIC_SNAPSHOT` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ANALYTIC_SNAPSHOT` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
+| `ANALYTIC_SNAPSHOT` | `metric_key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ANALYTIC_SNAPSHOT` | `dimension_key` | `VARCHAR(120)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ANALYTIC_SNAPSHOT` | `period_start` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ANALYTIC_SNAPSHOT` | `period_end` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ANALYTIC_SNAPSHOT` | `value` | `DECIMAL(20,6)` | — | Valor numérico con unidad/moneda y precisión explícita. |
+
+### 17.3 Integridad, seguridad y rendimiento
+
+- Las definiciones de métricas y reportes deben versionarse; un resultado histórico debe identificar la versión aplicada.
+- Consultas y snapshots deben respetar tenant, rol, permisos de campo y políticas de datos sensibles.
+- Índices candidatos: tenant + report key/status, run timestamps, metric key + período y referencias de dashboard.
+- Los snapshots analíticos deben registrar fuente, ventana temporal, unidad y frescura; no son registros transaccionales.
+- Los importes y métricas numéricas deben conservar unidad/moneda y precisión; evitar agregaciones de monedas distintas sin conversión explícita.
+- Configuración de plataforma y settings requieren scope explícito (global, tenant, negocio) y precedencia definida.
+- Auditoría de administración debe ser append-only y proteger secretos y datos personales.
