@@ -49,9 +49,9 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** ANONYMOUS → AUTHENTICATED → SESSION_ACTIVE; Membership PENDING → ACTIVE → SUSPENDED/REVOKED.
+**Estados / ciclo de vida conceptual:** ANONYMOUS → AUTHENTICATED → SESSION_ACTIVE; Invitation PENDING → ACCEPTED/EXPIRED/REVOKED; Membership ACTIVE ⇄ SUSPENDED → INACTIVE (OR-B4-008; `MembershipStatus`, VERIFICADO POR CÓDIGO). El estado pendiente vive en la invitación, no en la Membership.
 
-**Eventos de dominio candidatos:** IDENTITY_CREATED, SESSION_ESTABLISHED, MEMBERSHIP_ACTIVATED, MEMBERSHIP_SUSPENDED, ACCESS_DENIED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+**Eventos de dominio candidatos:** IDENTITY_CREATED, SESSION_ESTABLISHED, MEMBERSHIP_ACTIVATED, MEMBERSHIP_SUSPENDED, MEMBERSHIP_DEACTIVATED, INVITATION_ACCEPTED, ACCESS_DENIED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
 ## 7. Datos y relaciones
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: AUTHENTICATE, MEMBERSHIP_MANAGE, ROLE_ASSIGN, PERMISSION_GRANT. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): USERS_VIEW, USERS_MANAGE (invitar, suspender y reactivar Memberships; solo un Owner actúa sobre una Membership Owner, OR-B4-027). Autenticarse no es un permiso. No existe asignación de permisos por Membership: la matriz Role→Permission es fija (AUTH-04). Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-TEAM-001; AS-IS Tenant Isolation & Authorization Audit; ADR-001.
+**Decisiones aprobadas aplicables:** ADR-001; AUTH-01…AUTH-12 / R8-AUTH-001; OR-B4-006, OR-B4-008, OR-B4-009, OR-B4-024, OR-B4-027.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-TEAM-001 (`WAPSELL_SPEC-TEAM-001`, Draft); `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md` (evidencia AS-IS); `../../SPECIALIZED/05-AUTHORIZATION-SPEC.md`.
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-TEAM-001; AS-IS Tenant Isolation & Authorization Audit; ADR-001.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-SEC-001, INV-SEC-002, INV-SEC-003, INV-SEC-004, INV-AR-001; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-001; AUTH-01…AUTH-12 / R8-AUTH-001; OR-B4-006, OR-B4-008, OR-B4-009, OR-B4-024, OR-B4-027. Fuentes de referencia: SRC-TEAM-001 (`WAPSELL_SPEC-TEAM-001`, Draft); `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md` (evidencia AS-IS); `../../SPECIALIZED/05-AUTHORIZATION-SPEC.md`.
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,24 +116,22 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    USER ||--o{ IDENTITYPROVIDER : conceptual_association
-    IDENTITYPROVIDER ||--o{ MEMBERSHIP : conceptual_association
-    MEMBERSHIP ||--o{ ROLE : conceptual_association
-    ROLE ||--o{ PERMISSION : conceptual_association
-    PERMISSION ||--o{ ROLEPERMISSION : conceptual_association
-    ROLEPERMISSION ||--o{ ACCESSGRANT : conceptual_association
-    ACCESSGRANT ||--o{ SESSION : conceptual_association
-    SESSION ||--o{ USER : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    USER ||--o{ SESSION : inicia
+    USER }o--o{ IDENTITYPROVIDER : vincula
+    USER ||--o{ MEMBERSHIP : participa
+    ROLE ||--o{ MEMBERSHIP : asigna
+    ROLE }o--o{ PERMISSION : matriz_fija
+    INVITATION |o--o| MEMBERSHIP : origina
+    %% Membership referencia Business (Tenancy) por businessId. Matriz Role-Permission fija (AUTH-04): sin grants ni denegaciones por Membership.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Autenticar]
+    A([Inicio]) --> B[Registrar/autenticar usuario]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[vincular identidad]
+    C -->|Válido| D[Seleccionar negocio y validar Membership]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -161,10 +161,20 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INVITED
-    INVITED --> ACTIVE
-    ACTIVE --> SUSPENDED
-    SUSPENDED --> REVOKED
+    state "Invitación" as INV {
+      [*] --> PENDING
+      PENDING --> ACCEPTED
+      PENDING --> EXPIRED
+      PENDING --> REVOKED
+    }
+    state "Membership (OR-B4-008)" as MEM {
+      [*] --> ACTIVE : invitación aceptada
+      ACTIVE --> SUSPENDED
+      SUSPENDED --> ACTIVE : reactivar
+      ACTIVE --> INACTIVE : baja
+      SUSPENDED --> INACTIVE : baja
+      INACTIVE --> [*]
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio

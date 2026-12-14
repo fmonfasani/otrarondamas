@@ -1189,6 +1189,8 @@ Owner answers (verbatim): MFA vs second Business "Bloquear altas hasta MFA (Reco
 2026-11-16, adding no new rule of its own. The TO-BE is reorganised into one document per domain (15), without duplicates.
 Electronic invoicing (AFIP/ARCA) stays out of the MVP: a TO-BE domain marked OPEN, to decide with the Business's accountant.
 
+**Superseded in part — 2026-12-14:** the Owner decided that electronic invoicing enters the MVP, in a new Billing & Fiscal Documents domain (ADR-015 in `06-SPECIFICATIONS/00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`; SPEC-BIL-001). The rest of OR-B4-043 stays in force.
+
 ### OR-B4-044 — Second factor (MFA) with an authenticator app — 2026-11-16
 
 **Status:** APPROVED — OWNER RULING. Owner answers (verbatim): "Si dale i.plementalo" to the proposal (authenticator app,

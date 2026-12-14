@@ -19,7 +19,7 @@ Proveer consultas, indicadores y modelos de lectura sobre datos de dominios, res
 
 ## 2. Alcance funcional
 
-**Incluye:** Ventas, margen, inventario, compras, caja, deuda, fulfillment, atención, procesos y plataforma.
+**Incluye:** Ventas, facturación (comprobantes autorizados, prefacturas abiertas, libro IVA ventas como vista de Billing), margen, inventario, compras, caja, deuda, fulfillment, atención, procesos y plataforma.
 
 **Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
@@ -31,7 +31,7 @@ Flujos principales: Definir métrica; construir proyección; consultar dashboard
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Cada dominio es owner de su dato; Reporting owns definitions/projections.
+**Owner:** Cada dominio es owner de su dato; Reporting es owner de definiciones de métricas y proyecciones de lectura.
 
 **Entidades conceptuales:** ReportDefinition, MetricDefinition, Dashboard, ReadModel, Aggregation, ExportJob.
 
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** SCHEDULED/REQUESTED → RUNNING → COMPLETED/FAILED; read models versionados..
+**Estados / ciclo de vida conceptual:** SCHEDULED/REQUESTED → RUNNING → COMPLETED/FAILED; read models versionados.
 
 **Eventos de dominio candidatos:** REPORT_GENERATED, EXPORT_REQUESTED, AGGREGATION_REFRESHED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: REPORT_VIEW, REPORT_EXPORT, METRIC_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): REPORTS_VIEW, AUDIT_VIEW_OWN, AUDIT_VIEW_ALL. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): REPORTS_EXPORT, METRIC_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** ADR-013; AS-IS Reporting inventory.
+**Decisiones aprobadas aplicables:** ADR-013, ADR-015.
+
+**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: ADR-013; AS-IS Reporting inventory.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-EVT-001, INV-SEC-001; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-013, ADR-015. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,13 +116,12 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    REPORTDEFINITION ||--o{ METRICDEFINITION : conceptual_association
-    METRICDEFINITION ||--o{ DASHBOARD : conceptual_association
-    DASHBOARD ||--o{ READMODEL : conceptual_association
-    READMODEL ||--o{ AGGREGATION : conceptual_association
-    AGGREGATION ||--o{ EXPORTJOB : conceptual_association
-    EXPORTJOB ||--o{ REPORTDEFINITION : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    METRICDEFINITION }o--o{ REPORTDEFINITION : compone
+    REPORTDEFINITION }o--o{ DASHBOARD : publica
+    READMODEL ||--o{ AGGREGATION : agrega
+    METRICDEFINITION }o--|| READMODEL : lee
+    REPORTDEFINITION ||--o{ EXPORTJOB : exporta
+    %% Los ReadModel se alimentan de eventos de los dominios owners; no escriben datos transaccionales.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -144,7 +145,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Reporting & Analytics Domain
-    participant X as All data-owning domains
+    participant X as Dominios owners de datos
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -159,9 +160,14 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SCHEDULED___REQUESTED
-    SCHEDULED___REQUESTED --> RUNNING
-    RUNNING --> COMPLETED___FAILED
+    [*] --> SCHEDULED
+    [*] --> REQUESTED
+    SCHEDULED --> RUNNING
+    REQUESTED --> RUNNING
+    RUNNING --> COMPLETED
+    RUNNING --> FAILED
+    FAILED --> REQUESTED : reintento
+    COMPLETED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -172,7 +178,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Reporting & Analytics", "Owner de capacidades y datos del dominio")
-      System(neighbor, "All data-owning domains", "Dominios relacionados por contratos")
+      System(neighbor, "Dominios owners de datos", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

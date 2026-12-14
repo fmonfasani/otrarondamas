@@ -39,13 +39,19 @@ La matriz es lógica y no prescribe comunicación síncrona, asíncrona ni infra
 | Payments | Integrations | Requiere | Pasarelas, bancos y notificaciones externas |
 | Cash Management | Payments | Consume evento | Registra impactos monetarios/liquidaciones según reglas; no cambia el estado del pago |
 | Cash Management | Sales | Provee referencia | Movimiento de caja puede referenciar venta, sin decidir su existencia |
+| Billing | Sales | Consume evento | Emite el comprobante fiscal (o el documento previo no fiscal) del hecho de venta; Sales no emite comprobantes fiscales (ADR-015) |
+| Billing | Customers | Provee contexto | Datos fiscales del receptor (tipo y número de documento, condición frente al IVA) |
+| Billing | Catalog | Provee contexto | Categoría impositiva / alícuota de IVA de cada producto |
+| Billing | Integrations | Requiere | Adaptador ARCA (WSAA + WSFEv1) para obtener CAE; Billing conserva el comprobante y su estado |
+| Billing | Business & Tenancy | Requiere | Contexto de negocio emisor; la configuración fiscal del emisor es de Billing |
+| Accounting | Billing | Consume evento | Registra el comprobante autorizado en el plan de cuentas único del negocio (ADR-015) |
 | Accounting | Sales / Payments / Cash Management / Procurement | Consume eventos/lecturas | Registra hechos contables derivados; no reemplaza los subledgers operativos |
 | Messaging | Customers | Provee contexto | Vincula conversación con cliente; Messaging conserva mensajes y conversación |
 | Messaging | Orders | Provee contexto | Referencia pedido en la conversación; no administra su ciclo de vida |
 | Messaging | Assistant Runtime (por definir) | Orquesta / requiere | Ejecución del asistente separada del almacenamiento de mensajes |
 | Reporting & Analytics | Dominios operativos | Consume lecturas/eventos | KPIs y reportes derivados con definiciones gobernadas |
 | Process Intelligence | Workflow & BPM y dominios operativos | Consume eventos | Analiza instancias, transiciones, tiempos y resultados; no gobierna transacciones |
-| Platform Administration | Business & Tenancy / Identity & Access | Requiere | Administración SaaS, planes y políticas; límites concretos pendientes |
+| Platform Administration | Business & Tenancy / Identity & Access | Requiere | Administración SaaS, planes y políticas. El ciclo de vida del Business es de Business & Tenancy; Platform actúa por comando (CON-016) |
 
 ## 3. Flujo comercial de referencia
 
@@ -53,7 +59,7 @@ El Plan Maestro representa el flujo conceptual:
 
 Customers → Messaging → Cart & Checkout → Orders
 
-Orders se relaciona con Payments, Inventory y Fulfillment. Fulfillment se relaciona con Sales; Payments con Cash Management; Sales y Cash Management alimentan Accounting; Accounting alimenta Reporting & Analytics.
+Orders se relaciona con Payments, Inventory y Fulfillment. Fulfillment se relaciona con Sales; Sales con Billing (ADR-015, agregado al flujo del Plan); Payments con Cash Management; Billing, Sales y Cash Management alimentan Accounting; Accounting alimenta Reporting & Analytics.
 
 La secuencia es un mapa de colaboración, no una transacción distribuida única. Cada dominio debe confirmar su propio hecho de negocio y publicar evidencia confiable para los participantes.
 

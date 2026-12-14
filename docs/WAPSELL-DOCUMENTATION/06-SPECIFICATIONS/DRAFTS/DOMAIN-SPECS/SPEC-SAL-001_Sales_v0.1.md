@@ -15,13 +15,13 @@
 
 ## 1. Propósito y resultado esperado
 
-Registrar la operación comercial reconocida, sus líneas, descuentos y documentos comerciales.
+Registrar la operación comercial reconocida, sus líneas, descuentos y documentos comerciales no fiscales. Los comprobantes fiscales son de Billing (SPEC-BIL-001).
 
 ## 2. Alcance funcional
 
-**Incluye:** Ventas POS/online/mayorista, líneas snapshot, descuentos, devoluciones, comprobantes y consultas.
+**Incluye:** Ventas POS/online/mayorista, líneas snapshot, descuentos, devoluciones, documentos comerciales no fiscales y consultas.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+**Excluye:** comprobantes fiscales, CAE y numeración fiscal (Billing, SPEC-BIL-001); capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
 ## 3. Actores y casos de uso principales
 
@@ -31,7 +31,7 @@ Flujos principales: Reconocer venta por entrega/retiro confirmado según políti
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Sales owns sale records; Orders owns order; Payments owns collections; Accounting owns journal entries.
+**Owner:** Sales es owner de los registros de venta; Orders del pedido; Payments de los cobros; Billing (SPEC-BIL-001) de los comprobantes fiscales; Accounting de los asientos.
 
 **Entidades conceptuales:** Sale, SaleItem, SaleAdjustment, SaleDocument, SaleReturnReference.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Sale no es Order ni Payment. Regla operativa objetivo: reconocer al confirmar entrega/retiro; tratamiento fiscal/contable requiere validación normativa.
+1. Sale no es Order ni Payment. Regla operativa objetivo: reconocer al confirmar entrega/retiro (ADR-009); tratamiento fiscal/contable requiere validación normativa. Toda venta reconocida termina con un comprobante fiscal autorizado emitido por Billing; no existe venta reconocida sin comprobante ni un registro paralelo de ventas no informadas (ADR-015).
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** PENDING_RECOGNITION → RECOGNIZED → ADJUSTED/VOIDED/PARTIALLY_RETURNED/RETURNED.
+**Estados / ciclo de vida conceptual:** PENDING_RECOGNITION → RECOGNIZED → ADJUSTED/VOIDED/PARTIALLY_RETURNED/RETURNED. Vocabulario AS-IS de partida: CONFIRMADA ≈ RECOGNIZED, ANULADA ≈ VOIDED (`EstadoVenta`, VERIFICADO POR CÓDIGO; R8-ORD-002 G1). El momento de reconocimiento difiere entre ADR-009 y R8-ORD-002 C1 (CON-015, DECISION REQUIRED).
 
 **Eventos de dominio candidatos:** SALE_RECOGNIZED, SALE_ADJUSTED, SALE_VOIDED, SALE_RETURNED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: SALE_VIEW, SALE_CREATE, SALE_ADJUST, SALE_VOID. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): SALES_VIEW, SALES_CREATE, SALES_CANCEL, REFUNDS_MANAGE, RETURNS_VIEW. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): SALES_ADJUST. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-COM-001; ADR-009, ADR-012.
+**Decisiones aprobadas aplicables:** ADR-009, ADR-011, ADR-012, ADR-015; R8-ORD-002 (G1, H1, I1, J1; C1 en conflicto con ADR-009, ver CON-015); OR-B4-034.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-COM-001; ADR-009, ADR-012.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-SALE-001, INV-SALE-002, INV-SALE-003, INV-ORD-003, INV-AR-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-009, ADR-011, ADR-012, ADR-015; R8-ORD-002 (G1, H1, I1, J1; C1 en conflicto con ADR-009, ver CON-015); OR-B4-034. Fuentes de referencia: SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,21 +116,22 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    SALE ||--o{ SALEITEM : conceptual_association
-    SALEITEM ||--o{ SALEADJUSTMENT : conceptual_association
-    SALEADJUSTMENT ||--o{ SALEDOCUMENT : conceptual_association
-    SALEDOCUMENT ||--o{ SALERETURNREFERENCE : conceptual_association
-    SALERETURNREFERENCE ||--o{ SALE : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    SALE ||--|{ SALEITEM : contiene
+    SALE ||--o{ SALEADJUSTMENT : ajusta
+    SALEADJUSTMENT }o--o| SALEITEM : afecta
+    SALE ||--o{ SALEDOCUMENT : documenta
+    SALE ||--o{ SALERETURNREFERENCE : devuelve
+    SALERETURNREFERENCE }o--|| SALEITEM : referencia
+    %% SaleDocument es documento comercial no fiscal (remito, presupuesto). El comprobante fiscal es FiscalDocument de Billing y referencia Sale por ID.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Reconocer venta por entrega/retiro confirmado]
+    A([Inicio]) --> B[Recibir entrega/retiro confirmado o venta POS]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[registrar POS]
+    C -->|Válido| D[Reconocer venta y fijar snapshot]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -143,7 +146,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Sales Domain
-    participant X as Orders / Payments / Accounting
+    participant X as Orders / Fulfillment / Billing / Accounting
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -159,8 +162,15 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING_RECOGNITION
-    PENDING_RECOGNITION --> RECOGNIZED
-    RECOGNIZED --> ADJUSTED___VOIDED___PARTIALLY_RETURNED___RETURNED
+    PENDING_RECOGNITION --> RECOGNIZED : entrega o retiro confirmado, o venta POS
+    RECOGNIZED --> ADJUSTED
+    RECOGNIZED --> PARTIALLY_RETURNED
+    PARTIALLY_RETURNED --> RETURNED
+    RECOGNIZED --> RETURNED
+    RECOGNIZED --> VOIDED
+    ADJUSTED --> PARTIALLY_RETURNED
+    VOIDED --> [*]
+    RETURNED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -171,7 +181,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Sales", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Orders / Payments / Accounting", "Dominios relacionados por contratos")
+      System(neighbor, "Orders / Fulfillment / Billing / Accounting", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

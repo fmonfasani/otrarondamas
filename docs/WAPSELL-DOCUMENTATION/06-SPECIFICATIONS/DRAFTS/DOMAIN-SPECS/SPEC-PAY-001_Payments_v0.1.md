@@ -31,7 +31,7 @@ Flujos principales: Crear intent; autorizar/capturar; recibir webhook; consultar
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Payments owns financial payment lifecycle; provider adapters own transport details; Cash/Accounting consume events.
+**Owner:** Payments es owner del ciclo de vida financiero del pago; los adaptadores de proveedor (Integrations) son owners del transporte; Cash y Accounting consumen eventos.
 
 **Entidades conceptuales:** Payment, PaymentIntent, PaymentAttempt, ProviderTransaction, Refund, Chargeback, Settlement.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Payment es fuente canónica; PaymentIntent representa intención/intento. Pago legacy queda en compatibilidad. Aprobación de gateway no implica liquidación ni efectivo.
+1. Payment es fuente canónica; PaymentIntent representa intención/intento. Pago legacy queda en compatibilidad. Aprobación de gateway no implica liquidación ni efectivo. El pago parcial es válido y el sobrepago se rechaza por defecto (R8-PAY-002 D1, E1); el ciclo del pago es independiente del de la venta (C1).
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** CREATED → REQUIRES_ACTION → AUTHORIZED → CAPTURED/FAILED/CANCELLED; refund separado..
+**Estados / ciclo de vida conceptual:** PaymentIntent CREATED → REQUIRES_ACTION → AUTHORIZED → CAPTURED/FAILED/CANCELLED. Payment conserva el vocabulario AS-IS como punto de partida (R8-PAY-002 A1; `EstadoPago`, VERIFICADO POR CÓDIGO): PENDIENTE → EN_PROCESO → APROBADO/RECHAZADO; CANCELADO; REEMBOLSADO_PARCIAL/REEMBOLSADO_TOTAL. El reembolso es un hecho separado (Refund).
 
 **Eventos de dominio candidatos:** PAYMENT_INTENT_CREATED, PAYMENT_AUTHORIZED, PAYMENT_CAPTURED, PAYMENT_FAILED, REFUND_ISSUED, SETTLEMENT_RECONCILED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: PAYMENT_VIEW, PAYMENT_INITIATE, PAYMENT_CAPTURE, PAYMENT_REFUND, PAYMENT_RECONCILE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): PAYMENTS_VIEW, PAYMENTS_REGISTER (registrar y cancelar pagos pendientes, OR-B4-025), PAYMENTS_REFUND, PAYMENTS_CONFIGURE (solo Owner, OR-B4-033). Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): PAYMENTS_RECONCILE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-COM-001; ADR-007, ADR-010, ADR-013.
+**Decisiones aprobadas aplicables:** ADR-007, ADR-010, ADR-013; R8-PAY-002, R8-PAY-003; OR-B4-016, OR-B4-025, OR-B4-032, OR-B4-033.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-COM-001; ADR-007, ADR-010, ADR-013.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PAY-001, INV-PAY-002, INV-PAY-003, INV-PAY-004, INV-CASH-003, INV-PROC-009; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-007, ADR-010, ADR-013; R8-PAY-002, R8-PAY-003; OR-B4-016, OR-B4-025, OR-B4-032, OR-B4-033. Fuentes de referencia: SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,14 +116,13 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    PAYMENT ||--o{ PAYMENTINTENT : conceptual_association
-    PAYMENTINTENT ||--o{ PAYMENTATTEMPT : conceptual_association
-    PAYMENTATTEMPT ||--o{ PROVIDERTRANSACTION : conceptual_association
-    PROVIDERTRANSACTION ||--o{ REFUND : conceptual_association
-    REFUND ||--o{ CHARGEBACK : conceptual_association
-    CHARGEBACK ||--o{ SETTLEMENT : conceptual_association
-    SETTLEMENT ||--o{ PAYMENT : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    PAYMENTINTENT ||--o{ PAYMENTATTEMPT : intenta
+    PAYMENTINTENT |o--o{ PAYMENT : resulta
+    PAYMENTATTEMPT ||--o| PROVIDERTRANSACTION : registra
+    PAYMENT ||--o{ REFUND : reembolsa
+    PAYMENT ||--o{ CHARGEBACK : disputa
+    SETTLEMENT ||--o{ PAYMENT : liquida
+    %% Payment referencia Order y Sale por ID; un pedido admite pagos parciales y rechaza sobrepago (R8-PAY-002 D1, E1).
 ```
 
 ### 16.2 Flujo funcional principal
@@ -160,10 +161,28 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> CREATED
-    CREATED --> REQUIRES_ACTION
-    REQUIRES_ACTION --> AUTHORIZED
-    AUTHORIZED --> CAPTURED___FAILED___CANCELLED
+    state "PaymentIntent (ADR-007)" as PI {
+      [*] --> CREATED
+      CREATED --> REQUIRES_ACTION
+      REQUIRES_ACTION --> AUTHORIZED
+      CREATED --> AUTHORIZED
+      AUTHORIZED --> CAPTURED
+      REQUIRES_ACTION --> FAILED
+      AUTHORIZED --> FAILED
+      CREATED --> CANCELLED
+      REQUIRES_ACTION --> CANCELLED
+    }
+    state "Payment (vocabulario AS-IS, R8-PAY-002 A1)" as PAY {
+      [*] --> PENDIENTE
+      PENDIENTE --> EN_PROCESO
+      PENDIENTE --> APROBADO : pago manual controlado
+      EN_PROCESO --> APROBADO
+      EN_PROCESO --> RECHAZADO
+      PENDIENTE --> CANCELADO
+      APROBADO --> REEMBOLSADO_PARCIAL
+      APROBADO --> REEMBOLSADO_TOTAL
+      REEMBOLSADO_PARCIAL --> REEMBOLSADO_TOTAL
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio

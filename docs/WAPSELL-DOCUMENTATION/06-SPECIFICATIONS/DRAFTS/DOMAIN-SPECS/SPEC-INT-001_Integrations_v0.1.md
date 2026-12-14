@@ -19,7 +19,7 @@ Administrar conectores, credenciales, mapeos, webhooks, sincronización, retries
 
 ## 2. Alcance funcional
 
-**Incluye:** Mercado Pago, Stripe, ARCA, email, OAuth, catalogs, logistics, imports/exports; retries, rate limits and health.
+**Incluye:** Mercado Pago, Stripe, ARCA (WSAA y WSFEv1 para Billing: autenticación, delegación, sincronización de parámetros y salud del servicio), email, OAuth, catálogos externos, logística, importaciones/exportaciones; reintentos, límites de tasa y salud de conectores.
 
 **Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
@@ -31,7 +31,7 @@ Flujos principales: Configurar conector; autenticar; recibir webhook; validar; t
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Integrations owns connections and delivery; business domains own resulting entities.
+**Owner:** Integrations es owner de conexiones, referencias a credenciales y entrega de mensajes; los dominios de negocio son owners de las entidades resultantes.
 
 **Entidades conceptuales:** IntegrationConnection, CredentialReference, WebhookEndpoint, IntegrationMessage, SyncJob, MappingProfile.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Integrations owns transport/configuration and delivery lifecycle; domain adapters translate external facts into domain commands. Secrets never stored in plaintext/logs.
+1. Integrations es owner del transporte, la configuración y el ciclo de entrega; los adaptadores de dominio traducen hechos externos en comandos de dominio. Los secretos nunca se guardan en texto plano ni en logs. El adaptador ARCA transporta pedidos de autorización; el comprobante, su numeración y su estado son de Billing.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** DISCONNECTED → CONFIGURED → ACTIVE → DEGRADED/SUSPENDED; message PENDING → PROCESSED/FAILED/DEAD_LETTER..
+**Estados / ciclo de vida conceptual:** DISCONNECTED → CONFIGURED → ACTIVE → DEGRADED/SUSPENDED; message PENDING → PROCESSED/FAILED/DEAD_LETTER.
 
 **Eventos de dominio candidatos:** INTEGRATION_CONNECTED, WEBHOOK_RECEIVED, MESSAGE_DELIVERED, SYNC_FAILED, RECONCILIATION_REQUIRED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: INTEGRATION_VIEW, INTEGRATION_CONFIGURE, SECRET_ROTATE, WEBHOOK_REPLAY. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): PAYMENTS_CONFIGURE (conectar la cuenta de cobro, solo Owner, OR-B4-033). Los webhooks entrantes se autorizan con `PROVIDER_WEBHOOK` (firma del proveedor), no con permisos de Membership. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): INTEGRATION_VIEW, INTEGRATION_CONFIGURE, SECRET_ROTATE, WEBHOOK_REPLAY. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** ADR-007, ADR-013; AS-IS integrations inventory.
+**Decisiones aprobadas aplicables:** ADR-007, ADR-013, ADR-015; OR-B4-016, OR-B4-032, OR-B4-033.
+
+**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: ADR-007, ADR-013; AS-IS integrations inventory.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PAY-002, INV-EVT-001, INV-EVT-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-007, ADR-013, ADR-015; OR-B4-016, OR-B4-032, OR-B4-033. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,13 +116,14 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    INTEGRATIONCONNECTION ||--o{ CREDENTIALREFERENCE : conceptual_association
-    CREDENTIALREFERENCE ||--o{ WEBHOOKENDPOINT : conceptual_association
-    WEBHOOKENDPOINT ||--o{ INTEGRATIONMESSAGE : conceptual_association
-    INTEGRATIONMESSAGE ||--o{ SYNCJOB : conceptual_association
-    SYNCJOB ||--o{ MAPPINGPROFILE : conceptual_association
-    MAPPINGPROFILE ||--o{ INTEGRATIONCONNECTION : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    INTEGRATIONCONNECTION ||--o{ CREDENTIALREFERENCE : usa
+    INTEGRATIONCONNECTION ||--o{ WEBHOOKENDPOINT : expone
+    INTEGRATIONCONNECTION ||--o{ INTEGRATIONMESSAGE : transporta
+    INTEGRATIONCONNECTION ||--o{ SYNCJOB : sincroniza
+    INTEGRATIONCONNECTION ||--o| MAPPINGPROFILE : traduce
+    WEBHOOKENDPOINT ||--o{ INTEGRATIONMESSAGE : recibe
+    %% Los secretos viven en un almacén de secretos; CredentialReference guarda solo la referencia.
+    %% Conexión ARCA (WSAA + WSFEv1) para Billing; Settlement y conciliación de pagos son de Payments.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -144,7 +147,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Integrations Domain
-    participant X as External providers / Domain adapters
+    participant X as Proveedores externos / Adaptadores de dominio
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -159,8 +162,25 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING
-    PENDING --> PROCESSED___FAILED___DEAD_LETTER
+    state "Conexión" as CON {
+      [*] --> DISCONNECTED
+      DISCONNECTED --> CONFIGURED
+      CONFIGURED --> ACTIVE
+      ACTIVE --> DEGRADED
+      DEGRADED --> ACTIVE : recuperada
+      ACTIVE --> SUSPENDED
+      DEGRADED --> SUSPENDED
+      SUSPENDED --> CONFIGURED : reconfigurar
+    }
+    state "Mensaje" as MSG {
+      [*] --> PENDING
+      PENDING --> PROCESSED
+      PENDING --> FAILED
+      FAILED --> PENDING : reintento
+      FAILED --> DEAD_LETTER
+      PROCESSED --> [*]
+      DEAD_LETTER --> [*]
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -171,7 +191,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Integrations", "Owner de capacidades y datos del dominio")
-      System(neighbor, "External providers / Domain adapters", "Dominios relacionados por contratos")
+      System(neighbor, "Proveedores externos / Adaptadores de dominio", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

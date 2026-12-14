@@ -31,7 +31,7 @@ Flujos principales: Ingerir evento; validar esquema; correlacionar caso; calcula
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** PI owns analytical models/findings; source domains own business events and state.
+**Owner:** Process Intelligence es owner de modelos analíticos y hallazgos; los dominios fuente son owners de sus eventos de negocio y estados.
 
 **Entidades conceptuales:** ProcessEvent, EventSchema, ProcessCase, ProcessMetric, BottleneckFinding, Recommendation.
 
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** RECEIVED → VALIDATED → CORRELATED → ANALYZED; recommendation PROPOSED → APPROVED/REJECTED..
+**Estados / ciclo de vida conceptual:** RECEIVED → VALIDATED → CORRELATED → ANALYZED (o RECEIVED → REJECTED si el esquema es inválido); recommendation PROPOSED → APPROVED/REJECTED.
 
 **Eventos de dominio candidatos:** PROCESS_EVENT_ACCEPTED, PROCESS_CASE_CORRELATED, BOTTLENECK_DETECTED, RECOMMENDATION_CREATED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: PROCESS_INTELLIGENCE_VIEW, PROCESS_ANALYZE, RECOMMENDATION_APPROVE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): REPORTS_VIEW. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): PROCESS_INTELLIGENCE_VIEW, PROCESS_ANALYZE, RECOMMENDATION_APPROVE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -94,13 +94,13 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: ADR-013, ADR-014.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PI-001, INV-EVT-001, INV-EVT-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-013, ADR-014.
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,13 +114,12 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    PROCESSEVENT ||--o{ EVENTSCHEMA : conceptual_association
-    EVENTSCHEMA ||--o{ PROCESSCASE : conceptual_association
-    PROCESSCASE ||--o{ PROCESSMETRIC : conceptual_association
-    PROCESSMETRIC ||--o{ BOTTLENECKFINDING : conceptual_association
-    BOTTLENECKFINDING ||--o{ RECOMMENDATION : conceptual_association
-    RECOMMENDATION ||--o{ PROCESSEVENT : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    EVENTSCHEMA ||--o{ PROCESSEVENT : valida
+    PROCESSCASE ||--|{ PROCESSEVENT : agrupa
+    PROCESSCASE ||--o{ PROCESSMETRIC : mide
+    PROCESSMETRIC ||--o{ BOTTLENECKFINDING : detecta
+    BOTTLENECKFINDING ||--o{ RECOMMENDATION : propone
+    %% ProcessEvent usa el envelope común de ADR-013 y referencia la instancia BPM y el agregado fuente por ID.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -144,7 +143,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Process Intelligence Domain
-    participant X as All emitting domains
+    participant X as Dominios emisores
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -159,10 +158,21 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RECEIVED
-    RECEIVED --> VALIDATED
-    VALIDATED --> CORRELATED
-    CORRELATED --> ANALYZED
+    state "Evento" as EV {
+      [*] --> RECEIVED
+      RECEIVED --> VALIDATED
+      RECEIVED --> REJECTED : esquema inválido
+      VALIDATED --> CORRELATED
+      CORRELATED --> ANALYZED
+      ANALYZED --> [*]
+    }
+    state "Recomendación" as REC {
+      [*] --> PROPOSED
+      PROPOSED --> APPROVED
+      PROPOSED --> R_REJECTED
+      APPROVED --> [*]
+      R_REJECTED --> [*]
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -173,7 +183,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Process Intelligence", "Owner de capacidades y datos del dominio")
-      System(neighbor, "All emitting domains", "Dominios relacionados por contratos")
+      System(neighbor, "Dominios emisores", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

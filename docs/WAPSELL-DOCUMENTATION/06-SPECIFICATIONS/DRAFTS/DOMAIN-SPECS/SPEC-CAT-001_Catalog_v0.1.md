@@ -19,7 +19,7 @@ Gobernar identidad de producto, catálogo comercial por negocio, presentaciones,
 
 ## 2. Alcance funcional
 
-**Incluye:** Búsqueda, categorías, atributos, GTIN/SKU, variantes/presentaciones, unidades y precios por canal/segmento si se aprueba.
+**Incluye:** Búsqueda, categorías, atributos, GTIN/SKU, variantes/presentaciones, unidades, precios por canal/segmento si se aprueba y categoría tributaria (alícuota de IVA) por producto, requerida por Billing (ADR-015).
 
 **Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Separar identidad maestra global de producto comercial tenant-scoped. Catálogo es owner de datos descriptivos y precio comercial publicado; Inventory es owner de existencias y Procurement de compra.
+1. Separar identidad maestra global de producto comercial tenant-scoped. Catálogo es owner de datos descriptivos y precio comercial publicado; Inventory es owner de existencias y Procurement de compra. Todo BusinessProduct vendible tiene categoría tributaria; Billing la copia al comprobante y no la redefine.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** DRAFT → ACTIVE → INACTIVE/ARCHIVED; publicación independiente del ciclo de vida maestro..
+**Estados / ciclo de vida conceptual:** DRAFT → ACTIVE → INACTIVE/ARCHIVED; publicación independiente del ciclo de vida maestro.
 
 **Eventos de dominio candidatos:** PRODUCT_CREATED, PRODUCT_ADOPTED, PRODUCT_UPDATED, PRICE_CHANGED, PRODUCT_PUBLISHED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: CATALOG_VIEW, PRODUCT_MANAGE, PRICE_MANAGE, CATALOG_PUBLISH. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): CATALOG_VIEW, CATALOG_MANAGE, PRICING_CHANGE. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): CATALOG_PUBLISH. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** CAI-001/002/003; ADR-004, ADR-006.
+**Decisiones aprobadas aplicables:** ADR-004, ADR-006, ADR-015; OR-B4-011, OR-B4-028.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-CAI-001 (`WAPSELL_SPEC_CAI_001`, Draft; CAI-001/002/003 son secciones de esa fuente, no decisiones aprobadas).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: CAI-001/002/003; ADR-004, ADR-006.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-CAT-001, INV-PROC-008; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-004, ADR-006, ADR-015; OR-B4-011, OR-B4-028. Fuentes de referencia: SRC-CAI-001 (`WAPSELL_SPEC_CAI_001`, Draft; CAI-001/002/003 son secciones de esa fuente, no decisiones aprobadas).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,24 +116,24 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    PRODUCT ||--o{ PRODUCTVARIANT : conceptual_association
-    PRODUCTVARIANT ||--o{ PRESENTATION : conceptual_association
-    PRESENTATION ||--o{ CATEGORY : conceptual_association
-    CATEGORY ||--o{ BRAND : conceptual_association
-    BRAND ||--o{ PRODUCTIDENTIFIER : conceptual_association
-    PRODUCTIDENTIFIER ||--o{ PRICELIST : conceptual_association
-    PRICELIST ||--o{ PRODUCTMEDIA : conceptual_association
-    PRODUCTMEDIA ||--o{ PRODUCT : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    PRODUCTMASTER ||--o{ BUSINESSPRODUCT : adopta
+    BRAND ||--o{ PRODUCTMASTER : marca
+    CATEGORY ||--o{ BUSINESSPRODUCT : clasifica
+    CATEGORY |o--o{ CATEGORY : subcategoria
+    BUSINESSPRODUCT ||--|{ PRODUCTPRESENTATION : presenta
+    PRODUCTPRESENTATION ||--o{ PRICERULE : precio
+    PRODUCTPRESENTATION ||--o{ PRODUCTSUPPLIERREFERENCE : proveedor
+    %% Supplier y SupplierProduct (Procurement) se referencian por ID. Brand es la marca del producto, no la marca del Business (BRAND_MANAGE).
+    %% BusinessProduct lleva la categoría tributaria (alícuota de IVA) que consume Billing (ADR-015).
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Crear/normalizar producto]
+    A([Inicio]) --> B[Crear/adoptar producto]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[clasificar]
+    C -->|Válido| D[Mantener atributos y presentaciones]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -162,9 +164,12 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> DRAFT
-    DRAFT --> REVIEW
-    REVIEW --> ACTIVE
+    DRAFT --> ACTIVE
     ACTIVE --> INACTIVE
+    INACTIVE --> ACTIVE : reactivar
+    ACTIVE --> ARCHIVED
+    INACTIVE --> ARCHIVED
+    ARCHIVED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

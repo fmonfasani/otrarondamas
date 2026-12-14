@@ -31,7 +31,7 @@ Flujos principales: Diseñar/versionar proceso; iniciar instancia; ejecutar tare
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Workflow owns definitions/instances; domains own business aggregates and commands.
+**Owner:** Workflow es owner de definiciones e instancias de proceso; los dominios son owners de sus agregados de negocio y de los comandos que los modifican.
 
 **Entidades conceptuales:** ProcessDefinition, ProcessVersion, ProcessInstance, ActivityInstance, Task, Timer, GatewayDecision.
 
@@ -49,9 +49,9 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** DRAFT → PUBLISHED → RETIRED; instance RUNNING → WAITING → COMPLETED/FAILED/CANCELLED..
+**Estados / ciclo de vida conceptual:** DRAFT → PUBLISHED → RETIRED; instancia RUNNING ⇄ WAITING; RUNNING/WAITING → SUSPENDED → RUNNING (reanudar); RUNNING → COMPLETED/FAILED/CANCELLED; SUSPENDED → CANCELLED.
 
-**Eventos de dominio candidatos:** PROCESS_STARTED, ACTIVITY_COMPLETED, TASK_ASSIGNED, PROCESS_SUSPENDED, PROCESS_COMPLETED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+**Eventos de dominio candidatos:** PROCESS_STARTED, ACTIVITY_COMPLETED, TASK_ASSIGNED, PROCESS_SUSPENDED, PROCESS_RESUMED, PROCESS_COMPLETED, PROCESS_FAILED, PROCESS_CANCELLED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
 ## 7. Datos y relaciones
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: PROCESS_DESIGN, PROCESS_PUBLISH, TASK_EXECUTE, PROCESS_ADMIN. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Ningún permiso del catálogo canónico aprobado cubre todavía este dominio. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): PROCESS_DESIGN, PROCESS_PUBLISH, TASK_EXECUTE, PROCESS_ADMIN. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** Plan Maestro §9; ADR-013, ADR-014.
+**Decisiones aprobadas aplicables:** ADR-013, ADR-014.
+
+**Fuentes de referencia (no son decisiones aprobadas):** Plan Maestro §9 (fuente externa, no versionada en este repositorio); Process Platform D2/D3 (`DRAFTS/01-PROCESS-PLATFORM-D2-SPEC-MOTOR-BPMN-v0.1.md`, `DRAFTS/02-*`).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: Plan Maestro §9; ADR-013, ADR-014.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-EVT-001, INV-EVT-002, INV-PI-001; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-013, ADR-014. Fuentes de referencia: Plan Maestro §9 (fuente externa, no versionada en este repositorio); Process Platform D2/D3 (`DRAFTS/01-PROCESS-PLATFORM-D2-SPEC-MOTOR-BPMN-v0.1.md`, `DRAFTS/02-*`).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,14 +116,13 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    PROCESSDEFINITION ||--o{ PROCESSVERSION : conceptual_association
-    PROCESSVERSION ||--o{ PROCESSINSTANCE : conceptual_association
-    PROCESSINSTANCE ||--o{ ACTIVITYINSTANCE : conceptual_association
-    ACTIVITYINSTANCE ||--o{ TASK : conceptual_association
-    TASK ||--o{ TIMER : conceptual_association
-    TIMER ||--o{ GATEWAYDECISION : conceptual_association
-    GATEWAYDECISION ||--o{ PROCESSDEFINITION : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    PROCESSDEFINITION ||--|{ PROCESSVERSION : versiona
+    PROCESSVERSION ||--o{ PROCESSINSTANCE : instancia
+    PROCESSINSTANCE ||--|{ ACTIVITYINSTANCE : ejecuta
+    ACTIVITYINSTANCE |o--o| TASK : tarea_humana
+    ACTIVITYINSTANCE |o--o{ TIMER : programa
+    ACTIVITYINSTANCE |o--o{ GATEWAYDECISION : decide
+    %% Las instancias referencian agregados de dominio por ID y los modifican solo por comandos del dominio owner.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -145,7 +146,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Workflow & BPM Domain
-    participant X as Domain services
+    participant X as Servicios de dominio
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -160,9 +161,27 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RUNNING
-    RUNNING --> WAITING
-    WAITING --> COMPLETED___FAILED___CANCELLED
+    state "Definición (ProcessVersion)" as DEF {
+      [*] --> DRAFT
+      DRAFT --> PUBLISHED
+      PUBLISHED --> RETIRED
+      RETIRED --> [*]
+    }
+    state "Instancia (ProcessInstance)" as INST {
+      [*] --> RUNNING
+      RUNNING --> WAITING : espera tarea o timer
+      WAITING --> RUNNING
+      RUNNING --> SUSPENDED : suspender
+      WAITING --> SUSPENDED : suspender
+      SUSPENDED --> RUNNING : reanudar
+      RUNNING --> COMPLETED
+      RUNNING --> FAILED
+      RUNNING --> CANCELLED
+      SUSPENDED --> CANCELLED
+      COMPLETED --> [*]
+      FAILED --> [*]
+      CANCELLED --> [*]
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -173,7 +192,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Workflow & BPM", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Domain services", "Dominios relacionados por contratos")
+      System(neighbor, "Servicios de dominio", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

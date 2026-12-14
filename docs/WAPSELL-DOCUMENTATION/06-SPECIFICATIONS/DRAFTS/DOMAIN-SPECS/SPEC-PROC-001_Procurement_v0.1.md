@@ -31,7 +31,7 @@ Flujos principales: Alta proveedor; comparar ofertas; solicitar/autorizar compra
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Procurement owns supplier, supplier offers and purchase orders; Catalog owns product identity; Receiving owns receipt.
+**Owner:** Procurement es owner de proveedores, ofertas de proveedor y órdenes de compra; Catalog es owner de la identidad de producto; Receiving (ADR-002) es owner de la recepción física.
 
 **Entidades conceptuales:** Supplier, SupplierContact, SupplierProduct, SupplierOffer, PurchaseRequest, PurchaseOrder, PurchaseOrderItem.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Procurement es owner de proveedor y orden de compra. Recepción física se separa; Inventory registra stock. CAI es capacidad/orquestación, no owner de las entidades invocadas.
+1. Procurement es owner de proveedor y orden de compra. Recepción física se separa (Receiving, ADR-002; todavía sin SPEC de dominio propia, ver CON-019); Inventory registra stock. PARTIALLY_RECEIVED y RECEIVED se actualizan al consumir eventos de recepción, no por edición directa. CAI es capacidad/orquestación, no owner de las entidades invocadas.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -51,7 +51,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 **Estados / ciclo de vida conceptual:** DRAFT → PENDING_APPROVAL → APPROVED → ISSUED → PARTIALLY_RECEIVED → RECEIVED/CLOSED; CANCELLED.
 
-**Eventos de dominio candidatos:** SUPPLIER_CREATED, PURCHASE_REQUESTED, PURCHASE_APPROVED, PURCHASE_ORDER_ISSUED, PURCHASE_CANCELLED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+**Eventos de dominio candidatos:** SUPPLIER_CREATED, PURCHASE_REQUESTED, PURCHASE_APPROVED, PURCHASE_ORDER_ISSUED, PURCHASE_CANCELLED, PURCHASE_CLOSED. Consume GOODS_RECEIVED (Receiving). Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
 ## 7. Datos y relaciones
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: SUPPLIER_MANAGE, PURCHASE_CREATE, PURCHASE_APPROVE, PURCHASE_ISSUE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): PURCHASES_VIEW, PURCHASES_MANAGE. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): PURCHASE_APPROVE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** CAI-001/002/003; ADR-002, ADR-004.
+**Decisiones aprobadas aplicables:** ADR-002, ADR-003, ADR-004; OR-B4-017.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-CAI-001 (`WAPSELL_SPEC_CAI_001`, Draft; CAI-001/002/003 son secciones de esa fuente, no decisiones aprobadas).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: CAI-001/002/003; ADR-002, ADR-004.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PROC-001, INV-PROC-002, INV-PROC-003, INV-PROC-006, INV-PROC-007, INV-PROC-008, INV-PROC-009; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-002, ADR-003, ADR-004; OR-B4-017. Fuentes de referencia: SRC-CAI-001 (`WAPSELL_SPEC_CAI_001`, Draft; CAI-001/002/003 son secciones de esa fuente, no decisiones aprobadas).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,14 +116,14 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    SUPPLIER ||--o{ SUPPLIERCONTACT : conceptual_association
-    SUPPLIERCONTACT ||--o{ SUPPLIERPRODUCT : conceptual_association
-    SUPPLIERPRODUCT ||--o{ SUPPLIEROFFER : conceptual_association
-    SUPPLIEROFFER ||--o{ PURCHASEREQUEST : conceptual_association
-    PURCHASEREQUEST ||--o{ PURCHASEORDER : conceptual_association
-    PURCHASEORDER ||--o{ PURCHASEORDERITEM : conceptual_association
-    PURCHASEORDERITEM ||--o{ SUPPLIER : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    SUPPLIER ||--o{ SUPPLIERCONTACT : contacto
+    SUPPLIER ||--o{ SUPPLIERPRODUCT : ofrece
+    SUPPLIERPRODUCT ||--o{ SUPPLIEROFFER : cotiza
+    PURCHASEREQUEST |o--o{ PURCHASEORDER : origina
+    SUPPLIER ||--o{ PURCHASEORDER : recibe
+    PURCHASEORDER ||--|{ PURCHASEORDERITEM : contiene
+    SUPPLIEROFFER |o--o{ PURCHASEORDERITEM : precio
+    %% SupplierProduct referencia BusinessProduct (Catalog) por ID. La recepción (Receiving) y el stock (Inventory) referencian PurchaseOrderItem por ID.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -163,9 +165,19 @@ stateDiagram-v2
     [*] --> DRAFT
     DRAFT --> PENDING_APPROVAL
     PENDING_APPROVAL --> APPROVED
+    PENDING_APPROVAL --> DRAFT : devuelta
     APPROVED --> ISSUED
     ISSUED --> PARTIALLY_RECEIVED
-    PARTIALLY_RECEIVED --> RECEIVED___CLOSED
+    ISSUED --> RECEIVED
+    PARTIALLY_RECEIVED --> RECEIVED
+    RECEIVED --> CLOSED
+    PARTIALLY_RECEIVED --> CLOSED : cierre con saldo
+    DRAFT --> CANCELLED
+    PENDING_APPROVAL --> CANCELLED
+    APPROVED --> CANCELLED
+    ISSUED --> CANCELLED
+    CLOSED --> [*]
+    CANCELLED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

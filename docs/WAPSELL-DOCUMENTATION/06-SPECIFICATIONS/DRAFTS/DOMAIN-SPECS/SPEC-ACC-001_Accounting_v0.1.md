@@ -27,11 +27,11 @@ Administrar contabilidad general: plan de cuentas, períodos, asientos, mayor, r
 
 Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
 
-Flujos principales: Configurar cuentas; recibir evento; validar regla; generar asiento; reversar; cerrar/reabrir período; consultar mayor.
+Flujos principales: Configurar cuentas; recibir evento (incluido `FISCAL_DOCUMENT_AUTHORIZED` de Billing); validar regla; generar asiento; reversar; cerrar/reabrir período; consultar mayor.
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Accounting owns ledger and posting; source domains own operational facts.
+**Owner:** Accounting es owner del plan de cuentas, los asientos, los períodos y las reglas de imputación; los dominios fuente son owners de los hechos operativos que originan cada asiento.
 
 **Entidades conceptuales:** ChartOfAccounts, Account, AccountingPeriod, JournalEntry, JournalLine, PostingRule, LedgerBalance.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Dominio separado de Cash y Sales. Eventos operativos alimentan asientos. Reglas legales/fiscales argentinas requieren validación profesional y normativa.
+1. Dominio separado de Cash y Sales. Eventos operativos alimentan asientos. Hay un único plan de cuentas por Business: no se admite un segundo plan ni un mayor paralelo (ADR-015); las vistas de gestión se resuelven con dimensiones sobre el mismo mayor. Los comprobantes fiscales autorizados se contabilizan al consumir `FISCAL_DOCUMENT_AUTHORIZED` de Billing. Reglas legales/fiscales argentinas requieren validación profesional y normativa.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** DRAFT → VALIDATED → POSTED → REVERSED; Period OPEN → CLOSING → CLOSED..
+**Estados / ciclo de vida conceptual:** DRAFT → VALIDATED → POSTED → REVERSED; Period OPEN → CLOSING → CLOSED.
 
 **Eventos de dominio candidatos:** JOURNAL_ENTRY_DRAFTED, JOURNAL_ENTRY_POSTED, JOURNAL_ENTRY_REVERSED, PERIOD_CLOSED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: ACCOUNTING_VIEW, ACCOUNTING_CONFIGURE, JOURNAL_POST, PERIOD_CLOSE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Ningún permiso del catálogo canónico aprobado cubre todavía este dominio. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): ACCOUNTING_VIEW, ACCOUNTING_CONFIGURE, JOURNAL_POST, PERIOD_CLOSE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** ADR-009..012; SPEC-COM-001 (fuente, fuera de alcance original).
+**Decisiones aprobadas aplicables:** ADR-009, ADR-010, ADR-011, ADR-012, ADR-015.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft); WPS-SPEC-FIN-001 (`CANONICAL/08-ACCOUNTING-FINANCE-CONTROLLING-AND-VALUATION-SPEC.md`, Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: ADR-009..012; SPEC-COM-001 (fuente, fuera de alcance original).
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-ACC-001, INV-ACC-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-009, ADR-010, ADR-011, ADR-012, ADR-015. Fuentes de referencia: SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft); WPS-SPEC-FIN-001 (`CANONICAL/08-ACCOUNTING-FINANCE-CONTROLLING-AND-VALUATION-SPEC.md`, Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,23 +116,24 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    CHARTOFACCOUNTS ||--o{ ACCOUNT : conceptual_association
-    ACCOUNT ||--o{ ACCOUNTINGPERIOD : conceptual_association
-    ACCOUNTINGPERIOD ||--o{ JOURNALENTRY : conceptual_association
-    JOURNALENTRY ||--o{ JOURNALLINE : conceptual_association
-    JOURNALLINE ||--o{ POSTINGRULE : conceptual_association
-    POSTINGRULE ||--o{ LEDGERBALANCE : conceptual_association
-    LEDGERBALANCE ||--o{ CHARTOFACCOUNTS : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    CHARTOFACCOUNTS ||--|{ ACCOUNT : contiene
+    ACCOUNTINGPERIOD ||--o{ JOURNALENTRY : agrupa
+    JOURNALENTRY ||--|{ JOURNALLINE : compone
+    ACCOUNT ||--o{ JOURNALLINE : imputa
+    POSTINGRULE ||--o{ JOURNALENTRY : genera
+    ACCOUNT ||--o{ LEDGERBALANCE : acumula
+    ACCOUNTINGPERIOD ||--o{ LEDGERBALANCE : corta
+    %% Un único ChartOfAccounts por Business (ADR-015): no existe un segundo plan ni un mayor paralelo.
+    %% JournalEntry referencia por ID el hecho fuente (Sale, Payment, CashMovement, FiscalDocument); no hay FK cross-domain.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Configurar cuentas]
+    A([Inicio]) --> B[Recibir evento de hecho fuente]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[recibir evento]
+    C -->|Válido| D[Generar asiento balanceado]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -145,7 +148,7 @@ sequenceDiagram
     actor U as Actor autorizado
     participant API as Application API
     participant D as Accounting Domain
-    participant X as Source domains
+    participant X as Dominios fuente
     U->>API: Solicitar operación
     API->>D: Validar tenant, permiso y estado
     D->>D: Aplicar invariantes
@@ -160,10 +163,19 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT
-    DRAFT --> VALIDATED
-    VALIDATED --> POSTED
-    POSTED --> REVERSED
+    state "Asiento (JournalEntry)" as JE {
+      [*] --> DRAFT
+      DRAFT --> VALIDATED
+      VALIDATED --> POSTED
+      POSTED --> REVERSED : asiento de reversa
+      REVERSED --> [*]
+    }
+    state "Período (AccountingPeriod)" as AP {
+      [*] --> OPEN
+      OPEN --> CLOSING
+      CLOSING --> CLOSED
+      CLOSED --> OPEN : reapertura autorizada
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio
@@ -174,7 +186,7 @@ C4Context
     Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
     System_Boundary(wapsell, "Wapsell") {
       System(domain, "Accounting", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Source domains", "Dominios relacionados por contratos")
+      System(neighbor, "Dominios fuente", "Dominios relacionados por contratos")
       System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
     }
     System_Ext(external, "Sistemas externos", "Cuando aplique")

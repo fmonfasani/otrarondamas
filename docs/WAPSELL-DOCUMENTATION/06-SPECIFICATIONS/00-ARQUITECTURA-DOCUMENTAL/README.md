@@ -13,7 +13,7 @@ Esta carpeta contiene los documentos que gobiernan la estructura, organización,
 | Documento | Ruta | Estado |
 |---|---|---|
 | Registro de fuentes | [SOURCE-REGISTER.md](01-SOURCE-INVENTORY/SOURCE-REGISTER.md) | DRAFT |
-| Mapa de dominios (20 dominios del Plan Maestro) | [WAPSELL-DOMAIN-MAP.md](02-DOMAIN-MAP/WAPSELL-DOMAIN-MAP.md) | DRAFT |
+| Mapa de dominios (20 dominios del Plan Maestro + Billing, ADR-015) | [WAPSELL-DOMAIN-MAP.md](02-DOMAIN-MAP/WAPSELL-DOMAIN-MAP.md) | DRAFT |
 | Dependencias entre dominios | [DOMAIN-DEPENDENCIES.md](03-DEPENDENCIES/DOMAIN-DEPENDENCIES.md) | DRAFT |
 | Matriz de ownership de entidades | [ENTITY-OWNERSHIP-MATRIX.md](04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md) | DRAFT |
 | Registro de conflictos y gaps | [CONFLICT-REGISTER.md](06-CONFLICTS/CONFLICT-REGISTER.md) | DRAFT |
@@ -45,11 +45,11 @@ Esta carpeta no reemplaza esas categorías ni mueve documentos. Define la arquit
 
 ## Registro de decisiones
 
-- [Decision Register — Wapsell TO-BE v0.1](07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md): 14 decisiones aprobadas como dirección funcional y arquitectónica del TO-BE. La aprobación no autoriza implementación técnica ni cambios productivos.
+- [Decision Register — Wapsell TO-BE v0.1](07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md): 15 decisiones aprobadas como dirección funcional y arquitectónica del TO-BE (ADR-015, Billing, agregada el 2026-12-14). La aprobación no autoriza implementación técnica ni cambios productivos.
 
 ## SPEC de dominio TO-BE
 
-Se preparó un paquete inicial de 20 especificaciones independientes en `DRAFTS/DOMAIN-SPECS/`, conforme al catálogo de 20 dominios del Plan Maestro v1.0. Todas permanecen en estado `DRAFT`: la aprobación de las 14 ADR fija dirección funcional/arquitectónica, pero no convierte automáticamente cada SPEC en baseline ni autoriza implementación.
+Se preparó un paquete de 21 especificaciones independientes en `DRAFTS/DOMAIN-SPECS/`: los 20 dominios del catálogo del Plan Maestro v1.0 más Billing & Fiscal Documents (ADR-015, 2026-12-14). Todas permanecen en estado `DRAFT`: la aprobación de las 14 ADR fija dirección funcional/arquitectónica, pero no convierte automáticamente cada SPEC en baseline ni autoriza implementación.
 
 | ID | Dominio | Documento |
 |---|---|---|
@@ -73,8 +73,11 @@ Se preparó un paquete inicial de 20 especificaciones independientes en `DRAFTS/
 | PI | Process Intelligence | [SPEC-PI-001](../DRAFTS/DOMAIN-SPECS/SPEC-PI-001_Process_Intelligence_v0.1.md) |
 | INT | Integrations | [SPEC-INT-001](../DRAFTS/DOMAIN-SPECS/SPEC-INT-001_Integrations_v0.1.md) |
 | PLT | Platform Administration | [SPEC-PLT-001](../DRAFTS/DOMAIN-SPECS/SPEC-PLT-001_Platform_Administration_v0.1.md) |
+| BIL | Billing & Fiscal Documents | [SPEC-BIL-001](../DRAFTS/DOMAIN-SPECS/SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md) |
 
-Los documentos fuente mult dominio (CAI, COM, CUS-CRM, MSG, ORD y TEAM) se conservan sin sobrescritura. El paquete redistribuye responsabilidades por ownership y referencia esas fuentes para reconciliación; no las declara obsoletas automáticamente.
+Los documentos fuente multidominio (CAI, COM, CUS-CRM, MSG, ORD y TEAM; registrados como SRC-* en el [inventario de fuentes](01-SOURCE-INVENTORY/SOURCE-REGISTER.md)) se conservan sin sobrescritura. El paquete redistribuye responsabilidades por ownership y referencia esas fuentes para reconciliación; no las declara obsoletas automáticamente. Los SPEC-ORD-001 y SPEC-MSG-001 del pack comparten identificador con documentos fuente anteriores (`WAPSELL_SPEC-ORD-001`, `WAPSELL_SPEC-MSG-001`); dentro del pack esas fuentes se citan como SRC-ORD-001 y SRC-MSG-001 (CON-020).
+
+La revisión de consistencia del 2026-12-14 y su tabla de cambios están en [SPEC-PACK-CONSISTENCY-REVIEW-2026-12-14.md](06-CONFLICTS/SPEC-PACK-CONSISTENCY-REVIEW-2026-12-14.md).
 
 ## Reglas obligatorias
 
@@ -102,7 +105,7 @@ Ante contradicciones, no resolver por conveniencia: registrar el conflicto y apl
 
 ### Estándar visual mínimo por SPEC
 
-Cada una de las 20 SPEC incluye una sección de diagramas TO-BE conceptuales, expresados en Mermaid:
+Cada una de las 21 SPEC incluye una sección de diagramas TO-BE conceptuales, expresados en Mermaid:
 
 1. ERD conceptual: entidades y asociaciones candidatas; cardinalidades pendientes de validación.
 2. Flowchart: proceso funcional principal, validaciones y resultado.
