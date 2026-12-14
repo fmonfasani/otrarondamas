@@ -152,8 +152,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CuentaCorriente',
   // INIT-019 PR 4, module 4a: payment applications.
   'AplicacionPago',
-  // Business-id rename, domain «identidad» (D1 §4.4): since phase 1 the Prisma field businessId
-  // maps to the database column "empresaId".
+  // Business-id rename, domain «identidad» (D1 §4.4): since phase 3 the Prisma field businessId is
+  // the database column "businessId"; "empresaId" stays, filled by a trigger.
   'Usuario',
   'PedidoWapsell',
   'UserEmpresa',

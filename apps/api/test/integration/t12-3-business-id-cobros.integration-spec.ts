@@ -7,8 +7,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * to "businessId"; the unique indexes on "empresaId" stay until phase 4 for the previous image's
  * upsert. Foreign keys from other domains (cart, messaging, labels, preferences, dossiers,
  * notifications, phones, push, SMS, audit) keep their own column and now point at the
- * "businessId" column of Cliente, Pedido or Venta. The keys towards Usuario keep their target
- * ("empresaId") until that domain moves.
+ * "businessId" column of Cliente, Pedido or Venta. The keys towards Usuario point at
+ * its "businessId" column since phase 3 of «identidad».
  *
  * The order number: BEFORE triggers run in name order, so "Pedido_numerar" runs before
  * "Pedido_sincronizar_business_id". With the new image "empresaId" is still empty when it numbers;
@@ -169,7 +169,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     ]);
   });
 
-  it('only the keys towards Usuario still point at an "empresaId" column', async () => {
+  it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
     const fks = await system.$queryRaw<Array<{ name: string; target: string }>>`
       SELECT c.conname::text AS name, r.relname::text AS target
       FROM pg_constraint c
@@ -179,19 +179,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
       WHERE c.contype = 'f' AND a.attname = 'empresaId'
         AND (t.relname::text = ANY(${DOMAIN}) OR r.relname::text = ANY(${DOMAIN}))
       ORDER BY c.conname::text COLLATE "C"`;
-    expect(fks).toEqual(
-      [
-        'DevolucionCliente_businessId_createdBy_fkey',
-        'Entrega_businessId_preparadorId_fkey',
-        'Entrega_businessId_repartidorId_fkey',
-        'PagoRepartidor_businessId_repartidorId_fkey',
-        'Pago_businessId_usuarioId_fkey',
-        'Pedido_businessId_repartidorId_fkey',
-        'Pedido_businessId_usuarioId_fkey',
-        'PosicionRepartidor_businessId_usuarioId_fkey',
-        'Venta_businessId_usuarioId_fkey',
-      ].map((name) => ({ name, target: 'Usuario' })),
-    );
+    expect(fks).toEqual([]);
   });
 
   it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {

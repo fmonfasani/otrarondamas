@@ -450,3 +450,35 @@ Tablas: Usuario, UserEmpresa, AuditLog, PedidoWapsell, DevTicket. Es el último 
 **Integración en local** (Postgres 16, base nueva armada como el CI con todas las migraciones de main, `dist` recompilado): de 157 suites, 149 pasaron en la primera corrida, 2 se omiten como en main y 6 fallaron. Cinco eran comparaciones de la lista de arriba; la sexta (`fixture-factory`) chocó con un prefijo repetido que la prueba arma al azar. Corregidas, esas 6 y las 2 que se tocaron después pasan (8 suites, 136 pruebas).
 
 **Siguiente:** la fase 3 de identidad. Además de las 5 tablas, mueve el destino de todas las FKs que llegan a `Usuario` desde otros dominios (las que las fases 3 anteriores dejaron sobre `"empresaId"`, por ejemplo las 9 de §17) a `"businessId"`.
+
+## 19. Fase 3, dominio 7: identidad pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 de este dominio (§18, PR 514, ya en `main` y desplegada). Es la última fase 3: después de esta migración ninguna FK de la base usa una columna `"empresaId"`.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 5 modelos de §18):
+
+- `businessId String @map("empresaId")` pasa a `businessId String` (en `DevTicket`, `businessId String?`), y `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (3: `Usuario` `[empresaId, id]`, `UserEmpresa` `[usuarioId, empresaId]` y `PedidoWapsell` `[empresaId, id]`), que corresponde a un índice que ya existe en la base.
+
+**Qué cambia en el código:** solo el comentario del grupo en `apps/api/src/prisma/company-scope.extension.ts`. En `src` no hay SQL crudo sobre estas tablas (§18).
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261214100000_business_id_fase_3_identidad/migration.sql`):
+
+1. En `Usuario`, `UserEmpresa`, `AuditLog` y `PedidoWapsell`: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`. `DevTicket` no: su negocio es opcional (tickets internos) y la fase 2 no le puso `CHECK`.
+2. Crea los 3 índices únicos sobre `"businessId"` antes de mover las FKs y deja los 3 sobre `"empresaId"`.
+3. Borra las 8 FKs propias del dominio y las crea sobre `"businessId"`, `NOT VALID`.
+4. Borra el índice `UserEmpresa_empresaId_idx` y lo crea sobre `"businessId"`.
+5. Las 28 FKs de otros dominios que apuntan a `Usuario` (caja, compras e inventario, personal y permisos, clientes, pedidos, ventas y pagos, y avisos) ya salían de `"businessId"` desde la fase 3 de su dominio; conservan su nombre y su destino pasa de `Usuario("empresaId", "id")` a `Usuario("businessId", "id")`, `NOT VALID`, con las acciones de su migración original.
+
+Sin cambios hasta fases posteriores: las políticas RLS `negocio` de `Usuario` y `UserEmpresa` siguen sobre `"empresaId"` (fase 4); el `CHECK` `DevTicket_interno_check` (`20261208010000_gestion_desarrollo_tickets/migration.sql:121`) y la función `wapsell_proteger_cuentas_internas()` (`20261118060000_negocio_interno/migration.sql:29-35`) leen `"empresaId"`, que el trigger mantiene igual a `"businessId"`, y se pasan antes de borrar la columna (fase 6).
+
+**Filas en producción** (conteo del Owner del 2026-12-13, §3): `AuditLog` 374; las otras 4 tablas, decenas o menos.
+
+**Comprobado en local** (Postgres 16): en la base armada como el CI, `prisma migrate deploy` aplica la migración y `prisma migrate diff --from-url --to-schema-datamodel` da «No difference detected»; `prisma validate`. Después, ninguna FK ni índice no único de toda la base usa `"empresaId"`. En una copia de una base con datos (5 usuarios y 2 membresías) la migración se aplica en una transacción y la consulta de verificación da lo esperado. `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con 175 errores, todos de main; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin cambios ni errores en lo tocado. Contra la base armada como el CI, con `dist` recompilado, corrió la integración completa: 156 suites en verde (1282 pruebas) y 2 omitidas, como en main, incluidas las de RLS y las 7 `t12-3`.
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-identidad.integration-spec.ts`. Verifica la nulidad en las 5 tablas; que ninguna FK ni índice no único del dominio use `"empresaId"` y que queden exactamente los 3 únicos; que ninguna FK de la base use `"empresaId"` de ningún lado; que la API escriba `businessId`, el trigger complete `"empresaId"` y el `upsert` de `UserEmpresa` sobre `usuarioId_businessId` funcione; que la imagen anterior pueda hacer `upsert` con `ON CONFLICT ("usuarioId", "empresaId")`; y que la clave compuesta `UserEmpresa` → `Usuario` rechace un usuario de otro negocio.
+- `t12-3` de caja, compras e inventario y cobros: la prueba que listaba las FKs hacia `Usuario` sobre `"empresaId"` ahora espera ninguna.
+
+**Siguiente:** la fase 4 (validar las FKs `NOT VALID`, borrar los índices únicos viejos y pasar las políticas RLS a `"businessId"`).

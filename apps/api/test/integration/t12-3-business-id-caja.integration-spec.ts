@@ -5,8 +5,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous image
  * (which writes only "empresaId" and locks the register with raw SQL on "empresaId") keeps working.
  * Foreign keys moved to "businessId"; the unique indexes on "empresaId" stay until phase 4 for the
- * previous image's upsert, including the one register per business. The keys towards Usuario keep
- * their target ("empresaId") until that domain moves. No table of another domain points at these,
+ * previous image's upsert, including the one register per business. The keys towards Usuario point at
+ * its "businessId" column since phase 3 of «identidad». No table of another domain points at these,
  * and the domain has no plain index on "empresaId".
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
@@ -110,7 +110,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     ]);
   });
 
-  it('only the keys towards Usuario still point at an "empresaId" column', async () => {
+  it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
     const fks = await system.$queryRaw<Array<{ name: string; target: string }>>`
       SELECT c.conname::text AS name, r.relname::text AS target
       FROM pg_constraint c
@@ -120,15 +120,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
       WHERE c.contype = 'f' AND a.attname = 'empresaId'
         AND (t.relname::text = ANY(${DOMAIN}) OR r.relname::text = ANY(${DOMAIN}))
       ORDER BY c.conname::text COLLATE "C"`;
-    expect(fks).toEqual(
-      [
-        'AperturaCaja_businessId_usuarioId_fkey',
-        'ArqueoCaja_businessId_usuarioEntranteId_fkey',
-        'ArqueoCaja_businessId_usuarioId_fkey',
-        'CierreCaja_businessId_usuarioId_fkey',
-        'MovimientoCaja_businessId_usuarioId_fkey',
-      ].map((name) => ({ name, target: 'Usuario' })),
-    );
+    expect(fks).toEqual([]);
   });
 
   it('the API writes "businessId" and the trigger fills "empresaId"; one register per business', async () => {
