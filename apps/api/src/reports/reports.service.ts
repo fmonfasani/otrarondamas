@@ -90,7 +90,7 @@ export class ReportsService {
     const [sales, orders, refunds] = await Promise.all([
       this.prisma.venta.findMany({
         where: {
-          empresaId: companyId,
+          businessId: companyId,
           estado: { not: 'ANULADA' },
           // OR-B4-056: a delivered order also becomes a sale (sharing its payment); the order
           // already counts here, on the day it was paid, so its sale would count it twice.
@@ -107,7 +107,7 @@ export class ReportsService {
       }),
       this.prisma.pedido.findMany({
         where: {
-          empresaId: companyId,
+          businessId: companyId,
           // P04-V03: a rejected order was refunded, like a cancelled one.
           estado: { notIn: ['CANCELADO', 'RECHAZADO'] },
           createdAt: { gte: from, lt: to },
@@ -123,7 +123,7 @@ export class ReportsService {
       }),
       this.prisma.reembolso.findMany({
         where: {
-          empresaId: companyId,
+          businessId: companyId,
           estado: { in: ['EXITO', 'PENDIENTE_MANUAL'] },
           createdAt: { gte: from, lt: to },
         },

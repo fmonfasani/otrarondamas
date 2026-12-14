@@ -54,7 +54,7 @@ export class OrderRatingsService {
     try {
       return await db.valoracionPedido.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           pedidoId: orderId,
           clienteId: customerId,
           estrellas: input.estrellas,

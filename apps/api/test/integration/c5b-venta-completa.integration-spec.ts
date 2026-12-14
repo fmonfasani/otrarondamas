@@ -75,7 +75,7 @@ describe('C5B — venta completa en la tienda del negocio', () => {
     customerId = (
       await prisma.cliente.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           nombre: 'C5B Cliente',
           email: `c5b-cliente-${suffix}@example.test`,
           telefono: '+5491100000000',
@@ -199,7 +199,7 @@ describe('C5B — venta completa en la tienda del negocio', () => {
     });
 
     it('an order without an account nor payment is closed (OR-B4-055), writing nothing', async () => {
-      const before = await prisma.pedido.count({ where: { empresaId: shop.id } });
+      const before = await prisma.pedido.count({ where: { businessId: shop.id } });
       await http()
         .post(`/${shop.slug}/tienda/pedidos`)
         .send({
@@ -209,12 +209,12 @@ describe('C5B — venta completa en la tienda del negocio', () => {
           items: [{ productoId: product.id, cantidad: 1 }],
         })
         .expect(410);
-      expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(before);
+      expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(before);
       expect(await stockOf(product.id)).toBe(5);
     });
 
     it('refuses more than the available stock, and another Business’s product, writing nothing', async () => {
-      const before = await prisma.pedido.count({ where: { empresaId: shop.id } });
+      const before = await prisma.pedido.count({ where: { businessId: shop.id } });
 
       await http()
         .post(`/${shop.slug}/tienda/mis-pedidos`)
@@ -228,9 +228,9 @@ describe('C5B — venta completa en la tienda del negocio', () => {
       expect(foreign.status).toBeGreaterThanOrEqual(400);
       expect(foreign.status).toBeLessThan(500);
 
-      expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(before);
+      expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(before);
       expect(
-        await prisma.checkoutPedido.count({ where: { empresaId: shop.id, estado: 'PENDIENTE' } }),
+        await prisma.checkoutPedido.count({ where: { businessId: shop.id, estado: 'PENDIENTE' } }),
       ).toBe(0);
       expect(await stockOf(otherProduct.id)).toBe(5);
     });

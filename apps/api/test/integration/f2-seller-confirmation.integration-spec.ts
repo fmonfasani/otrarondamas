@@ -60,7 +60,7 @@ describe('F2: Seller Confirmation (Acceptance Tests)', () => {
     // Create test order
     const cliente = await prisma.cliente.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         nombre: 'Test Customer F2',
         email: `customer-f2-${Date.now()}@test.local`,
       },
@@ -68,7 +68,7 @@ describe('F2: Seller Confirmation (Acceptance Tests)', () => {
 
     const pedido = await prisma.pedido.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         clienteId: cliente.id,
         canalOrigen: 'web',
         total: 500,
@@ -81,8 +81,8 @@ describe('F2: Seller Confirmation (Acceptance Tests)', () => {
 
   afterAll(async () => {
     await prisma.pedidoItem.deleteMany({ where: { pedidoId: testPedidoId } });
-    await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
-    await prisma.cliente.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.pedido.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.cliente.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.usuario.deleteMany({ where: { empresaId: testCompanyId } });
 
     await storeEmpresa.release();

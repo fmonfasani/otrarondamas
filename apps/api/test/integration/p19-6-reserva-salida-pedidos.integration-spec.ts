@@ -72,7 +72,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     (
       await prisma.pedido.create({
         data: {
-          empresaId: company,
+          businessId: company,
           clienteId: customer,
           estado: 'RECIBIDO',
           canalOrigen: 'web',
@@ -118,7 +118,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     customer = (
       await prisma.cliente.create({
         data: {
-          empresaId: company,
+          businessId: company,
           nombre: 'Cliente P19-6',
           email: `cliente-p19-6-${suffix}@example.test`,
         },
@@ -131,13 +131,13 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     const empresaId = company;
     await prisma.auditLog.deleteMany({ where: { empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
-    await prisma.pago.deleteMany({ where: { empresaId } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId } } });
+    await prisma.pago.deleteMany({ where: { businessId: empresaId } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: empresaId } } });
     await deleteOrderSales(prisma, [empresaId]);
-    await prisma.venta.deleteMany({ where: { empresaId } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId } });
-    await prisma.pedido.deleteMany({ where: { empresaId } });
-    await prisma.cliente.deleteMany({ where: { empresaId } });
+    await prisma.venta.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
+    await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });

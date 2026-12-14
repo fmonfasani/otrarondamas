@@ -81,22 +81,22 @@ export class PlatformInsightsService {
         _count: { _all: true },
       }),
       this.prisma.devolucionCliente.groupBy({
-        by: ['empresaId'],
+        by: ['businessId'],
         where: {
-          empresaId: { in: ids },
+          businessId: { in: ids },
           estado: { in: ['SOLICITADA', 'AUTORIZADA', 'RECIBIDA'] },
           updatedAt: { lt: since2 },
         },
         _count: { _all: true },
       }),
       this.prisma.venta.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: { in: ids }, createdAt: { gte: since14 } },
+        by: ['businessId'],
+        where: { businessId: { in: ids }, createdAt: { gte: since14 } },
         _count: { _all: true },
       }),
       this.prisma.pedido.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: { in: ids }, createdAt: { gte: since14 } },
+        by: ['businessId'],
+        where: { businessId: { in: ids }, createdAt: { gte: since14 } },
         _count: { _all: true },
       }),
       this.prisma.message.groupBy({
@@ -109,10 +109,10 @@ export class PlatformInsightsService {
       new Map(rows.map((r) => [key(r), r._count._all]));
     const productsOf = counts(products, (r) => r.businessId);
     const dossiersOf = counts(pendingDossiers, (r) => r.empresaId);
-    const returnsOf = counts(lateReturns, (r) => r.empresaId);
+    const returnsOf = counts(lateReturns, (r) => r.businessId);
     const active = new Set([
-      ...recentSales.map((r) => r.empresaId),
-      ...recentOrders.map((r) => r.empresaId),
+      ...recentSales.map((r) => r.businessId),
+      ...recentOrders.map((r) => r.businessId),
       ...recentMessages.map((r) => r.businessId),
     ]);
     // The password lives on the legacy Usuario row (login and the welcome link use it).
@@ -268,13 +268,13 @@ export class PlatformInsightsService {
     const [mostrador, tienda, chat, devoluciones, configs] = await Promise.all([
       this.prisma.venta.findMany({
         where: recent,
-        distinct: ['empresaId'],
-        select: { empresaId: true },
+        distinct: ['businessId'],
+        select: { businessId: true },
       }),
       this.prisma.pedido.findMany({
         where: recent,
-        distinct: ['empresaId'],
-        select: { empresaId: true },
+        distinct: ['businessId'],
+        select: { businessId: true },
       }),
       this.prisma.message.findMany({
         where: recent,
@@ -283,8 +283,8 @@ export class PlatformInsightsService {
       }),
       this.prisma.devolucionCliente.findMany({
         where: recent,
-        distinct: ['empresaId'],
-        select: { empresaId: true },
+        distinct: ['businessId'],
+        select: { businessId: true },
       }),
       this.prisma.empresa.findMany({ where: { interno: false }, select: { configuracion: true } }),
     ]);

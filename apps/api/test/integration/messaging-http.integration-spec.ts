@@ -158,7 +158,7 @@ describe('P1 Messaging HTTP (compiled stack + real PostgreSQL)', () => {
 
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: `P1 Messaging customer ${suffix}`,
       },
       select: { id: true },
@@ -194,7 +194,7 @@ describe('P1 Messaging HTTP (compiled stack + real PostgreSQL)', () => {
           where: { businessId: { in: businessIds } },
         });
         await prisma.conversation.deleteMany({ where: { businessId: { in: businessIds } } });
-        await prisma.cliente.deleteMany({ where: { empresaId: { in: businessIds } } });
+        await prisma.cliente.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.membership.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.user.deleteMany({
           where: { id: { in: [user?.id, userB?.id].filter((id): id is string => Boolean(id)) } },

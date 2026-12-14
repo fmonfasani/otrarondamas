@@ -35,7 +35,7 @@ export class AddressesService {
   /** The buyer behind a store customer, or null for an account of that store alone. */
   async buyerOf(companyId: string, customerId: string): Promise<string | null> {
     const cliente = await this.prisma.cliente.findFirst({
-      where: { id: customerId, empresaId: companyId },
+      where: { id: customerId, businessId: companyId },
       select: { compradorId: true },
     });
     return cliente?.compradorId ?? null;

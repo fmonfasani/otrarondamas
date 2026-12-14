@@ -61,7 +61,7 @@ describe('P0 SECURITY — Cliente Token Type Validation', () => {
     // Create customer (Cliente)
     const cliente = await prisma.cliente.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: `P0 Cliente ${Date.now()}`,
       },
     });

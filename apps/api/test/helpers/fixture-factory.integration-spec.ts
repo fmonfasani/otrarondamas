@@ -313,7 +313,7 @@ describe('FixtureFactory', () => {
       const venta = await factory.createVenta(tenant.id);
 
       expect(venta.id).toBeDefined();
-      expect(venta.empresaId).toBe(tenant.id);
+      expect(venta.businessId).toBe(tenant.id);
       expect(venta.usuarioId).toBeDefined();
       expect(venta.canal).toBe('MOSTRADOR');
       expect(venta.total).toBeDefined();

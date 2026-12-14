@@ -133,7 +133,7 @@ describe('P25 — repartidores', () => {
     customerId = (
       await prisma.cliente.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           nombre: 'Ana',
           telefono: '341 555-0101',
           email: `p25-ana-${suffix}@example.test`,
@@ -162,14 +162,14 @@ describe('P25 — repartidores', () => {
     await prisma.usuarioPermiso.deleteMany({
       where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
     });
-    await prisma.posicionRepartidor.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.pago.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.posicionRepartidor.deleteMany({ where: { businessId: shop.id } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: shop.id } });
+    await prisma.pago.deleteMany({ where: { businessId: shop.id } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: shop.id } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: shop.id } });
     await deleteOrderSales(prisma, [shop.id]);
-    await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.pagoRepartidor.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pedido.deleteMany({ where: { businessId: shop.id } });
+    await prisma.pagoRepartidor.deleteMany({ where: { businessId: shop.id } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: shop.id } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
     await deleteStoreCompanies(prisma, [shop.id]);
@@ -408,7 +408,7 @@ describe('P25 — repartidores', () => {
       include: { VentaItem: true, Pago: true },
     });
     expect(sale).toMatchObject({
-      empresaId: shop.id,
+      businessId: shop.id,
       canal: 'online',
       clienteId: customerId,
       usuarioId: staff.lucas.usuarioId,
@@ -458,11 +458,11 @@ describe('P25 — repartidores', () => {
 
     // Only delivered orders are sales: the locked, the failed and the cancelled ones are not.
     const sales = await prisma.venta.findMany({
-      where: { empresaId: shop.id },
+      where: { businessId: shop.id },
       select: { pedidoId: true },
     });
     const delivered = await prisma.pedido.findMany({
-      where: { empresaId: shop.id, estado: 'ENTREGADO' },
+      where: { businessId: shop.id, estado: 'ENTREGADO' },
       select: { id: true },
     });
     expect(sales.map((s) => s.pedidoId).sort()).toEqual(delivered.map((d) => d.id).sort());

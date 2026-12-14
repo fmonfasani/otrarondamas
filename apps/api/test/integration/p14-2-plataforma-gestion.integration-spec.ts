@@ -111,13 +111,13 @@ describe('P14-2 — gestión de la plataforma', () => {
     const product = await createStoreProduct(prisma, shops.sano.id, 'P14-2', 'A', suffix);
     customerId = (
       await prisma.cliente.create({
-        data: { empresaId: shops.sano.id, nombre: 'Clienta', email: `c-${suffix}@example.test` },
+        data: { businessId: shops.sano.id, nombre: 'Clienta', email: `c-${suffix}@example.test` },
         select: { id: true },
       })
     ).id;
     await prisma.venta.create({
       data: {
-        empresaId: shops.sano.id,
+        businessId: shops.sano.id,
         usuarioId: people.ownerSano.usuarioId,
         clienteId: customerId,
         estado: 'CONFIRMADA',
@@ -144,8 +144,8 @@ describe('P14-2 — gestión de la plataforma', () => {
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });

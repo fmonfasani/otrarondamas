@@ -98,7 +98,7 @@ describe('Paquete 1 — mensajería firme (compiled stack + real PostgreSQL)', (
     customerId = (
       await prisma.cliente.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           nombre: 'P1 cliente',
           email: `p1-customer-${suffix}@example.test`,
         },
@@ -153,7 +153,7 @@ describe('Paquete 1 — mensajería firme (compiled stack + real PostgreSQL)', (
       await prisma.conversationAssociation.deleteMany({ where });
       await prisma.conversationParticipant.deleteMany({ where });
       await prisma.conversation.deleteMany({ where });
-      await prisma.cliente.deleteMany({ where: { empresaId: businessId } });
+      await prisma.cliente.deleteMany({ where: { businessId: businessId } });
       await prisma.membership.deleteMany({ where });
       await prisma.user.deleteMany({ where: { id: owner?.userId } });
       await prisma.usuario.deleteMany({ where: { id: owner?.legacyId } });

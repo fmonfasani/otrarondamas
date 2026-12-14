@@ -64,7 +64,7 @@ describe('P17-3 — comprador universal', () => {
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [businessId]);
-    await prisma.cliente.deleteMany({ where: { empresaId: businessId } });
+    await prisma.cliente.deleteMany({ where: { businessId: businessId } });
     await prisma.comprador.deleteMany({ where: { id: { in: buyers.map((b) => b.id) } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: businessId } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarios } } });
@@ -135,7 +135,7 @@ describe('P17-3 — comprador universal', () => {
   it('enters a store: links the store account with the same email, once', async () => {
     // The store already had an account with this email (per-store sign-up, before).
     const old = await prisma.cliente.create({
-      data: { empresaId: businessId, nombre: 'Ana (tienda)', email: email(), esMayorista: false },
+      data: { businessId: businessId, nombre: 'Ana (tienda)', email: email(), esMayorista: false },
     });
     const login = await request(BASE)
       .post('/auth/comprador/login')
@@ -153,7 +153,7 @@ describe('P17-3 — comprador universal', () => {
       .set('Authorization', bearer)
       .expect(200);
     expect(again.body.cliente.id).toBe(old.id);
-    expect(await prisma.cliente.count({ where: { empresaId: businessId, email: email() } })).toBe(
+    expect(await prisma.cliente.count({ where: { businessId: businessId, email: email() } })).toBe(
       1,
     );
 

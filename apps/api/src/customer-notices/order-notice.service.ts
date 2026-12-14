@@ -79,11 +79,11 @@ export class OrderNoticeService {
     // OR-B4-055: an order paid at checkout is already paid; never offer to pay it again.
     const [paid, fee] = await Promise.all([
       this.prisma.pago.aggregate({
-        where: { empresaId: companyId, pedidoId: order.id, estado: 'APROBADO' },
+        where: { businessId: companyId, pedidoId: order.id, estado: 'APROBADO' },
         _sum: { monto: true },
       }),
       this.prisma.pedido.findFirst({
-        where: { id: order.id, empresaId: companyId },
+        where: { id: order.id, businessId: companyId },
         select: { costoEnvio: true },
       }),
     ]);

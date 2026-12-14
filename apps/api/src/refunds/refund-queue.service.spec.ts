@@ -136,7 +136,7 @@ describe('RefundQueueService', () => {
           intentos: 0,
         }),
         create: expect.objectContaining({
-          empresaId: 'empresa-1',
+          businessId: 'empresa-1',
           devolucionClienteId: 'devolucion-1',
           estado: 'PENDIENTE',
         }),
@@ -158,7 +158,7 @@ describe('RefundQueueService', () => {
     it('should fetch due refunds and process each', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -205,7 +205,7 @@ describe('RefundQueueService', () => {
     it('should mark refund as EXITO and store provider_refund_id', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -258,7 +258,7 @@ describe('RefundQueueService', () => {
     it('should retry on first failure with 5 min backoff', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -309,7 +309,7 @@ describe('RefundQueueService', () => {
     it('should retry on second failure with 10 min backoff', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 1, // Already tried once
@@ -349,7 +349,7 @@ describe('RefundQueueService', () => {
     it('should retry on third failure with 20 min backoff', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 2, // Already tried twice
@@ -391,7 +391,7 @@ describe('RefundQueueService', () => {
     it('should mark as FALLIDO and send alert after 3 failed attempts', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 3, // Already at max
@@ -453,7 +453,7 @@ describe('RefundQueueService', () => {
     it('should not retry if retriable=false (non-recoverable error)', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -502,7 +502,7 @@ describe('RefundQueueService', () => {
 
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -561,7 +561,7 @@ describe('RefundQueueService', () => {
       // Process success
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -599,7 +599,7 @@ describe('RefundQueueService', () => {
     it('should process refunds from multiple companies independently', async () => {
       const mockRefund1 = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -616,7 +616,7 @@ describe('RefundQueueService', () => {
 
       const mockRefund2 = {
         id: 'reemb-2',
-        empresaId: 'empresa-2',
+        businessId: 'empresa-2',
         devolucionClienteId: 'dev-2',
         estado: 'PENDIENTE',
         intentos: 0,
@@ -664,7 +664,7 @@ describe('RefundQueueService', () => {
 
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 5, // At new max
@@ -710,7 +710,7 @@ describe('RefundQueueService', () => {
     it('should handle unexpected errors gracefully (mark PENDIENTE_MANUAL)', async () => {
       const mockRefund = {
         id: 'reemb-1',
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         devolucionClienteId: 'dev-1',
         estado: 'PENDIENTE',
         intentos: 0,

@@ -91,7 +91,7 @@ describe('E6b — mensajes automáticos, perfil y productos del cliente', () => 
     await person('OWNER', 'duena');
     await person('VENDEDOR', 'juan');
     customer = await prisma.cliente.create({
-      data: { empresaId: company.id, nombre: 'Martina', email: `e6b-c-${suffix}@example.test` },
+      data: { businessId: company.id, nombre: 'Martina', email: `e6b-c-${suffix}@example.test` },
       select: { id: true },
     });
     product = await createStoreProduct(prisma, company.id, 'E6b', 'A', suffix);

@@ -57,16 +57,16 @@ export class OrderDeadlineService implements OnModuleInit, OnModuleDestroy {
   async rejectLate(now = new Date()) {
     const late = await this.prisma.pedido.findMany({
       where: { estado: { in: ['RECIBIDO', 'REQUIERE_MODIFICACION'] }, aceptarAntes: { lt: now } },
-      select: { id: true, empresaId: true, estado: true },
+      select: { id: true, businessId: true, estado: true },
       take: 50,
     });
     for (const order of late) {
       try {
         // NOSONAR: one after another, each in its own transaction
         const reason = order.estado === 'RECIBIDO' ? LATE_REJECTION : LATE_CHANGE_ANSWER;
-        const cancelled = await this.orders.cancelOrder(order.id, order.empresaId, null, reason);
+        const cancelled = await this.orders.cancelOrder(order.id, order.businessId, null, reason);
         void this.refunds.processDue().catch(() => undefined);
-        await this.notices?.cancelled(order.empresaId, cancelled, reason);
+        await this.notices?.cancelled(order.businessId, cancelled, reason);
       } catch (error) {
         this.logger.warn(
           JSON.stringify({

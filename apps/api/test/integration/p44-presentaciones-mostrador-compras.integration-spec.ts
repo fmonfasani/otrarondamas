@@ -92,8 +92,8 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await moduleRef.close();

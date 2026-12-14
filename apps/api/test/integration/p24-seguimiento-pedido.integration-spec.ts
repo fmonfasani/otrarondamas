@@ -79,14 +79,14 @@ describe('P24 — seguimiento del pedido', () => {
       customers[key] = (
         await prisma.cliente.create({
           // NOSONAR: two customers, one after the other
-          data: { empresaId: shop.id, nombre: key, email: `p24-${key}-${suffix}@example.test` },
+          data: { businessId: shop.id, nombre: key, email: `p24-${key}-${suffix}@example.test` },
           select: { id: true },
         })
       ).id;
     }
     customers.otra = (
       await prisma.cliente.create({
-        data: { empresaId: other.id, nombre: 'otra', email: `p24-otra-${suffix}@example.test` },
+        data: { businessId: other.id, nombre: 'otra', email: `p24-otra-${suffix}@example.test` },
         select: { id: true },
       })
     ).id;
@@ -119,17 +119,17 @@ describe('P24 — seguimiento del pedido', () => {
     if (server && !server.killed) server.kill();
     await mp.close();
     const ids = [shop.id, other.id];
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: ids } } });
     await deleteMessagingOf(prisma, ids);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: owner.userId } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: owner.usuarioId } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: { in: ids } } });
     await deleteOrderSales(prisma, ids);
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
     await deleteStoreCompanies(prisma, ids);

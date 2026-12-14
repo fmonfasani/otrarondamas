@@ -65,17 +65,17 @@ describe('companyScopeExtension update ownership', () => {
 describe('companyScopeExtension unique-read ownership', () => {
   it('rejects a foreign-company record independently of the caller select', async () => {
     const client = {
-      cliente: {
+      usuario: {
         findUnique: jest.fn().mockResolvedValue({ empresaId: 'empresa-b' }),
       },
     };
 
     await expect(
-      isUniqueReadOwnedByTenant(client, 'Cliente', { id: 'cliente-1' }, 'empresa-a'),
+      isUniqueReadOwnedByTenant(client, 'Usuario', { id: 'usuario-1' }, 'empresa-a'),
     ).resolves.toBe(false);
 
-    expect(client.cliente.findUnique).toHaveBeenCalledWith({
-      where: { id: 'cliente-1' },
+    expect(client.usuario.findUnique).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
       select: { empresaId: true },
     });
   });
@@ -99,25 +99,25 @@ describe('companyScopeExtension unique-read ownership', () => {
 
   it('accepts a record owned by the authenticated tenant', async () => {
     const client = {
-      cliente: {
+      usuario: {
         findUnique: jest.fn().mockResolvedValue({ empresaId: 'empresa-a' }),
       },
     };
 
     await expect(
-      isUniqueReadOwnedByTenant(client, 'Cliente', { id: 'cliente-1' }, 'empresa-a'),
+      isUniqueReadOwnedByTenant(client, 'Usuario', { id: 'usuario-1' }, 'empresa-a'),
     ).resolves.toBe(true);
   });
 
   it('leaves missing records to Prisma so native not-found semantics are preserved', async () => {
     const client = {
-      cliente: {
+      usuario: {
         findUnique: jest.fn().mockResolvedValue(null),
       },
     };
 
     await expect(
-      isUniqueReadOwnedByTenant(client, 'Cliente', { id: 'missing' }, 'empresa-a'),
+      isUniqueReadOwnedByTenant(client, 'Usuario', { id: 'missing' }, 'empresa-a'),
     ).resolves.toBe(true);
   });
 });

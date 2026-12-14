@@ -103,8 +103,8 @@ describe('Store API — Catalog and Hierarchy', () => {
   });
 
   afterAll(async () => {
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: testCompanyId } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: testCompanyId } } });
+    await prisma.pedido.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });

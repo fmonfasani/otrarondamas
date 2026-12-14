@@ -13,17 +13,17 @@ function fakePrisma() {
         return Promise.resolve([
           {
             id: 'c-a',
-            empresaId: 'b-a',
+            businessId: 'b-a',
             Empresa: { nombre: 'Panadería', slug: 'panaderia', configuracion: {} },
           },
           {
             id: 'c-b',
-            empresaId: 'b-b',
+            businessId: 'b-b',
             Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {} },
           },
           {
             id: 'c-c',
-            empresaId: 'b-c',
+            businessId: 'b-c',
             Empresa: { nombre: 'Sin chat', slug: 'sin-chat', configuracion: {} },
           },
         ]);
@@ -109,7 +109,7 @@ describe('BuyerChatsService — the buyer inbox (P04-V02)', () => {
     for (const s of seen.filter((x) => x.model === 'participant'))
       expect(s.where.businessId).toBe(pairs[s.where.customerId as string]);
     for (const s of seen.filter((x) => x.model === 'pedido'))
-      expect(s.where.empresaId).toBe(pairs[s.where.clienteId as string]);
+      expect(s.where.businessId).toBe(pairs[s.where.clienteId as string]);
     for (const s of seen.filter((x) => x.model === 'message' || x.model === 'count')) {
       expect(s.where.businessId).toBe(s.where.conversationId === 'v-a' ? 'b-a' : 'b-b');
     }

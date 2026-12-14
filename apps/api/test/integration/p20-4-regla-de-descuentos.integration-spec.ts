@@ -125,7 +125,7 @@ describe('P20-4 — regla de descuentos', () => {
     ids.retail = (
       await prisma.cliente.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           nombre: 'Minorista',
           email: `p20-4-retail-${suffix}@example.test`,
         },
@@ -134,7 +134,7 @@ describe('P20-4 — regla de descuentos', () => {
     ids.wholesale = (
       await prisma.cliente.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           nombre: 'Almacén Don Pepe',
           email: `p20-4-pepe-${suffix}@example.test`,
         },
@@ -152,11 +152,11 @@ describe('P20-4 — regla de descuentos', () => {
     await deleteMessagingOf(prisma, [empresaId]);
     await prisma.auditLog.deleteMany({ where: { empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
-    await prisma.pago.deleteMany({ where: { empresaId } });
-    await prisma.ventaItem.deleteMany({ where: { empresaId } });
-    await prisma.venta.deleteMany({ where: { empresaId } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId } });
-    await prisma.pedido.deleteMany({ where: { empresaId } });
+    await prisma.pago.deleteMany({ where: { businessId: empresaId } });
+    await prisma.ventaItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.venta.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: empresaId } });

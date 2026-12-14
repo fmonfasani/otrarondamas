@@ -88,17 +88,17 @@ export class BusinessContextService {
 
     const customer = await this.prisma.cliente.findUnique({
       where: { id: auth.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     if (!customer) {
       throw new NotFoundException('Cliente no encontrado');
     }
 
-    await this.resolveCompanyId(customer.empresaId);
+    await this.resolveCompanyId(customer.businessId);
 
     return {
-      businessId: customer.empresaId,
+      businessId: customer.businessId,
       customerId: customer.id,
       userId: null,
       membershipId: null,

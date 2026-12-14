@@ -183,7 +183,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
   ) =>
     prisma.pedido.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         clienteId: customerId,
         estado: status,
         canalOrigen: 'web',
@@ -285,11 +285,11 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     hierB = await mkHierarchy(companyB.id, 'B');
 
     customerA = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-06 ORD HTTP Cli A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-06 ORD HTTP Cli A ${suffix}` },
       select: { id: true },
     });
     customerB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-06 ORD HTTP Cli B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-06 ORD HTTP Cli B ${suffix}` },
       select: { id: true },
     });
 
@@ -306,12 +306,12 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -338,7 +338,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     // OR-B4-055: the buyer closes the cart and pays it in the store, as the storefront does; the
     // order is born with the approved payment. No order rows are inserted directly by the test.
     const buyer = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: 'P1.3 E2E Buyer', email: buyerEmail },
+      data: { businessId: companyA.id, nombre: 'P1.3 E2E Buyer', email: buyerEmail },
       select: { id: true },
     });
     const { order: paid } = await placePaidOrder(BASE, mp, prisma, {
@@ -354,7 +354,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
       where: { id: orderId },
       include: { PedidoItem: true },
     });
-    expect(storedBefore.empresaId).toBe(companyA.id);
+    expect(storedBefore.businessId).toBe(companyA.id);
     expect(storedBefore.PedidoItem).toHaveLength(1);
     expect(storedBefore.PedidoItem[0].productoId).toBe(product.id);
     expect(Number(storedBefore.PedidoItem[0].cantidad)).toBe(2);
@@ -423,7 +423,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     const ids = res.body.map((o: { id: string }) => o.id);
     expect(ids).toContain(orderA.id);
     expect(ids).not.toContain(orderB.id);
-    expect(res.body.every((o: { empresaId: string }) => o.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((o: { businessId: string }) => o.businessId === companyA.id)).toBe(true);
   });
 
   it('SV6-H-03: GET /pedidos?estado=... respeta tenant y filtro a la vez', async () => {
@@ -456,8 +456,8 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
     expect(cancelledIds).not.toContain(cancelledB.id);
     expect(
       resCancelled.body.every(
-        (o: { empresaId: string; estado: string }) =>
-          o.empresaId === companyA.id && o.estado === 'CANCELADO',
+        (o: { businessId: string; estado: string }) =>
+          o.businessId === companyA.id && o.estado === 'CANCELADO',
       ),
     ).toBe(true);
 
@@ -482,7 +482,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
       .expect(200);
 
     expect(res.body.id).toBe(orderA.id);
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     expect(res.body.PedidoItem).toHaveLength(1);
     // Frontend-facing contract (owner decision 2026-11-09): real estado,
     // customer and items, amounts as Decimal strings.
@@ -555,7 +555,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
       .expect(200);
 
     expect(res.body.estado).toBe('CONFIRMADO');
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     // OR-B4-049: the stock leaves at the exit (here, the customer picks it up).
     await request(BASE)
       .patch(`/pedidos/${orderA.id}/estado`)
@@ -621,7 +621,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
       .expect(200);
 
     expect(res.body.estado).toBe('CANCELADO');
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     // Pedido.usuarioId keeps the legacy Usuario id (JWT `sub`), ORD-006-01.
     expect(res.body.usuarioId).toBe(legacyUserA.id);
     expect(await batchQuantity(batchA.id)).toBe(10);

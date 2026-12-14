@@ -60,12 +60,12 @@ function fakePrisma() {
         return Promise.resolve([
           {
             id: 'c-a',
-            empresaId: 'b-a',
+            businessId: 'b-a',
             Empresa: { nombre: 'Almacén', slug: 'almacen', configuracion: {} },
           },
           {
             id: 'c-b',
-            empresaId: 'b-b',
+            businessId: 'b-b',
             Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {} },
           },
         ]);
@@ -111,8 +111,8 @@ describe('BuyerPurchasesService (Inicio I05)', () => {
     expect(seen[0]).toMatchObject({ model: 'cliente', where: { compradorId: 'buyer-1' } });
     const reads = seen.filter((s) => s.model === 'pedido').map((s) => s.where);
     expect(reads).toEqual([
-      { empresaId: 'b-a', clienteId: 'c-a' },
-      { empresaId: 'b-b', clienteId: 'c-b' },
+      { businessId: 'b-a', clienteId: 'c-a' },
+      { businessId: 'b-b', clienteId: 'c-b' },
     ]);
   });
 });

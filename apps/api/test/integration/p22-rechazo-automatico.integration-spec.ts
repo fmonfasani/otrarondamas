@@ -66,7 +66,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
       customers[key] = (
         await prisma.cliente.create({
           // NOSONAR: two customers, one after the other
-          data: { empresaId: shop.id, nombre: key, email: `p22-${key}-${suffix}@example.test` },
+          data: { businessId: shop.id, nombre: key, email: `p22-${key}-${suffix}@example.test` },
           select: { id: true },
         })
       ).id;
@@ -98,16 +98,16 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     await mp.close();
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: shop.id } });
     await prisma.auditLog.deleteMany({ where: { empresaId: shop.id } });
     await deleteMessagingOf(prisma, [shop.id]);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: owner.userId } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: owner.usuarioId } });
-    await prisma.pago.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: shop.id } });
-    await prisma.pedido.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.pago.deleteMany({ where: { businessId: shop.id } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: shop.id } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: shop.id } });
+    await prisma.pedido.deleteMany({ where: { businessId: shop.id } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: shop.id } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
     await deleteStoreCompanies(prisma, [shop.id]);

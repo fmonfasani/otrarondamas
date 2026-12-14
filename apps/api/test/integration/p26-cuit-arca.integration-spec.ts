@@ -393,7 +393,7 @@ describe('P26 — CUIT validado con ARCA', () => {
     expect((await status(lateOwner)).body).toMatchObject({ limitado: true, diasRestantes: 0 });
     const product = await createStoreProduct(prisma, late.id, 'P26', 'V', suffix);
     const customer = await prisma.cliente.create({
-      data: { empresaId: late.id, nombre: 'Cli', email: `p26-cli-${suffix}@example.test` },
+      data: { businessId: late.id, nombre: 'Cli', email: `p26-cli-${suffix}@example.test` },
       select: { id: true },
     });
     const refused = await request(BASE)
@@ -402,7 +402,7 @@ describe('P26 — CUIT validado con ARCA', () => {
       .send({ items: [{ productoId: product.id, cantidad: 1 }] })
       .expect(409);
     expect(refused.body.message).toContain('no está tomando pedidos online');
-    expect(await prisma.checkoutPedido.count({ where: { empresaId: late.id } })).toBe(0);
+    expect(await prisma.checkoutPedido.count({ where: { businessId: late.id } })).toBe(0);
 
     // Rule 6: a Business that existed before the rule is never limited.
     await prisma.empresa.update({ where: { id: late.id }, data: { cuitExento: true } });

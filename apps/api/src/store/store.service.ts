@@ -446,7 +446,7 @@ export class StoreService {
     const lines = await this.priceLines(companyId, toPrice, customer, channel, false);
     return db.checkoutPedido.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         clienteId: customer.id,
         canalOrigen: channel,
         lineas: lines as unknown as Prisma.InputJsonValue,
@@ -476,7 +476,7 @@ export class StoreService {
       const lines = checkout.lineas as unknown as Array<PricedLine>;
       const order = await tx.pedido.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           clienteId: checkout.clienteId,
           usuarioId: null,
           estado: 'RECIBIDO',

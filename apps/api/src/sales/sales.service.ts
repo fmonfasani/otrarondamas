@@ -233,14 +233,14 @@ export class SalesService {
       // transaction — SELECT MAX + 1 with implicit row locking in Postgres's
       // serializable transaction.
       const maxNumber = await tx.venta.aggregate({
-        where: { empresaId: companyId },
+        where: { businessId: companyId },
         _max: { numero: true },
       });
       const sequenceNumber = (maxNumber._max.numero ?? 0) + 1;
 
       const sale = await tx.venta.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           clienteId: dto.clienteId,
           canal: dto.canal,
@@ -374,11 +374,11 @@ export class SalesService {
   async findPaymentsBySale(saleId: string, companyId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const sale = await db.venta.findUnique({ where: { id: saleId } });
-    if (!sale || sale.empresaId !== companyId) {
+    if (!sale || sale.businessId !== companyId) {
       throw new NotFoundException('Venta no encontrada');
     }
     return db.pago.findMany({
-      where: { ventaId: saleId, empresaId: companyId },
+      where: { ventaId: saleId, businessId: companyId },
       orderBy: { createdAt: 'asc' },
     });
   }
@@ -396,7 +396,7 @@ export class SalesService {
       include: { Pago: { where: { estado: 'APROBADO' } } },
     });
     if (!sale) throw new NotFoundException('Venta no encontrada');
-    if (sale.empresaId !== companyId) throw new NotFoundException('Venta no encontrada');
+    if (sale.businessId !== companyId) throw new NotFoundException('Venta no encontrada');
     if (sale.estado === 'ANULADA') throw new ConflictException('VENTA_ANULADA');
     // OR-B4-051 rule 1: the payment-method discount holds only if the sale is paid with that method.
     if (sale.medioPagoDescuento && dto.medio !== sale.medioPagoDescuento) {
@@ -498,7 +498,7 @@ export class SalesService {
 
       const payment = await tx.pago.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           ventaId: saleId,
           monto: amountDecimal,
@@ -584,7 +584,7 @@ export class SalesService {
         : undefined;
 
     const where: Prisma.VentaWhereInput = {
-      empresaId: companyId,
+      businessId: companyId,
       ...(createdAtFilter ? { createdAt: createdAtFilter } : {}),
       ...(userId ? { usuarioId: userId } : {}),
       ...(customerId ? { clienteId: customerId } : {}),

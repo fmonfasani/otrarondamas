@@ -36,7 +36,7 @@ export class CartService {
 
     // Verify customer exists and belongs to this business
     const customer = await db.cliente.findFirst({
-      where: { id: customerId, empresaId: businessId, activo: true },
+      where: { id: customerId, businessId: businessId, activo: true },
       select: { id: true },
     });
     if (!customer) {

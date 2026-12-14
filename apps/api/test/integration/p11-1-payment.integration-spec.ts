@@ -61,7 +61,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
 
     testCliente = await prisma.cliente.create({
       data: {
-        empresaId: testEmpresa.id,
+        businessId: testEmpresa.id,
         nombre: 'Test Cliente',
         email: `cliente-${Date.now()}@test.com`,
       },
@@ -69,7 +69,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
 
     testVenta = await prisma.venta.create({
       data: {
-        empresaId: testEmpresa.id,
+        businessId: testEmpresa.id,
         usuarioId: testUsuario.id,
         clienteId: testCliente.id,
         canal: 'WEB',
@@ -88,14 +88,14 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
       select: { id: true },
     });
     const ids = empresas.map((empresa) => empresa.id);
-    const where = { empresaId: { in: ids } };
+    const where = { businessId: { in: ids } };
     await prisma.paymentWebhook.deleteMany({ where });
     await prisma.refund.deleteMany({ where });
     await prisma.paymentIntent.deleteMany({ where });
     await prisma.payment.deleteMany({ where });
     await prisma.venta.deleteMany({ where });
     await prisma.cliente.deleteMany({ where });
-    await prisma.usuario.deleteMany({ where });
+    await prisma.usuario.deleteMany({ where: { empresaId: { in: ids } } });
     await prisma.empresa.deleteMany({ where: { id: { in: ids } } });
 
     await app.close();
@@ -120,7 +120,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
       // Create new venta for MP test
       const mpVenta = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',
@@ -178,7 +178,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should prevent duplicate pending payments', async () => {
       const venta3 = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',
@@ -227,7 +227,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
       // Create a payment intent with past expiration
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -239,7 +239,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
 
       const intent = await prisma.paymentIntent.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           paymentId: payment.id,
           clientSecret: `cs_expired_${RUN}`,
           providerIntentId: `pi_expired_${RUN}`,
@@ -317,7 +317,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('❌ should reject refund exceeding payment amount', async () => {
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 50.0,
           moneda: 'ARS',
@@ -371,7 +371,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should handle payment.success webhook', async () => {
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -395,7 +395,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should handle payment.failed webhook', async () => {
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -419,7 +419,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should handle refund.completed webhook', async () => {
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -431,7 +431,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
 
       const refund = await prisma.refund.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           paymentId: payment.id,
           monto: 50,
           razon: 'CUSTOMER_REQUEST',
@@ -542,7 +542,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
 
       const payment = await prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -579,7 +579,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     const createOwnPayment = (prefix: string, estado: 'PENDING' | 'COMPLETED') =>
       prisma.payment.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           ventaId: testVenta.id,
           monto: 100,
           moneda: 'ARS',
@@ -613,7 +613,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
         try {
           await prisma.refund.create({
             data: {
-              empresaId: otherEmpresa.id,
+              businessId: otherEmpresa.id,
               paymentId: payment.id,
               monto: 10,
               razon: 'CUSTOMER_REQUEST',
@@ -628,7 +628,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
         const detail = await paymentService.getPaymentDetail(testEmpresa.id, payment.id);
         expect(
           detail.refunds.filter(
-            (refund: { empresaId?: string }) => refund.empresaId !== testEmpresa.id,
+            (refund: { businessId?: string }) => refund.businessId !== testEmpresa.id,
           ),
         ).toEqual([]);
       } finally {
@@ -656,7 +656,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should fallback to MercadoPago when Stripe fails', async () => {
       const venta = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',
@@ -682,7 +682,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should support ARS currency', async () => {
       const venta = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',
@@ -703,7 +703,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should support USD currency', async () => {
       const venta = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',
@@ -726,7 +726,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     it('✅ should handle zero-amount payments gracefully', async () => {
       const venta = await prisma.venta.create({
         data: {
-          empresaId: testEmpresa.id,
+          businessId: testEmpresa.id,
           usuarioId: testUsuario.id,
           clienteId: testCliente.id,
           canal: 'WEB',

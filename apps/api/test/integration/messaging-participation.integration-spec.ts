@@ -220,7 +220,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
     assistant = await makeActor(businessId, 'assistant', 'ASISTENTE_LOCAL');
     foreignOwner = await makeActor(foreignBusinessId, 'foreign', 'OWNER');
     customer = await prisma.cliente.create({
-      data: { empresaId: businessId, nombre: `Msg participation customer ${suffix}` },
+      data: { businessId: businessId, nombre: `Msg participation customer ${suffix}` },
       select: { id: true },
     });
 
@@ -276,7 +276,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
           where: { businessId: { in: businessIds } },
         });
         await prisma.conversation.deleteMany({ where: { businessId: { in: businessIds } } });
-        await prisma.cliente.deleteMany({ where: { empresaId: { in: businessIds } } });
+        await prisma.cliente.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.membership.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.user.deleteMany({ where: { id: { in: userIds } } });
         await prisma.usuario.deleteMany({ where: { id: { in: legacyIds } } });
@@ -485,7 +485,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
     it('rejects an inactive Customer over HTTP without persisting a participant', async () => {
       const inactiveCustomer = await prisma.cliente.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           nombre: `Inactive messaging customer ${suffix}`,
           activo: false,
         },

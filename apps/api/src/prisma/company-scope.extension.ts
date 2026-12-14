@@ -13,34 +13,9 @@ import { Prisma } from '@prisma/client';
  */
 export const MODELS_WITH_COMPANY_ID = [
   'Usuario',
-  'Cliente',
-  'DevolucionCliente',
-  'Reembolso',
-  'CuentaCorriente',
-  'Deuda',
-  'Venta',
-  'Pedido',
-  'CheckoutPedido',
-  'ReembolsoPedido',
-  'PosicionRepartidor',
-  'PagoRepartidor',
   'PedidoWapsell',
-  'Pago',
-  'Entrega',
   'UserEmpresa',
-  'Payment',
-  'PaymentIntent',
-  'PaymentWebhook',
-  'Refund',
   'AuditLog',
-  // ADR-DAT-020 (INIT-019 PR 4): lines that now carry their business.
-  'VentaItem',
-  'PedidoItem',
-  'DevolucionClienteItem',
-  // INIT-019 PR 4, module 4a: payment applications (the cash tables moved to MODELS_WITH_BUSINESS_ID).
-  'AplicacionPago',
-  // P04-V05: the customer's rating of a delivered order.
-  'ValoracionPedido',
 ] as const;
 
 /**
@@ -151,6 +126,33 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ArqueoCaja',
   'CierreCaja',
   'MovimientoCaja',
+  // Business-id rename, domain «clientes, pedidos, ventas y pagos» (D1 §4.4): since phase 1 the
+  // Prisma field is businessId; until phase 3 it maps the database column "empresaId".
+  'Cliente',
+  'Pedido',
+  // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
+  'PedidoItem',
+  'CheckoutPedido',
+  'Entrega',
+  'PosicionRepartidor',
+  'PagoRepartidor',
+  // P04-V05: the customer's rating of a delivered order.
+  'ValoracionPedido',
+  'Venta',
+  'VentaItem',
+  'Pago',
+  'Payment',
+  'PaymentIntent',
+  'PaymentWebhook',
+  'Refund',
+  'Reembolso',
+  'ReembolsoPedido',
+  'DevolucionCliente',
+  'DevolucionClienteItem',
+  'Deuda',
+  'CuentaCorriente',
+  // INIT-019 PR 4, module 4a: payment applications.
+  'AplicacionPago',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

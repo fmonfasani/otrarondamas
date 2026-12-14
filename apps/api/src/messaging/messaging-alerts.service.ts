@@ -414,7 +414,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
   }) {
     if (message.authorCustomerId) {
       const customer = await this.prisma.cliente.findFirst({
-        where: { id: message.authorCustomerId, empresaId: message.businessId },
+        where: { id: message.authorCustomerId, businessId: message.businessId },
         select: { nombre: true },
       });
       return customer?.nombre ?? 'Un cliente';
@@ -525,7 +525,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     ]);
     if (!user?.email || !newest?.authorCustomerId) return false;
     const customer = await this.prisma.cliente.findFirst({
-      where: { id: newest.authorCustomerId, empresaId: alert.businessId },
+      where: { id: newest.authorCustomerId, businessId: alert.businessId },
       select: { nombre: true },
     });
     const mail = unreadEmail({
@@ -550,7 +550,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
 
     const [customer, business, newest] = await Promise.all([
       this.prisma.cliente.findFirst({
-        where: { id: reply.customerId, empresaId: reply.businessId },
+        where: { id: reply.customerId, businessId: reply.businessId },
         select: { email: true, nombre: true },
       }),
       this.prisma.empresa.findUnique({

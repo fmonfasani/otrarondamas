@@ -71,12 +71,12 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const [pagos, order] = await Promise.all([
       tx.pago.findMany({
-        where: { empresaId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
+        where: { businessId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
         orderBy: { createdAt: 'asc' },
         select: { id: true, monto: true },
       }),
       tx.pedido.findFirst({
-        where: { id: pedidoId, empresaId: companyId },
+        where: { id: pedidoId, businessId: companyId },
         select: { salioAt: true, costoEnvio: true },
       }),
     ]);
@@ -93,7 +93,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
     if (refunds.length === 0) return 0;
     const created = await tx.reembolsoPedido.createMany({
       data: refunds.map((refund) => ({
-        empresaId: companyId,
+        businessId: companyId,
         pedidoId,
         pagoId: refund.pagoId,
         monto: refund.monto,
@@ -122,7 +122,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
 
   private async attempt(refund: {
     id: string;
-    empresaId: string;
+    businessId: string;
     pedidoId: string;
     pagoId: string;
     monto: unknown;
@@ -130,7 +130,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
   }) {
     try {
       const pago = await this.prisma.pago.findFirst({
-        where: { id: refund.pagoId, empresaId: refund.empresaId },
+        where: { id: refund.pagoId, businessId: refund.businessId },
         select: { referencia: true, monto: true },
       });
       // Part of the payment (Fase 5: the courier keeps the fee): Mercado Pago refunds that amount.
@@ -139,7 +139,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         ? pago.referencia.slice('mercadopago:'.length)
         : null;
       if (!paymentId) throw new Error('El pago no tiene referencia de Mercado Pago');
-      const token = await this.accounts.accessTokenFor(refund.empresaId);
+      const token = await this.accounts.accessTokenFor(refund.businessId);
       const response = await fetch(
         `${this.apiUrl()}/v1/payments/${encodeURIComponent(paymentId)}/refunds`,
         {
@@ -178,11 +178,11 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         }),
       ]);
       const order = await this.prisma.pedido.findFirst({
-        where: { id: refund.pedidoId, empresaId: refund.empresaId },
+        where: { id: refund.pedidoId, businessId: refund.businessId },
         select: { id: true, clienteId: true, total: true, numero: true },
       });
       if (order)
-        await this.notices?.refunded(refund.empresaId, order, refund.id, String(refund.monto));
+        await this.notices?.refunded(refund.businessId, order, refund.id, String(refund.monto));
     } catch (error) {
       const intentos = refund.intentos + 1;
       const wait = REFUND_BACKOFF_MINUTES[intentos - 1];
@@ -198,7 +198,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         JSON.stringify({
           event: wait === undefined ? 'refund.failed' : 'refund.retry',
           refundId: refund.id,
-          businessId: refund.empresaId,
+          businessId: refund.businessId,
           intentos,
         }),
       );

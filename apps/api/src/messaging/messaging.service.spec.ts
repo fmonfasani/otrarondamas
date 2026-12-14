@@ -185,7 +185,9 @@ describe('MessagingService — M2/M3 messaging', () => {
         }),
       );
       expect(prisma.cliente.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { empresaId: 'business-a', id: { in: ['customer-a'] } } }),
+        expect.objectContaining({
+          where: { businessId: 'business-a', id: { in: ['customer-a'] } },
+        }),
       );
       expect(row.ConversationParticipant).toBe(conversation.ConversationParticipant);
     });

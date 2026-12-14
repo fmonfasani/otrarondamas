@@ -72,7 +72,7 @@ describe('FS-1a — Customer BusinessContext (HTTP, stack real)', () => {
     });
     customerA = await prisma.cliente.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'FS-1a Cliente A ' + suffix,
         email: 'fs-1a-a-' + suffix + '@example.test',
       },
@@ -80,7 +80,7 @@ describe('FS-1a — Customer BusinessContext (HTTP, stack real)', () => {
     });
     customerB = await prisma.cliente.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'FS-1a Cliente B ' + suffix,
         email: 'fs-1a-b-' + suffix + '@example.test',
       },

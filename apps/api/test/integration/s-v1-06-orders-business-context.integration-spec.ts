@@ -129,7 +129,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
   ) =>
     prisma.pedido.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         clienteId: customerId,
         estado: status,
         canalOrigen: 'web',
@@ -231,11 +231,11 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     productB = await mkProduct(companyB.id, hierB);
 
     customerA = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-06 Cli A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-06 Cli A ${suffix}` },
       select: { id: true },
     });
     customerB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-06 Cli B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-06 Cli B ${suffix}` },
       select: { id: true },
     });
   });
@@ -247,9 +247,9 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     await deleteMessagingOf(prisma, companies);
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -277,7 +277,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     const ids = result.map((o) => o.id);
     expect(ids).toContain(orderA.id);
     expect(ids).not.toContain(orderB.id);
-    expect(result.every((o) => o.empresaId === companyA.id)).toBe(true);
+    expect(result.every((o) => o.businessId === companyA.id)).toBe(true);
   });
 
   it('OBC-02: list with estado filter respects tenant and state simultaneously', async () => {
@@ -300,7 +300,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     expect(ids).toContain(received.id);
     expect(ids).not.toContain(cancelled.id);
     expect(ids).not.toContain(receivedB.id);
-    expect(result.every((o) => o.empresaId === companyA.id && o.estado === 'RECIBIDO')).toBe(true);
+    expect(result.every((o) => o.businessId === companyA.id && o.estado === 'RECIBIDO')).toBe(true);
   });
 
   it('OBC-03: get resolves empresaId from Membership, not JWT', async () => {
@@ -311,7 +311,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     const result = await orders.get(orderA.id, sessionOf(usuarioA.id, companyB.id));
 
     expect(result.id).toBe(orderA.id);
-    expect(result.empresaId).toBe(companyA.id);
+    expect(result.businessId).toBe(companyA.id);
     expect(result.PedidoItem).toHaveLength(1);
     expect(result.Cliente.id).toBe(customerA.id);
   });
@@ -362,7 +362,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     );
 
     expect(result.estado).toBe('CONFIRMADO');
-    expect(result.empresaId).toBe(companyA.id);
+    expect(result.businessId).toBe(companyA.id);
     expect(result.usuarioId).toBe(usuarioA.id);
     // Reserved, not deducted.
     expect(await batchQuantity(batchA.id)).toBe(10);
@@ -430,7 +430,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     );
 
     expect(result.estado).toBe('CANCELADO');
-    expect(result.empresaId).toBe(companyA.id);
+    expect(result.businessId).toBe(companyA.id);
     expect(result.usuarioId).toBe(usuarioA.id);
     expect(await batchQuantity(batchA.id)).toBe(before);
     expect(await prisma.movimientoStock.count({ where: { referenciaId: orderA.id } })).toBe(0);

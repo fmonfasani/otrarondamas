@@ -49,7 +49,7 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
     await service.loginWithGoogleInBusiness('biz', profile);
     expect(cliente.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { empresaId: 'biz', email: { equals: 'ana@example.com', mode: 'insensitive' } },
+        where: { businessId: 'biz', email: { equals: 'ana@example.com', mode: 'insensitive' } },
       }),
     );
     expect(cliente.update).toHaveBeenCalledWith(
@@ -93,7 +93,7 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
     expect(cliente.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          empresaId: 'biz',
+          businessId: 'biz',
           email: 'ana@example.com',
           googleId: null,
         }),
@@ -130,7 +130,7 @@ describe('AuthCustomerService register method', () => {
 
     expect(findFirst).toHaveBeenCalledWith({
       where: {
-        empresaId: 'company-123',
+        businessId: 'company-123',
         email: { equals: 'test@example.com', mode: 'insensitive' },
       },
       orderBy: { createdAt: 'asc' },

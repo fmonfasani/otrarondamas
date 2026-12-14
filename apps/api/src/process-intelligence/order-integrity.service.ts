@@ -44,7 +44,7 @@ export class OrderIntegrityService {
   async check(companyId: string): Promise<Violation[]> {
     const db = this.prismaFactory.forCompany(companyId);
     const orders: OrderFacts[] = await db.pedido.findMany({
-      where: { empresaId: companyId },
+      where: { businessId: companyId },
       select: {
         id: true,
         estado: true,
@@ -69,11 +69,11 @@ export class OrderIntegrityService {
   ): Promise<Violation[]> {
     const violations: Violation[] = [];
     const sales = await db.venta.findMany({
-      where: { empresaId: companyId },
+      where: { businessId: companyId },
       select: { id: true, total: true, costoEnvio: true },
     });
     const approved = await db.pago.findMany({
-      where: { empresaId: companyId, estado: 'APROBADO' },
+      where: { businessId: companyId, estado: 'APROBADO' },
       select: { id: true, monto: true, ventaId: true, pedidoId: true },
     });
     const paid = new Map<string, Prisma.Decimal>();
@@ -185,10 +185,13 @@ export class OrderIntegrityService {
     const refs = [...new Set(referenced.map((c) => c.ref))];
     const [sales, payments] = await Promise.all([
       db.venta.findMany({
-        where: { empresaId: companyId, id: { in: refs } },
+        where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
       }),
-      db.pago.findMany({ where: { empresaId: companyId, id: { in: refs } }, select: { id: true } }),
+      db.pago.findMany({
+        where: { businessId: companyId, id: { in: refs } },
+        select: { id: true },
+      }),
     ]);
     const known = new Set([...sales, ...payments].map((r) => r.id));
     return referenced
@@ -204,7 +207,7 @@ export class OrderIntegrityService {
   async eventLog(companyId: string): Promise<OrderEvent[]> {
     const db = this.prismaFactory.forCompany(companyId);
     const orders = await db.pedido.findMany({
-      where: { empresaId: companyId },
+      where: { businessId: companyId },
       select: { id: true, createdAt: true },
     });
     const audit: AuditRow[] = await db.auditLog.findMany({

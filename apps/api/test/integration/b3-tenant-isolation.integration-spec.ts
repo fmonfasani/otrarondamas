@@ -164,7 +164,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     customerA = await prisma.cliente.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Cliente A',
         email: `b3-cliente-a-${suffix}@example.test`,
       },
@@ -172,7 +172,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     customerB = await prisma.cliente.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Cliente B',
         email: `b3-cliente-b-${suffix}@example.test`,
       },
@@ -215,14 +215,14 @@ describe('B3 tenant isolation — execution candidates', () => {
     }
 
     await prisma.pedidoItem.deleteMany({
-      where: { Pedido: { empresaId: { in: [companyA.id, companyB.id] } } },
+      where: { Pedido: { businessId: { in: [companyA.id, companyB.id] } } },
     });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: [companyA.id, companyB.id] } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: [companyA.id, companyB.id] } } });
     await prisma.ventaItem.deleteMany({
-      where: { Venta: { empresaId: { in: [companyA.id, companyB.id] } } },
+      where: { Venta: { businessId: { in: [companyA.id, companyB.id] } } },
     });
     await prisma.venta.deleteMany({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     });
     await prisma.reglaFidelizacion.deleteMany({ where: { id: { in: [ruleA.id, ruleB.id] } } });
     await prisma.cliente.deleteMany({ where: { id: { in: [customerA.id, customerB.id] } } });
@@ -326,7 +326,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     const crossBusinessItems = await prisma.ventaItem.count({
       where: {
         productoId: productB.id,
-        Venta: { empresaId: companyA.id },
+        Venta: { businessId: companyA.id },
       },
     });
 
@@ -403,7 +403,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
 
     const saleOf = (channel: string, items: ReturnType<typeof itemOf>[]) => ({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       usuarioId: userA.id,
       estado: 'CONFIRMADA' as const,
       canal: channel,
@@ -425,12 +425,12 @@ describe('B3 tenant isolation — execution candidates', () => {
         include: { VentaItem: true },
       });
 
-      expect(created.empresaId).toBe(companyA.id);
+      expect(created.businessId).toBe(companyA.id);
       const persisted = await prisma.venta.findUnique({
         where: { id: created.id },
         include: { VentaItem: true },
       });
-      expect(persisted?.empresaId).toBe(companyA.id);
+      expect(persisted?.businessId).toBe(companyA.id);
       expect(persisted?.VentaItem).toHaveLength(1);
       expect(persisted?.VentaItem[0].productoId).toBe(productA.id);
     });
@@ -468,7 +468,7 @@ describe('B3 tenant isolation — execution candidates', () => {
       await expect(
         db.venta.create({
           data: {
-            empresaId: companyA.id,
+            businessId: companyA.id,
             usuarioId: userA.id,
             canal: channel,
             total: 10,
@@ -494,7 +494,7 @@ describe('B3 tenant isolation — execution candidates', () => {
       await expect(
         db.venta.create({
           data: {
-            empresaId: companyA.id,
+            businessId: companyA.id,
             usuarioId: userA.id,
             canal: channel,
             total: 10,
@@ -537,7 +537,7 @@ describe('B3 tenant isolation — execution candidates', () => {
       const db = scopedPrisma.forCompany(companyA.id);
       const sale = await prisma.venta.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           usuarioId: userA.id,
           canal: 'ri-direct-child',
           total: 10,
@@ -561,7 +561,7 @@ describe('B3 tenant isolation — execution candidates', () => {
       const db = scopedPrisma.forCompany(companyA.id);
       const sale = await prisma.venta.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           usuarioId: userA.id,
           canal: 'ri-update',
           total: 10,
@@ -603,7 +603,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
   describe('relation isolation — Pedido → PedidoItem → Producto (Gate 6.1)', () => {
     const baseOrder = (originChannel: string) => ({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       clienteId: customerA.id,
       usuarioId: null,
       estado: 'RECIBIDO' as const,
@@ -630,14 +630,14 @@ describe('B3 tenant isolation — execution candidates', () => {
         data: { ...baseOrder(originChannel), PedidoItem: { create: [itemOf(productA.id)] } },
         include: { PedidoItem: true },
       });
-      expect(order.empresaId).toBe(companyA.id);
+      expect(order.businessId).toBe(companyA.id);
       expect(order.PedidoItem).toHaveLength(1);
       expect(order.PedidoItem[0].productoId).toBe(productA.id);
       const persisted = await prisma.pedido.findUnique({
         where: { id: order.id },
         include: { PedidoItem: true },
       });
-      expect(persisted?.empresaId).toBe(companyA.id);
+      expect(persisted?.businessId).toBe(companyA.id);
       expect(persisted?.PedidoItem).toHaveLength(1);
       expect(persisted?.PedidoItem[0].productoId).toBe(productA.id);
     });
@@ -738,7 +738,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     describe('relation isolation — Pedido → PedidoItem → ReglaFidelizacion (Gate 6.2)', () => {
       const baseOrder = (originChannel: string) => ({
-        empresaId: companyA.id,
+        businessId: companyA.id,
         clienteId: customerA.id,
         usuarioId: null,
         estado: 'RECIBIDO' as const,
@@ -764,7 +764,7 @@ describe('B3 tenant isolation — execution candidates', () => {
           data: { ...baseOrder(originChannel), PedidoItem: { create: [itemOf(ruleA.id)] } },
           include: { PedidoItem: true },
         });
-        expect(order.empresaId).toBe(companyA.id);
+        expect(order.businessId).toBe(companyA.id);
         expect(order.PedidoItem).toHaveLength(1);
         expect(order.PedidoItem[0].reglaFidelizacionId).toBe(ruleA.id);
         const persisted = await prisma.pedido.findUnique({
@@ -988,7 +988,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
 
     const baseSale = (channel: string) => ({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       usuarioId: userA.id,
       estado: 'CONFIRMADA' as const,
       canal: channel,
@@ -1007,7 +1007,7 @@ describe('B3 tenant isolation — execution candidates', () => {
         include: { VentaItem: true },
       });
 
-      expect(sale.empresaId).toBe(companyA.id);
+      expect(sale.businessId).toBe(companyA.id);
       expect(sale.VentaItem).toHaveLength(1);
       expect(sale.VentaItem[0].reglaFidelizacionId).toBe(ruleA.id);
 

@@ -42,7 +42,7 @@ export class BuyerChatsService {
       where: { compradorId, activo: true, Empresa: { interno: false } },
       select: {
         id: true,
-        empresaId: true,
+        businessId: true,
         Empresa: { select: { nombre: true, slug: true, configuracion: true } },
       },
       take: MAX_INBOX,
@@ -56,10 +56,10 @@ export class BuyerChatsService {
 
   private async row(account: {
     id: string;
-    empresaId: string;
+    businessId: string;
     Empresa: { nombre: string; slug: string | null; configuracion: unknown };
   }): Promise<{ row: InboxRow; sortAt: number } | null> {
-    const businessId = account.empresaId;
+    const businessId = account.businessId;
     const customerId = account.id;
     if (!account.Empresa.slug) return null;
     const participant = await this.prisma.conversationParticipant.findFirst({
@@ -68,7 +68,7 @@ export class BuyerChatsService {
       orderBy: { joinedAt: 'desc' },
     });
     const pedido = await this.prisma.pedido.findFirst({
-      where: { empresaId: businessId, clienteId: customerId, estado: { in: OPEN_ORDER } },
+      where: { businessId: businessId, clienteId: customerId, estado: { in: OPEN_ORDER } },
       select: { id: true, numero: true, estado: true, updatedAt: true },
       orderBy: { createdAt: 'desc' },
     });

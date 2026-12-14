@@ -119,7 +119,15 @@ export class CustomersService {
     // through the generic type returned by companyScopeExtension, TypeScript
     // cannot resolve the Exact<XOR<...>> that Prisma requires for `create`
     // (same pattern as Proveedor/Producto).
-    const data: Prisma.ClienteUncheckedCreateInput = { ...dto, empresaId: companyId };
+    // The tenant comes only from companyId: any empresaId or businessId the
+    // caller slipped into the DTO is dropped here (the HTTP ValidationPipe
+    // whitelist strips them too).
+    const {
+      empresaId: _empresaId,
+      businessId: _businessId,
+      ...fields
+    } = dto as CreateCustomerDto & { empresaId?: unknown; businessId?: unknown };
+    const data: Prisma.ClienteUncheckedCreateInput = { ...fields, businessId: companyId };
     return db.$transaction(async (tx) => {
       const created = await tx.cliente.create({ data });
       if (created.esMayorista) await this.auditWholesale(tx, companyId, userId, created, false);

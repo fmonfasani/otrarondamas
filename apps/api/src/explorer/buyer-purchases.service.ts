@@ -52,7 +52,7 @@ export class BuyerPurchasesService {
       where: { compradorId, activo: true, Empresa: { interno: false } },
       select: {
         id: true,
-        empresaId: true,
+        businessId: true,
         Empresa: { select: { nombre: true, slug: true, configuracion: true } },
       },
       take: MAX_INBOX,
@@ -71,7 +71,7 @@ export class BuyerPurchasesService {
 
   private async store(account: {
     id: string;
-    empresaId: string;
+    businessId: string;
     Empresa: { nombre: string; slug: string | null; configuracion: unknown };
   }): Promise<{ recientes: RecentPurchase[]; frecuentes: FrequentProduct[] }> {
     if (!account.Empresa.slug) return { recientes: [], frecuentes: [] };
@@ -81,7 +81,7 @@ export class BuyerPurchasesService {
       marca: publicBrand(brandOf(account.Empresa.configuracion as never)),
     };
     const pedidos = await this.prisma.pedido.findMany({
-      where: { empresaId: account.empresaId, clienteId: account.id },
+      where: { businessId: account.businessId, clienteId: account.id },
       select: {
         id: true,
         numero: true,
@@ -90,7 +90,7 @@ export class BuyerPurchasesService {
         costoEnvio: true,
         createdAt: true,
         PedidoItem: {
-          where: { empresaId: account.empresaId },
+          where: { businessId: account.businessId },
           select: {
             productoId: true,
             cantidad: true,

@@ -85,7 +85,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const customer = await prisma.cliente.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-4 C ${label}`,
       email: `p18-4-c-${label}-${suffix}@example.test`,
     },
@@ -112,7 +112,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
   const sale = (b: Business, lines: string[] = []) =>
     prisma.venta.create({
       data: {
-        empresaId: b.id,
+        businessId: b.id,
         usuarioId: b.user,
         clienteId: b.customer,
         canal: 'p18-4',
@@ -124,7 +124,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
   const order = (b: Business, lines: string[] = []) =>
     prisma.pedido.create({
       data: {
-        empresaId: b.id,
+        businessId: b.id,
         clienteId: b.customer,
         canalOrigen: 'p18-4',
         total: 10,
@@ -135,7 +135,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
   const customerReturn = (b: Business, ventaId: string, ventaItemId?: string) =>
     prisma.devolucionCliente.create({
       data: {
-        empresaId: b.id,
+        businessId: b.id,
         clienteId: b.customer,
         ventaId,
         creadoPorId: b.user,
@@ -177,16 +177,16 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       const empresaId = { in: ids };
       await prisma.cartItem.deleteMany({ where: { businessId: empresaId } });
       await prisma.cart.deleteMany({ where: { businessId: empresaId } });
-      await prisma.reembolso.deleteMany({ where: { empresaId } });
-      await prisma.devolucionClienteItem.deleteMany({ where: { empresaId } });
-      await prisma.devolucionCliente.deleteMany({ where: { empresaId } });
-      await prisma.entrega.deleteMany({ where: { empresaId } });
-      await prisma.pedidoItem.deleteMany({ where: { empresaId } });
-      await prisma.pedido.deleteMany({ where: { empresaId } });
-      await prisma.ventaItem.deleteMany({ where: { empresaId } });
-      await prisma.venta.deleteMany({ where: { empresaId } });
+      await prisma.reembolso.deleteMany({ where: { businessId: empresaId } });
+      await prisma.devolucionClienteItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.devolucionCliente.deleteMany({ where: { businessId: empresaId } });
+      await prisma.entrega.deleteMany({ where: { businessId: empresaId } });
+      await prisma.pedidoItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
+      await prisma.ventaItem.deleteMany({ where: { businessId: empresaId } });
+      await prisma.venta.deleteMany({ where: { businessId: empresaId } });
       await prisma.reglaFidelizacion.deleteMany({ where: { businessId: empresaId } });
-      await prisma.cliente.deleteMany({ where: { empresaId } });
+      await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
       await prisma.producto.deleteMany({ where: { businessId: empresaId } });
       await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
@@ -262,9 +262,9 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       include: { CartItem: true },
     });
 
-    expect(venta.VentaItem.map((i) => i.empresaId)).toEqual([A.id]);
-    expect(pedido.PedidoItem.map((i) => i.empresaId)).toEqual([A.id]);
-    expect(devolucion.DevolucionClienteItem.map((i) => i.empresaId)).toEqual([A.id]);
+    expect(venta.VentaItem.map((i) => i.businessId)).toEqual([A.id]);
+    expect(pedido.PedidoItem.map((i) => i.businessId)).toEqual([A.id]);
+    expect(devolucion.DevolucionClienteItem.map((i) => i.businessId)).toEqual([A.id]);
     expect(cart.CartItem.map((i) => i.businessId)).toEqual([A.id]);
   });
 
@@ -290,14 +290,14 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         'a sale line with a product of B',
         () =>
           prisma.ventaItem.create({
-            data: { empresaId: A.id, ventaId: saleA.id, ...line(B.product) },
+            data: { businessId: A.id, ventaId: saleA.id, ...line(B.product) },
           }),
       ],
       [
         'a sale line of A on a sale of B',
         () =>
           prisma.ventaItem.create({
-            data: { empresaId: A.id, ventaId: saleB.id, ...line(A.product) },
+            data: { businessId: A.id, ventaId: saleB.id, ...line(A.product) },
           }),
       ],
       [
@@ -305,7 +305,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         () =>
           prisma.ventaItem.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               ventaId: saleA.id,
               ...line(A.product),
               reglaFidelizacionId: B.rule,
@@ -317,7 +317,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         () =>
           prisma.venta.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               usuarioId: A.user,
               clienteId: B.customer,
               canal: 'x',
@@ -329,14 +329,14 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         'a sale of A by a user of B',
         () =>
           prisma.venta.create({
-            data: { empresaId: A.id, usuarioId: B.user, canal: 'x', total: 1 },
+            data: { businessId: A.id, usuarioId: B.user, canal: 'x', total: 1 },
           }),
       ],
       [
         'an order line with a product of B',
         () =>
           prisma.pedidoItem.create({
-            data: { empresaId: A.id, pedidoId: orderA.id, ...line(B.product) },
+            data: { businessId: A.id, pedidoId: orderA.id, ...line(B.product) },
           }),
       ],
       [
@@ -344,7 +344,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         () =>
           prisma.pedidoItem.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               pedidoId: orderA.id,
               ...line(A.product),
               reglaFidelizacionId: B.rule,
@@ -355,7 +355,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         'an order of A for a customer of B',
         () =>
           prisma.pedido.create({
-            data: { empresaId: A.id, clienteId: B.customer, canalOrigen: 'x', total: 1 },
+            data: { businessId: A.id, clienteId: B.customer, canalOrigen: 'x', total: 1 },
           }),
       ],
       [
@@ -364,13 +364,13 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       ],
       [
         'a delivery of A for an order of B',
-        () => prisma.entrega.create({ data: { empresaId: A.id, pedidoId: orderB.id } }),
+        () => prisma.entrega.create({ data: { businessId: A.id, pedidoId: orderB.id } }),
       ],
       [
         'a delivery of A prepared by a user of B',
         () =>
           prisma.entrega.create({
-            data: { empresaId: A.id, pedidoId: orderA.id, preparadorId: B.user },
+            data: { businessId: A.id, pedidoId: orderA.id, preparadorId: B.user },
           }),
       ],
       ['a return of A on a sale of B', () => customerReturn(A, saleB.id)],
@@ -379,7 +379,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         () =>
           prisma.devolucionClienteItem.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               devolucionClienteId: returnA.id,
               ...returnLine(saleB.VentaItem[0].id),
             },
@@ -390,7 +390,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         () =>
           prisma.reembolso.create({
             data: {
-              empresaId: A.id,
+              businessId: A.id,
               devolucionClienteId: returnB.id,
               montoReembolsable: 1,
               montoActual: 1,
@@ -433,7 +433,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       code: 'P2003',
     });
     await expect(
-      prisma.cliente.update({ where: { id: A.customer }, data: { empresaId: B.id } }),
+      prisma.cliente.update({ where: { id: A.customer }, data: { businessId: B.id } }),
     ).rejects.toMatchObject({ code: 'P2003' });
     await expect(
       prisma.usuario.update({ where: { id: A.user }, data: { empresaId: B.id } }),
@@ -441,7 +441,9 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
   });
 
   it('a header still takes its lines with it where it did before', async () => {
-    const customer = await prisma.cliente.create({ data: { empresaId: A.id, nombre: 'P18-4 C2' } });
+    const customer = await prisma.cliente.create({
+      data: { businessId: A.id, nombre: 'P18-4 C2' },
+    });
     const cart = await prisma.cart.create({
       data: {
         businessId: A.id,
@@ -463,7 +465,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
 
     await scoped.forCompany(A.id).ventaItem.createMany({ data: [withoutBusiness] });
     expect(
-      (await prisma.ventaItem.findFirstOrThrow({ where: { ventaId: venta.id } })).empresaId,
+      (await prisma.ventaItem.findFirstOrThrow({ where: { ventaId: venta.id } })).businessId,
     ).toBe(A.id);
 
     // Business B cannot hang a line on a sale of A, even with its own product.

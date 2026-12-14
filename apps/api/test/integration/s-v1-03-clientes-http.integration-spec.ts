@@ -167,11 +167,11 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
     // userWithoutMemberships is deliberately left without a Membership.
 
     customerA = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-03 HTTP Cliente A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-03 HTTP Cliente A ${suffix}` },
       select: { id: true },
     });
     customerB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-03 HTTP Cliente B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-03 HTTP Cliente B ${suffix}` },
       select: { id: true },
     });
 
@@ -181,7 +181,7 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
@@ -204,7 +204,7 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
     const ids = res.body.map((c: { id: string }) => c.id);
     expect(ids).toContain(customerA.id);
     expect(ids).not.toContain(customerB.id);
-    expect(res.body.every((c: { empresaId: string }) => c.empresaId === companyA.id)).toBe(true);
+    expect(res.body.every((c: { businessId: string }) => c.businessId === companyA.id)).toBe(true);
   });
 
   it('SV3-H-03: User sin Membership → 403 fail-closed', async () => {
@@ -281,13 +281,13 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
       })
       .expect(201);
 
-    expect(res.body.empresaId).toBe(companyA.id);
+    expect(res.body.businessId).toBe(companyA.id);
     // Verification at the persistence level, not only in the response.
     const row = await prisma.cliente.findUniqueOrThrow({
       where: { id: res.body.id },
-      select: { empresaId: true, nombre: true },
+      select: { businessId: true, nombre: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
     expect(row.nombre).toBe(name);
   });
 

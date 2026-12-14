@@ -340,6 +340,6 @@ describe('P19-1 — mercadería y catálogo', () => {
       auth: `Bearer ${account.body.accessToken}`,
       items: [{ productoId: ids.D, cantidad: 1 }],
     });
-    expect(order.empresaId).toBe(shop.id);
+    expect(order.businessId).toBe(shop.id);
   });
 });

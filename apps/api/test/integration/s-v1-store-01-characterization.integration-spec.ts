@@ -143,24 +143,24 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   const counts = async () => ({
     pedidos: await prisma.pedido.count({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     }),
     clientes: await prisma.cliente.count({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     }),
   });
 
   /** A signed-in customer of A (their own session: the account decides, never the request). */
   const customerOfA = async (tag: string) => {
     const cliente = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `Cliente ${tag}`, email: email(tag) },
+      data: { businessId: companyA.id, nombre: `Cliente ${tag}`, email: email(tag) },
       select: { id: true },
     });
     return `Bearer ${signCustomerToken(cliente.id, companyA.id)}`;
   };
 
   const checkouts = () =>
-    prisma.checkoutPedido.count({ where: { empresaId: { in: [companyA.id, companyB.id] } } });
+    prisma.checkoutPedido.count({ where: { businessId: { in: [companyA.id, companyB.id] } } });
 
   /** Business A's store, as customers reach it. */
   const storeA = () => `/${companyA.slug}/tienda`;
@@ -259,12 +259,12 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await mp.close();
     if (!prisma || !companyA || !companyB) return;
     const companies = [companyA.id, companyB.id];
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
@@ -422,7 +422,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       include: { PedidoItem: true },
     });
     expect(order).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       estado: 'RECIBIDO',
       canalOrigen: 'web',
       usuarioId: null,
@@ -586,12 +586,12 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   it('STORE-05a: tracking de un pedido de B → status y body EXACTOS AS-IS (400, "Pedido no encontrado"); idéntico a un id inexistente', async () => {
     const clientB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: 'Tracking B', email: email('tracking-b') },
+      data: { businessId: companyB.id, nombre: 'Tracking B', email: email('tracking-b') },
       select: { id: true },
     });
     const orderB = await prisma.pedido.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         clienteId: clientB.id,
         canalOrigen: 'web',
         total: '10',
@@ -673,7 +673,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     expect(res.body).not.toHaveProperty('accessToken');
 
     const row = await prisma.cliente.findFirst({
-      where: { empresaId: companyA.id, email: regEmail },
+      where: { businessId: companyA.id, email: regEmail },
     });
     expect(row).toMatchObject({
       esMayorista: false,
@@ -733,7 +733,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
     const emailB = email('reg-only-b');
     const clientB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: 'Solo B', email: emailB },
+      data: { businessId: companyB.id, nombre: 'Solo B', email: emailB },
       select: { id: true },
     });
     const res = await request(BASE)
@@ -742,11 +742,11 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       .expect(201);
     expect(res.body.email).toBe(emailB);
     const inA = await prisma.cliente.findFirst({
-      where: { empresaId: companyA.id, email: emailB },
+      where: { businessId: companyA.id, email: emailB },
     });
     expect(inA!.id).not.toBe(clientB.id);
     const untouchedB = await prisma.cliente.findUnique({ where: { id: clientB.id } });
-    expect(untouchedB).toMatchObject({ empresaId: companyB.id, nombre: 'Solo B' });
+    expect(untouchedB).toMatchObject({ businessId: companyB.id, nombre: 'Solo B' });
     expect(untouchedB!.passwordHash).toBeNull();
   });
 
@@ -754,7 +754,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     // Guest customers came from the old order without an account, closed by OR-B4-055.
     const guestEmail = email('guest-blocks-reg');
     await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: 'Invitado', email: guestEmail },
+      data: { businessId: companyA.id, nombre: 'Invitado', email: guestEmail },
     });
 
     const res = await request(BASE)
@@ -830,16 +830,16 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
     const guestEmail = email('login-guest');
     await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: 'Invitado', email: guestEmail },
+      data: { businessId: companyA.id, nombre: 'Invitado', email: guestEmail },
     });
 
     const onlyBEmail = email('login-only-b');
     const bcryptHash = (await prisma.cliente.findFirst({
-      where: { empresaId: companyA.id, email: loginEmail },
+      where: { businessId: companyA.id, email: loginEmail },
     }))!.passwordHash;
     await prisma.cliente.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'Solo B',
         email: onlyBEmail,
         passwordHash: bcryptHash, // same password as loginEmail → 'password123'

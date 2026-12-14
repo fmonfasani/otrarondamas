@@ -196,7 +196,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
     admin = await makeActor(businessId, 'admin', 'ADMIN');
     foreignOwner = await makeActor(foreignBusinessId, 'foreign', 'OWNER');
     customer = await prisma.cliente.create({
-      data: { empresaId: businessId, nombre: `P2 customer ${suffix}` },
+      data: { businessId: businessId, nombre: `P2 customer ${suffix}` },
       select: { id: true },
     });
 
@@ -253,7 +253,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
           where: { businessId: { in: businessIds } },
         });
         await prisma.conversation.deleteMany({ where: { businessId: { in: businessIds } } });
-        await prisma.cliente.deleteMany({ where: { empresaId: { in: businessIds } } });
+        await prisma.cliente.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.membership.deleteMany({ where: { businessId: { in: businessIds } } });
         await prisma.user.deleteMany({ where: { id: { in: actors.map((a) => a.userId) } } });
         await prisma.usuario.deleteMany({ where: { id: { in: actors.map((a) => a.legacyId) } } });
@@ -584,7 +584,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
   describe('I-6 -- inactive or foreign Customer cannot be added', () => {
     it('refuses an inactive Customer and persists no participant', async () => {
       const inactive = await prisma.cliente.create({
-        data: { empresaId: businessId, nombre: `P2 inactive ${suffix}`, activo: false },
+        data: { businessId: businessId, nombre: `P2 inactive ${suffix}`, activo: false },
         select: { id: true },
       });
 
@@ -602,7 +602,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
 
     it('refuses a Customer of another Business', async () => {
       const foreignCustomer = await prisma.cliente.create({
-        data: { empresaId: foreignBusinessId, nombre: `P2 foreign customer ${suffix}` },
+        data: { businessId: foreignBusinessId, nombre: `P2 foreign customer ${suffix}` },
         select: { id: true },
       });
 

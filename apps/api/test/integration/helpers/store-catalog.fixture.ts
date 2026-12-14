@@ -124,7 +124,7 @@ export async function deleteMessagingOf(prisma: PrismaService, companies: string
  */
 export async function deleteOrderSales(prisma: PrismaService, companies: string[]) {
   const sales = await prisma.venta.findMany({
-    where: { empresaId: { in: companies }, pedidoId: { not: null } },
+    where: { businessId: { in: companies }, pedidoId: { not: null } },
     select: { id: true },
   });
   const ids = sales.map((sale) => sale.id);
@@ -136,7 +136,7 @@ export async function deleteOrderSales(prisma: PrismaService, companies: string[
 }
 
 export async function deleteStoreCompanies(prisma: PrismaService, companies: string[]) {
-  const scope = { where: { empresaId: { in: companies } } };
+  const scope = { where: { businessId: { in: companies } } };
   const catalogScope = { where: { businessId: { in: companies } } };
   await deleteMessagingOf(prisma, companies);
   await deleteOrderSales(prisma, companies);
@@ -144,7 +144,7 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.reembolsoPedido.deleteMany(scope);
   await prisma.pago.deleteMany(scope);
   await prisma.checkoutPedido.deleteMany(scope);
-  await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
+  await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
   // Fase 5: couriers' positions and payouts point at the orders and the courier.
   await prisma.posicionRepartidor.deleteMany(scope);
   await prisma.pedido.deleteMany(scope);

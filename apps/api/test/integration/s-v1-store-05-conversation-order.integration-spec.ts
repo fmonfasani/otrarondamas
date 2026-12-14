@@ -91,7 +91,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
     });
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente Chat',
         email: `store-v1-05-cliente-${suffix}@example.test`,
       },
@@ -117,7 +117,6 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await mp.close();
     const businessIds = [company.id];
     const scope = { where: { businessId: { in: businessIds } } };
-    const empresaScope = { where: { empresaId: { in: businessIds } } };
     const catalogScope = { where: { businessId: { in: businessIds } } };
     await prisma.messageReadReceipt.deleteMany(scope);
     // OR-B4-053: the order notice carries the order card.
@@ -128,14 +127,14 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await prisma.conversation.deleteMany(scope);
     await prisma.cartItem.deleteMany({ where: { Cart: { businessId: company.id } } });
     await prisma.cart.deleteMany(scope);
-    await prisma.pago.deleteMany(empresaScope);
-    await prisma.checkoutPedido.deleteMany(empresaScope);
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: company.id } } });
-    await prisma.pedido.deleteMany(empresaScope);
+    await prisma.pago.deleteMany(scope);
+    await prisma.checkoutPedido.deleteMany(scope);
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: company.id } } });
+    await prisma.pedido.deleteMany(scope);
     await prisma.membership.deleteMany(scope);
     await prisma.user.deleteMany({ where: { id: owner.id } });
     await prisma.usuario.deleteMany({ where: { id: legacyOwner.id } });
-    await prisma.cliente.deleteMany(empresaScope);
+    await prisma.cliente.deleteMany(scope);
     await prisma.movimientoStock.deleteMany(catalogScope);
     await prisma.lote.deleteMany(catalogScope);
     await prisma.producto.deleteMany(catalogScope);
@@ -211,7 +210,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
       conversationId,
       estado: 'PENDIENTE',
     });
-    expect(await prisma.pedido.count({ where: { empresaId: company.id } })).toBe(0);
+    expect(await prisma.pedido.count({ where: { businessId: company.id } })).toBe(0);
     const notice = await prisma.message.findFirst({
       where: { businessId: company.id, clientMessageId: `checkout-${res.body.checkoutId}-pagar` },
     });
@@ -236,7 +235,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
     });
     expect(order).toMatchObject({
       clienteId: customer.id,
-      empresaId: company.id,
+      businessId: company.id,
       estado: 'RECIBIDO',
       canalOrigen: 'messaging',
     });
@@ -258,7 +257,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
       include: { PedidoItem: true },
     });
     expect(order.PedidoItem).toEqual([expect.objectContaining({ productoId: productB.id })]);
-    expect(await prisma.pedido.count({ where: { empresaId: company.id } })).toBe(2);
+    expect(await prisma.pedido.count({ where: { businessId: company.id } })).toBe(2);
   });
 
   it('links each order to the conversation exactly once', async () => {

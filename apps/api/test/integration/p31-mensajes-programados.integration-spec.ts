@@ -55,7 +55,7 @@ describe('P31 — mensajes programados', () => {
     });
     customer = (
       await prisma.cliente.create({
-        data: { empresaId: company, nombre: 'Ana P31', email: `ana-p31-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'Ana P31', email: `ana-p31-${suffix}@example.test` },
       })
     ).id;
     customerAuth = { id: customer, type: 'cliente', empresaId: company } as AuthenticatedUser;
@@ -67,7 +67,7 @@ describe('P31 — mensajes programados', () => {
     await deleteMessagingOf(prisma, [company]);
     await prisma.membership.deleteMany({ where: { businessId: company } });
     await prisma.user.deleteMany({ where: { id: user } });
-    await prisma.cliente.deleteMany({ where: { empresaId: company } });
+    await prisma.cliente.deleteMany({ where: { businessId: company } });
     await prisma.usuario.deleteMany({ where: { empresaId: company } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();

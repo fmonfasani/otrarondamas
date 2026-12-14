@@ -157,7 +157,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
   }): Promise<{ url: string }> {
     const { businessId, customerId, checkoutId, storeSlug } = params;
     const checkout = await this.prisma.checkoutPedido.findFirst({
-      where: { id: checkoutId, empresaId: businessId, clienteId: customerId },
+      where: { id: checkoutId, businessId: businessId, clienteId: customerId },
       select: {
         id: true,
         estado: true,
@@ -192,7 +192,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
   /** Approved amount already paid for the order. */
   async paidAmount(businessId: string, orderId: string): Promise<number> {
     const paid = await this.prisma.pago.aggregate({
-      where: { empresaId: businessId, pedidoId: orderId, estado: EstadoPago.APROBADO },
+      where: { businessId: businessId, pedidoId: orderId, estado: EstadoPago.APROBADO },
       _sum: { monto: true },
     });
     return Number(paid._sum.monto ?? 0);
@@ -210,7 +210,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
       throw new ServiceUnavailableException('Los pagos online todavía no están habilitados');
     }
     const order = await this.prisma.pedido.findFirst({
-      where: { id: orderId, empresaId: businessId, clienteId: customerId },
+      where: { id: orderId, businessId: businessId, clienteId: customerId },
       select: {
         id: true,
         estado: true,
@@ -380,7 +380,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
       return this.payCheckout(businessId, payment.external_reference.slice(9), payment);
     }
     const order = await this.prisma.pedido.findFirst({
-      where: { id: payment.external_reference, empresaId: businessId },
+      where: { id: payment.external_reference, businessId: businessId },
       select: { id: true },
     });
     if (!order) {
@@ -404,7 +404,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
    */
   private async payCheckout(businessId: string, checkoutId: string, payment: MercadoPagoPayment) {
     const checkout = await this.prisma.checkoutPedido.findFirst({
-      where: { id: checkoutId, empresaId: businessId },
+      where: { id: checkoutId, businessId: businessId },
       select: { id: true, total: true, costoEnvio: true },
     });
     const log = (event: string) =>
@@ -438,7 +438,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
       monto: new Prisma.Decimal(payment.transaction_amount),
     };
     const wasApproved = await this.prisma.pago.count({
-      where: { empresaId: businessId, referencia, estado: 'APROBADO' },
+      where: { businessId: businessId, referencia, estado: 'APROBADO' },
     });
     // Serializable: two notices of one payment never record it twice. Postgres may refuse one of
     // two payments recorded at the same moment (P2034); that one is simply tried again.
@@ -446,7 +446,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
       this.prisma.$transaction(
         async (tx) => {
           const existing = await tx.pago.findFirst({
-            where: { empresaId: businessId, referencia },
+            where: { businessId: businessId, referencia },
             select: { id: true },
           });
           if (existing) await tx.pago.update({ where: { id: existing.id }, data });
@@ -454,7 +454,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
             await tx.pago.create({
               data: {
                 ...data,
-                empresaId: businessId,
+                businessId: businessId,
                 pedidoId: orderId,
                 medio: 'MERCADOPAGO',
                 referencia,
@@ -476,7 +476,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
     // OR-B4-037: the customer reads in their chat that the payment arrived (once).
     if (data.estado === 'APROBADO' && !wasApproved && this.orderNotices) {
       const order = await this.prisma.pedido.findFirst({
-        where: { id: orderId, empresaId: businessId },
+        where: { id: orderId, businessId: businessId },
         select: { id: true, clienteId: true, total: true, numero: true },
       });
       if (order) {
