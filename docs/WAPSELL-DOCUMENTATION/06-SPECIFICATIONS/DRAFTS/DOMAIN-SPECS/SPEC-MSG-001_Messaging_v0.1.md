@@ -211,3 +211,118 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este modelo amplía el ERD anterior con atributos, tipos y claves lógicas. Es una propuesta TO-BE, no una representación del schema Prisma ni una autorización de persistencia. Las referencias externas se mantienen por contrato y tenant scope.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+CONVERSATION ||--o{ CONVERSATION_PARTICIPANT : includes
+CONVERSATION ||--o{ MESSAGE : contains
+CONVERSATION_PARTICIPANT ||--o{ MESSAGE : sends
+MESSAGE ||--o{ MESSAGE_ATTACHMENT : attaches
+MESSAGE ||--o{ MESSAGE_RECEIPT : receives
+CONVERSATION ||--o{ CONVERSATION_ASSIGNMENT : assignment_history
+    CONVERSATION {
+        UUID id PK
+        UUID business_id FK
+        UUID customer_ref
+        VARCHAR(30) channel
+        VARCHAR(24) status
+        UUID assigned_membership_id
+        TIMESTAMP last_message_at
+    }
+    CONVERSATION_PARTICIPANT {
+        UUID id PK
+        UUID conversation_id FK
+        VARCHAR(24) participant_type
+        UUID participant_ref
+        TIMESTAMP joined_at
+        TIMESTAMP left_at
+    }
+    MESSAGE {
+        UUID id PK
+        UUID conversation_id FK
+        UUID sender_participant_id FK
+        BIGINT sequence_no
+        VARCHAR(24) message_type
+        TEXT body
+        TIMESTAMP created_at
+    }
+    MESSAGE_ATTACHMENT {
+        UUID id PK
+        UUID message_id FK
+        VARCHAR(500) storage_ref
+        VARCHAR(120) mime_type
+        BIGINT size_bytes
+    }
+    MESSAGE_RECEIPT {
+        UUID id PK
+        UUID message_id FK
+        UUID participant_id FK
+        VARCHAR(20) receipt_type
+        TIMESTAMP occurred_at
+    }
+    CONVERSATION_ASSIGNMENT {
+        UUID id PK
+        UUID conversation_id FK
+        UUID assigned_to
+        UUID assigned_by
+        VARCHAR(255) reason
+        TIMESTAMP assigned_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción y regla |
+|---|---|---|---|---|
+| `CONVERSATION` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `CONVERSATION` | `customer_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `CONVERSATION` | `channel` | `VARCHAR(30)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `CONVERSATION` | `assigned_membership_id` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `CONVERSATION` | `last_message_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `CONVERSATION_PARTICIPANT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_PARTICIPANT` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `CONVERSATION_PARTICIPANT` | `participant_type` | `VARCHAR(24)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_PARTICIPANT` | `participant_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `CONVERSATION_PARTICIPANT` | `joined_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `CONVERSATION_PARTICIPANT` | `left_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `MESSAGE` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `MESSAGE` | `sender_participant_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `MESSAGE` | `sequence_no` | `BIGINT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE` | `message_type` | `VARCHAR(24)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE` | `body` | `TEXT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE` | `created_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `MESSAGE_ATTACHMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE_ATTACHMENT` | `message_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `MESSAGE_ATTACHMENT` | `storage_ref` | `VARCHAR(500)` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `MESSAGE_ATTACHMENT` | `mime_type` | `VARCHAR(120)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE_ATTACHMENT` | `size_bytes` | `BIGINT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE_RECEIPT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE_RECEIPT` | `message_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `MESSAGE_RECEIPT` | `participant_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `MESSAGE_RECEIPT` | `receipt_type` | `VARCHAR(20)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `MESSAGE_RECEIPT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `CONVERSATION_ASSIGNMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_ASSIGNMENT` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `CONVERSATION_ASSIGNMENT` | `assigned_to` | `UUID` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_ASSIGNMENT` | `assigned_by` | `UUID` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_ASSIGNMENT` | `reason` | `VARCHAR(255)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `CONVERSATION_ASSIGNMENT` | `assigned_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+
+### 17.3 Restricciones e índices candidatos
+
+- Aislamiento tenant en cada consulta y comando; claves e índices deben incluir tenant cuando corresponda.
+- Índices candidatos: (business_id, status, created_at), claves de agregado, secuencia de mensajes y referencias de origen.
+- Aplicar restricciones de unicidad para número de pedido, secuencia de mensaje y deduplicación dentro del ámbito correcto.
+- Para inventario, distinguir stock físico, reservado y disponible; no permitir actualizaciones silenciosas de saldo sin movimiento auditable.
+- Para mensajería, preservar orden estable, idempotencia, recibos y autorización por participante; adjuntos mediante referencias a storage.
+- Para pedidos, snapshots inmutables después de confirmación y cambios mediante historial/ajustes explícitos.
+- Los nombres y tipos físicos definitivos requieren diseño técnico y aprobación independiente.
