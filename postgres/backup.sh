@@ -27,13 +27,13 @@ pg_dump \
   | gzip > "${BACKUP_FILE}"
 
 # Verificar éxito
-if [ $? -eq 0 ]; then
+if [[ $? -eq 0 ]]; then
   SIZE=$(du -h "${BACKUP_FILE}" | cut -f1)
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] Backup completado: ${BACKUP_FILE} (${SIZE})"
 
   # Mantener solo los últimos 7 backups
   BACKUP_COUNT=$(ls -1 "${BACKUP_DIR}/${DB_NAME}_"*.sql.gz 2>/dev/null | wc -l)
-  if [ "${BACKUP_COUNT}" -gt 7 ]; then
+  if [[ "${BACKUP_COUNT}" -gt 7 ]]; then
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Eliminando backups antiguos..."
     ls -1t "${BACKUP_DIR}/${DB_NAME}_"*.sql.gz 2>/dev/null | tail -n +8 | xargs rm -f
   fi
