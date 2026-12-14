@@ -94,7 +94,7 @@ Las operaciones sin `where` o sin semántica de tenant definida no deben habilit
 
 ## 4. Aislamiento a nivel PostgreSQL (RLS)
 
-**VERIFIED BY CODE** — `apps/api/src/prisma/business-context.ts` (blob `b7b6e5d...` por verificar en el repositorio) y migraciones SQL.
+**VERIFIED BY CODE** — `apps/api/src/prisma/business-context.ts` (blob `317d7ab36386385cc6956639e58169b31b2294bd`) y migraciones SQL.
 
 El cliente tenant:
 - Fija `app.business_id` mediante `set_config(..., true)`, con alcance transaccional.
