@@ -7,7 +7,7 @@ import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalo
  * image (which writes only "empresaId") keeps working. Foreign keys moved to "businessId"; the
  * unique indexes on "empresaId" stay until phase 4 for the previous image's upsert, and so does the
  * partial index that allows one main location per business, which now has a "businessId" twin.
- * The keys towards Usuario keep their target ("empresaId") until that domain moves. No table of
+ * The keys towards Usuario point at its "businessId" column since phase 3 of «identidad». No table of
  * another domain points at these, and the domain has no plain index on "empresaId".
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
@@ -121,7 +121,7 @@ describe('T12-3 — compras e inventario usan la columna businessId (fase 3)', (
     ]);
   });
 
-  it('only the keys towards Usuario still point at an "empresaId" column', async () => {
+  it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
     const fks = await system.$queryRaw<Array<{ name: string; target: string }>>`
       SELECT c.conname::text AS name, r.relname::text AS target
       FROM pg_constraint c
@@ -131,11 +131,7 @@ describe('T12-3 — compras e inventario usan la columna businessId (fase 3)', (
       WHERE c.contype = 'f' AND a.attname = 'empresaId'
         AND (t.relname::text = ANY(${DOMAIN}) OR r.relname::text = ANY(${DOMAIN}))
       ORDER BY c.conname::text COLLATE "C"`;
-    expect(fks).toEqual(
-      ['Compra', 'DevolucionProveedor', 'MovimientoStock', 'PagoProveedor', 'RecepcionCompra'].map(
-        (table) => ({ name: `${table}_businessId_usuarioId_fkey`, target: 'Usuario' }),
-      ),
-    );
+    expect(fks).toEqual([]);
   });
 
   it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {

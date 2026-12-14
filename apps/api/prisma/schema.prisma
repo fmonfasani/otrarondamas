@@ -91,8 +91,8 @@ model Attachment {
 
 model AuditLog {
   id                 String        @id @default(uuid())
-  businessId         String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId         String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   usuarioId          String?
   fechaHora          DateTime      @default(now())
   accion             String
@@ -1835,8 +1835,8 @@ model User {
 
 model Usuario {
   id                                               String                   @id @default(uuid())
-  businessId                                       String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                                       String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre                                           String
   email                                            String                   @unique
   passwordHash                                     String?
@@ -1882,6 +1882,7 @@ model Usuario {
   EmailPreference                                  EmailPreference?         @relation("EmailPreference_usuario")
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// Notification Preferences - User notification settings and delivery preferences
@@ -1949,8 +1950,8 @@ model NotificationDigest {
 model UserEmpresa {
   id        String   @id @default(uuid())
   usuarioId String
-  businessId String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   role      String   @default("owner") // owner, admin, user, editor
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1959,6 +1960,7 @@ model UserEmpresa {
   Empresa Empresa @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([usuarioId, businessId])
+  @@unique([usuarioId, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([usuarioId])
   @@index([businessId])
 }
@@ -3000,8 +3002,8 @@ model RolNegocioPermiso {
 /// (a role change, a new role, anything else). Wapsell answers from the platform admin.
 model PedidoWapsell {
   id          String     @id @default(uuid())
-  businessId  String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId  String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   /// CAMBIO_ROL | ROL_NUEVO | OTRO
   tipo        String
   asunto      String
@@ -3021,6 +3023,7 @@ model PedidoWapsell {
   DevTicket   DevTicket?
 
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, createdAt])
 }
 
@@ -3051,8 +3054,8 @@ model DevTicket {
   proximaAccion       String?
   resolucion          String?
   bloqueo             String?
-  businessId          String? @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId          String?
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   pedidoWapsellId     String?               @unique
   /// Gestión de Desarrollo corte 2: the project this ticket belongs to (optional).
   proyectoId          String?
