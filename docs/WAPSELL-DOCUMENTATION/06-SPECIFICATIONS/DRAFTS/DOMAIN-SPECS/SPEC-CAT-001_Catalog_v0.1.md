@@ -212,3 +212,106 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Ampliación de los diagramas anteriores. Entidades, atributos y tipos son propuestas lógicas, no schema físico ni evidencia de implementación. Referencias a otros dominios se resuelven mediante contratos y no conceden ownership de sus datos.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+PRODUCT ||--o{ PRODUCT_VARIANT : has
+PRODUCT ||--o{ PRODUCT_IDENTIFIER : identified_by
+PRODUCT }o--o{ CATEGORY : classified_in
+BRAND ||--o{ PRODUCT : brands
+PRODUCT ||--o{ PRICE_LIST_ITEM : priced_in
+    PRODUCT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(80) sku
+        VARCHAR(200) name
+        TEXT description
+        UUID brand_id FK
+        VARCHAR(20) status
+    }
+    PRODUCT_VARIANT {
+        UUID id PK
+        UUID product_id FK
+        VARCHAR(80) variant_code
+        JSONB attributes
+        VARCHAR(20) status
+    }
+    CATEGORY {
+        UUID id PK
+        UUID business_id FK
+        UUID parent_id FK
+        VARCHAR(120) name
+        VARCHAR(140) slug
+    }
+    BRAND {
+        UUID id PK
+        VARCHAR(120) name
+        VARCHAR(140) normalized_name
+    }
+    PRODUCT_IDENTIFIER {
+        UUID id PK
+        UUID product_id FK
+        VARCHAR(30) scheme
+        VARCHAR(120) value
+    }
+    PRICE_LIST_ITEM {
+        UUID id PK
+        UUID product_id FK
+        UUID price_list_id
+        DECIMAL(19,4) price
+        CHAR(3) currency
+        TIMESTAMP valid_from
+        TIMESTAMP valid_to
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición y validación |
+|---|---|---|---|---|
+| `PRODUCT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT` | `business_id` | `UUID` | FK | Tenant/negocio propietario; validar scope en servidor. |
+| `PRODUCT` | `sku` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT` | `name` | `VARCHAR(200)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT` | `description` | `TEXT` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT` | `brand_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `PRODUCT` | `status` | `VARCHAR(20)` | — | Enum controlado por transiciones permitidas. |
+| `PRODUCT_VARIANT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT_VARIANT` | `product_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `PRODUCT_VARIANT` | `variant_code` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT_VARIANT` | `attributes` | `JSONB` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `PRODUCT_VARIANT` | `status` | `VARCHAR(20)` | — | Enum controlado por transiciones permitidas. |
+| `CATEGORY` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CATEGORY` | `business_id` | `UUID` | FK | Tenant/negocio propietario; validar scope en servidor. |
+| `CATEGORY` | `parent_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CATEGORY` | `name` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CATEGORY` | `slug` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `BRAND` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `BRAND` | `name` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `BRAND` | `normalized_name` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT_IDENTIFIER` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT_IDENTIFIER` | `product_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `PRODUCT_IDENTIFIER` | `scheme` | `VARCHAR(30)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRODUCT_IDENTIFIER` | `value` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRICE_LIST_ITEM` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRICE_LIST_ITEM` | `product_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `PRICE_LIST_ITEM` | `price_list_id` | `UUID` | — | Importe decimal con moneda y regla de redondeo explícitas. |
+| `PRICE_LIST_ITEM` | `price` | `DECIMAL(19,4)` | — | Importe decimal con moneda y regla de redondeo explícitas. |
+| `PRICE_LIST_ITEM` | `currency` | `CHAR(3)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRICE_LIST_ITEM` | `valid_from` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `PRICE_LIST_ITEM` | `valid_to` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+
+### 17.3 Integridad, índices y retención
+
+- Identificadores primarios estables; UUID es tipo lógico propuesto.
+- Índices candidatos: tenant + estado, tenant + fecha, referencias de agregado y claves de búsqueda normalizadas.
+- Unicidad y alcance (global o por negocio) deben declararse explícitamente antes del diseño físico.
+- Snapshots preservan las condiciones aceptadas al momento de la operación y no se recalculan desde maestros actuales.
+- Datos personales y consentimientos requieren minimización, control de acceso, retención y eliminación conforme a política aprobada.
+- La persistencia debe respetar el ownership indicado en la sección 4; no implica crear tablas ni migraciones.
