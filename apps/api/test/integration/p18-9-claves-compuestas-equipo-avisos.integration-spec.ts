@@ -39,7 +39,7 @@ const GLOBAL_TARGETS = ['Empresa', 'RoleTemplate', 'CapabilityDefinition', 'Perm
 
 const CASCADE = [
   'CapabilityGrant_businessId_roleGrantId_fkey',
-  'PaymentIntent_empresaId_paymentId_fkey',
+  'PaymentIntent_businessId_paymentId_fkey',
   'RoleGrant_businessId_membershipId_fkey',
 ];
 
