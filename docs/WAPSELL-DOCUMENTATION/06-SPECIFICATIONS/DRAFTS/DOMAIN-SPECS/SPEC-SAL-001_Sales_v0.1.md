@@ -208,3 +208,127 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Propuesta de modelo lógico. No representa tablas actuales ni autoriza cambios físicos. Los campos de tenant, negocio y cuenta deben alinearse con la identidad/tenancy aprobada; no se deben crear identidades duplicadas por conveniencia.
+
+### 17.1 ERD detallado con campos, tipos y claves
+```mermaid
+erDiagram
+SALE ||--|{ SALE_ITEM : contains
+SALE ||--o{ SALE_ADJUSTMENT : adjusts
+SALE ||--o{ SALE_RETURN : returned_by
+SALE_RETURN ||--|{ SALE_RETURN_ITEM : contains
+SALE_ITEM ||--o{ SALE_RETURN_ITEM : returned_item
+SALE ||--o{ SALE_STATUS_HISTORY : records
+    SALE {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(60) sale_number
+        UUID customer_ref
+        UUID source_order_ref
+        VARCHAR(24) status
+        CHAR(3) currency
+        DECIMAL(19,4) gross_total
+        DECIMAL(19,4) net_total
+        TIMESTAMP recognized_at
+    }
+    SALE_ITEM {
+        UUID id PK
+        UUID sale_id FK
+        UUID product_ref
+        VARCHAR(80) sku_snapshot
+        VARCHAR(200) description_snapshot
+        DECIMAL(18,4) quantity
+        DECIMAL(19,4) unit_price
+        DECIMAL(19,4) line_total
+    }
+    SALE_ADJUSTMENT {
+        UUID id PK
+        UUID sale_id FK
+        VARCHAR(30) adjustment_type
+        DECIMAL(19,4) amount
+        VARCHAR(255) reason
+        UUID approved_by
+    }
+    SALE_RETURN {
+        UUID id PK
+        UUID sale_id FK
+        VARCHAR(60) return_number
+        VARCHAR(255) reason
+        VARCHAR(24) status
+        TIMESTAMP requested_at
+    }
+    SALE_RETURN_ITEM {
+        UUID id PK
+        UUID return_id FK
+        UUID sale_item_id FK
+        DECIMAL(18,4) quantity
+        DECIMAL(19,4) refund_amount
+    }
+    SALE_STATUS_HISTORY {
+        UUID id PK
+        UUID sale_id FK
+        VARCHAR(24) from_status
+        VARCHAR(24) to_status
+        UUID actor_ref
+        TIMESTAMP occurred_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
+|---|---|---|---|---|
+| `SALE` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE` | `business_id` | `UUID` | FK | Contexto de negocio, distinto de identidad global cuando el modelo lo establezca. |
+| `SALE` | `sale_number` | `VARCHAR(60)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE` | `customer_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
+| `SALE` | `source_order_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
+| `SALE` | `status` | `VARCHAR(24)` | — | Estado gobernado por lifecycle y transiciones explícitas. |
+| `SALE` | `currency` | `CHAR(3)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE` | `gross_total` | `DECIMAL(19,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `SALE` | `net_total` | `DECIMAL(19,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `SALE` | `recognized_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `SALE_ITEM` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ITEM` | `sale_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_ITEM` | `product_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
+| `SALE_ITEM` | `sku_snapshot` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ITEM` | `description_snapshot` | `VARCHAR(200)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ITEM` | `quantity` | `DECIMAL(18,4)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ITEM` | `unit_price` | `DECIMAL(19,4)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ITEM` | `line_total` | `DECIMAL(19,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `SALE_ADJUSTMENT` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ADJUSTMENT` | `sale_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_ADJUSTMENT` | `adjustment_type` | `VARCHAR(30)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ADJUSTMENT` | `amount` | `DECIMAL(19,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `SALE_ADJUSTMENT` | `reason` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_ADJUSTMENT` | `approved_by` | `UUID` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN` | `sale_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_RETURN` | `return_number` | `VARCHAR(60)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN` | `reason` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN` | `status` | `VARCHAR(24)` | — | Estado gobernado por lifecycle y transiciones explícitas. |
+| `SALE_RETURN` | `requested_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `SALE_RETURN_ITEM` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN_ITEM` | `return_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_RETURN_ITEM` | `sale_item_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_RETURN_ITEM` | `quantity` | `DECIMAL(18,4)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_RETURN_ITEM` | `refund_amount` | `DECIMAL(19,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `SALE_STATUS_HISTORY` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `SALE_STATUS_HISTORY` | `sale_id` | `UUID` | FK | Referencia estable; validar integridad y autorización. |
+| `SALE_STATUS_HISTORY` | `from_status` | `VARCHAR(24)` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `SALE_STATUS_HISTORY` | `to_status` | `VARCHAR(24)` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `SALE_STATUS_HISTORY` | `actor_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
+| `SALE_STATUS_HISTORY` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+
+### 17.3 Reglas de integridad, índices y aislamiento
+
+- Toda entidad tenant-scoped debe incluir tenant scope explícito o derivarlo de una relación validada; nunca confiar en el tenant enviado por el cliente sin verificar membership/contexto.
+- Definir unicidad de claves públicas, hostnames, números de operación y códigos dentro del ámbito correcto.
+- Índices candidatos: tenant_id + status, tenant_id + key, hostname normalizado y fechas de lifecycle.
+- Las operaciones sensibles (suspensión, reactivación, cambio de plan, devolución, anulación) requieren actor, motivo, timestamp y audit trail.
+- Los snapshots comerciales deben conservar precios, descripciones y condiciones aceptadas al momento de la operación.
+- Las referencias cross-domain no deben crear dependencias físicas entre bounded contexts sin decisión arquitectónica.
