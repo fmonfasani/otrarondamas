@@ -169,3 +169,113 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Entidades, atributos y tipos propuestos para diseño lógico. No representan schema físico ni implementación existente. El dominio administra únicamente sus agregados; los datos transaccionales fuente pertenecen a sus dominios propietarios.
+
+### 17.1 ERD detallado con campos
+```mermaid
+erDiagram
+PLATFORM_ACCOUNT ||--o{ SUBSCRIPTION : subscribes
+SUBSCRIPTION ||--o{ BILLING_INVOICE : invoices
+PLATFORM_ACCOUNT ||--o{ USAGE_METER : measures
+PLATFORM_ACCOUNT ||--o{ PLATFORM_SETTING : configures
+PLATFORM_ACCOUNT ||--o{ ADMIN_AUDIT_LOG : audits
+    PLATFORM_ACCOUNT {
+        UUID id PK
+        UUID owner_user_ref
+        VARCHAR(60) plan_code
+        VARCHAR(24) status
+        TIMESTAMP created_at
+    }
+    SUBSCRIPTION {
+        UUID id PK
+        UUID platform_account_id FK
+        VARCHAR(60) plan_code
+        VARCHAR(24) status
+        TIMESTAMP starts_at
+        TIMESTAMP ends_at
+    }
+    USAGE_METER {
+        UUID id PK
+        UUID platform_account_id FK
+        VARCHAR(80) metric_key
+        TIMESTAMP period_start
+        TIMESTAMP period_end
+        DECIMAL(20,6) quantity
+    }
+    BILLING_INVOICE {
+        UUID id PK
+        UUID subscription_id FK
+        VARCHAR(60) invoice_number
+        CHAR(3) currency
+        DECIMAL(19,4) total
+        VARCHAR(24) status
+    }
+    PLATFORM_SETTING {
+        UUID id PK
+        VARCHAR(30) scope
+        VARCHAR(120) scope_ref
+        VARCHAR(100) key
+        JSONB value
+    }
+    ADMIN_AUDIT_LOG {
+        UUID id PK
+        UUID actor_ref
+        VARCHAR(100) action
+        VARCHAR(80) resource_type
+        VARCHAR(140) resource_ref
+        TIMESTAMP occurred_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / regla |
+|---|---|---|---|---|
+| `PLATFORM_ACCOUNT` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PLATFORM_ACCOUNT` | `owner_user_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `PLATFORM_ACCOUNT` | `plan_code` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PLATFORM_ACCOUNT` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PLATFORM_ACCOUNT` | `created_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `SUBSCRIPTION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUBSCRIPTION` | `platform_account_id` | `UUID` | FK | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `SUBSCRIPTION` | `plan_code` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUBSCRIPTION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `SUBSCRIPTION` | `starts_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `SUBSCRIPTION` | `ends_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `USAGE_METER` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `USAGE_METER` | `platform_account_id` | `UUID` | FK | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `USAGE_METER` | `metric_key` | `VARCHAR(80)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `USAGE_METER` | `period_start` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `USAGE_METER` | `period_end` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `USAGE_METER` | `quantity` | `DECIMAL(20,6)` | — | Valor numérico con unidad/moneda y precisión explícita. |
+| `BILLING_INVOICE` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `BILLING_INVOICE` | `subscription_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `BILLING_INVOICE` | `invoice_number` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `BILLING_INVOICE` | `currency` | `CHAR(3)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `BILLING_INVOICE` | `total` | `DECIMAL(19,4)` | — | Valor numérico con unidad/moneda y precisión explícita. |
+| `BILLING_INVOICE` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PLATFORM_SETTING` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PLATFORM_SETTING` | `scope` | `VARCHAR(30)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PLATFORM_SETTING` | `scope_ref` | `VARCHAR(120)` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `PLATFORM_SETTING` | `key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PLATFORM_SETTING` | `value` | `JSONB` | — | Valor numérico con unidad/moneda y precisión explícita. |
+| `ADMIN_AUDIT_LOG` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ADMIN_AUDIT_LOG` | `actor_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `ADMIN_AUDIT_LOG` | `action` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ADMIN_AUDIT_LOG` | `resource_type` | `VARCHAR(80)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `ADMIN_AUDIT_LOG` | `resource_ref` | `VARCHAR(140)` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `ADMIN_AUDIT_LOG` | `occurred_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+
+### 17.3 Integridad, seguridad y rendimiento
+
+- Las definiciones de métricas y reportes deben versionarse; un resultado histórico debe identificar la versión aplicada.
+- Consultas y snapshots deben respetar tenant, rol, permisos de campo y políticas de datos sensibles.
+- Índices candidatos: tenant + report key/status, run timestamps, metric key + período y referencias de dashboard.
+- Los snapshots analíticos deben registrar fuente, ventana temporal, unidad y frescura; no son registros transaccionales.
+- Los importes y métricas numéricas deben conservar unidad/moneda y precisión; evitar agregaciones de monedas distintas sin conversión explícita.
+- Configuración de plataforma y settings requieren scope explícito (global, tenant, negocio) y precedencia definida.
+- Auditoría de administración debe ser append-only y proteger secretos y datos personales.

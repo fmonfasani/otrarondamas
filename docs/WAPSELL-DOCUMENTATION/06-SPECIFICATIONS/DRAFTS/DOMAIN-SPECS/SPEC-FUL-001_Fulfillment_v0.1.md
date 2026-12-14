@@ -212,3 +212,115 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Modelo lógico propuesto para completar la especificación. No representa schema físico ni implementación verificada. Los campos de credenciales, secretos y datos personales deben almacenar referencias seguras, nunca secretos en claro.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+FULFILLMENT ||--|{ FULFILLMENT_ITEM : prepares
+FULFILLMENT ||--o{ PICKING_TASK : assigns
+FULFILLMENT ||--o{ SHIPMENT : dispatches
+SHIPMENT ||--o{ DELIVERY_ATTEMPT : attempts
+DELIVERY_ATTEMPT ||--o{ DELIVERY_PROOF : evidences
+    FULFILLMENT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(120) order_ref
+        VARCHAR(24) status
+        VARCHAR(20) priority
+        TIMESTAMP created_at
+    }
+    FULFILLMENT_ITEM {
+        UUID id PK
+        UUID fulfillment_id FK
+        VARCHAR(120) order_item_ref
+        DECIMAL(18,4) quantity_to_prepare
+        DECIMAL(18,4) quantity_prepared
+        VARCHAR(24) status
+    }
+    PICKING_TASK {
+        UUID id PK
+        UUID fulfillment_id FK
+        UUID assigned_membership_id
+        VARCHAR(24) status
+        TIMESTAMP started_at
+        TIMESTAMP completed_at
+    }
+    SHIPMENT {
+        UUID id PK
+        UUID fulfillment_id FK
+        VARCHAR(120) carrier_ref
+        VARCHAR(120) tracking_code
+        VARCHAR(24) status
+        TIMESTAMP dispatched_at
+    }
+    DELIVERY_ATTEMPT {
+        UUID id PK
+        UUID shipment_id FK
+        INTEGER attempt_no
+        VARCHAR(40) result
+        VARCHAR(160) proof_ref
+        TIMESTAMP occurred_at
+    }
+    DELIVERY_PROOF {
+        UUID id PK
+        UUID attempt_id FK
+        VARCHAR(40) proof_type
+        VARCHAR(500) storage_ref
+        TIMESTAMP verified_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
+|---|---|---|---|---|
+| `FULFILLMENT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT` | `business_id` | `UUID` | FK | Contexto de negocio/tenant, validado en cada operación. |
+| `FULFILLMENT` | `order_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `FULFILLMENT` | `priority` | `VARCHAR(20)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `FULFILLMENT_ITEM` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT_ITEM` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `FULFILLMENT_ITEM` | `order_item_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT_ITEM` | `quantity_to_prepare` | `DECIMAL(18,4)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT_ITEM` | `quantity_prepared` | `DECIMAL(18,4)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `FULFILLMENT_ITEM` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `PICKING_TASK` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `PICKING_TASK` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `PICKING_TASK` | `assigned_membership_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
+| `PICKING_TASK` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `PICKING_TASK` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `PICKING_TASK` | `completed_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `SHIPMENT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SHIPMENT` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `SHIPMENT` | `carrier_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SHIPMENT` | `tracking_code` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SHIPMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `SHIPMENT` | `dispatched_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `DELIVERY_ATTEMPT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_ATTEMPT` | `shipment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `DELIVERY_ATTEMPT` | `attempt_no` | `INTEGER` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `DELIVERY_ATTEMPT` | `result` | `VARCHAR(40)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_ATTEMPT` | `proof_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_ATTEMPT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `DELIVERY_PROOF` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_PROOF` | `attempt_id` | `UUID` | FK | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `DELIVERY_PROOF` | `proof_type` | `VARCHAR(40)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_PROOF` | `storage_ref` | `VARCHAR(500)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `DELIVERY_PROOF` | `verified_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+
+### 17.3 Reglas de integridad y seguridad
+
+- Definir unicidad por proveedor y ámbito de negocio para identificadores externos; evitar colisiones entre tenants.
+- Los tokens, contraseñas, claves API y firmas se gestionan mediante referencias a almacenamiento de secretos.
+- Aplicar idempotencia a callbacks, webhooks y sincronizaciones; conservar huella del evento recibido.
+- Los webhooks deben verificar firma, timestamp, replay window y estado de la conexión.
+- Los índices deben cubrir business/connection + status + created_at, referencias externas y claves de deduplicación.
+- Retención y borrado deben considerar obligaciones contractuales, privacidad y trazabilidad.
+- Las referencias a dominios operativos no autorizan a Integrations a modificar sus agregados directamente.

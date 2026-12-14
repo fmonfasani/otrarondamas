@@ -210,3 +210,122 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este modelo amplía el ERD anterior con atributos, tipos y claves lógicas. Es una propuesta TO-BE, no una representación del schema Prisma ni una autorización de persistencia. Las referencias externas se mantienen por contrato y tenant scope.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+WAREHOUSE ||--o{ STOCK_ITEM : stores
+WAREHOUSE ||--o{ STOCK_MOVEMENT : records
+WAREHOUSE ||--o{ STOCK_RESERVATION : reserves
+WAREHOUSE ||--o{ STOCK_COUNT : counted_in
+STOCK_TRANSFER }o--|| WAREHOUSE : moves_between
+STOCK_ITEM ||--o{ STOCK_MOVEMENT : changes_by
+    WAREHOUSE {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(40) code
+        VARCHAR(120) name
+        VARCHAR(20) status
+    }
+    STOCK_ITEM {
+        UUID id PK
+        UUID business_id FK
+        UUID product_ref
+        UUID warehouse_id FK
+        DECIMAL(18,4) on_hand
+        DECIMAL(18,4) reserved
+        VARCHAR(24) unit_code
+    }
+    STOCK_MOVEMENT {
+        UUID id PK
+        UUID business_id FK
+        UUID warehouse_id FK
+        UUID product_ref
+        VARCHAR(30) movement_type
+        DECIMAL(18,4) quantity
+        VARCHAR(120) source_ref
+        TIMESTAMP occurred_at
+    }
+    STOCK_RESERVATION {
+        UUID id PK
+        UUID business_id FK
+        UUID product_ref
+        UUID warehouse_id FK
+        DECIMAL(18,4) quantity
+        VARCHAR(24) status
+        TIMESTAMP expires_at
+    }
+    STOCK_TRANSFER {
+        UUID id PK
+        UUID source_warehouse_id FK
+        UUID destination_warehouse_id FK
+        VARCHAR(24) status
+        TIMESTAMP dispatched_at
+        TIMESTAMP received_at
+    }
+    STOCK_COUNT {
+        UUID id PK
+        UUID warehouse_id FK
+        VARCHAR(24) status
+        UUID counted_by
+        TIMESTAMP closed_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción y regla |
+|---|---|---|---|---|
+| `WAREHOUSE` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `WAREHOUSE` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `WAREHOUSE` | `code` | `VARCHAR(40)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `WAREHOUSE` | `name` | `VARCHAR(120)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `WAREHOUSE` | `status` | `VARCHAR(20)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `STOCK_ITEM` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_ITEM` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `STOCK_ITEM` | `product_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_ITEM` | `warehouse_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_ITEM` | `on_hand` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida; validar precisión y no negatividad según regla. |
+| `STOCK_ITEM` | `reserved` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida; validar precisión y no negatividad según regla. |
+| `STOCK_ITEM` | `unit_code` | `VARCHAR(24)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_MOVEMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_MOVEMENT` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `STOCK_MOVEMENT` | `warehouse_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_MOVEMENT` | `product_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_MOVEMENT` | `movement_type` | `VARCHAR(30)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_MOVEMENT` | `quantity` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida; validar precisión y no negatividad según regla. |
+| `STOCK_MOVEMENT` | `source_ref` | `VARCHAR(120)` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_MOVEMENT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `STOCK_RESERVATION` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_RESERVATION` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `STOCK_RESERVATION` | `product_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_RESERVATION` | `warehouse_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_RESERVATION` | `quantity` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida; validar precisión y no negatividad según regla. |
+| `STOCK_RESERVATION` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `STOCK_RESERVATION` | `expires_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `STOCK_TRANSFER` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_TRANSFER` | `source_warehouse_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_TRANSFER` | `destination_warehouse_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `STOCK_TRANSFER` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `STOCK_TRANSFER` | `dispatched_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `STOCK_TRANSFER` | `received_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `STOCK_COUNT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_COUNT` | `warehouse_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `STOCK_COUNT` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `STOCK_COUNT` | `counted_by` | `UUID` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `STOCK_COUNT` | `closed_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+
+### 17.3 Restricciones e índices candidatos
+
+- Aislamiento tenant en cada consulta y comando; claves e índices deben incluir tenant cuando corresponda.
+- Índices candidatos: (business_id, status, created_at), claves de agregado, secuencia de mensajes y referencias de origen.
+- Aplicar restricciones de unicidad para número de pedido, secuencia de mensaje y deduplicación dentro del ámbito correcto.
+- Para inventario, distinguir stock físico, reservado y disponible; no permitir actualizaciones silenciosas de saldo sin movimiento auditable.
+- Para mensajería, preservar orden estable, idempotencia, recibos y autorización por participante; adjuntos mediante referencias a storage.
+- Para pedidos, snapshots inmutables después de confirmación y cambios mediante historial/ajustes explícitos.
+- Los nombres y tipos físicos definitivos requieren diseño técnico y aprobación independiente.

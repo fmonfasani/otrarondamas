@@ -211,3 +211,114 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este anexo amplía el ERD resumido de la sección 16.1. Los nombres y tipos son propuestas lógicas para análisis; no describen el schema Prisma actual ni autorizan DDL/migraciones. Los campos `business_id` representan el contexto tenant cuando aplique; su forma definitiva depende de las decisiones de identidad/tenancy vigentes.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+CHART_OF_ACCOUNTS ||--o{ ACCOUNT : contains
+ACCOUNTING_PERIOD ||--o{ JOURNAL_ENTRY : bounds
+JOURNAL_ENTRY ||--|{ JOURNAL_LINE : contains
+ACCOUNT ||--o{ JOURNAL_LINE : posts_to
+CHART_OF_ACCOUNTS ||--o{ ACCOUNT : groups
+POSTING_RULE ||--o{ JOURNAL_ENTRY : generates
+    CHART_OF_ACCOUNTS {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(30) code
+        VARCHAR(160) name
+        VARCHAR(20) status
+    }
+    ACCOUNT {
+        UUID id PK
+        UUID chart_id FK
+        UUID parent_id FK
+        VARCHAR(30) code
+        VARCHAR(30) type
+        CHAR(3) currency
+    }
+    ACCOUNTING_PERIOD {
+        UUID id PK
+        UUID business_id FK
+        DATE starts_at
+        DATE ends_at
+        VARCHAR(20) status
+    }
+    JOURNAL_ENTRY {
+        UUID id PK
+        UUID business_id FK
+        UUID period_id FK
+        VARCHAR(40) source_domain
+        VARCHAR(100) source_ref
+        VARCHAR(20) status
+        TIMESTAMP posted_at
+    }
+    JOURNAL_LINE {
+        UUID id PK
+        UUID entry_id FK
+        UUID account_id FK
+        DECIMAL(19,4) debit
+        DECIMAL(19,4) credit
+        CHAR(3) currency
+    }
+    POSTING_RULE {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) event_type
+        INTEGER version
+        BOOLEAN active
+    }
+```
+
+### 17.2 Diccionario de entidades y campos
+
+| Entidad | Campo | Tipo lógico | Clave | Regla / significado |
+|---|---|---|---|---|
+| `CHART_OF_ACCOUNTS` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CHART_OF_ACCOUNTS` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `CHART_OF_ACCOUNTS` | `code` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CHART_OF_ACCOUNTS` | `name` | `VARCHAR(160)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CHART_OF_ACCOUNTS` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+| `ACCOUNT` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACCOUNT` | `chart_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `ACCOUNT` | `parent_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `ACCOUNT` | `code` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACCOUNT` | `type` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACCOUNT` | `currency` | `CHAR(3)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACCOUNTING_PERIOD` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACCOUNTING_PERIOD` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `ACCOUNTING_PERIOD` | `starts_at` | `DATE` | — | Marca temporal; definir zona horaria y política UTC. |
+| `ACCOUNTING_PERIOD` | `ends_at` | `DATE` | — | Marca temporal; definir zona horaria y política UTC. |
+| `ACCOUNTING_PERIOD` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+| `JOURNAL_ENTRY` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `JOURNAL_ENTRY` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `JOURNAL_ENTRY` | `period_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `JOURNAL_ENTRY` | `source_domain` | `VARCHAR(40)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `JOURNAL_ENTRY` | `source_ref` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `JOURNAL_ENTRY` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+| `JOURNAL_ENTRY` | `posted_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `JOURNAL_LINE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `JOURNAL_LINE` | `entry_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `JOURNAL_LINE` | `account_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `JOURNAL_LINE` | `debit` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `JOURNAL_LINE` | `credit` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `JOURNAL_LINE` | `currency` | `CHAR(3)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `POSTING_RULE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `POSTING_RULE` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `POSTING_RULE` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `POSTING_RULE` | `version` | `INTEGER` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `POSTING_RULE` | `active` | `BOOLEAN` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+
+### 17.3 Restricciones de integridad y persistencia
+
+- Toda clave primaria debe ser estable y no reutilizable; tipo UUID es una propuesta lógica, no una afirmación sobre la implementación actual.
+- Las claves foráneas internas deben permanecer dentro del mismo contexto de negocio cuando la entidad sea tenant-scoped; usar claves compuestas o validación equivalente según el modelo aprobado.
+- Definir índices para claves de búsqueda, filtros por tenant, estados y fechas de consulta; no crear índices sin patrón de acceso documentado.
+- Los importes requieren moneda explícita y reglas de redondeo; no usar tipos de punto flotante binario para dinero.
+- Los registros confirmados deben preservar historial; corregir mediante reversa/compensación cuando corresponda.
+- Los campos de auditoría mínimos (`created_at`, `updated_at`, `created_by`, `updated_by`, `version`) se incorporarán según estándar de persistencia aprobado, sin duplicar mecanismos existentes.
+- Las relaciones con dominios externos son referencias contractuales; no implican FK física ni escritura directa.

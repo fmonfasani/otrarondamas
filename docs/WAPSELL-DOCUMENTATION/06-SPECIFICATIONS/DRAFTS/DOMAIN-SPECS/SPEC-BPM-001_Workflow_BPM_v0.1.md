@@ -210,3 +210,111 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este anexo amplía el ERD resumido de la sección 16.1. Los nombres y tipos son propuestas lógicas para análisis; no describen el schema Prisma actual ni autorizan DDL/migraciones. Los campos `business_id` representan el contexto tenant cuando aplique; su forma definitiva depende de las decisiones de identidad/tenancy vigentes.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+PROCESS_DEFINITION ||--|{ PROCESS_VERSION : versions
+PROCESS_VERSION ||--o{ PROCESS_INSTANCE : instantiates
+PROCESS_INSTANCE ||--o{ ACTIVITY_INSTANCE : executes
+ACTIVITY_INSTANCE ||--o| USER_TASK : may_create
+PROCESS_INSTANCE ||--o{ PROCESS_EVENT : records
+    PROCESS_DEFINITION {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) key
+        VARCHAR(160) name
+        VARCHAR(20) status
+    }
+    PROCESS_VERSION {
+        UUID id PK
+        UUID definition_id FK
+        INTEGER version
+        TEXT bpmn_xml
+        TIMESTAMP published_at
+    }
+    PROCESS_INSTANCE {
+        UUID id PK
+        UUID business_id FK
+        UUID version_id FK
+        VARCHAR(120) business_ref
+        VARCHAR(24) status
+        TIMESTAMP started_at
+        TIMESTAMP ended_at
+    }
+    ACTIVITY_INSTANCE {
+        UUID id PK
+        UUID instance_id FK
+        VARCHAR(120) activity_key
+        VARCHAR(24) status
+        TIMESTAMP started_at
+        TIMESTAMP ended_at
+    }
+    USER_TASK {
+        UUID id PK
+        UUID activity_id FK
+        UUID assignee_membership_id
+        TIMESTAMP due_at
+        VARCHAR(24) status
+    }
+    PROCESS_EVENT {
+        UUID id PK
+        UUID instance_id FK
+        VARCHAR(100) event_type
+        TIMESTAMP occurred_at
+        UUID correlation_id
+    }
+```
+
+### 17.2 Diccionario de entidades y campos
+
+| Entidad | Campo | Tipo lógico | Clave | Regla / significado |
+|---|---|---|---|---|
+| `PROCESS_DEFINITION` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_DEFINITION` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `PROCESS_DEFINITION` | `key` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_DEFINITION` | `name` | `VARCHAR(160)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_DEFINITION` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+| `PROCESS_VERSION` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_VERSION` | `definition_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `PROCESS_VERSION` | `version` | `INTEGER` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_VERSION` | `bpmn_xml` | `TEXT` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_VERSION` | `published_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `PROCESS_INSTANCE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_INSTANCE` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `PROCESS_INSTANCE` | `version_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `PROCESS_INSTANCE` | `business_ref` | `VARCHAR(120)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_INSTANCE` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones explícitas. |
+| `PROCESS_INSTANCE` | `started_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `PROCESS_INSTANCE` | `ended_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `ACTIVITY_INSTANCE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACTIVITY_INSTANCE` | `instance_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `ACTIVITY_INSTANCE` | `activity_key` | `VARCHAR(120)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `ACTIVITY_INSTANCE` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones explícitas. |
+| `ACTIVITY_INSTANCE` | `started_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `ACTIVITY_INSTANCE` | `ended_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `USER_TASK` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `USER_TASK` | `activity_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `USER_TASK` | `assignee_membership_id` | `UUID` | — | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `USER_TASK` | `due_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `USER_TASK` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones explícitas. |
+| `PROCESS_EVENT` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_EVENT` | `instance_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `PROCESS_EVENT` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `PROCESS_EVENT` | `occurred_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `PROCESS_EVENT` | `correlation_id` | `UUID` | — | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+
+### 17.3 Restricciones de integridad y persistencia
+
+- Toda clave primaria debe ser estable y no reutilizable; tipo UUID es una propuesta lógica, no una afirmación sobre la implementación actual.
+- Las claves foráneas internas deben permanecer dentro del mismo contexto de negocio cuando la entidad sea tenant-scoped; usar claves compuestas o validación equivalente según el modelo aprobado.
+- Definir índices para claves de búsqueda, filtros por tenant, estados y fechas de consulta; no crear índices sin patrón de acceso documentado.
+- Los importes requieren moneda explícita y reglas de redondeo; no usar tipos de punto flotante binario para dinero.
+- Los registros confirmados deben preservar historial; corregir mediante reversa/compensación cuando corresponda.
+- Los campos de auditoría mínimos (`created_at`, `updated_at`, `created_by`, `updated_by`, `version`) se incorporarán según estándar de persistencia aprobado, sin duplicar mecanismos existentes.
+- Las relaciones con dominios externos son referencias contractuales; no implican FK física ni escritura directa.

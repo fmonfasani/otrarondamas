@@ -112,3 +112,17 @@ Cada una de las 20 SPEC incluye una sección de diagramas TO-BE conceptuales, ex
 6. C4 Container: canales, límite de aplicación, componente de dominio, persistencia lógica e interfaz de eventos.
 
 Estos diagramas no constituyen schema físico, diseño de infraestructura aprobado ni evidencia de implementación. Las relaciones ERD y las interacciones deben reconciliarse con ownership, invariantes, contratos y procesos end-to-end antes de baseline o diseño técnico.
+
+
+## Profundidad mínima del modelo de datos por SPEC
+
+Además de los seis diagramas Mermaid definidos para cada dominio, toda SPEC debe incluir un anexo de modelo lógico de datos detallado:
+
+- ERD Mermaid `erDiagram` con entidades y atributos.
+- Tipos lógicos explícitos para cada campo.
+- Marcadores PK/FK y cardinalidades.
+- Diccionario de datos por entidad/campo con definición y validaciones.
+- Restricciones de integridad, unicidad, índices candidatos, tenant scope, auditoría y retención.
+- Diferenciación explícita entre modelo conceptual propuesto, estructura física observada y estructura implementada.
+
+Los modelos lógicos no constituyen schema Prisma, DDL, migración ni autorización para modificar persistencia. Los tipos, nombres y relaciones propuestos deben quedar sujetos a diseño técnico posterior y aprobación. No se debe inferir que una entidad o campo ya existe por aparecer en un ERD.

@@ -210,3 +210,121 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Las entidades y atributos siguientes son una propuesta de diseño lógico. No son schema físico ni evidencia de implementación. Los datos de otros dominios se consumen mediante referencias/eventos, respetando su ownership.
+
+### 17.1 ERD con campos y claves
+```mermaid
+erDiagram
+PROCESS_EVENT ||--o{ EVENT_ATTRIBUTE : has
+PROCESS_CASE ||--o{ PROCESS_EVENT : consists_of
+PROCESS_VARIANT ||--o{ PROCESS_CASE : classifies
+PROCESS_METRIC }o--|| PROCESS_CASE : measures
+PROCESS_CASE ||--o{ ANOMALY_FINDING : may_have
+    PROCESS_EVENT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(140) process_instance_ref
+        VARCHAR(80) entity_type
+        VARCHAR(140) entity_id
+        VARCHAR(100) event_type
+        TIMESTAMP occurred_at
+    }
+    EVENT_ATTRIBUTE {
+        UUID id PK
+        UUID event_id FK
+        VARCHAR(100) attribute_key
+        VARCHAR(24) value_type
+        TEXT value_text
+    }
+    PROCESS_CASE {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(140) case_key
+        VARCHAR(100) process_key
+        TIMESTAMP started_at
+        TIMESTAMP ended_at
+        VARCHAR(40) outcome
+    }
+    PROCESS_VARIANT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) process_key
+        VARCHAR(128) variant_hash
+        JSONB activity_sequence
+        BIGINT sample_count
+    }
+    PROCESS_METRIC {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) process_key
+        VARCHAR(100) metric_key
+        DECIMAL(20,6) value
+        TIMESTAMP window_start
+        TIMESTAMP window_end
+    }
+    ANOMALY_FINDING {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(140) case_ref
+        VARCHAR(60) finding_type
+        VARCHAR(20) severity
+        TIMESTAMP detected_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción / regla |
+|---|---|---|---|---|
+| `PROCESS_EVENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_EVENT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `PROCESS_EVENT` | `process_instance_ref` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PROCESS_EVENT` | `entity_type` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_EVENT` | `entity_id` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PROCESS_EVENT` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_EVENT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `EVENT_ATTRIBUTE` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `EVENT_ATTRIBUTE` | `event_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `EVENT_ATTRIBUTE` | `attribute_key` | `VARCHAR(100)` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `EVENT_ATTRIBUTE` | `value_type` | `VARCHAR(24)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `EVENT_ATTRIBUTE` | `value_text` | `TEXT` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_CASE` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_CASE` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `PROCESS_CASE` | `case_key` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_CASE` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_CASE` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PROCESS_CASE` | `ended_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PROCESS_CASE` | `outcome` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_VARIANT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_VARIANT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `PROCESS_VARIANT` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_VARIANT` | `variant_hash` | `VARCHAR(128)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_VARIANT` | `activity_sequence` | `JSONB` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_VARIANT` | `sample_count` | `BIGINT` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_METRIC` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_METRIC` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `PROCESS_METRIC` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_METRIC` | `metric_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_METRIC` | `value` | `DECIMAL(20,6)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `PROCESS_METRIC` | `window_start` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PROCESS_METRIC` | `window_end` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `ANOMALY_FINDING` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `ANOMALY_FINDING` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `ANOMALY_FINDING` | `case_ref` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `ANOMALY_FINDING` | `finding_type` | `VARCHAR(60)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `ANOMALY_FINDING` | `severity` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `ANOMALY_FINDING` | `detected_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+
+### 17.3 Integridad y consulta
+
+- Aplicar aislamiento por business_id en consultas, comandos, exportaciones y agregaciones.
+- Definir índices por tenant + claves de negocio + períodos temporales; particionamiento solo mediante decisión técnica posterior.
+- Valores monetarios requieren moneda, precisión, redondeo y conciliación explícitos.
+- Eventos de Process Intelligence deben ser append-only, correlacionables, versionados y deduplicables; preservar event time y ingestion time.
+- Métricas deben registrar definición, ventana, unidad, fuente, versión de cálculo y tratamiento de datos incompletos.
+- La información personal o financiera debe minimizarse y enmascararse en vistas analíticas cuando no sea necesaria.
+- No convertir proyecciones analíticas en fuente de verdad transaccional.

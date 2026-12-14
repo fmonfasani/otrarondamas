@@ -209,3 +209,108 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Ampliación de los diagramas anteriores. Entidades, atributos y tipos son propuestas lógicas, no schema físico ni evidencia de implementación. Referencias a otros dominios se resuelven mediante contratos y no conceden ownership de sus datos.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+CUSTOMER ||--o{ CUSTOMER_ADDRESS : has
+CUSTOMER ||--o{ CUSTOMER_LABEL_ASSIGNMENT : tagged_by
+CUSTOMER_LABEL ||--o{ CUSTOMER_LABEL_ASSIGNMENT : assigns
+CUSTOMER ||--o{ CUSTOMER_INTERACTION : interacts
+CUSTOMER ||--o{ CUSTOMER_CONSENT : grants
+    CUSTOMER {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(20) customer_type
+        VARCHAR(180) display_name
+        VARCHAR(254) email
+        VARCHAR(40) phone
+        VARCHAR(20) status
+    }
+    CUSTOMER_ADDRESS {
+        UUID id PK
+        UUID customer_id FK
+        VARCHAR(60) label
+        VARCHAR(180) street
+        VARCHAR(100) city
+        VARCHAR(20) postal_code
+        BOOLEAN is_default
+    }
+    CUSTOMER_LABEL {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(80) name
+        VARCHAR(20) color
+    }
+    CUSTOMER_LABEL_ASSIGNMENT {
+        UUID id PK
+        UUID customer_id FK
+        UUID label_id FK
+        TIMESTAMP assigned_at
+    }
+    CUSTOMER_INTERACTION {
+        UUID id PK
+        UUID customer_id FK
+        VARCHAR(40) channel
+        VARCHAR(120) interaction_ref
+        TIMESTAMP occurred_at
+    }
+    CUSTOMER_CONSENT {
+        UUID id PK
+        UUID customer_id FK
+        VARCHAR(80) purpose
+        VARCHAR(20) status
+        TIMESTAMP captured_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición y validación |
+|---|---|---|---|---|
+| `CUSTOMER` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER` | `business_id` | `UUID` | FK | Tenant/negocio propietario; validar scope en servidor. |
+| `CUSTOMER` | `customer_type` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER` | `display_name` | `VARCHAR(180)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER` | `email` | `VARCHAR(254)` | — | Normalizar y validar formato; unicidad según política del negocio. |
+| `CUSTOMER` | `phone` | `VARCHAR(40)` | — | Normalizar formato internacional y aplicar política de privacidad. |
+| `CUSTOMER` | `status` | `VARCHAR(20)` | — | Enum controlado por transiciones permitidas. |
+| `CUSTOMER_ADDRESS` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_ADDRESS` | `customer_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CUSTOMER_ADDRESS` | `label` | `VARCHAR(60)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_ADDRESS` | `street` | `VARCHAR(180)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_ADDRESS` | `city` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_ADDRESS` | `postal_code` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_ADDRESS` | `is_default` | `BOOLEAN` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_LABEL` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_LABEL` | `business_id` | `UUID` | FK | Tenant/negocio propietario; validar scope en servidor. |
+| `CUSTOMER_LABEL` | `name` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_LABEL` | `color` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_LABEL_ASSIGNMENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_LABEL_ASSIGNMENT` | `customer_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CUSTOMER_LABEL_ASSIGNMENT` | `label_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CUSTOMER_LABEL_ASSIGNMENT` | `assigned_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CUSTOMER_INTERACTION` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_INTERACTION` | `customer_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CUSTOMER_INTERACTION` | `channel` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_INTERACTION` | `interaction_ref` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_INTERACTION` | `occurred_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CUSTOMER_CONSENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_CONSENT` | `customer_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CUSTOMER_CONSENT` | `purpose` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CUSTOMER_CONSENT` | `status` | `VARCHAR(20)` | — | Enum controlado por transiciones permitidas. |
+| `CUSTOMER_CONSENT` | `captured_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+
+### 17.3 Integridad, índices y retención
+
+- Identificadores primarios estables; UUID es tipo lógico propuesto.
+- Índices candidatos: tenant + estado, tenant + fecha, referencias de agregado y claves de búsqueda normalizadas.
+- Unicidad y alcance (global o por negocio) deben declararse explícitamente antes del diseño físico.
+- Snapshots preservan las condiciones aceptadas al momento de la operación y no se recalculan desde maestros actuales.
+- Datos personales y consentimientos requieren minimización, control de acceso, retención y eliminación conforme a política aprobada.
+- La persistencia debe respetar el ownership indicado en la sección 4; no implica crear tablas ni migraciones.

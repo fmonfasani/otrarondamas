@@ -209,3 +209,108 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Propuesta de modelo lógico. No representa tablas actuales ni autoriza cambios físicos. Los campos de tenant, negocio y cuenta deben alinearse con la identidad/tenancy aprobada; no se deben crear identidades duplicadas por conveniencia.
+
+### 17.1 ERD detallado con campos, tipos y claves
+```mermaid
+erDiagram
+TENANT ||--o{ TENANT_CONFIGURATION : configures
+TENANT ||--o{ TENANT_DOMAIN : resolves
+TENANT ||--o{ TENANT_FEATURE : enables
+TENANT ||--o{ TENANT_QUOTA : limits
+TENANT ||--o{ TENANT_LIFECYCLE_EVENT : records
+    TENANT {
+        UUID id PK
+        VARCHAR(80) key
+        VARCHAR(160) display_name
+        VARCHAR(24) status
+        TIMESTAMP created_at
+    }
+    TENANT_CONFIGURATION {
+        UUID id PK
+        UUID tenant_id FK
+        VARCHAR(100) config_key
+        JSONB config_value
+        INTEGER version
+    }
+    TENANT_DOMAIN {
+        UUID id PK
+        UUID tenant_id FK
+        VARCHAR(255) hostname
+        VARCHAR(24) verification_status
+        TIMESTAMP verified_at
+    }
+    TENANT_FEATURE {
+        UUID id PK
+        UUID tenant_id FK
+        VARCHAR(100) feature_key
+        BOOLEAN enabled
+        TIMESTAMP effective_from
+        TIMESTAMP effective_to
+    }
+    TENANT_QUOTA {
+        UUID id PK
+        UUID tenant_id FK
+        VARCHAR(80) resource_key
+        DECIMAL(20,4) limit_value
+        VARCHAR(24) period
+    }
+    TENANT_LIFECYCLE_EVENT {
+        UUID id PK
+        UUID tenant_id FK
+        VARCHAR(80) event_type
+        UUID actor_ref
+        TIMESTAMP occurred_at
+        VARCHAR(255) reason
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
+|---|---|---|---|---|
+| `TENANT` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT` | `key` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT` | `display_name` | `VARCHAR(160)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT` | `status` | `VARCHAR(24)` | — | Estado gobernado por lifecycle y transiciones explícitas. |
+| `TENANT` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `TENANT_CONFIGURATION` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_CONFIGURATION` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
+| `TENANT_CONFIGURATION` | `config_key` | `VARCHAR(100)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_CONFIGURATION` | `config_value` | `JSONB` | — | Configuración estructurada y versionada; validar schema y scope. |
+| `TENANT_CONFIGURATION` | `version` | `INTEGER` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_DOMAIN` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_DOMAIN` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
+| `TENANT_DOMAIN` | `hostname` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_DOMAIN` | `verification_status` | `VARCHAR(24)` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `TENANT_DOMAIN` | `verified_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `TENANT_FEATURE` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_FEATURE` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
+| `TENANT_FEATURE` | `feature_key` | `VARCHAR(100)` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `TENANT_FEATURE` | `enabled` | `BOOLEAN` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_FEATURE` | `effective_from` | `TIMESTAMP` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_FEATURE` | `effective_to` | `TIMESTAMP` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_QUOTA` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_QUOTA` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
+| `TENANT_QUOTA` | `resource_key` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_QUOTA` | `limit_value` | `DECIMAL(20,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
+| `TENANT_QUOTA` | `period` | `VARCHAR(24)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_LIFECYCLE_EVENT` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_LIFECYCLE_EVENT` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
+| `TENANT_LIFECYCLE_EVENT` | `event_type` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| `TENANT_LIFECYCLE_EVENT` | `actor_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
+| `TENANT_LIFECYCLE_EVENT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
+| `TENANT_LIFECYCLE_EVENT` | `reason` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+
+### 17.3 Reglas de integridad, índices y aislamiento
+
+- Toda entidad tenant-scoped debe incluir tenant scope explícito o derivarlo de una relación validada; nunca confiar en el tenant enviado por el cliente sin verificar membership/contexto.
+- Definir unicidad de claves públicas, hostnames, números de operación y códigos dentro del ámbito correcto.
+- Índices candidatos: tenant_id + status, tenant_id + key, hostname normalizado y fechas de lifecycle.
+- Las operaciones sensibles (suspensión, reactivación, cambio de plan, devolución, anulación) requieren actor, motivo, timestamp y audit trail.
+- Los snapshots comerciales deben conservar precios, descripciones y condiciones aceptadas al momento de la operación.
+- Las referencias cross-domain no deben crear dependencias físicas entre bounded contexts sin decisión arquitectónica.

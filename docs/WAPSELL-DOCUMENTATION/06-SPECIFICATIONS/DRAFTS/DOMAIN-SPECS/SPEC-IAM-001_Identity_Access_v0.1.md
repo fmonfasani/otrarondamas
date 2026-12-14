@@ -212,3 +212,109 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Modelo lógico propuesto para completar la especificación. No representa schema físico ni implementación verificada. Los campos de credenciales, secretos y datos personales deben almacenar referencias seguras, nunca secretos en claro.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+USER_IDENTITY ||--o{ AUTH_CREDENTIAL : authenticates_with
+USER_IDENTITY ||--o{ BUSINESS_MEMBERSHIP : joins
+ROLE ||--o{ ROLE_PERMISSION : grants
+PERMISSION ||--o{ ROLE_PERMISSION : assigned_to
+USER_IDENTITY ||--o{ ACCESS_SESSION : opens
+    USER_IDENTITY {
+        UUID id PK
+        VARCHAR(254) email_normalized
+        VARCHAR(20) phone_e164
+        VARCHAR(24) status
+        TIMESTAMP created_at
+    }
+    AUTH_CREDENTIAL {
+        UUID id PK
+        UUID user_id FK
+        VARCHAR(40) provider
+        VARCHAR(255) provider_subject
+        VARCHAR(255) secret_ref
+        TIMESTAMP last_authenticated_at
+    }
+    BUSINESS_MEMBERSHIP {
+        UUID id PK
+        UUID user_id FK
+        UUID business_id
+        VARCHAR(50) role_code
+        VARCHAR(24) status
+        TIMESTAMP joined_at
+    }
+    ROLE {
+        UUID id PK
+        VARCHAR(50) code
+        VARCHAR(100) name
+        VARCHAR(24) scope
+    }
+    PERMISSION {
+        UUID id PK
+        VARCHAR(80) code
+        VARCHAR(255) description
+    }
+    ROLE_PERMISSION {
+        UUID role_id PK, FK
+        UUID permission_id PK, FK
+    }
+    ACCESS_SESSION {
+        UUID id PK
+        UUID user_id FK
+        TIMESTAMP issued_at
+        TIMESTAMP expires_at
+        TIMESTAMP revoked_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
+|---|---|---|---|---|
+| `USER_IDENTITY` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `USER_IDENTITY` | `email_normalized` | `VARCHAR(254)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `USER_IDENTITY` | `phone_e164` | `VARCHAR(20)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `USER_IDENTITY` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `USER_IDENTITY` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `AUTH_CREDENTIAL` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `AUTH_CREDENTIAL` | `user_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `AUTH_CREDENTIAL` | `provider` | `VARCHAR(40)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `AUTH_CREDENTIAL` | `provider_subject` | `VARCHAR(255)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `AUTH_CREDENTIAL` | `secret_ref` | `VARCHAR(255)` | — | Referencia a vault/secret manager; nunca persistir secreto en texto plano. |
+| `AUTH_CREDENTIAL` | `last_authenticated_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `BUSINESS_MEMBERSHIP` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `BUSINESS_MEMBERSHIP` | `user_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `BUSINESS_MEMBERSHIP` | `business_id` | `UUID` | — | Contexto de negocio/tenant, validado en cada operación. |
+| `BUSINESS_MEMBERSHIP` | `role_code` | `VARCHAR(50)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `BUSINESS_MEMBERSHIP` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `BUSINESS_MEMBERSHIP` | `joined_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `ROLE` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `ROLE` | `code` | `VARCHAR(50)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `ROLE` | `name` | `VARCHAR(100)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `ROLE` | `scope` | `VARCHAR(24)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `PERMISSION` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `PERMISSION` | `code` | `VARCHAR(80)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `PERMISSION` | `description` | `VARCHAR(255)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `ROLE_PERMISSION` | `role_id` | `UUID` | PK, FK | Referencia estable; validar existencia, autorización y alcance. |
+| `ROLE_PERMISSION` | `permission_id` | `UUID` | PK, FK | Referencia estable; validar existencia, autorización y alcance. |
+| `ACCESS_SESSION` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `ACCESS_SESSION` | `user_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `ACCESS_SESSION` | `issued_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `ACCESS_SESSION` | `expires_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `ACCESS_SESSION` | `revoked_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+
+### 17.3 Reglas de integridad y seguridad
+
+- Definir unicidad por proveedor y ámbito de negocio para identificadores externos; evitar colisiones entre tenants.
+- Los tokens, contraseñas, claves API y firmas se gestionan mediante referencias a almacenamiento de secretos.
+- Aplicar idempotencia a callbacks, webhooks y sincronizaciones; conservar huella del evento recibido.
+- Los webhooks deben verificar firma, timestamp, replay window y estado de la conexión.
+- Los índices deben cubrir business/connection + status + created_at, referencias externas y claves de deduplicación.
+- Retención y borrado deben considerar obligaciones contractuales, privacidad y trazabilidad.
+- Las referencias a dominios operativos no autorizan a Integrations a modificar sus agregados directamente.

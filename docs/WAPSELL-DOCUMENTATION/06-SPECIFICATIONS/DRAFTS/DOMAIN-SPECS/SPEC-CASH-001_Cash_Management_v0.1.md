@@ -210,3 +210,104 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este anexo amplía el ERD resumido de la sección 16.1. Los nombres y tipos son propuestas lógicas para análisis; no describen el schema Prisma actual ni autorizan DDL/migraciones. Los campos `business_id` representan el contexto tenant cuando aplique; su forma definitiva depende de las decisiones de identidad/tenancy vigentes.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+CASH_REGISTER ||--o{ CASH_SESSION : opens
+CASH_SESSION ||--o{ CASH_MOVEMENT : records
+CASH_SESSION ||--o{ CASH_COUNT : reconciles
+CASH_SESSION ||--o{ CASH_HANDOVER : transfers
+    CASH_REGISTER {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(120) name
+        CHAR(3) currency
+        VARCHAR(20) status
+    }
+    CASH_SESSION {
+        UUID id PK
+        UUID register_id FK
+        UUID opened_by
+        UUID closed_by
+        DECIMAL(19,4) opening_amount
+        DECIMAL(19,4) closing_amount
+        VARCHAR(24) status
+    }
+    CASH_MOVEMENT {
+        UUID id PK
+        UUID session_id FK
+        VARCHAR(24) type
+        DECIMAL(19,4) amount
+        VARCHAR(40) source_domain
+        VARCHAR(120) source_ref
+        TIMESTAMP occurred_at
+    }
+    CASH_COUNT {
+        UUID id PK
+        UUID session_id FK
+        UUID counted_by
+        DECIMAL(19,4) expected_amount
+        DECIMAL(19,4) counted_amount
+        DECIMAL(19,4) difference
+    }
+    CASH_HANDOVER {
+        UUID id PK
+        UUID session_id FK
+        UUID from_membership_id
+        UUID to_membership_id
+        TIMESTAMP accepted_at
+        VARCHAR(20) status
+    }
+```
+
+### 17.2 Diccionario de entidades y campos
+
+| Entidad | Campo | Tipo lógico | Clave | Regla / significado |
+|---|---|---|---|---|
+| `CASH_REGISTER` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_REGISTER` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
+| `CASH_REGISTER` | `name` | `VARCHAR(120)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_REGISTER` | `currency` | `CHAR(3)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_REGISTER` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+| `CASH_SESSION` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_SESSION` | `register_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_SESSION` | `opened_by` | `UUID` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_SESSION` | `closed_by` | `UUID` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_SESSION` | `opening_amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `CASH_SESSION` | `closing_amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `CASH_SESSION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones explícitas. |
+| `CASH_MOVEMENT` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_MOVEMENT` | `session_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_MOVEMENT` | `type` | `VARCHAR(24)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_MOVEMENT` | `amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `CASH_MOVEMENT` | `source_domain` | `VARCHAR(40)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_MOVEMENT` | `source_ref` | `VARCHAR(120)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_MOVEMENT` | `occurred_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `CASH_COUNT` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_COUNT` | `session_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_COUNT` | `counted_by` | `UUID` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_COUNT` | `expected_amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `CASH_COUNT` | `counted_amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
+| `CASH_COUNT` | `difference` | `DECIMAL(19,4)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_HANDOVER` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| `CASH_HANDOVER` | `session_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_HANDOVER` | `from_membership_id` | `UUID` | — | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_HANDOVER` | `to_membership_id` | `UUID` | — | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
+| `CASH_HANDOVER` | `accepted_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
+| `CASH_HANDOVER` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
+
+### 17.3 Restricciones de integridad y persistencia
+
+- Toda clave primaria debe ser estable y no reutilizable; tipo UUID es una propuesta lógica, no una afirmación sobre la implementación actual.
+- Las claves foráneas internas deben permanecer dentro del mismo contexto de negocio cuando la entidad sea tenant-scoped; usar claves compuestas o validación equivalente según el modelo aprobado.
+- Definir índices para claves de búsqueda, filtros por tenant, estados y fechas de consulta; no crear índices sin patrón de acceso documentado.
+- Los importes requieren moneda explícita y reglas de redondeo; no usar tipos de punto flotante binario para dinero.
+- Los registros confirmados deben preservar historial; corregir mediante reversa/compensación cuando corresponda.
+- Los campos de auditoría mínimos (`created_at`, `updated_at`, `created_by`, `updated_by`, `version`) se incorporarán según estándar de persistencia aprobado, sin duplicar mecanismos existentes.
+- Las relaciones con dominios externos son referencias contractuales; no implican FK física ni escritura directa.
