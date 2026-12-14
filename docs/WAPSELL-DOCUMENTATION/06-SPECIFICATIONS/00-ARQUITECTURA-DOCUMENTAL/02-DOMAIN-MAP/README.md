@@ -1,7 +1,9 @@
 # Mapa de dominios
 
-Define el catálogo canónico de dominios de Wapsell, sus límites, responsabilidades, subdominios y exclusiones.
+Define el catálogo de dominios de Wapsell, sus límites, responsabilidades, subdominios y exclusiones.
 
-El catálogo debe reconciliarse con el Plan Maestro vigente. No sustituir su catálogo por propuestas posteriores sin registrar la decisión correspondiente.
+## Entregable actual
 
-**Entregable principal:** `WAPSELL-DOMAIN-MAP.md`.
+- [Mapa inicial de dominios](WAPSELL-DOMAIN-MAP.md): conserva los 20 dominios del Plan Maestro v1.0 y registra diferencias con la secuencia de especificación.
+
+El mapa está en DRAFT. No sustituir el catálogo por propuestas posteriores sin registrar la decisión correspondiente.
