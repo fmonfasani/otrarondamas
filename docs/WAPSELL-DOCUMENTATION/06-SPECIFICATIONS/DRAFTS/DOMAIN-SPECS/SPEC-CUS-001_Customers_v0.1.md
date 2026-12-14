@@ -105,3 +105,107 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 ## 15. Gate de aprobación e implementación
 
 Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+
+## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+
+> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+
+### 16.1 ERD conceptual
+
+```mermaid
+erDiagram
+    CUSTOMER ||--o{ CUSTOMERPROFILE : conceptual_association
+    CUSTOMERPROFILE ||--o{ CUSTOMERADDRESS : conceptual_association
+    CUSTOMERADDRESS ||--o{ CUSTOMERCONSENT : conceptual_association
+    CUSTOMERCONSENT ||--o{ CUSTOMERSEGMENT : conceptual_association
+    CUSTOMERSEGMENT ||--o{ CUSTOMERACCOUNTREFERENCE : conceptual_association
+    CUSTOMERACCOUNTREFERENCE ||--o{ CUSTOMER : conceptual_association
+    %% Candidate relationships; validate cardinality and ownership.
+```
+
+### 16.2 Flujo funcional principal
+
+```mermaid
+flowchart TD
+    A([Inicio]) --> B[Registrar/identificar]
+    B --> C{Validaciones e invariantes}
+    C -->|Válido| D[actualizar perfil]
+    C -->|Inválido| E[Rechazar y auditar]
+    D --> F[Confirmar cambio]
+    F --> G[Publicar evento]
+    G --> H([Fin])
+    E --> H
+```
+
+### 16.3 Secuencia entre actor, dominio y dependencias
+
+```mermaid
+sequenceDiagram
+    actor U as Actor autorizado
+    participant API as Application API
+    participant D as Customers Domain
+    participant X as Messaging / Sales / Orders
+    U->>API: Solicitar operación
+    API->>D: Validar tenant, permiso y estado
+    D->>D: Aplicar invariantes
+    D->>X: Consultar contrato requerido
+    X-->>D: Resultado
+    D->>D: Persistir y auditar
+    D-->>API: Resultado y evento
+    API-->>U: Respuesta
+```
+
+### 16.4 Máquina de estados
+
+```mermaid
+stateDiagram-v2
+    [*] --> PROSPECT
+    PROSPECT --> ACTIVE
+    ACTIVE --> INACTIVE___BLOCKED
+```
+
+### 16.5 C4 — Contexto del dominio
+
+```mermaid
+C4Context
+    title Customers — Contexto TO-BE conceptual
+    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
+    System_Boundary(wapsell, "Wapsell") {
+      System(domain, "Customers", "Owner de capacidades y datos del dominio")
+      System(neighbor, "Messaging / Sales / Orders", "Dominios relacionados por contratos")
+      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
+    }
+    System_Ext(external, "Sistemas externos", "Cuando aplique")
+    Rel(actor, domain, "Solicita operaciones")
+    Rel(domain, neighbor, "Comandos/eventos")
+    Rel(domain, platform, "Valida contexto y audita")
+    Rel(domain, external, "Adaptadores")
+```
+
+### 16.6 C4 — Contenedores lógicos
+
+```mermaid
+C4Container
+    title Customers — Contenedores lógicos TO-BE
+    Person(actor, "Actor", "Usuario o proceso autorizado")
+    System_Boundary(boundary, "Wapsell") {
+      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
+      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
+      Container(domain, "Customers domain", "Domain component", "Reglas y agregados")
+      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
+      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
+    }
+    Rel(actor, ui, "Interactúa")
+    Rel(ui, api, "Contrato")
+    Rel(api, domain, "Commands / queries")
+    Rel(domain, store, "Read/write owner data")
+    Rel(domain, events, "Publish/consume events")
+```
+
+### 16.7 Pendientes de validación
+
+- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
+- Validar comandos, eventos, actores, excepciones y límites transaccionales.
+- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
+- Validar dependencias entre dominios; no implican escritura directa.
+- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
