@@ -143,8 +143,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'MovimientoStock',
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
-  // Business-id rename, phase 1, domain «caja» (D1 §4.4): the Prisma field is businessId; the
-  // column it maps to is still "empresaId" (@map) until that domain's phase 3.
+  // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
+  // database column "businessId"; "empresaId" stays, filled by a trigger.
   'Caja',
   // INIT-019 PR 4, module 4a: cash openings, counts, closings and movements.
   'AperturaCaja',

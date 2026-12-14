@@ -331,3 +331,37 @@ Tablas: Caja, AperturaCaja, ArqueoCaja, CierreCaja, MovimientoCaja.
 **Qué no cambia:** el SQL crudo de `cash-lock.ts:20` (`SELECT "id" FROM "Caja" WHERE "empresaId" = ... FOR UPDATE`) sigue sobre `"empresaId"` hasta la fase 3 de este dominio. Tampoco cambian el JWT, las políticas RLS ni los demás dominios. `AplicacionPago` queda en `MODELS_WITH_COMPANY_ID`: es del dominio de cobros.
 
 **Verificado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de main (los mensajes que cambian son los mismos que en §12 más uno de `business-migration.spec.ts` que nombra otro modelo); los scripts de `prisma/` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier sin cambios y eslint sin errores. Contra Postgres 16 con todas las migraciones de main corrieron en verde 15 suites de integración (195 pruebas): `s-v1-13-cash-http`, `p18-7`, `p9-3`, `p3-2`, las dos `s-v1-07`, `p14-1`, `p15-1`, `p17-2`, `p17-3`, las dos `p29`, las dos `p31` y `b3-tenant-isolation`.
+
+## 15. Fase 3, dominio 5: caja pasa a la columna `"businessId"` (PR aparte, en borrador)
+
+Va después de la fase 1 de este dominio (§14, PR 485, ya en `main` y desplegada). Sigue el mismo esquema que §13.
+
+**Qué cambia en Prisma** (`apps/api/prisma/schema.prisma`, los 5 modelos de §14):
+
+- `businessId String @map("empresaId")` pasa a `businessId String`, y `businessIdColumna String? @map("businessId") @ignore` pasa a `empresaId String?`. En `Caja`, `businessId` conserva su `@unique` (una caja por negocio) y `empresaId` lleva otro `@unique`, que corresponde a `Caja_empresaId_key`. Ese `@unique` lo agregué a mano: la herramienta solo arma los gemelos de `@@unique`.
+- Cada `@@unique` sobre `businessId` tiene un gemelo sobre `empresaId` (3: `AperturaCaja` 1, `Caja` 1, `CierreCaja` 1), que corresponde a un índice que ya existe en la base.
+- Las relaciones hacia `Usuario` siguen apuntando a `[empresaId, id]` de `Usuario` hasta la fase 3 de identidad.
+
+**Qué cambia en el código:**
+
+- `apps/api/src/cash-register/cash-lock.ts:20`: el `SELECT ... FOR UPDATE` en SQL crudo sobre `"Caja"` filtra por `"businessId"`. Era el único SQL crudo de `src` sobre estas tablas.
+- `apps/api/src/cash-register/cash-register.service.ts`: el comentario de la clase describía que estas tablas no tenían columna de negocio; ahora dice que llevan `businessId` y que las filtra la extensión.
+- `apps/api/src/prisma/company-scope.extension.ts`: el comentario del grupo dice que desde la fase 3 el campo es la columna `"businessId"`.
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261213080000_business_id_fase_3_caja/migration.sql`):
+
+1. En las 5 tablas: `VALIDATE` del `CHECK` de la fase 2, `SET NOT NULL` en `"businessId"`, se borra el `CHECK` y `DROP NOT NULL` en `"empresaId"`.
+2. Crea los 4 índices únicos sobre `"businessId"` (`AperturaCaja_businessId_id_key`, `Caja_businessId_id_key`, `Caja_businessId_key`, `CierreCaja_businessId_aperturaCajaId_key`) antes de mover las FKs y deja los 4 sobre `"empresaId"`.
+3. Borra las 13 FKs propias del dominio y las crea sobre `"businessId"`, `NOT VALID`. Las 5 que van a `Usuario` mantienen su destino `"empresaId"`; la de `ArqueoCaja` a `Autorizacion` ya apuntaba a `"businessId"` desde la fase 3 de personal y permisos.
+4. Ninguna tabla de otro dominio apunta a estas y el dominio no tiene índices no únicos sobre `"empresaId"`. No hay triggers propios del dominio, fuera del de la fase 2.
+
+**No verificado:** cuántas filas tienen estas tablas en producción. La consulta de verificación las cuenta.
+
+**Comprobado en local** (Postgres 16, base con todas las migraciones de `main`): `prisma migrate deploy` aplica la migración y `prisma migrate diff --from-url --to-schema-datamodel` da «No difference detected»; `prisma validate`; `tsc -p tsconfig.build.json` sin errores; `tsc -p tsconfig.json` con los 181 errores de base; las 122 suites unitarias (889 pruebas) en verde; prettier sin cambios. Contra esa base corrieron en verde 16 suites de integración (210 pruebas): la nueva t12-3 de caja, las otras cuatro t12-3, `p18-7`, `s-v1-13-cash-http`, `p9-3`, `p3-2`, las dos `s-v1-07`, `b3-tenant-isolation`, `p14-1`, `p15-1`, `p17-2` y `p17-3`.
+
+**Pruebas:**
+
+- Nueva: `apps/api/test/integration/t12-3-business-id-caja.integration-spec.ts`. Verifica la nulidad en las 5 tablas; que ninguna FK ni índice no único del dominio use `"empresaId"` y que queden exactamente los 4 únicos; que solo las 5 FKs hacia `Usuario` apunten a un `"empresaId"`; que la API escriba `businessId`, el trigger complete `"empresaId"` y no haya dos cajas por negocio; que la imagen anterior pueda hacer `upsert` con `ON CONFLICT ("empresaId")` y bloquear la caja con el `SELECT ... FOR UPDATE` viejo; y que la clave compuesta de `AperturaCaja` → `Caja` rechace otro negocio.
+- `p18-7` (claves compuestas de caja y cobros) solo cambia un comentario: su comprobación ya aceptaba `"businessId"` como columna de origen.
+
+**No verificado en local:** el resto de las suites de integración; las corre el CI del PR.

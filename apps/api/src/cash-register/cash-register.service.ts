@@ -22,11 +22,10 @@ import { lockCashRegister } from './cash-lock';
 const REFERENCE_DIFFERENCE_THRESHOLD = 5000;
 
 /**
- * RF-09 (cash register and cash counts). The AperturaCaja/MovimientoCaja/
- * ArqueoCaja/CierreCaja models have NO direct empresaId (they are not
- * covered by companyScopeExtension) — isolation is done here explicitly
- * through the relation with Caja.empresaId, as was already done for
- * Categoria in catalog.controller.ts.
+ * RF-09 (cash register and cash counts). Every cash table carries businessId
+ * and is scoped by companyScopeExtension (MODELS_WITH_BUSINESS_ID). The
+ * service also resolves the business's Caja by Caja.businessId (unique) and
+ * filters openings, counts and movements by its cajaId.
  */
 @Injectable()
 export class CashRegisterService {

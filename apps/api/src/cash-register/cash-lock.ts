@@ -17,7 +17,7 @@ export type CashTx = object;
  */
 export async function lockCashRegister(client: CashTx, companyId: string) {
   const tx = client as Prisma.TransactionClient;
-  await tx.$queryRaw`SELECT "id" FROM "Caja" WHERE "empresaId" = ${companyId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "Caja" WHERE "businessId" = ${companyId} FOR UPDATE`;
   const register = await tx.caja.findUnique({ where: { businessId: companyId } });
   const opening = register
     ? await tx.aperturaCaja.findFirst({
