@@ -5,3 +5,11 @@ Consolida el estado real de los repositorios y sistemas desplegados, diferencian
 Toda afirmación debe indicar fuente, ruta/símbolo, prueba o consulta de datos, fecha de verificación y nivel de evidencia: `VERIFIED BY CODE`, `PRESENT IN TESTS`, `DATA OBSERVED`, `DEMO ONLY` o `NOT VERIFIED`.
 
 No extrapolar hallazgos de un repositorio al otro.
+
+## Documentos de esta sección
+
+- [Inventario técnico AS-IS](ASIS-TECHNICAL-INVENTORY.md): evidencia estática de modelos, módulos, procesos y gaps del código inspeccionado.
+- [Reconciliación AS-IS ↔ TO-BE de ownership](ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md): dominios, entidades, acoplamientos y decisiones abiertas.
+- [Mapa end-to-end y límites transaccionales](END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md): ciclos de abastecimiento y venta, transacciones locales, consistencia entre dominios, fallas y decisiones pendientes.
+
+Los documentos de auditoría no implican aprobación de sus propuestas ni acreditan comportamiento productivo.
