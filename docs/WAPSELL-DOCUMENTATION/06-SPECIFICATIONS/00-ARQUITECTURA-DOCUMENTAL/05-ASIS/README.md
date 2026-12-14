@@ -5,3 +5,7 @@ Consolida el estado real de los repositorios y sistemas desplegados, diferencian
 Toda afirmación debe indicar fuente, ruta/símbolo, prueba o consulta de datos, fecha de verificación y nivel de evidencia: `VERIFIED BY CODE`, `PRESENT IN TESTS`, `DATA OBSERVED`, `DEMO ONLY` o `NOT VERIFIED`.
 
 No extrapolar hallazgos de un repositorio al otro.
+
+## Auditoría de aislamiento y autorización
+
+- [Aislamiento multi-tenant y autorización — AS-IS](TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md): resolución de BusinessContext, Prisma tenant scope, RLS, claves compuestas, guards, motor canónico, riesgos y decisiones pendientes.
