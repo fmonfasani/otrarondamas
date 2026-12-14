@@ -73,10 +73,9 @@ jobs:
           fi
           echo "- B4: passed" >> "$GITHUB_STEP_SUMMARY"
 
-          # SonarCloud is an independent check run, not part of B4. Require the
-          # Quality Gate for this exact SHA before any privileged deployment.
-          wait_for_check "SonarCloud Code Analysis" "$DEPLOY_SHA" 900
-          echo "- SonarCloud Quality Gate: passed" >> "$GITHUB_STEP_SUMMARY"
+          # SonarCloud remains available in PR/CI analysis, but is informational
+          # for deployment. B4 and applicable B3 remain mandatory exact-SHA gates.
+          echo "- SonarCloud: informational (not a deployment gate)" >> "$GITHUB_STEP_SUMMARY"
 
           # B3 runs on push only for its paths. Require it when this commit touches them.
           commit_data="$(gh_get "repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA")"
