@@ -55,7 +55,7 @@ EOF
 
 find apps packages -maxdepth 1 -type d -not -name "." | while read pkg; do
   name=$(basename "$pkg")
-  if [ -f "$pkg/package.json" ]; then
+  if [[ -f "$pkg/package.json" ]]; then
     echo "  $name" >> "$OUTPUT_DIR/workspace-analysis.txt"
   fi
 done
@@ -77,7 +77,7 @@ LINT & TYPE CHECKING
 ESLint:
 EOF
 
-if [ -f ".eslintrc.json" ] || [ -f ".eslintrc.js" ]; then
+if [[ -f ".eslintrc.json" ]] || [[ -f ".eslintrc.js" ]]; then
   echo "  ✓ ESLint config found" >> "$OUTPUT_DIR/lint-config.txt"
 else
   echo "  ⚠ ESLint config not found (using package.json config)" >> "$OUTPUT_DIR/lint-config.txt"
@@ -85,7 +85,7 @@ fi
 
 echo "" >> "$OUTPUT_DIR/lint-config.txt"
 echo "TypeScript:" >> "$OUTPUT_DIR/lint-config.txt"
-if [ -f "tsconfig.base.json" ]; then
+if [[ -f "tsconfig.base.json" ]]; then
   echo "  ✓ tsconfig.base.json found" >> "$OUTPUT_DIR/lint-config.txt"
 else
   echo "  ⚠ tsconfig.base.json not found" >> "$OUTPUT_DIR/lint-config.txt"
@@ -117,7 +117,7 @@ cat >> "$OUTPUT_DIR/jest-config-analysis.txt" << 'EOF'
 Integration Tests (apps/api/test/jest-e2e.json):
 EOF
 
-if [ -f "apps/api/test/jest-e2e.json" ]; then
+if [[ -f "apps/api/test/jest-e2e.json" ]]; then
   echo "  ✓ jest-e2e.json found" >> "$OUTPUT_DIR/jest-config-analysis.txt"
   grep -E '"maxWorkers"|"testTimeout"|"forceExit"' apps/api/test/jest-e2e.json | sed 's/^/    /' >> "$OUTPUT_DIR/jest-config-analysis.txt" || echo "    (checking for parallelization settings...)" >> "$OUTPUT_DIR/jest-config-analysis.txt"
 else
