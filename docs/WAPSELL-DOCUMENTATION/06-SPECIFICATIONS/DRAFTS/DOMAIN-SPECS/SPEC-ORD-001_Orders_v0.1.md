@@ -211,3 +211,123 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Este modelo amplía el ERD anterior con atributos, tipos y claves lógicas. Es una propuesta TO-BE, no una representación del schema Prisma ni una autorización de persistencia. Las referencias externas se mantienen por contrato y tenant scope.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+ORDER ||--|{ ORDER_ITEM : contains
+ORDER ||--o{ ORDER_STATUS_HISTORY : records
+ORDER ||--o{ ORDER_ADJUSTMENT : adjusts
+ORDER ||--o{ ORDER_ADDRESS_SNAPSHOT : snapshots
+ORDER ||--o{ ORDER_EVENT_OUTBOX : emits
+    ORDER {
+        UUID id PK
+        UUID business_id FK
+        UUID customer_ref
+        VARCHAR(40) order_number
+        VARCHAR(30) channel
+        VARCHAR(24) status
+        CHAR(3) currency
+        DECIMAL(19,4) subtotal
+        DECIMAL(19,4) total
+        TIMESTAMP confirmed_at
+    }
+    ORDER_ITEM {
+        UUID id PK
+        UUID order_id FK
+        UUID product_ref
+        VARCHAR(80) sku_snapshot
+        VARCHAR(200) name_snapshot
+        DECIMAL(18,4) quantity
+        DECIMAL(19,4) unit_price_snapshot
+        DECIMAL(19,4) line_total
+    }
+    ORDER_STATUS_HISTORY {
+        UUID id PK
+        UUID order_id FK
+        VARCHAR(24) from_status
+        VARCHAR(24) to_status
+        VARCHAR(255) reason
+        UUID actor_ref
+        TIMESTAMP occurred_at
+    }
+    ORDER_ADJUSTMENT {
+        UUID id PK
+        UUID order_id FK
+        VARCHAR(30) adjustment_type
+        DECIMAL(19,4) amount
+        VARCHAR(255) reason
+    }
+    ORDER_ADDRESS_SNAPSHOT {
+        UUID id PK
+        UUID order_id FK
+        VARCHAR(20) address_type
+        JSONB payload
+    }
+    ORDER_EVENT_OUTBOX {
+        UUID id PK
+        UUID order_id FK
+        VARCHAR(100) event_type
+        JSONB payload
+        TIMESTAMP published_at
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción y regla |
+|---|---|---|---|---|
+| `ORDER` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
+| `ORDER` | `customer_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER` | `order_number` | `VARCHAR(40)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER` | `channel` | `VARCHAR(30)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
+| `ORDER` | `currency` | `CHAR(3)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER` | `subtotal` | `DECIMAL(19,4)` | — | Importe decimal; moneda, impuestos y redondeo definidos por contrato. |
+| `ORDER` | `total` | `DECIMAL(19,4)` | — | Importe decimal; moneda, impuestos y redondeo definidos por contrato. |
+| `ORDER` | `confirmed_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `ORDER_ITEM` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ITEM` | `order_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_ITEM` | `product_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_ITEM` | `sku_snapshot` | `VARCHAR(80)` | — | Snapshot JSON versionado; conservar la semántica histórica y validar schema_version. |
+| `ORDER_ITEM` | `name_snapshot` | `VARCHAR(200)` | — | Snapshot JSON versionado; conservar la semántica histórica y validar schema_version. |
+| `ORDER_ITEM` | `quantity` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida; validar precisión y no negatividad según regla. |
+| `ORDER_ITEM` | `unit_price_snapshot` | `DECIMAL(19,4)` | — | Importe decimal; moneda, impuestos y redondeo definidos por contrato. |
+| `ORDER_ITEM` | `line_total` | `DECIMAL(19,4)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_STATUS_HISTORY` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_STATUS_HISTORY` | `order_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_STATUS_HISTORY` | `from_status` | `VARCHAR(24)` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `ORDER_STATUS_HISTORY` | `to_status` | `VARCHAR(24)` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `ORDER_STATUS_HISTORY` | `reason` | `VARCHAR(255)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_STATUS_HISTORY` | `actor_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_STATUS_HISTORY` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| `ORDER_ADJUSTMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ADJUSTMENT` | `order_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_ADJUSTMENT` | `adjustment_type` | `VARCHAR(30)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ADJUSTMENT` | `amount` | `DECIMAL(19,4)` | — | Importe decimal; moneda, impuestos y redondeo definidos por contrato. |
+| `ORDER_ADJUSTMENT` | `reason` | `VARCHAR(255)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ADDRESS_SNAPSHOT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ADDRESS_SNAPSHOT` | `order_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_ADDRESS_SNAPSHOT` | `address_type` | `VARCHAR(20)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_ADDRESS_SNAPSHOT` | `payload` | `JSONB` | — | Snapshot JSON versionado; conservar la semántica histórica y validar schema_version. |
+| `ORDER_EVENT_OUTBOX` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_EVENT_OUTBOX` | `order_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
+| `ORDER_EVENT_OUTBOX` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
+| `ORDER_EVENT_OUTBOX` | `payload` | `JSONB` | — | Snapshot JSON versionado; conservar la semántica histórica y validar schema_version. |
+| `ORDER_EVENT_OUTBOX` | `published_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+
+### 17.3 Restricciones e índices candidatos
+
+- Aislamiento tenant en cada consulta y comando; claves e índices deben incluir tenant cuando corresponda.
+- Índices candidatos: (business_id, status, created_at), claves de agregado, secuencia de mensajes y referencias de origen.
+- Aplicar restricciones de unicidad para número de pedido, secuencia de mensaje y deduplicación dentro del ámbito correcto.
+- Para inventario, distinguir stock físico, reservado y disponible; no permitir actualizaciones silenciosas de saldo sin movimiento auditable.
+- Para mensajería, preservar orden estable, idempotencia, recibos y autorización por participante; adjuntos mediante referencias a storage.
+- Para pedidos, snapshots inmutables después de confirmación y cambios mediante historial/ajustes explícitos.
+- Los nombres y tipos físicos definitivos requieren diseño técnico y aprobación independiente.
