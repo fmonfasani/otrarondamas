@@ -67,7 +67,7 @@ FILES=(
 )
 
 for file in "${FILES[@]}"; do
-  if [ -f "$file" ]; then
+  if [[ -f "$file" ]]; then
     success "$file"
   else
     error "$file not found"
@@ -78,7 +78,7 @@ done
 echo ""
 echo "3. Checking environment variables (.env.wapsell)..."
 
-if [ ! -f ".env.wapsell" ]; then
+if [[ ! -f ".env.wapsell" ]]; then
   error ".env.wapsell not found (copy from .env.wapsell.example)"
 else
   # Check critical variables
@@ -97,7 +97,7 @@ else
   for var in "${CRITICAL_VARS[@]}"; do
     if grep -q "^${var}=" .env.wapsell; then
       VALUE=$(grep "^${var}=" .env.wapsell | cut -d'=' -f2)
-      if [ -z "$VALUE" ]; then
+      if [[ -z "$VALUE" ]]; then
         warning "${var} is empty"
       else
         success "${var} defined"
@@ -121,7 +121,7 @@ DIRS=(
 )
 
 for dir in "${DIRS[@]}"; do
-  if [ -d "$dir" ]; then
+  if [[ -d "$dir" ]]; then
     success "$dir exists"
   else
     error "$dir directory not found"
@@ -168,7 +168,7 @@ REQUIRED_SPACE_GB=50
 AVAILABLE_SPACE=$(df /data | awk 'NR==2 {print $4}')
 AVAILABLE_SPACE_GB=$((AVAILABLE_SPACE / 1024 / 1024))
 
-if [ $AVAILABLE_SPACE_GB -gt $REQUIRED_SPACE_GB ]; then
+if [[ $AVAILABLE_SPACE_GB -gt $REQUIRED_SPACE_GB ]]; then
   success "$AVAILABLE_SPACE_GB GB available (need $REQUIRED_SPACE_GB GB)"
 else
   warning "Only $AVAILABLE_SPACE_GB GB available (recommend $REQUIRED_SPACE_GB GB)"
@@ -187,8 +187,8 @@ DATA_DIRS=(
 )
 
 for dir in "${DATA_DIRS[@]}"; do
-  if [ -d "$dir" ]; then
-    if [ -w "$dir" ]; then
+  if [[ -d "$dir" ]]; then
+    if [[ -w "$dir" ]]; then
       success "$dir exists and writable"
     else
       error "$dir exists but not writable"
@@ -221,19 +221,19 @@ echo "========================================="
 echo "Validation Summary"
 echo "========================================="
 
-if [ $ERRORS -eq 0 ]; then
+if [[ $ERRORS -eq 0 ]]; then
   echo -e "${GREEN}✓ All critical checks passed${NC}"
 else
   echo -e "${RED}✗ $ERRORS critical errors found${NC}"
 fi
 
-if [ $WARNINGS -gt 0 ]; then
+if [[ $WARNINGS -gt 0 ]]; then
   echo -e "${YELLOW}⚠ $WARNINGS warnings${NC}"
 fi
 
 echo ""
 
-if [ $ERRORS -eq 0 ]; then
+if [[ $ERRORS -eq 0 ]]; then
   echo "Deployment ready. Run:"
   echo "  docker compose -f docker-compose.wapsell.yml up -d"
   exit 0
