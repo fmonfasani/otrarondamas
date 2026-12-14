@@ -49,3 +49,17 @@ test('post-merge gate retains unit, tenant, B3, S-V1 and FS-1a verification', ()
   assert.match(content, /fs-1a-\*\.integration-spec\.ts/);
   assert.match(content, /if \[ "\$\{#test_files\[@\]\}" -eq 0 \]/);
 });
+
+
+test('production deploy starts from main push and requires exact-SHA B4/B3 gates', () => {
+  const content = workflow('deploy.yml');
+  assert.match(content, /^on:\\n  push:\\n    branches: \\[main\\]/m);
+  assert.doesNotMatch(content, /workflow_run/);
+  assert.match(content, /DEPLOY_SHA: \\$\\{\\{ github\\.sha \\}\\}/);
+  assert.match(content, /wait_for_run \\.github\\/workflows\\/b4-verification\\.yml "\\$DEPLOY_SHA" 900/);
+  assert.match(content, /wait_for_run \\.github\\/workflows\\/b3-tenant-isolation-candidate\\.yml "\\$DEPLOY_SHA" 900/);
+  assert.match(content, /needs: \\[gates, api-quality, security, web-quality\\]/);
+  assert.match(content, /name: production/);
+  assert.match(content, /github\\.repository == 'fmonfasani\\/otrarondamas'/);
+  assert.match(content, /github\\.ref == 'refs\\/heads\\/main'/);
+});
