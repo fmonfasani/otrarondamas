@@ -10,8 +10,8 @@ datasource db {
 
 model AperturaCaja {
   id             String           @id @default(uuid())
-  businessId     String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   cajaId         String
   usuarioId      String
   montoInicial   Decimal          @db.Decimal(18, 2)
@@ -27,6 +27,7 @@ model AperturaCaja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model AplicacionPago {
@@ -46,8 +47,8 @@ model AplicacionPago {
 
 model ArqueoCaja {
   id                                            String        @id @default(uuid())
-  businessId                                    String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId                                    String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   cajaId                                        String
   aperturaCajaId                                String
   usuarioId                                     String
@@ -134,8 +135,8 @@ model Autorizacion {
 
 model Caja {
   id             String           @id @default(uuid())
-  businessId     String           @unique @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String           @unique
+  empresaId         String? @unique // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; el @unique lo usa la imagen anterior y se borra en la fase 4; la columna, en la fase 6
   nombre         String           @default("Caja Principal")
   fondoFijo      Decimal          @db.Decimal(18, 2)
   estado         EstadoCaja       @default(CERRADA)
@@ -148,6 +149,7 @@ model Caja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
+  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model CapabilityDefinition {
@@ -217,8 +219,8 @@ model CartItem {
 
 model CierreCaja {
   id             String       @id @default(uuid())
-  businessId     String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   aperturaCajaId String       @unique
   usuarioId      String
   fechaCierre    DateTime     @default(now())
@@ -230,6 +232,7 @@ model CierreCaja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): the one-to-one reference carries the business.
   @@unique([businessId, aperturaCajaId])
+  @@unique([empresaId, aperturaCajaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Cliente {
@@ -1055,8 +1058,8 @@ model MessagingReadPreference {
 
 model MovimientoCaja {
   id             String        @id @default(uuid())
-  businessId     String @map("empresaId")
-  businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
+  businessId     String
+  empresaId         String? // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   cajaId         String
   aperturaCajaId String?
   usuarioId      String
