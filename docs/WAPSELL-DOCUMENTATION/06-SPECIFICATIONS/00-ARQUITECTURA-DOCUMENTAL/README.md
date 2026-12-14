@@ -86,3 +86,16 @@ Los documentos fuente mult dominio (CAI, COM, CUS-CRM, MSG, ORD y TEAM) se conse
 ## Fuente de verdad
 
 Ante contradicciones, no resolver por conveniencia: registrar el conflicto y aplicar la jerarquía de autoridad documental y decisiones aprobadas definida en la documentación principal de Wapsell.
+
+### Estándar visual mínimo por SPEC
+
+Cada una de las 20 SPEC incluye una sección de diagramas TO-BE conceptuales, expresados en Mermaid:
+
+1. ERD conceptual: entidades y asociaciones candidatas; cardinalidades pendientes de validación.
+2. Flowchart: proceso funcional principal, validaciones y resultado.
+3. Sequence Diagram: actor, límite de aplicación, dominio y dependencias contractuales.
+4. State Diagram: ciclo de vida conceptual del agregado principal.
+5. C4 Context: actores, dominio, dominios relacionados y servicios de plataforma.
+6. C4 Container: canales, límite de aplicación, componente de dominio, persistencia lógica e interfaz de eventos.
+
+Estos diagramas no constituyen schema físico, diseño de infraestructura aprobado ni evidencia de implementación. Las relaciones ERD y las interacciones deben reconciliarse con ownership, invariantes, contratos y procesos end-to-end antes de baseline o diseño técnico.
