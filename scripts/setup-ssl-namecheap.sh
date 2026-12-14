@@ -40,7 +40,7 @@ echo ""
 echo "3️⃣  Generando certificados Let's Encrypt..."
 
 # API domain
-if [ ! -d "$CERT_DIR/$DOMAIN_API" ]; then
+if [[ ! -d "$CERT_DIR/$DOMAIN_API" ]]; then
   certbot certonly \
     --nginx \
     -d $DOMAIN_API \
@@ -53,7 +53,7 @@ if [ ! -d "$CERT_DIR/$DOMAIN_API" ]; then
 fi
 
 # Main domain
-if [ ! -d "$CERT_DIR/$DOMAIN_MAIN" ]; then
+if [[ ! -d "$CERT_DIR/$DOMAIN_MAIN" ]]; then
   certbot certonly \
     --nginx \
     -d $DOMAIN_MAIN \
@@ -66,7 +66,7 @@ if [ ! -d "$CERT_DIR/$DOMAIN_MAIN" ]; then
 fi
 
 # Admin domain
-if [ ! -d "$CERT_DIR/$DOMAIN_ADMIN" ]; then
+if [[ ! -d "$CERT_DIR/$DOMAIN_ADMIN" ]]; then
   certbot certonly \
     --nginx \
     -d $DOMAIN_ADMIN \
