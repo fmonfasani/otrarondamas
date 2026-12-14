@@ -208,3 +208,109 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Modelo lógico propuesto para completar la especificación. No representa schema físico ni implementación verificada. Los campos de credenciales, secretos y datos personales deben almacenar referencias seguras, nunca secretos en claro.
+
+### 17.1 ERD detallado
+```mermaid
+erDiagram
+INTEGRATION_CONNECTION ||--o{ EXTERNAL_ACCOUNT : links
+INTEGRATION_CONNECTION ||--o{ WEBHOOK_ENDPOINT : exposes
+WEBHOOK_ENDPOINT ||--o{ WEBHOOK_DELIVERY : delivers
+INTEGRATION_CONNECTION ||--o{ SYNC_JOB : schedules
+INTEGRATION_CONNECTION ||--o{ EXTERNAL_MAPPING : maps
+    INTEGRATION_CONNECTION {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(80) provider_code
+        VARCHAR(24) status
+        VARCHAR(255) config_ref
+        TIMESTAMP created_at
+    }
+    EXTERNAL_ACCOUNT {
+        UUID id PK
+        UUID connection_id FK
+        VARCHAR(160) external_tenant_ref
+        VARCHAR(160) external_account_ref
+    }
+    WEBHOOK_ENDPOINT {
+        UUID id PK
+        UUID connection_id FK
+        VARCHAR(500) url
+        VARCHAR(255) secret_ref
+        VARCHAR(24) status
+    }
+    WEBHOOK_DELIVERY {
+        UUID id PK
+        UUID endpoint_id FK
+        UUID event_id
+        INTEGER attempt_count
+        VARCHAR(24) status
+        TIMESTAMP next_attempt_at
+    }
+    SYNC_JOB {
+        UUID id PK
+        UUID connection_id FK
+        VARCHAR(20) direction
+        TEXT cursor
+        VARCHAR(24) status
+        TIMESTAMP started_at
+    }
+    EXTERNAL_MAPPING {
+        UUID id PK
+        UUID connection_id FK
+        VARCHAR(80) local_type
+        UUID local_id
+        VARCHAR(180) external_id
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
+|---|---|---|---|---|
+| `INTEGRATION_CONNECTION` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `INTEGRATION_CONNECTION` | `business_id` | `UUID` | FK | Contexto de negocio/tenant, validado en cada operación. |
+| `INTEGRATION_CONNECTION` | `provider_code` | `VARCHAR(80)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `INTEGRATION_CONNECTION` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `INTEGRATION_CONNECTION` | `config_ref` | `VARCHAR(255)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `INTEGRATION_CONNECTION` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `EXTERNAL_ACCOUNT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `EXTERNAL_ACCOUNT` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `EXTERNAL_ACCOUNT` | `external_tenant_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `EXTERNAL_ACCOUNT` | `external_account_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `WEBHOOK_ENDPOINT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `WEBHOOK_ENDPOINT` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `WEBHOOK_ENDPOINT` | `url` | `VARCHAR(500)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `WEBHOOK_ENDPOINT` | `secret_ref` | `VARCHAR(255)` | — | Referencia a vault/secret manager; nunca persistir secreto en texto plano. |
+| `WEBHOOK_ENDPOINT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `WEBHOOK_DELIVERY` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `WEBHOOK_DELIVERY` | `endpoint_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `WEBHOOK_DELIVERY` | `event_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
+| `WEBHOOK_DELIVERY` | `attempt_count` | `INTEGER` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `WEBHOOK_DELIVERY` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `WEBHOOK_DELIVERY` | `next_attempt_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `SYNC_JOB` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SYNC_JOB` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `SYNC_JOB` | `direction` | `VARCHAR(20)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SYNC_JOB` | `cursor` | `TEXT` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `SYNC_JOB` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
+| `SYNC_JOB` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| `EXTERNAL_MAPPING` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `EXTERNAL_MAPPING` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
+| `EXTERNAL_MAPPING` | `local_type` | `VARCHAR(80)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
+| `EXTERNAL_MAPPING` | `local_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
+| `EXTERNAL_MAPPING` | `external_id` | `VARCHAR(180)` | — | Referencia estable; validar existencia, autorización y alcance. |
+
+### 17.3 Reglas de integridad y seguridad
+
+- Definir unicidad por proveedor y ámbito de negocio para identificadores externos; evitar colisiones entre tenants.
+- Los tokens, contraseñas, claves API y firmas se gestionan mediante referencias a almacenamiento de secretos.
+- Aplicar idempotencia a callbacks, webhooks y sincronizaciones; conservar huella del evento recibido.
+- Los webhooks deben verificar firma, timestamp, replay window y estado de la conexión.
+- Los índices deben cubrir business/connection + status + created_at, referencias externas y claves de deduplicación.
+- Retención y borrado deben considerar obligaciones contractuales, privacidad y trazabilidad.
+- Las referencias a dominios operativos no autorizan a Integrations a modificar sus agregados directamente.
