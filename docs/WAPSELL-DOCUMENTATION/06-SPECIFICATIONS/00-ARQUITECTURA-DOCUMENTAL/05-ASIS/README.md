@@ -13,3 +13,6 @@ No extrapolar hallazgos de un repositorio al otro.
 - [Mapa end-to-end y límites transaccionales](END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md): ciclos de abastecimiento y venta, transacciones locales, consistencia entre dominios, fallas y decisiones pendientes.
 
 Los documentos de auditoría no implican aprobación de sus propuestas ni acreditan comportamiento productivo.
+## Auditoría de aislamiento y autorización
+
+- [Aislamiento multi-tenant y autorización — AS-IS](TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md): resolución de BusinessContext, Prisma tenant scope, RLS, claves compuestas, guards, motor canónico, riesgos y decisiones pendientes.
