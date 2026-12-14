@@ -211,3 +211,120 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Las entidades y atributos siguientes son una propuesta de diseño lógico. No son schema físico ni evidencia de implementación. Los datos de otros dominios se consumen mediante referencias/eventos, respetando su ownership.
+
+### 17.1 ERD con campos y claves
+```mermaid
+erDiagram
+PAYMENT ||--o{ PAYMENT_TRANSACTION : processes
+PAYMENT ||--o{ PAYMENT_ALLOCATION : allocates
+PAYMENT ||--o{ REFUND : refunds
+SETTLEMENT ||--o{ PAYMENT_RECONCILIATION_ITEM : reconciles
+    PAYMENT {
+        UUID id PK
+        UUID business_id FK
+        UUID payer_ref
+        CHAR(3) currency
+        DECIMAL(19,4) amount
+        VARCHAR(24) status
+        TIMESTAMP created_at
+    }
+    PAYMENT_TRANSACTION {
+        UUID id PK
+        UUID payment_id FK
+        VARCHAR(60) provider_code
+        VARCHAR(160) provider_transaction_ref
+        VARCHAR(30) operation
+        VARCHAR(24) status
+        TIMESTAMP processed_at
+    }
+    PAYMENT_ALLOCATION {
+        UUID id PK
+        UUID payment_id FK
+        VARCHAR(140) obligation_ref
+        DECIMAL(19,4) allocated_amount
+        VARCHAR(24) status
+    }
+    REFUND {
+        UUID id PK
+        UUID payment_id FK
+        DECIMAL(19,4) amount
+        VARCHAR(255) reason
+        VARCHAR(24) status
+        TIMESTAMP requested_at
+    }
+    SETTLEMENT {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(60) provider_code
+        VARCHAR(160) external_batch_ref
+        DECIMAL(19,4) gross_amount
+        DECIMAL(19,4) net_amount
+        VARCHAR(24) status
+    }
+    PAYMENT_RECONCILIATION_ITEM {
+        UUID id PK
+        UUID settlement_id FK
+        VARCHAR(160) transaction_ref
+        DECIMAL(19,4) expected_amount
+        DECIMAL(19,4) settled_amount
+        DECIMAL(19,4) difference
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción / regla |
+|---|---|---|---|---|
+| `PAYMENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `PAYMENT` | `payer_ref` | `UUID` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT` | `currency` | `CHAR(3)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT` | `amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `PAYMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PAYMENT` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PAYMENT_TRANSACTION` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT_TRANSACTION` | `payment_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT_TRANSACTION` | `provider_code` | `VARCHAR(60)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT_TRANSACTION` | `provider_transaction_ref` | `VARCHAR(160)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT_TRANSACTION` | `operation` | `VARCHAR(30)` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PAYMENT_TRANSACTION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PAYMENT_TRANSACTION` | `processed_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PAYMENT_ALLOCATION` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT_ALLOCATION` | `payment_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT_ALLOCATION` | `obligation_ref` | `VARCHAR(140)` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `PAYMENT_ALLOCATION` | `allocated_amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `PAYMENT_ALLOCATION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `REFUND` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `REFUND` | `payment_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `REFUND` | `amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `REFUND` | `reason` | `VARCHAR(255)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `REFUND` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `REFUND` | `requested_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `SETTLEMENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `SETTLEMENT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `SETTLEMENT` | `provider_code` | `VARCHAR(60)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `SETTLEMENT` | `external_batch_ref` | `VARCHAR(160)` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `SETTLEMENT` | `gross_amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `SETTLEMENT` | `net_amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `SETTLEMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PAYMENT_RECONCILIATION_ITEM` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `PAYMENT_RECONCILIATION_ITEM` | `settlement_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT_RECONCILIATION_ITEM` | `transaction_ref` | `VARCHAR(160)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `PAYMENT_RECONCILIATION_ITEM` | `expected_amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `PAYMENT_RECONCILIATION_ITEM` | `settled_amount` | `DECIMAL(19,4)` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `PAYMENT_RECONCILIATION_ITEM` | `difference` | `DECIMAL(19,4)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+
+### 17.3 Integridad y consulta
+
+- Aplicar aislamiento por business_id en consultas, comandos, exportaciones y agregaciones.
+- Definir índices por tenant + claves de negocio + períodos temporales; particionamiento solo mediante decisión técnica posterior.
+- Valores monetarios requieren moneda, precisión, redondeo y conciliación explícitos.
+- Eventos de Process Intelligence deben ser append-only, correlacionables, versionados y deduplicables; preservar event time y ingestion time.
+- Métricas deben registrar definición, ventana, unidad, fuente, versión de cálculo y tratamiento de datos incompletos.
+- La información personal o financiera debe minimizarse y enmascararse en vistas analíticas cuando no sea necesaria.
+- No convertir proyecciones analíticas en fuente de verdad transaccional.
