@@ -6,6 +6,9 @@ Toda afirmación debe indicar fuente, ruta/símbolo, prueba o consulta de datos,
 
 No extrapolar hallazgos de un repositorio al otro.
 
+## Reconciliación AS-IS ↔ TO-BE de ownership
+
+- [Matriz de ownership por dominio](ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md): entidades observadas en el AS-IS, owner candidato, consumidores, acoplamientos y decisiones pendientes para los 20 dominios normativos.
 ## Documentos de esta sección
 
 - [Inventario técnico AS-IS](ASIS-TECHNICAL-INVENTORY.md): evidencia estática de modelos, módulos, procesos y gaps del código inspeccionado.
