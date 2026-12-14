@@ -92,7 +92,7 @@ describe('E4 — acciones sobre mensajes (compiled stack + real PostgreSQL)', ()
     ).id;
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: 'E4 owner',
         email: `e4-owner-${suffix}@example.test`,
         activo: true,

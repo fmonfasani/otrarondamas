@@ -271,7 +271,7 @@ const json = (v: unknown) =>
     : (JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue);
 
 const rowOf = (companyId: string, usuarioId: string | null, entry: AuditEntry) => ({
-  empresaId: companyId,
+  businessId: companyId,
   usuarioId,
   accion: entry.accion,
   entidadAfectada: entry.entidad,

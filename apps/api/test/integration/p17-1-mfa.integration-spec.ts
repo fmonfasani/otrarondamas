@@ -28,7 +28,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     const email = `p17-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: `Nombre ${key}`,
         email,
         activo: true,
@@ -48,7 +48,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     await prisma.userEmpresa.create({
       data: {
         usuarioId: usuario.id,
-        empresaId: shop.id,
+        businessId: shop.id,
         role: role === 'OWNER' ? 'owner' : 'user',
       },
     });
@@ -123,11 +123,11 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     const ids = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [shop.id]);
-    await prisma.auditLog.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: shop.id } });
     await prisma.mfaFactor.deleteMany({ where: { usuarioId: { in: ids } } });
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: ids } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: shop.id } });
     await prisma.usuario.deleteMany({ where: { id: { in: ids } } });
     await deleteStoreCompanies(prisma, [shop.id]);
     await prisma.$disconnect();
@@ -151,7 +151,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     expect(JSON.stringify(factor)).not.toContain(session.codigosRecuperacion[0]);
     expect(factor.secretEnc).not.toContain(secrets.owner);
     expect(
-      await prisma.auditLog.count({ where: { empresaId: shop.id, accion: 'MFA_ACTIVADO' } }),
+      await prisma.auditLog.count({ where: { businessId: shop.id, accion: 'MFA_ACTIVADO' } }),
     ).toBe(1);
   });
 
@@ -211,7 +211,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       .expect(401);
     expect(
       await prisma.auditLog.count({
-        where: { empresaId: shop.id, accion: 'MFA_CODIGO_RECUPERACION' },
+        where: { businessId: shop.id, accion: 'MFA_CODIGO_RECUPERACION' },
       }),
     ).toBe(1);
   });
@@ -235,7 +235,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       .send({ ticket, codigo: await freshCode('owner') })
       .expect(429);
     expect(
-      await prisma.auditLog.count({ where: { empresaId: shop.id, accion: 'MFA_BLOQUEADO' } }),
+      await prisma.auditLog.count({ where: { businessId: shop.id, accion: 'MFA_BLOQUEADO' } }),
     ).toBe(1);
     await prisma.mfaFactor.update({
       where: { usuarioId: people.owner.usuarioId },
@@ -295,7 +295,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     expect(await prisma.mfaFactor.count({ where: { usuarioId: people.admin.usuarioId } })).toBe(0);
     expect((await login('admin').expect(200)).body.mfa).toBe('activar');
     expect(
-      await prisma.auditLog.count({ where: { empresaId: shop.id, accion: 'MFA_RESETEADO' } }),
+      await prisma.auditLog.count({ where: { businessId: shop.id, accion: 'MFA_RESETEADO' } }),
     ).toBe(1);
   });
 });

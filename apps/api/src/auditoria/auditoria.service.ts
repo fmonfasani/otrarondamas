@@ -101,7 +101,7 @@ export class AuditoriaService {
     if (f.desde) fecha.gte = dayStart(f.desde);
     if (f.hasta) fecha.lt = new Date(dayStart(f.hasta).getTime() + 24 * 60 * 60 * 1000);
     return {
-      empresaId: companyId,
+      businessId: companyId,
       ...whoseEntries(viewer, f),
       ...(f.desde || f.hasta ? { fechaHora: fecha } : {}),
       ...(f.tema && isTopic(f.tema) ? topicWhere(f.tema) : {}),
@@ -141,7 +141,7 @@ export class AuditoriaService {
       }),
       viewer.todo
         ? this.prisma.usuario.findMany({
-            where: { empresaId: companyId },
+            where: { businessId: companyId },
             select: { id: true, nombre: true },
             orderBy: { nombre: 'asc' },
           })
@@ -160,7 +160,7 @@ export class AuditoriaService {
 
   async detail(companyId: string, viewer: AuditViewer, id: string) {
     const row = await this.prisma.auditLog.findFirst({
-      where: { id, empresaId: companyId, ...(viewer.todo ? {} : { usuarioId: viewer.usuarioId }) },
+      where: { id, businessId: companyId, ...(viewer.todo ? {} : { usuarioId: viewer.usuarioId }) },
       include: this.include,
     });
     if (!row) throw new NotFoundException('Movimiento no encontrado');

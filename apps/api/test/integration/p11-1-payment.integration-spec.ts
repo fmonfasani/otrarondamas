@@ -54,7 +54,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     testUsuario = await prisma.usuario.create({
       data: {
         email: `usuario-${Date.now()}@test.com`,
-        empresaId: testEmpresa.id,
+        businessId: testEmpresa.id,
         nombre: 'Test Usuario',
       },
     });
@@ -95,7 +95,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
     await prisma.payment.deleteMany({ where });
     await prisma.venta.deleteMany({ where });
     await prisma.cliente.deleteMany({ where });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.empresa.deleteMany({ where: { id: { in: ids } } });
 
     await app.close();

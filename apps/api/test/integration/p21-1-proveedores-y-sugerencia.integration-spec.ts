@@ -37,7 +37,7 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
   ) {
     const email = `p21-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: `P21-1 ${key}`, email, activo: true, rol: role },
+      data: { businessId: shop.id, nombre: `P21-1 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -135,7 +135,7 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({ where: { businessId: { in: companies } } });

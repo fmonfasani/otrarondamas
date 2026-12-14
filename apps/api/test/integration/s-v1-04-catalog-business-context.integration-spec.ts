@@ -172,7 +172,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     const mkUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-04 ${tag} ${suffix}`,
           email: `s-v1-04-${tag}-${suffix}@example.test`,
           activo: true,
@@ -263,9 +263,9 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     // OR-B4-041: these operations now leave audit entries.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

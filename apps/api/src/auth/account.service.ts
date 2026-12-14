@@ -80,7 +80,7 @@ export class AccountService {
       throw new BadRequestException('El nombre tiene que tener al menos 2 letras.');
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
     if (!usuario) throw new NotFoundException('Usuario no encontrado');
     await this.prisma.$transaction([
@@ -89,7 +89,7 @@ export class AccountService {
       this.prisma.user.updateMany({ where: { usuarioId }, data: { nombre: name } }),
       this.prisma.auditLog.create({
         data: {
-          empresaId: usuario.empresaId,
+          businessId: usuario.businessId,
           usuarioId,
           accion: 'UPDATE',
           entidadAfectada: 'Usuario.perfil',
@@ -108,7 +108,7 @@ export class AccountService {
   async changePassword(usuarioId: string, current: string, next: string) {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
-      select: { passwordHash: true, empresaId: true },
+      select: { passwordHash: true, businessId: true },
     });
     if (!usuario) throw new NotFoundException('Usuario no encontrado');
     if (!usuario.passwordHash) {
@@ -130,7 +130,7 @@ export class AccountService {
       }),
       this.prisma.auditLog.create({
         data: {
-          empresaId: usuario.empresaId,
+          businessId: usuario.businessId,
           usuarioId,
           accion: 'UPDATE',
           entidadAfectada: 'Usuario.password',

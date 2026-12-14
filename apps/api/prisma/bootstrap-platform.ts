@@ -44,11 +44,11 @@ async function main() {
         ownerNombre,
         ownerEmail: email,
       });
-      await tx.empresa.update({ where: { id: created.empresaId }, data: { interno: true } });
+      await tx.empresa.update({ where: { id: created.businessId }, data: { interno: true } });
       return created;
     });
     process.stdout.write(
-      `Negocio interno listo (empresa ${result.empresaId}, usuario ${result.usuarioId}).\n` +
+      `Negocio interno listo (empresa ${result.businessId}, usuario ${result.usuarioId}).\n` +
         'Siguiente: agregá el email a PLATFORM_ADMIN_EMAILS y creá la contraseña con «Olvidé mi contraseña».\n',
     );
   } finally {

@@ -30,7 +30,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
   async function owner(key: string, companyId: string) {
     const email = `p42-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: key, email, activo: true, rol: 'OWNER' },
+      data: { businessId: companyId, nombre: key, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     usuarioIds.push(usuario.id);
@@ -83,7 +83,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const companies = Object.values(shops);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.presentacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
@@ -119,7 +119,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
     expect(list.body.map((p: { nombre: string }) => p.nombre)).toEqual(['Pack x6']);
 
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: shops.shop, entidadId: created.body.id },
+      where: { businessId: shops.shop, entidadId: created.body.id },
       select: { accion: true },
     });
     expect(audit.map((a) => a.accion)).toEqual(

@@ -30,7 +30,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
   async function person(role: 'OWNER' | 'VENDEDOR' | 'GESTOR_DE_STOCK', key: string) {
     const email = `p13-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company.id, nombre: key, email, activo: true, rol: role },
+      data: { businessId: company.id, nombre: key, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({

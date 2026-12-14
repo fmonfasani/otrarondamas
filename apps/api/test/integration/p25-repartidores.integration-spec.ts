@@ -87,7 +87,7 @@ describe('P25 — repartidores', () => {
   const createStaff = async (key: string, role: 'OWNER' | 'REPARTIDOR') => {
     const email = `p25-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: `${key} Pérez`, email, activo: true, rol: role },
+      data: { businessId: shop.id, nombre: `${key} Pérez`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -155,7 +155,7 @@ describe('P25 — repartidores', () => {
     if (server && !server.killed) server.kill();
     await mp.close();
     const people = Object.values(staff);
-    await prisma.auditLog.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: shop.id } });
     await deleteMessagingOf(prisma, [shop.id]);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.userId) } } });
@@ -388,7 +388,7 @@ describe('P25 — repartidores', () => {
       monto: '0.00',
     });
     const audit = await prisma.auditLog.findFirst({
-      where: { empresaId: shop.id, accion: 'REPARTIDOR_PAGADO' },
+      where: { businessId: shop.id, accion: 'REPARTIDOR_PAGADO' },
     });
     expect(audit).toBeTruthy();
   });

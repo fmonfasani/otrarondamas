@@ -38,7 +38,7 @@ describe('PlatformAdminService.designLoadDraft', () => {
         }),
         update: jest.fn(async ({ where, data }) => Object.assign(match(where)!, data)),
       },
-      usuario: { findUnique: jest.fn(async () => ({ empresaId: 'wapsell' })) },
+      usuario: { findUnique: jest.fn(async () => ({ businessId: 'wapsell' })) },
       auditLog: { create: jest.fn(async () => ({})) },
     };
     service = new PlatformAdminService(prisma as never, {} as never, {} as never);

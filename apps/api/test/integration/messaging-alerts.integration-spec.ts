@@ -126,7 +126,7 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
     businessId = business.id;
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: 'E3 owner',
         email: `e3-owner-${suffix}@example.test`,
         activo: true,

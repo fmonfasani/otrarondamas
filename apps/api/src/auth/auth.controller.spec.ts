@@ -25,7 +25,7 @@ describe('AuthController GET /auth/me', () => {
       id: 'usuario-1',
       email: 'owner@example.com',
       nombre: 'Owner',
-      empresaId: 'empresa-1',
+      businessId: 'empresa-1',
       Empresa: { nombre: 'Negocio Uno' },
       UsuarioPermiso: [
         { Permiso: { nombre: 'ventas.crear' } },
@@ -61,6 +61,9 @@ describe('AuthController GET /auth/me', () => {
 
     expect(profile.permisos).toEqual(['ventas.crear', 'productos.gestionar']);
     expect(profile.permisos).not.toContain('stale.permission');
+    // Business-id rename, identidad fase 1: the response keeps the empresaId key (it changes with
+    // the session, fase 5); its value now comes from the Prisma field businessId.
+    expect(profile.empresaId).toBe('empresa-1');
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: 'usuario-1' },
       include: {
@@ -77,7 +80,7 @@ describe('AuthController GET /auth/me', () => {
       id: 'usuario-1',
       email: 'owner@example.com',
       nombre: 'Owner',
-      empresaId: 'empresa-1',
+      businessId: 'empresa-1',
       Empresa: { nombre: 'Negocio Uno' },
       UsuarioPermiso: [],
       fotoUrl: null,

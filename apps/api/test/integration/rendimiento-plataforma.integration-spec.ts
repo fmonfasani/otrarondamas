@@ -24,7 +24,7 @@ describe('Rendimiento — panel de la plataforma', () => {
   async function person(key: string) {
     const email = `rend-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company.id, nombre: key, email, activo: true, rol: 'OWNER' },
+      data: { businessId: company.id, nombre: key, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({

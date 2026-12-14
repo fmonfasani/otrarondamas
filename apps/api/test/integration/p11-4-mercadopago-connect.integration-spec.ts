@@ -45,7 +45,7 @@ describe('P11-4 — Mercado Pago account per Business', () => {
     if (!companyId) businesses.push(empresaId);
     const email = `p11-4-${tag}-${role.toLowerCase()}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId, nombre: `${role} ${tag}`, email, activo: true, rol: role },
+      data: { businessId: empresaId, nombre: `${role} ${tag}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({

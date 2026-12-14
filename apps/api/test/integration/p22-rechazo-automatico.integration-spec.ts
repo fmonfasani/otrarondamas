@@ -73,7 +73,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     }
     const email = `p22-owner-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
+      data: { businessId: shop.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -99,7 +99,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     if (server && !server.killed) server.kill();
     await mp.close();
     await prisma.reembolsoPedido.deleteMany({ where: { businessId: shop.id } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: shop.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: shop.id } });
     await deleteMessagingOf(prisma, [shop.id]);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: owner.userId } });
@@ -133,7 +133,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     );
     expect(rejected.estado).toBe('CANCELADO');
     const audit = await prisma.auditLog.findFirst({
-      where: { empresaId: shop.id, entidadId: order.id, accion: 'CANCELAR_ORDEN' },
+      where: { businessId: shop.id, entidadId: order.id, accion: 'CANCELAR_ORDEN' },
     });
     expect(audit?.motivo).toBe('El negocio no lo aceptó a tiempo');
     const [refund] = await eventually(

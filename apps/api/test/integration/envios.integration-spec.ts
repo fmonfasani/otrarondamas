@@ -35,7 +35,7 @@ describe('Envíos y retiro del negocio', () => {
     const email = `envios-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId,
+        businessId: empresaId,
         nombre: key,
         email,
         activo: true,
@@ -90,7 +90,7 @@ describe('Envíos y retiro del negocio', () => {
     const ids = Object.values(companies).map((c) => c.id);
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     await deleteMessagingOf(prisma, ids);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });
@@ -155,7 +155,7 @@ describe('Envíos y retiro del negocio', () => {
     });
     expect(
       await prisma.auditLog.count({
-        where: { empresaId: companies.main.id, accion: 'NEGOCIO_ENVIOS' },
+        where: { businessId: companies.main.id, accion: 'NEGOCIO_ENVIOS' },
       }),
     ).toBe(1);
   });

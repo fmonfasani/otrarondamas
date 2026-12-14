@@ -152,7 +152,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     userA = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 MS User A',
         email: `b3-ms-user-a-${suffix}@example.test`,
       },
@@ -209,7 +209,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     const returns = await prisma.devolucionProveedor.findMany({
       where: { businessId: { in: companies } },

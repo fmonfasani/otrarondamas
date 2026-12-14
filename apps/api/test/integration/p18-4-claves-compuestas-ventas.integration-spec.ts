@@ -64,7 +64,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const user = await prisma.usuario.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-4 U ${label}`,
       email: `p18-4-${label}-${suffix}@example.test`,
     },
@@ -192,7 +192,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
       await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await Promise.all([prisma?.$disconnect(), tenant?.$disconnect()]);
@@ -436,7 +436,7 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       prisma.cliente.update({ where: { id: A.customer }, data: { businessId: B.id } }),
     ).rejects.toMatchObject({ code: 'P2003' });
     await expect(
-      prisma.usuario.update({ where: { id: A.user }, data: { empresaId: B.id } }),
+      prisma.usuario.update({ where: { id: A.user }, data: { businessId: B.id } }),
     ).rejects.toMatchObject({ code: 'P2003' });
   });
 

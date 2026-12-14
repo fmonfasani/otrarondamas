@@ -49,7 +49,7 @@ describe('B3 relation isolation — DevolucionProveedorItem ownership candidate'
 
     userA = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Devolucion User A',
         email: `b3-devolucion-user-a-${suffix}@example.test`,
       },

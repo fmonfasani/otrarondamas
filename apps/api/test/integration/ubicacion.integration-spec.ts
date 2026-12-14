@@ -35,7 +35,7 @@ describe('Ubicación del negocio en el mapa', () => {
     const email = `ubic-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: key,
         email,
         activo: true,
@@ -120,7 +120,7 @@ describe('Ubicación del negocio en el mapa', () => {
     georef?.close();
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     await deleteMessagingOf(prisma, [company.id]);
-    await prisma.auditLog.deleteMany({ where: { empresaId: company.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: company.id } });
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });
@@ -193,7 +193,7 @@ describe('Ubicación del negocio en el mapa', () => {
     });
     expect(
       await prisma.auditLog.count({
-        where: { empresaId: company.id, accion: 'NEGOCIO_UBICACION' },
+        where: { businessId: company.id, accion: 'NEGOCIO_UBICACION' },
       }),
     ).toBe(1);
     const explorer = await request(BASE).get('/explorar').expect(200);

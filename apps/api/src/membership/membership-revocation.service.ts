@@ -56,7 +56,7 @@ export class MembershipRevocationService {
       .map((m) => m.User.usuarioId)
       .filter((id): id is string => Boolean(id));
     const legacy = await this.prisma.usuario.findMany({
-      where: { id: { in: legacyIds }, empresaId: context.businessId },
+      where: { id: { in: legacyIds }, businessId: context.businessId },
       select: { id: true, estadoLegajo: true },
     });
     const dossierOf = new Map(legacy.map((u) => [u.id, u.estadoLegajo]));

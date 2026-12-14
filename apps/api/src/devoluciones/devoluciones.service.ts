@@ -177,7 +177,7 @@ export class DevolucionesService {
       });
       await tx.auditLog.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           accion: 'UPDATE',
           entidadAfectada: 'Empresa.devoluciones',
@@ -393,7 +393,7 @@ export class DevolucionesService {
         });
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'CREATE',
             entidadAfectada: 'DevolucionCliente',
@@ -461,7 +461,7 @@ export class DevolucionesService {
       }),
       this.prisma.auditLog.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           accion: 'AUTORIZAR',
           entidadAfectada: 'DevolucionCliente',
@@ -541,7 +541,7 @@ export class DevolucionesService {
           throw new ConflictException('La devolución cambió mientras se recibía');
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'RECIBIR',
             entidadAfectada: 'DevolucionCliente',
@@ -704,7 +704,7 @@ export class DevolucionesService {
           throw new ConflictException('La devolución cambió mientras se reembolsaba');
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'REEMBOLSO',
             entidadAfectada: 'DevolucionCliente',
@@ -841,7 +841,7 @@ export class DevolucionesService {
           throw new ConflictException('La devolución cambió mientras se reembolsaba');
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'REEMBOLSO',
             entidadAfectada: 'DevolucionCliente',
@@ -982,7 +982,7 @@ export class DevolucionesService {
         if (updated.count !== 1) throw new ConflictException('La devolución cambió mientras tanto');
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'CAMBIO',
             entidadAfectada: 'DevolucionCliente',
@@ -1118,7 +1118,7 @@ export class DevolucionesService {
         });
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion,
             entidadAfectada: 'DevolucionCliente',

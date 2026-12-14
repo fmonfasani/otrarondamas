@@ -151,7 +151,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
   const mkLegacyUser = async (companyId: string, label: string) => {
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S V1-06 ${label}`,
         email: `s-v1-06-${label}-${suffix}@example.test`,
         activo: true,
@@ -245,7 +245,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     // Stage B3 (#168): every order transition is in the audit trail.
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
     await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
@@ -555,7 +555,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     // ACTIVE Membership of company A. Orders record that Usuario as the one who confirmed, and
     // since ADR-DAT-020 that reference carries the business: the context is refused.
     const legacy = await prisma.usuario.findUniqueOrThrow({ where: { id: crossUsuario.id } });
-    expect(legacy.empresaId).toBe(companyB.id);
+    expect(legacy.businessId).toBe(companyB.id);
 
     await expect(
       orders.updateStatus(

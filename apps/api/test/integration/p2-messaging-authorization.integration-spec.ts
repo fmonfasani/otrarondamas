@@ -99,7 +99,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
   ): Promise<Actor> => {
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: business,
+        businessId: business,
         nombre: `P2 ${label} ${suffix}`,
         email: `p2-${label}-${suffix}@example.test`,
         activo: true,

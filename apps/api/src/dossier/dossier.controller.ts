@@ -116,7 +116,7 @@ export class DossierController {
   @UseGuards(BusinessContextGuard)
   async listPending(@ExtractBusinessContext() businessId: string) {
     const users = await this.prisma.usuario.findMany({
-      where: { empresaId: businessId, estadoLegajo: 'PENDIENTE' },
+      where: { businessId: businessId, estadoLegajo: 'PENDIENTE' },
       include: { Legajo: { include: { DocumentoLegajo: true } } },
     });
     return users.map((u) => ({
@@ -145,7 +145,7 @@ export class DossierController {
     @CurrentUser() approver?: AuthenticatedUser,
   ) {
     const userRecord = await this.prisma.usuario.findFirst({
-      where: { id: userId, empresaId: businessId },
+      where: { id: userId, businessId: businessId },
     });
     if (!userRecord) {
       throw new NotFoundException('Usuario no encontrado');
@@ -160,7 +160,7 @@ export class DossierController {
     }
 
     const updated = await this.prisma.usuario.updateMany({
-      where: { id: userId, empresaId: businessId },
+      where: { id: userId, businessId: businessId },
       data: { estadoLegajo: 'APROBADO' },
     });
     if (updated.count !== 1) {
@@ -196,7 +196,7 @@ export class DossierController {
     @CurrentUser() actor?: AuthenticatedUser,
   ) {
     const userRecord = await this.prisma.usuario.findFirst({
-      where: { id: userId, empresaId: businessId },
+      where: { id: userId, businessId: businessId },
       select: { id: true, nombre: true, rol: true, estadoLegajo: true },
     });
     if (!userRecord) {
@@ -207,7 +207,7 @@ export class DossierController {
     }
     const motivo = dto.motivo.trim();
     const updated = await this.prisma.usuario.updateMany({
-      where: { id: userId, empresaId: businessId, estadoLegajo: 'PENDIENTE' },
+      where: { id: userId, businessId: businessId, estadoLegajo: 'PENDIENTE' },
       data: { estadoLegajo: 'RECHAZADO' },
     });
     if (updated.count !== 1) {
@@ -247,7 +247,7 @@ export class DossierController {
     const document = await this.prisma.documentoLegajo.findFirst({
       where: {
         id: documentId,
-        Legajo: { Usuario: { empresaId: businessId } },
+        Legajo: { Usuario: { businessId: businessId } },
       },
       include: { Legajo: { include: { Usuario: true } } },
     });

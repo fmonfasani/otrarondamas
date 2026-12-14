@@ -25,7 +25,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
     businessIds.push(empresa.id);
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: empresa.id,
+        businessId: empresa.id,
         nombre: `P11-2 ${label}`,
         email: `p11-2-${label}-${tag}@example.test`,
       },
@@ -77,7 +77,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       await prisma.refund.deleteMany({ where });
       await prisma.payment.deleteMany({ where });
       await prisma.venta.deleteMany({ where });
-      await prisma.usuario.deleteMany({ where: { empresaId: { in: businessIds } } });
+      await prisma.usuario.deleteMany({ where: { businessId: { in: businessIds } } });
       await prisma.empresa.deleteMany({ where: { id: { in: businessIds } } });
       await prisma.$disconnect();
     }

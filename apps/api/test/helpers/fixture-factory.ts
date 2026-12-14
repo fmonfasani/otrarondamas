@@ -237,7 +237,7 @@ export class FixtureFactory {
     return await this.prisma.usuario.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         nombre: overrides?.nombre || `User-${namespace.substring(0, 8)}`,
         email: overrides?.email || `user-${namespace.substring(0, 8)}@test.com`,
         passwordHash: overrides?.passwordHash || 'hashed-password',
@@ -443,7 +443,7 @@ export class FixtureFactory {
     await this.prisma.roleTemplate.deleteMany({
       where: { businessId: tenantId },
     });
-    await this.prisma.usuario.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.usuario.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.proveedor.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.producto.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.subtipo.deleteMany({ where: { businessId: tenantId } });

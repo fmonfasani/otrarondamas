@@ -25,7 +25,7 @@ describe('P40 — gestión de categorías', () => {
   async function owner(key: string, companyId: string, permisos: string[]) {
     const email = `p40-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: key, email, activo: true, rol: 'OWNER' },
+      data: { businessId: companyId, nombre: key, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     usuarioIds.push(usuario.id);
@@ -105,7 +105,7 @@ describe('P40 — gestión de categorías', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const companies = Object.values(shops);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
@@ -176,7 +176,7 @@ describe('P40 — gestión de categorías', () => {
       .expect(200);
 
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: shops.shop, accion: { startsWith: 'CATEGORIA_' } },
+      where: { businessId: shops.shop, accion: { startsWith: 'CATEGORIA_' } },
       select: { accion: true },
     });
     expect(audit.map((e) => e.accion).sort((x, y) => x.localeCompare(y))).toEqual([
@@ -186,7 +186,7 @@ describe('P40 — gestión de categorías', () => {
       'CATEGORIA_EDITADA',
     ]);
     const movedAudit = await prisma.auditLog.count({
-      where: { empresaId: shops.shop, accion: 'PRODUCTOS_MOVIDOS' },
+      where: { businessId: shops.shop, accion: 'PRODUCTOS_MOVIDOS' },
     });
     expect(movedAudit).toBe(2);
   });

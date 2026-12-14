@@ -20,7 +20,7 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
     system = new PrismaService();
     app = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
     await Promise.all([system.$connect(), app.$connect()]);
-    ({ empresaId } = await system.$transaction((tx) =>
+    ({ businessId: empresaId } = await system.$transaction((tx) =>
       createBusinessWithOwner(tx, {
         nombre: 'P18-2 Precisión',
         slug: 'p18-2-precision',

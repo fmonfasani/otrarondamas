@@ -653,7 +653,7 @@ export class OrdersService {
 
           await tx.auditLog.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               usuarioId: userId,
               accion: 'CANCELAR_ORDEN',
               entidadAfectada: 'Pedido',
@@ -800,7 +800,7 @@ export class OrdersService {
     });
     await tx.auditLog.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         usuarioId: userId,
         accion: 'CREATE',
         entidadAfectada: 'Venta',

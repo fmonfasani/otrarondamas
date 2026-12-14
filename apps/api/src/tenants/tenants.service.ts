@@ -29,7 +29,7 @@ export class TenantsService {
 
       return [
         {
-          id: user.empresaId,
+          id: user.businessId,
           nombre: user.Empresa.nombre,
           role: 'owner',
           createdAt: user.createdAt,
@@ -52,9 +52,9 @@ export class TenantsService {
   async validateUserAccess(usuarioId: string, empresaId: string) {
     const userEmpresa = await this.prisma.userEmpresa.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId,
-          empresaId,
+          businessId: empresaId,
         },
       },
     });
@@ -63,10 +63,10 @@ export class TenantsService {
       // Fallback: check if it's the user's current empresaId
       const user = await this.prisma.usuario.findUnique({
         where: { id: usuarioId },
-        select: { empresaId: true, activo: true },
+        select: { businessId: true, activo: true },
       });
 
-      if (!user || !user.activo || user.empresaId !== empresaId) {
+      if (!user || !user.activo || user.businessId !== empresaId) {
         throw new ForbiddenException('No tienes acceso a esta empresa');
       }
     }
@@ -85,9 +85,9 @@ export class TenantsService {
       // Check if user already has UserEmpresa records
       const existing = await this.prisma.userEmpresa.findUnique({
         where: {
-          usuarioId_empresaId: {
+          usuarioId_businessId: {
             usuarioId: user.id,
-            empresaId: user.empresaId,
+            businessId: user.businessId,
           },
         },
       });
@@ -97,7 +97,7 @@ export class TenantsService {
         await this.prisma.userEmpresa.create({
           data: {
             usuarioId: user.id,
-            empresaId: user.empresaId,
+            businessId: user.businessId,
             role: 'owner', // Existing users get owner role by default
           },
         });

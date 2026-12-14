@@ -14,8 +14,8 @@ describe('DossierService — first access from two requests at once', () => {
         findUniqueOrThrow: jest.fn().mockResolvedValue(dossier),
         create,
       },
-      usuario: { findUniqueOrThrow: jest.fn().mockResolvedValue({ empresaId: 'e-1' }) },
-      cliente: { findUniqueOrThrow: jest.fn().mockResolvedValue({ empresaId: 'e-1' }) },
+      usuario: { findUniqueOrThrow: jest.fn().mockResolvedValue({ businessId: 'e-1' }) },
+      cliente: { findUniqueOrThrow: jest.fn().mockResolvedValue({ businessId: 'e-1' }) },
     };
     return { prisma, dossiers: new DossierService(prisma as unknown as PrismaService) };
   }

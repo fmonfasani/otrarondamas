@@ -151,11 +151,11 @@ export class TeamManagementService {
       // The legacy account mirrors the role, as on activation (invitations.service).
       if (member.User.usuarioId) {
         await tx.usuario.updateMany({
-          where: { id: member.User.usuarioId, empresaId: context.businessId },
+          where: { id: member.User.usuarioId, businessId: context.businessId },
           data: { rol: role },
         });
         await tx.userEmpresa.updateMany({
-          where: { usuarioId: member.User.usuarioId, empresaId: context.businessId },
+          where: { usuarioId: member.User.usuarioId, businessId: context.businessId },
           data: { role: role === 'ADMIN' ? 'admin' : 'user' },
         });
       }
@@ -365,7 +365,7 @@ export class TeamManagementService {
       // The legacy account stops working too (PermissionsGuard refuses inactive accounts).
       if (from.User.usuarioId) {
         await tx.usuario.updateMany({
-          where: { id: from.User.usuarioId, empresaId: context.businessId },
+          where: { id: from.User.usuarioId, businessId: context.businessId },
           data: { activo: false },
         });
       }

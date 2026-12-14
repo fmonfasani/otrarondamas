@@ -31,7 +31,7 @@ export interface DevTicket {
   proximaAccion: string | null;
   resolucion: string | null;
   bloqueo: string | null;
-  empresaId: string | null;
+  businessId: string | null;
   pedidoWapsellId: string | null;
   createdAt: string;
   updatedAt: string;

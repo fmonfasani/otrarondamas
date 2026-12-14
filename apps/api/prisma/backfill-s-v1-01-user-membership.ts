@@ -43,7 +43,7 @@ export async function runBackfill(prisma: PrismaClient): Promise<BackfillReport>
   const users = await prisma.usuario.findMany({
     select: {
       id: true,
-      empresaId: true,
+      businessId: true,
       nombre: true,
       email: true,
       passwordHash: true,
@@ -109,13 +109,13 @@ export async function runBackfill(prisma: PrismaClient): Promise<BackfillReport>
     // single legacy validity flag: Usuario.activo.
     const status = u.activo ? 'ACTIVE' : 'SUSPENDED';
     const existing = await prisma.membership.findUnique({
-      where: { userId_businessId: { userId: user.id, businessId: u.empresaId } },
+      where: { userId_businessId: { userId: user.id, businessId: u.businessId } },
     });
     if (existing) {
       report.membershipsExistentes += 1;
     } else {
       await prisma.membership.create({
-        data: { userId: user.id, businessId: u.empresaId, role: u.rol, status },
+        data: { userId: user.id, businessId: u.businessId, role: u.rol, status },
       });
       report.membershipsCreadas += 1;
     }

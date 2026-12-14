@@ -120,13 +120,13 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     });
     if (existing) return existing;
     // The dossier lives in its owner's business (ADR-DAT-020).
-    const { empresaId } = await this.prisma.usuario.findUniqueOrThrow({
+    const { businessId } = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: userId },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
     try {
       return await this.prisma.legajo.create({
-        data: { businessId: empresaId, usuarioId: userId },
+        data: { businessId, usuarioId: userId },
         include: { DocumentoLegajo: true },
       });
     } catch (error) {

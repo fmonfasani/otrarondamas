@@ -57,7 +57,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const user = await prisma.usuario.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-5 U ${label}`,
       email: `p18-5-${label}-${suffix}@example.test`,
     },
@@ -154,7 +154,7 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
       await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
       await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
       await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await Promise.all([prisma?.$disconnect(), tenant?.$disconnect()]);

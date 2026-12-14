@@ -42,7 +42,7 @@ describe('P31 — mensajes programados', () => {
     ).id;
     legacy = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'Equipo P31', email: `p31-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'Equipo P31', email: `p31-${suffix}@example.test` },
       })
     ).id;
     user = (
@@ -68,7 +68,7 @@ describe('P31 — mensajes programados', () => {
     await prisma.membership.deleteMany({ where: { businessId: company } });
     await prisma.user.deleteMany({ where: { id: user } });
     await prisma.cliente.deleteMany({ where: { businessId: company } });
-    await prisma.usuario.deleteMany({ where: { empresaId: company } });
+    await prisma.usuario.deleteMany({ where: { businessId: company } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();
   });

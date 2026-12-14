@@ -88,7 +88,7 @@ export class DevelopmentService {
       where: { DevTicket: null },
       select: {
         id: true,
-        empresaId: true,
+        businessId: true,
         asunto: true,
         detalle: true,
         estado: true,
@@ -111,7 +111,7 @@ export class DevelopmentService {
         alcance: 'HORIZONTAL',
         estado: map[p.estado] ?? 'NUEVO',
         solicitante: 'Owner',
-        empresaId: p.empresaId,
+        businessId: p.businessId,
         pedidoWapsellId: p.id,
         resolucion: p.respuesta,
       })),
@@ -349,7 +349,7 @@ export class DevelopmentService {
         // Same trace in the Business's audit log as answering from the old «Pedidos» page.
         await tx.auditLog.create({
           data: {
-            empresaId: pedido.empresaId,
+            businessId: pedido.businessId,
             usuarioId: actor.id,
             accion: 'PLATFORM_PEDIDO_ATENDIDO',
             entidadAfectada: 'PedidoWapsell',

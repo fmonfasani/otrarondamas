@@ -83,7 +83,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
   ): Promise<Actor> => {
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: business,
+        businessId: business,
         nombre: `Msg participation ${label} ${suffix}`,
         email: `msg-part-${label}-${suffix}@example.test`,
         activo: true,

@@ -53,7 +53,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `user-${Date.now()}@test.com`,
           nombre: 'Usuario Secreto A',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -81,7 +81,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `throw-${Date.now()}@test.com`,
           nombre: 'Usuario Para Lanzar Error',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -106,7 +106,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `noselect-${Date.now()}@test.com`,
           nombre: 'Usuario Sin Select',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -129,7 +129,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `projection-${Date.now()}@test.com`,
           nombre: 'Usuario Con Projection',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -159,7 +159,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `override-${Date.now()}@test.com`,
           nombre: 'Usuario Override Test',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -170,7 +170,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
 
       // The extension injects empresaId: companyA into where
       // So even if someone tries to bypass it, the database enforces it
-      expect(found?.empresaId).toBe(companyA);
+      expect(found?.businessId).toBe(companyA);
     });
   });
 
@@ -184,7 +184,7 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
           email: `legit-${Date.now()}@test.com`,
           nombre: 'Usuario Legítimo',
           rol: 'OWNER',
-          empresaId: companyA,
+          businessId: companyA,
         },
       });
 
@@ -195,13 +195,13 @@ describe('CompanyScopedPrismaService - findUnique Security (B3-FINDUNIQUE)', () 
       expect(found).toBeDefined();
       expect(found?.email).toBe(user.email);
       expect(found?.nombre).toBe('Usuario Legítimo');
-      expect(found?.empresaId).toBe(companyA);
+      expect(found?.businessId).toBe(companyA);
     });
   });
 
   afterAll(async () => {
     if (businessIds.length) {
-      await prisma.usuario.deleteMany({ where: { empresaId: { in: businessIds } } });
+      await prisma.usuario.deleteMany({ where: { businessId: { in: businessIds } } });
       await prisma.empresa.deleteMany({ where: { id: { in: businessIds } } });
     }
     await prisma.$disconnect();

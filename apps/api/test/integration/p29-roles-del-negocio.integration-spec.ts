@@ -30,8 +30,8 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
         ownerEmail: `p29-${tag}-${suffix}@roles.test`,
       }),
     );
-    ids.push(result.empresaId);
-    return result.empresaId;
+    ids.push(result.businessId);
+    return result.businessId;
   };
 
   beforeAll(async () => {
@@ -44,13 +44,13 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
 
   afterAll(async () => {
     await prisma.membership.deleteMany({ where: { businessId: { in: ids } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: { in: ids } } });
     const users = await prisma.usuario.findMany({
-      where: { empresaId: { in: ids } },
+      where: { businessId: { in: ids } },
       select: { id: true },
     });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.rolNegocio.deleteMany({ where: { businessId: { in: ids } } });

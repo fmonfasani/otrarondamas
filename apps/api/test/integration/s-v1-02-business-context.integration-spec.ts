@@ -59,7 +59,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     const mkUser = (companyId: string, tag: string, active: boolean) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-02 ${tag} ${suffix}`,
           email: `s-v1-02-${tag}-${suffix}@example.test`,
           activo: active,
@@ -142,7 +142,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subfamilia.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.familia.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

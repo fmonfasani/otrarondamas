@@ -27,7 +27,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
   async function person(key: string) {
     const email = `rol-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company.id, nombre: `Persona ${key}`, email, activo: true, rol: 'OWNER' },
+      data: { businessId: company.id, nombre: `Persona ${key}`, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({

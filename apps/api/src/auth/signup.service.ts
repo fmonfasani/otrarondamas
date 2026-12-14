@@ -195,7 +195,7 @@ export class SignupService {
       if (perfil) {
         // The structured profile, and the address the store shows (Ajustes → Contacto).
         await tx.empresa.update({
-          where: { id: created.empresaId },
+          where: { id: created.businessId },
           data: {
             configuracion: {
               perfil,
@@ -215,10 +215,10 @@ export class SignupService {
           data: { googleId: input.googleId, fotoUrl: input.fotoUrl ?? null },
         });
       }
-      await recordAudit(tx, created.empresaId, created.usuarioId, {
+      await recordAudit(tx, created.businessId, created.usuarioId, {
         accion: 'NEGOCIO_REGISTRADO',
         entidad: 'Empresa',
-        entidadId: created.empresaId,
+        entidadId: created.businessId,
         despues: {
           nombre: nombreNegocio,
           slug,

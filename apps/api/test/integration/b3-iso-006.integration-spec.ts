@@ -140,7 +140,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     userA = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 ISO006 User A',
         email: `b3-iso006-user-a-${suffix}@example.test`,
       },
@@ -149,7 +149,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     userB = await prisma.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 ISO006 User B',
         email: `b3-iso006-user-b-${suffix}@example.test`,
       },
@@ -181,7 +181,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
   afterAll(async () => {
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
     await prisma.auditLog.deleteMany({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     });
     await prisma.movimientoStock.deleteMany({
       where: { loteId: { in: [batchA.id, batchB.id] } },
@@ -218,33 +218,33 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
     await db.$transaction(async (tx) => {
       const created = await tx.usuario.create({
         data: {
-          empresaId: companyB.id,
+          businessId: companyB.id,
           nombre: 'B3 ISO006 Transaction',
           email,
         },
-        select: { id: true, empresaId: true },
+        select: { id: true, businessId: true },
       });
 
-      expect(created.empresaId).toBe(companyA.id);
+      expect(created.businessId).toBe(companyA.id);
 
       const visible = await tx.usuario.findUnique({
         where: { id: userA.id },
-        select: { id: true, empresaId: true },
+        select: { id: true, businessId: true },
       });
-      expect(visible).toEqual({ id: userA.id, empresaId: companyA.id });
+      expect(visible).toEqual({ id: userA.id, businessId: companyA.id });
 
       const hidden = await tx.usuario.findUnique({
         where: { id: userB.id },
-        select: { id: true, empresaId: true },
+        select: { id: true, businessId: true },
       });
       expect(hidden).toBeNull();
     });
 
     const persisted = await prisma.usuario.findUnique({
       where: { email },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(persisted?.empresaId).toBe(companyA.id);
+    expect(persisted?.businessId).toBe(companyA.id);
     await prisma.usuario.deleteMany({ where: { email } });
   });
 
@@ -289,7 +289,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
       db.$transaction(async (tx) => {
         await tx.usuario.create({
           data: {
-            empresaId: companyA.id,
+            businessId: companyA.id,
             nombre: 'B3 ISO006 Rollback',
             email,
           },

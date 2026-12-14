@@ -70,7 +70,7 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
   ) {
     const email = `p27-${role.toLowerCase()}-${users.length}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId, nombre, email, activo: true, rol: role },
+      data: { businessId: empresaId, nombre, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -209,7 +209,7 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
     if (server && !server.killed) server.kill();
     await new Promise<void>((resolve) => fakeArca.close(() => resolve()));
     await prisma.legajo.deleteMany({ where: { businessId: { in: businesses } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });

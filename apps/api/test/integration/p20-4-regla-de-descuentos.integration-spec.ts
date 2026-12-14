@@ -39,7 +39,7 @@ describe('P20-4 — regla de descuentos', () => {
   async function person(role: 'OWNER' | 'VENDEDOR', key: string, legacy: string[]) {
     const email = `p20-4-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: `P20-4 ${key}`, email, activo: true, rol: role },
+      data: { businessId: shop.id, nombre: `P20-4 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -150,7 +150,7 @@ describe('P20-4 — regla de descuentos', () => {
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [empresaId]);
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { businessId: empresaId } });
     await prisma.ventaItem.deleteMany({ where: { businessId: empresaId } });
@@ -176,7 +176,7 @@ describe('P20-4 — regla de descuentos', () => {
     const saved = await api('patch', '/negocio/precios', 'owner', body).expect(200);
     expect(saved.body).toEqual(body);
     const [entry] = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, accion: 'NEGOCIO_DESCUENTOS_MEDIO_PAGO' },
+      where: { businessId: shop.id, accion: 'NEGOCIO_DESCUENTOS_MEDIO_PAGO' },
     });
     expect(entry.valoresAnteriores).toEqual({ descuentoEfectivo: 0, descuentoTransferencia: 0 });
     expect(entry.valoresPosteriores).toEqual(body);
@@ -247,7 +247,7 @@ describe('P20-4 — regla de descuentos', () => {
     }).expect(200);
     expect(marked.body.esMayorista).toBe(true);
     const [entry] = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, accion: 'CLIENTE_MAYORISTA', entidadId: ids.wholesale },
+      where: { businessId: shop.id, accion: 'CLIENTE_MAYORISTA', entidadId: ids.wholesale },
     });
     expect(entry.valoresAnteriores).toMatchObject({ esMayorista: false });
     expect(entry.valoresPosteriores).toMatchObject({ esMayorista: true });

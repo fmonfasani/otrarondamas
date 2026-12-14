@@ -126,7 +126,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
     otherCompany = await newCompany('b');
     legacyOwner = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'P11-5 Owner',
         email: `p11-5-owner-${suffix}@example.test`,
         activo: true,

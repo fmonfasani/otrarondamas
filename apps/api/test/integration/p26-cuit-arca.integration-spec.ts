@@ -88,7 +88,7 @@ describe('P26 — CUIT validado con ARCA', () => {
   async function staff(empresaId: string, role: 'OWNER' | 'ADMIN', tag: string) {
     const email = `p26-${tag}-${role.toLowerCase()}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId, nombre: role, email, activo: true, rol: role },
+      data: { businessId: empresaId, nombre: role, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -243,7 +243,7 @@ describe('P26 — CUIT validado con ARCA', () => {
     if (server && !server.killed) server.kill();
     await new Promise<void>((resolve) => fakeArca.close(() => resolve()));
     await new Promise<void>((resolve) => fakeMp.close(() => resolve()));
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });
@@ -301,7 +301,7 @@ describe('P26 — CUIT validado con ARCA', () => {
     // One access ticket serves every lookup for 12 hours.
     expect(wsaaCalls).toBe(1);
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, entidadAfectada: 'Empresa' },
+      where: { businessId: shop.id, entidadAfectada: 'Empresa' },
       orderBy: { createdAt: 'asc' },
       select: { accion: true },
     });

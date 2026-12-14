@@ -661,7 +661,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     const uniqueEmail = `${suffix}-${email}`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `Test User ${suffix}`,
         email: uniqueEmail,
         activo: true,
@@ -769,7 +769,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     // Create user for orders/sales
     const usuario = await db.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `Test User for Company ${companyId}`,
         email: `user-${companyId}@test.com`,
         passwordHash: 'hashed_password',

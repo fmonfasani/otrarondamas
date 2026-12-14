@@ -57,7 +57,7 @@ export class AuthorizationsService {
       );
     }
 
-    if (authorizer.empresaId !== companyId) {
+    if (authorizer.businessId !== companyId) {
       // The credentials were valid, but belong to a user of ANOTHER company —
       // a working login is not enough, it must be someone from the same company
       // as the operation being authorized.

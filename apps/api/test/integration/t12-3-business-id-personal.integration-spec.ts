@@ -59,7 +59,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
       });
       const usuario = await system.usuario.create({
         data: {
-          empresaId: id,
+          businessId: id,
           nombre: `T12-3P ${label}`,
           email: `t12-3p-${label}-${suffix}@example.test`,
         },
@@ -74,11 +74,11 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
   afterAll(async () => {
     const ids = [A?.id, B?.id].filter(Boolean) as string[];
     const businessId = { in: ids };
-    await system.auditLog.deleteMany({ where: { empresaId: businessId } });
+    await system.auditLog.deleteMany({ where: { businessId: businessId } });
     await system.rolNegocioPermiso.deleteMany({ where: { businessId } });
     await system.rolNegocio.deleteMany({ where: { businessId } });
     await system.autorizacion.deleteMany({ where: { businessId } });
-    await system.usuario.deleteMany({ where: { empresaId: businessId } });
+    await system.usuario.deleteMany({ where: { businessId: businessId } });
     await system.empresa.deleteMany({ where: { id: businessId } });
     await system.$disconnect();
   });
@@ -191,7 +191,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     const audit = (autorizacionId: string) =>
       system.auditLog.create({
         data: {
-          empresaId: A.id,
+          businessId: A.id,
           accion: 'T12-3P',
           entidadAfectada: 'Autorizacion',
           autorizacionId,

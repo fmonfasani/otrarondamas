@@ -152,7 +152,7 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
     ).id;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Owner',
         email: `p21-owner-${suffix}@example.test`,
         activo: true,

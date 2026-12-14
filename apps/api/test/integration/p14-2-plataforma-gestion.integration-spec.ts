@@ -42,7 +42,7 @@ describe('P14-2 — gestión de la plataforma', () => {
     const email = `p14-2-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `Nombre ${key}`,
         email,
         activo: true,
@@ -137,13 +137,13 @@ describe('P14-2 — gestión de la plataforma', () => {
     // By Business, so a half-done setup is cleaned too.
     const usuarioIds = (
       await prisma.usuario.findMany({
-        where: { empresaId: { in: companies } },
+        where: { businessId: { in: companies } },
         select: { id: true },
       })
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
     await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });

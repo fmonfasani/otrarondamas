@@ -183,7 +183,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
   const mkLegacyUser = async (companyId: string, label: string) => {
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: `S V1-07 ${label}`,
         email: `s-v1-07-${label}-${suffix}@example.test`,
         activo: true,
@@ -303,7 +303,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
@@ -390,7 +390,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
       where: { entidadId: sale.id, accion: 'CREATE' },
     });
     expect(audit).toHaveLength(1);
-    expect(audit[0]).toMatchObject({ empresaId: companyA.id, usuarioId: usuarioA.id });
+    expect(audit[0]).toMatchObject({ businessId: companyA.id, usuarioId: usuarioA.id });
   });
 
   it('SBC-04: create with a B product or a B customer fails closed (404) and persists nothing', async () => {
@@ -645,7 +645,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
       where: { entidadId: result.pago.id, accion: 'PAGO' },
     });
     expect(audit).toHaveLength(1);
-    expect(audit[0].empresaId).toBe(companyA.id);
+    expect(audit[0].businessId).toBe(companyA.id);
     expect(await cashMovements(result.pago.id)).toHaveLength(0);
   });
 
@@ -904,7 +904,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const productA = await mkProduct(companyA.id, hierA);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
     const legacy = await prisma.usuario.findUniqueOrThrow({ where: { id: crossUsuario.id } });
-    expect(legacy.empresaId).toBe(companyB.id);
+    expect(legacy.businessId).toBe(companyB.id);
 
     await expect(
       sales.create(

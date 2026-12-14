@@ -45,7 +45,7 @@ describe('P20-3 — ofertas con fecha', () => {
   async function person(role: 'OWNER' | 'VENDEDOR', key: string, legacy: string[]) {
     const email = `p20-3-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: `P20-3 ${key}`, email, activo: true, rol: role },
+      data: { businessId: shop.id, nombre: `P20-3 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -143,13 +143,13 @@ describe('P20-3 — ofertas con fecha', () => {
     const companies = [shop.id, other.id];
     const usuarioIds = (
       await prisma.usuario.findMany({
-        where: { empresaId: { in: companies } },
+        where: { businessId: { in: companies } },
         select: { id: true },
       })
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     // The counter sale moved stock in the name of a person: its movements go before the people.
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
@@ -196,7 +196,7 @@ describe('P20-3 — ofertas con fecha', () => {
     const created = await offer('owner', yerba).expect(201);
     ids.yerbaOffer = created.body.id;
     const [entry] = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, accion: 'OFERTA_CREADA', entidadId: ids.yerbaOffer },
+      where: { businessId: shop.id, accion: 'OFERTA_CREADA', entidadId: ids.yerbaOffer },
     });
     expect(entry.valoresPosteriores).toMatchObject({
       nombre: 'Semana de la yerba',
@@ -330,7 +330,7 @@ describe('P20-3 — ofertas con fecha', () => {
       .set('Authorization', people.owner.auth)
       .expect(409);
     const ended = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, accion: 'OFERTA_TERMINADA', entidadId: ids.yerbaOffer },
+      where: { businessId: shop.id, accion: 'OFERTA_TERMINADA', entidadId: ids.yerbaOffer },
     });
     expect(ended).toHaveLength(1);
     // The sale made under the offer still points at it.

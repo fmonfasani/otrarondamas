@@ -9,7 +9,7 @@ async function main() {
       id: true,
       email: true,
       nombre: true,
-      empresaId: true,
+      businessId: true,
       rol: true,
       activo: true,
     },
@@ -31,7 +31,7 @@ async function main() {
 
   await prisma.membership.upsert({
     where: {
-      userId_businessId: { userId: user.id, businessId: owner.empresaId },
+      userId_businessId: { userId: user.id, businessId: owner.businessId },
     },
     update: {
       role: owner.rol,
@@ -39,7 +39,7 @@ async function main() {
     },
     create: {
       userId: user.id,
-      businessId: owner.empresaId,
+      businessId: owner.businessId,
       role: owner.rol,
       status: 'ACTIVE',
     },
@@ -48,13 +48,13 @@ async function main() {
   await prisma.cliente.upsert({
     where: {
       businessId_email: {
-        businessId: owner.empresaId,
+        businessId: owner.businessId,
         email: 'messaging-e2e-customer@otrarondamas.com',
       },
     },
     update: { nombre: 'Cliente E2E Mensajería', activo: true },
     create: {
-      businessId: owner.empresaId,
+      businessId: owner.businessId,
       nombre: 'Cliente E2E Mensajería',
       email: 'messaging-e2e-customer@otrarondamas.com',
       telefono: '1100000000',

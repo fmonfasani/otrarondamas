@@ -34,7 +34,7 @@ describe('P35 — Gestión de Desarrollo (decisiones, riesgos, dependencias, tab
     companies.push(e.id);
     const email = `p35-${tag}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: e.id, nombre: `Nombre ${tag}`, email, activo: true, rol: 'OWNER' },
+      data: { businessId: e.id, nombre: `Nombre ${tag}`, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -66,12 +66,12 @@ describe('P35 — Gestión de Desarrollo (decisiones, riesgos, dependencias, tab
     await prisma.devTicket.deleteMany({ where: { id: { in: made.tickets } } });
     await prisma.devProyecto.deleteMany({ where: { id: { in: made.proyectos } } });
     const users = await prisma.usuario.findMany({
-      where: { empresaId: { in: companies } },
+      where: { businessId: { in: companies } },
       select: { id: true },
     });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

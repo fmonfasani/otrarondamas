@@ -46,7 +46,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     });
     legacyOwner = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Owner',
         email: `s-v1-02-owner-${suffix}@example.test`,
         activo: true,
@@ -75,19 +75,19 @@ describe('S-V1-02 — team invitations end to end', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const usuarios = await prisma.usuario.findMany({
-      where: { empresaId: company.id },
+      where: { businessId: company.id },
       select: { id: true },
     });
     const ids = usuarios.map((u) => u.id);
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: ids } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: company.id } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: company.id } });
     await prisma.invitacion.deleteMany({ where: { businessId: company.id } });
     await prisma.legajo.deleteMany({ where: { usuarioId: { in: ids } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: ids } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: company.id } });
+    await prisma.usuario.deleteMany({ where: { businessId: company.id } });
     // OR-B4-041: these operations now leave audit entries.
-    await prisma.auditLog.deleteMany({ where: { empresaId: company.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: company.id } });
     await prisma.empresa.deleteMany({ where: { id: company.id } });
     await prisma.$disconnect();
   });
@@ -124,7 +124,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     expect(usuario).toMatchObject({
       rol: 'VENDEDOR',
       estadoLegajo: 'PENDIENTE',
-      empresaId: company.id,
+      businessId: company.id,
     });
     const user = await prisma.user.findUnique({
       where: { usuarioId: usuario?.id },
@@ -224,7 +224,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     const membership = await prisma.membership.findUnique({ where: { id: vale.membershipId } });
     expect(membership?.role).toBe('GESTOR_DE_STOCK');
     const audit = await prisma.auditLog.findFirst({
-      where: { empresaId: company.id, accion: 'EQUIPO_ROL_CAMBIADO' },
+      where: { businessId: company.id, accion: 'EQUIPO_ROL_CAMBIADO' },
     });
     expect(audit?.entidadId).toBe(vale.membershipId);
   });
@@ -283,7 +283,7 @@ describe('S-V1-02 — team invitations end to end', () => {
       .send({ token: secondToken, nombre: 'X', password })
       .expect(400);
     const actions = await prisma.auditLog.findMany({
-      where: { empresaId: company.id, entidadId: id },
+      where: { businessId: company.id, entidadId: id },
       select: { accion: true },
     });
     expect(actions.map((a) => a.accion)).toEqual(
@@ -332,7 +332,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     const again = await prisma.usuario.findUnique({ where: { id } });
     expect(again?.estadoLegajo).toBe('PENDIENTE');
     const audit = await prisma.auditLog.findFirst({
-      where: { empresaId: company.id, accion: 'LEGAJO_RECHAZADO', entidadId: id },
+      where: { businessId: company.id, accion: 'LEGAJO_RECHAZADO', entidadId: id },
     });
     expect(audit).not.toBeNull();
   });
@@ -376,7 +376,7 @@ describe('S-V1-02 — team invitations end to end', () => {
   it('an Admin invites only once the Owner allows it, and never as Administrador', async () => {
     const adminLegacy = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Ana Admin',
         email: `s-v1-02-admin-${suffix}@example.test`,
         activo: true,
@@ -440,7 +440,7 @@ describe('S-V1-02 — team invitations end to end', () => {
       .expect(200);
     await invite('REPARTIDOR', 4).expect(403);
     const audits = await prisma.auditLog.count({
-      where: { empresaId: company.id, accion: 'EQUIPO_DELEGACION_ROLES' },
+      where: { businessId: company.id, accion: 'EQUIPO_DELEGACION_ROLES' },
     });
     expect(audits).toBe(2);
   });

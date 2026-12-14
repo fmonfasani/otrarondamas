@@ -243,7 +243,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-07 HTTP ${tag} ${suffix}`,
           email: `s-v1-07-http-${tag}-${suffix}@example.test`,
           activo: true,
@@ -341,7 +341,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
@@ -357,7 +357,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
     if (server && !server.killed) server.kill();
@@ -537,7 +537,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(Number(movements[0].cantidad)).toBe(4);
     expect(
       await prisma.auditLog.count({
-        where: { entidadId: res.body.id, accion: 'CREATE', empresaId: companyA.id },
+        where: { entidadId: res.body.id, accion: 'CREATE', businessId: companyA.id },
       }),
     ).toBe(1);
   });
@@ -767,7 +767,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       where: { entidadId: res.body.pago.id, accion: 'PAGO' },
     });
     expect(audit).toHaveLength(1);
-    expect(audit[0].empresaId).toBe(companyA.id);
+    expect(audit[0].businessId).toBe(companyA.id);
     // Non-cash payments must not affect the cash drawer.
     expect(await cashMovements(res.body.pago.id)).toHaveLength(0);
   });
@@ -1169,7 +1169,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const productA = await mkProduct(companyA.id, hierA);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
     const legacy = await prisma.usuario.findUniqueOrThrow({ where: { id: legacyCrossUser.id } });
-    expect(legacy.empresaId).toBe(companyB.id);
+    expect(legacy.businessId).toBe(companyB.id);
 
     await request(BASE)
       .post('/ventas')

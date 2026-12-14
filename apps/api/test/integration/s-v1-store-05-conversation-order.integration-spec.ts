@@ -70,7 +70,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
     });
     legacyOwner = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: `STORE-V1-05 Owner ${suffix}`,
         email: `store-v1-05-owner-${suffix}@example.test`,
         activo: true,

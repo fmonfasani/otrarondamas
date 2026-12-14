@@ -66,7 +66,7 @@ describe('companyScopeExtension unique-read ownership', () => {
   it('rejects a foreign-company record independently of the caller select', async () => {
     const client = {
       usuario: {
-        findUnique: jest.fn().mockResolvedValue({ empresaId: 'empresa-b' }),
+        findUnique: jest.fn().mockResolvedValue({ businessId: 'empresa-b' }),
       },
     };
 
@@ -76,7 +76,7 @@ describe('companyScopeExtension unique-read ownership', () => {
 
     expect(client.usuario.findUnique).toHaveBeenCalledWith({
       where: { id: 'usuario-1' },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
   });
 
@@ -100,7 +100,7 @@ describe('companyScopeExtension unique-read ownership', () => {
   it('accepts a record owned by the authenticated tenant', async () => {
     const client = {
       usuario: {
-        findUnique: jest.fn().mockResolvedValue({ empresaId: 'empresa-a' }),
+        findUnique: jest.fn().mockResolvedValue({ businessId: 'empresa-a' }),
       },
     };
 

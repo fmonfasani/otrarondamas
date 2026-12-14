@@ -40,7 +40,7 @@ describe('P15-1 — auditoría del negocio', () => {
   ) {
     const email = `p15-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -100,7 +100,7 @@ describe('P15-1 — auditoría del negocio', () => {
     // An entry carrying a secret, as older code could have written.
     await prisma.auditLog.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         usuarioId: people.owner.usuarioId,
         accion: 'UPDATE',
         entidadAfectada: 'Usuario',
@@ -118,13 +118,13 @@ describe('P15-1 — auditoría del negocio', () => {
     const companies = [shop.id, other.id];
     const usuarioIds = (
       await prisma.usuario.findMany({
-        where: { empresaId: { in: companies } },
+        where: { businessId: { in: companies } },
         select: { id: true },
       })
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.aperturaCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
@@ -147,7 +147,7 @@ describe('P15-1 — auditoría del negocio', () => {
     await api('patch', `/memberships/${people.seller.membershipId}/suspend`, 'owner').expect(200);
 
     const rows = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id },
+      where: { businessId: shop.id },
       select: {
         accion: true,
         usuarioId: true,
@@ -210,7 +210,7 @@ describe('P15-1 — auditoría del negocio', () => {
       new Set([people.admin.usuarioId]),
     );
     const ownerEntry = await prisma.auditLog.findFirst({
-      where: { empresaId: shop.id, usuarioId: people.owner.usuarioId },
+      where: { businessId: shop.id, usuarioId: people.owner.usuarioId },
       select: { id: true },
     });
     await api('get', `/auditoria/${ownerEntry!.id}`, 'admin').expect(404);
@@ -221,7 +221,7 @@ describe('P15-1 — auditoría del negocio', () => {
     const res = await api('get', '/auditoria', 'otherOwner').expect(200);
     expect(res.body.total).toBe(0);
     const entry = await prisma.auditLog.findFirst({
-      where: { empresaId: shop.id },
+      where: { businessId: shop.id },
       select: { id: true },
     });
     await api('get', `/auditoria/${entry!.id}`, 'otherOwner').expect(404);
@@ -229,7 +229,7 @@ describe('P15-1 — auditoría del negocio', () => {
 
   it('shows what changed and hides secrets', async () => {
     const entry = await prisma.auditLog.findFirst({
-      where: { empresaId: shop.id, accion: 'UPDATE', entidadAfectada: 'Usuario' },
+      where: { businessId: shop.id, accion: 'UPDATE', entidadAfectada: 'Usuario' },
       select: { id: true },
     });
     const res = await api('get', `/auditoria/${entry!.id}`, 'owner').expect(200);
@@ -251,7 +251,7 @@ describe('P15-1 — auditoría del negocio', () => {
     expect(
       await prisma.auditLog.count({
         where: {
-          empresaId: shop.id,
+          businessId: shop.id,
           accion: 'AUDITORIA_EXPORTADA',
           usuarioId: people.owner.usuarioId,
         },

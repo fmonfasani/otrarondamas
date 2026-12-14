@@ -121,7 +121,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-05 INV HTTP ${tag} ${suffix}`,
           email: `s-v1-05-inv-http-${tag}-${suffix}@example.test`,
           activo: true,
@@ -261,7 +261,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
@@ -272,7 +272,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `inv-http-${suffix}` } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
     if (server && !server.killed) server.kill();

@@ -56,7 +56,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   });
   const usuario = await prisma.usuario.create({
     data: {
-      empresaId: id,
+      businessId: id,
       nombre: `P18-9 ${label}`,
       email: `p18-9-${label}-${suffix}@example.test`,
     },
@@ -119,7 +119,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
 
   afterAll(async () => {
     const empresaId = { in: [A?.id, B?.id].filter(Boolean) as string[] };
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.notificationPreference.deleteMany({ where: { businessId: empresaId } });
     await prisma.phoneNumber.deleteMany({ where: { businessId: empresaId } });
     await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
@@ -131,7 +131,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     });
     await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     if (roleTemplateId) await prisma.roleTemplate.delete({ where: { id: roleTemplateId } });
     if (capabilityDefId) {
@@ -226,7 +226,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
       await rejection(
         prisma.auditLog.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             accion: 'P18_9',
             entidadAfectada: 'Autorizacion',
             autorizacionId: B.authorization,
@@ -248,7 +248,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
       await rejection(
         prisma.auditLog.create({
           data: {
-            empresaId: A.id,
+            businessId: A.id,
             usuarioId: B.usuario,
             accion: 'PLATFORM_VIEW',
             entidadAfectada: 'Empresa',

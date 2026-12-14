@@ -54,7 +54,7 @@ export class AuditReportingService {
 
     // Build filter: enforce businessId, apply user filter if needed
     const whereFilter: Prisma.AuditLogWhereInput = {
-      empresaId: businessId,
+      businessId: businessId,
       accion: filters.accion ? { equals: filters.accion } : undefined,
       entidadAfectada: filters.entidad ? { equals: filters.entidad } : undefined,
       createdAt: {
@@ -106,7 +106,7 @@ export class AuditReportingService {
     const log = await this.prisma.auditLog.findFirst({
       where: {
         id,
-        empresaId: businessId,
+        businessId: businessId,
       },
       include: {
         Usuario: {
@@ -157,7 +157,7 @@ export class AuditReportingService {
     const groupBy = filters.group_by || 'dia';
 
     const baseWhere: Prisma.AuditLogWhereInput = {
-      empresaId: businessId,
+      businessId: businessId,
       createdAt: {
         gte: dateGte,
         lte: dateLte,
@@ -271,7 +271,7 @@ export class AuditReportingService {
     const userExists = await this.prisma.usuario.findFirst({
       where: {
         id: targetUserId,
-        empresaId: businessId,
+        businessId: businessId,
       },
     });
 
@@ -306,7 +306,7 @@ export class AuditReportingService {
     }
 
     const whereFilter: Prisma.AuditLogWhereInput = {
-      empresaId: businessId,
+      businessId: businessId,
       usuarioId: targetUserId,
       createdAt: {
         gte: dateGte,
@@ -347,7 +347,7 @@ export class AuditReportingService {
   ): AuditLogDto {
     return {
       id: log.id,
-      businessId: log.empresaId,
+      businessId: log.businessId,
       accion: log.accion,
       entidad: log.entidadAfectada,
       entityId: log.entidadId || undefined,

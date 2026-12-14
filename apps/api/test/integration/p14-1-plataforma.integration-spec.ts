@@ -34,7 +34,7 @@ describe('P14-1 — administración de la plataforma', () => {
   async function person(companyId: string, role: 'OWNER' | 'VENDEDOR', key: string) {
     const email = `p14-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -141,7 +141,7 @@ describe('P14-1 — administración de la plataforma', () => {
     });
     const companies = [hq.id, shopA.id, shopB.id, ...created.map((c) => c.id)];
     const newOwners = await prisma.usuario.findMany({
-      where: { empresaId: { in: created.map((c) => c.id) } },
+      where: { businessId: { in: created.map((c) => c.id) } },
       select: { id: true },
     });
     for (const o of newOwners)
@@ -149,9 +149,9 @@ describe('P14-1 — administración de la plataforma', () => {
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     // OR-B4-060: every Business now starts with its role templates.
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
@@ -174,7 +174,7 @@ describe('P14-1 — administración de la plataforma', () => {
       await get(path, `Bearer ${signCustomerToken(customer.id, shopA.id)}`).expect(403);
     }
     expect(
-      await prisma.auditLog.count({ where: { empresaId: shopA.id, accion: 'PLATFORM_VIEW' } }),
+      await prisma.auditLog.count({ where: { businessId: shopA.id, accion: 'PLATFORM_VIEW' } }),
     ).toBe(0);
   });
 
@@ -257,7 +257,7 @@ describe('P14-1 — administración de la plataforma', () => {
     expect(body).not.toContain(customer.nombre);
     expect(body).not.toContain(customer.email);
     const audit = await prisma.auditLog.findFirst({
-      where: { empresaId: shopA.id, accion: 'PLATFORM_VIEW' },
+      where: { businessId: shopA.id, accion: 'PLATFORM_VIEW' },
     });
     expect(audit).toMatchObject({ usuarioId: people.platform.usuarioId, entidadId: shopA.id });
     await get('/businesses/00000000-0000-4000-8000-000000000000', people.platform.auth).expect(404);
@@ -318,7 +318,7 @@ describe('P14-1 — administración de la plataforma', () => {
         where: { email: valid().ownerEmail },
       });
       expect(owner).toMatchObject({
-        empresaId: res.body.id,
+        businessId: res.body.id,
         rol: 'OWNER',
         estadoLegajo: 'APROBADO',
         passwordHash: null,
@@ -331,7 +331,7 @@ describe('P14-1 — administración de la plataforma', () => {
       ).toBe(1);
       expect(
         await prisma.auditLog.findFirst({
-          where: { empresaId: res.body.id, accion: 'PLATFORM_CREATE' },
+          where: { businessId: res.body.id, accion: 'PLATFORM_CREATE' },
         }),
       ).toMatchObject({ usuarioId: people.platform.usuarioId });
       const expires = new Date(res.body.venceEl).getTime() - Date.now();

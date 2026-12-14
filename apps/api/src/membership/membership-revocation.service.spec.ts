@@ -59,7 +59,7 @@ describe('MembershipRevocationService', () => {
     // OR-B4-041: who suspended whom goes to the audit trail.
     expect(prisma.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        empresaId: 'business-a',
+        businessId: 'business-a',
         usuarioId: 'legacy-owner',
         accion: 'EQUIPO_SUSPENDIDO',
         entidadId: 'membership-target',

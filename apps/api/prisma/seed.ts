@@ -139,7 +139,7 @@ async function main() {
     where: { email: 'owner@otrarondamas.com' },
     update: {},
     create: {
-      empresaId: company.id,
+      businessId: company.id,
       nombre: 'Dueño de Prueba',
       email: 'owner@otrarondamas.com',
       passwordHash: hashedPassword,
@@ -155,7 +155,7 @@ async function main() {
     where: { email: 'seller@otrarondamas.com' },
     update: {},
     create: {
-      empresaId: company.id,
+      businessId: company.id,
       nombre: 'Vendedor de Prueba',
       email: 'seller@otrarondamas.com',
       passwordHash: hashedPassword,
@@ -182,7 +182,7 @@ async function main() {
     where: { email: 'owner@demo-aislamiento.com' },
     update: {},
     create: {
-      empresaId: companyIsolation.id,
+      businessId: companyIsolation.id,
       nombre: 'Dueño Empresa Aislamiento',
       email: 'owner@demo-aislamiento.com',
       passwordHash: hashedPassword,

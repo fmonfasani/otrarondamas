@@ -390,7 +390,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
       // Create audit log entries
       await prisma.auditLog.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           usuarioId: userId,
           accion: 'CREATE',
           entidadAfectada: 'Usuario',

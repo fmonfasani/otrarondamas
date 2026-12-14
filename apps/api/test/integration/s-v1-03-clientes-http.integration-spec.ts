@@ -116,7 +116,7 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-03 HTTP ${tag} ${suffix}`,
           email: `s-v1-03-http-${tag}-${suffix}@example.test`,
           activo: true,
@@ -185,7 +185,7 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
     if (server && !server.killed) server.kill();

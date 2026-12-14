@@ -33,7 +33,7 @@ describe('Tenant isolation verification infrastructure', () => {
 
   afterAll(async () => {
     await prisma.usuario.deleteMany({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
     });
     await prisma.empresa.deleteMany({
       where: { id: { in: [companyA.id, companyB.id] } },
@@ -44,24 +44,24 @@ describe('Tenant isolation verification infrastructure', () => {
   it('creates deterministic records for two Business contexts', async () => {
     const userA = await scopedPrisma.forCompany(companyA.id).usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B4 User A',
         email: `b4-a-${Date.now()}@example.test`,
       },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     const userB = await scopedPrisma.forCompany(companyB.id).usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B4 User B',
         email: `b4-b-${Date.now()}@example.test`,
       },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
-    expect(userA.empresaId).toBe(companyA.id);
-    expect(userB.empresaId).toBe(companyB.id);
+    expect(userA.businessId).toBe(companyA.id);
+    expect(userB.businessId).toBe(companyB.id);
   });
 
   it('reads only records belonging to the active Business context', async () => {
@@ -71,12 +71,12 @@ describe('Tenant isolation verification infrastructure', () => {
     await prisma.usuario.createMany({
       data: [
         {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: 'B4 Read A',
           email: markerA,
         },
         {
-          empresaId: companyB.id,
+          businessId: companyB.id,
           nombre: 'B4 Read B',
           email: markerB,
         },
@@ -86,10 +86,10 @@ describe('Tenant isolation verification infrastructure', () => {
     const fromA = await scopedPrisma.forCompany(companyA.id).usuario.findMany({
       where: { email: { in: [markerA, markerB] } },
       orderBy: { email: 'asc' },
-      select: { email: true, empresaId: true },
+      select: { email: true, businessId: true },
     });
 
-    expect(fromA).toEqual([{ email: markerA, empresaId: companyA.id }]);
+    expect(fromA).toEqual([{ email: markerA, businessId: companyA.id }]);
   });
 
   it('fails closed for a unique lookup that resolves to another Business', async () => {
@@ -97,7 +97,7 @@ describe('Tenant isolation verification infrastructure', () => {
 
     await prisma.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B4 Unique B',
         email,
       },
@@ -105,7 +105,7 @@ describe('Tenant isolation verification infrastructure', () => {
 
     const fromA = await scopedPrisma.forCompany(companyA.id).usuario.findUnique({
       where: { email },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     expect(fromA).toBeNull();
@@ -116,7 +116,11 @@ describe('Tenant isolation verification infrastructure', () => {
   describe('findUnique with a projection that omits empresaId', () => {
     const createUser = (empresaId: string, tag: string) =>
       prisma.usuario.create({
-        data: { empresaId, nombre: `B4 ${tag}`, email: `b4-${tag}-${Date.now()}@example.test` },
+        data: {
+          businessId: empresaId,
+          nombre: `B4 ${tag}`,
+          email: `b4-${tag}-${Date.now()}@example.test`,
+        },
         select: { id: true, email: true },
       });
 
@@ -157,7 +161,7 @@ describe('Tenant isolation verification infrastructure', () => {
       const userB = await createUser(companyB.id, 'proj-override');
 
       const fromA = await scopedPrisma.forCompany(companyA.id).usuario.findUnique({
-        where: { id: userB.id, empresaId: companyB.id },
+        where: { id: userB.id, businessId: companyB.id },
         select: { id: true },
       });
 

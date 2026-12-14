@@ -63,7 +63,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
     companyB = await company('b');
     legacyOwner = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `STORE-V1-04 Owner ${suffix}`,
         email: `store-v1-04-owner-${suffix}@example.test`,
         activo: true,

@@ -81,7 +81,7 @@ describe('S-V1-01 — GET /auth/memberships (HTTP, stack real)', () => {
     const mkUser = (tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: `S-V1-01 HTTP ${tag} ${suffix}`,
           email: `s-v1-01-http-${tag}-${suffix}@example.test`,
           activo: true,

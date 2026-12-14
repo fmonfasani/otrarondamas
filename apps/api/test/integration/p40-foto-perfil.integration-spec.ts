@@ -41,7 +41,7 @@ describe('P40 — foto de perfil en los chats', () => {
   async function staff(companyId: string, key: string) {
     const email = `p40-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `P40 ${key}`, email, activo: true, rol: 'OWNER' },
+      data: { businessId: companyId, nombre: `P40 ${key}`, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -121,7 +121,7 @@ describe('P40 — foto de perfil en los chats', () => {
     const businesses = [company, other];
     const usuarioIds = (
       await prisma.usuario.findMany({
-        where: { empresaId: { in: businesses } },
+        where: { businessId: { in: businesses } },
         select: { id: true },
       })
     ).map((u) => u.id);
@@ -130,7 +130,7 @@ describe('P40 — foto de perfil en los chats', () => {
     await prisma.cliente.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.empresa.deleteMany({ where: { id: { in: businesses } } });
     await prisma.compradorToken.deleteMany({ where: { compradorId: buyerId } });
     await prisma.comprador.deleteMany({ where: { id: buyerId } });
