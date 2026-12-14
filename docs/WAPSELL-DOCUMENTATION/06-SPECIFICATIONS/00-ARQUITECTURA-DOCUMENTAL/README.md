@@ -43,6 +43,10 @@ La raíz de 06-SPECIFICATIONS/ conserva su organización actual:
 
 Esta carpeta no reemplaza esas categorías ni mueve documentos. Define la arquitectura documental transversal y los criterios para evolucionar el conjunto.
 
+## Registro de decisiones
+
+- [Decision Register — Wapsell TO-BE v0.1](07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md): 14 decisiones aprobadas como dirección funcional y arquitectónica del TO-BE. La aprobación no autoriza implementación técnica ni cambios productivos.
+
 ## Reglas obligatorias
 
 1. No mover, renombrar ni sobrescribir especificaciones existentes como parte de esta propuesta.
