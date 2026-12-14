@@ -108,9 +108,9 @@ check_api_response_time() {
   local end=$(date +%s%N | cut -b1-13)
   local response_time=$((end - start))
 
-  if [ ${response_time} -lt 1000 ]; then
+  if [[ ${response_time} -lt 1000 ]]; then
     success "API response time: ${response_time}ms"
-  elif [ ${response_time} -lt 3000 ]; then
+  elif [[ ${response_time} -lt 3000 ]]; then
     warning "API response time is slow: ${response_time}ms"
   else
     error "API response time is very slow: ${response_time}ms"
@@ -194,9 +194,9 @@ check_disk_space() {
 
   local usage=$(df / | awk 'NR==2 {print $5}' | sed 's/%//')
 
-  if [ ${usage} -lt 80 ]; then
+  if [[ ${usage} -lt 80 ]]; then
     success "Disk usage: ${usage}%"
-  elif [ ${usage} -lt 90 ]; then
+  elif [[ ${usage} -lt 90 ]]; then
     warning "Disk usage is high: ${usage}%"
   else
     error "Critical disk usage: ${usage}%"
@@ -216,9 +216,9 @@ check_memory_usage() {
   local used=$(free | awk 'NR==2 {print $3}')
   local percent=$((used * 100 / total))
 
-  if [ ${percent} -lt 80 ]; then
+  if [[ ${percent} -lt 80 ]]; then
     success "Memory usage: ${percent}%"
-  elif [ ${percent} -lt 90 ]; then
+  elif [[ ${percent} -lt 90 ]]; then
     warning "Memory usage is high: ${percent}%"
   else
     error "Critical memory usage: ${percent}%"
@@ -236,9 +236,9 @@ check_application_logs() {
 
   local error_count=$(docker logs wapsell-api 2>/dev/null | grep -i "error" | wc -l || echo "0")
 
-  if [ ${error_count} -eq 0 ]; then
+  if [[ ${error_count} -eq 0 ]]; then
     success "No errors found in API logs"
-  elif [ ${error_count} -lt 5 ]; then
+  elif [[ ${error_count} -lt 5 ]]; then
     warning "Found ${error_count} errors in API logs"
   else
     error "Found ${error_count} errors in API logs"
@@ -285,7 +285,7 @@ print_summary() {
 
   echo ""
 
-  if [ ${FAILED} -eq 0 ]; then
+  if [[ ${FAILED} -eq 0 ]]; then
     echo -e "${GREEN}✅ All critical checks passed!${NC}"
     echo ""
     echo "Log file: ${LOG_FILE}"
