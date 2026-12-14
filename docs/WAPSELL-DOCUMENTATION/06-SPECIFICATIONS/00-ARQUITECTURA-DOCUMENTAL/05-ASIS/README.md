@@ -14,3 +14,6 @@ No extrapolar hallazgos de un repositorio al otro.
 - [Matriz maestra de invariantes y reglas de negocio](MASTER-BUSINESS-INVARIANTS-MATRIX.md): reglas por proceso/dominio, owner, agregado, transacción, validación, test requerido y decisiones bloqueantes.
 
 Los documentos de auditoría no implican aprobación de sus propuestas ni acreditan comportamiento productivo.
+## Auditoría de aislamiento y autorización
+
+- [Aislamiento multi-tenant y autorización — AS-IS](TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md): resolución de BusinessContext, Prisma tenant scope, RLS, claves compuestas, guards, motor canónico, riesgos y decisiones pendientes.
