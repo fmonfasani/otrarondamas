@@ -127,7 +127,7 @@ Todas las reglas de esta matriz están **DRAFT**. Una regla no pasa a APPROVED p
 | DEC-INV-008 | Momento de creación/reconocimiento de venta | SALE-001, SALE-002 | Definir evento/hito que genera Venta | OWN-009 |
 | DEC-INV-009 | Caja por medio y liquidación | CASH-001 a CASH-003 | Definir qué hecho genera movimiento por medio de pago | CON-004 |
 | DEC-INV-010 | Customer Accounts | AR-002 | Definir si es dominio, subdominio o capability y su ledger | CON-005 / OWN-003 |
-| DEC-INV-011 | Contabilidad integral | ACC-001, ACC-002 | Definir alcance, modelo contable, fuentes y reglas | ASIS-015 |
+| DEC-INV-011 | Contabilidad integral | ACC-001, ACC-002 | Definir alcance, modelo contable, fuentes y reglas | ASIS-TECHNICAL-INVENTORY § DOM-15 |
 | DEC-INV-012 | Eventos y proceso | EVT-001, EVT-002, PI-001 | Definir contratos y garantías antes de elegir infraestructura | CON-009 / OWN-006 |
 | DEC-INV-013 | Notificaciones y auditoría | MSG-002, SEC-004 | Definir owner, durabilidad, retención y responsabilidades | OWN-005 |
 | DEC-INV-014 | Assistant Runtime | MSG-001 (interacción), PI-001 | Definir dominio/subdominio/componente y límites de ejecución | CON-010 / OWN-004 |
