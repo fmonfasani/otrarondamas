@@ -1,15 +1,11 @@
 name: Deploy to Hetzner
 
 on:
-  # Production deployment starts only after B4 has completed successfully on main.
-  # The gate job also waits for B3 when the pushed files fall within its scope.
-  workflow_run:
-    workflows:
-      - B4 Verification Infrastructure
-    types: [completed]
+  # Start a deployment candidate from the main push, then wait for B4 and
+  # applicable B3 to pass on this exact SHA before any privileged deployment.
+  push:
     branches: [main]
-  # Pull requests are validated by the dedicated CI workflows (B4, B3,
-  # lint/type-check, tests and Remix CI). This workflow is deployment-only.
+  # Manual runs remain restricted to main and must pass the same exact-SHA gates.
   workflow_dispatch:
 
 # Start with no token permissions. Each job grants only what it requires.
@@ -27,12 +23,9 @@ jobs:
       actions: read
       checks: read
     if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' &&
-       github.ref == 'refs/heads/main')
+      github.repository == 'fmonfasani/otrarondamas' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -43,7 +36,7 @@ jobs:
       # checked out so the deploy scripts and the API helpers come from that commit.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: |
             .github/scripts
@@ -53,9 +46,7 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          B4_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          DEPLOY_SHA: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
           source .github/scripts/gh-api.sh
@@ -64,13 +55,9 @@ jobs:
           echo "deploy_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
           echo "### Deployment candidate \`$DEPLOY_SHA\`" >> "$GITHUB_STEP_SUMMARY"
 
-          # B4: a workflow_run event already carries its result; a manual dispatch must
-          # find a successful B4 push run for this exact commit (no bypass).
-          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-            [[ "$B4_CONCLUSION" == "success" ]] || { echo "::error::B4 did not pass"; exit 1; }
-          else
-            wait_for_run .github/workflows/b4-verification.yml "$DEPLOY_SHA" 900
-          fi
+          # Always wait for the successful B4 push run on this exact SHA.
+          # This removes any dependency on event payload metadata.
+          wait_for_run .github/workflows/b4-verification.yml "$DEPLOY_SHA" 900
           echo "- B4: passed" >> "$GITHUB_STEP_SUMMARY"
 
           # SonarCloud remains available in PR/CI analysis, but is informational
@@ -120,12 +107,9 @@ jobs:
       contents: read
     needs: [gates]
     if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
+      github.repository == 'fmonfasani/otrarondamas' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -154,12 +138,9 @@ jobs:
       contents: read
     needs: [gates]
     if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
+      github.repository == 'fmonfasani/otrarondamas' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -188,12 +169,9 @@ jobs:
     needs: [gates]
     # Same trust guard as `security`: only code from this repository's main, never a fork.
     if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
+      github.repository == 'fmonfasani/otrarondamas' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -220,12 +198,9 @@ jobs:
       contents: read
     needs: [gates]
     if: >-
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success')) &&
-      (github.event_name != 'workflow_dispatch' ||
-       github.ref == 'refs/heads/main') &&
+      github.repository == 'fmonfasani/otrarondamas' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -261,11 +236,8 @@ jobs:
     # Never check out or execute a fork's code in a job with production secrets.
     if: >-
       github.repository == 'fmonfasani/otrarondamas' &&
-      ((github.event_name == 'workflow_run' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.conclusion == 'success') ||
-       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success' &&
       needs.api-quality.result == 'success' &&
       needs.security.result == 'success' &&
