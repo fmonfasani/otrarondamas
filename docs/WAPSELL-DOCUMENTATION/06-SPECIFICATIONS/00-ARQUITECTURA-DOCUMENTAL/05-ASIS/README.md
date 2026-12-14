@@ -11,6 +11,7 @@ No extrapolar hallazgos de un repositorio al otro.
 - [Inventario técnico AS-IS](ASIS-TECHNICAL-INVENTORY.md): evidencia estática de modelos, módulos, procesos y gaps del código inspeccionado.
 - [Reconciliación AS-IS ↔ TO-BE de ownership](ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md): dominios, entidades, acoplamientos y decisiones abiertas.
 - [Mapa end-to-end y límites transaccionales](END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md): ciclos de abastecimiento y venta, transacciones locales, consistencia entre dominios, fallas y decisiones pendientes.
+- [Matriz maestra de invariantes y reglas de negocio](MASTER-BUSINESS-INVARIANTS-MATRIX.md): reglas por proceso/dominio, owner, agregado, transacción, validación, test requerido y decisiones bloqueantes.
 
 Los documentos de auditoría no implican aprobación de sus propuestas ni acreditan comportamiento productivo.
 ## Auditoría de aislamiento y autorización
