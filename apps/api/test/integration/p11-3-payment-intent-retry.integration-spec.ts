@@ -68,7 +68,7 @@ describe('P11-3: payment intent retry and expiry', () => {
     });
     empresaId = empresa.id;
     const usuario = await prisma.usuario.create({
-      data: { empresaId, nombre: 'P11-3', email: `p11-3-${tag}@example.test` },
+      data: { businessId: empresaId, nombre: 'P11-3', email: `p11-3-${tag}@example.test` },
       select: { id: true },
     });
     usuarioId = usuario.id;
@@ -79,7 +79,7 @@ describe('P11-3: payment intent retry and expiry', () => {
       await prisma.paymentIntent.deleteMany({ where: { businessId: empresaId } });
       await prisma.payment.deleteMany({ where: { businessId: empresaId } });
       await prisma.venta.deleteMany({ where: { businessId: empresaId } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma?.$disconnect();

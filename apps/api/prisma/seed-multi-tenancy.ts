@@ -9,7 +9,7 @@ async function main() {
     // Get all existing usuarios with empresaId
     const usuarios = await prisma.usuario.findMany({
       where: {
-        empresaId: {
+        businessId: {
           not: null
         }
       }
@@ -27,9 +27,9 @@ async function main() {
         // Check if UserEmpresa already exists
         const existing = await prisma.userEmpresa.findUnique({
           where: {
-            usuarioId_empresaId: {
+            usuarioId_businessId: {
               usuarioId: usuario.id,
-              empresaId: usuario.empresaId
+              businessId: usuario.businessId
             }
           }
         });
@@ -45,12 +45,12 @@ async function main() {
         const userEmpresa = await prisma.userEmpresa.create({
           data: {
             usuarioId: usuario.id,
-            empresaId: usuario.empresaId,
+            businessId: usuario.businessId,
             role: 'owner'
           }
         });
 
-        console.log(`  ✓ Created: UserEmpresa for Usuario ${usuario.id} (${usuario.email}) → Empresa ${usuario.empresaId}`);
+        console.log(`  ✓ Created: UserEmpresa for Usuario ${usuario.id} (${usuario.email}) → Empresa ${usuario.businessId}`);
         createdCount++;
       } catch (error) {
         console.error(`  ✗ Error for Usuario ${usuario.id}: ${error.message}`);
@@ -70,7 +70,7 @@ async function main() {
     // Check for any users without empresaId
     const usersWithoutEmpresa = await prisma.usuario.findMany({
       where: {
-        empresaId: null
+        businessId: null
       }
     });
 

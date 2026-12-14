@@ -32,7 +32,7 @@ describe('P30 — pedidos a Wapsell', () => {
   async function person(companyId: string, role: 'OWNER' | 'ADMIN' | 'VENDEDOR', key: string) {
     const email = `p30-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -64,14 +64,14 @@ describe('P30 — pedidos a Wapsell', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const users = await prisma.usuario.findMany({
-      where: { empresaId: { in: companies } },
+      where: { businessId: { in: companies } },
       select: { id: true },
     });
-    await prisma.pedidoWapsell.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pedidoWapsell.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

@@ -13,14 +13,14 @@ interface UserForSession {
   id: string;
   nombre: string;
   email: string;
-  empresaId: string;
+  businessId: string;
   fotoUrl: string | null;
   googleId: string | null;
   createdAt: Date;
   Empresa: { nombre: string };
   rol: UserRole;
   estadoLegajo: DossierStatus;
-  UserEmpresa?: Array<{ empresaId: string; role: string; Empresa: { nombre: string } }>;
+  UserEmpresa?: Array<{ businessId: string; role: string; Empresa: { nombre: string } }>;
 }
 
 @Injectable()
@@ -93,7 +93,7 @@ export class AuthService {
     }
 
     // Validate that the user has access to the requested empresa
-    const userEmpresa = user.UserEmpresa?.find((ue) => ue.empresaId === newEmpresaId);
+    const userEmpresa = user.UserEmpresa?.find((ue) => ue.businessId === newEmpresaId);
     if (!userEmpresa) {
       throw new UnauthorizedException('No tienes acceso a esta empresa');
     }
@@ -101,7 +101,7 @@ export class AuthService {
     // Update user's empresaId to the new one
     const updatedUser = await this.prisma.usuario.update({
       where: { id: usuarioId },
-      data: { empresaId: newEmpresaId },
+      data: { businessId: newEmpresaId },
       include: {
         UsuarioPermiso: { include: { Permiso: true } },
         Empresa: true,
@@ -164,7 +164,7 @@ export class AuthService {
   async issueSession(user: UserForSession, permissions: string[], opts: { mfa?: boolean } = {}) {
     // Build empresas[] from UserEmpresa relationship
     const empresas: EmpresaInJwt[] = (user.UserEmpresa || []).map((ue) => ({
-      id: ue.empresaId,
+      id: ue.businessId,
       nombre: ue.Empresa.nombre,
       role: ue.role,
     }));
@@ -173,7 +173,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       nombre: user.nombre,
-      empresaId: user.empresaId,
+      empresaId: user.businessId,
       permisos: permissions,
       rol: user.rol,
       estadoLegajo: user.estadoLegajo,
@@ -184,18 +184,18 @@ export class AuthService {
 
     return {
       accessToken: await this.jwtService.signAsync(payload),
-      empresaId: user.empresaId,
+      empresaId: user.businessId,
       empresa: {
-        id: user.empresaId,
+        id: user.businessId,
         nombre: user.Empresa.nombre,
-        role: empresas.find((e) => e.id === user.empresaId)?.role || 'owner',
+        role: empresas.find((e) => e.id === user.businessId)?.role || 'owner',
       },
       empresas,
       usuario: {
         id: user.id,
         nombre: user.nombre,
         email: user.email,
-        empresaId: user.empresaId,
+        empresaId: user.businessId,
         empresaNombre: user.Empresa.nombre,
         permisos: permissions,
         fotoUrl: user.fotoUrl,

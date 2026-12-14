@@ -78,7 +78,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     ).id;
     user = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'P19-5', email: `p19-5-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'P19-5', email: `p19-5-${suffix}@example.test` },
       })
     ).id;
     const yerba = await product('Yerba', false, 10);
@@ -90,7 +90,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
 
   afterAll(async () => {
     const empresaId = company;
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
@@ -98,7 +98,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
     await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });
@@ -123,7 +123,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     expect(movement).toMatchObject({ tipoMovimiento: 'Entrada', motivo: OPENING_REASON });
     expect(Number(movement.costoUnitario)).toBe(8);
     const entry = await prisma.auditLog.findFirstOrThrow({
-      where: { empresaId: company, accion: 'STOCK_CARGA_INICIAL', entidadId: plain },
+      where: { businessId: company, accion: 'STOCK_CARGA_INICIAL', entidadId: plain },
     });
     expect(entry.valoresAnteriores).toMatchObject({ cantidad: 0 });
     expect(entry.valoresPosteriores).toMatchObject({ cantidad: 2, lote: lot.numeroLote });
@@ -233,7 +233,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     expect(up.ajustados).toBe(1);
     expect((await lotsOf(plain)).map((l) => Number(l.cantidad))).toEqual([1, 5]);
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: company, accion: 'STOCK_CONTEO', entidadId: plain },
+      where: { businessId: company, accion: 'STOCK_CONTEO', entidadId: plain },
       orderBy: { fechaHora: 'asc' },
     });
     expect(audit.map((a) => [a.valoresAnteriores, a.valoresPosteriores])).toEqual([

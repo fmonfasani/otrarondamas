@@ -44,7 +44,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
     const mkLegacyUser = (companyId: string, tag: string, active: boolean) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-01 ${tag} ${suffix}`,
           email: `s-v1-01-${tag}-${suffix}@example.test`,
           passwordHash: legacyPasswordHash,
@@ -129,7 +129,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
     expect(list[0].status).toBe('SUSPENDED');
     const legacy = await prisma.usuario.findUniqueOrThrow({ where: { id: inactiveUserA.id } });
     expect(legacy.activo).toBe(false);
-    expect(legacy.empresaId).toBe(companyA.id);
+    expect(legacy.businessId).toBe(companyA.id);
   });
 
   it('SV-M-04: un User con dos memberships ve ambas', async () => {
@@ -168,7 +168,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
       where: { id: legacyUserA.id },
       include: { UsuarioPermiso: true },
     });
-    expect(u.empresaId).toBe(companyA.id);
+    expect(u.businessId).toBe(companyA.id);
     expect(u.rol).toBe('OWNER');
     expect(u.UsuarioPermiso).toEqual([]);
   });
@@ -180,7 +180,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
     const emailC = `s-v1-01-c-${suffix}@example.test`;
     const legacyUserC = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `S-V1-01 c ${suffix}`,
         email: emailC,
         activo: true,

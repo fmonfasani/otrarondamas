@@ -98,7 +98,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     const mkUser = async (companyId: string, label: string) => {
       const usuario = await prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S V1-05 P ${label}`,
           email: `s-v1-05-p-${label}-${suffix}@example.test`,
           activo: true,
@@ -129,7 +129,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
 
     suspendedUsuario = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'S V1-05 P Susp',
         email: `s-v1-05-P-susp-${suffix}@example.test`,
         activo: true,
@@ -157,7 +157,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
 
     noMembUsuario = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'S V1-05 P NoMemb',
         email: `s-v1-05-P-nomemb-${suffix}@example.test`,
         activo: true,

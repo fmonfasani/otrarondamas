@@ -11,12 +11,10 @@ import { Prisma } from '@prisma/client';
  * tables carries the business in its key (ADR-DAT-020, Fase 2 PR 4), which replaced the
  * relation-ownership registry this extension used to consult.
  */
-export const MODELS_WITH_COMPANY_ID = [
-  'Usuario',
-  'PedidoWapsell',
-  'UserEmpresa',
-  'AuditLog',
-] as const;
+// Business-id rename, domain «identidad» (D1 §4.4, fase 1): Usuario, PedidoWapsell, UserEmpresa
+// and AuditLog moved to MODELS_WITH_BUSINESS_ID, so no model filters by empresaId any more. The
+// empty list stays until the phase that removes the empresaId path from this extension.
+export const MODELS_WITH_COMPANY_ID = [] as const;
 
 /**
  * Shared catalog models. These may have a nullable tenant field for future
@@ -154,6 +152,12 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CuentaCorriente',
   // INIT-019 PR 4, module 4a: payment applications.
   'AplicacionPago',
+  // Business-id rename, domain «identidad» (D1 §4.4): since phase 1 the Prisma field businessId
+  // maps to the database column "empresaId".
+  'Usuario',
+  'PedidoWapsell',
+  'UserEmpresa',
+  'AuditLog',
 ] as const;
 
 type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];

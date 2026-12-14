@@ -104,7 +104,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     ).id;
     user = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'P19-4', email: `p19-4-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'P19-4', email: `p19-4-${suffix}@example.test` },
       })
     ).id;
     supplier = (
@@ -116,7 +116,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
 
   afterAll(async () => {
     const empresaId = company;
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: empresaId } });
     await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
@@ -130,7 +130,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
     await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });
@@ -245,7 +245,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     // At the average cost (stage C1), 7: see the test above.
     expect(Number(movement.costoUnitario)).toBe(7);
     const entry = await prisma.auditLog.findFirstOrThrow({
-      where: { empresaId: company, accion: 'STOCK_AJUSTE', entidadId: plain },
+      where: { businessId: company, accion: 'STOCK_AJUSTE', entidadId: plain },
       orderBy: { fechaHora: 'desc' },
     });
     expect(entry).toMatchObject({

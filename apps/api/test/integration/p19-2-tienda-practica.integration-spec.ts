@@ -220,7 +220,7 @@ describe('P19-2 — tienda práctica', () => {
     // Units sold: confirmed counter sales and confirmed store orders of the last 30 days count.
     const seller = await prisma.usuario.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Vendedor P19-2',
         email: `p19-2-seller-${suffix}@example.test`,
         activo: true,
@@ -284,7 +284,7 @@ describe('P19-2 — tienda práctica', () => {
     const companies = Object.values(shops).map((s) => s.id);
     await prisma.ventaItem.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await prisma.$disconnect();
   });

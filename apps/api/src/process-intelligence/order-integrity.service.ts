@@ -211,7 +211,7 @@ export class OrderIntegrityService {
       select: { id: true, createdAt: true },
     });
     const audit: AuditRow[] = await db.auditLog.findMany({
-      where: { empresaId: companyId, entidadAfectada: 'Pedido' },
+      where: { businessId: companyId, entidadAfectada: 'Pedido' },
       select: {
         entidadId: true,
         accion: true,

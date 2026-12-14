@@ -12,7 +12,7 @@ async function main() {
 
   // Get all users
   const users = await prisma.usuario.findMany({
-    select: { id: true, empresaId: true },
+    select: { id: true, businessId: true },
   });
 
   let created = 0;
@@ -22,9 +22,9 @@ async function main() {
     // Check if UserEmpresa already exists
     const existing = await prisma.userEmpresa.findUnique({
       where: {
-        usuarioId_empresaId: {
+        usuarioId_businessId: {
           usuarioId: user.id,
-          empresaId: user.empresaId,
+          businessId: user.businessId,
         },
       },
     });
@@ -38,13 +38,13 @@ async function main() {
     await prisma.userEmpresa.create({
       data: {
         usuarioId: user.id,
-        empresaId: user.empresaId,
+        businessId: user.businessId,
         role: 'owner', // Existing users get owner role by default
       },
     });
 
     created++;
-    console.log(`Created UserEmpresa for user ${user.id} -> empresa ${user.empresaId}`);
+    console.log(`Created UserEmpresa for user ${user.id} -> empresa ${user.businessId}`);
   }
 
   console.log(`Seed complete: ${created} created, ${skipped} skipped`);

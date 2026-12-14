@@ -34,12 +34,12 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
   await ensureRoleTemplates(tx, empresa.id);
 
   let usuario = await tx.usuario.findUnique({ where: { email: ownerEmail } });
-  if (usuario && usuario.empresaId !== empresa.id) {
+  if (usuario && usuario.businessId !== empresa.id) {
     throw new Error('Ese email ya pertenece a otro negocio');
   }
   usuario ??= await tx.usuario.create({
     data: {
-      empresaId: empresa.id,
+      businessId: empresa.id,
       nombre: input.ownerNombre,
       email: ownerEmail,
       rol: 'OWNER',
@@ -64,13 +64,13 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
     }));
 
   await tx.userEmpresa.upsert({
-    where: { usuarioId_empresaId: { usuarioId: usuario.id, empresaId: empresa.id } },
+    where: { usuarioId_businessId: { usuarioId: usuario.id, businessId: empresa.id } },
     update: {},
-    create: { usuarioId: usuario.id, empresaId: empresa.id, role: 'owner' },
+    create: { usuarioId: usuario.id, businessId: empresa.id, role: 'owner' },
   });
 
   return {
-    empresaId: empresa.id,
+    businessId: empresa.id,
     cajaId: caja.id,
     usuarioId: usuario.id,
     userId: user.id,

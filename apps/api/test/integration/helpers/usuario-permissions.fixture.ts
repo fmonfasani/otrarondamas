@@ -26,11 +26,11 @@ export async function seedUsuarioPermissions(
   // Each permission row carries its user's business (ADR-DAT-020).
   const owners = await prisma.usuario.findMany({
     where: { id: { in: usuarioIds } },
-    select: { id: true, empresaId: true },
+    select: { id: true, businessId: true },
   });
-  const data = owners.flatMap(({ id: usuarioId, empresaId }) =>
+  const data = owners.flatMap(({ id: usuarioId, businessId }) =>
     [...permissionIds.values()].map((permisoId) => ({
-      businessId: empresaId,
+      businessId,
       usuarioId,
       permisoId,
     })),
@@ -55,7 +55,7 @@ export async function deleteUsuarioPermissionsForCompanies(
   companyIds: string[],
 ): Promise<void> {
   await prisma.usuarioPermiso.deleteMany({
-    where: { Usuario: { empresaId: { in: companyIds } } },
+    where: { Usuario: { businessId: { in: companyIds } } },
   });
 }
 

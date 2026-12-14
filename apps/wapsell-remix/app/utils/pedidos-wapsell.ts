@@ -12,7 +12,7 @@ export interface PedidoWapsell {
   cerradoAt: string | null;
   atendidoPor?: string | null;
   negocio?: { nombre: string; slug: string };
-  empresaId?: string;
+  businessId?: string;
 }
 
 export const PEDIDO_TIPOS = [

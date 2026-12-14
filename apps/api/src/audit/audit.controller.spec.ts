@@ -24,7 +24,7 @@ describe('AuditController', () => {
 
   const mockAuditLog = {
     id: 'audit-1',
-    empresaId: 'business-1',
+    businessId: 'business-1',
     usuarioId: 'user-1',
     accion: 'VENTA_CREADA',
     entidadAfectada: 'Venta',
@@ -129,7 +129,7 @@ describe('AuditController', () => {
       jest.spyOn(service, 'listAuditLogs').mockResolvedValueOnce({
         items: [mockAuditLog].map((log) => ({
           id: log.id,
-          businessId: log.empresaId,
+          businessId: log.businessId,
           accion: log.accion,
           entidad: log.entidadAfectada,
           entityId: log.entidadId,

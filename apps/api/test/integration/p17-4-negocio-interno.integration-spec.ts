@@ -33,10 +33,10 @@ describe('P17-4 — negocio interno de Wapsell', () => {
         ownerNombre: 'Administración',
         ownerEmail: email,
       });
-      await tx.empresa.update({ where: { id: result.empresaId }, data: { interno: true } });
+      await tx.empresa.update({ where: { id: result.businessId }, data: { interno: true } });
       return result;
     });
-    empresaId = created.empresaId;
+    empresaId = created.businessId;
     usuarioId = created.usuarioId;
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));

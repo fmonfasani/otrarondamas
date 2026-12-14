@@ -47,7 +47,7 @@ describe('F2: Seller Confirmation (Acceptance Tests)', () => {
     // Create test seller (staff) — use OWNER or ASISTENTE_LOCAL
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         nombre: 'Test Seller F2',
         email: `seller-f2-${Date.now()}@test.local`,
         passwordHash: 'hashed-password',
@@ -83,7 +83,7 @@ describe('F2: Seller Confirmation (Acceptance Tests)', () => {
     await prisma.pedidoItem.deleteMany({ where: { pedidoId: testPedidoId } });
     await prisma.pedido.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.cliente.deleteMany({ where: { businessId: testCompanyId } });
-    await prisma.usuario.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.usuario.deleteMany({ where: { businessId: testCompanyId } });
 
     await storeEmpresa.release();
     await app.close();

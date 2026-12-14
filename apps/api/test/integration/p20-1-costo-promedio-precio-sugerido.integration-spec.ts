@@ -32,7 +32,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
   async function person(role: 'OWNER' | 'VENDEDOR', key: string, legacy: string[]) {
     const email = `p20-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company, nombre: `P20-1 ${key}`, email, activo: true, rol: role },
+      data: { businessId: company, nombre: `P20-1 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -134,7 +134,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
   };
   const audit = (id: string, accion: string) =>
     prisma.auditLog.findMany({
-      where: { empresaId: company, entidadId: id, accion },
+      where: { businessId: company, entidadId: id, accion },
       orderBy: { fechaHora: 'asc' },
     });
   const review = (id: string, who: string, aplicar: boolean) =>
@@ -170,7 +170,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
     if (server && !server.killed) server.kill();
     const empresaId = company;
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: empresaId } });
     await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
@@ -187,7 +187,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.membership.deleteMany({ where: { businessId: empresaId } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });

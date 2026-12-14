@@ -20,7 +20,7 @@ model AperturaCaja {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   Caja           Caja             @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario          @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   ArqueoCaja     ArqueoCaja[]
   CierreCaja     CierreCaja?
   MovimientoCaja MovimientoCaja[]
@@ -67,8 +67,8 @@ model ArqueoCaja {
   AperturaCaja                                  AperturaCaja  @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Autorizacion                                  Autorizacion? @relation(fields: [businessId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Caja                                          Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [businessId, usuarioEntranteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [businessId, usuarioEntranteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Attachment {
@@ -91,7 +91,7 @@ model Attachment {
 
 model AuditLog {
   id                 String        @id @default(uuid())
-  empresaId          String
+  businessId         String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   usuarioId          String?
   fechaHora          DateTime      @default(now())
@@ -105,10 +105,10 @@ model AuditLog {
   ventaId            String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
-  Autorizacion       Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa            Empresa       @relation(fields: [empresaId], references: [id])
+  Autorizacion       Autorizacion? @relation(fields: [businessId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa            Empresa       @relation(fields: [businessId], references: [id])
   Usuario            Usuario?      @relation(fields: [usuarioId], references: [id])
-  Venta              Venta?        @relation(fields: [empresaId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Venta              Venta?        @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Autorizacion {
@@ -125,7 +125,7 @@ model Autorizacion {
   updatedAt         DateTime     @updatedAt
   ArqueoCaja        ArqueoCaja[]
   AuditLog          AuditLog[]
-  Usuario           Usuario      @relation(fields: [businessId, autorizadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario           Usuario      @relation(fields: [businessId, autorizadorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa           Empresa      @relation(fields: [businessId], references: [id])
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
@@ -228,7 +228,7 @@ model CierreCaja {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   AperturaCaja   AperturaCaja @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario      @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario      @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): the one-to-one reference carries the business.
   @@unique([businessId, aperturaCajaId])
@@ -312,7 +312,7 @@ model Compra {
   totalPagado            Decimal               @default(0) @db.Decimal(18, 2)
   Empresa                Empresa               @relation(fields: [businessId], references: [id])
   Proveedor              Proveedor             @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                Usuario               @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                Usuario               @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   CompraItem             CompraItem[]
   DevolucionProveedor    DevolucionProveedor[]
   PagoProveedor          PagoProveedor[]
@@ -550,7 +550,7 @@ model DevolucionCliente {
   Cliente               Cliente                 @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa               Empresa                 @relation(fields: [businessId], references: [id])
   Venta                 Venta                   @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  CreadoPor             Usuario?                @relation("DevolucionCliente_creadoPorIdToUsuario", fields: [businessId, createdBy], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  CreadoPor             Usuario?                @relation("DevolucionCliente_creadoPorIdToUsuario", fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionClienteItem DevolucionClienteItem[]
   Reembolso             Reembolso?
 
@@ -634,7 +634,7 @@ model DevolucionProveedor {
   Compra                  Compra                    @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   Proveedor               Proveedor                 @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                 Usuario                   @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                 Usuario                   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionProveedorItem DevolucionProveedorItem[]
 
   @@unique([businessId, id])
@@ -836,8 +836,8 @@ model Entrega {
   updatedAt                             DateTime  @updatedAt
   Empresa                               Empresa   @relation(fields: [businessId], references: [id])
   Pedido                                Pedido    @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_Entrega_preparadorIdToUsuario Usuario?  @relation("Entrega_preparadorIdToUsuario", fields: [businessId, preparadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [businessId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_Entrega_preparadorIdToUsuario Usuario?  @relation("Entrega_preparadorIdToUsuario", fields: [businessId, preparadorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, pedidoId])
   @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
@@ -882,7 +882,7 @@ model Invitacion {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   Empresa       Empresa    @relation(fields: [businessId], references: [id])
-  Usuario       Usuario    @relation(fields: [businessId, invitadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario       Usuario    @relation(fields: [businessId, invitadoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Legajo {
@@ -917,7 +917,7 @@ model Legajo {
   updatedAt                 DateTime          @updatedAt
   DocumentoLegajo           DocumentoLegajo[]
   Cliente                   Cliente?          @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Usuario                   Usuario?          @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                   Usuario?          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
@@ -1081,7 +1081,7 @@ model MovimientoCaja {
   updatedAt      DateTime      @updatedAt
   AperturaCaja   AperturaCaja? @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Caja           Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario       @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario       @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model MovimientoStock {
@@ -1105,7 +1105,7 @@ model MovimientoStock {
   Lote                 Lote?            @relation(fields: [businessId, loteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Producto             Producto         @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   RecepcionCompra      RecepcionCompra? @relation(fields: [businessId, recepcionCompraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario              Usuario?         @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario              Usuario?         @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Notificacion {
@@ -1148,7 +1148,7 @@ model Pago {
   CuentaCorriente CuentaCorriente?  @relation(fields: [businessId, deudaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa         Empresa           @relation(fields: [businessId], references: [id])
   Pedido          Pedido?           @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario         Usuario?          @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario?          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Venta           Venta?            @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
@@ -1175,7 +1175,7 @@ model PagoProveedor {
   Compra      Compra    @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa     Empresa   @relation(fields: [businessId], references: [id])
   Proveedor   Proveedor @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario     Usuario   @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario     Usuario   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 model Pedido {
@@ -1232,8 +1232,8 @@ model Pedido {
   Pago                Pago[]
   Cliente             Cliente              @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa             Empresa              @relation(fields: [businessId], references: [id])
-  Usuario             Usuario?             @relation("PedidoToUsuario", fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Repartidor          Usuario?             @relation("PedidoRepartidor", fields: [businessId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario             Usuario?             @relation("PedidoToUsuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Repartidor          Usuario?             @relation("PedidoRepartidor", fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   PagoRepartidor      PagoRepartidor?      @relation(fields: [businessId, pagoRepartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   PosicionRepartidor  PosicionRepartidor[]
   PedidoItem          PedidoItem[]
@@ -1262,7 +1262,7 @@ model PosicionRepartidor {
   createdAt DateTime @default(now())
   Empresa   Empresa  @relation(fields: [businessId], references: [id])
   Pedido    Pedido   @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
   @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
@@ -1280,7 +1280,7 @@ model PagoRepartidor {
   envios       Int
   createdAt    DateTime @default(now())
   Empresa      Empresa  @relation(fields: [businessId], references: [id])
-  Repartidor   Usuario  @relation(fields: [businessId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Repartidor   Usuario  @relation(fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido       Pedido[]
 
   @@unique([businessId, id])
@@ -1643,7 +1643,7 @@ model RecepcionCompra {
   MovimientoStock MovimientoStock[]
   Compra          Compra            @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa         Empresa           @relation(fields: [businessId], references: [id])
-  Usuario         Usuario           @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario           @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
   @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
@@ -1835,7 +1835,7 @@ model User {
 
 model Usuario {
   id                                               String                   @id @default(uuid())
-  empresaId                                        String
+  businessId                                       String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   nombre                                           String
   email                                            String                   @unique
@@ -1870,7 +1870,7 @@ model Usuario {
   PosicionRepartidor                               PosicionRepartidor[]
   PagoRepartidor                                   PagoRepartidor[]
   RecepcionCompra                                  RecepcionCompra[]
-  Empresa                                          Empresa                  @relation(fields: [empresaId], references: [id])
+  Empresa                                          Empresa                  @relation(fields: [businessId], references: [id])
   UserEmpresa                                      UserEmpresa[]
   UsuarioPermiso                                   UsuarioPermiso[]
   PasswordResetToken                               PasswordResetToken[]
@@ -1881,7 +1881,7 @@ model Usuario {
   NotificationDigest                               NotificationDigest[]
   EmailPreference                                  EmailPreference?         @relation("EmailPreference_usuario")
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
 }
 
 /// Notification Preferences - User notification settings and delivery preferences
@@ -1914,7 +1914,7 @@ model NotificationPreference {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa Empresa @relation(fields: [businessId], references: [id])
 
   @@unique([usuarioId, businessId])
@@ -1939,7 +1939,7 @@ model NotificationDigest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa Empresa @relation(fields: [businessId], references: [id])
 
   @@index([businessId, usuarioId, period])
@@ -1949,18 +1949,18 @@ model NotificationDigest {
 model UserEmpresa {
   id        String   @id @default(uuid())
   usuarioId String
-  empresaId String
+  businessId String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   role      String   @default("owner") // owner, admin, user, editor
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  Usuario Usuario @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
-  @@unique([usuarioId, empresaId])
+  @@unique([usuarioId, businessId])
   @@index([usuarioId])
-  @@index([empresaId])
+  @@index([businessId])
 }
 
 /// Single-use password recovery link for a staff Usuario (Figma "Recuperar contraseña").
@@ -1986,7 +1986,7 @@ model UsuarioPermiso {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   Permiso   Permiso  @relation(fields: [permisoId], references: [id])
-  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([usuarioId, permisoId])
 }
@@ -2018,7 +2018,7 @@ model Venta {
   Payment            Payment[]
   Cliente            Cliente?            @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa             @relation(fields: [businessId], references: [id])
-  Usuario            Usuario             @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario            Usuario             @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido             Pedido?             @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   VentaItem          VentaItem[]
 
@@ -2457,7 +2457,7 @@ model PhoneNumber {
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
-  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Cliente     Cliente?     @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa     Empresa      @relation(fields: [businessId], references: [id])
   smsLogs     SMSLog[]
@@ -2533,7 +2533,7 @@ model SMSAlert {
   updatedAt     DateTime @updatedAt
 
   Empresa     Empresa      @relation(fields: [businessId], references: [id])
-  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario     Usuario?     @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Cliente     Cliente?     @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   PhoneNumber PhoneNumber? @relation(fields: [businessId, phoneNumberId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -2615,7 +2615,7 @@ model EmailPreference {
   updatedAt           DateTime  @updatedAt
 
   Empresa Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  Usuario Usuario? @relation("EmailPreference_usuario", fields: [businessId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario Usuario? @relation("EmailPreference_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, email])
@@ -3000,7 +3000,7 @@ model RolNegocioPermiso {
 /// (a role change, a new role, anything else). Wapsell answers from the platform admin.
 model PedidoWapsell {
   id          String     @id @default(uuid())
-  empresaId   String
+  businessId  String @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   /// CAMBIO_ROL | ROL_NUEVO | OTRO
   tipo        String
@@ -3017,10 +3017,10 @@ model PedidoWapsell {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   cerradoAt   DateTime?
-  Empresa     Empresa    @relation(fields: [empresaId], references: [id])
+  Empresa     Empresa    @relation(fields: [businessId], references: [id])
   DevTicket   DevTicket?
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
   @@index([estado, createdAt])
 }
 
@@ -3051,7 +3051,7 @@ model DevTicket {
   proximaAccion       String?
   resolucion          String?
   bloqueo             String?
-  empresaId           String?
+  businessId          String? @map("empresaId")
   businessIdColumna String? @map("businessId") @ignore // T-12 fase 2 (D1 §4.4)
   pedidoWapsellId     String?               @unique
   /// Gestión de Desarrollo corte 2: the project this ticket belongs to (optional).
@@ -3061,7 +3061,7 @@ model DevTicket {
   updatedAt           DateTime              @updatedAt
   resueltoAt          DateTime?
   cerradoAt           DateTime?
-  Empresa             Empresa?              @relation(fields: [empresaId], references: [id], onDelete: SetNull)
+  Empresa             Empresa?              @relation(fields: [businessId], references: [id], onDelete: SetNull)
   PedidoWapsell       PedidoWapsell?        @relation(fields: [pedidoWapsellId], references: [id], onDelete: SetNull)
   DevProyecto         DevProyecto?          @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
   DevTicketComentario DevTicketComentario[]

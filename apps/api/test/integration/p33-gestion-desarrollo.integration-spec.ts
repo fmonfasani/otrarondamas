@@ -33,7 +33,7 @@ describe('P33 — Gestión de Desarrollo (tickets)', () => {
   async function person(companyId: string, key: string) {
     const email = `p33-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: 'OWNER' },
+      data: { businessId: companyId, nombre: `Nombre ${key}`, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -62,17 +62,17 @@ describe('P33 — Gestión de Desarrollo (tickets)', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const users = await prisma.usuario.findMany({
-      where: { empresaId: { in: companies } },
+      where: { businessId: { in: companies } },
       select: { id: true },
     });
     await prisma.devTicket.deleteMany({
-      where: { OR: [{ id: { in: internalIds } }, { empresaId: { in: companies } }] },
+      where: { OR: [{ id: { in: internalIds } }, { businessId: { in: companies } }] },
     });
-    await prisma.pedidoWapsell.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pedidoWapsell.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });
@@ -109,7 +109,7 @@ describe('P33 — Gestión de Desarrollo (tickets)', () => {
       .expect(201);
     const id = created.body.id as string;
     internalIds.push(id);
-    expect(created.body).toMatchObject({ origen: 'INTERNO', estado: 'NUEVO', empresaId: null });
+    expect(created.body).toMatchObject({ origen: 'INTERNO', estado: 'NUEVO', businessId: null });
 
     await move(id, { estado: 'RESUELTO', resolucion: 'saltando' }).expect(409);
     await move(id, { estado: 'PRIORIZADO' }).expect(201);

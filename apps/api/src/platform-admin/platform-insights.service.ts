@@ -76,8 +76,8 @@ export class PlatformInsightsService {
         _count: { _all: true },
       }),
       this.prisma.usuario.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: { in: ids }, activo: true, estadoLegajo: 'PENDIENTE' },
+        by: ['businessId'],
+        where: { businessId: { in: ids }, activo: true, estadoLegajo: 'PENDIENTE' },
         _count: { _all: true },
       }),
       this.prisma.devolucionCliente.groupBy({
@@ -108,7 +108,7 @@ export class PlatformInsightsService {
     const counts = <T extends { _count: { _all: number } }>(rows: T[], key: (r: T) => string) =>
       new Map(rows.map((r) => [key(r), r._count._all]));
     const productsOf = counts(products, (r) => r.businessId);
-    const dossiersOf = counts(pendingDossiers, (r) => r.empresaId);
+    const dossiersOf = counts(pendingDossiers, (r) => r.businessId);
     const returnsOf = counts(lateReturns, (r) => r.businessId);
     const active = new Set([
       ...recentSales.map((r) => r.businessId),
@@ -357,12 +357,12 @@ export class PlatformInsightsService {
         orderBy: { fechaHora: 'desc' },
         take: size,
         skip: (current - 1) * size,
-        select: { id: true, fechaHora: true, accion: true, empresaId: true, usuarioId: true },
+        select: { id: true, fechaHora: true, accion: true, businessId: true, usuarioId: true },
       }),
     ]);
     const [businesses, people] = await Promise.all([
       this.prisma.empresa.findMany({
-        where: { id: { in: [...new Set(rows.map((r) => r.empresaId))] } },
+        where: { id: { in: [...new Set(rows.map((r) => r.businessId))] } },
         select: { id: true, nombre: true },
       }),
       this.prisma.usuario.findMany({
@@ -384,7 +384,7 @@ export class PlatformInsightsService {
         id: r.id,
         fecha: r.fechaHora,
         accion: r.accion,
-        negocio: { id: r.empresaId, nombre: nameOf.get(r.empresaId) ?? '(borrado)' },
+        negocio: { id: r.businessId, nombre: nameOf.get(r.businessId) ?? '(borrado)' },
         quien: r.usuarioId ? (personOf.get(r.usuarioId) ?? null) : null,
       })),
     };

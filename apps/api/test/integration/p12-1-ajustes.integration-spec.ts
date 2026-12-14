@@ -27,7 +27,7 @@ describe('P12-1 — mi perfil y ajustes del negocio', () => {
     const email = `p12-1-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         nombre: key,
         email,
         activo: true,
@@ -80,7 +80,7 @@ describe('P12-1 — mi perfil y ajustes del negocio', () => {
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });

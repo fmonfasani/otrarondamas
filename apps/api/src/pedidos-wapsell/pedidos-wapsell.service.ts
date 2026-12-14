@@ -72,7 +72,7 @@ export class PedidosWapsellService {
     return db.$transaction(async (tx) => {
       const pedido = await tx.pedidoWapsell.create({
         data: {
-          empresaId: context.businessId,
+          businessId: context.businessId,
           tipo: dto.tipo,
           asunto: dto.asunto.trim(),
           detalle: dto.detalle.trim(),

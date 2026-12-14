@@ -149,7 +149,7 @@ export class AuthController {
       id: userRecord.id,
       email: userRecord.email,
       nombre: userRecord.nombre,
-      empresaId: userRecord.empresaId,
+      empresaId: userRecord.businessId,
       empresaNombre: userRecord.Empresa.nombre,
       empresaInterna: userRecord.Empresa.interno,
       permisos: userRecord.UsuarioPermiso.map((assignment) => assignment.Permiso.nombre),

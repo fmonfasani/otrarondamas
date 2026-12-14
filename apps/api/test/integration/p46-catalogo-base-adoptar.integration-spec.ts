@@ -51,7 +51,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
     user = (
       await system.usuario.create({
         data: {
-          empresaId: shop,
+          businessId: shop,
           nombre: 'P46',
           email: `p46-${suffix}@example.test`,
           activo: true,
@@ -96,7 +96,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
   }, 60000);
 
   afterAll(async () => {
-    await system.auditLog.deleteMany({ where: { empresaId: { in: [shop, other] } } });
+    await system.auditLog.deleteMany({ where: { businessId: { in: [shop, other] } } });
     await system.usuario.deleteMany({ where: { id: user } });
     await deleteStoreCompanies(system, [shop, other]);
     await system.catalogoBase.deleteMany({ where: { nombre: { startsWith: 'P46 ' } } });
@@ -155,7 +155,7 @@ describe('P46 — copiar desde el catálogo base (F1e E2)', () => {
     expect(caramels.familiaId).toBe(alfajor.familiaId);
     expect(caramels.codigoInterno).not.toBe(alfajor.codigoInterno);
     expect(
-      await system.auditLog.count({ where: { empresaId: shop, accion: 'PRODUCTO_CREADO' } }),
+      await system.auditLog.count({ where: { businessId: shop, accion: 'PRODUCTO_CREADO' } }),
     ).toBe(2);
 
     // A second copy finds them already there.

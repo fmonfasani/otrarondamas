@@ -3,7 +3,7 @@ import { AuditService } from './audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 type CreateAuditLogDto = {
-  empresaId: string;
+  businessId: string;
   usuarioId?: string;
   accion: string;
   entidadAfectada: string;
@@ -53,7 +53,7 @@ describe('AuditService', () => {
   describe('log', () => {
     it('should create an audit log entry with correct data', async () => {
       const dto: CreateAuditLogDto = {
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         usuarioId: mockUsuarioId,
         accion: 'CREAR_VENTA' as any,
         entidadAfectada: 'Venta',
@@ -85,14 +85,14 @@ describe('AuditService', () => {
 
     it('should handle optional fields correctly', async () => {
       const dto: CreateAuditLogDto = {
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         accion: 'LOGIN' as any,
         entidadAfectada: 'Usuario',
       };
 
       const mockResult = {
         id: 'audit-id',
-        empresaId: dto.empresaId,
+        businessId: dto.businessId,
         usuarioId: null,
         accionEnum: 'LOGIN' as any,
         accion: 'LOGIN',
@@ -120,7 +120,7 @@ describe('AuditService', () => {
   describe('logAsync', () => {
     it('should call log without awaiting result', async () => {
       const dto: CreateAuditLogDto = {
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         accion: 'LOGOUT' as any,
         entidadAfectada: 'Usuario',
       };
@@ -155,7 +155,7 @@ describe('AuditService', () => {
 
     it('should handle errors gracefully', async () => {
       const dto: CreateAuditLogDto = {
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         accion: 'ERROR_CRITICO' as any,
         entidadAfectada: 'System',
       };
@@ -176,13 +176,13 @@ describe('AuditService', () => {
     it('should create multiple audit logs', async () => {
       const dtos: CreateAuditLogDto[] = [
         {
-          empresaId: mockEmpresaId,
+          businessId: mockEmpresaId,
           accion: 'CREAR_VENTA' as any,
           entidadAfectada: 'Venta',
           entidadId: '1',
         },
         {
-          empresaId: mockEmpresaId,
+          businessId: mockEmpresaId,
           accion: 'ACTUALIZAR_VENTA' as any,
           entidadAfectada: 'Venta',
           entidadId: '2',
@@ -209,7 +209,7 @@ describe('AuditService', () => {
       const mockLogs = [
         {
           id: '1',
-          empresaId: mockEmpresaId,
+          businessId: mockEmpresaId,
           usuarioId: mockUsuarioId,
           accionEnum: 'CREAR_VENTA' as any,
           accion: 'CREAR_VENTA',
@@ -229,7 +229,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue(mockLogs as any);
 
       const result = await service.getLogs({
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         limit: 100,
       });
 
@@ -241,7 +241,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         accion: 'CREAR_VENTA' as any,
       });
 
@@ -261,7 +261,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         startDate,
         endDate,
       });
@@ -282,7 +282,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         limit: 5000, // Request 5000, should be capped at 1000
       });
 
@@ -299,7 +299,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'count').mockResolvedValue(42);
 
       const count = await service.countLogs({
-        empresaId: mockEmpresaId,
+        businessId: mockEmpresaId,
         accion: 'CREAR_VENTA' as any,
       });
 

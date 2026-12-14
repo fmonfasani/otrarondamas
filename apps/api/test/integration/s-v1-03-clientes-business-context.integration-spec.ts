@@ -81,7 +81,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     const mkUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-03 ${tag} ${suffix}`,
           email: `s-v1-03-${tag}-${suffix}@example.test`,
           activo: true,
@@ -143,7 +143,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

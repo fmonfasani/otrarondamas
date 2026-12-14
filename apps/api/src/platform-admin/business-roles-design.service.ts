@@ -218,7 +218,7 @@ export class BusinessRolesDesignService {
   ) {
     return tx.auditLog.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         usuarioId: actor.id,
         accion,
         entidadAfectada: 'RolNegocio',

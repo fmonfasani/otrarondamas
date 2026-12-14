@@ -63,7 +63,7 @@ export class BusinessContextService {
     // the person who acted, and those references carry the business. A Usuario
     // of another business cannot act here (signup and invitations always create
     // the Usuario and its Membership in the same business).
-    if (legacy && legacy.empresaId !== companyId) {
+    if (legacy && legacy.businessId !== companyId) {
       throw new ForbiddenException('Usuario de otro negocio: contexto denegado');
     }
     const permissions = legacy ? legacy.UsuarioPermiso.map((up) => up.Permiso.nombre) : [];
@@ -157,7 +157,7 @@ export class BusinessContextService {
     return this.prisma.usuario.findUnique({
       where: { id: userId },
       select: {
-        empresaId: true,
+        businessId: true,
         UsuarioPermiso: { select: { Permiso: { select: { nombre: true } } } },
       },
     });

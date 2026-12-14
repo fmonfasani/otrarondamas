@@ -42,10 +42,10 @@ describe('P31 — diseño de roles desde Wapsell', () => {
       );
     const hq = await make('hq');
     const a = await make('a');
-    companies.push(hq.empresaId, a.empresaId);
-    shop = a.empresaId;
-    wapsell = await tokenFor(hq.empresaId, `p31-hq-${suffix}@example.test`);
-    owner = await tokenFor(a.empresaId, `p31-a-${suffix}@example.test`);
+    companies.push(hq.businessId, a.businessId);
+    shop = a.businessId;
+    wapsell = await tokenFor(hq.businessId, `p31-hq-${suffix}@example.test`);
+    owner = await tokenFor(a.businessId, `p31-a-${suffix}@example.test`);
     server = spawnApi({ PORT, PLATFORM_ADMIN_EMAILS: `p31-hq-${suffix}@example.test` });
     await waitPort(Number(PORT));
   }, 120000);
@@ -53,16 +53,16 @@ describe('P31 — diseño de roles desde Wapsell', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const users = await prisma.usuario.findMany({
-      where: { empresaId: { in: companies } },
+      where: { businessId: { in: companies } },
       select: { id: true },
     });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.rolNegocio.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: users.map((u) => u.id) } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
@@ -142,7 +142,7 @@ describe('P31 — diseño de roles desde Wapsell', () => {
     expect(row).toMatchObject({ activo: false });
     expect(row.bajaAt).toBeTruthy();
     const audits = await prisma.auditLog.findMany({
-      where: { empresaId: shop, accion: { in: ['PLATFORM_ROL_DISENADO', 'PLATFORM_ROL_BAJA'] } },
+      where: { businessId: shop, accion: { in: ['PLATFORM_ROL_DISENADO', 'PLATFORM_ROL_BAJA'] } },
       select: { accion: true },
     });
     expect(audits.map((a) => a.accion).sort((x, y) => x.localeCompare(y))).toEqual([

@@ -143,7 +143,7 @@ describe('RefundQueueService', () => {
       });
 
       expect(auditService.logSystemAction).toHaveBeenCalledWith({
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         accion: 'REEMBOLSO_ENQUEUED',
         entidadAfectada: 'Reembolso',
         entidadId: 'devolucion-1',
@@ -243,7 +243,7 @@ describe('RefundQueueService', () => {
       });
 
       expect(auditService.logSystemAction).toHaveBeenCalledWith({
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         accion: 'REEMBOLSO_COMPLETADO',
         entidadAfectada: 'Reembolso',
         entidadId: 'dev-1',
@@ -440,7 +440,7 @@ describe('RefundQueueService', () => {
 
       // Should log FALLIDO event
       expect(auditService.logSystemAction).toHaveBeenCalledWith({
-        empresaId: 'empresa-1',
+        businessId: 'empresa-1',
         accion: 'REEMBOLSO_FALLIDO',
         entidadAfectada: 'Reembolso',
         entidadId: 'dev-1',

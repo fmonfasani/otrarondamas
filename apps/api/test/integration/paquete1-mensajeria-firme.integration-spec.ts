@@ -75,7 +75,7 @@ describe('Paquete 1 — mensajería firme (compiled stack + real PostgreSQL)', (
     ).id;
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: 'P1 owner',
         email: `p1-owner-${suffix}@example.test`,
         activo: true,

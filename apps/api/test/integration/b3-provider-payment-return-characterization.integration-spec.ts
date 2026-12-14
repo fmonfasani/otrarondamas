@@ -49,7 +49,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
 
     userA = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 Characterization User A',
         email: `b3-characterization-a-${suffix}@example.test`,
       },
@@ -57,7 +57,7 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     });
     userB = await prisma.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Characterization User B',
         email: `b3-characterization-b-${suffix}@example.test`,
       },

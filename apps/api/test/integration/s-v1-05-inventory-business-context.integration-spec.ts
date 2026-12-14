@@ -112,7 +112,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     const mkUser = async (companyId: string, label: string) => {
       const usuario = await prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S V1-05 ${label}`,
           email: `s-v1-05-${label}-${suffix}@example.test`,
           activo: true,
@@ -143,7 +143,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
 
     suspendedUsuario = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'S V1-05 Susp',
         email: `s-v1-05-susp-${suffix}@example.test`,
         activo: true,
@@ -171,7 +171,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
 
     noMembUsuario = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'S V1-05 NoMemb',
         email: `s-v1-05-nomemb-${suffix}@example.test`,
         activo: true,
@@ -285,7 +285,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
     // Stage B1 (OR-B4-041): every stock adjustment is in the audit trail.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });

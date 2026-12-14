@@ -302,10 +302,10 @@ export class MfaService {
   ) {
     const target = await this.prisma.usuario.findUnique({
       where: { id: targetId },
-      select: { empresaId: true, nombre: true, email: true },
+      select: { businessId: true, nombre: true, email: true },
     });
     if (!target) return;
-    await recordAudit(this.prisma, companyId ?? target.empresaId, actorId, {
+    await recordAudit(this.prisma, companyId ?? target.businessId, actorId, {
       accion,
       entidad: 'Usuario',
       entidadId: targetId,

@@ -49,7 +49,7 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
     staff = (
       await prisma.usuario.create({
         data: {
-          empresaId: shop,
+          businessId: shop,
           nombre: 'P44',
           email: `p44-${suffix}@example.test`,
           activo: true,
@@ -87,14 +87,14 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
 
   afterAll(async () => {
     const companies = [shop, other];
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await moduleRef.close();
   });

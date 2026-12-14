@@ -8,7 +8,7 @@ export class AuditService {
   constructor(private prisma: PrismaService) {}
 
   async log(event: {
-    empresaId: string;
+    businessId: string;
     usuarioId?: string;
     accion: string;
     entidadAfectada: string;
@@ -22,7 +22,7 @@ export class AuditService {
     return this.prisma.auditLog.create({
       data: {
         id: randomUUID(),
-        empresaId: event.empresaId,
+        businessId: event.businessId,
         usuarioId: event.usuarioId,
         accion: event.accion,
         entidadAfectada: event.entidadAfectada,
@@ -38,7 +38,7 @@ export class AuditService {
   }
 
   async logAsync(event: {
-    empresaId: string;
+    businessId: string;
     usuarioId?: string;
     accion: string;
     entidadAfectada: string;
@@ -52,7 +52,7 @@ export class AuditService {
     this.log(event).catch((err) => {
       console.error('[AuditService] Failed to log async event:', {
         accion: event.accion,
-        empresaId: event.empresaId,
+        businessId: event.businessId,
         entidadId: event.entidadId,
         error: err.message,
       });
@@ -61,7 +61,7 @@ export class AuditService {
 
   async logBatch(
     events: Array<{
-      empresaId: string;
+      businessId: string;
       usuarioId?: string;
       accion: string;
       entidadAfectada: string;
@@ -77,7 +77,7 @@ export class AuditService {
 
     const data = events.map((event) => ({
       id: randomUUID(),
-      empresaId: event.empresaId,
+      businessId: event.businessId,
       usuarioId: event.usuarioId,
       accion: event.accion,
       entidadAfectada: event.entidadAfectada,
@@ -99,7 +99,7 @@ export class AuditService {
   }
 
   async getLogs(filters: {
-    empresaId: string;
+    businessId: string;
     accion?: string;
     startDate?: Date;
     endDate?: Date;
@@ -107,7 +107,7 @@ export class AuditService {
   }): Promise<AuditLog[]> {
     return this.prisma.auditLog.findMany({
       where: {
-        empresaId: filters.empresaId,
+        businessId: filters.businessId,
         ...(filters.accion && { accion: filters.accion }),
         ...(filters.startDate || filters.endDate
           ? {
@@ -124,14 +124,14 @@ export class AuditService {
   }
 
   async countLogs(filters: {
-    empresaId: string;
+    businessId: string;
     accion?: string;
     startDate?: Date;
     endDate?: Date;
   }): Promise<number> {
     return this.prisma.auditLog.count({
       where: {
-        empresaId: filters.empresaId,
+        businessId: filters.businessId,
         ...(filters.accion && { accion: filters.accion }),
         ...(filters.startDate || filters.endDate
           ? {
@@ -166,7 +166,7 @@ export class AuditService {
   }
 
   async getUserActivitySummary(
-    empresaId: string,
+    businessId: string,
     usuarioId: string,
     startDate?: Date,
     endDate?: Date,
@@ -174,7 +174,7 @@ export class AuditService {
     const logs = await this.prisma.auditLog.groupBy({
       by: ['accion'],
       where: {
-        empresaId,
+        businessId,
         usuarioId,
         ...(startDate || endDate
           ? {
@@ -201,14 +201,14 @@ export class AuditService {
   }
 
   async getActionDistribution(
-    empresaId: string,
+    businessId: string,
     startDate?: Date,
     endDate?: Date,
   ): Promise<Record<string, number>> {
     const logs = await this.prisma.auditLog.groupBy({
       by: ['accion'],
       where: {
-        empresaId,
+        businessId,
         ...(startDate || endDate
           ? {
               fechaHora: {
@@ -239,7 +239,7 @@ export class AuditService {
    * Simpler interface for background jobs that don't have a user context.
    */
   async logSystemAction(details: {
-    empresaId: string;
+    businessId: string;
     accion: string;
     entidadAfectada: string;
     entidadId?: string;
@@ -251,7 +251,7 @@ export class AuditService {
       await this.prisma.auditLog.create({
         data: {
           id: randomUUID(),
-          empresaId: details.empresaId,
+          businessId: details.businessId,
           usuarioId: null,
           accion: details.accion,
           entidadAfectada: details.entidadAfectada,

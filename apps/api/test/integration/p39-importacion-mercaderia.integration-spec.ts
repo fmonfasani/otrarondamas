@@ -103,7 +103,7 @@ describe('P39 — importación masiva de mercadería', () => {
   ) {
     const email = `p39-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `P39 ${key}`, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: `P39 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -198,9 +198,9 @@ describe('P39 — importación masiva de mercadería', () => {
     if (server && !server.killed) server.kill();
     for (const empresaId of [company, other]) {
       const usuarioIds = (
-        await prisma.usuario.findMany({ where: { empresaId }, select: { id: true } })
+        await prisma.usuario.findMany({ where: { businessId: empresaId }, select: { id: true } })
       ).map((u) => u.id);
-      await prisma.auditLog.deleteMany({ where: { empresaId } });
+      await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
       await prisma.importacionCatalogo.deleteMany({ where: { businessId: empresaId } });
       await prisma.productoFoto.deleteMany({ where: { businessId: empresaId } });
       await prisma.producto.deleteMany({ where: { businessId: empresaId } });
@@ -211,7 +211,7 @@ describe('P39 — importación masiva de mercadería', () => {
       await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma.$disconnect();
@@ -309,7 +309,7 @@ describe('P39 — importación masiva de mercadería', () => {
     expect(Number(updated?.costo)).toBe(500);
     expect(await productOf('B')).toBeNull();
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: company, entidadId: { in: [created?.id ?? '', updated?.id ?? ''] } },
+      where: { businessId: company, entidadId: { in: [created?.id ?? '', updated?.id ?? ''] } },
     });
     expect(audit.map((a) => a.accion).sort((a, b) => a.localeCompare(b))).toEqual([
       'PRODUCTO_CREADO',

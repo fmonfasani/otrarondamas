@@ -51,7 +51,7 @@ describe('P47 — avisos de cambios del catálogo base (F1e E4)', () => {
     user = (
       await system.usuario.create({
         data: {
-          empresaId: shop,
+          businessId: shop,
           nombre: 'P47',
           email: `p47-${suffix}@example.test`,
           activo: true,
@@ -77,7 +77,7 @@ describe('P47 — avisos de cambios del catálogo base (F1e E4)', () => {
   }, 60000);
 
   afterAll(async () => {
-    await system.auditLog.deleteMany({ where: { empresaId: shop } });
+    await system.auditLog.deleteMany({ where: { businessId: shop } });
     await system.usuario.deleteMany({ where: { id: user } });
     await deleteStoreCompanies(system, [shop]);
     await system.catalogoBase.deleteMany({ where: { nombre: { startsWith: 'P47 ' } } });

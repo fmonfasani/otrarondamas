@@ -69,19 +69,19 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
       .id;
     staff = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'Equipo P33', email: `p33-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'Equipo P33', email: `p33-${suffix}@example.test` },
       })
     ).id;
   });
 
   afterAll(async () => {
-    await prisma.auditLog.deleteMany({ where: { empresaId: company } });
+    await prisma.auditLog.deleteMany({ where: { businessId: company } });
     await prisma.checkoutPedido.deleteMany({ where: { businessId: company } });
     await prisma.reembolsoPedido.deleteMany({ where: { businessId: company } });
     await prisma.pago.deleteMany({ where: { businessId: company } });
     await prisma.pedido.deleteMany({ where: { businessId: company } });
     await prisma.cliente.deleteMany({ where: { businessId: company } });
-    await prisma.usuario.deleteMany({ where: { empresaId: company } });
+    await prisma.usuario.deleteMany({ where: { businessId: company } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();
   });

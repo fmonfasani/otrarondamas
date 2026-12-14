@@ -116,7 +116,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     userA = await prisma.usuario.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: 'B3 User A',
         email: `b3-user-a-${suffix}@example.test`,
       },
@@ -124,7 +124,7 @@ describe('B3 tenant isolation — execution candidates', () => {
     });
     userB = await prisma.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 User B',
         email: `b3-user-b-${suffix}@example.test`,
       },
@@ -260,14 +260,14 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     const created = await db.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: 'B3 Override',
         email: `b3-override-${Date.now()}@example.test`,
       },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     transientUserIds.push(created.id);
   });
 
@@ -276,7 +276,7 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     const result = await db.usuario.findUnique({
       where: { id: userA.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
     expect(result).toBeNull();
@@ -292,12 +292,12 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     const persisted = await prisma.usuario.findUnique({
       where: { id: userA.id },
-      select: { nombre: true, empresaId: true },
+      select: { nombre: true, businessId: true },
     });
 
     expect(persisted).toEqual({
       nombre: 'B3 User A',
-      empresaId: companyA.id,
+      businessId: companyA.id,
     });
   });
 
@@ -340,18 +340,18 @@ describe('B3 tenant isolation — execution candidates', () => {
     await db.$transaction(async (tx) => {
       const created = await tx.usuario.create({
         data: {
-          empresaId: companyB.id,
+          businessId: companyB.id,
           nombre: 'B3 Transaction',
           email,
         },
-        select: { id: true, empresaId: true },
+        select: { id: true, businessId: true },
       });
 
-      expect(created.empresaId).toBe(companyA.id);
+      expect(created.businessId).toBe(companyA.id);
 
       const hidden = await tx.usuario.findUnique({
         where: { id: userB.id },
-        select: { id: true, empresaId: true },
+        select: { id: true, businessId: true },
       });
 
       expect(hidden).toBeNull();
@@ -359,10 +359,10 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     const persisted = await prisma.usuario.findUnique({
       where: { email },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
 
-    expect(persisted?.empresaId).toBe(companyA.id);
+    expect(persisted?.businessId).toBe(companyA.id);
     if (persisted) transientUserIds.push(persisted.id);
   });
 
@@ -374,7 +374,7 @@ describe('B3 tenant isolation — execution candidates', () => {
         where: { id: userA.id },
         update: { nombre: 'SHOULD-NOT-CHANGE' },
         create: {
-          empresaId: companyB.id,
+          businessId: companyB.id,
           nombre: 'SHOULD-NOT-CREATE',
           email: `b3-upsert-${Date.now()}@example.test`,
         },
@@ -383,12 +383,12 @@ describe('B3 tenant isolation — execution candidates', () => {
 
     const persisted = await prisma.usuario.findUnique({
       where: { id: userA.id },
-      select: { nombre: true, empresaId: true },
+      select: { nombre: true, businessId: true },
     });
 
     expect(persisted).toEqual({
       nombre: 'B3 User A',
-      empresaId: companyA.id,
+      businessId: companyA.id,
     });
   });
 

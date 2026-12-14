@@ -40,7 +40,7 @@ describe('P9-3 — reportes', () => {
   async function person(role: 'OWNER' | 'VENDEDOR', companyId: string, key: string) {
     const email = `p9-3-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: key, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: key, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -195,7 +195,7 @@ describe('P9-3 — reportes', () => {
       where: { DevolucionCliente: { businessId: { in: companies } } },
     });
     await prisma.devolucionCliente.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });

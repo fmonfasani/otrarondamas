@@ -272,7 +272,7 @@ export class SalesService {
       // Inc-1: AuditLog in the same transaction
       await tx.auditLog.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           accion: 'CREATE',
           entidadAfectada: 'Venta',
@@ -537,7 +537,7 @@ export class SalesService {
       // Inc-1 (RN-VTA-18): AuditLog of the collection
       await tx.auditLog.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: userId,
           accion: 'PAGO',
           entidadAfectada: 'Pago',

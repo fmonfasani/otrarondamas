@@ -57,7 +57,7 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
     });
     const email = `p13-2-owner-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
+      data: { businessId: company.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -91,7 +91,7 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     await mp.close();
-    await prisma.auditLog.deleteMany({ where: { empresaId: company.id } });
+    await prisma.auditLog.deleteMany({ where: { businessId: company.id } });
     await deleteMessagingOf(prisma, [company.id]);
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
     await prisma.user.deleteMany({ where: { id: ownerUserId } });

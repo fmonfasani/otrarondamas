@@ -188,7 +188,7 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-04 HTTP ${tag} ${suffix}`,
           email: `s-v1-04-http-${tag}-${suffix}@example.test`,
           activo: true,
@@ -283,9 +283,9 @@ describe('S-V1-04 — Catálogo (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     // OR-B4-041: these operations now leave audit entries.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
     if (server && !server.killed) server.kill();

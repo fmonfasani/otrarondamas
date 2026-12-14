@@ -293,8 +293,8 @@ export default function TicketCanvas() {
                 <div className="grid gap-2 text-sm">
                   <p><b>{ticket.negocio?.nombre}</b> lo ve como «{ticket.pedido.estado}».</p>
                   {ticket.pedido.respuesta && <p><b>Última respuesta:</b> {ticket.pedido.respuesta}</p>}
-                  {ticket.empresaId && (ticket.pedido.tipo === 'CAMBIO_ROL' || ticket.pedido.tipo === 'ROL_NUEVO') && (
-                    <Link className="font-medium underline" to={`/${lang}/platform-admin/negocios/${ticket.empresaId}/roles`}>Diseñar sus roles</Link>
+                  {ticket.businessId && (ticket.pedido.tipo === 'CAMBIO_ROL' || ticket.pedido.tipo === 'ROL_NUEVO') && (
+                    <Link className="font-medium underline" to={`/${lang}/platform-admin/negocios/${ticket.businessId}/roles`}>Diseñar sus roles</Link>
                   )}
                 </div>
               ) : (

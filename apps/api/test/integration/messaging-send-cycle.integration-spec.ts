@@ -43,7 +43,7 @@ describe('Messaging send cycle (real PostgreSQL)', () => {
 
     const legacy = await prisma.usuario.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: `MSG sender ${suffix}`,
         email: `msg-send-${suffix}@test.local`,
       },

@@ -161,7 +161,7 @@ export class NegocioService {
         });
         await tx.auditLog.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             usuarioId: userId,
             accion: 'UPDATE',
             entidadAfectada: 'Empresa',

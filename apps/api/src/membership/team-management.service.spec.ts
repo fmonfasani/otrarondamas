@@ -60,11 +60,11 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
         data: { role: 'GESTOR_DE_STOCK', asignaRoles: false },
       });
       expect(db.usuario.updateMany).toHaveBeenCalledWith({
-        where: { id: 'legacy-target', empresaId: 'business-a' },
+        where: { id: 'legacy-target', businessId: 'business-a' },
         data: { rol: 'GESTOR_DE_STOCK' },
       });
       expect(db.userEmpresa.updateMany).toHaveBeenCalledWith({
-        where: { usuarioId: 'legacy-target', empresaId: 'business-a' },
+        where: { usuarioId: 'legacy-target', businessId: 'business-a' },
         data: { role: 'user' },
       });
       expect(db.auditLog.create).toHaveBeenCalledWith({
@@ -285,7 +285,7 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
         data: { status: 'INACTIVE', bajaAt: expect.any(Date) },
       });
       expect(db.usuario.updateMany).toHaveBeenCalledWith({
-        where: { id: 'legacy-target', empresaId: 'business-a' },
+        where: { id: 'legacy-target', businessId: 'business-a' },
         data: { activo: false },
       });
       expect(db.auditLog.create).toHaveBeenCalledWith({

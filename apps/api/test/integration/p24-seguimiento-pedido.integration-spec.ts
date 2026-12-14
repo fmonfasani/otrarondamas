@@ -92,7 +92,7 @@ describe('P24 — seguimiento del pedido', () => {
     ).id;
     const email = `p24-owner-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: shop.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
+      data: { businessId: shop.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -120,7 +120,7 @@ describe('P24 — seguimiento del pedido', () => {
     await mp.close();
     const ids = [shop.id, other.id];
     await prisma.reembolsoPedido.deleteMany({ where: { businessId: { in: ids } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: ids } } });
     await deleteMessagingOf(prisma, ids);
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: owner.userId } });

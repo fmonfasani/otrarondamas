@@ -103,11 +103,11 @@ export class PlatformAdminService {
       const result = await createBusinessWithOwner(tx, { nombre, slug, ownerNombre, ownerEmail });
       await tx.auditLog.create({
         data: {
-          empresaId: result.empresaId,
+          businessId: result.businessId,
           usuarioId: viewerUsuarioId,
           accion: 'PLATFORM_CREATE',
           entidadAfectada: 'Empresa',
-          entidadId: result.empresaId,
+          entidadId: result.businessId,
           valoresPosteriores: { nombre, slug, ownerNombre, ownerEmail },
         },
       });
@@ -115,7 +115,7 @@ export class PlatformAdminService {
     });
     const welcome = await this.passwords.issueWelcomeLink(created.usuarioId, nombre);
     return {
-      id: created.empresaId,
+      id: created.businessId,
       nombre,
       slug,
       owner: { nombre: ownerNombre, email: ownerEmail },
@@ -230,7 +230,7 @@ export class PlatformAdminService {
     // Written to the Business's own audit log: its Owner can see that Wapsell looked.
     await this.prisma.auditLog.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         usuarioId: viewerUsuarioId,
         accion: 'PLATFORM_VIEW',
         entidadAfectada: 'Empresa',
@@ -644,13 +644,13 @@ export class PlatformAdminService {
   ) {
     const actor = await this.prisma.usuario.findUnique({
       where: { id: actorId },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
     if (!actor) return;
     const { anteriores, posteriores } = diffOf(before, after);
     await this.prisma.auditLog.create({
       data: {
-        empresaId: actor.empresaId,
+        businessId: actor.businessId,
         usuarioId: actorId,
         accion,
         entidadAfectada: 'DesignTokenVersion',
@@ -702,7 +702,7 @@ export class PlatformAdminService {
       }
       await tx.auditLog.create({
         data: {
-          empresaId: current.empresaId,
+          businessId: current.businessId,
           usuarioId: actor.id,
           accion: 'PLATFORM_PEDIDO_ATENDIDO',
           entidadAfectada: 'PedidoWapsell',

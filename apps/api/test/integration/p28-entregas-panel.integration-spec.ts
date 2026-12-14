@@ -32,7 +32,7 @@ describe('P28 — entregas del negocio', () => {
   async function member(empresaId: string, rol: 'OWNER' | 'REPARTIDOR', nombre: string) {
     const email = `p28-${rol.toLowerCase()}-${people.length}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId, nombre, email, activo: true, rol },
+      data: { businessId: empresaId, nombre, email, activo: true, rol },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -103,7 +103,7 @@ describe('P28 — entregas del negocio', () => {
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.userId) } } });
     await prisma.usuarioPermiso.deleteMany({

@@ -52,7 +52,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     A = await business('a');
     B = await business('b');
     const user = await system.usuario.create({
-      data: { empresaId: A, nombre: 'T12-3C User A', email: `t12-3c-a-${suffix}@example.test` },
+      data: { businessId: A, nombre: 'T12-3C User A', email: `t12-3c-a-${suffix}@example.test` },
       select: { id: true },
     });
     userOfA = user.id;
@@ -62,7 +62,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     const businessId = { in: [A, B].filter(Boolean) };
     await system.aperturaCaja.deleteMany({ where: { businessId } });
     await system.caja.deleteMany({ where: { businessId } });
-    await system.usuario.deleteMany({ where: { empresaId: businessId } });
+    await system.usuario.deleteMany({ where: { businessId: businessId } });
     await system.empresa.deleteMany({ where: { id: businessId } });
     await system.$disconnect();
   });

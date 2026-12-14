@@ -52,7 +52,7 @@ describe('E5 — notas de voz, videos y vista previa de links', () => {
     });
     const email = `e5-owner-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: company.id, nombre: 'Dueña', email, activo: true, rol: 'OWNER' },
+      data: { businessId: company.id, nombre: 'Dueña', email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({

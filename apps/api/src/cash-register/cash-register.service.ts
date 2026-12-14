@@ -295,7 +295,7 @@ export class CashRegisterService {
       });
       await tx.auditLog.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           usuarioId: requesterId,
           accion: 'CAJA_ARQUEO_AUTORIZADO',
           entidadAfectada: 'ArqueoCaja',

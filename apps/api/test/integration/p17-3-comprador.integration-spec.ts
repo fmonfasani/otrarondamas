@@ -60,15 +60,15 @@ describe('P17-3 — comprador universal', () => {
       select: { id: true },
     });
     const usuarios = (
-      await prisma.usuario.findMany({ where: { empresaId: businessId }, select: { id: true } })
+      await prisma.usuario.findMany({ where: { businessId: businessId }, select: { id: true } })
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [businessId]);
     await prisma.cliente.deleteMany({ where: { businessId: businessId } });
     await prisma.comprador.deleteMany({ where: { id: { in: buyers.map((b) => b.id) } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: businessId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: businessId } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarios } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: businessId } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: businessId } });
     await prisma.caja.deleteMany({ where: { businessId: businessId } });
     // OR-B4-060: every Business now starts with its role templates.
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId } });

@@ -102,7 +102,7 @@ describe('P1 Messaging HTTP (compiled stack + real PostgreSQL)', () => {
     });
     legacyUser = await prisma.usuario.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: `P1 Messaging HTTP ${suffix}`,
         email: `p1-messaging-http-${suffix}@example.test`,
         activo: true,
@@ -136,7 +136,7 @@ describe('P1 Messaging HTTP (compiled stack + real PostgreSQL)', () => {
     });
     legacyUserB = await prisma.usuario.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `P1 Messaging HTTP B ${suffix}`,
         email: `p1-messaging-http-b-${suffix}@example.test`,
         activo: true,

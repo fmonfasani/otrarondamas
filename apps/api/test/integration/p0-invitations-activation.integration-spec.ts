@@ -54,7 +54,12 @@ describe('Invitation activation (real PostgreSQL)', () => {
     });
     empresaId = empresa.id;
     const owner = await prisma.usuario.create({
-      data: { empresaId, nombre: 'Owner', email: `owner-${tag}@example.test`, rol: 'OWNER' },
+      data: {
+        businessId: empresaId,
+        nombre: 'Owner',
+        email: `owner-${tag}@example.test`,
+        rol: 'OWNER',
+      },
       select: { id: true },
     });
     ownerId = owner.id;
@@ -63,18 +68,18 @@ describe('Invitation activation (real PostgreSQL)', () => {
   afterAll(async () => {
     if (prisma && empresaId) {
       // OR-B4-041: these operations now leave audit entries.
-      await prisma.auditLog.deleteMany({ where: { empresaId } });
+      await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
       await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
       await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
       // Activation also creates the canonical User + Membership + UserEmpresa (S-V1-02).
       const usuarios = await prisma.usuario.findMany({
-        where: { empresaId },
+        where: { businessId: empresaId },
         select: { id: true },
       });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { usuarioId: { in: usuarios.map((u) => u.id) } } });
-      await prisma.userEmpresa.deleteMany({ where: { empresaId } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.userEmpresa.deleteMany({ where: { businessId: empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma?.$disconnect();
@@ -89,7 +94,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
     ).resolves.toEqual({ session: 'staff' });
 
     const usuario = await prisma.usuario.findFirstOrThrow({
-      where: { empresaId, email },
+      where: { businessId: empresaId, email },
       select: { passwordHash: true, estadoLegajo: true, rol: true },
     });
     expect(await bcrypt.compare('secreto-123', usuario.passwordHash as string)).toBe(true);

@@ -202,7 +202,7 @@ describe('FixtureFactory', () => {
       const usuario = await factory.createUsuario(tenant.id);
 
       expect(usuario.id).toBeDefined();
-      expect(usuario.empresaId).toBe(tenant.id);
+      expect(usuario.businessId).toBe(tenant.id);
       expect(usuario.nombre).toBeDefined();
       expect(usuario.email).toBeDefined();
       expect(usuario.activo).toBe(true);
@@ -399,7 +399,7 @@ describe('FixtureFactory', () => {
       expect(productCount).toBe(0);
 
       const usuarioCount = await prismaService.usuario.count({
-        where: { empresaId: tenant.id },
+        where: { businessId: tenant.id },
       });
       expect(usuarioCount).toBe(0);
 

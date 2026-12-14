@@ -1714,7 +1714,7 @@ export class MessagingService {
       } as unknown as AuthenticatedUser;
     }
     const member = await this.prisma.usuario.findFirst({
-      where: { id: row.authorUsuarioId ?? '', empresaId: row.businessId, activo: true },
+      where: { id: row.authorUsuarioId ?? '', businessId: row.businessId, activo: true },
       select: { id: true, nombre: true, email: true },
     });
     if (!member) throw new ForbiddenException('El miembro del equipo ya no está activo');

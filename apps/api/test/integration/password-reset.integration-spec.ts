@@ -46,7 +46,7 @@ describe('Password reset (staff)', () => {
     usuarioId = (
       await prisma.usuario.create({
         data: {
-          empresaId,
+          businessId: empresaId,
           nombre: 'Lucía Pérez',
           email,
           rol: 'OWNER',
@@ -57,7 +57,13 @@ describe('Password reset (staff)', () => {
       })
     ).id;
     await prisma.usuario.create({
-      data: { empresaId, nombre: 'Inactivo', email: inactiveEmail, rol: 'VENDEDOR', activo: false },
+      data: {
+        businessId: empresaId,
+        nombre: 'Inactivo',
+        email: inactiveEmail,
+        rol: 'VENDEDOR',
+        activo: false,
+      },
     });
   });
 
@@ -67,8 +73,8 @@ describe('Password reset (staff)', () => {
 
   afterAll(async () => {
     if (empresaId) {
-      await prisma.passwordResetToken.deleteMany({ where: { Usuario: { empresaId } } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.passwordResetToken.deleteMany({ where: { Usuario: { businessId: empresaId } } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma?.$disconnect();

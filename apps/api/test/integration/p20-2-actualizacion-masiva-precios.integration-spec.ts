@@ -33,7 +33,7 @@ describe('P20-2 — actualización masiva de precios', () => {
   ) {
     const email = `p20-2-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: companyId, nombre: `P20-2 ${key}`, email, activo: true, rol: role },
+      data: { businessId: companyId, nombre: `P20-2 ${key}`, email, activo: true, rol: role },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -169,9 +169,9 @@ describe('P20-2 — actualización masiva de precios', () => {
     if (server && !server.killed) server.kill();
     for (const empresaId of [company, other]) {
       const usuarioIds = (
-        await prisma.usuario.findMany({ where: { empresaId }, select: { id: true } })
+        await prisma.usuario.findMany({ where: { businessId: empresaId }, select: { id: true } })
       ).map((u) => u.id);
-      await prisma.auditLog.deleteMany({ where: { empresaId } });
+      await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
       await prisma.compraItem.deleteMany({ where: { businessId: empresaId } });
       await prisma.compra.deleteMany({ where: { businessId: empresaId } });
       await prisma.proveedor.deleteMany({ where: { businessId: empresaId } });
@@ -183,7 +183,7 @@ describe('P20-2 — actualización masiva de precios', () => {
       await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma.$disconnect();
@@ -301,7 +301,7 @@ describe('P20-2 — actualización masiva de precios', () => {
     const fideos = await prisma.producto.findUniqueOrThrow({ where: { id: ids.Fideos } });
     expect(fideos.precioSugerido).toBeNull();
     const entries = await prisma.auditLog.findMany({
-      where: { empresaId: company, accion: 'PRODUCTO_PRECIO_CAMBIADO', entidadId: ids.Yerba },
+      where: { businessId: company, accion: 'PRODUCTO_PRECIO_CAMBIADO', entidadId: ids.Yerba },
     });
     expect(entries).toHaveLength(1);
     expect(entries[0].motivo).toBe('Actualización masiva: +10 %, redondeado a $ 10');

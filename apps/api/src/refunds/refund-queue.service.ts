@@ -99,7 +99,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
       // Audit log: Refund enqueued
       await this.auditService.logSystemAction({
-        empresaId,
+        businessId: empresaId,
         accion: 'REEMBOLSO_ENQUEUED',
         entidadAfectada: 'Reembolso',
         entidadId: devolucionClienteId,
@@ -197,7 +197,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
         // Audit log: Refund completed
         await this.auditService.logSystemAction({
-          empresaId: refund.businessId,
+          businessId: refund.businessId,
           accion: 'REEMBOLSO_COMPLETADO',
           entidadAfectada: 'Reembolso',
           entidadId: refund.devolucionClienteId,
@@ -235,7 +235,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
           // Audit log: Scheduled retry
           await this.auditService.logSystemAction({
-            empresaId: refund.businessId,
+            businessId: refund.businessId,
             accion: 'REEMBOLSO_RETRY_SCHEDULED',
             entidadAfectada: 'Reembolso',
             entidadId: refund.devolucionClienteId,
@@ -262,7 +262,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
           // Audit log: Marked failed
           await this.auditService.logSystemAction({
-            empresaId: refund.businessId,
+            businessId: refund.businessId,
             accion: 'REEMBOLSO_FALLIDO',
             entidadAfectada: 'Reembolso',
             entidadId: refund.devolucionClienteId,
@@ -306,7 +306,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
         // Audit log: Error during processing
         await this.auditService.logSystemAction({
-          empresaId: refund.businessId,
+          businessId: refund.businessId,
           accion: 'REEMBOLSO_ERROR',
           entidadAfectada: 'Reembolso',
           entidadId: refund.devolucionClienteId,

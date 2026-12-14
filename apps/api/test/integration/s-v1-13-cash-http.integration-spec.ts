@@ -216,7 +216,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `S-V1-13 ${tag} ${suffix}`,
           email: `s-v1-13-${tag}-${suffix}@example.test`,
           passwordHash,
@@ -352,7 +352,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const cashIds = [cashA.id, cashB.id];
     // OR-B4-041: these operations leave audit entries, which restrict deleting the
     // authorizations they cite (ADR-DAT-020): they go first.
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.arqueoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
     await prisma.cierreCaja.deleteMany({ where: { AperturaCaja: { cajaId: { in: cashIds } } } });
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
@@ -360,11 +360,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({
-      where: { Usuario: { empresaId: { in: companies } } },
+      where: { Usuario: { businessId: { in: companies } } },
     });
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
     if (server && !server.killed) server.kill();

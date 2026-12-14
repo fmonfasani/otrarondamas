@@ -32,7 +32,7 @@ describe('Role conversion ASISTENTE_LOCAL → VENDEDOR (#160)', () => {
     ).id;
     const usuario = (email: string, rol: 'OWNER' | 'ASISTENTE_LOCAL' | 'VENDEDOR') =>
       prisma.usuario.create({
-        data: { empresaId, nombre: rol, email: `${email}-${tag}@example.test`, rol },
+        data: { businessId: empresaId, nombre: rol, email: `${email}-${tag}@example.test`, rol },
         select: { id: true },
       });
     ownerId = (await usuario('owner', 'OWNER')).id;
@@ -81,7 +81,7 @@ describe('Role conversion ASISTENTE_LOCAL → VENDEDOR (#160)', () => {
       await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
       await prisma.membership.deleteMany({ where: { businessId: empresaId } });
       await prisma.user.deleteMany({ where: { id: canonicalUserId } });
-      await prisma.usuario.deleteMany({ where: { empresaId } });
+      await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
     await prisma?.$disconnect();

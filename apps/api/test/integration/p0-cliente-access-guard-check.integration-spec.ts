@@ -48,7 +48,7 @@ describe('P0 SECURITY — Cliente Token Type Validation', () => {
     // Create internal user (Usuario)
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: businessId,
+        businessId: businessId,
         nombre: `P0 User ${Date.now()}`,
         email: `p0-user-${Date.now()}@test.local`,
         passwordHash: 'hashed',

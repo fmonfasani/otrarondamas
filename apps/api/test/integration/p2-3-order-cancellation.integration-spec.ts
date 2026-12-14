@@ -285,7 +285,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
     const mkLegacyUser = (companyId: string, tag: string) =>
       prisma.usuario.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `P2-3 Cancel ${tag} ${suffix}`,
           email: `p2-3-cancel-${tag}-${suffix}@example.test`,
           activo: true,
@@ -351,7 +351,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
     const companies = [companyA.id, companyB.id];
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
@@ -366,7 +366,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
-    await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await deleteMessagingOf(prisma, companies);
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
@@ -813,7 +813,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
       expect(audit.entidadId).toBe(order.id);
       expect(audit.usuarioId).toBe(legacyUserA.id);
       expect(audit.motivo).toBe('Testing audit trail');
-      expect(audit.empresaId).toBe(companyA.id);
+      expect(audit.businessId).toBe(companyA.id);
       expect(audit.valoresAnteriores).toMatchObject({ estado: 'CONFIRMADO' });
       expect(audit.valoresPosteriores).toMatchObject({
         estado: 'CANCELADO',

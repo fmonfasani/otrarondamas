@@ -68,7 +68,7 @@ describe('P23 — pedidos en vivo', () => {
   const createStaff = async (key: string, businessId: string) => {
     const email = `p23-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
-      data: { empresaId: businessId, nombre: key, email, activo: true, rol: 'OWNER' },
+      data: { businessId: businessId, nombre: key, email, activo: true, rol: 'OWNER' },
       select: { id: true },
     });
     const user = await prisma.user.create({
@@ -125,7 +125,7 @@ describe('P23 — pedidos en vivo', () => {
     await mp.close();
     const ids = [shop.id, other.id];
     await prisma.reembolsoPedido.deleteMany({ where: { businessId: { in: ids } } });
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: ids } } });
     await deleteMessagingOf(prisma, ids);
     await prisma.membership.deleteMany({ where: { businessId: { in: ids } } });
     const people = Object.values(staff);
@@ -241,7 +241,7 @@ describe('P23 — pedidos en vivo', () => {
       .send({ minutos: 45 })
       .expect(400);
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: shop.id, accion: { in: ['PEDIDOS_PAUSADOS', 'PEDIDOS_REANUDADOS'] } },
+      where: { businessId: shop.id, accion: { in: ['PEDIDOS_PAUSADOS', 'PEDIDOS_REANUDADOS'] } },
     });
     expect(audit).toHaveLength(2);
     await paidOrder();

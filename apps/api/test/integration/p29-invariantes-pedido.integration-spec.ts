@@ -55,7 +55,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     ).id;
     user = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'P29', email: `p29-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'P29', email: `p29-${suffix}@example.test` },
       })
     ).id;
     customer = (
@@ -118,7 +118,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
 
   afterAll(async () => {
     const empresaId = company;
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { businessId: empresaId } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: empresaId } } });
@@ -133,7 +133,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
     await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });

@@ -43,7 +43,7 @@ describe('P48 — propuestas al catálogo base (F1e E5)', () => {
     user = (
       await system.usuario.create({
         data: {
-          empresaId: shop,
+          businessId: shop,
           nombre: 'P48',
           email: `p48-${suffix}@example.test`,
           activo: true,

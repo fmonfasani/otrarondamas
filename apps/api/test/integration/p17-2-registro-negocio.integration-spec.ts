@@ -53,15 +53,15 @@ describe('P17-2 — alta de negocio (registro)', () => {
     ).map((c) => c.id);
     const usuarios = (
       await prisma.usuario.findMany({
-        where: { empresaId: { in: companies } },
+        where: { businessId: { in: companies } },
         select: { id: true },
       })
     ).map((u) => u.id);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarios } } });
-    await prisma.userEmpresa.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.userEmpresa.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     // OR-B4-060: every Business now starts with its role templates.
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
@@ -90,12 +90,12 @@ describe('P17-2 — alta de negocio (registro)', () => {
     expect(await prisma.passwordResetToken.count({ where: { usuarioId: owner.id } })).toBe(1);
     expect(
       await prisma.membership.count({
-        where: { businessId: owner.empresaId, role: 'OWNER', status: 'ACTIVE' },
+        where: { businessId: owner.businessId, role: 'OWNER', status: 'ACTIVE' },
       }),
     ).toBe(1);
     expect(
       await prisma.auditLog.count({
-        where: { empresaId: owner.empresaId, accion: 'NEGOCIO_REGISTRADO' },
+        where: { businessId: owner.businessId, accion: 'NEGOCIO_REGISTRADO' },
       }),
     ).toBe(1);
     // The response never carries the password link.
@@ -201,7 +201,7 @@ describe('P17-2 — alta de negocio (registro)', () => {
       .expect(201);
     const owner = await prisma.usuario.findUniqueOrThrow({ where: { email } });
     expect(owner.nombre).toBe('Lucía Pérez');
-    const business = await prisma.empresa.findUniqueOrThrow({ where: { id: owner.empresaId } });
+    const business = await prisma.empresa.findUniqueOrThrow({ where: { id: owner.businessId } });
     expect(business.configuracion).toMatchObject({
       perfil: {
         cuit: '20123456786',

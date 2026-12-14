@@ -245,7 +245,7 @@ export class InvitationsService {
     const user = await this.prisma.$transaction(async (tx) => {
       const usuario = await tx.usuario.create({
         data: {
-          empresaId: invitation.businessId,
+          businessId: invitation.businessId,
           nombre: dto.nombre,
           email: invitation.email,
           passwordHash,
@@ -274,7 +274,7 @@ export class InvitationsService {
       await tx.userEmpresa.create({
         data: {
           usuarioId: usuario.id,
-          empresaId: invitation.businessId,
+          businessId: invitation.businessId,
           role: role === 'ADMIN' ? 'admin' : 'user',
         },
       });

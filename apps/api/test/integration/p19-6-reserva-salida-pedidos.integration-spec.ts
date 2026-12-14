@@ -112,7 +112,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     ).id;
     user = (
       await prisma.usuario.create({
-        data: { empresaId: company, nombre: 'P19-6', email: `p19-6-${suffix}@example.test` },
+        data: { businessId: company, nombre: 'P19-6', email: `p19-6-${suffix}@example.test` },
       })
     ).id;
     customer = (
@@ -129,7 +129,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
 
   afterAll(async () => {
     const empresaId = company;
-    await prisma.auditLog.deleteMany({ where: { empresaId } });
+    await prisma.auditLog.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { businessId: empresaId } });
     await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: empresaId } } });
@@ -144,7 +144,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.subfamilia.deleteMany({ where: { businessId: empresaId } });
     await prisma.familia.deleteMany({ where: { businessId: empresaId } });
-    await prisma.usuario.deleteMany({ where: { empresaId } });
+    await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
   });
@@ -199,7 +199,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     expect(await movementsOf(first)).toHaveLength(1);
 
     const audit = await prisma.auditLog.findMany({
-      where: { empresaId: company, accion: 'PEDIDO_ESTADO', entidadId: first },
+      where: { businessId: company, accion: 'PEDIDO_ESTADO', entidadId: first },
     });
     expect(audit).toHaveLength(5);
   });
