@@ -34,6 +34,35 @@ Esta carpeta **no reemplaza** esas categorías ni mueve documentos. Define la ar
 | `09-TRACEABILITY/` | Trazabilidad de requisitos, procesos, datos y tests |
 | `10-TEMPLATES/` | Plantillas documentales comunes |
 
+## SPEC de dominio TO-BE
+
+Se preparó un paquete inicial de 20 especificaciones independientes en `DRAFTS/DOMAIN-SPECS/`, conforme al catálogo de 20 dominios del Plan Maestro v1.0. Todas permanecen en estado `DRAFT`: la aprobación de las 14 ADR fija dirección funcional/arquitectónica, pero no convierte automáticamente cada SPEC en baseline ni autoriza implementación.
+
+| ID | Dominio | Documento |
+|---|---|---|
+| IAM | Identity & Access | [SPEC-IAM-001](../DRAFTS/DOMAIN-SPECS/SPEC-IAM-001_Identity_Access_v0.1.md) |
+| TEN | Business & Tenancy | [SPEC-TEN-001](../DRAFTS/DOMAIN-SPECS/SPEC-TEN-001_Business_Tenancy_v0.1.md) |
+| ORG | Organization | [SPEC-ORG-001](../DRAFTS/DOMAIN-SPECS/SPEC-ORG-001_Organization_v0.1.md) |
+| CAT | Catalog | [SPEC-CAT-001](../DRAFTS/DOMAIN-SPECS/SPEC-CAT-001_Catalog_v0.1.md) |
+| INV | Inventory | [SPEC-INV-001](../DRAFTS/DOMAIN-SPECS/SPEC-INV-001_Inventory_v0.1.md) |
+| PROC | Procurement | [SPEC-PROC-001](../DRAFTS/DOMAIN-SPECS/SPEC-PROC-001_Procurement_v0.1.md) |
+| MSG | Messaging | [SPEC-MSG-001](../DRAFTS/DOMAIN-SPECS/SPEC-MSG-001_Messaging_v0.1.md) |
+| CUS | Customers | [SPEC-CUS-001](../DRAFTS/DOMAIN-SPECS/SPEC-CUS-001_Customers_v0.1.md) |
+| CHK | Cart & Checkout | [SPEC-CHK-001](../DRAFTS/DOMAIN-SPECS/SPEC-CHK-001_Cart_Checkout_v0.1.md) |
+| ORD | Orders | [SPEC-ORD-001](../DRAFTS/DOMAIN-SPECS/SPEC-ORD-001_Orders_v0.1.md) |
+| SAL | Sales | [SPEC-SAL-001](../DRAFTS/DOMAIN-SPECS/SPEC-SAL-001_Sales_v0.1.md) |
+| FUL | Fulfillment | [SPEC-FUL-001](../DRAFTS/DOMAIN-SPECS/SPEC-FUL-001_Fulfillment_v0.1.md) |
+| PAY | Payments | [SPEC-PAY-001](../DRAFTS/DOMAIN-SPECS/SPEC-PAY-001_Payments_v0.1.md) |
+| CASH | Cash Management | [SPEC-CASH-001](../DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md) |
+| ACC | Accounting | [SPEC-ACC-001](../DRAFTS/DOMAIN-SPECS/SPEC-ACC-001_Accounting_v0.1.md) |
+| RPT | Reporting & Analytics | [SPEC-RPT-001](../DRAFTS/DOMAIN-SPECS/SPEC-RPT-001_Reporting_Analytics_v0.1.md) |
+| BPM | Workflow & BPM | [SPEC-BPM-001](../DRAFTS/DOMAIN-SPECS/SPEC-BPM-001_Workflow_BPM_v0.1.md) |
+| PI | Process Intelligence | [SPEC-PI-001](../DRAFTS/DOMAIN-SPECS/SPEC-PI-001_Process_Intelligence_v0.1.md) |
+| INT | Integrations | [SPEC-INT-001](../DRAFTS/DOMAIN-SPECS/SPEC-INT-001_Integrations_v0.1.md) |
+| PLT | Platform Administration | [SPEC-PLT-001](../DRAFTS/DOMAIN-SPECS/SPEC-PLT-001_Platform_Administration_v0.1.md) |
+
+Los documentos fuente mult dominio (CAI, COM, CUS-CRM, MSG, ORD y TEAM) se conservan sin sobrescritura. El paquete redistribuye responsabilidades por ownership y referencia esas fuentes para reconciliación; no las declara obsoletas automáticamente.
+
 ## Reglas obligatorias
 
 1. No mover, renombrar ni sobrescribir especificaciones existentes como parte de esta propuesta.
