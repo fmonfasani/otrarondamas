@@ -209,3 +209,116 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Las entidades y atributos siguientes son una propuesta de diseño lógico. No son schema físico ni evidencia de implementación. Los datos de otros dominios se consumen mediante referencias/eventos, respetando su ownership.
+
+### 17.1 ERD con campos y claves
+```mermaid
+erDiagram
+BUSINESS ||--o{ BUSINESS_UNIT : organizes
+BUSINESS_UNIT ||--o{ BUSINESS_UNIT : parent_of
+BUSINESS ||--o{ BUSINESS_LOCATION : operates
+BUSINESS_LOCATION ||--o{ BUSINESS_ADDRESS : located_at
+BUSINESS ||--o{ BUSINESS_SETTING : configures
+BUSINESS ||--o| BUSINESS_BRANDING : presents
+    BUSINESS {
+        UUID id PK
+        VARCHAR(200) legal_name
+        VARCHAR(160) display_name
+        VARCHAR(40) tax_identifier
+        VARCHAR(24) status
+        TIMESTAMP created_at
+    }
+    BUSINESS_UNIT {
+        UUID id PK
+        UUID business_id FK
+        UUID parent_id FK
+        VARCHAR(40) code
+        VARCHAR(140) name
+        VARCHAR(40) unit_type
+    }
+    BUSINESS_LOCATION {
+        UUID id PK
+        UUID business_id FK
+        UUID unit_id FK
+        VARCHAR(140) name
+        VARCHAR(64) timezone
+        VARCHAR(24) status
+    }
+    BUSINESS_ADDRESS {
+        UUID id PK
+        UUID business_id FK
+        UUID location_id FK
+        CHAR(2) country_code
+        VARCHAR(100) region
+        VARCHAR(100) city
+        VARCHAR(20) postal_code
+    }
+    BUSINESS_SETTING {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(100) setting_key
+        JSONB value
+        TIMESTAMP updated_at
+    }
+    BUSINESS_BRANDING {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(500) logo_ref
+        VARCHAR(20) primary_color
+        VARCHAR(80) public_handle
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Descripción / regla |
+|---|---|---|---|---|
+| `BUSINESS` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS` | `legal_name` | `VARCHAR(200)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS` | `display_name` | `VARCHAR(160)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS` | `tax_identifier` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `BUSINESS` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `BUSINESS_UNIT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_UNIT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `BUSINESS_UNIT` | `parent_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `BUSINESS_UNIT` | `code` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_UNIT` | `name` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_UNIT` | `unit_type` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_LOCATION` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_LOCATION` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `BUSINESS_LOCATION` | `unit_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `BUSINESS_LOCATION` | `name` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_LOCATION` | `timezone` | `VARCHAR(64)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_LOCATION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `BUSINESS_ADDRESS` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_ADDRESS` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `BUSINESS_ADDRESS` | `location_id` | `UUID` | FK | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `BUSINESS_ADDRESS` | `country_code` | `CHAR(2)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_ADDRESS` | `region` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_ADDRESS` | `city` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_ADDRESS` | `postal_code` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_SETTING` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_SETTING` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `BUSINESS_SETTING` | `setting_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_SETTING` | `value` | `JSONB` | — | Valor numérico con unidad, moneda o semántica explícita. |
+| `BUSINESS_SETTING` | `updated_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| `BUSINESS_BRANDING` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_BRANDING` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
+| `BUSINESS_BRANDING` | `logo_ref` | `VARCHAR(500)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
+| `BUSINESS_BRANDING` | `primary_color` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+| `BUSINESS_BRANDING` | `public_handle` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
+
+### 17.3 Integridad y consulta
+
+- Aplicar aislamiento por business_id en consultas, comandos, exportaciones y agregaciones.
+- Definir índices por tenant + claves de negocio + períodos temporales; particionamiento solo mediante decisión técnica posterior.
+- Valores monetarios requieren moneda, precisión, redondeo y conciliación explícitos.
+- Eventos de Process Intelligence deben ser append-only, correlacionables, versionados y deduplicables; preservar event time y ingestion time.
+- Métricas deben registrar definición, ventana, unidad, fuente, versión de cálculo y tratamiento de datos incompletos.
+- La información personal o financiera debe minimizarse y enmascararse en vistas analíticas cuando no sea necesaria.
+- No convertir proyecciones analíticas en fuente de verdad transaccional.
