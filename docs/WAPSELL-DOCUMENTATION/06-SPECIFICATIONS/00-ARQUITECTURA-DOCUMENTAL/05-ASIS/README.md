@@ -6,8 +6,6 @@ Toda afirmación debe indicar fuente, ruta/símbolo, prueba o consulta de datos,
 
 No extrapolar hallazgos de un repositorio al otro.
 
-## Auditoría disponible
+## Auditoría de aislamiento y autorización
 
-- [AS-IS técnico — inventario de implementación por dominios](ASIS-TECHNICAL-INVENTORY.md): auditoría estática de `main`, con commit, rutas fuente, modelos Prisma, módulos NestJS, endpoints identificados, brechas y límites de verificación.
-
-El documento no afirma despliegue ni ejecución de pruebas; esos estados requieren evidencia independiente.
+- [Aislamiento multi-tenant y autorización — AS-IS](TENANT-ISOLATION-AND-AUTHORIZATION-AUDIT.md): resolución de BusinessContext, Prisma tenant scope, RLS, claves compuestas, guards, motor canónico, riesgos y decisiones pendientes.
