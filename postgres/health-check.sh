@@ -126,7 +126,7 @@ BLOCKED=$(PGPASSWORD="${POSTGRES_PASSWORD}" psql -h "${POSTGRES_HOST}" -U "${POS
   JOIN pg_locks l2 ON l1.transactionid = l2.transactionid AND l1.pid != l2.pid
   WHERE NOT l1.granted;
 " 2>/dev/null || echo "0")
-if [ "${BLOCKED}" -gt 0 ]; then
+if [[ "${BLOCKED}" -gt 0 ]]; then
   echo -e "${RED}✗ Found ${BLOCKED} blocked locks${NC}"
 else
   echo -e "${GREEN}✓ No blocking locks${NC}"
