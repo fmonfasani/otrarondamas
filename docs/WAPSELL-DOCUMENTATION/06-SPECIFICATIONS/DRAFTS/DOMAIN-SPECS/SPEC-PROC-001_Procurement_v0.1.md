@@ -213,3 +213,122 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Entidades, atributos y tipos propuestos para diseño lógico. No representan schema físico ni implementación existente. El dominio administra únicamente sus agregados; los datos transaccionales fuente pertenecen a sus dominios propietarios.
+
+### 17.1 ERD detallado con campos
+```mermaid
+erDiagram
+SUPPLIER ||--o{ SUPPLIER_CATALOG_ITEM : offers
+SUPPLIER ||--o{ PURCHASE_ORDER : receives
+PURCHASE_ORDER ||--|{ PURCHASE_ORDER_ITEM : contains
+SUPPLIER_CATALOG_ITEM ||--o{ PURCHASE_ORDER_ITEM : selected_as
+SUPPLIER ||--o{ SUPPLIER_DOCUMENT : issues
+PURCHASE_ORDER ||--o{ PURCHASE_RECEIPT_LINK : received_through
+    SUPPLIER {
+        UUID id PK
+        UUID business_id FK
+        VARCHAR(200) legal_name
+        VARCHAR(40) tax_identifier
+        VARCHAR(24) status
+        VARCHAR(120) payment_terms
+    }
+    SUPPLIER_CATALOG_ITEM {
+        UUID id PK
+        UUID supplier_id FK
+        VARCHAR(100) supplier_sku
+        UUID product_ref
+        VARCHAR(240) description
+        DECIMAL(18,4) pack_size
+        DECIMAL(19,4) unit_cost
+    }
+    PURCHASE_ORDER {
+        UUID id PK
+        UUID business_id FK
+        UUID supplier_id FK
+        VARCHAR(60) order_number
+        VARCHAR(24) status
+        CHAR(3) currency
+        DECIMAL(19,4) total
+        TIMESTAMP ordered_at
+    }
+    PURCHASE_ORDER_ITEM {
+        UUID id PK
+        UUID purchase_order_id FK
+        UUID supplier_catalog_item_id FK
+        DECIMAL(18,4) quantity_ordered
+        DECIMAL(19,4) unit_cost_snapshot
+        DECIMAL(19,4) line_total
+    }
+    SUPPLIER_DOCUMENT {
+        UUID id PK
+        UUID supplier_id FK
+        VARCHAR(40) document_type
+        VARCHAR(80) document_number
+        DATE document_date
+        VARCHAR(500) storage_ref
+    }
+    PURCHASE_RECEIPT_LINK {
+        UUID id PK
+        UUID purchase_order_id FK
+        VARCHAR(140) receipt_ref
+        TIMESTAMP received_at
+        VARCHAR(24) status
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición / regla |
+|---|---|---|---|---|
+| `SUPPLIER` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
+| `SUPPLIER` | `legal_name` | `VARCHAR(200)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER` | `tax_identifier` | `VARCHAR(40)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `SUPPLIER` | `payment_terms` | `VARCHAR(120)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_CATALOG_ITEM` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_CATALOG_ITEM` | `supplier_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `SUPPLIER_CATALOG_ITEM` | `supplier_sku` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_CATALOG_ITEM` | `product_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `SUPPLIER_CATALOG_ITEM` | `description` | `VARCHAR(240)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_CATALOG_ITEM` | `pack_size` | `DECIMAL(18,4)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_CATALOG_ITEM` | `unit_cost` | `DECIMAL(19,4)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
+| `PURCHASE_ORDER` | `supplier_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `PURCHASE_ORDER` | `order_number` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+| `PURCHASE_ORDER` | `currency` | `CHAR(3)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER` | `total` | `DECIMAL(19,4)` | — | Valor numérico con unidad/moneda y precisión explícita. |
+| `PURCHASE_ORDER` | `ordered_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `PURCHASE_ORDER_ITEM` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER_ITEM` | `purchase_order_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `PURCHASE_ORDER_ITEM` | `supplier_catalog_item_id` | `UUID` | FK | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `PURCHASE_ORDER_ITEM` | `quantity_ordered` | `DECIMAL(18,4)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER_ITEM` | `unit_cost_snapshot` | `DECIMAL(19,4)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_ORDER_ITEM` | `line_total` | `DECIMAL(19,4)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_DOCUMENT` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_DOCUMENT` | `supplier_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `SUPPLIER_DOCUMENT` | `document_type` | `VARCHAR(40)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_DOCUMENT` | `document_number` | `VARCHAR(80)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `SUPPLIER_DOCUMENT` | `document_date` | `DATE` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `SUPPLIER_DOCUMENT` | `storage_ref` | `VARCHAR(500)` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `PURCHASE_RECEIPT_LINK` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
+| `PURCHASE_RECEIPT_LINK` | `purchase_order_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
+| `PURCHASE_RECEIPT_LINK` | `receipt_ref` | `VARCHAR(140)` | — | Referencia estable; no asumir ownership de entidad externa. |
+| `PURCHASE_RECEIPT_LINK` | `received_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| `PURCHASE_RECEIPT_LINK` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
+
+### 17.3 Integridad, seguridad y rendimiento
+
+- Las definiciones de métricas y reportes deben versionarse; un resultado histórico debe identificar la versión aplicada.
+- Consultas y snapshots deben respetar tenant, rol, permisos de campo y políticas de datos sensibles.
+- Índices candidatos: tenant + report key/status, run timestamps, metric key + período y referencias de dashboard.
+- Los snapshots analíticos deben registrar fuente, ventana temporal, unidad y frescura; no son registros transaccionales.
+- Los importes y métricas numéricas deben conservar unidad/moneda y precisión; evitar agregaciones de monedas distintas sin conversión explícita.
+- Configuración de plataforma y settings requieren scope explícito (global, tenant, negocio) y precedencia definida.
+- Auditoría de administración debe ser append-only y proteger secretos y datos personales.
