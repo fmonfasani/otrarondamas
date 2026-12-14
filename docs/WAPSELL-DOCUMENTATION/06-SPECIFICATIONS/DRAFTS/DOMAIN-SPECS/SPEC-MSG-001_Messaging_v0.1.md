@@ -31,9 +31,9 @@ Flujos principales: Abrir conversación; enviar/recibir; asignar; transferir; ha
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Messaging owns conversations/messages/participants; Notification owns outbound notifications; domain modules own commercial records.
+**Owner:** Messaging es owner de conversaciones, mensajes, participantes, notas internas y etiquetas de conversación; Notifications (capacidad compartida, ADR-014) es owner de las notificaciones salientes; los dominios de negocio son owners de sus registros comerciales.
 
-**Entidades conceptuales:** Conversation, Message, Participant, Assignment, Attachment, ConversationEvent.
+**Entidades conceptuales:** Conversation, Message, Participant, Assignment, Attachment, InternalNote, ConversationTag, ConversationEvent.
 
 Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
 
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** NEW → OPEN → ASSIGNED/WAITING → RESOLVED → CLOSED/ARCHIVED; transporte de mensaje separado..
+**Estados / ciclo de vida conceptual:** NEW → OPEN → ASSIGNED/WAITING → RESOLVED → CLOSED/ARCHIVED; transporte de mensaje separado.
 
 **Eventos de dominio candidatos:** MESSAGE_PERSISTED, MESSAGE_DELIVERED, CONVERSATION_ASSIGNED, HANDOFF_REQUESTED, CONVERSATION_RESOLVED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: CONVERSATION_VIEW, MESSAGE_SEND, CONVERSATION_ASSIGN, INTERNAL_NOTE_CREATE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): MESSAGING_USE (incluye notas internas), MESSAGING_MANAGE (leer todas las conversaciones y administrarlas, OR-B4-027). Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-MSG-001; ADR-013, ADR-014.
+**Decisiones aprobadas aplicables:** ADR-013, ADR-014; OR-B4-018, OR-B4-031.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-MSG-001 (`WAPSELL_SPEC-MSG-001`, Draft; documento fuente anterior, no este SPEC-MSG-001).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-MSG-001; ADR-013, ADR-014.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-MSG-001, INV-MSG-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-013, ADR-014; OR-B4-018, OR-B4-031. Fuentes de referencia: SRC-MSG-001 (`WAPSELL_SPEC-MSG-001`, Draft; documento fuente anterior, no este SPEC-MSG-001).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,13 +116,14 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    CONVERSATION ||--o{ MESSAGE : conceptual_association
-    MESSAGE ||--o{ PARTICIPANT : conceptual_association
-    PARTICIPANT ||--o{ ASSIGNMENT : conceptual_association
-    ASSIGNMENT ||--o{ ATTACHMENT : conceptual_association
-    ATTACHMENT ||--o{ CONVERSATIONEVENT : conceptual_association
-    CONVERSATIONEVENT ||--o{ CONVERSATION : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    CONVERSATION ||--|{ PARTICIPANT : participa
+    CONVERSATION ||--o{ MESSAGE : contiene
+    MESSAGE ||--o{ ATTACHMENT : adjunta
+    CONVERSATION ||--o{ ASSIGNMENT : asigna
+    CONVERSATION ||--o{ INTERNALNOTE : anota
+    CONVERSATION }o--o{ CONVERSATIONTAG : etiqueta
+    CONVERSATION ||--o{ CONVERSATIONEVENT : registra
+    %% Referencias comerciales (Customer, Order, Cart) por ID; asociarlas no transfiere ownership (INV-MSG-001).
 ```
 
 ### 16.2 Flujo funcional principal
@@ -161,9 +164,16 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> NEW
     NEW --> OPEN
-    OPEN --> ASSIGNED___WAITING
-    ASSIGNED___WAITING --> RESOLVED
-    RESOLVED --> CLOSED___ARCHIVED
+    OPEN --> ASSIGNED
+    OPEN --> WAITING
+    ASSIGNED --> WAITING
+    WAITING --> ASSIGNED
+    ASSIGNED --> RESOLVED
+    WAITING --> RESOLVED
+    RESOLVED --> OPEN : reabrir
+    RESOLVED --> CLOSED
+    CLOSED --> ARCHIVED
+    ARCHIVED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

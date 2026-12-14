@@ -31,7 +31,7 @@ Flujos principales: Crear/editar carrito; validar catálogo/precio; cotizar; sol
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Cart/Checkout owns cart and checkout snapshot; no stock or payment balance ownership.
+**Owner:** Cart/Checkout es owner del carrito y del snapshot de checkout; no es owner de stock ni de saldos de pago.
 
 **Entidades conceptuales:** Cart, CartItem, Checkout, CheckoutSnapshot, AppliedPromotion, CheckoutAttempt.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Cart owns editable cart; Orders owns confirmed order; Catalog owns prices; Inventory owns availability/reservations; Payments owns payment state.
+1. Cart/Checkout es owner del carrito editable; Orders del pedido confirmado; Catalog de los precios; Inventory de disponibilidad y reservas; Payments del estado de pago. El snapshot incluye las entradas tributarias por línea (ADR-006) que luego copia Billing.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,9 +49,9 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** ACTIVE → CHECKOUT_PENDING → CONFIRMED/EXPIRED/ABANDONED; checkout attempts independientes..
+**Estados / ciclo de vida conceptual:** ACTIVE → CHECKOUT_PENDING → CONFIRMED/EXPIRED/ABANDONED; checkout attempts independientes.
 
-**Eventos de dominio candidatos:** CART_UPDATED, CHECKOUT_QUOTED, CHECKOUT_CONFIRMED, CHECKOUT_EXPIRED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+**Eventos de dominio candidatos:** CART_UPDATED, CHECKOUT_QUOTED, CHECKOUT_CONFIRMED, CHECKOUT_EXPIRED, CART_ABANDONED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
 ## 7. Datos y relaciones
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: CART_VIEW, CART_EDIT, CHECKOUT_CONFIRM, CHECKOUT_CANCEL. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): ORDERS_VIEW (staff). El carrito y el checkout del comprador se autorizan por sesión de Customer (`CUSTOMER_POLICY`, OR-B4-029/030), no por permisos de Membership. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** ADR-005..007; SPEC-ORD-001, SPEC-COM-001.
+**Decisiones aprobadas aplicables:** ADR-005, ADR-006, ADR-007; OR-B4-014, OR-B4-029, OR-B4-030.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft; no confundir con SPEC-ORD-001 de este pack); SRC-COM-001 (Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: ADR-005..007; SPEC-ORD-001, SPEC-COM-001.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-CAT-002, INV-CAT-003, INV-CAT-004, INV-CAT-005, INV-CAT-006, INV-CAT-007, INV-CAT-008; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-005, ADR-006, ADR-007; OR-B4-014, OR-B4-029, OR-B4-030. Fuentes de referencia: SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft; no confundir con SPEC-ORD-001 de este pack); SRC-COM-001 (Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,22 +116,21 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    CART ||--o{ CARTITEM : conceptual_association
-    CARTITEM ||--o{ CHECKOUTSESSION : conceptual_association
-    CHECKOUTSESSION ||--o{ CHECKOUTITEM : conceptual_association
-    CHECKOUTITEM ||--o{ PRICESNAPSHOT : conceptual_association
-    PRICESNAPSHOT ||--o{ CHECKOUTVALIDATION : conceptual_association
-    CHECKOUTVALIDATION ||--o{ CART : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    CART ||--|{ CARTITEM : contiene
+    CART ||--o{ CHECKOUT : inicia
+    CHECKOUT ||--o{ CHECKOUTATTEMPT : intenta
+    CHECKOUT ||--o| CHECKOUTSNAPSHOT : congela
+    CHECKOUTSNAPSHOT ||--o{ APPLIEDPROMOTION : aplica
+    %% CartItem referencia BusinessProduct/ProductPresentation (Catalog) por ID; la reserva vive en Inventory y el pedido en Orders.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Crear carrito]
+    A([Inicio]) --> B[Crear/editar carrito]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[agregar/quitar ítem]
+    C -->|Válido| D[Confirmar checkout con snapshot e idempotency key]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -159,10 +160,15 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> OPEN
-    OPEN --> VALIDATING
-    VALIDATING --> READY
-    READY --> CONVERTED___EXPIRED___ABANDONED
+    [*] --> ACTIVE
+    ACTIVE --> CHECKOUT_PENDING : iniciar checkout
+    CHECKOUT_PENDING --> ACTIVE : validación fallida o edición
+    CHECKOUT_PENDING --> CONFIRMED : snapshot + idempotency key
+    CHECKOUT_PENDING --> EXPIRED
+    ACTIVE --> ABANDONED
+    CONFIRMED --> [*]
+    EXPIRED --> [*]
+    ABANDONED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

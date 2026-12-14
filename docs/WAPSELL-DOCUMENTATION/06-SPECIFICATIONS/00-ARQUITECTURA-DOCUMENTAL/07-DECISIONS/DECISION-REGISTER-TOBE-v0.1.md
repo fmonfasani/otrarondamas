@@ -8,7 +8,7 @@
 
 ## Approval boundary
 
-The 14 decisions below are approved as the functional and architectural direction for the Wapsell TO-BE. This approval establishes design constraints for completing domain specifications and contracts.
+The decisions below are approved as the functional and architectural direction for the Wapsell TO-BE. This approval establishes design constraints for completing domain specifications and contracts.
 
 It does **not** authorize production implementation, database/schema changes, migrations, API or event-contract changes, infrastructure changes, merges to protected branches, or deployments. Each such change remains subject to impact analysis, its own technical specification, compatibility review, and explicit change authorization.
 
@@ -32,6 +32,9 @@ All details below are target-state decisions. They must not be represented as ev
 | ADR-012 | Accounting boundary | Establish Accounting as a separate domain responsible for chart of accounts, journal entries, accounting periods and posting rules. Cash and operational domains emit business/financial events; they do not own the general ledger. | Accounting, Cash, Payments, Sales, Procurement, AR |
 | ADR-013 | Process intelligence event contract | Establish a shared business-event envelope across domains, including tenant, entity, process, event type, prior/new state, actor, timestamp, correlation ID, process version and result. Build reliable event data first; advanced process mining, Markov analysis, prediction and ML are subsequent capabilities. | All domains, Audit, Observability, Process Intelligence |
 | ADR-014 | Shared platform capabilities | Separate Audit, Notifications and Automation/Assistant Runtime responsibilities. Audit records relevant actions; Notifications distributes messages; Automation/Assistant Runtime orchestrates tasks and recommendations. Runtime must not own domain business rules or autonomously execute critical operations without explicit authorization. | Cross-domain platform capabilities |
+| ADR-015 | Billing & Fiscal Documents | Electronic invoicing enters the MVP (reverses the fiscal part of OR-B4-043). A new domain, Billing & Fiscal Documents (SPEC-BIL-001), owns the fiscal issuer profile, points of sale, numbering, invoices, credit and debit notes, CAE and an earlier non-fiscal pre-invoice stage that always ends invoiced or cancelled. ARCA (WSAA/WSFEv1) is an adapter in Integrations; the invoice PDF carries the ARCA QR. Sales no longer owns fiscal documents. Accounting keeps a single chart of accounts per Business; no second ledger or flow for unreported sales. | Billing, Sales, Integrations, Customers, Catalog, Accounting, Tax, Platform Administration |
+
+**ADR-015 approval:** Owner decision in the project conversation on 2026-12-14 (invoicing in the MVP, Billing domain, ARCA adapter in Integrations, QR on the PDF, non-fiscal pre-invoice stage, single chart of accounts). The wording of this row was written from that decision and is pending the Owner's confirmation. It supersedes, for electronic invoicing only, "fiscal after the MVP" in OR-B4-043 (`03-DECISIONS/00-DECISION-REGISTER.md`).
 
 ## Cross-cutting constraints
 

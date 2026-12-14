@@ -128,17 +128,17 @@ Para cada agregado owner, la SPEC correspondiente debe establecer:
 
 | ID | Decisión | Dominios afectados | Prioridad |
 |---|---|---|---|
-| OWN-001 | Owner de Membership y fuente de verdad de rol/estado | Identity & Access, Organization, Business & Tenancy | Crítica |
-| OWN-002 | Separar recepción documental de confirmación física y movimiento de stock | Procurement, Inventory | Crítica |
-| OWN-003 | Customer Accounts: dominio propio o subdominio y owner de obligaciones/imputaciones | Customers, Sales, Payments, Cash, Accounting | Alta |
-| OWN-004 | Assistant Runtime: dominio, subdominio de Messaging o componente de plataforma | Messaging, Workflow & BPM, Platform Administration | Media |
-| OWN-005 | Owner técnico y retención de Notification y AuditLog | Transversal | Alta |
-| OWN-006 | Separar Domain Event, Audit Event y Process Event | Todos, Reporting, Process Intelligence | Alta |
-| OWN-007 | Límite de Order y Fulfillment, incluido Delivery y tracking | Orders, Fulfillment | Crítica |
-| OWN-008 | Source of truth entre Pago legacy y Payment/PaymentIntent/Refund | Payments, Sales, Integrations | Crítica |
-| OWN-009 | Momento de nacimiento de Venta y relación con entrega/pedido | Orders, Fulfillment, Sales | Alta |
-| OWN-010 | Semántica de reserva de stock y liberación ante expiración/cancelación | Inventory, Cart, Orders, Fulfillment | Crítica |
-| OWN-011 | Owner del costo de inventario, costo promedio y precio sugerido | Catalog, Procurement, Inventory | Alta |
+| OWN-001 | Owner de Membership y fuente de verdad de rol/estado (dirección aprobada: ADR-001; detalle OPEN) | Identity & Access, Organization, Business & Tenancy | Crítica |
+| OWN-002 | Separar recepción documental de confirmación física y movimiento de stock (dirección aprobada: ADR-002, ADR-003; detalle OPEN) | Procurement, Inventory | Crítica |
+| OWN-003 | Customer Accounts: dominio propio o subdominio y owner de obligaciones/imputaciones (dirección aprobada: ADR-011; detalle OPEN) | Customers, Sales, Payments, Cash, Accounting | Alta |
+| OWN-004 | Assistant Runtime: dominio, subdominio de Messaging o componente de plataforma (dirección aprobada: ADR-014; detalle OPEN) | Messaging, Workflow & BPM, Platform Administration | Media |
+| OWN-005 | Owner técnico y retención de Notification y AuditLog (dirección aprobada: ADR-014; detalle OPEN) | Transversal | Alta |
+| OWN-006 | Separar Domain Event, Audit Event y Process Event (dirección aprobada: ADR-013, ADR-014; detalle OPEN) | Todos, Reporting, Process Intelligence | Alta |
+| OWN-007 | Límite de Order y Fulfillment, incluido Delivery y tracking (dirección aprobada: ADR-008; detalle OPEN) | Orders, Fulfillment | Crítica |
+| OWN-008 | Source of truth entre Pago legacy y Payment/PaymentIntent/Refund (dirección aprobada: ADR-007; detalle OPEN) | Payments, Sales, Integrations | Crítica |
+| OWN-009 | Momento de nacimiento de Venta y relación con entrega/pedido (dirección aprobada: ADR-009; ver CON-015; detalle OPEN) | Orders, Fulfillment, Sales | Alta |
+| OWN-010 | Semántica de reserva de stock y liberación ante expiración/cancelación (dirección aprobada: ADR-005; detalle OPEN) | Inventory, Cart, Orders, Fulfillment | Crítica |
+| OWN-011 | Owner del costo de inventario, costo promedio y precio sugerido (dirección aprobada: ADR-004; detalle OPEN) | Catalog, Procurement, Inventory | Alta |
 | OWN-012 | Posición de Integrations en la secuencia de especificación de 19 pasos | Integrations y todos los dominios | Media |
 
 ## 8. Orden de trabajo recomendado para las SPEC

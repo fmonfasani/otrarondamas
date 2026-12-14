@@ -6,7 +6,7 @@
 
 ## 1. Criterio
 
-Se conserva el catálogo de **20 dominios** definido en la sección 6 del Plan Maestro. No se reemplaza por una lista alternativa de módulos ni por la estructura actual del código.
+Se conserva el catálogo de **20 dominios** definido en la sección 6 del Plan Maestro, ampliado con un dominio 21, Billing & Fiscal Documents, por decisión del Owner del 2026-12-14 (ADR-015). No se reemplaza por una lista alternativa de módulos ni por la estructura actual del código.
 
 Un dominio expresa una responsabilidad del negocio. Un módulo de software es una unidad de implementación. Un proceso puede atravesar varios dominios; una integración conecta componentes internos o externos. Estas categorías no son intercambiables.
 
@@ -24,7 +24,7 @@ Un dominio expresa una responsabilidad del negocio. Un módulo de software es un
 | DOM-08 | Customers | Clientes y relaciones comerciales | SPEC-CUS-CRM-001 | Draft especializado |
 | DOM-09 | Cart & Checkout | Carritos y procesos de compra | Plan Maestro; referencias de flujo en COM y ORD | Sin SPEC autónoma identificada |
 | DOM-10 | Orders | Pedidos y estados comerciales | SPEC-ORD-001 | Draft especializado |
-| DOM-11 | Sales | Ventas y comprobantes comerciales | SPEC-COM-001 | Draft compartido con Payments y Cash |
+| DOM-11 | Sales | Ventas y documentos comerciales no fiscales | SPEC-COM-001 | Draft compartido con Payments y Cash |
 | DOM-12 | Fulfillment | Preparación y entrega | SPEC-ORD-001 incluye preparación, despacho y entrega | Cobertura compartida; ownership a delimitar |
 | DOM-13 | Payments | Pagos y conciliación | SPEC-COM-001 | Draft compartido con Sales y Cash |
 | DOM-14 | Cash Management | Caja, cuentas, arqueos y movimientos | SPEC-COM-001 | Draft compartido con Sales y Payments |
@@ -34,8 +34,9 @@ Un dominio expresa una responsabilidad del negocio. Un módulo de software es un
 | DOM-18 | Process Intelligence | Análisis de eventos y comportamiento de procesos | Plan Maestro, sección 9; envelope de eventos en ORD y MSG | Evolutivo / sin SPEC autónoma |
 | DOM-19 | Integrations | Sistemas externos y APIs | Referencias distribuidas en COM, ORD y CAI | Sin SPEC autónoma identificada |
 | DOM-20 | Platform Administration | Administración de la plataforma SaaS | Plan Maestro | Sin SPEC autónoma identificada |
+| DOM-21 | Billing & Fiscal Documents | Comprobantes fiscales (factura, NC, ND), puntos de venta, numeración, CAE y documento previo no fiscal | ADR-015; plan de facturación 2026-12-14; WPS-SPEC-TAX-001 §4.2 (candidato previo) | SPEC-BIL-001 DRAFT |
 
-La cobertura se refiere a los documentos revisados en el inventario inicial, no a una auditoría completa del repositorio ni a un juicio de implementación.
+Desde el PR #508 cada dominio tiene además una SPEC TO-BE DRAFT en `DRAFTS/DOMAIN-SPECS/` (ver [README](../README.md)); las columnas de cobertura y estado describen las fuentes previas a ese pack. La cobertura se refiere a los documentos revisados en el inventario inicial, no a una auditoría completa del repositorio ni a un juicio de implementación.
 
 ## 3. Secuencia de especificación declarada por el Plan Maestro
 
@@ -107,6 +108,7 @@ Luego:
 - Fulfillment → Sales
 - Payments → Cash Management
 - Sales → Accounting
+- Sales → Billing → Accounting y Tax (ADR-015; agregado al flujo del Plan)
 - Cash Management → Accounting
 - Accounting → Reporting & Analytics
 
@@ -129,11 +131,11 @@ Este diagrama representa relaciones conceptuales del Plan Maestro; no demuestra 
 | ID | Decisión | Estado |
 |---|---|---|
 | DM-DEC-001 | Ubicación de Integrations en el orden de especificación | OPEN |
-| DM-DEC-002 | Ownership de Membership entre Identity & Access y Organization | OPEN |
-| DM-DEC-003 | Separación de Catalog, Inventory y Procurement frente a SPEC-CAI | OPEN |
-| DM-DEC-004 | Límites de Orders y Fulfillment | OPEN |
-| DM-DEC-005 | Descomposición de SPEC-COM en Sales, Payments, Cash Management y Customer Accounts | OPEN |
-| DM-DEC-006 | Alcance de Cart & Checkout respecto de Orders | OPEN |
+| DM-DEC-002 | Ownership de Membership entre Identity & Access y Organization | DIRECCIÓN APROBADA — ADR-001 (Membership en IAM; Organization organiza el trabajo) |
+| DM-DEC-003 | Separación de Catalog, Inventory y Procurement frente a SPEC-CAI | DIRECCIÓN APROBADA — ADR-002, ADR-003, ADR-004 |
+| DM-DEC-004 | Límites de Orders y Fulfillment | DIRECCIÓN APROBADA — ADR-008 |
+| DM-DEC-005 | Descomposición de SPEC-COM en Sales, Payments, Cash Management y Customer Accounts | DIRECCIÓN APROBADA — ADR-007, ADR-010, ADR-011; Customer Accounts sin SPEC de dominio (CON-019) |
+| DM-DEC-006 | Alcance de Cart & Checkout respecto de Orders | DIRECCIÓN APROBADA — ADR-005, ADR-006 |
 
 ## 8. Fuentes
 

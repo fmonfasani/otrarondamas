@@ -288,6 +288,9 @@ The country pack must be based on current official documentation and the actual 
 Potential integration areas to investigate and support progressively:
 - electronic invoicing and authorization of invoices through official web services, where applicable;
 - invoice/receipt numbering, authorization codes and expiry metadata;
+
+> **Note 2026-12-14 (ADR-015, CON-013):** the first two items are owned by the Billing & Fiscal Documents domain (SPEC-BIL-001), with the ARCA adapter in Integrations. Tax consumes authorized fiscal documents for its own obligations and does not issue invoices.
+
 - consultation of taxpayer registration and tax status where an official service and permission exist;
 - tax-return data preparation and filing for procedures exposed through official services;
 - tax payment instructions, payment references and reconciliation where supported;

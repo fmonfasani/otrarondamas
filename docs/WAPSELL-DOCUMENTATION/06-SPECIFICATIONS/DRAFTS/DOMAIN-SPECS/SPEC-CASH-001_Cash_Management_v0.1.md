@@ -31,7 +31,7 @@ Flujos principales: Abrir; registrar movimiento; cobrar en efectivo; transferir 
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Cash owns sessions and cash movements; Payments owns payment; Accounting owns postings.
+**Owner:** Cash es owner de cajas, sesiones y movimientos de caja; Payments es owner del pago; Accounting es owner de los asientos.
 
 **Entidades conceptuales:** CashRegister, CashSession, CashMovement, CashCount, CashClosing, CashDiscrepancy, CashAccount.
 
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** CLOSED → OPEN → COUNT_PENDING → CLOSED; diferencia OPEN → REVIEWED → RESOLVED..
+**Estados / ciclo de vida conceptual:** CLOSED → OPEN → COUNT_PENDING → CLOSED; diferencia OPEN → REVIEWED → RESOLVED. Vocabulario AS-IS de caja: CERRADA, ABIERTA, EN_ARQUEO (`EstadoCaja`, VERIFICADO POR CÓDIGO).
 
 **Eventos de dominio candidatos:** CASH_SESSION_OPENED, CASH_MOVEMENT_RECORDED, CASH_COUNTED, CASH_SESSION_CLOSED, CASH_DISCREPANCY_RECORDED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: CASH_OPEN, CASH_MOVEMENT_CREATE, CASH_COUNT, CASH_CLOSE, CASH_DISCREPANCY_APPROVE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): CASH_VIEW, CASH_OPEN, CASH_EXPENSE (ingresos y egresos), CASH_CLOSE (arqueo y cierre), CASH_ADJUST, CASH_WITHDRAW. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): CASH_DISCREPANCY_APPROVE (o asignar la aprobación de diferencias a CASH_ADJUST; DECISION REQUIRED). Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-COM-001; ADR-010, ADR-012.
+**Decisiones aprobadas aplicables:** ADR-010, ADR-012; R8-PAY-003; OR-B4-023.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-COM-001; ADR-010, ADR-012.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-CASH-001, INV-CASH-002, INV-CASH-003; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-010, ADR-012; R8-PAY-003; OR-B4-023. Fuentes de referencia: SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,14 +116,13 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    CASHREGISTER ||--o{ CASHSESSION : conceptual_association
-    CASHSESSION ||--o{ CASHMOVEMENT : conceptual_association
-    CASHMOVEMENT ||--o{ CASHCOUNT : conceptual_association
-    CASHCOUNT ||--o{ CASHCLOSING : conceptual_association
-    CASHCLOSING ||--o{ CASHDISCREPANCY : conceptual_association
-    CASHDISCREPANCY ||--o{ CASHACCOUNT : conceptual_association
-    CASHACCOUNT ||--o{ CASHREGISTER : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    CASHREGISTER ||--o{ CASHSESSION : abre
+    CASHSESSION ||--o{ CASHMOVEMENT : registra
+    CASHACCOUNT ||--o{ CASHMOVEMENT : imputa
+    CASHSESSION ||--o{ CASHCOUNT : arquea
+    CASHSESSION ||--o| CASHCLOSING : cierra
+    CASHCLOSING ||--o{ CASHDISCREPANCY : detecta
+    %% CashMovement referencia Payment por ID. Un pago digital no genera movimiento de efectivo físico (ADR-010, INV-CASH-003).
 ```
 
 ### 16.2 Flujo funcional principal
@@ -160,9 +161,19 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> OPEN
-    OPEN --> COUNTING
-    COUNTING --> CLOSED
+    state "Caja (CashRegister / sesión)" as REG {
+      [*] --> CLOSED
+      CLOSED --> OPEN : abrir sesión
+      OPEN --> COUNT_PENDING : iniciar arqueo
+      COUNT_PENDING --> CLOSED : cerrar sesión
+    }
+    state "Diferencia (CashDiscrepancy)" as DIF {
+      [*] --> D_OPEN
+      D_OPEN --> REVIEWED
+      REVIEWED --> RESOLVED
+      RESOLVED --> [*]
+    }
+    note right of REG : AS-IS EstadoCaja CERRADA, ABIERTA, EN_ARQUEO (VERIFICADO POR CÓDIGO)
 ```
 
 ### 16.5 C4 — Contexto del dominio

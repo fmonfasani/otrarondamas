@@ -12,13 +12,13 @@ Administrar la plataforma SaaS: tenants, planes, suscripciones, límites, provis
 PlatformAccount, Plan, Subscription, Entitlement, UsageMeter, ProvisioningJob y SupportAccessGrant. Incluye ciclo de vida de tenants, asignación de planes, cuotas, aprovisionamiento y soporte operacional. Excluye la administración de datos comerciales internos de cada tenant.
 
 ## 3. Procesos principales
-Crear tenant; asignar plan; provisionar recursos; medir uso; aplicar límites; suspender/reactivar; conceder soporte temporal; finalizar tenant conforme a retención.
+Solicitar a Business/Tenancy el alta de un Business; asignar plan; provisionar recursos; medir uso; aplicar límites; solicitar suspensión/reactivación a Business/Tenancy; conceder soporte temporal; finalizar tenant conforme a retención.
 
 ## 4. Actores
 Platform Operator, Platform Administrator, Security/Support approver y procesos automatizados de provisioning/billing. La persona que solicita soporte no debe aprobar su propia elevación de acceso.
 
 ## 5. Ownership y límites
-Platform Administration owns planes, entitlements, provisioning y grants de soporte. Business owns perfil y operaciones tenant. Identity & Access owns identidades y memberships. Integrations owns conectores externos.
+Platform Administration es owner de planes, suscripciones SaaS, entitlements, provisioning y grants de soporte. Business/Tenancy (SPEC-TEN-001) es owner del Business, de su ciclo de vida (PENDING → ACTIVE → SUSPENDED → CLOSED) y de su perfil; Platform lo modifica solo por comando. Identity & Access es owner de identidades y memberships. Integrations es owner de conectores externos. Candidato (DECISION REQUIRED): el comprobante de la suscripción SaaS lo emite Billing (SPEC-BIL-001) con el Business interno de Wapsell como emisor.
 
 ## 6. Reglas e invariantes
 1. No existe acceso cross-tenant implícito para personal de plataforma.
@@ -30,16 +30,16 @@ Platform Administration owns planes, entitlements, provisioning y grants de sopo
 7. Los límites deben ser observables y no truncar transacciones confirmadas.
 
 ## 7. Estados y eventos
-Tenant: PROVISIONING → ACTIVE → SUSPENDED → TERMINATED. Suscripción: PENDING → ACTIVE → PAST_DUE/SUSPENDED → CANCELLED/EXPIRED. Eventos: TENANT_PROVISIONED, PLAN_ASSIGNED, ENTITLEMENT_CHANGED, USAGE_LIMIT_REACHED, SUPPORT_ACCESS_GRANTED, SUPPORT_ACCESS_REVOKED.
+ProvisioningJob: PENDING → RUNNING → COMPLETED/FAILED (reanudable). El estado del Business (tenant) no es de este dominio: lo gobierna SPEC-TEN-001 y Platform solo lo solicita por comando. Suscripción: PENDING → ACTIVE → PAST_DUE/SUSPENDED → CANCELLED/EXPIRED. Eventos: TENANT_PROVISIONED, PLAN_ASSIGNED, SUBSCRIPTION_INVOICE_DUE (consumido por Billing), ENTITLEMENT_CHANGED, USAGE_LIMIT_REACHED, SUPPORT_ACCESS_GRANTED, SUPPORT_ACCESS_REVOKED.
 
 ## 8. Datos y relaciones
 Entidades conceptuales: PlatformAccount, Plan, Subscription, Entitlement, UsageMeter, ProvisioningJob y SupportAccessGrant. Definir después cardinalidades, cuotas, vigencias, retención, moneda y relación con facturación SaaS.
 
 ## 9. Contratos e integraciones
-Contratos con Business/Tenancy, Identity, Billing/Payments e Integrations. Provisioning debe admitir retries e idempotency key. No se fijan endpoints ni payloads definitivos en esta versión.
+Contratos con Business/Tenancy (comandos de alta, suspensión y reactivación), Identity, Billing (SPEC-BIL-001, comprobante de la suscripción), Payments (cobro de la suscripción) e Integrations. Provisioning debe admitir retries e idempotency key. No se fijan endpoints ni payloads definitivos en esta versión.
 
 ## 10. Seguridad, permisos y auditoría
-Permisos candidatos: PLATFORM_ADMIN, PLAN_MANAGE, TENANT_PROVISION, SUPPORT_ACCESS_APPROVE. MFA para operaciones privilegiadas; separación de funciones; secretos fuera de logs; auditoría inmutable de cambios de plan, suspensión y soporte.
+Permisos de plataforma aprobados ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md) §3, OR-B4-020): PLATFORM_BUSINESSES_VIEW, PLATFORM_BUSINESSES_MANAGE (alta, suspensión y configuración de un Business), PLATFORM_SUPPORT_ACCESS. Permiso nuevo propuesto, que requiere alta en ese catálogo (OR-B4-007): PLAN_MANAGE. PLATFORM_ADMIN, TENANT_PROVISION y SUPPORT_ACCESS_APPROVE de la versión anterior se reemplazan por los aprobados. MFA para operaciones privilegiadas; separación de funciones; secretos fuera de logs; auditoría inmutable de cambios de plan, suspensión y soporte.
 
 ## 11. Excepciones y recuperación
 Provisioning parcial, límites alcanzados durante operación, pago de suscripción fallido, tenant suspendido con trabajos pendientes, acceso de soporte expirado y fallas de proveedor. Definir compensación y recuperación sin duplicar tenants ni entitlements.
@@ -60,10 +60,10 @@ Tenants activos/suspendidos, uso por plan, consumo de cuotas, fallas de provisio
 - UAT-PLT-010: toda acción privilegiada queda auditada.
 
 ## 14. Decisiones relacionadas y OPEN
-Aplicables: ADR-001 y ADR-014. OPEN: catálogo de planes, límites por métrica, facturación SaaS, grace periods, política de suspensión, retención/borrado, soporte break-glass, residencia de datos, objetivos de disponibilidad y proceso de baja.
+Aplicables: ADR-001, ADR-014 y ADR-015; OR-B4-020. OPEN: catálogo de planes, límites por métrica, precio y periodicidad de la suscripción SaaS (su comprobante lo emite Billing), grace periods, política de suspensión, retención/borrado, soporte break-glass, residencia de datos, objetivos de disponibilidad y proceso de baja.
 
 ## 15. Trazabilidad y aprobación
-Plan Maestro v1.0; Decision Register `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`; mapa de dominios, matriz de ownership y AS-IS de plataforma/tenancy. Mantener como DRAFT hasta revisión funcional, cierre de OPEN y aprobación explícita. Implementación requiere análisis de impacto, contratos, seguridad, tests y autorización específica.
+Plan Maestro v1.0 (fuente externa, no versionada en este repositorio); Decision Register [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md); [mapa de dominios](../../00-ARQUITECTURA-DOCUMENTAL/02-DOMAIN-MAP/WAPSELL-DOMAIN-MAP.md), [matriz de ownership](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md) y AS-IS de plataforma/tenancy. Invariantes aplicables: INV-SEC-001, INV-SEC-004 ([matriz](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md)). Mantener como DRAFT hasta revisión funcional, cierre de OPEN y aprobación explícita. Implementación requiere análisis de impacto, contratos, seguridad, tests y autorización específica.
 
 ## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
 
@@ -73,22 +73,22 @@ Plan Maestro v1.0; Decision Register `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.m
 
 ```mermaid
 erDiagram
-    PLATFORMPLAN ||--o{ ENTITLEMENT : conceptual_association
-    ENTITLEMENT ||--o{ TENANTPROVISIONING : conceptual_association
-    TENANTPROVISIONING ||--o{ USAGERECORD : conceptual_association
-    USAGERECORD ||--o{ SUPPORTACCESSGRANT : conceptual_association
-    SUPPORTACCESSGRANT ||--o{ SUBSCRIPTION : conceptual_association
-    SUBSCRIPTION ||--o{ PLATFORMPLAN : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    PLATFORMACCOUNT ||--o{ SUBSCRIPTION : contrata
+    PLAN ||--o{ SUBSCRIPTION : define
+    PLAN ||--|{ ENTITLEMENT : habilita
+    SUBSCRIPTION ||--o{ USAGEMETER : mide
+    PLATFORMACCOUNT ||--o{ PROVISIONINGJOB : provisiona
+    PLATFORMACCOUNT ||--o{ SUPPORTACCESSGRANT : soporte
+    %% PlatformAccount referencia el Business (SPEC-TEN-001) por businessId; no duplica su ciclo de vida.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Crear tenant]
+    A([Inicio]) --> B[Solicitar alta de Business a Tenancy]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[asignar plan]
+    C -->|Válido| D[Asignar plan y entitlements]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -118,10 +118,26 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PROVISIONING
-    PROVISIONING --> ACTIVE
-    ACTIVE --> SUSPENDED
-    SUSPENDED --> TERMINATED
+    state "Suscripción" as SUB {
+      [*] --> PENDING
+      PENDING --> ACTIVE
+      ACTIVE --> PAST_DUE
+      PAST_DUE --> ACTIVE : pago regularizado
+      PAST_DUE --> SUSPENDED
+      SUSPENDED --> ACTIVE : reactivar
+      ACTIVE --> CANCELLED
+      SUSPENDED --> CANCELLED
+      ACTIVE --> EXPIRED
+      CANCELLED --> [*]
+      EXPIRED --> [*]
+    }
+    state "ProvisioningJob" as PJ {
+      [*] --> P_PENDING
+      P_PENDING --> RUNNING
+      RUNNING --> COMPLETED
+      RUNNING --> FAILED
+      FAILED --> RUNNING : reanudar
+    }
 ```
 
 ### 16.5 C4 — Contexto del dominio

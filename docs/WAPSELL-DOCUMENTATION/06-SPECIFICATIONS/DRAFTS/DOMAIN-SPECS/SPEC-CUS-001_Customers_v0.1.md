@@ -19,7 +19,7 @@ Administrar identidad comercial de clientes y relación CRM con el negocio.
 
 ## 2. Alcance funcional
 
-**Incluye:** Perfil, contactos, direcciones, etiquetas, actividad, tareas, historial referenciado, fidelización y consentimientos.
+**Incluye:** Perfil, contactos, direcciones, datos fiscales del receptor (tipo y número de documento ARCA 80/86/87/96, condición frente al IVA de lista cerrada sincronizada con ARCA), etiquetas, actividad, tareas, historial referenciado, fidelización y consentimientos.
 
 **Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
@@ -31,7 +31,7 @@ Flujos principales: Alta/importación; deduplicar; vincular identidad; segmentar
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Customers owns customer profile/CRM interactions; AR owns balances/debts; Messaging owns conversation history.
+**Owner:** Customers es owner del perfil de cliente y de las interacciones CRM; Cuentas por Cobrar (AR, ADR-011) es owner de saldos y deudas; Messaging es owner del historial de conversaciones. AR todavía no tiene SPEC de dominio propia (ver CON-019).
 
 **Entidades conceptuales:** Customer, CustomerIdentity, CustomerAddress, CustomerLabel, CustomerActivity, CRMTask, Consent.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Cliente no es User ni Membership. CRM no es owner de conversaciones, pedidos, pagos ni cuentas por cobrar. Datos financieros se consultan desde AR.
+1. Cliente no es User ni Membership. CRM no es owner de conversaciones, pedidos, pagos ni cuentas por cobrar. Datos financieros se consultan desde AR. La condición frente al IVA es un valor de lista cerrada (no texto libre) porque Billing la informa a ARCA; el Cliente genérico "Consumidor Final" (OR-B4-022) se factura como receptor no identificado dentro de los límites que fija Billing.
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** LEAD/PROSPECT → CUSTOMER → INACTIVE/ARCHIVED; identidad y consentimiento como dimensiones separadas..
+**Estados / ciclo de vida conceptual:** LEAD/PROSPECT → CUSTOMER → INACTIVE/ARCHIVED; identidad y consentimiento como dimensiones separadas.
 
 **Eventos de dominio candidatos:** CUSTOMER_CREATED, CUSTOMER_MERGED, CUSTOMER_UPDATED, CONSENT_CHANGED, CRM_TASK_CREATED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: CUSTOMER_VIEW, CUSTOMER_MANAGE, CUSTOMER_EXPORT, CONSENT_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): CUSTOMERS_VIEW, CUSTOMERS_MANAGE. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): CUSTOMER_EXPORT, CONSENT_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-CUS-CRM-001; ADR-011, ADR-013.
+**Decisiones aprobadas aplicables:** ADR-011, ADR-013, ADR-015; OR-B4-021, OR-B4-022.
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-CUS-001 (`WAPSELL_SPEC-CUS-CRM-001`, Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-CUS-CRM-001; ADR-011, ADR-013.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-AR-001, INV-AR-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-011, ADR-013, ADR-015; OR-B4-021, OR-B4-022. Fuentes de referencia: SRC-CUS-001 (`WAPSELL_SPEC-CUS-CRM-001`, Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,22 +116,23 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    CUSTOMER ||--o{ CUSTOMERPROFILE : conceptual_association
-    CUSTOMERPROFILE ||--o{ CUSTOMERADDRESS : conceptual_association
-    CUSTOMERADDRESS ||--o{ CUSTOMERCONSENT : conceptual_association
-    CUSTOMERCONSENT ||--o{ CUSTOMERSEGMENT : conceptual_association
-    CUSTOMERSEGMENT ||--o{ CUSTOMERACCOUNTREFERENCE : conceptual_association
-    CUSTOMERACCOUNTREFERENCE ||--o{ CUSTOMER : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    CUSTOMER ||--o{ CUSTOMERIDENTITY : identifica
+    CUSTOMER ||--o{ CUSTOMERADDRESS : domicilia
+    CUSTOMER }o--o{ CUSTOMERLABEL : etiqueta
+    CUSTOMER ||--o{ CUSTOMERACTIVITY : registra
+    CUSTOMER ||--o{ CRMTASK : seguimiento
+    CUSTOMER ||--o{ CONSENT : otorga
+    %% CustomerIdentity incluye los datos fiscales del receptor (tipo y número de documento, condición frente al IVA) que consume Billing.
+    %% Saldos y deudas: AR (ADR-011) por referencia; conversaciones: Messaging por ID.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Registrar/identificar]
+    A([Inicio]) --> B[Alta o importación de cliente]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[actualizar perfil]
+    C -->|Válido| D[Deduplicar y vincular identidad]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -159,9 +162,15 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PROSPECT
-    PROSPECT --> ACTIVE
-    ACTIVE --> INACTIVE___BLOCKED
+    [*] --> LEAD
+    LEAD --> PROSPECT
+    LEAD --> CUSTOMER
+    PROSPECT --> CUSTOMER
+    CUSTOMER --> INACTIVE
+    INACTIVE --> CUSTOMER : reactivar
+    CUSTOMER --> ARCHIVED
+    INACTIVE --> ARCHIVED
+    ARCHIVED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

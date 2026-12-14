@@ -31,7 +31,7 @@ Flujos principales: Aceptar orden; preparar; informar faltantes; empaquetar; des
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Fulfillment owns preparation/delivery; Inventory owns stock movements; Sales consumes completion event.
+**Owner:** Fulfillment es owner de la preparación y la entrega; Inventory es owner de los movimientos de stock; Sales consume el evento de entrega o retiro confirmado.
 
 **Entidades conceptuales:** Fulfillment, FulfillmentItem, PickingTask, Package, Delivery, DriverAssignment, ProofOfDelivery.
 
@@ -39,7 +39,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 5. Reglas de negocio e invariantes
 
-1. Orders owns commercial order; Fulfillment owns execution and delivery evidence; Inventory records physical stock movements.
+1. Orders es owner del pedido comercial; Fulfillment de la ejecución y la evidencia de entrega; Inventory registra los movimientos físicos de stock. La entrega confirmada y el retiro confirmado son los dos hechos que habilitan el reconocimiento de la venta (ADR-009).
 2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
 3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
 4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
@@ -49,9 +49,9 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** PENDING → ACCEPTED → PICKING → PACKED → DISPATCHED → DELIVERED; exception/cancelled branches..
+**Estados / ciclo de vida conceptual:** PENDING → ACCEPTED → PICKING → PACKED → DISPATCHED → DELIVERED, o PACKED → PICKED_UP (retiro en local); ramas EXCEPTION (faltante), DELIVERY_FAILED (con reintento) y CANCELLED. Vocabulario AS-IS reflejado en el pedido: EN_PREPARACION, LISTO, ASIGNADO, EN_CAMINO, ENTREGADO, PARCIALMENTE_ENTREGADO, ENTREGA_FALLIDA (`EstadoPedido`, VERIFICADO POR CÓDIGO).
 
-**Eventos de dominio candidatos:** FULFILLMENT_ACCEPTED, PICKING_STARTED, PACKAGE_READY, DELIVERY_DISPATCHED, DELIVERY_CONFIRMED, DELIVERY_FAILED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+**Eventos de dominio candidatos:** FULFILLMENT_ACCEPTED, PICKING_STARTED, PACKAGE_READY, DELIVERY_DISPATCHED, DELIVERY_CONFIRMED, PICKUP_CONFIRMED, DELIVERY_FAILED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
 ## 7. Datos y relaciones
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: FULFILLMENT_VIEW, PICK, PACK, DISPATCH, DELIVERY_CONFIRM, DRIVER_ASSIGN. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): ORDERS_VIEW, ORDERS_MANAGE. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): FULFILLMENT_EXECUTE (preparar, empacar, despachar), DELIVERY_CONFIRM, DRIVER_ASSIGN. REPARTIDOR no es rol de Membership (OR-B4-006): la confirmación por el repartidor se autoriza con el código de entrega de un solo uso (INV-FUL-002), DECISION REQUIRED. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** SPEC-ORD-001; SPEC-COM-001; ADR-008, ADR-009.
+**Decisiones aprobadas aplicables:** ADR-005, ADR-008, ADR-009; R8-ORD-002 (D1, E1, K1).
+
+**Fuentes de referencia (no son decisiones aprobadas):** SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft); SRC-COM-001 (Draft).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: SPEC-ORD-001; SPEC-COM-001; ADR-008, ADR-009.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-FUL-001, INV-FUL-002, INV-ORD-003; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-005, ADR-008, ADR-009; R8-ORD-002 (D1, E1, K1). Fuentes de referencia: SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft); SRC-COM-001 (Draft).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,23 +116,22 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    FULFILLMENT ||--o{ FULFILLMENTITEM : conceptual_association
-    FULFILLMENTITEM ||--o{ PICKINGTASK : conceptual_association
-    PICKINGTASK ||--o{ PACKINGTASK : conceptual_association
-    PACKINGTASK ||--o{ SHIPMENT : conceptual_association
-    SHIPMENT ||--o{ DELIVERYASSIGNMENT : conceptual_association
-    DELIVERYASSIGNMENT ||--o{ DELIVERYPROOF : conceptual_association
-    DELIVERYPROOF ||--o{ FULFILLMENT : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    FULFILLMENT ||--|{ FULFILLMENTITEM : contiene
+    FULFILLMENT ||--o{ PICKINGTASK : prepara
+    FULFILLMENT ||--o{ PACKAGE : empaca
+    FULFILLMENT ||--o{ DELIVERY : entrega
+    DELIVERY ||--o| DRIVERASSIGNMENT : asigna
+    DELIVERY ||--o| PROOFOFDELIVERY : evidencia
+    %% Fulfillment referencia Order (Orders) y los movimientos de stock (Inventory) por ID.
 ```
 
 ### 16.2 Flujo funcional principal
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Preparar pedido]
+    A([Inicio]) --> B[Aceptar orden]
     B --> C{Validaciones e invariantes}
-    C -->|Válido| D[asignar picking]
+    C -->|Válido| D[Preparar y registrar faltantes]
     C -->|Inválido| E[Rechazar y auditar]
     D --> F[Confirmar cambio]
     F --> G[Publicar evento]
@@ -161,10 +162,22 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING
-    PENDING --> PICKING
+    PENDING --> ACCEPTED
+    ACCEPTED --> PICKING
     PICKING --> PACKED
-    PACKED --> DISPATCHED
-    DISPATCHED --> DELIVERED___FAILED
+    PACKED --> DISPATCHED : envío
+    PACKED --> PICKED_UP : retiro en local
+    DISPATCHED --> DELIVERED
+    DISPATCHED --> DELIVERY_FAILED
+    DELIVERY_FAILED --> DISPATCHED : reintento
+    PENDING --> CANCELLED
+    ACCEPTED --> CANCELLED
+    PICKING --> EXCEPTION : faltante
+    EXCEPTION --> PICKING : sustitución aceptada
+    EXCEPTION --> CANCELLED
+    DELIVERED --> [*]
+    PICKED_UP --> [*]
+    CANCELLED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio

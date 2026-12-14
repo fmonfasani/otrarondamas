@@ -92,6 +92,7 @@ Recepción parcial; recepción excedente; producto sustituido; producto dañado;
 | B6 | Despachar y asignar entrega | Fulfillment (candidato) | Entrega 1:1, asignación de repartidor y posiciones existen; parte de la lógica está en Orders | Entrega asignada/en tránsito |
 | B7 | Confirmar entrega | Fulfillment | Código de entrega e hitos existen | Resultado de entrega registrado |
 | B8 | Reconocer/crear venta | Sales | Venta es entidad separada y Pedido.ventaId/ Venta.pedidoId vincula pedido y venta | Hecho de venta sin duplicación |
+| B8b | Emitir comprobante fiscal | Billing (TO-BE, ADR-015) | No existe en el código AS-IS: no hay emisión ni integración con ARCA | Comprobante autorizado con CAE, o documento previo no fiscal que termina facturado o anulado |
 | B9 | Registrar movimiento de caja | Cash Management | Caja, AperturaCaja, ArqueoCaja, CierreCaja, MovimientoCaja | Movimiento y sesión de caja trazables |
 | B10 | Contabilizar | Accounting | Ledger integral NOT VERIFIED | Asientos y conciliación futuros, sujetos a SPEC |
 
@@ -104,6 +105,7 @@ Recepción parcial; recepción excedente; producto sustituido; producto dañado;
 - **TX-B5 — Cambio de estado de pedido:** validar transición permitida y persistir el estado/hito dentro de Orders. La operación de Fulfillment no debe mutar arbitrariamente el estado de pago.
 - **TX-B6 — Entrega:** asignación, tracking y prueba de entrega deben ser autoridad de Fulfillment cuando se separe formalmente; mientras tanto, el AS-IS mantiene acoplamiento con Orders.
 - **TX-B7 — Creación de venta:** crear Venta y VentaItem con una clave de idempotencia o unicidad de negocio ligada al origen, si se decide que el pedido es su origen. No crear dos ventas por reintento ni equiparar automáticamente Pedido aceptado con Venta reconocida.
+- **TX-B7b — Emisión fiscal (TO-BE, ADR-015):** Billing reserva número, solicita CAE a ARCA por el adaptador de Integrations y persiste el resultado. Un timeout no autoriza ni rechaza: el comprobante queda en resultado desconocido y se consulta antes de reintentar, para no emitir dos comprobantes por el mismo hecho.
 - **TX-B8 — Movimiento de caja:** registrar movimiento asociado al hecho financiero que lo origina y a la sesión de caja. Un pago confirmado por pasarela no implica automáticamente entrada de efectivo físico; medio, conciliación y momento de impacto deben definirse.
 - **TX-B9 — Contabilización:** generar asientos desde hechos financieros confirmados y reglas contables versionadas. No inferir que un movimiento de caja o AnalyticsEvent ya constituye asiento contable.
 
@@ -227,7 +229,7 @@ Orden propuesto por dependencias y riesgo transaccional:
 7. **FUL-001 Fulfillment & Delivery:** preparación, asignación, tracking y prueba de entrega.
 8. **SALE-001 Sales Recognition:** momento de creación, devoluciones y vínculo con pedido.
 9. **CASH-001 Cash Management:** sesiones, medios, movimientos, arqueo y conciliación.
-10. **ACC-001 Accounting:** ledger, asientos, períodos y reglas fiscales/contables.
+10. **ACC-001 Accounting:** ledger, asientos, períodos y reglas contables. Las reglas fiscales del comprobante son de BIL-001 Billing (ADR-015) y las obligaciones impositivas de TAX-001.
 11. **BPM-001 Process Orchestration:** recién después de definir los límites e invariantes de los dominios.
 12. **PI-001 Process Intelligence:** instrumentación y métricas una vez estabilizados los eventos fuente.
 

@@ -19,7 +19,7 @@ Administrar empresas/negocios como unidades tenant, su identidad, ciclo de vida 
 
 ## 2. Alcance funcional
 
-**Incluye:** Provisionamiento, configuración regional/moneda/impuestos, dominios, preferencias, estado y retención.
+**Incluye:** Provisionamiento, configuración regional y de moneda (la configuración fiscal del emisor es de Billing, SPEC-BIL-001), dominios, preferencias, estado y retención.
 
 **Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
 
@@ -31,9 +31,9 @@ Flujos principales: Alta/provisión; configuración; activación/suspensión; ca
 
 ## 4. Ownership y límites de contexto
 
-**Owner:** Business es owner del tenant y configuración propia; Platform Administration gobierna plataforma.
+**Owner:** Business/Tenancy es owner del Business (el tenant), de su ciclo de vida y de su configuración propia; Platform Administration gobierna planes, entitlements y soporte, y solicita suspensiones o reactivaciones por comando a este dominio.
 
-**Entidades conceptuales:** Business, Tenant, BusinessProfile, BusinessSetting, BusinessDomain.
+**Entidades conceptuales:** Business (también llamado tenant; `businessId` es la clave de aislamiento), BusinessProfile, BusinessSetting, BusinessDomain.
 
 Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
 
@@ -49,7 +49,7 @@ Regla de límite: el dominio es autoridad de escritura de sus agregados. Los con
 
 ## 6. Procesos y estados
 
-**Estados / ciclo de vida conceptual:** PENDING → ACTIVE → SUSPENDED → CLOSED; reapertura sujeta a política..
+**Estados / ciclo de vida conceptual:** PENDING → ACTIVE → SUSPENDED → CLOSED; reapertura sujeta a política.
 
 **Eventos de dominio candidatos:** BUSINESS_CREATED, BUSINESS_ACTIVATED, BUSINESS_SUSPENDED, BUSINESS_CONTEXT_SELECTED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
 
@@ -63,7 +63,7 @@ Contratos requeridos antes de implementación: comandos de creación/actualizaci
 
 ## 9. Seguridad, permisos y auditoría
 
-Permisos candidatos: BUSINESS_VIEW, BUSINESS_ADMIN, TENANT_SUSPEND. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): BRAND_MANAGE (solo Owner). Suspender o reactivar un Business es una acción de plataforma: PLATFORM_BUSINESSES_MANAGE (fuera de los roles de Membership). Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): BUSINESS_VIEW, BUSINESS_SETTINGS_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
 
 ## 10. Excepciones y recuperación
 
@@ -88,19 +88,21 @@ Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, 
 
 ## 13. Decisiones relacionadas y pendientes
 
-**Decisiones aprobadas aplicables:** AS-IS crosswalk; ADR-001, ADR-013.
+**Decisiones aprobadas aplicables:** ADR-001, ADR-013, ADR-015; OR-B4-020.
+
+**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md` (evidencia AS-IS).
 
 **OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
 
 ## 14. Trazabilidad
 
-- Plan Maestro v1.0: catálogo de 20 dominios y plantilla de 18 secciones.
-- Decision Register: `07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md`.
-- AS-IS: `../05-ASIS/` y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: `../05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`.
-- Invariantes transversales: `../05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md`.
-- Ownership: `../04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md`.
-- Fuentes especializadas: AS-IS crosswalk; ADR-001, ADR-013.
+- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
+- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
+- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
+- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
+- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-SEC-001, INV-SEC-003; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
+- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
+- Decisiones aprobadas: ADR-001, ADR-013, ADR-015; OR-B4-020. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md` (evidencia AS-IS).
 
 ## 15. Gate de aprobación e implementación
 
@@ -114,12 +116,11 @@ Este documento permanece DRAFT hasta revisión funcional, reconciliación de own
 
 ```mermaid
 erDiagram
-    BUSINESS ||--o{ TENANT : conceptual_association
-    TENANT ||--o{ BUSINESSPROFILE : conceptual_association
-    BUSINESSPROFILE ||--o{ BUSINESSSETTING : conceptual_association
-    BUSINESSSETTING ||--o{ BUSINESSDOMAIN : conceptual_association
-    BUSINESSDOMAIN ||--o{ BUSINESS : conceptual_association
-    %% Candidate relationships; validate cardinality and ownership.
+    BUSINESS ||--|| BUSINESSPROFILE : describe
+    BUSINESS ||--o{ BUSINESSSETTING : configura
+    BUSINESS ||--o{ BUSINESSDOMAIN : publica
+    %% Tenant es el rol técnico del Business (businessId), no una entidad separada.
+    %% El perfil fiscal del emisor (CUIT, condición IVA, puntos de venta) es de Billing y referencia Business por ID.
 ```
 
 ### 16.2 Flujo funcional principal
@@ -160,8 +161,11 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> PENDING
     PENDING --> ACTIVE
-    ACTIVE --> SUSPENDED
+    ACTIVE --> SUSPENDED : solicitud de Platform o del Owner
+    SUSPENDED --> ACTIVE : reactivar
+    ACTIVE --> CLOSED
     SUSPENDED --> CLOSED
+    CLOSED --> [*]
 ```
 
 ### 16.5 C4 — Contexto del dominio
