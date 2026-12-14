@@ -210,3 +210,112 @@ C4Container
 - Completar transiciones terminales, reintentos, compensaciones y reaperturas.
 - Validar dependencias entre dominios; no implican escritura directa.
 - Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
+
+
+## 17. Modelo lógico de datos detallado (TO-BE conceptual)
+
+> Ampliación de los diagramas anteriores. Entidades, atributos y tipos son propuestas lógicas, no schema físico ni evidencia de implementación. Referencias a otros dominios se resuelven mediante contratos y no conceden ownership de sus datos.
+
+### 17.1 ERD con atributos, claves y relaciones
+```mermaid
+erDiagram
+CART ||--o{ CART_ITEM : contains
+CART ||--o{ CHECKOUT : submitted_as
+CHECKOUT ||--o| CHECKOUT_SNAPSHOT : freezes
+CHECKOUT ||--o{ CHECKOUT_ATTEMPT : attempts
+CHECKOUT ||--o{ APPLIED_PROMOTION : applies
+    CART {
+        UUID id PK
+        UUID business_id FK
+        UUID customer_id
+        VARCHAR(40) channel
+        VARCHAR(24) status
+        CHAR(3) currency
+        TIMESTAMP expires_at
+    }
+    CART_ITEM {
+        UUID id PK
+        UUID cart_id FK
+        UUID product_id
+        UUID variant_id
+        DECIMAL(18,4) quantity
+        DECIMAL(19,4) unit_price_snapshot
+    }
+    CHECKOUT {
+        UUID id PK
+        UUID cart_id FK
+        VARCHAR(120) idempotency_key
+        VARCHAR(24) status
+        DECIMAL(19,4) subtotal
+        DECIMAL(19,4) total
+        TIMESTAMP confirmed_at
+    }
+    CHECKOUT_SNAPSHOT {
+        UUID id PK
+        UUID checkout_id FK
+        JSONB payload
+        INTEGER schema_version
+        TIMESTAMP created_at
+    }
+    CHECKOUT_ATTEMPT {
+        UUID id PK
+        UUID checkout_id FK
+        INTEGER attempt_no
+        VARCHAR(24) result
+        VARCHAR(80) failure_code
+    }
+    APPLIED_PROMOTION {
+        UUID id PK
+        UUID checkout_id FK
+        VARCHAR(120) promotion_ref
+        DECIMAL(19,4) discount_amount
+    }
+```
+
+### 17.2 Diccionario de datos
+
+| Entidad | Campo | Tipo lógico | Clave | Definición y validación |
+|---|---|---|---|---|
+| `CART` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CART` | `business_id` | `UUID` | FK | Tenant/negocio propietario; validar scope en servidor. |
+| `CART` | `customer_id` | `UUID` | — | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CART` | `channel` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CART` | `status` | `VARCHAR(24)` | — | Enum controlado por transiciones permitidas. |
+| `CART` | `currency` | `CHAR(3)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CART` | `expires_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CART_ITEM` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CART_ITEM` | `cart_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CART_ITEM` | `product_id` | `UUID` | — | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CART_ITEM` | `variant_id` | `UUID` | — | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CART_ITEM` | `quantity` | `DECIMAL(18,4)` | — | Cantidad decimal según unidad de medida y precisión del producto. |
+| `CART_ITEM` | `unit_price_snapshot` | `DECIMAL(19,4)` | — | Importe decimal con moneda y regla de redondeo explícitas. |
+| `CHECKOUT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT` | `cart_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CHECKOUT` | `idempotency_key` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT` | `status` | `VARCHAR(24)` | — | Enum controlado por transiciones permitidas. |
+| `CHECKOUT` | `subtotal` | `DECIMAL(19,4)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT` | `total` | `DECIMAL(19,4)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT` | `confirmed_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CHECKOUT_SNAPSHOT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT_SNAPSHOT` | `checkout_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CHECKOUT_SNAPSHOT` | `payload` | `JSONB` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT_SNAPSHOT` | `schema_version` | `INTEGER` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT_SNAPSHOT` | `created_at` | `TIMESTAMP` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CHECKOUT_ATTEMPT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT_ATTEMPT` | `checkout_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `CHECKOUT_ATTEMPT` | `attempt_no` | `INTEGER` | — | Timestamp; persistir en UTC y presentar en zona del negocio. |
+| `CHECKOUT_ATTEMPT` | `result` | `VARCHAR(24)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `CHECKOUT_ATTEMPT` | `failure_code` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `APPLIED_PROMOTION` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `APPLIED_PROMOTION` | `checkout_id` | `UUID` | FK | Referencia estable al registro relacionado; validar existencia y tenant cuando corresponda. |
+| `APPLIED_PROMOTION` | `promotion_ref` | `VARCHAR(120)` | — | Atributo del agregado; definir obligatoriedad, límites y normalización en contrato. |
+| `APPLIED_PROMOTION` | `discount_amount` | `DECIMAL(19,4)` | — | Importe decimal con moneda y regla de redondeo explícitas. |
+
+### 17.3 Integridad, índices y retención
+
+- Identificadores primarios estables; UUID es tipo lógico propuesto.
+- Índices candidatos: tenant + estado, tenant + fecha, referencias de agregado y claves de búsqueda normalizadas.
+- Unicidad y alcance (global o por negocio) deben declararse explícitamente antes del diseño físico.
+- Snapshots preservan las condiciones aceptadas al momento de la operación y no se recalculan desde maestros actuales.
+- Datos personales y consentimientos requieren minimización, control de acceso, retención y eliminación conforme a política aprobada.
+- La persistencia debe respetar el ownership indicado en la sección 4; no implica crear tablas ni migraciones.
