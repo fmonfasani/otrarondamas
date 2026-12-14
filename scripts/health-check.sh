@@ -43,12 +43,12 @@ log_blue() { echo -e "${BLUE}ℹ️  $1${NC}"; }
 # VALIDATION
 ###############################################################################
 
-if [ -z "$HOST" ]; then
+if [[ -z "$HOST" ]]; then
   echo "❌ HOST is required. Usage: ./health-check.sh <HOST> <SSH_KEY> [SSH_PORT]"
   exit 1
 fi
 
-if [ ! -f "$SSH_KEY" ]; then
+if [[ ! -f "$SSH_KEY" ]]; then
   echo "❌ SSH key not found: $SSH_KEY"
   exit 1
 fi
@@ -89,7 +89,7 @@ fi
 EOF
 )
 
-if [ "$PROCESS_CHECK" = "running" ]; then
+if [[ "$PROCESS_CHECK" = "running" ]]; then
   log_info "Application process is running"
 else
   log_error "Application process is not running (status: $PROCESS_CHECK)"
@@ -110,7 +110,7 @@ for i in {1..5}; do
     echo "healthy"
     exit 0
   fi
-  if [ $i -lt 5 ]; then
+  if [[ $i -lt 5 ]]; then
     echo "  Retry $i/4..."
     sleep 2
   fi
@@ -125,7 +125,7 @@ fi
 EOF
 )
 
-if [ "$API_HEALTH" = "healthy" ] || [ "$API_HEALTH" = "responding" ]; then
+if [[ "$API_HEALTH" = "healthy" ]] || [[ "$API_HEALTH" = "responding" ]]; then
   log_info "API is responding (status: $API_HEALTH)"
 else
   log_error "API health check failed (status: $API_HEALTH)"
@@ -143,7 +143,7 @@ DEPLOY_DIR="/var/www/wapsell"
 cd "$DEPLOY_DIR" 2>/dev/null || exit 1
 
 # Try to check database with Prisma
-if [ -f "dist/src/main.js" ]; then
+if [[ -f "dist/src/main.js" ]]; then
   # Quick validation that app can start (database accessible)
   timeout 10 npm run start:prod 2>&1 &
   PID=$!
@@ -161,9 +161,9 @@ fi
 EOF
 )
 
-if [ "$DB_CHECK" = "connected" ]; then
+if [[ "$DB_CHECK" = "connected" ]]; then
   log_info "Database connection verified"
-elif [ "$DB_CHECK" = "unknown" ]; then
+elif [[ "$DB_CHECK" = "unknown" ]]; then
   log_warn "Database check inconclusive (app not found)"
 else
   log_error "Database connection failed"
@@ -179,7 +179,7 @@ log_blue "Check 5/5: System Resources"
 RESOURCES=$(ssh -i "$SSH_KEY" -p "$SSH_PORT" root@"$HOST" << 'EOF'
 # Check disk space
 DISK_USAGE=$(df -h /var/www | tail -1 | awk '{print $5}' | sed 's/%//')
-if [ "$DISK_USAGE" -lt 80 ]; then
+if [[ "$DISK_USAGE" -lt 80 ]]; then
   echo "disk:ok"
 else
   echo "disk:warning"
@@ -187,7 +187,7 @@ fi
 
 # Check memory
 MEM_USAGE=$(free | grep Mem | awk '{printf("%.0f", $3/$2*100)}')
-if [ "$MEM_USAGE" -lt 80 ]; then
+if [[ "$MEM_USAGE" -lt 80 ]]; then
   echo "memory:ok"
 else
   echo "memory:warning"
@@ -198,13 +198,13 @@ EOF
 DISK_STATUS=$(echo "$RESOURCES" | grep "^disk:" | cut -d: -f2)
 MEM_STATUS=$(echo "$RESOURCES" | grep "^memory:" | cut -d: -f2)
 
-if [ "$DISK_STATUS" = "ok" ]; then
+if [[ "$DISK_STATUS" = "ok" ]]; then
   log_info "Disk space healthy"
 else
   log_warn "Disk usage high"
 fi
 
-if [ "$MEM_STATUS" = "ok" ]; then
+if [[ "$MEM_STATUS" = "ok" ]]; then
   log_info "Memory usage healthy"
 else
   log_warn "Memory usage high"
@@ -218,7 +218,7 @@ echo ""
 TOTAL=$((CHECKS_PASSED + CHECKS_FAILED))
 
 echo "================================================================================"
-if [ "$CHECKS_FAILED" -eq 0 ]; then
+if [[ "$CHECKS_FAILED" -eq 0 ]]; then
   echo -e "${GREEN}✅ ALL HEALTH CHECKS PASSED ($CHECKS_PASSED/$TOTAL)${NC}"
   echo "================================================================================"
   exit 0

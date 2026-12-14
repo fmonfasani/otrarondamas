@@ -38,7 +38,7 @@ log_blue() { echo -e "${BLUE}ℹ️  $1${NC}"; }
 # VALIDATION
 ###############################################################################
 
-if [ -z "$PROD_HOST" ]; then
+if [[ -z "$PROD_HOST" ]]; then
   cat << 'USAGE'
 ❌ Usage: ./deployment-hetzner.sh <PROD_HOST> <SSH_KEY_PATH> [command]
 
@@ -60,11 +60,11 @@ fi
 # Expand ~ to home directory
 SSH_KEY="${SSH_KEY/#\~/$HOME}"
 
-if [ ! -f "$SSH_KEY" ]; then
+if [[ ! -f "$SSH_KEY" ]]; then
   log_error "SSH key not found: $SSH_KEY"
 fi
 
-if [ ! -r "$SSH_KEY" ]; then
+if [[ ! -r "$SSH_KEY" ]]; then
   log_error "SSH key not readable: $SSH_KEY (check permissions)"
 fi
 
@@ -89,7 +89,7 @@ deploy_command() {
   ssh -i "$SSH_KEY" root@"$PROD_HOST" << 'EOF'
 for i in {1..30}; do
   STATUS=$(cloud-init status 2>/dev/null | grep -c "Status: done" || echo "0")
-  if [ "$STATUS" = "1" ]; then
+  if [[ "$STATUS" = "1" ]]; then
     echo "✓ Cloud-init completed"
     exit 0
   fi
@@ -112,7 +112,7 @@ mkdir -p /data/wapsell/{postgres,redis,elasticsearch,logs/api,assets}
 chmod 755 -R /data/wapsell
 
 # Check if docker-compose.wapsell.yml exists
-if [ ! -f docker-compose.wapsell.yml ]; then
+if [[ ! -f docker-compose.wapsell.yml ]]; then
   echo "❌ docker-compose.wapsell.yml not found in /opt/wapsell"
   exit 1
 fi
@@ -176,7 +176,7 @@ EOF
   log_info "Step 5/6: Setting up SSL certificates..."
   ssh -i "$SSH_KEY" root@"$PROD_HOST" << 'EOF'
 # Check if certbot script exists
-if [ -f /opt/wapsell/scripts/setup-ssl.sh ]; then
+if [[ -f /opt/wapsell/scripts/setup-ssl.sh ]]; then
   bash /opt/wapsell/scripts/setup-ssl.sh 2>/dev/null || {
     echo "⚠️  SSL setup deferred (requires manual certbot)"
   }
@@ -185,7 +185,7 @@ else
 fi
 
 # Check if certificates already exist
-if [ -d /etc/letsencrypt/live ]; then
+if [[ -d /etc/letsencrypt/live ]]; then
   CERT_COUNT=$(ls -1 /etc/letsencrypt/live | wc -l)
   echo "✓ SSL certificates found ($CERT_COUNT domain(s))"
 else
@@ -320,7 +320,7 @@ echo ""
 echo "================================"
 echo "SSL CERTIFICATES"
 echo "================================"
-if [ -d /etc/letsencrypt/live ]; then
+if [[ -d /etc/letsencrypt/live ]]; then
   ls -1 /etc/letsencrypt/live | while read domain; do
     EXPIRY=$(openssl x509 -enddate -noout -in /etc/letsencrypt/live/$domain/cert.pem 2>/dev/null | cut -d= -f2)
     echo "  $domain: expires $EXPIRY"
@@ -360,7 +360,7 @@ rollback_command() {
   echo ""
   read -p "Are you sure? Type 'yes' to confirm: " CONFIRM
 
-  if [ "$CONFIRM" != "yes" ]; then
+  if [[ "$CONFIRM" != "yes" ]]; then
     log_error "Rollback cancelled"
   fi
 

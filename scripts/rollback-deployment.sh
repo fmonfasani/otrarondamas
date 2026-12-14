@@ -38,11 +38,11 @@ log_blue() { echo -e "${BLUE}ℹ️  $1${NC}"; }
 # VALIDATION
 ###############################################################################
 
-if [ -z "$HOST" ]; then
+if [[ -z "$HOST" ]]; then
   log_error "HOST is required. Usage: ./rollback-deployment.sh <HOST> <USER> <SSH_KEY> [SSH_PORT] [BACKUP_NUMBER]"
 fi
 
-if [ ! -f "$SSH_KEY" ]; then
+if [[ ! -f "$SSH_KEY" ]]; then
   log_error "SSH key not found: $SSH_KEY"
 fi
 
@@ -64,7 +64,7 @@ AVAILABLE_BACKUPS=$(ssh -i "$SSH_KEY" -p "$SSH_PORT" "$USER@$HOST" << 'EOF'
 DEPLOY_DIR="/var/www/wapsell"
 BACKUPS_DIR="${DEPLOY_DIR}/.backups"
 
-if [ ! -d "$BACKUPS_DIR" ]; then
+if [[ ! -d "$BACKUPS_DIR" ]]; then
   echo "0"
   exit 1
 fi
@@ -73,7 +73,7 @@ ls -1d "$BACKUPS_DIR"/*/ 2>/dev/null | wc -l
 EOF
 )
 
-if [ "$AVAILABLE_BACKUPS" -lt "$BACKUP_NUM" ]; then
+if [[ "$AVAILABLE_BACKUPS" -lt "$BACKUP_NUM" ]]; then
   log_error "Only $AVAILABLE_BACKUPS backup(s) available, but requested backup #$BACKUP_NUM"
 fi
 
@@ -94,7 +94,7 @@ BACKUPS_DIR="${DEPLOY_DIR}/.backups"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BROKEN_BACKUP="${BACKUPS_DIR}/dist_BROKEN_${TIMESTAMP}"
 
-if [ -d "$DEPLOY_DIR/dist" ]; then
+if [[ -d "$DEPLOY_DIR/dist" ]]; then
   mkdir -p "$BACKUPS_DIR"
   cp -r "$DEPLOY_DIR/dist" "$BROKEN_BACKUP"
   echo "  Saved broken build to: $(basename $BROKEN_BACKUP)"
@@ -119,7 +119,7 @@ BACKUPS_DIR="\${DEPLOY_DIR}/.backups"
 # Get the list of backups sorted by modification time (newest first)
 BACKUPS=($(ls -td "\${BACKUPS_DIR}"/dist*/ 2>/dev/null | grep -v "BROKEN"))
 
-if [ \${#BACKUPS[@]} -lt $BACKUP_NUM ]; then
+if [[ \${#BACKUPS[@]} -lt $BACKUP_NUM ]]; then
   echo "❌ Not enough backups available"
   exit 1
 fi
@@ -127,7 +127,7 @@ fi
 # Get the requested backup (1-indexed)
 RESTORE_BACKUP="\${BACKUPS[\$(($BACKUP_NUM - 1))]}"
 
-if [ ! -d "\$RESTORE_BACKUP" ]; then
+if [[ ! -d "\$RESTORE_BACKUP" ]]; then
   echo "❌ Backup not found: \$RESTORE_BACKUP"
   exit 1
 fi
@@ -135,7 +135,7 @@ fi
 echo "  Restoring from: \$(basename \$RESTORE_BACKUP)"
 
 # Remove current (broken) build
-if [ -d "\${DEPLOY_DIR}/dist" ]; then
+if [[ -d "\${DEPLOY_DIR}/dist" ]]; then
   rm -rf "\${DEPLOY_DIR}/dist"
 fi
 
@@ -194,7 +194,7 @@ echo "unhealthy"
 EOF
 )
 
-if [ "$HEALTH" = "healthy" ]; then
+if [[ "$HEALTH" = "healthy" ]]; then
   log_info "✓ Application is healthy after rollback"
 else
   log_warn "Application may need additional verification"
