@@ -65,7 +65,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
       // OR-B4-041: these operations now leave audit entries.
       await prisma.auditLog.deleteMany({ where: { empresaId } });
       await prisma.invitacion.deleteMany({ where: { businessId: empresaId } });
-      await prisma.cliente.deleteMany({ where: { empresaId } });
+      await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
       // Activation also creates the canonical User + Membership + UserEmpresa (S-V1-02).
       const usuarios = await prisma.usuario.findMany({
         where: { empresaId },
@@ -116,7 +116,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
     ).resolves.toEqual({ session: 'customer' });
 
     const cliente = await prisma.cliente.findFirstOrThrow({
-      where: { empresaId, email },
+      where: { businessId: empresaId, email },
       select: { passwordHash: true, esMayorista: true },
     });
     expect(await bcrypt.compare('secreto-456', cliente.passwordHash as string)).toBe(true);

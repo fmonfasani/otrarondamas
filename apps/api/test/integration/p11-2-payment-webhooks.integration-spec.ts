@@ -32,7 +32,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       select: { id: true },
     });
     const venta = await prisma.venta.create({
-      data: { empresaId: empresa.id, usuarioId: usuario.id, canal: 'WEB', total: 100 },
+      data: { businessId: empresa.id, usuarioId: usuario.id, canal: 'WEB', total: 100 },
       select: { id: true },
     });
     return { empresaId: empresa.id, ventaId: venta.id };
@@ -45,7 +45,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
   ) =>
     prisma.payment.create({
       data: {
-        empresaId: owner.empresaId,
+        businessId: owner.empresaId,
         ventaId: owner.ventaId,
         monto: 100,
         proveedor: 'STRIPE',
@@ -72,12 +72,12 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
 
   afterAll(async () => {
     if (prisma) {
-      const where = { empresaId: { in: businessIds } };
+      const where = { businessId: { in: businessIds } };
       await prisma.paymentWebhook.deleteMany({ where });
       await prisma.refund.deleteMany({ where });
       await prisma.payment.deleteMany({ where });
       await prisma.venta.deleteMany({ where });
-      await prisma.usuario.deleteMany({ where });
+      await prisma.usuario.deleteMany({ where: { empresaId: { in: businessIds } } });
       await prisma.empresa.deleteMany({ where: { id: { in: businessIds } } });
       await prisma.$disconnect();
     }
@@ -112,7 +112,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       const paymentOfB = await createPayment(businessB, `pi_cross_refund_${tag}`, 'COMPLETED');
       const refundOfB = await prisma.refund.create({
         data: {
-          empresaId: businessB.empresaId,
+          businessId: businessB.empresaId,
           paymentId: paymentOfB.id,
           monto: 50,
           razon: 'CUSTOMER_REQUEST',
@@ -189,7 +189,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       const eventId = `evt_retry_${tag}`;
       await prisma.paymentWebhook.create({
         data: {
-          empresaId: businessA.empresaId,
+          businessId: businessA.empresaId,
           tipo: 'payment.success',
           providerEventId: eventId,
           payload: {},
@@ -218,7 +218,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       const eventId = `evt_foreign_retry_${tag}`;
       await prisma.paymentWebhook.create({
         data: {
-          empresaId: businessB.empresaId,
+          businessId: businessB.empresaId,
           tipo: 'payment.success',
           providerEventId: eventId,
           payload: {},
@@ -253,7 +253,7 @@ describe('P11-2: payment webhooks — Business scope and idempotency', () => {
       const payment = await createPayment(businessA, `pi_resolve_refund_${tag}`, 'COMPLETED');
       await prisma.refund.create({
         data: {
-          empresaId: businessA.empresaId,
+          businessId: businessA.empresaId,
           paymentId: payment.id,
           monto: 10,
           razon: 'OTHER',

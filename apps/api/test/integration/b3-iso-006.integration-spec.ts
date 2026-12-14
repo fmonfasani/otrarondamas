@@ -256,7 +256,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
       db.$transaction(async (tx) => {
         await tx.venta.create({
           data: {
-            empresaId: companyA.id,
+            businessId: companyA.id,
             usuarioId: userA.id,
             estado: 'CONFIRMADA',
             canal: channel,

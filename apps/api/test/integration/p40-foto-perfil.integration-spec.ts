@@ -88,7 +88,7 @@ describe('P40 — foto de perfil en los chats', () => {
     });
     buyerId = buyer.id;
     const cliente = await prisma.cliente.create({
-      data: { empresaId: company, nombre: 'P40 Compradora', compradorId: buyer.id },
+      data: { businessId: company, nombre: 'P40 Compradora', compradorId: buyer.id },
     });
     customerAuth = `Bearer ${signCustomerToken(cliente.id, company)}`;
 
@@ -127,7 +127,7 @@ describe('P40 — foto de perfil en los chats', () => {
     ).map((u) => u.id);
     await prisma.conversationParticipant.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.conversation.deleteMany({ where: { businessId: { in: businesses } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: businesses } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: businesses } } });

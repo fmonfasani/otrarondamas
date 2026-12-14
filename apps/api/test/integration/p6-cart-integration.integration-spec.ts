@@ -117,7 +117,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     // Create customers
     customerA = await prisma.cliente.create({
       data: {
-        empresaId: companyA.id,
+        businessId: companyA.id,
         nombre: `P6 Customer A ${suffix}`,
         email: `p6-customer-a-${suffix}@example.test`,
         activo: true,
@@ -127,7 +127,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
 
     customerB = await prisma.cliente.create({
       data: {
-        empresaId: companyB.id,
+        businessId: companyB.id,
         nombre: `P6 Customer B ${suffix}`,
         email: `p6-customer-b-${suffix}@example.test`,
         activo: true,
@@ -167,7 +167,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     it('throws NotFoundException for inactive customer', async () => {
       const inactiveCustomer = await prisma.cliente.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: `P6 Inactive ${suffix}`,
           email: `p6-inactive-${suffix}@example.test`,
           activo: false,
@@ -267,7 +267,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
       // Create a new customer to avoid interference from prior tests
       const customerNew = await prisma.cliente.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: `P6 Customer removeItem ${suffix}`,
           email: `p6-customer-removeitem-${suffix}@example.test`,
           activo: true,
@@ -369,7 +369,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
     it('returns null for customer without cart', async () => {
       const newCustomer = await prisma.cliente.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: `P6 New Customer ${suffix}`,
           email: `p6-new-customer-${suffix}@example.test`,
           activo: true,
@@ -411,7 +411,7 @@ describe('P6 — Cart Integration (real PostgreSQL)', () => {
       // Create a new customer in companyA for the second cart
       const customerA2 = await prisma.cliente.create({
         data: {
-          empresaId: companyA.id,
+          businessId: companyA.id,
           nombre: `P6 Customer A2 ${suffix}`,
           email: `p6-customer-a2-${suffix}@example.test`,
           activo: true,

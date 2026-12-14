@@ -18,7 +18,9 @@ describe('P32 — valoraciones de pedidos', () => {
 
   const order = (empresaId: string, clienteId: string, estado: 'ENTREGADO' | 'EN_CAMINO') =>
     prisma.pedido
-      .create({ data: { empresaId, clienteId, estado, canalOrigen: 'TIENDA', total: 1000 } })
+      .create({
+        data: { businessId: empresaId, clienteId, estado, canalOrigen: 'TIENDA', total: 1000 },
+      })
       .then((p) => p.id);
 
   beforeAll(async () => {
@@ -40,19 +42,20 @@ describe('P32 — valoraciones de pedidos', () => {
       );
     }
     customerA = (
-      await prisma.cliente.create({ data: { empresaId: companies[0], nombre: 'Ana Gómez' } })
+      await prisma.cliente.create({ data: { businessId: companies[0], nombre: 'Ana Gómez' } })
     ).id;
-    customerB = (await prisma.cliente.create({ data: { empresaId: companies[1], nombre: 'Beto' } }))
-      .id;
+    customerB = (
+      await prisma.cliente.create({ data: { businessId: companies[1], nombre: 'Beto' } })
+    ).id;
     deliveredA = await order(companies[0], customerA, 'ENTREGADO');
     onTheWayA = await order(companies[0], customerA, 'EN_CAMINO');
     deliveredB = await order(companies[1], customerB, 'ENTREGADO');
   });
 
   afterAll(async () => {
-    await prisma.valoracionPedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.valoracionPedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
   });

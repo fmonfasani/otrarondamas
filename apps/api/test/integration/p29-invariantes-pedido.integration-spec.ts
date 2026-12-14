@@ -31,7 +31,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     (
       await prisma.pedido.create({
         data: {
-          empresaId: company,
+          businessId: company,
           clienteId: customer,
           estado: 'RECIBIDO',
           canalOrigen: 'web',
@@ -61,7 +61,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     customer = (
       await prisma.cliente.create({
         data: {
-          empresaId: company,
+          businessId: company,
           nombre: 'Cliente P29',
           email: `cliente-p29-${suffix}@example.test`,
         },
@@ -120,13 +120,13 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     const empresaId = company;
     await prisma.auditLog.deleteMany({ where: { empresaId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: empresaId } });
-    await prisma.pago.deleteMany({ where: { empresaId } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId } } });
+    await prisma.pago.deleteMany({ where: { businessId: empresaId } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: empresaId } } });
     await deleteOrderSales(prisma, [empresaId]);
-    await prisma.venta.deleteMany({ where: { empresaId } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId } });
-    await prisma.pedido.deleteMany({ where: { empresaId } });
-    await prisma.cliente.deleteMany({ where: { empresaId } });
+    await prisma.venta.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
+    await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.lote.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
@@ -145,7 +145,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     // Paid online before delivery: on delivery the payment moves onto the order's sale (INV-2).
     await prisma.pago.create({
       data: {
-        empresaId: company,
+        businessId: company,
         pedidoId: delivered,
         monto: 40,
         medio: 'mercadopago',
@@ -191,7 +191,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
     const forged = (
       await prisma.pedido.create({
         data: {
-          empresaId: company,
+          businessId: company,
           clienteId: customer,
           estado: 'ENTREGADO',
           canalOrigen: 'web',
@@ -213,11 +213,11 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
 
   it('catches an overpaid sale and a lot that drifted from its movements', async () => {
     const sale = await prisma.venta.findFirstOrThrow({
-      where: { empresaId: company, pedidoId: { not: null } },
+      where: { businessId: company, pedidoId: { not: null } },
     });
     const extra = await prisma.pago.create({
       data: {
-        empresaId: company,
+        businessId: company,
         ventaId: sale.id,
         monto: 1,
         medio: 'efectivo',

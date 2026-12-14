@@ -236,7 +236,7 @@ describe('P19-2 — tienda práctica', () => {
     ) =>
       prisma.venta.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           usuarioId: seller.id,
           canal: 'mostrador',
           total: 1,
@@ -250,7 +250,7 @@ describe('P19-2 — tienda práctica', () => {
     await sale('CONFIRMADA', ids.cafe, 100, new Date(Date.now() - 40 * DAY));
     const customer = await prisma.cliente.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Clienta P19-2',
         email: `p19-2-buyer-${suffix}@example.test`,
       },
@@ -263,7 +263,7 @@ describe('P19-2 — tienda práctica', () => {
     ) =>
       prisma.pedido.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           clienteId: customer.id,
           canalOrigen: 'web',
           total: 1,
@@ -282,8 +282,8 @@ describe('P19-2 — tienda práctica', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const companies = Object.values(shops).map((s) => s.id);
-    await prisma.ventaItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await prisma.$disconnect();

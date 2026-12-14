@@ -47,14 +47,14 @@ async function main() {
 
   await prisma.cliente.upsert({
     where: {
-      empresaId_email: {
-        empresaId: owner.empresaId,
+      businessId_email: {
+        businessId: owner.empresaId,
         email: 'messaging-e2e-customer@otrarondamas.com',
       },
     },
     update: { nombre: 'Cliente E2E Mensajería', activo: true },
     create: {
-      empresaId: owner.empresaId,
+      businessId: owner.empresaId,
       nombre: 'Cliente E2E Mensajería',
       email: 'messaging-e2e-customer@otrarondamas.com',
       telefono: '1100000000',

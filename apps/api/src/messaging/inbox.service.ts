@@ -351,7 +351,7 @@ export class MessagingInboxService {
         select: { id: true },
       }),
       this.prismaFactory.forCompany(context.businessId).cliente.findFirst({
-        where: { id: customerId, empresaId: context.businessId },
+        where: { id: customerId, businessId: context.businessId },
         select: { id: true },
       }),
     ]);

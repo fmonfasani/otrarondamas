@@ -62,7 +62,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     },
   });
   const customer = await prisma.cliente.create({
-    data: { empresaId: id, nombre: `P18-9 Customer ${label}` },
+    data: { businessId: id, nombre: `P18-9 Customer ${label}` },
   });
   const authorization = await prisma.autorizacion.create({
     data: { businessId: id, autorizadorId: usuario.id, operacion: 'P18-9' },
@@ -130,7 +130,7 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
       where: { id: { in: [A?.user, B?.user].filter(Boolean) as string[] } },
     });
     await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
-    await prisma.cliente.deleteMany({ where: { empresaId } });
+    await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     if (roleTemplateId) await prisma.roleTemplate.delete({ where: { id: roleTemplateId } });

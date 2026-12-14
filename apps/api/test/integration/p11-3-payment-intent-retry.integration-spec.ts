@@ -34,7 +34,7 @@ describe('P11-3: payment intent retry and expiry', () => {
 
   const createVenta = () =>
     prisma.venta.create({
-      data: { empresaId, usuarioId, canal: 'WEB', total: 100 },
+      data: { businessId: empresaId, usuarioId, canal: 'WEB', total: 100 },
       select: { id: true },
     });
 
@@ -76,9 +76,9 @@ describe('P11-3: payment intent retry and expiry', () => {
 
   afterAll(async () => {
     if (prisma && empresaId) {
-      await prisma.paymentIntent.deleteMany({ where: { empresaId } });
-      await prisma.payment.deleteMany({ where: { empresaId } });
-      await prisma.venta.deleteMany({ where: { empresaId } });
+      await prisma.paymentIntent.deleteMany({ where: { businessId: empresaId } });
+      await prisma.payment.deleteMany({ where: { businessId: empresaId } });
+      await prisma.venta.deleteMany({ where: { businessId: empresaId } });
       await prisma.usuario.deleteMany({ where: { empresaId } });
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
     }
@@ -122,7 +122,7 @@ describe('P11-3: payment intent retry and expiry', () => {
     const venta = await createVenta();
     const orphan = await prisma.payment.create({
       data: {
-        empresaId,
+        businessId: empresaId,
         ventaId: venta.id,
         monto: 100,
         proveedor: 'STRIPE',

@@ -139,7 +139,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       .send({ nombre: 'Ana en B', email, password: secretB })
       .expect(201);
     expect(res.body).toMatchObject({ pendienteConfirmacion: true, email });
-    const inB = await prisma.cliente.findFirst({ where: { empresaId: companyB.id, email } });
+    const inB = await prisma.cliente.findFirst({ where: { businessId: companyB.id, email } });
     expect(inB!.id).not.toBe(customerAId);
   });
 
@@ -150,7 +150,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       auth: `Bearer ${tokenA}`,
       items: [{ productoId: productA.id, cantidad: 2 }],
     });
-    expect(order).toMatchObject({ empresaId: companyA.id, clienteId: customerAId });
+    expect(order).toMatchObject({ businessId: companyA.id, clienteId: customerAId });
     const customer = await prisma.cliente.findUnique({ where: { id: customerAId } });
     expect(customer?.nombre).toBe('Ana Compradora');
   });

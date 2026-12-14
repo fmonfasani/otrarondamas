@@ -131,9 +131,9 @@ export class ExplorerService {
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.pedido.groupBy({
-        by: ['empresaId'],
+        by: ['businessId'],
         where: {
-          empresaId: { in: ids },
+          businessId: { in: ids },
           estado: { in: COUNTED },
           createdAt: { gte: new Date(now.getTime() - DAYS_30) },
         },
@@ -154,7 +154,7 @@ export class ExplorerService {
         });
       }
     }
-    const orders = new Map(ordered.map((o) => [o.empresaId, o._count._all]));
+    const orders = new Map(ordered.map((o) => [o.businessId, o._count._all]));
 
     // Only stores with something to show.
     const stores = visible.filter((r) => withProducts.has(r.id));

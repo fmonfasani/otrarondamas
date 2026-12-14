@@ -212,15 +212,15 @@ export class PlatformAdminService {
         where: { businessId, status: MembershipStatus.ACTIVE },
         _count: { _all: true },
       }),
-      this.prisma.devolucionCliente.count({ where: { empresaId: businessId } }),
+      this.prisma.devolucionCliente.count({ where: { businessId: businessId } }),
       this.prisma.conversation.count({ where: { businessId, deletedAt: null } }),
       this.prisma.venta.aggregate({
-        where: { empresaId: businessId, estado: { not: 'ANULADA' }, createdAt: { gte: from30 } },
+        where: { businessId: businessId, estado: { not: 'ANULADA' }, createdAt: { gte: from30 } },
         _sum: { total: true },
         _count: { _all: true },
       }),
       this.prisma.pedido.aggregate({
-        where: { empresaId: businessId, ...soldOrdersWhere(from30) },
+        where: { businessId: businessId, ...soldOrdersWhere(from30) },
         _sum: { total: true },
         _count: { _all: true },
       }),
@@ -288,33 +288,33 @@ export class PlatformAdminService {
         _count: { _all: true },
       }),
       this.prisma.cliente.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness },
+        by: ['businessId'],
+        where: { businessId: byBusiness },
         _count: { _all: true },
       }),
       this.prisma.pedido.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness },
+        by: ['businessId'],
+        where: { businessId: byBusiness },
         _count: { _all: true },
       }),
       this.prisma.venta.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness, estado: { not: 'ANULADA' }, createdAt: { gte: from30 } },
+        by: ['businessId'],
+        where: { businessId: byBusiness, estado: { not: 'ANULADA' }, createdAt: { gte: from30 } },
         _sum: { total: true },
       }),
       this.prisma.pedido.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness, ...soldOrdersWhere(from30) },
+        by: ['businessId'],
+        where: { businessId: byBusiness, ...soldOrdersWhere(from30) },
         _sum: { total: true },
       }),
       this.prisma.venta.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness },
+        by: ['businessId'],
+        where: { businessId: byBusiness },
         _max: { createdAt: true },
       }),
       this.prisma.pedido.groupBy({
-        by: ['empresaId'],
-        where: { empresaId: byBusiness },
+        by: ['businessId'],
+        where: { businessId: byBusiness },
         _max: { createdAt: true },
       }),
       this.prisma.message.groupBy({
@@ -327,14 +327,14 @@ export class PlatformAdminService {
       new Map(rows.map((r) => [key(r), r._count._all]));
     const teamOf = count(team, (r) => r.businessId);
     const productsOf = count(products, (r) => r.businessId);
-    const customersOf = count(customers, (r) => r.empresaId);
-    const ordersOf = count(orders, (r) => r.empresaId);
-    const salesOf = new Map(sales.map((r) => [r.empresaId, Number(r._sum.total ?? 0)]));
-    const soldOrdersOf = new Map(soldOrders.map((r) => [r.empresaId, Number(r._sum.total ?? 0)]));
+    const customersOf = count(customers, (r) => r.businessId);
+    const ordersOf = count(orders, (r) => r.businessId);
+    const salesOf = new Map(sales.map((r) => [r.businessId, Number(r._sum.total ?? 0)]));
+    const soldOrdersOf = new Map(soldOrders.map((r) => [r.businessId, Number(r._sum.total ?? 0)]));
     const latest = new Map<string, Date>();
     for (const [id, at] of [
-      ...lastSale.map((r) => [r.empresaId, r._max.createdAt] as const),
-      ...lastOrder.map((r) => [r.empresaId, r._max.createdAt] as const),
+      ...lastSale.map((r) => [r.businessId, r._max.createdAt] as const),
+      ...lastOrder.map((r) => [r.businessId, r._max.createdAt] as const),
       ...lastMessage.map((r) => [r.businessId, r._max.createdAt] as const),
     ]) {
       if (at && (!latest.has(id) || latest.get(id)! < at)) latest.set(id, at);

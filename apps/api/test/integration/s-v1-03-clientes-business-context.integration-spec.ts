@@ -140,7 +140,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { email: { contains: `${suffix}` } } });
     await prisma.usuario.deleteMany({ where: { empresaId: { in: companies } } });
@@ -153,7 +153,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     const listings = await controller.list(sessionOf(userA.id, companyA.id));
 
     expect(listings.map((c) => c.id)).toContain(customerA.id);
-    expect(listings.every((c) => c.empresaId === companyA.id)).toBe(true);
+    expect(listings.every((c) => c.businessId === companyA.id)).toBe(true);
     expect(listings.some((c) => c.id === customerB.id)).toBe(false);
     expect(spy).toHaveBeenCalledWith(companyA.id);
     // The empresaId handed to the domain is the one derived from the context,
@@ -188,7 +188,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
 
     // Neither of the two attempts managed to write anything.
     const names = await prisma.cliente.findMany({
-      where: { empresaId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id] } },
       select: { nombre: true },
     });
     expect(names.filter((n) => n.nombre === 'x')).toEqual([]);
@@ -248,12 +248,12 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     // Both rows really exist, each under its company.
     const all = await prisma.cliente.findMany({
       where: { id: { in: [customerA.id, customerB.id] } },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
       orderBy: { id: 'asc' },
     });
     expect(all).toHaveLength(2);
-    expect(all.find((c) => c.id === customerA.id)?.empresaId).toBe(companyA.id);
-    expect(all.find((c) => c.id === customerB.id)?.empresaId).toBe(companyB.id);
+    expect(all.find((c) => c.id === customerA.id)?.businessId).toBe(companyA.id);
+    expect(all.find((c) => c.id === customerB.id)?.businessId).toBe(companyB.id);
 
     // Query-level evidence: A's scope does not return B's row.
     const fromA = await prismaFactory.forCompany(companyA.id).cliente.findMany({
@@ -265,7 +265,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     // And through the domain surface.
     const listings = await controller.list(sessionOf(userA.id, companyA.id));
     expect(listings.map((c) => c.id)).toContain(customerA.id);
-    expect(listings.every((c) => c.empresaId === companyA.id)).toBe(true);
+    expect(listings.every((c) => c.businessId === companyA.id)).toBe(true);
     expect(listings.some((c) => c.id === customerB.id)).toBe(false);
   });
 
@@ -275,13 +275,13 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
       sessionOf(userA.id, companyA.id),
     );
 
-    expect(created.empresaId).toBe(companyA.id);
+    expect(created.businessId).toBe(companyA.id);
     // Direct read (without scope) to prove the real row in the DB.
     const row = await prisma.cliente.findUniqueOrThrow({
       where: { id: created.id },
-      select: { id: true, empresaId: true, nombre: true },
+      select: { id: true, businessId: true, nombre: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
     // Nothing leaked into B.
     const inB = await prismaFactory.forCompany(companyB.id).cliente.findUnique({
       where: { id: created.id },
@@ -294,7 +294,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     //     empresaA: the Membership wins.
     const listings = await controller.list(sessionOf(userA.id, companyB.id));
     expect(listings.map((c) => c.id)).toContain(customerA.id);
-    expect(listings.every((c) => c.empresaId === companyA.id)).toBe(true);
+    expect(listings.every((c) => c.businessId === companyA.id)).toBe(true);
     expect(listings.some((c) => c.id === customerB.id)).toBe(false);
     await expect(controller.get(customerB.id, sessionOf(userA.id, companyB.id))).rejects.toThrow(
       NotFoundException,
@@ -308,9 +308,9 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     const created = await controller.create(dtoWithCompany, sessionOf(userA.id, companyA.id));
     const row = await prisma.cliente.findUniqueOrThrow({
       where: { id: created.id },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
-    expect(row.empresaId).toBe(companyA.id);
+    expect(row.businessId).toBe(companyA.id);
   });
 
   it('T9: CompanyScopedPrismaService sigue siendo el aislamiento final', async () => {

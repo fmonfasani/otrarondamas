@@ -75,7 +75,7 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
     };
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente Avisos',
         email: `p13-2-cliente-${suffix}@example.test`,
       },
@@ -98,11 +98,11 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: owner.usuarioId } });
     // Orders and stock movements reference the user who took or made them, and those references
     // restrict deletes (ADR-DAT-020): they go first.
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: company.id } });
-    await prisma.pago.deleteMany({ where: { empresaId: company.id } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: company.id } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: company.id } });
-    await prisma.pedido.deleteMany({ where: { empresaId: company.id } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: company.id } });
+    await prisma.pago.deleteMany({ where: { businessId: company.id } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: company.id } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: company.id } });
+    await prisma.pedido.deleteMany({ where: { businessId: company.id } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: company.id } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
     await deleteStoreCompanies(prisma, [company.id]);
@@ -208,7 +208,7 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
       [1, 2, 3].map((n) =>
         prisma.cliente.create({
           data: {
-            empresaId: company.id,
+            businessId: company.id,
             nombre: `Cliente ${n}`,
             email: `p13-2-otro-${n}-${suffix}@example.test`,
           },

@@ -15,7 +15,7 @@ async function main() {
     select: { id: true },
   });
   const cliente = await prisma.cliente.create({
-    data: { empresaId: emp.id, nombre: `P6 customer ${s}`, activo: true },
+    data: { businessId: emp.id, nombre: `P6 customer ${s}`, activo: true },
     select: { id: true },
   });
 

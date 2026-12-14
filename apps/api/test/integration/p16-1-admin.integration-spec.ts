@@ -239,7 +239,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
       // Create sample sales data
       const customer = await prisma.cliente.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           nombre: 'Test Customer',
           email: 'customer@test.local',
           activo: true,
@@ -249,7 +249,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
       // Create venta
       await prisma.venta.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           usuarioId: userId,
           clienteId: customer.id,
           canal: 'POS',
@@ -261,7 +261,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
       // Create pedido
       await prisma.pedido.create({
         data: {
-          empresaId: businessId,
+          businessId: businessId,
           clienteId: customer.id,
           canalOrigen: 'ONLINE',
           total: 500,

@@ -117,7 +117,7 @@ export class CustomerDossierController {
     }
     const empresaId = await this.businessContext.resolveCompanyId(context.businessId);
     const customers = await this.prisma.cliente.findMany({
-      where: { empresaId, esMayorista: true, estadoLegajo: 'PENDIENTE' },
+      where: { businessId: empresaId, esMayorista: true, estadoLegajo: 'PENDIENTE' },
       include: { Legajo: true },
     });
     return customers.map((c) => ({
@@ -146,7 +146,7 @@ export class CustomerDossierController {
     const customer = await this.prisma.cliente.findFirst({
       where: {
         id: customerId,
-        empresaId,
+        businessId: empresaId,
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },
@@ -164,7 +164,7 @@ export class CustomerDossierController {
     const result = await this.prisma.cliente.updateMany({
       where: {
         id: customerId,
-        empresaId,
+        businessId: empresaId,
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },

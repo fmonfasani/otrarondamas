@@ -314,7 +314,7 @@ export class InvitationsService {
   async createWholesale(companyId: string, invitedById: string, dto: CreateWholesaleInvitationDto) {
     // Verify that no Cliente or Usuario already exists with that email
     const customerAlreadyExists = await this.prisma.cliente.findFirst({
-      where: { empresaId: companyId, email: dto.email },
+      where: { businessId: companyId, email: dto.email },
     });
     if (customerAlreadyExists) {
       throw new BadRequestException(`Ya existe un cliente con el email ${dto.email}`);
@@ -382,7 +382,7 @@ export class InvitationsService {
     const [customer] = await this.prisma.$transaction([
       this.prisma.cliente.create({
         data: {
-          empresaId: invitation.businessId,
+          businessId: invitation.businessId,
           nombre: dto.nombre,
           email: invitation.email,
           passwordHash,

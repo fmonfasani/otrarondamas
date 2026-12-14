@@ -47,7 +47,7 @@ describe('C5B Phase 2: Cart API', () => {
     // Create test customer
     const customer = await prisma.cliente.create({
       data: {
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         nombre: 'Cart Test Customer',
         email: `cart-test-${Date.now()}@example.com`,
       },
@@ -147,12 +147,12 @@ describe('C5B Phase 2: Cart API', () => {
   afterAll(async () => {
     await prisma.cartItem.deleteMany({ where: { Cart: { businessId: testCompanyId } } });
     await prisma.cart.deleteMany({ where: { businessId: testCompanyId } });
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: testCompanyId } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: testCompanyId } } });
+    await prisma.pedido.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
-    await prisma.cliente.deleteMany({ where: { empresaId: testCompanyId } });
+    await prisma.cliente.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.subfamilia.deleteMany({ where: { businessId: testCompanyId } });
@@ -205,7 +205,7 @@ describe('C5B Phase 2: Cart API', () => {
     it('ignores a customerId in the body and uses the session customer', async () => {
       const other = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Body Customer',
           email: `cart-body-${Date.now()}@example.com`,
         },
@@ -226,7 +226,7 @@ describe('C5B Phase 2: Cart API', () => {
     it("answers 404 for another customer's cart on every operation", async () => {
       const intruder = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Intruder',
           email: `cart-intruder-${Date.now()}@example.com`,
         },
@@ -284,7 +284,7 @@ describe('C5B Phase 2: Cart API', () => {
     beforeEach(async () => {
       const customer = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Cart Item Ops Customer',
           email: `cart-ops-${Date.now()}-${randomUUID()}@example.com`,
         },
@@ -393,7 +393,7 @@ describe('C5B Phase 2: Cart API', () => {
     beforeEach(async () => {
       const customer = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Cart Retrieval Customer',
           email: `cart-ret-${Date.now()}-${randomUUID()}@example.com`,
         },
@@ -509,7 +509,7 @@ describe('C5B Phase 2: Cart API', () => {
     beforeEach(async () => {
       const customer = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Multi-Product Customer',
           email: `cart-multi-${Date.now()}-${randomUUID()}@example.com`,
         },
@@ -563,7 +563,7 @@ describe('C5B Phase 2: Cart API', () => {
     beforeEach(async () => {
       const customer = await prisma.cliente.create({
         data: {
-          empresaId: testCompanyId,
+          businessId: testCompanyId,
           nombre: 'Cart Clear Customer',
           email: `cart-clear-${Date.now()}-${randomUUID()}@example.com`,
         },

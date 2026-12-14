@@ -19,7 +19,7 @@ export class AnalyticsDashboardService {
     // Get current period data
     const currentVentas = await this.prisma.venta.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -28,7 +28,7 @@ export class AnalyticsDashboardService {
 
     const currentPedidos = await this.prisma.pedido.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -44,7 +44,7 @@ export class AnalyticsDashboardService {
 
     const previousVentas = await this.prisma.venta.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: previousStart, lt: previousEnd },
         estado: 'CONFIRMADA',
       },
@@ -52,7 +52,7 @@ export class AnalyticsDashboardService {
 
     const previousPedidos = await this.prisma.pedido.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: previousStart, lt: previousEnd },
         estado: 'CONFIRMADO',
       },
@@ -135,7 +135,7 @@ export class AnalyticsDashboardService {
 
     const ventas = await this.prisma.venta.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -143,7 +143,7 @@ export class AnalyticsDashboardService {
 
     const pedidos = await this.prisma.pedido.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -201,7 +201,7 @@ export class AnalyticsDashboardService {
     const ventaItems = await this.prisma.ventaItem.findMany({
       where: {
         Venta: {
-          empresaId: businessId,
+          businessId: businessId,
           createdAt: { gte: dateRange.gte },
           estado: 'CONFIRMADA',
         },
@@ -212,7 +212,7 @@ export class AnalyticsDashboardService {
     const pedidoItems = await this.prisma.pedidoItem.findMany({
       where: {
         Pedido: {
-          empresaId: businessId,
+          businessId: businessId,
           createdAt: { gte: dateRange.gte },
           estado: 'CONFIRMADO',
         },
@@ -288,7 +288,7 @@ export class AnalyticsDashboardService {
     // Online sales (Pedido)
     const pedidos = await this.prisma.pedido.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -297,7 +297,7 @@ export class AnalyticsDashboardService {
     // Retail sales (Venta)
     const ventas = await this.prisma.venta.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -343,7 +343,7 @@ export class AnalyticsDashboardService {
     // Aggregate sales by customer location
     const ventas = await this.prisma.venta.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -352,7 +352,7 @@ export class AnalyticsDashboardService {
 
     const pedidos = await this.prisma.pedido.findMany({
       where: {
-        empresaId: businessId,
+        businessId: businessId,
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },

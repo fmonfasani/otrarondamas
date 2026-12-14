@@ -155,7 +155,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     counter += 1;
     return prisma.venta.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         usuarioId,
         clienteId: options.clienteId,
         canal: 'presencial',
@@ -275,11 +275,11 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     hierB = await mkHierarchy(companyB.id, 'B');
 
     customerA = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-07 Cli A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-07 Cli A ${suffix}` },
       select: { id: true },
     });
     customerB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-07 Cli B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-07 Cli B ${suffix}` },
       select: { id: true },
     });
 
@@ -305,11 +305,11 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -365,7 +365,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
       sessionOf(usuarioA.id, companyB.id),
     );
 
-    expect(sale.empresaId).toBe(companyA.id);
+    expect(sale.businessId).toBe(companyA.id);
     expect(sale.usuarioId).toBe(usuarioA.id);
     expect(sale.estado).toBe('CONFIRMADA');
     expect(sale.total.toString()).toBe('40');
@@ -559,7 +559,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const productA = await mkProduct(companyA.id, hierA);
     const productB = await mkProduct(companyB.id, hierB);
     const filterCustomer = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-07 Cli filtro ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-07 Cli filtro ${suffix}` },
       select: { id: true },
     });
     const withCustomer = await mkSale(companyA.id, usuarioA.id, productA.id, {
@@ -573,7 +573,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const ids = all.data.map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining([withCustomer.id, plain.id]));
     expect(ids).not.toContain(saleB.id);
-    expect(all.data.every((s) => s.empresaId === companyA.id)).toBe(true);
+    expect(all.data.every((s) => s.businessId === companyA.id)).toBe(true);
 
     const byCustomer = await sales.findAll({ clienteId: filterCustomer.id }, session);
     expect(byCustomer.data.map((s) => s.id)).toEqual([withCustomer.id]);
@@ -600,7 +600,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
 
     const detail = await sales.findOne(saleA.id, sessionOf(usuarioA.id, companyB.id));
     expect(detail.id).toBe(saleA.id);
-    expect(detail.empresaId).toBe(companyA.id);
+    expect(detail.businessId).toBe(companyA.id);
     expect(detail.saldo).toBe('20');
     expect(detail.estadoCobro).toBe('PENDIENTE');
     expect(detail.numeroFormateado).toMatch(/^#\d{8}$/);
@@ -634,7 +634,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
 
     expect(result.saldo).toBe('15');
     expect(result.pago).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       usuarioId: usuarioA.id,
       ventaId: saleA.id,
       medio: 'transferencia',
@@ -965,7 +965,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const ids = list.data.map((s) => s.id);
     expect(ids).toContain(saleB.id);
     expect(ids).not.toContain(saleA.id);
-    expect((await sales.findOne(saleB.id, session)).empresaId).toBe(companyB.id);
+    expect((await sales.findOne(saleB.id, session)).businessId).toBe(companyB.id);
     await expect(sales.findOne(saleA.id, session)).rejects.toThrow(NotFoundException);
     await expect(
       payments.create(saleA.id, { medio: 'transferencia', monto: 5 }, session),

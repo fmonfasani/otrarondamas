@@ -41,38 +41,40 @@ model Producto {
 }
 
 model Cliente {
-  id        String  @id @default(uuid())
-  empresaId String
-  nombre    String
-  Empresa   Empresa @relation(fields: [empresaId], references: [id])
-  Venta     Venta[]
+  id         String  @id @default(uuid())
+  // Like Producto: since the business-id rename, phase 1 of the customers, orders, sales and
+  // payments domain, the field is businessId and the column is still "empresaId".
+  businessId String  @map("empresaId")
+  nombre     String
+  Empresa    Empresa @relation(fields: [businessId], references: [id])
+  Venta      Venta[]
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
   @@map("p18_3_Cliente")
 }
 
 model Venta {
-  id        String      @id @default(uuid())
-  empresaId String
-  clienteId String?
-  total     Decimal     @db.Decimal(18, 2)
-  numero    Int?
-  Empresa   Empresa     @relation(fields: [empresaId], references: [id])
-  Cliente   Cliente?    @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  VentaItem VentaItem[]
+  id         String      @id @default(uuid())
+  businessId String      @map("empresaId")
+  clienteId  String?
+  total      Decimal     @db.Decimal(18, 2)
+  numero     Int?
+  Empresa    Empresa     @relation(fields: [businessId], references: [id])
+  Cliente    Cliente?    @relation(fields: [businessId, clienteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  VentaItem  VentaItem[]
 
-  @@unique([empresaId, id])
+  @@unique([businessId, id])
   @@map("p18_3_Venta")
 }
 
 model VentaItem {
   id         String   @id @default(uuid())
-  empresaId  String
+  businessId String   @map("empresaId")
   ventaId    String
   productoId String
   cantidad   Decimal  @db.Decimal(18, 4)
-  Venta      Venta    @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
-  Producto   Producto @relation(fields: [empresaId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Venta      Venta    @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("p18_3_VentaItem")
 }

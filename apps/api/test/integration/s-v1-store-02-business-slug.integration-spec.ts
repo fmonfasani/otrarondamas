@@ -81,7 +81,7 @@ describe('STORE-V1-02 — public Business slug resolution', () => {
   /** A signed-in customer of A (OR-B4-055: only a signed-in customer pays an order). */
   const customerOfA = async (tag: string) => {
     const cliente = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: tag, email: `${tag}-${suffix}@example.test` },
+      data: { businessId: companyA.id, nombre: tag, email: `${tag}-${suffix}@example.test` },
       select: { id: true },
     });
     return `Bearer ${signCustomerToken(cliente.id, companyA.id)}`;
@@ -94,7 +94,7 @@ describe('STORE-V1-02 — public Business slug resolution', () => {
       auth: await customerOfA('store-v1-02'),
       items: [{ productoId: productA.id, cantidad: 1 }],
     });
-    expect(order.empresaId).toBe(companyA.id);
+    expect(order.businessId).toBe(companyA.id);
     const tracking = await request(BASE)
       .get(`/${companyA.slug}/tienda/pedidos/${order.id}`)
       .expect(200);

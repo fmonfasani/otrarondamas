@@ -89,7 +89,7 @@ describe('P9-3 — reportes', () => {
   async function order(estado: 'ENTREGADO' | 'RECIBIDO' | 'CANCELADO', cantidad: number) {
     return prisma.pedido.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         clienteId: customer.id,
         canalOrigen: 'messaging',
         estado,
@@ -118,7 +118,7 @@ describe('P9-3 — reportes', () => {
     await person('OWNER', other.id, 'otherOwner');
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente reportes',
         email: `p9-3-cliente-${suffix}@example.test`,
       },
@@ -190,19 +190,19 @@ describe('P9-3 — reportes', () => {
     await prisma.conversationAssociation.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.conversationParticipant.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.conversation.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.reembolso.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reembolso.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.devolucionClienteItem.deleteMany({
-      where: { DevolucionCliente: { empresaId: { in: companies } } },
+      where: { DevolucionCliente: { businessId: { in: companies } } },
     });
-    await prisma.devolucionCliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.devolucionCliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.aperturaCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
@@ -241,7 +241,7 @@ describe('P9-3 — reportes', () => {
     const item = await createStoreProduct(prisma, shop.id, 'P9-3', 'C', suffix);
     const buyer = await prisma.cliente.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Clienta online',
         email: `p9-3-c-${suffix}@example.test`,
       },
@@ -249,7 +249,7 @@ describe('P9-3 — reportes', () => {
     });
     const delivered = await prisma.pedido.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         clienteId: buyer.id,
         canalOrigen: 'web',
         estado: 'ENTREGADO',
@@ -259,7 +259,7 @@ describe('P9-3 — reportes', () => {
     });
     const payment = await prisma.pago.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         pedidoId: delivered.id,
         medio: 'mercadopago',
         monto: 70,
@@ -269,7 +269,7 @@ describe('P9-3 — reportes', () => {
     // As OrdersService does on delivery: the sale is born from the order and takes its payment.
     const born = await prisma.venta.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         usuarioId: people.deliveredOwner.usuarioId,
         clienteId: buyer.id,
         pedidoId: delivered.id,
@@ -281,7 +281,7 @@ describe('P9-3 — reportes', () => {
     });
     await prisma.ventaItem.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         ventaId: born.id,
         productoId: item.id,
         cantidad: 7,

@@ -146,13 +146,13 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
       include: { DocumentoLegajo: true },
     });
     if (existing) return existing;
-    const { empresaId } = await this.prisma.cliente.findUniqueOrThrow({
+    const { businessId } = await this.prisma.cliente.findUniqueOrThrow({
       where: { id: customerId },
-      select: { empresaId: true },
+      select: { businessId: true },
     });
     try {
       return await this.prisma.legajo.create({
-        data: { businessId: empresaId, clienteId: customerId },
+        data: { businessId, clienteId: customerId },
         include: { DocumentoLegajo: true },
       });
     } catch (error) {

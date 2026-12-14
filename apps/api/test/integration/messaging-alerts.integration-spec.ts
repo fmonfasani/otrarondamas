@@ -148,7 +148,7 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
     owner = { legacyId: legacy.id, userId: user.id };
     customerId = (
       await prisma.cliente.create({
-        data: { empresaId: businessId, nombre: `E3 cliente ${suffix}` },
+        data: { businessId: businessId, nombre: `E3 cliente ${suffix}` },
         select: { id: true },
       })
     ).id;
@@ -200,7 +200,7 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
       await prisma.conversationAssociation.deleteMany({ where });
       await prisma.conversationParticipant.deleteMany({ where });
       await prisma.conversation.deleteMany({ where });
-      await prisma.cliente.deleteMany({ where: { empresaId: businessId } });
+      await prisma.cliente.deleteMany({ where: { businessId: businessId } });
       await prisma.membership.deleteMany({ where });
       await prisma.user.deleteMany({ where: { id: owner?.userId } });
       await prisma.usuario.deleteMany({ where: { id: owner?.legacyId } });

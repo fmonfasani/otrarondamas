@@ -117,7 +117,7 @@ describe('E4 — acciones sobre mensajes (compiled stack + real PostgreSQL)', ()
         (
           await prisma.cliente.create({
             data: {
-              empresaId: businessId,
+              businessId: businessId,
               nombre: `E4 cliente ${index}`,
               email: `e4-customer-${index}-${suffix}@example.test`,
             },
@@ -165,7 +165,7 @@ describe('E4 — acciones sobre mensajes (compiled stack + real PostgreSQL)', ()
       await prisma.conversationAssociation.deleteMany({ where });
       await prisma.conversationParticipant.deleteMany({ where });
       await prisma.conversation.deleteMany({ where });
-      await prisma.cliente.deleteMany({ where: { empresaId: businessId } });
+      await prisma.cliente.deleteMany({ where: { businessId: businessId } });
       await prisma.membership.deleteMany({ where });
       await prisma.user.deleteMany({ where: { id: owner?.userId } });
       await prisma.usuario.deleteMany({ where: { id: owner?.legacyId } });

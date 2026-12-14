@@ -559,13 +559,13 @@ export class CompradorService {
     const buyer = await this.fromSession(token);
     const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
     let cliente = await this.prisma.cliente.findFirst({
-      where: { empresaId: businessId, compradorId: buyer.id },
+      where: { businessId: businessId, compradorId: buyer.id },
       include: { Empresa: true },
     });
     if (!cliente) {
       const sameEmail = await this.prisma.cliente.findFirst({
         where: {
-          empresaId: businessId,
+          businessId: businessId,
           compradorId: null,
           email: { equals: buyer.email, mode: 'insensitive' },
         },
@@ -583,7 +583,7 @@ export class CompradorService {
           })
         : await this.prisma.cliente.create({
             data: {
-              empresaId: businessId,
+              businessId: businessId,
               nombre: buyer.nombre,
               email: buyer.email,
               compradorId: buyer.id,
@@ -621,7 +621,7 @@ export class CompradorService {
 
     const clientes = await this.prisma.cliente.findMany({
       where: { compradorId: buyer.id },
-      select: { id: true, empresaId: true },
+      select: { id: true, businessId: true },
     });
     const clienteIds = clientes.map((c) => c.id);
     const open = await this.prisma.pedido.count({

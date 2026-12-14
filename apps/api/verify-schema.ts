@@ -11,7 +11,7 @@ async function verify() {
     // Crear un test pedido con idempotencyKey
     const testPedido = await prisma.pedido.create({
       data: {
-        empresaId: 'test-empresa',
+        businessId: 'test-empresa',
         clienteId: 'test-cliente',
         idempotencyKey: `test-key-${Date.now()}`,
       },

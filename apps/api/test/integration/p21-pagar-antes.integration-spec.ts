@@ -139,14 +139,14 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
     for (const key of ['ana', 'beto']) {
       people[key] = (
         await prisma.cliente.create({
-          data: { empresaId: shop.id, nombre: key, email: `p21-${key}-${suffix}@example.test` },
+          data: { businessId: shop.id, nombre: key, email: `p21-${key}-${suffix}@example.test` },
           select: { id: true },
         })
       ).id; // NOSONAR: two customers, one after the other
     }
     people.otra = (
       await prisma.cliente.create({
-        data: { empresaId: noMp.id, nombre: 'otra', email: `p21-otra-${suffix}@example.test` },
+        data: { businessId: noMp.id, nombre: 'otra', email: `p21-otra-${suffix}@example.test` },
         select: { id: true },
       })
     ).id;
@@ -206,8 +206,8 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
     await new Promise<void>((resolve) => fakeMp.close(() => resolve()));
     const ids = [shop.id, noMp.id];
     await deleteMessagingOf(prisma, ids);
-    await prisma.pago.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.membership.deleteMany({ where: { businessId: shop.id } });
     await prisma.user.deleteMany({ where: { id: owner.user } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuario } });
@@ -218,7 +218,7 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
   it('a store without Mercado Pago takes no online order, and the old order without paying is closed', async () => {
     const refused = await checkoutFor('otra', {}, noMp.slug, noMp.id).expect(409);
     expect(refused.body.message).toContain('todavía no cobra online');
-    expect(await prisma.checkoutPedido.count({ where: { empresaId: noMp.id } })).toBe(0);
+    expect(await prisma.checkoutPedido.count({ where: { businessId: noMp.id } })).toBe(0);
     const gone = await request(BASE)
       .post(`/${shop.slug}/tienda/pedidos`)
       .send({
@@ -228,7 +228,7 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
       })
       .expect(410);
     expect(gone.body.message).toContain('pagá el pedido con Mercado Pago');
-    expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(0);
+    expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(0);
   });
 
   it('closing the cart opens a checkout for products and delivery; the store sees nothing yet', async () => {
@@ -253,7 +253,7 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
     expect(sent.back_urls.success).toBe(
       `https://panel.test/tienda/${shop.slug}/cuenta?pago=aprobado&checkout=${res.body.checkoutId}`,
     );
-    expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(0);
+    expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(0);
     const checkout = await prisma.checkoutPedido.findUnique({ where: { id: res.body.checkoutId } });
     expect(checkout).toMatchObject({ estado: 'PENDIENTE', tipoEntrega: 'ENVIO', kmEntrega: 2.1 });
     // 30 minutes (the database stamps createdAt, the API venceAt: a few ms apart).
@@ -269,13 +269,13 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
     // Less than owed: nothing happens.
     pays(7001, id, owed - 100);
     await notify('7001').expect(200);
-    expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(0);
+    expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(0);
     // The whole amount: the order is born, numbered, with its payment.
     pays(7002, id, owed);
     await notify('7002').expect(200);
     await notify('7002').expect(200);
     const orders = await prisma.pedido.findMany({
-      where: { empresaId: shop.id },
+      where: { businessId: shop.id },
       include: { PedidoItem: true },
     });
     expect(orders).toHaveLength(1);

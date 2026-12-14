@@ -78,7 +78,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     await person('GESTOR_DE_STOCK', 'gestor');
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente Chat',
         email: `p13-1-cliente-${suffix}@example.test`,
       },
@@ -115,7 +115,6 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     if (server && !server.killed) server.kill();
     const ids = [company.id, other.id];
     const scope = { where: { businessId: { in: ids } } };
-    const empresaScope = { where: { empresaId: { in: ids } } };
     const catalogScope = { where: { businessId: { in: ids } } };
     await prisma.attachment.deleteMany({ where: { Message: { businessId: { in: ids } } } });
     await prisma.messageReadReceipt.deleteMany(scope);
@@ -129,7 +128,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     const usuarioIds = Object.values(staff).map((s) => s.usuarioId);
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });
-    await prisma.cliente.deleteMany(empresaScope);
+    await prisma.cliente.deleteMany(scope);
     await prisma.movimientoStock.deleteMany(catalogScope);
     await prisma.lote.deleteMany(catalogScope);
     await prisma.producto.deleteMany(catalogScope);

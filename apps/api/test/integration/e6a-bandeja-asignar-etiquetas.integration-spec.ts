@@ -80,7 +80,7 @@ describe('E6a — bandeja, asignar chats y etiquetas', () => {
       customers.push(
         await prisma.cliente.create({
           data: {
-            empresaId: company.id,
+            businessId: company.id,
             nombre: `Cliente ${i}`,
             email: `e6a-c${i}-${suffix}@example.test`,
           },
@@ -259,7 +259,7 @@ describe('E6a — bandeja, asignar chats y etiquetas', () => {
       .expect(403);
     // A customer of another Business cannot be labelled from here.
     const stranger = await prisma.cliente.create({
-      data: { empresaId: other.id, nombre: 'Ajeno', email: `e6a-x-${suffix}@example.test` },
+      data: { businessId: other.id, nombre: 'Ajeno', email: `e6a-x-${suffix}@example.test` },
       select: { id: true },
     });
     await request(BASE)

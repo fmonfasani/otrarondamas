@@ -343,7 +343,7 @@ export class MessagingService {
       key =
         (
           await this.prisma.cliente.findFirst({
-            where: { id: participant.customerId, empresaId: context.businessId },
+            where: { id: participant.customerId, businessId: context.businessId },
             select: { Comprador: { select: { fotoKey: true } } },
           })
         )?.Comprador?.fotoKey ?? null;
@@ -676,7 +676,7 @@ export class MessagingService {
     if (cards.length === 0) return;
     const ids = cards.map((a) => String((a.metadata as { pedidoId?: string })?.pedidoId ?? ''));
     const orders = await this.prisma.pedido.findMany({
-      where: { id: { in: ids }, empresaId: businessId },
+      where: { id: { in: ids }, businessId: businessId },
       select: {
         id: true,
         numero: true,
@@ -890,7 +890,7 @@ export class MessagingService {
     let authorName = 'Alguien del equipo';
     if (newest?.authorCustomerId) {
       const customer = await this.prisma.cliente.findFirst({
-        where: { id: newest.authorCustomerId, empresaId: context.businessId },
+        where: { id: newest.authorCustomerId, businessId: context.businessId },
         select: { nombre: true },
       });
       authorName = customer?.nombre ?? 'Un cliente';
@@ -1700,7 +1700,7 @@ export class MessagingService {
   }): Promise<AuthenticatedUser> {
     if (row.authorCustomerId) {
       const customer = await this.prisma.cliente.findFirst({
-        where: { id: row.authorCustomerId, empresaId: row.businessId, activo: true },
+        where: { id: row.authorCustomerId, businessId: row.businessId, activo: true },
         select: { id: true, nombre: true, email: true },
       });
       if (!customer) throw new ForbiddenException('El cliente ya no está activo');
@@ -2472,7 +2472,7 @@ export class MessagingService {
         : Promise.resolve([]),
       customerIds.length
         ? this.prisma.cliente.findMany({
-            where: { empresaId: context.businessId, id: { in: customerIds } },
+            where: { businessId: context.businessId, id: { in: customerIds } },
             select: {
               id: true,
               nombre: true,
@@ -2818,7 +2818,7 @@ export class MessagingService {
     const customer = await this.prisma.cliente.findFirst({
       where: {
         id: customerId,
-        empresaId: context.businessId,
+        businessId: context.businessId,
         activo: true,
       },
       select: { id: true, nombre: true, email: true, telefono: true },
@@ -2941,19 +2941,19 @@ export class MessagingService {
     switch (entityType) {
       case MessagingAssociationType.CUSTOMER:
         exists = !!(await db.cliente.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { id: true },
         }));
         break;
       case MessagingAssociationType.ORDER:
         exists = !!(await db.pedido.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { id: true },
         }));
         break;
       case MessagingAssociationType.SALE:
         exists = !!(await db.venta.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { id: true },
         }));
         break;
@@ -2984,21 +2984,21 @@ export class MessagingService {
     switch (entityType) {
       case MessagingAssociationType.CUSTOMER: {
         const row = await db.cliente.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { nombre: true },
         });
         return row?.nombre ?? 'Cliente no disponible';
       }
       case MessagingAssociationType.ORDER: {
         const row = await db.pedido.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { estado: true },
         });
         return row ? `Pedido · ${row.estado}` : 'Pedido no disponible';
       }
       case MessagingAssociationType.SALE: {
         const row = await db.venta.findFirst({
-          where: { id: entityId, empresaId: businessId },
+          where: { id: entityId, businessId: businessId },
           select: { numero: true, estado: true },
         });
         return row ? `Venta ${row.numero} · ${row.estado}` : 'Venta no disponible';
@@ -3559,7 +3559,7 @@ export class MessagingService {
     if (customerIds.length) {
       const customers = await tx.cliente.findMany({
         where: {
-          empresaId: businessId,
+          businessId: businessId,
           id: { in: customerIds },
           activo: true,
         },

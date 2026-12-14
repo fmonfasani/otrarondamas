@@ -349,7 +349,7 @@ export class FixtureFactory {
     return await this.prisma.venta.create({
       data: {
         id: uuidv4(),
-        empresaId: tenantId,
+        businessId: tenantId,
         usuarioId: usuario.id,
         clienteId: clienteId || null,
         canal: overrides?.canal || 'MOSTRADOR',
@@ -434,7 +434,7 @@ export class FixtureFactory {
     await this.prisma.movimientoStock.deleteMany({
       where: { businessId: tenantId },
     });
-    await this.prisma.venta.deleteMany({ where: { empresaId: tenantId } });
+    await this.prisma.venta.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.compra.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.lote.deleteMany({ where: { businessId: tenantId } });
     await this.prisma.reglaFidelizacion.deleteMany({

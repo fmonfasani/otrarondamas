@@ -66,12 +66,16 @@ describe('P28 — entregas del negocio', () => {
     },
   ) {
     const cliente = await prisma.cliente.create({
-      data: { empresaId, nombre: 'Ana Pérez', email: `p28-ana-${Math.random()}@example.test` },
+      data: {
+        businessId: empresaId,
+        nombre: 'Ana Pérez',
+        email: `p28-ana-${Math.random()}@example.test`,
+      },
       select: { id: true },
     });
     return prisma.pedido.create({
       data: {
-        empresaId,
+        businessId: empresaId,
         clienteId: cliente.id,
         canalOrigen: 'web',
         total: 1000,
@@ -106,7 +110,7 @@ describe('P28 — entregas del negocio', () => {
       where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
     });
     // Orders point at their courier: they go before the team.
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
     await deleteStoreCompanies(prisma, companies);
     await prisma.$disconnect();

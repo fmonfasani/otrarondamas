@@ -159,8 +159,8 @@ async function measure(n: number, run: () => Promise<unknown>) {
     B = (await system.empresa.create({ data: { nombre: 'B' } })).id;
     pA = await system.producto.create({ data: { businessId: A, nombre: 'pA' } });
     pB = await system.producto.create({ data: { businessId: B, nombre: 'pB' } });
-    cA = await system.cliente.create({ data: { empresaId: A, nombre: 'cA' } });
-    cB = await system.cliente.create({ data: { empresaId: B, nombre: 'cB' } });
+    cA = await system.cliente.create({ data: { businessId: A, nombre: 'cA' } });
+    cB = await system.cliente.create({ data: { businessId: B, nombre: 'cB' } });
     for (const plantillas of [system.plantilla, system.plantillaUnaPolitica]) {
       await plantillas.createMany({
         data: [{ nombre: 'global' }, { empresaId: A, nombre: 'a' }, { empresaId: B, nombre: 'b' }],
@@ -215,7 +215,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
         db.producto.create({ data: { businessId: B, nombre: 'intruso' } }),
       ).rejects.toThrow(RLS_VIOLATION);
       await expect(
-        db.cliente.updateMany({ where: { id: cA.id }, data: { empresaId: B } }),
+        db.cliente.updateMany({ where: { id: cA.id }, data: { businessId: B } }),
       ).rejects.toThrow(RLS_VIOLATION);
     });
 
@@ -233,7 +233,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
           const business = i % 2 ? A : B;
           const rows = await (i % 2 ? dbA : dbB).cliente.findMany();
           return (
-            rows.length > 0 && rows.every((r: { empresaId: string }) => r.empresaId === business)
+            rows.length > 0 && rows.every((r: { businessId: string }) => r.businessId === business)
           );
         }),
       );
@@ -248,7 +248,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
             return (
               clientes.length > 0 &&
               productos.length > 0 &&
-              clientes.every((r: { empresaId: string }) => r.empresaId === business) &&
+              clientes.every((r: { businessId: string }) => r.businessId === business) &&
               productos.every((r: { businessId: string }) => r.businessId === business)
             );
           });
@@ -267,7 +267,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
       const before = await db.cliente.count();
       await expect(
         example.$transaction(async (tx: any) => {
-          await tx.cliente.create({ data: { empresaId: A, nombre: 'escapa' } });
+          await tx.cliente.create({ data: { businessId: A, nombre: 'escapa' } });
           throw new Error('rollback');
         }),
       ).rejects.toThrow('rollback');
@@ -301,8 +301,8 @@ async function measure(n: number, run: () => Promise<unknown>) {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
-      expect(result.venta.empresaId).toBe(A);
-      expect(result.venta.VentaItem).toEqual([expect.objectContaining({ empresaId: A })]);
+      expect(result.venta.businessId).toBe(A);
+      expect(result.venta.VentaItem).toEqual([expect.objectContaining({ businessId: A })]);
       expect(result.raw).toEqual([{ n: 1 }]);
       expect(result.seen.Cliente.id).toBe(cA.id);
     });
@@ -335,7 +335,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
           include: { VentaItem: true },
         }),
       );
-      expect(venta.VentaItem).toEqual([expect.objectContaining({ empresaId: A })]);
+      expect(venta.VentaItem).toEqual([expect.objectContaining({ businessId: A })]);
     });
   });
 
@@ -343,7 +343,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
     it('a nested create (header and lines together) takes the lines’ business from the header', async () => {
       const venta = await system.venta.create({
         data: {
-          empresaId: A,
+          businessId: A,
           clienteId: cA.id,
           total: 5,
           VentaItem: { create: [{ productoId: pA.id, cantidad: 1 }] },
@@ -351,7 +351,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
         include: { VentaItem: true },
       });
       expect(venta.VentaItem).toEqual([
-        expect.objectContaining({ empresaId: A, productoId: pA.id }),
+        expect.objectContaining({ businessId: A, productoId: pA.id }),
       ]);
     });
 
@@ -359,7 +359,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
       await expect(
         system.venta.create({
           data: {
-            empresaId: A,
+            businessId: A,
             total: 1,
             VentaItem: { create: [{ productoId: pB.id, cantidad: 1 }] },
           },
@@ -375,26 +375,26 @@ async function measure(n: number, run: () => Promise<unknown>) {
         }),
       ).rejects.toMatchObject({ code: 'P2003' });
       await expect(
-        system.venta.create({ data: { empresaId: A, clienteId: cB.id, total: 1 } }),
+        system.venta.create({ data: { businessId: A, clienteId: cB.id, total: 1 } }),
       ).rejects.toMatchObject({ code: 'P2003' });
     });
 
     it('lines written on their own carry the business: their own is accepted, another rejected', async () => {
-      const venta = await system.venta.create({ data: { empresaId: A, total: 1 } });
+      const venta = await system.venta.create({ data: { businessId: A, total: 1 } });
       const db = app.$extends(businessPerOperation(A));
       await expect(
         db.ventaItem.createMany({
-          data: [{ empresaId: A, ventaId: venta.id, productoId: pA.id, cantidad: 3 }],
+          data: [{ businessId: A, ventaId: venta.id, productoId: pA.id, cantidad: 3 }],
         }),
       ).resolves.toEqual({ count: 1 });
       await expect(
         db.ventaItem.createMany({
-          data: [{ empresaId: B, ventaId: venta.id, productoId: pB.id, cantidad: 3 }],
+          data: [{ businessId: B, ventaId: venta.id, productoId: pB.id, cantidad: 3 }],
         }),
       ).rejects.toThrow(RLS_VIOLATION);
       await expect(
         system.ventaItem.createMany({
-          data: [{ empresaId: B, ventaId: venta.id, productoId: pB.id, cantidad: 3 }],
+          data: [{ businessId: B, ventaId: venta.id, productoId: pB.id, cantidad: 3 }],
         }),
       ).rejects.toMatchObject({ code: 'P2003' });
     });
@@ -402,7 +402,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
     it('a referenced row can be neither deleted nor moved to another business', async () => {
       await system.venta.create({
         data: {
-          empresaId: A,
+          businessId: A,
           clienteId: cA.id,
           total: 1,
           VentaItem: { create: [{ productoId: pA.id, cantidad: 1 }] },
@@ -412,13 +412,13 @@ async function measure(n: number, run: () => Promise<unknown>) {
         code: 'P2003',
       });
       await expect(
-        system.cliente.update({ where: { id: cA.id }, data: { empresaId: B } }),
+        system.cliente.update({ where: { id: cA.id }, data: { businessId: B } }),
       ).rejects.toMatchObject({ code: 'P2003' });
     });
 
     it('disconnect on an optional composite reference would null the business: set the id to null', async () => {
       const venta = await system.venta.create({
-        data: { empresaId: A, clienteId: cA.id, total: 1 },
+        data: { businessId: A, clienteId: cA.id, total: 1 },
       });
       await expect(
         system.venta.update({ where: { id: venta.id }, data: { Cliente: { disconnect: true } } }),
@@ -427,7 +427,7 @@ async function measure(n: number, run: () => Promise<unknown>) {
         where: { id: venta.id },
         data: { clienteId: null },
       });
-      expect(updated).toMatchObject({ empresaId: A, clienteId: null });
+      expect(updated).toMatchObject({ businessId: A, clienteId: null });
     });
   });
 

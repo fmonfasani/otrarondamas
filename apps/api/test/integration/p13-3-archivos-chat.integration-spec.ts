@@ -65,14 +65,14 @@ describe('P13-3 — fotos y PDF en el chat', () => {
     await person('VENDEDOR', 'vendedor');
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente Fotos',
         email: `p13-3-c-${suffix}@example.test`,
       },
       select: { id: true },
     });
     stranger = await prisma.cliente.create({
-      data: { empresaId: company.id, nombre: 'Otro', email: `p13-3-o-${suffix}@example.test` },
+      data: { businessId: company.id, nombre: 'Otro', email: `p13-3-o-${suffix}@example.test` },
       select: { id: true },
     });
     server = spawnApi({ PORT, MESSAGING_STORAGE_DIR: storage });

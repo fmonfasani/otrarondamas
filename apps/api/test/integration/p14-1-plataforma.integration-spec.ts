@@ -82,7 +82,7 @@ describe('P14-1 — administración de la plataforma', () => {
     });
     customer = await prisma.cliente.create({
       data: {
-        empresaId: shopA.id,
+        businessId: shopA.id,
         nombre: 'Clienta Privada',
         email: `privada-${suffix}@example.test`,
       },
@@ -93,7 +93,7 @@ describe('P14-1 — administración de la plataforma', () => {
     const sale = (total: number, estado: 'CONFIRMADA' | 'ANULADA', daysAgo: number) =>
       prisma.venta.create({
         data: {
-          empresaId: shopA.id,
+          businessId: shopA.id,
           usuarioId: people.ownerA.usuarioId,
           clienteId: customer.id,
           estado,
@@ -108,7 +108,7 @@ describe('P14-1 — administración de la plataforma', () => {
     await sale(40, 'CONFIRMADA', 45); // older than 30 days
     await prisma.pedido.create({
       data: {
-        empresaId: shopA.id,
+        businessId: shopA.id,
         clienteId: customer.id,
         canalOrigen: 'web',
         estado: 'ENTREGADO',
@@ -117,7 +117,7 @@ describe('P14-1 — administración de la plataforma', () => {
     });
     await prisma.pedido.create({
       data: {
-        empresaId: shopA.id,
+        businessId: shopA.id,
         clienteId: customer.id,
         canalOrigen: 'web',
         estado: 'RECIBIDO',
@@ -156,9 +156,9 @@ describe('P14-1 — administración de la plataforma', () => {
     // OR-B4-060: every Business now starts with its role templates.
     await prisma.rolNegocioPermiso.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.rolNegocio.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
     await deleteOrderSales(prisma, companies);
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });

@@ -91,7 +91,7 @@ describe('P43 — presentaciones en carrito, pedido y venta (F1c)', () => {
     customerId = (
       await prisma.cliente.create({
         data: {
-          empresaId: shop.id,
+          businessId: shop.id,
           nombre: 'P43 Cliente',
           email: `p43-${suffix}@example.test`,
           telefono: '+5491100000000',

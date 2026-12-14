@@ -756,18 +756,18 @@ export class OrdersService {
     userId: string,
   ) {
     const already = await tx.venta.findFirst({
-      where: { empresaId: companyId, pedidoId: order.id },
+      where: { businessId: companyId, pedidoId: order.id },
     });
     if (already) return already;
     const last = await tx.venta.findFirst({
-      where: { empresaId: companyId, numero: { not: null } },
+      where: { businessId: companyId, numero: { not: null } },
       orderBy: { numero: 'desc' },
       select: { numero: true },
     });
     const numero = (last?.numero ?? 0) + 1;
     const sale = await tx.venta.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         usuarioId: userId,
         clienteId: order.clienteId,
         pedidoId: order.id,
@@ -795,7 +795,7 @@ export class OrdersService {
       },
     });
     await tx.pago.updateMany({
-      where: { empresaId: companyId, pedidoId: order.id, estado: 'APROBADO', ventaId: null },
+      where: { businessId: companyId, pedidoId: order.id, estado: 'APROBADO', ventaId: null },
       data: { ventaId: sale.id },
     });
     await tx.auditLog.create({

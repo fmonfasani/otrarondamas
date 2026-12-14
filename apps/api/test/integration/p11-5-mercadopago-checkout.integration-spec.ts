@@ -148,7 +148,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
     const newCustomer = (tag: string) =>
       prisma.cliente.create({
         data: {
-          empresaId: company.id,
+          businessId: company.id,
           nombre: `Cliente ${tag}`,
           email: `p11-5-${tag}-${suffix}@example.test`,
         },
@@ -175,7 +175,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
     // be paid this way. New orders are paid at checkout (p21-pagar-antes).
     const order = await prisma.pedido.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         clienteId: customer.id,
         estado: 'RECIBIDO',
         canalOrigen: 'web',
@@ -220,7 +220,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
     await new Promise<void>((resolve) => fakeMp.close(() => resolve()));
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, [company.id, otherCompany.id]);
-    await prisma.pago.deleteMany({ where: { empresaId: { in: [company.id, otherCompany.id] } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: [company.id, otherCompany.id] } } });
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
     await prisma.user.deleteMany({ where: { id: owner.id } });
     await prisma.usuario.deleteMany({ where: { id: legacyOwner.id } });
@@ -308,7 +308,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
       estado: 'APROBADO',
       medio: 'MERCADOPAGO',
       referencia: 'mercadopago:5001',
-      empresaId: company.id,
+      businessId: company.id,
     });
     expect(Number(recorded[0].monto)).toBe(total);
     // OR-B4-037: the customer reads it in their chat, once.

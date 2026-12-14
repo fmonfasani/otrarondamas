@@ -81,7 +81,7 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
       ['1234.565', '1234.564', '0.005'].map((limiteCredito, i) =>
         // As the API writes: wapsell_app with the business fixed for row-level security (INIT-019 PR 5).
         forCompanyWithRls(app, empresaId).cliente.create({
-          data: { empresaId, nombre: `P18-2 cliente ${i}`, limiteCredito },
+          data: { businessId: empresaId, nombre: `P18-2 cliente ${i}`, limiteCredito },
           select: { id: true, limiteCredito: true },
         }),
       ),

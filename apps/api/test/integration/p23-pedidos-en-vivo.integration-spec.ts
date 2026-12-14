@@ -107,7 +107,7 @@ describe('P23 — pedidos en vivo', () => {
     productId = (await createStoreProduct(prisma, shop.id, 'P23', 'A', suffix)).id;
     customerId = (
       await prisma.cliente.create({
-        data: { empresaId: shop.id, nombre: 'Ana', email: `p23-ana-${suffix}@example.test` },
+        data: { businessId: shop.id, nombre: 'Ana', email: `p23-ana-${suffix}@example.test` },
         select: { id: true },
       })
     ).id;
@@ -124,7 +124,7 @@ describe('P23 — pedidos en vivo', () => {
     if (server && !server.killed) server.kill();
     await mp.close();
     const ids = [shop.id, other.id];
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: ids } } });
     await deleteMessagingOf(prisma, ids);
     await prisma.membership.deleteMany({ where: { businessId: { in: ids } } });
@@ -133,10 +133,10 @@ describe('P23 — pedidos en vivo', () => {
     await prisma.usuarioPermiso.deleteMany({
       where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
     });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: ids } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: ids } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: { in: ids } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
     await deleteStoreCompanies(prisma, ids);

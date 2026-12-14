@@ -38,7 +38,7 @@ describe('Checkout con envío o retiro', () => {
       : null;
     if (buyer) buyers.push(buyer.id);
     const cliente = await prisma.cliente.create({
-      data: { empresaId: shop.id, nombre: key, email, compradorId: buyer?.id ?? null },
+      data: { businessId: shop.id, nombre: key, email, compradorId: buyer?.id ?? null },
       select: { id: true },
     });
     auth[key] = `Bearer ${signCustomerToken(cliente.id, shop.id)}`;
@@ -199,7 +199,7 @@ describe('Checkout con envío o retiro', () => {
   });
 
   it('pickup costs nothing, and a paid order is never grown: the next one is new (OR-B4-055)', async () => {
-    const before = await prisma.pedido.count({ where: { empresaId: shop.id } });
+    const before = await prisma.pedido.count({ where: { businessId: shop.id } });
     const { order: pickup } = await paidOrder('ana', { tipo: 'RETIRO' });
     expect(pickup).toMatchObject({
       tipoEntrega: 'RETIRO',
@@ -207,7 +207,7 @@ describe('Checkout con envío o retiro', () => {
       kmEntrega: null,
     });
     expect(Number(pickup.costoEnvio)).toBe(0);
-    expect(await prisma.pedido.count({ where: { empresaId: shop.id } })).toBe(before + 1);
+    expect(await prisma.pedido.count({ where: { businessId: shop.id } })).toBe(before + 1);
   });
 
   it('says why it cannot deliver, and never places that order', async () => {
@@ -236,7 +236,7 @@ describe('Checkout con envío o retiro', () => {
     });
     const noPickup = await order('beto', { tipo: 'RETIRO' }).expect(400);
     expect(noPickup.body.message).toContain('no ofrece retiro');
-    const beto = await prisma.cliente.findFirst({ where: { empresaId: shop.id, nombre: 'beto' } });
+    const beto = await prisma.cliente.findFirst({ where: { businessId: shop.id, nombre: 'beto' } });
     expect(await prisma.pedido.count({ where: { clienteId: beto?.id } })).toBe(0);
     expect(await prisma.checkoutPedido.count({ where: { clienteId: beto?.id } })).toBe(0);
   });

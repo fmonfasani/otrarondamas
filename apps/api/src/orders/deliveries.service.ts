@@ -222,7 +222,7 @@ export class DeliveriesService {
     if (last && Date.now() - last.createdAt.getTime() < POSITION_EVERY_MS)
       return { guardada: false };
     await db.posicionRepartidor.create({
-      data: { empresaId: companyId, pedidoId: orderId, usuarioId: courierId, lat, lng },
+      data: { businessId: companyId, pedidoId: orderId, usuarioId: courierId, lat, lng },
     });
     // Only the customer follows the path; the team's board does not reload for it.
     this.events?.changed(companyId, orderId, order.clienteId, false, false);
@@ -356,7 +356,12 @@ export class DeliveriesService {
         if (due.length === 0) throw new ConflictException('No hay envíos para pagarle.');
         const total = due.reduce((sum, order) => sum.add(order.costoEnvio), new Prisma.Decimal(0));
         const payout = await tx.pagoRepartidor.create({
-          data: { empresaId: companyId, repartidorId: courierId, monto: total, envios: due.length },
+          data: {
+            businessId: companyId,
+            repartidorId: courierId,
+            monto: total,
+            envios: due.length,
+          },
         });
         const settled = await tx.pedido.updateMany({
           where: { id: { in: due.map((order) => order.id) }, pagoRepartidorId: null },

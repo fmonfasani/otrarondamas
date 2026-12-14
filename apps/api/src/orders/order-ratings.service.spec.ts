@@ -43,7 +43,7 @@ describe('OrderRatingsService (P04-V05)', () => {
     expect(db.valoracionPedido.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
-          empresaId: 'b1',
+          businessId: 'b1',
           pedidoId: 'o1',
           clienteId: 'c1',
           estrellas: 5,

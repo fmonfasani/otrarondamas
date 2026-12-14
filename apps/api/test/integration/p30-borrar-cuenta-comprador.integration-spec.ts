@@ -54,7 +54,7 @@ describe('P30 — borrar la cuenta del comprador', () => {
     customer = (
       await prisma.cliente.create({
         data: {
-          empresaId: company,
+          businessId: company,
           compradorId: buyer,
           nombre: 'Ana Pérez',
           email: `p30-${suffix}@example.test`,
@@ -65,7 +65,7 @@ describe('P30 — borrar la cuenta del comprador', () => {
       })
     ).id;
     const place = {
-      empresaId: company,
+      businessId: company,
       clienteId: customer,
       canalOrigen: 'web',
       total: 100,
@@ -96,8 +96,8 @@ describe('P30 — borrar la cuenta del comprador', () => {
 
   afterAll(async () => {
     await deleteMessagingOf(prisma, [company]);
-    await prisma.pedido.deleteMany({ where: { empresaId: company } });
-    await prisma.cliente.deleteMany({ where: { empresaId: company } });
+    await prisma.pedido.deleteMany({ where: { businessId: company } });
+    await prisma.cliente.deleteMany({ where: { businessId: company } });
     await prisma.comprador.deleteMany({ where: { id: buyer } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();

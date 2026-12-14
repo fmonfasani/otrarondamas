@@ -20,7 +20,7 @@ describe('MetricsService tenant isolation', () => {
       expect.objectContaining({
         where: {
           Venta: {
-            empresaId: 'empresa-a',
+            businessId: 'empresa-a',
             createdAt: { gte: startDate, lte: endDate },
             estado: 'CONFIRMADA',
           },

@@ -152,12 +152,12 @@ describe('P20-3 — ofertas con fecha', () => {
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     // The counter sale moved stock in the name of a person: its movements go before the people.
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedidoItem.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.pedido.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedidoItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.ofertaProducto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.oferta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
@@ -248,7 +248,7 @@ describe('P20-3 — ofertas con fecha', () => {
     // OR-B4-055: the price is frozen when the customer closes the cart to pay it (the checkout).
     const buyer = await prisma.cliente.create({
       data: {
-        empresaId: shop.id,
+        businessId: shop.id,
         nombre: 'Comprador',
         email: `p20-3-buyer-${suffix}@example.test`,
       },

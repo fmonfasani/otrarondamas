@@ -25,7 +25,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     prisma.pedido
       .create({
         data: {
-          empresaId: company,
+          businessId: company,
           clienteId: customer,
           estado: 'RECIBIDO',
           canalOrigen: 'web',
@@ -65,7 +65,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
         data: { nombre: `P33 ${suffix}`, slug: `p33-${suffix}`, configuracion: {} },
       })
     ).id;
-    customer = (await prisma.cliente.create({ data: { empresaId: company, nombre: 'Ana P33' } }))
+    customer = (await prisma.cliente.create({ data: { businessId: company, nombre: 'Ana P33' } }))
       .id;
     staff = (
       await prisma.usuario.create({
@@ -76,11 +76,11 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
 
   afterAll(async () => {
     await prisma.auditLog.deleteMany({ where: { empresaId: company } });
-    await prisma.checkoutPedido.deleteMany({ where: { empresaId: company } });
-    await prisma.reembolsoPedido.deleteMany({ where: { empresaId: company } });
-    await prisma.pago.deleteMany({ where: { empresaId: company } });
-    await prisma.pedido.deleteMany({ where: { empresaId: company } });
-    await prisma.cliente.deleteMany({ where: { empresaId: company } });
+    await prisma.checkoutPedido.deleteMany({ where: { businessId: company } });
+    await prisma.reembolsoPedido.deleteMany({ where: { businessId: company } });
+    await prisma.pago.deleteMany({ where: { businessId: company } });
+    await prisma.pedido.deleteMany({ where: { businessId: company } });
+    await prisma.cliente.deleteMany({ where: { businessId: company } });
     await prisma.usuario.deleteMany({ where: { empresaId: company } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();
@@ -146,7 +146,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     const cancelledId = await paidOrder();
     await prisma.pago.create({
       data: {
-        empresaId: company,
+        businessId: company,
         pedidoId: cancelledId,
         monto: 1000,
         medio: 'MERCADOPAGO',
@@ -156,7 +156,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     });
     await realOrders.cancelOrder(cancelledId, company, null, 'Cancelación de prueba');
     const cancelledRefund = await prisma.reembolsoPedido.findFirstOrThrow({
-      where: { empresaId: company, pedidoId: cancelledId },
+      where: { businessId: company, pedidoId: cancelledId },
     });
     expect(cancelledRefund).toMatchObject({
       estado: 'PENDIENTE',
@@ -167,7 +167,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     const rejectedId = await paidOrder();
     await prisma.pago.create({
       data: {
-        empresaId: company,
+        businessId: company,
         pedidoId: rejectedId,
         monto: 1000,
         medio: 'MERCADOPAGO',
@@ -177,7 +177,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     });
     await realOrders.reject(rejectedId, company, staff, 'Rechazo de prueba');
     const rejectedRefund = await prisma.reembolsoPedido.findFirstOrThrow({
-      where: { empresaId: company, pedidoId: rejectedId },
+      where: { businessId: company, pedidoId: rejectedId },
     });
     expect(rejectedRefund.estado).toBe('PENDIENTE');
     expect(rejectedRefund.motivo).toBe('Rechazo de prueba');
@@ -185,7 +185,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     const rollbackId = await paidOrder();
     await prisma.pago.create({
       data: {
-        empresaId: company,
+        businessId: company,
         pedidoId: rollbackId,
         monto: 1000,
         medio: 'MERCADOPAGO',
@@ -207,7 +207,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
     ).rejects.toThrow('forced transaction rollback');
     expect(
       await prisma.reembolsoPedido.count({
-        where: { empresaId: company, pedidoId: rollbackId },
+        where: { businessId: company, pedidoId: rollbackId },
       }),
     ).toBe(0);
   });
@@ -215,7 +215,7 @@ describe('P33 — pedir cambio, rechazar y observaciones', () => {
   it('the notes of the checkout reach the order, and the database caps them at 500', async () => {
     const checkout = await prisma.checkoutPedido.create({
       data: {
-        empresaId: company,
+        businessId: company,
         clienteId: customer,
         canalOrigen: 'web',
         lineas: [],

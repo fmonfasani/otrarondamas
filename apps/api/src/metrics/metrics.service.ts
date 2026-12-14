@@ -397,7 +397,7 @@ export class MetricsService {
     const ventaItems = await db.ventaItem.findMany({
       where: {
         Venta: {
-          empresaId: companyId,
+          businessId: companyId,
           createdAt: { gte: startDate, lte: endDate },
           estado: 'CONFIRMADA',
         },

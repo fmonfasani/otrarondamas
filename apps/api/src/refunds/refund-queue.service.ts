@@ -84,7 +84,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
         },
         create: {
           id: `reemb_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-          empresaId,
+          businessId: empresaId,
           devolucionClienteId,
           estado: 'PENDIENTE',
           montoReembolsable: monto,
@@ -163,7 +163,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
    * Updates Reembolso record and logs audit events.
    */
   private async processRefund(refund: any, logger: Logger): Promise<void> {
-    const db = this.prismaFactory.forCompany(refund.empresaId);
+    const db = this.prismaFactory.forCompany(refund.businessId);
 
     try {
       // Verify provider is configured
@@ -197,7 +197,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
         // Audit log: Refund completed
         await this.auditService.logSystemAction({
-          empresaId: refund.empresaId,
+          empresaId: refund.businessId,
           accion: 'REEMBOLSO_COMPLETADO',
           entidadAfectada: 'Reembolso',
           entidadId: refund.devolucionClienteId,
@@ -235,7 +235,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
           // Audit log: Scheduled retry
           await this.auditService.logSystemAction({
-            empresaId: refund.empresaId,
+            empresaId: refund.businessId,
             accion: 'REEMBOLSO_RETRY_SCHEDULED',
             entidadAfectada: 'Reembolso',
             entidadId: refund.devolucionClienteId,
@@ -262,7 +262,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
           // Audit log: Marked failed
           await this.auditService.logSystemAction({
-            empresaId: refund.empresaId,
+            empresaId: refund.businessId,
             accion: 'REEMBOLSO_FALLIDO',
             entidadAfectada: 'Reembolso',
             entidadId: refund.devolucionClienteId,
@@ -306,7 +306,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
         // Audit log: Error during processing
         await this.auditService.logSystemAction({
-          empresaId: refund.empresaId,
+          empresaId: refund.businessId,
           accion: 'REEMBOLSO_ERROR',
           entidadAfectada: 'Reembolso',
           entidadId: refund.devolucionClienteId,

@@ -193,7 +193,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     counter += 1;
     return prisma.venta.create({
       data: {
-        empresaId: companyId,
+        businessId: companyId,
         usuarioId,
         clienteId: options.clienteId,
         canal: 'presencial',
@@ -310,11 +310,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     hierB = await mkHierarchy(companyB.id, 'B');
 
     customerA = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-07 HTTP Cli A ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-07 HTTP Cli A ${suffix}` },
       select: { id: true },
     });
     customerB = await prisma.cliente.create({
-      data: { empresaId: companyB.id, nombre: `S-V1-07 HTTP Cli B ${suffix}` },
+      data: { businessId: companyB.id, nombre: `S-V1-07 HTTP Cli B ${suffix}` },
       select: { id: true },
     });
 
@@ -343,11 +343,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.reglaFidelizacion.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
@@ -416,7 +416,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const productA = await mkProduct(companyA.id, hierA);
     const productB = await mkProduct(companyB.id, hierB);
     const filterCustomer = await prisma.cliente.create({
-      data: { empresaId: companyA.id, nombre: `S-V1-07 HTTP Cli filtro ${suffix}` },
+      data: { businessId: companyA.id, nombre: `S-V1-07 HTTP Cli filtro ${suffix}` },
       select: { id: true },
     });
     const withCustomer = await mkSale(companyA.id, legacyUserA.id, productA.id, {
@@ -435,7 +435,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const ids = list.body.data.map((s: { id: string }) => s.id);
     expect(ids).toEqual(expect.arrayContaining([withCustomer.id, plain.id]));
     expect(ids).not.toContain(saleB.id);
-    expect(list.body.data.every((s: { empresaId: string }) => s.empresaId === companyA.id)).toBe(
+    expect(list.body.data.every((s: { businessId: string }) => s.businessId === companyA.id)).toBe(
       true,
     );
 
@@ -469,7 +469,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .expect(200);
     expect(detail.body).toMatchObject({
       id: plain.id,
-      empresaId: companyA.id,
+      businessId: companyA.id,
       saldo: '20',
       estadoCobro: 'PENDIENTE',
     });
@@ -512,7 +512,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .expect(201);
 
     expect(res.body).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       usuarioId: legacyUserA.id,
       estado: 'CONFIRMADA',
       saldo: '40',
@@ -756,7 +756,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
 
     expect(res.body.saldo).toBe('15');
     expect(res.body.pago).toMatchObject({
-      empresaId: companyA.id,
+      businessId: companyA.id,
       usuarioId: legacyUserA.id,
       ventaId: saleA.id,
       medio: 'transferencia',
@@ -956,7 +956,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .set('Authorization', auth)
       .expect(200);
     expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({ empresaId: companyA.id, ventaId: saleA.id });
+    expect(res.body[0]).toMatchObject({ businessId: companyA.id, ventaId: saleA.id });
 
     for (const claim of [companyA.id, companyB.id]) {
       await request(BASE)

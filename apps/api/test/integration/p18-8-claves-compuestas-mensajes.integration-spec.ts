@@ -44,7 +44,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     data: { userId: user.id, businessId: id, role: 'OWNER', status: 'ACTIVE' },
   });
   const customer = await prisma.cliente.create({
-    data: { empresaId: id, nombre: `P18-8 Customer ${label}` },
+    data: { businessId: id, nombre: `P18-8 Customer ${label}` },
   });
   const conversation = await prisma.conversation.create({
     data: { businessId: id, type: 'GROUP' },
@@ -113,7 +113,7 @@ describe('P18-8 — claves compuestas: mensajes (ADR-DAT-020, D6)', () => {
     const users = [A?.user, B?.user].filter(Boolean) as string[];
     await prisma.membership.deleteMany({ where: { businessId } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
-    await prisma.cliente.deleteMany({ where: { empresaId: businessId } });
+    await prisma.cliente.deleteMany({ where: { businessId: businessId } });
     await prisma.empresa.deleteMany({ where: { id: businessId } });
     await prisma.$disconnect();
   });

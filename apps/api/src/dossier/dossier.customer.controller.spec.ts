@@ -73,7 +73,7 @@ describe('CustomerDossierController Owner authorization and tenant context', () 
     expect(resolveCompanyId).toHaveBeenCalledWith('business-current');
     expect(findMany).toHaveBeenCalledWith({
       where: {
-        empresaId: 'empresa-current',
+        businessId: 'empresa-current',
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },
@@ -109,7 +109,7 @@ describe('CustomerDossierController Owner authorization and tenant context', () 
     expect(findFirst).toHaveBeenCalledWith({
       where: {
         id: 'customer-1',
-        empresaId: 'empresa-current',
+        businessId: 'empresa-current',
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },
@@ -118,7 +118,7 @@ describe('CustomerDossierController Owner authorization and tenant context', () 
     expect(updateMany).toHaveBeenCalledWith({
       where: {
         id: 'customer-1',
-        empresaId: 'empresa-current',
+        businessId: 'empresa-current',
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },

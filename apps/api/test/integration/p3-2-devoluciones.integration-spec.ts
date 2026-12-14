@@ -116,7 +116,7 @@ describe('P3-2 — devoluciones', () => {
     await person('OWNER', other.id, 'otherOwner');
     customer = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Cliente devolución',
         email: `p3-2-cliente-${suffix}@example.test`,
       },
@@ -148,17 +148,17 @@ describe('P3-2 — devoluciones', () => {
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
-    await prisma.reembolso.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.reembolso.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.devolucionClienteItem.deleteMany({
-      where: { DevolucionCliente: { empresaId: { in: companies } } },
+      where: { DevolucionCliente: { businessId: { in: companies } } },
     });
-    await prisma.devolucionCliente.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.devolucionCliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { empresaId: { in: companies } } });
     await prisma.arqueoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.movimientoCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
-    await prisma.pago.deleteMany({ where: { empresaId: { in: companies } } });
-    await prisma.ventaItem.deleteMany({ where: { Venta: { empresaId: { in: companies } } } });
-    await prisma.venta.deleteMany({ where: { empresaId: { in: companies } } });
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaItem.deleteMany({ where: { Venta: { businessId: { in: companies } } } });
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.cierreCaja.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.aperturaCaja.deleteMany({ where: { Caja: { businessId: { in: companies } } } });
     await prisma.caja.deleteMany({ where: { businessId: { in: companies } } });
@@ -607,7 +607,7 @@ describe('P3-2 — devoluciones', () => {
 
     const stranger = await prisma.cliente.create({
       data: {
-        empresaId: company.id,
+        businessId: company.id,
         nombre: 'Otro cliente',
         email: `p3-2-otro-${suffix}@example.test`,
       },

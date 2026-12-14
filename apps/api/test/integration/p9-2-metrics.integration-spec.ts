@@ -757,7 +757,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
     for (let i = 0; i < 10; i++) {
       const customer = await db.cliente.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: `Test Customer ${i + 1}`,
           email: `customer-${companyId}-${i}@test.com`,
           activo: true,
@@ -785,7 +785,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
 
       const order = await db.pedido.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           clienteId: customerId,
           usuarioId: usuario.id,
           estado: ['RECIBIDO', 'CONFIRMADO', 'ENTREGADO'][i % 3] as any,
@@ -799,7 +799,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
       // Create order items
       await db.pedidoItem.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           pedidoId: order.id,
           productoId: product.id,
           cantidad: new Prisma.Decimal(2 + (i % 3)),
@@ -816,7 +816,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
 
         const venta = await db.venta.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             clienteId: customerId,
             usuarioId: usuario.id,
             canal: ['cash', 'card', 'transfer'][i % 3],
@@ -830,7 +830,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
         // Create venta items
         await db.ventaItem.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             ventaId: venta.id,
             productoId: product.id,
             cantidad: new Prisma.Decimal(1 + (i % 2)),

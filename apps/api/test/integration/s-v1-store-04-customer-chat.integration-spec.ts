@@ -85,7 +85,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
     const newCustomer = (empresaId: string, tag: string) =>
       prisma.cliente.create({
         data: {
-          empresaId,
+          businessId: empresaId,
           nombre: `Cliente ${tag}`,
           email: `store-v1-04-${tag}-${suffix}@example.test`,
         },
@@ -110,7 +110,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
     await prisma.membership.deleteMany(scope);
     await prisma.user.deleteMany({ where: { id: owner.id } });
     await prisma.usuario.deleteMany({ where: { id: legacyOwner.id } });
-    await prisma.cliente.deleteMany({ where: { empresaId: { in: businessIds } } });
+    await prisma.cliente.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.empresa.deleteMany({ where: { id: { in: businessIds } } });
     await prisma.$disconnect();
   });

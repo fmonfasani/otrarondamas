@@ -68,13 +68,13 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
 
       // First request
       const existingBefore = await mockTx.pedido.findFirst({
-        where: { empresaId: 'biz-1', idempotencyKey },
+        where: { businessId: 'biz-1', idempotencyKey },
       });
       expect(existingBefore).toBeNull();
 
       const order1 = await mockTx.pedido.create({
         data: {
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           clienteId: 'cust-1',
           usuarioId: null,
           estado: 'RECIBIDO',
@@ -87,7 +87,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
 
       // Second request with same idempotencyKey (simulating reintent)
       const existingAfter = await mockTx.pedido.findFirst({
-        where: { empresaId: 'biz-1', idempotencyKey },
+        where: { businessId: 'biz-1', idempotencyKey },
       });
       expect(existingAfter).not.toBeNull();
       expect(existingAfter.id).toBe(order1.id); // Same order returned
@@ -103,7 +103,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
 
       const order1 = await mockTx.pedido.create({
         data: {
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           clienteId: 'cust-1',
           usuarioId: null,
           estado: 'RECIBIDO',
@@ -115,7 +115,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
 
       const order2 = await mockTx.pedido.create({
         data: {
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           clienteId: 'cust-1',
           usuarioId: null,
           estado: 'RECIBIDO',
@@ -156,7 +156,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
       // First create
       const order1 = await mockTx.pedido.create({
         data: {
-          empresaId: 'biz-1',
+          businessId: 'biz-1',
           clienteId: 'cust-1',
           usuarioId: null,
           estado: 'RECIBIDO',
@@ -169,7 +169,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
       // Attempt second create with same key (would violate UNIQUE constraint in real DB)
       // But our idempotency check catches it first
       const existing = await mockTx.pedido.findFirst({
-        where: { empresaId: 'biz-1', idempotencyKey },
+        where: { businessId: 'biz-1', idempotencyKey },
       });
       expect(existing.id).toBe(order1.id);
       console.log(

@@ -40,7 +40,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     },
   });
   const customer = await prisma.cliente.create({
-    data: { empresaId: id, nombre: `P18-7 Customer ${label}` },
+    data: { businessId: id, nombre: `P18-7 Customer ${label}` },
   });
   const register = await prisma.caja.create({ data: { businessId: id, fondoFijo: 0 } });
   const opening = await prisma.aperturaCaja.create({
@@ -50,11 +50,11 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     data: { businessId: id, autorizadorId: user.id, operacion: 'P18-7' },
   });
   const account = await prisma.cuentaCorriente.create({
-    data: { empresaId: id, clienteId: customer.id },
+    data: { businessId: id, clienteId: customer.id },
   });
   const debt = await prisma.deuda.create({
     data: {
-      empresaId: id,
+      businessId: id,
       clienteId: customer.id,
       cuentaCorrienteId: account.id,
       montoTotal: 50,
@@ -62,7 +62,7 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
     },
   });
   const payment = await prisma.pago.create({
-    data: { empresaId: id, usuarioId: user.id, monto: 20, medio: 'efectivo' },
+    data: { businessId: id, usuarioId: user.id, monto: 20, medio: 'efectivo' },
   });
   return {
     id,
@@ -104,17 +104,17 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
 
   afterAll(async () => {
     const empresaId = { in: [A?.id, B?.id].filter(Boolean) as string[] };
-    await prisma.aplicacionPago.deleteMany({ where: { empresaId } });
-    await prisma.pago.deleteMany({ where: { empresaId } });
-    await prisma.deuda.deleteMany({ where: { empresaId } });
-    await prisma.cuentaCorriente.deleteMany({ where: { empresaId } });
+    await prisma.aplicacionPago.deleteMany({ where: { businessId: empresaId } });
+    await prisma.pago.deleteMany({ where: { businessId: empresaId } });
+    await prisma.deuda.deleteMany({ where: { businessId: empresaId } });
+    await prisma.cuentaCorriente.deleteMany({ where: { businessId: empresaId } });
     await prisma.cierreCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.arqueoCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.aperturaCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.caja.deleteMany({ where: { businessId: empresaId } });
-    await prisma.cliente.deleteMany({ where: { empresaId } });
+    await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuario.deleteMany({ where: { empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
@@ -215,20 +215,20 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     // A current account and a debt of A for B's customer; a payment of A to B's account.
     expect(
       await rejection(
-        prisma.cuentaCorriente.create({ data: { empresaId: A.id, clienteId: B.customer } }),
+        prisma.cuentaCorriente.create({ data: { businessId: A.id, clienteId: B.customer } }),
       ),
     ).toBe('P2003');
     expect(
       await rejection(
         prisma.deuda.create({
-          data: { empresaId: A.id, clienteId: B.customer, montoTotal: 1, montoPendiente: 1 },
+          data: { businessId: A.id, clienteId: B.customer, montoTotal: 1, montoPendiente: 1 },
         }),
       ),
     ).toBe('P2003');
     expect(
       await rejection(
         prisma.pago.create({
-          data: { empresaId: A.id, deudaId: B.account, monto: 1, medio: 'efectivo' },
+          data: { businessId: A.id, deudaId: B.account, monto: 1, medio: 'efectivo' },
         }),
       ),
     ).toBe('P2003');
@@ -236,7 +236,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(
       await rejection(
         prisma.aplicacionPago.create({
-          data: { empresaId: A.id, pagoId: A.payment, deudaId: B.debt, montoAplicado: 1 },
+          data: { businessId: A.id, pagoId: A.payment, deudaId: B.debt, montoAplicado: 1 },
         }),
       ),
     ).toBe('P2003');
@@ -244,7 +244,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(
       await rejection(
         prisma.aplicacionPago.create({
-          data: { empresaId: A.id, pagoId: A.payment, deudaId: A.debt, montoAplicado: 1 },
+          data: { businessId: A.id, pagoId: A.payment, deudaId: A.debt, montoAplicado: 1 },
         }),
       ),
     ).toBe('written');
@@ -260,7 +260,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
       ),
     ).toBe('P2003');
     expect(
-      await rejection(prisma.pago.update({ where: { id: A.payment }, data: { empresaId: B.id } })),
+      await rejection(prisma.pago.update({ where: { id: A.payment }, data: { businessId: B.id } })),
     ).toBe('P2003');
   });
 });

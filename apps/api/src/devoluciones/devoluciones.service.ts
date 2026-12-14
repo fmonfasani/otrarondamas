@@ -121,7 +121,7 @@ export class DevolucionesService {
 
   private async load(companyId: string, id: string) {
     const row = await this.prisma.devolucionCliente.findFirst({
-      where: { id, empresaId: companyId },
+      where: { id, businessId: companyId },
       include: this.include,
     });
     if (!row) throw new NotFoundException('Devolución no encontrada');
@@ -215,7 +215,7 @@ export class DevolucionesService {
     now = new Date(),
   ) {
     const sale = await this.prisma.venta.findFirst({
-      where: { id: dto.ventaId, empresaId: companyId, clienteId: customerId },
+      where: { id: dto.ventaId, businessId: companyId, clienteId: customerId },
       select: { id: true },
     });
     if (!sale) throw new NotFoundException('Compra no encontrada');
@@ -229,13 +229,13 @@ export class DevolucionesService {
   async customerPurchases(companyId: string, customerId: string, now = new Date()) {
     const window = await this.windowDays(companyId);
     const sales = await this.prisma.venta.findMany({
-      where: { empresaId: companyId, clienteId: customerId, estado: { not: 'ANULADA' } },
+      where: { businessId: companyId, clienteId: customerId, estado: { not: 'ANULADA' } },
       orderBy: { createdAt: 'desc' },
       take: 20,
       include: { VentaItem: { include: { Producto: { select: { nombre: true } } } } },
     });
     const returns = await this.prisma.devolucionCliente.findMany({
-      where: { empresaId: companyId, ventaId: { in: sales.map((s) => s.id) } },
+      where: { businessId: companyId, ventaId: { in: sales.map((s) => s.id) } },
       include: this.include,
       orderBy: { createdAt: 'asc' },
     });
@@ -289,7 +289,7 @@ export class DevolucionesService {
   ) {
     const userId = actor.userId ?? null;
     const sale = await this.prisma.venta.findFirst({
-      where: { id: dto.ventaId, empresaId: companyId },
+      where: { id: dto.ventaId, businessId: companyId },
       include: { VentaItem: true },
     });
     if (!sale) throw new NotFoundException('Venta no encontrada');
@@ -316,7 +316,7 @@ export class DevolucionesService {
       );
     }
     const customer = await this.prisma.cliente.findFirst({
-      where: { id: clienteId, empresaId: companyId },
+      where: { id: clienteId, businessId: companyId },
       select: { id: true },
     });
     if (!customer) throw new NotFoundException('Cliente no encontrado');
@@ -326,7 +326,7 @@ export class DevolucionesService {
       where: {
         DevolucionCliente: {
           ventaId: sale.id,
-          empresaId: companyId,
+          businessId: companyId,
           // A cancelled or rejected return (OR-B4-035) took nothing back.
           NOT: { Reembolso: { is: { estado: 'RECHAZADO' } } },
         },
@@ -368,12 +368,12 @@ export class DevolucionesService {
     const created = await this.prisma.$transaction(
       async (tx) => {
         const last = await tx.devolucionCliente.aggregate({
-          where: { empresaId: companyId },
+          where: { businessId: companyId },
           _max: { numeroDevolucion: true },
         });
         const row = await tx.devolucionCliente.create({
           data: {
-            empresaId: companyId,
+            businessId: companyId,
             clienteId,
             ventaId: sale.id,
             // A customer request has no team member behind it: creadoPorId (no FK) keeps the
@@ -425,7 +425,7 @@ export class DevolucionesService {
 
   async list(companyId: string, query: { estado?: string; limit?: number; offset?: number } = {}) {
     const where: Prisma.DevolucionClienteWhereInput = {
-      empresaId: companyId,
+      businessId: companyId,
       ...(query.estado
         ? { estado: query.estado as Prisma.EnumEstadoDevolucionFilter['equals'] }
         : {}),
@@ -452,7 +452,7 @@ export class DevolucionesService {
     if (row.estado !== 'SOLICITADA') throw new ConflictException('La devolución ya fue autorizada');
     await this.prisma.$transaction([
       this.prisma.devolucionCliente.updateMany({
-        where: { id, empresaId: companyId, estado: 'SOLICITADA' },
+        where: { id, businessId: companyId, estado: 'SOLICITADA' },
         data: {
           estado: 'AUTORIZADA',
           fechaAutorizacion: new Date(),
@@ -524,7 +524,7 @@ export class DevolucionesService {
           }
         }
         const updated = await tx.devolucionCliente.updateMany({
-          where: { id, empresaId: companyId, estado: 'AUTORIZADA' },
+          where: { id, businessId: companyId, estado: 'AUTORIZADA' },
           data: {
             estado: 'RECIBIDA',
             fechaRecibida: new Date(),
@@ -687,7 +687,7 @@ export class DevolucionesService {
         await tx.reembolso.create({
           data: {
             devolucionClienteId: row.id,
-            empresaId: companyId,
+            businessId: companyId,
             estado,
             montoReembolsable: row.montoReembolsable,
             montoActual: new Prisma.Decimal(amount),
@@ -697,7 +697,7 @@ export class DevolucionesService {
           },
         });
         const updated = await tx.devolucionCliente.updateMany({
-          where: { id, empresaId: companyId, estado: 'RECIBIDA' },
+          where: { id, businessId: companyId, estado: 'RECIBIDA' },
           data: { estado: 'PROCESADA', fechaProcesada: new Date() },
         });
         if (updated.count !== 1)
@@ -736,13 +736,13 @@ export class DevolucionesService {
     row: { ventaId: string; montoReembolsable: Prisma.Decimal },
   ) {
     const payments = await this.prisma.pago.findMany({
-      where: { empresaId: companyId, ventaId: row.ventaId, estado: 'APROBADO' },
+      where: { businessId: companyId, ventaId: row.ventaId, estado: 'APROBADO' },
       orderBy: { monto: 'desc' },
     });
     const collected = payments.reduce((sum, p) => sum + Number(p.monto), 0);
     const previous = await this.prisma.reembolso.aggregate({
       where: {
-        empresaId: companyId,
+        businessId: companyId,
         DevolucionCliente: { ventaId: row.ventaId },
         estado: { in: ['EXITO', 'PENDIENTE_MANUAL'] },
       },
@@ -824,7 +824,7 @@ export class DevolucionesService {
         await tx.reembolso.create({
           data: {
             devolucionClienteId: row.id,
-            empresaId: companyId,
+            businessId: companyId,
             estado,
             montoReembolsable: row.montoReembolsable,
             montoActual: new Prisma.Decimal(amount),
@@ -834,7 +834,7 @@ export class DevolucionesService {
           },
         });
         const updated = await tx.devolucionCliente.updateMany({
-          where: { id: row.id, empresaId: companyId, estado: 'RECIBIDA' },
+          where: { id: row.id, businessId: companyId, estado: 'RECIBIDA' },
           data: { estado: 'PROCESADA', fechaProcesada: new Date() },
         });
         if (updated.count !== 1)
@@ -930,7 +930,7 @@ export class DevolucionesService {
         if (credit > 0) {
           await tx.pago.create({
             data: {
-              empresaId: companyId,
+              businessId: companyId,
               usuarioId: userId,
               ventaId: sale.id,
               monto: new Prisma.Decimal(credit),
@@ -964,7 +964,7 @@ export class DevolucionesService {
         await tx.reembolso.create({
           data: {
             devolucionClienteId: row.id,
-            empresaId: companyId,
+            businessId: companyId,
             estado,
             montoReembolsable: row.montoReembolsable,
             // The whole credit used (applied to the new sale + given back), so later returns
@@ -976,7 +976,7 @@ export class DevolucionesService {
           },
         });
         const updated = await tx.devolucionCliente.updateMany({
-          where: { id, empresaId: companyId, estado: 'RECIBIDA' },
+          where: { id, businessId: companyId, estado: 'RECIBIDA' },
           data: { estado: 'PROCESADA', fechaProcesada: new Date() },
         });
         if (updated.count !== 1) throw new ConflictException('La devolución cambió mientras tanto');
@@ -1102,14 +1102,14 @@ export class DevolucionesService {
     await this.prisma.$transaction(
       async (tx) => {
         const updated = await tx.devolucionCliente.updateMany({
-          where: { id: row.id, empresaId: companyId, estado: row.estado },
+          where: { id: row.id, businessId: companyId, estado: row.estado },
           data: { estado: 'PROCESADA', fechaProcesada: new Date() },
         });
         if (updated.count !== 1) throw new ConflictException('La devolución cambió mientras tanto');
         await tx.reembolso.create({
           data: {
             devolucionClienteId: row.id,
-            empresaId: companyId,
+            businessId: companyId,
             estado: 'RECHAZADO',
             montoReembolsable: row.montoReembolsable,
             montoActual: new Prisma.Decimal(0),

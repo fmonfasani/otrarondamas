@@ -70,7 +70,7 @@ export class AuthCustomerService {
    */
   async register(companyId: string, dto: CustomerRegistrationDto, slug?: string) {
     const existing = await this.prisma.cliente.findFirst({
-      where: { empresaId: companyId, email: { equals: dto.email, mode: 'insensitive' } },
+      where: { businessId: companyId, email: { equals: dto.email, mode: 'insensitive' } },
       orderBy: { createdAt: 'asc' },
     });
     // 7A — an account nobody confirmed does not block the email: whoever registers again gets a
@@ -96,7 +96,7 @@ export class AuthCustomerService {
       : await this.prisma.cliente.create({
           data: {
             ...pending,
-            empresaId: companyId,
+            businessId: companyId,
             email: dto.email,
             esMayorista: false,
             // estadoLegajo null para minorista — no aplica (solo mayorista
@@ -135,7 +135,7 @@ export class AuthCustomerService {
   async confirmEmail(companyId: string, token: string) {
     const customer = token
       ? await this.prisma.cliente.findFirst({
-          where: { empresaId: companyId, emailTokenHash: hashToken(token) },
+          where: { businessId: companyId, emailTokenHash: hashToken(token) },
           include: { Empresa: true },
         })
       : null;
@@ -153,7 +153,7 @@ export class AuthCustomerService {
 
   async login(companyId: string, dto: LoginDto) {
     const customer = await this.prisma.cliente.findFirst({
-      where: { empresaId: companyId, email: dto.email },
+      where: { businessId: companyId, email: dto.email },
       include: { Empresa: true },
     });
 
@@ -192,7 +192,7 @@ export class AuthCustomerService {
 
     // Store accounts keep the email as it was typed, so the match ignores case.
     let customer = await this.prisma.cliente.findFirst({
-      where: { empresaId: companyId, email: { equals: email, mode: 'insensitive' } },
+      where: { businessId: companyId, email: { equals: email, mode: 'insensitive' } },
       include: { Empresa: true },
       orderBy: { createdAt: 'asc' },
     });
@@ -214,7 +214,7 @@ export class AuthCustomerService {
     } else {
       customer = await this.prisma.cliente.create({
         data: {
-          empresaId: companyId,
+          businessId: companyId,
           nombre: profile.nombre,
           email,
           googleId: holder ? null : profile.googleId,
@@ -238,7 +238,7 @@ export class AuthCustomerService {
     id: string;
     nombre: string;
     email: string;
-    empresaId: string;
+    businessId: string;
     esMayorista: boolean;
     estadoLegajo: DossierStatus | null;
     googleId: string | null;
@@ -255,7 +255,7 @@ export class AuthCustomerService {
       sub: customer.id,
       email: customer.email,
       nombre: customer.nombre,
-      empresaId: customer.empresaId,
+      empresaId: customer.businessId,
       permisos: [],
       rol: 'OWNER', // placeholder — `type: 'cliente'` es el discriminador real
       estadoLegajo: dossierStatus,
@@ -269,7 +269,7 @@ export class AuthCustomerService {
         id: customer.id,
         nombre: customer.nombre,
         email: customer.email,
-        empresaId: customer.empresaId,
+        empresaId: customer.businessId,
         empresaNombre: customer.Empresa.nombre,
         esMayorista: customer.esMayorista,
         estadoLegajo: dossierStatus,
