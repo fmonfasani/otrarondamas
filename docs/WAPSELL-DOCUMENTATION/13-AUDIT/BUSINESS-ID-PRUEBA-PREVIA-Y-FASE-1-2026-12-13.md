@@ -548,3 +548,13 @@ D1 §4.4, fila 5 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-1
 **Prueba:** `t12-5a-business-id-sesion` pasa a `t12-5c-business-id-contrato.integration-spec.ts`: el login, el token y `/auth/me` llevan `businessId` y no `empresaId`; `switch-business` responde 200 y `switch-empresa` 404. `jwt.strategy.spec.ts` comprueba que un token con solo `empresaId` ya no da negocio.
 
 **Vuelta atrás:** revertir el PR. No toca la base.
+
+## 24. Fase 6a: Prisma deja de leer y escribir `"empresaId"` (PR aparte, en borrador)
+
+D1 §4.4, fila 6 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md:145`). La fase 6 se divide en dos PRs: **6a** (este) marca la columna vieja como `@ignore` en Prisma, sin migración; **6b** borra el trigger y la columna. La división hace falta porque Prisma lee todas las columnas declaradas en cada consulta: si 6b borrara la columna con una imagen que todavía la declara, esa imagen fallaría en cada lectura, y el rollback de 6b tiene que poder volver a una imagen que funcione sin la columna.
+
+**Qué cambia:** las 77 líneas `empresaId String?` de `apps/api/prisma/schema.prisma` llevan `@ignore`. Prisma no la incluye en el cliente, ni en las lecturas ni en las escrituras; el trigger de la fase 2 la sigue completando desde `"businessId"`. `prisma migrate diff` contra una base con todas las migraciones da vacío. Las respuestas que devolvían filas enteras de Prisma dejan de traer `empresaId` (la web no lo lee desde 5b y 5c; `s-v1-10-loyalty-http` LH-16 cambia a propósito).
+
+**Comprobado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc` completo con 1 error más que main, en `test/migrations/business-migration.spec.ts`, que ya no compilaba (usa `prisma.business`, que no existe) y no corre en ninguna suite; 124 suites unitarias en verde; integración en verde.
+
+**Vuelta atrás:** revertir el PR. No toca la base.
