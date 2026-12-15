@@ -45,7 +45,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     id: usuarioId,
     email: `s-v1-06-${usuarioId}@example.test`,
     nombre: 'S V1-06',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['pedidos.gestionar'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

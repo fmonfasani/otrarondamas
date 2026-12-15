@@ -64,7 +64,7 @@ describe('S-V1-04 — BusinessContext en Catálogo (integración, BD real)', () 
     id: userId,
     email: `s-v1-04-${userId}@example.test`,
     nombre: 'S V1-04',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['productos.gestionar'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

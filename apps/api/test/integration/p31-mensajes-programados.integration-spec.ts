@@ -58,8 +58,8 @@ describe('P31 — mensajes programados', () => {
         data: { businessId: company, nombre: 'Ana P31', email: `ana-p31-${suffix}@example.test` },
       })
     ).id;
-    customerAuth = { id: customer, type: 'cliente', empresaId: company } as AuthenticatedUser;
-    staffAuth = { id: legacy, type: 'usuario', empresaId: company } as AuthenticatedUser;
+    customerAuth = { id: customer, type: 'cliente', businessId: company } as AuthenticatedUser;
+    staffAuth = { id: legacy, type: 'usuario', businessId: company } as AuthenticatedUser;
   });
 
   afterAll(async () => {

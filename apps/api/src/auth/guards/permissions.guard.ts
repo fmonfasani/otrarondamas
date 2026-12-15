@@ -110,7 +110,7 @@ export class PermissionsGuard implements CanActivate {
       request,
     });
     this.businessRoles?.observe({
-      businessId: user.empresaId,
+      businessId: user.businessId,
       legacyRole: currentUser.rol,
       principalId: user.id,
       evaluation,
@@ -177,7 +177,7 @@ export class PermissionsGuard implements CanActivate {
       request,
     });
     this.businessRoles?.observe({
-      businessId: user.empresaId,
+      businessId: user.businessId,
       legacyRole: currentUser.rol,
       principalId: user.id,
       evaluation,

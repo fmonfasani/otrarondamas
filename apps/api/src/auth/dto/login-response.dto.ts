@@ -1,5 +1,7 @@
 export class LoginResponseDto {
   accessToken: string;
+  // T-12 fase 5 (D1 §4.4): same value; the web moves to `businessId`.
+  businessId: string;
   empresaId: string;
   empresa: {
     id: string;

@@ -45,7 +45,7 @@ describe('S-V1-03 — BusinessContext en Clientes (integración, BD real)', () =
     id: userId,
     email: `s-v1-03-${userId}@example.test`,
     nombre: 'S V1-03',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['clientes.gestionar'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

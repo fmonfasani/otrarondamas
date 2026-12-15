@@ -173,6 +173,8 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       nombre: user.nombre,
+      // T-12 fase 5 (D1 §4.4): both carry the business while the web moves to `businessId`.
+      businessId: user.businessId,
       empresaId: user.businessId,
       permisos: permissions,
       rol: user.rol,
@@ -184,6 +186,7 @@ export class AuthService {
 
     return {
       accessToken: await this.jwtService.signAsync(payload),
+      businessId: user.businessId,
       empresaId: user.businessId,
       empresa: {
         id: user.businessId,
@@ -195,6 +198,7 @@ export class AuthService {
         id: user.id,
         nombre: user.nombre,
         email: user.email,
+        businessId: user.businessId,
         empresaId: user.businessId,
         empresaNombre: user.Empresa.nombre,
         permisos: permissions,

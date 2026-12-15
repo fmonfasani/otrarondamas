@@ -11,7 +11,7 @@ describe('CustomerDossierController Owner authorization and tenant context', () 
     id: 'legacy-user-1',
     email: 'owner@example.com',
     nombre: 'Owner',
-    empresaId: 'stale-empresa-from-jwt',
+    businessId: 'stale-empresa-from-jwt',
     permisos: [],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

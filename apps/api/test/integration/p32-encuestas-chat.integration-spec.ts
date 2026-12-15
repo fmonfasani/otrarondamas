@@ -52,8 +52,8 @@ describe('P32 — encuestas en el chat', () => {
         data: { businessId: company, nombre: 'Ana P32', email: `ana-p32-${suffix}@example.test` },
       })
     ).id;
-    customerAuth = { id: customer, type: 'cliente', empresaId: company } as AuthenticatedUser;
-    staffAuth = { id: legacy, type: 'usuario', empresaId: company } as AuthenticatedUser;
+    customerAuth = { id: customer, type: 'cliente', businessId: company } as AuthenticatedUser;
+    staffAuth = { id: legacy, type: 'usuario', businessId: company } as AuthenticatedUser;
     // The customer's chat with the store, and the team in it.
     await messaging.scheduleMessage(
       customerAuth,

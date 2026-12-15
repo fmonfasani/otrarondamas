@@ -32,6 +32,9 @@ export interface JwtPayload {
   mfa?: boolean;
   email: string;
   nombre: string;
+  // T-12 fase 5 (D1 §4.4): the session carries both with the same value. Tokens issued
+  // before this phase only have `empresaId`; `empresaId` leaves the token in a later step.
+  businessId?: string;
   empresaId: string;
   permisos: string[];
   // RF-17: they travel in the token for the same reason as `permisos` —
@@ -56,7 +59,8 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   nombre: string;
-  empresaId: string;
+  // T-12 fase 5: read from `businessId`, or from `empresaId` in tokens issued before it.
+  businessId: string;
   permisos: string[];
   rol: UserRole;
   estadoLegajo: DossierStatus;
@@ -77,6 +81,8 @@ export interface AuthenticatedUser {
  * token because it can change without the user logging in again.
  */
 export interface UserProfile extends AuthenticatedUser {
+  /** T-12 fase 5 (D1 §4.4): same value as `businessId`, kept while the web still reads it. */
+  empresaId: string;
   empresaNombre: string;
   /** ADR-IDN-014: the account lives in the internal Wapsell business (platform administration). */
   empresaInterna?: boolean;

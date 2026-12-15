@@ -149,6 +149,7 @@ export class AuthController {
       id: userRecord.id,
       email: userRecord.email,
       nombre: userRecord.nombre,
+      businessId: userRecord.businessId,
       empresaId: userRecord.businessId,
       empresaNombre: userRecord.Empresa.nombre,
       empresaInterna: userRecord.Empresa.interno,

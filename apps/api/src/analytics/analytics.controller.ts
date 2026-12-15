@@ -47,7 +47,7 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Track an analytics event' })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async trackEvent(@Body() dto: TrackEventDto, @Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -67,7 +67,7 @@ export class AnalyticsController {
   @Get('events')
   @ApiOperation({ summary: 'Get events by date range' })
   async getEvents(@Query() query: AggregationQueryDto, @Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -100,7 +100,7 @@ export class AnalyticsController {
   @Get('aggregations')
   @ApiOperation({ summary: 'Get analytics aggregations' })
   async getAggregations(@Query() query: AggregationQueryDto, @Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -137,7 +137,7 @@ export class AnalyticsController {
   @Get('dashboards/:id')
   @ApiOperation({ summary: 'Get a dashboard' })
   async getDashboard(@Param('id') id: string, @Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -161,7 +161,7 @@ export class AnalyticsController {
   @Get('dashboards')
   @ApiOperation({ summary: 'List dashboards' })
   async listDashboards(@Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -190,7 +190,7 @@ export class AnalyticsController {
     },
     @Req() req: any,
   ) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -230,7 +230,7 @@ export class AnalyticsController {
     },
     @Req() req: any,
   ) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }
@@ -254,7 +254,7 @@ export class AnalyticsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a dashboard' })
   async deleteDashboard(@Param('id') id: string, @Req() req: any) {
-    const empresaId = req.user?.empresaId;
+    const empresaId = req.user?.businessId;
     if (!empresaId) {
       throw new BadRequestException('empresaId not found in token');
     }

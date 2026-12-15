@@ -61,7 +61,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     id: usuarioId,
     email: `s-v1-07-${usuarioId}@example.test`,
     nombre: 'S V1-07',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['ventas.crear', 'ventas.ver'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

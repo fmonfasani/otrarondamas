@@ -454,7 +454,7 @@ describe('AuthorizationGuard', () => {
       id: mockUserId,
       email: type === 'usuario' ? 'staff@example.com' : 'customer@example.com',
       type,
-      empresaId: mockBusinessId,
+      businessId: mockBusinessId,
       rol: 'OWNER',
       permisos: [],
     };

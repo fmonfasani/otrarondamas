@@ -29,7 +29,7 @@ describe('PermissionsGuard current database authorization', () => {
     id: 'usuario-1',
     email: 'owner@example.com',
     nombre: 'Owner',
-    empresaId: 'empresa-legacy',
+    businessId: 'empresa-legacy',
     permisos: [],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',
