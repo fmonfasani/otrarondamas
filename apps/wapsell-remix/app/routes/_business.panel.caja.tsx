@@ -1,5 +1,5 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
@@ -22,6 +22,8 @@ interface CashStatus {
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
   /** Last count over the threshold still waiting for an authorization (additive field). */
   arqueoPendiente?: { id: string; diferencia: string } | null;
+  /** Alerts about the shifts (never about people, D-CASH-20). Additive field. */
+  alertas?: Array<{ codigo: string; mensaje: string }>;
 }
 interface Movement {
   id: string;
@@ -261,13 +263,17 @@ export async function action({ request }: ActionFunctionArgs) {
       case 'settings': {
         const umbralDiferencia = amount(form.get('umbralDiferencia'));
         const inicioDiaHora = Number(form.get('inicioDiaHora') ?? 0);
+        const fondoFijo = amount(form.get('fondoFijo'));
+        if (!(fondoFijo >= 0)) {
+          return data<ActionData>({ ok: false, message: 'Ingresá un fondo fijo válido (puede ser 0).' }, { status: 400 });
+        }
         if (!(umbralDiferencia >= 0)) {
           return data<ActionData>({ ok: false, message: 'Ingresá un tope válido (puede ser 0).' }, { status: 400 });
         }
         if (!Number.isInteger(inicioDiaHora) || inicioDiaHora < 0 || inicioDiaHora > 23) {
           return data<ActionData>({ ok: false, message: 'Elegí la hora en que empieza el día.' }, { status: 400 });
         }
-        await apiRequest(token, '/caja/configuracion', { method: 'PUT', body: JSON.stringify({ umbralDiferencia, inicioDiaHora }) });
+        await apiRequest(token, '/caja/configuracion', { method: 'PUT', body: JSON.stringify({ umbralDiferencia, inicioDiaHora, fondoFijo }) });
         return data<ActionData>({ ok: true, message: 'Configuración de caja guardada.' });
       }
       case 'close':
@@ -329,6 +335,12 @@ export default function CashPage() {
           ]}
         />
       ) : null}
+
+      {(status.alertas ?? []).map((alert) => (
+        <p key={alert.codigo} className="ws-alert" role="status">
+          {alert.mensaje}
+        </p>
+      ))}
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
@@ -553,7 +565,7 @@ export default function CashPage() {
                 {shifts.map((shift) => (
                   <tr key={shift.id}>
                     <td>{shift.diaNegocio ?? '—'}</td>
-                    <td>{formatDateTime(shift.fechaApertura)}</td>
+                    <td><Link className="ws-link" to={`/panel/caja/turnos/${shift.id}`}>{formatDateTime(shift.fechaApertura)}</Link></td>
                     <td>{shift.fechaCierre ? formatDateTime(shift.fechaCierre) : <StatusPill tone="success">En curso</StatusPill>}</td>
                     <td>{shift.abiertoPor ?? '—'}</td>
                     <td className="is-num">{formatMoney(shift.montoInicial)}</td>
@@ -570,8 +582,8 @@ export default function CashPage() {
       <details className="ws-card">
         <summary className="ws-card__title">Configuración de caja</summary>
         <p className="ws-page__lead">
-          Si al contar la caja la diferencia supera este monto, alguien con permiso tiene que autorizarla o rechazarla.
-          Lo cambian el dueño y el administrador.
+          Tope de diferencia: si al contar la caja la diferencia supera este monto, alguien con permiso tiene que autorizarla o rechazarla. Fondo fijo: el monto que se sugiere al abrir la caja.
+          Esta configuración la cambian el dueño y el administrador.
         </p>
         <Form method="post" className="ws-form ws-form--inline">
           <input type="hidden" name="intent" value="settings" />
@@ -579,6 +591,12 @@ export default function CashPage() {
             <span className="ws-field__label">Tope en pesos</span>
             <span className="ws-field__control">
               <input name="umbralDiferencia" inputMode="decimal" required defaultValue={String(Number(status.caja.umbralDiferencia ?? 5000))} />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Fondo fijo (monto sugerido al abrir)</span>
+            <span className="ws-field__control">
+              <input name="fondoFijo" inputMode="decimal" required defaultValue={String(Number(status.caja.fondoFijo) || 0)} />
             </span>
           </label>
           <label className="ws-field">

@@ -189,6 +189,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ],
     ['put', '/caja/configuracion', { umbralDiferencia: 5000 }],
     ['get', '/caja/turnos', undefined],
+    ['get', '/caja/turnos/00000000-0000-4000-8000-000000000000', undefined],
     ['get', '/caja/pin', undefined],
     ['put', '/caja/pin', { pin: '1234', password: PASSWORD }],
     [
@@ -1259,6 +1260,71 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     }).expect(400);
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
   });
+  it('CH-35: detalle de un turno (misma visibilidad que el historial) y alertas sobre turnos', async () => {
+    const owner = bearer(legacyUserA.id, companyB.id, []);
+    const cashA = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyA.id } });
+    const closed = await prisma.aperturaCaja.findFirstOrThrow({
+      where: { cajaId: cashA.id, fechaCierre: { not: null }, MovimientoCaja: { some: {} } },
+      orderBy: { fechaApertura: 'asc' },
+    });
+    const detail = await call('get', `/caja/turnos/${closed.id}`, owner).expect(200);
+    expect(detail.body.id).toBe(closed.id);
+    expect(detail.body.movimientos.length).toBeGreaterThan(0);
+    expect(detail.body.cierre).not.toBeNull();
+    for (const count of detail.body.arqueos) {
+      expect(['AUTORIZADO', 'RECHAZADO', 'SIN_DECISION']).toContain(count.estado);
+    }
+
+    // Another business's shift does not exist from A.
+    const cashB = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyB.id } });
+    const shiftB = await prisma.aperturaCaja.findFirstOrThrow({ where: { cajaId: cashB.id } });
+    await call('get', `/caja/turnos/${shiftB.id}`, owner).expect(404);
+
+    // A seller only sees the shifts they took part in: one A2 never touched.
+    const notTheirs = await prisma.aperturaCaja.create({
+      data: {
+        businessId: companyA.id,
+        cajaId: cashA.id,
+        usuarioId: legacyUserA.id,
+        montoInicial: 0,
+        fechaApertura: new Date(Date.now() - 60 * 60 * 1000),
+        fechaCierre: new Date(),
+      },
+    });
+    const membership = await prisma.membership.findFirstOrThrow({
+      where: { businessId: companyA.id, User: { usuarioId: legacyUserA2.id } },
+    });
+    await prisma.membership.update({ where: { id: membership.id }, data: { role: 'VENDEDOR' } });
+    try {
+      const seller = bearer(legacyUserA2.id, companyA.id, []);
+      await call('get', `/caja/turnos/${notTheirs.id}`, seller).expect(404);
+      const own = await call('get', '/caja/turnos', seller).expect(200);
+      if (own.body.length > 0) {
+        await call('get', `/caja/turnos/${own.body[0].id}`, seller).expect(200);
+      }
+    } finally {
+      await prisma.membership.update({ where: { id: membership.id }, data: { role: 'OWNER' } });
+      await prisma.aperturaCaja.delete({ where: { id: notTheirs.id } });
+    }
+
+    // A shift open for more than 24 hours raises TURNO_LARGO.
+    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    const opening = await prisma.aperturaCaja.findFirstOrThrow({
+      where: { cajaId: cashA.id, fechaCierre: null },
+    });
+    await prisma.aperturaCaja.update({
+      where: { id: opening.id },
+      data: { fechaApertura: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+    });
+    const status = await call('get', '/caja/estado', owner).expect(200);
+    const codes = status.body.alertas.map((alert: { codigo: string }) => alert.codigo);
+    expect(codes).toContain('TURNO_LARGO');
+    for (const code of codes) expect(['TURNO_LARGO', 'DIFERENCIAS_REPETIDAS']).toContain(code);
+    // Leave A closed: the empty test shift is removed.
+    await prisma.aperturaCaja.delete({ where: { id: opening.id } });
+    await prisma.caja.update({ where: { id: cashA.id }, data: { estado: 'CERRADA' } });
+  });
+
   it('CH-34: PIN de quien recibe la caja (sin PIN, incorrecto, bloqueo) e inicio del día', async () => {
     const owner = bearer(legacyUserA.id, companyB.id, []);
     const incoming = bearer(legacyUserA2.id, companyA.id, []);
@@ -1308,6 +1374,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const shifts = await call('get', '/caja/turnos', owner).expect(200);
     expect(shifts.body[0].diaNegocio).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     await call('put', '/caja/configuracion', owner, { inicioDiaHora: 0 }).expect(200);
+    // The fixed float is set from the same settings and suggested when opening.
+    await call('put', '/caja/configuracion', owner, { fondoFijo: -1 }).expect(400);
+    const float = await call('put', '/caja/configuracion', owner, { fondoFijo: 15000 }).expect(200);
+    expect(Number(float.body.fondoFijo)).toBe(15000);
+    expect(Number(float.body.umbralDiferencia)).toBe(5000);
     await prisma.usuario.update({
       where: { id: legacyUserA2.id },
       data: { pinCajaHash: await bcrypt.hash(PIN, 4) },
