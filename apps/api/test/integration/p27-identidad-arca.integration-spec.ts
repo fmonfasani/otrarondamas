@@ -84,7 +84,7 @@ describe('P27 — identidad del equipo verificada con ARCA (A13)', () => {
     users.push(user.id);
     return {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre, empresaId, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre, businessId: empresaId, permisos: [] })}`,
     };
   }
 

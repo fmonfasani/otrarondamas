@@ -4,17 +4,16 @@ import {
   GLOBAL_MODELS,
   isUniqueReadOwnedByTenant,
   MODELS_WITH_BUSINESS_ID,
-  MODELS_WITH_COMPANY_ID,
 } from './company-scope.extension';
 
 describe('companyScopeExtension tenant model registry', () => {
   it('keeps globally shared RoleTemplate outside tenant-scoped model registries', () => {
     expect(GLOBAL_MODELS).toContain('RoleTemplate');
-    expect([...MODELS_WITH_COMPANY_ID, ...MODELS_WITH_BUSINESS_ID]).not.toContain('RoleTemplate');
+    expect([...MODELS_WITH_BUSINESS_ID]).not.toContain('RoleTemplate');
   });
 
   it('includes every Prisma model with a direct tenant identifier', () => {
-    const scopedModels = new Set<string>([...MODELS_WITH_COMPANY_ID, ...MODELS_WITH_BUSINESS_ID]);
+    const scopedModels = new Set<string>([...MODELS_WITH_BUSINESS_ID]);
     const globalModels = new Set<string>(GLOBAL_MODELS);
     const tenantOwnedModels = Prisma.dmmf.datamodel.models
       .filter(
@@ -35,20 +34,19 @@ describe('companyScopeExtension tenant model registry', () => {
     );
     const lacking = (names: readonly string[], field: string) =>
       names.filter((name) => !fields.get(name)?.includes(field));
-    expect(lacking(MODELS_WITH_COMPANY_ID, 'empresaId')).toEqual([]);
     expect(lacking(MODELS_WITH_BUSINESS_ID, 'businessId')).toEqual([]);
   });
 });
 
 describe('companyScopeExtension update ownership', () => {
-  it('overrides a caller-supplied empresaId in single-record updates', () => {
+  it('overrides a caller-supplied businessId in single-record updates', () => {
     expect(
       enforceTenantOnUpdateData(
-        { nombre: 'Producto', empresaId: 'empresa-b' },
-        'empresaId',
+        { nombre: 'Producto', businessId: 'empresa-b' },
+        'businessId',
         'empresa-a',
       ),
-    ).toEqual({ nombre: 'Producto', empresaId: 'empresa-a' });
+    ).toEqual({ nombre: 'Producto', businessId: 'empresa-a' });
   });
 
   it('overrides a caller-supplied businessId in bulk updates', () => {

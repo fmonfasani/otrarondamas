@@ -54,8 +54,7 @@ export async function startKafkaConsumer() {
           const rawValue = message.value?.toString() || '';
           const parsed: unknown = JSON.parse(rawValue);
           if (!isKafkaPayload(parsed)) throw new Error('Kafka message payload must be an object');
-          // T-12 fase 5b (D1 §4.4): messages from the API still name the business `empresaId`.
-          const businessId = parsed.businessId ?? parsed.empresaId;
+          const businessId = parsed.businessId;
           if (typeof businessId !== 'string' || !businessId) throw new Error('Kafka message is missing businessId');
           switch (topic) {
             case 'orders.created': broadcastToBusiness(businessId, 'order:created', parsed); break;

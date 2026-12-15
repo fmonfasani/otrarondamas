@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { AuthorizationsService } from '../authorizations/authorizations.service';
 import { OpenCashRegisterDto } from './dto/open-cash-register.dto';
@@ -14,6 +15,7 @@ import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
 import { RejectCashCountDto } from './dto/reject-cash-count.dto';
 import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { ReverseMovementDto } from './dto/reverse-movement.dto';
+import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { lockCashRegister, type CashTx } from './cash-lock';
 
@@ -36,6 +38,19 @@ export function billsTotal(lines: ReadonlyArray<{ denominacion: number; cantidad
     0,
   );
   return cents / 100;
+}
+
+// D-CASH-05: a wrong PIN 5 times in a row locks it for 15 minutes (4 digits are easy to guess).
+const PIN_MAX_FAILURES = 5;
+const PIN_LOCK_MS = 15 * 60 * 1000;
+
+/**
+ * D-CASH-21: the business day a moment belongs to, as YYYY-MM-DD. Argentina has no daylight
+ * saving (UTC-3); a day that starts at 6 puts 3:00 a.m. on the previous day.
+ */
+export function businessDay(at: Date, startHour: number): string {
+  const local = new Date(at.getTime() - 3 * 60 * 60 * 1000 - startHour * 60 * 60 * 1000);
+  return local.toISOString().slice(0, 10);
 }
 
 // Alerts about shifts, never about people (D-CASH-20, Owner 2026-12-15).
@@ -338,6 +353,96 @@ export class CashRegisterService {
   }
 
   /**
+   * D-CASH-05 (Owner, 2026-12-15): whoever receives the cash confirms with their own PIN. Without
+   * a PIN they cannot receive it. Failures are counted outside the count's transaction so a wrong
+   * PIN is remembered even though the count is refused.
+   */
+  private async checkIncomingPin(
+    companyId: string,
+    incoming: {
+      id: string;
+      nombre: string;
+      pinCajaHash: string | null;
+      pinCajaFallidos: number;
+      pinCajaBloqueadoHasta: Date | null;
+    },
+    pin: string,
+  ) {
+    if (!incoming.pinCajaHash) {
+      throw new BadRequestException(
+        `${incoming.nombre} todavía no creó su PIN de caja. Lo crea en Mi legajo.`,
+      );
+    }
+    const now = Date.now();
+    if (incoming.pinCajaBloqueadoHasta && incoming.pinCajaBloqueadoHasta.getTime() > now) {
+      throw new BadRequestException(
+        'El PIN quedó bloqueado por intentos fallidos. Probá de nuevo en unos minutos.',
+      );
+    }
+    const db = this.prismaFactory.forCompany(companyId);
+    if (await bcrypt.compare(pin, incoming.pinCajaHash)) {
+      if (incoming.pinCajaFallidos > 0 || incoming.pinCajaBloqueadoHasta) {
+        await db.usuario.update({
+          where: { id: incoming.id },
+          data: { pinCajaFallidos: 0, pinCajaBloqueadoHasta: null },
+        });
+      }
+      return;
+    }
+    const failures = incoming.pinCajaFallidos + 1;
+    const locked = failures >= PIN_MAX_FAILURES;
+    await db.usuario.update({
+      where: { id: incoming.id },
+      data: locked
+        ? { pinCajaFallidos: 0, pinCajaBloqueadoHasta: new Date(now + PIN_LOCK_MS) }
+        : { pinCajaFallidos: failures },
+    });
+    throw new BadRequestException(
+      locked
+        ? 'PIN incorrecto. Quedó bloqueado por 15 minutos.'
+        : 'El PIN de quien recibe la caja no es correcto.',
+    );
+  }
+
+  /** D-CASH-05: whether the person already has a PIN (never the PIN itself). */
+  async pinStatus(companyId: string, userId: string) {
+    const person = await this.prismaFactory
+      .forCompany(companyId)
+      .usuario.findUnique({ where: { id: userId }, select: { pinCajaHash: true } });
+    if (!person) throw new NotFoundException('Usuario no encontrado');
+    return { tienePin: Boolean(person.pinCajaHash) };
+  }
+
+  /** D-CASH-05: each person sets or changes their own PIN, confirming their password if they have one. */
+  async setPin(companyId: string, userId: string, dto: SetCashPinDto) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const person = await db.usuario.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!person) throw new NotFoundException('Usuario no encontrado');
+    if (
+      person.passwordHash &&
+      !(dto.password && (await bcrypt.compare(dto.password, person.passwordHash)))
+    ) {
+      throw new BadRequestException('La contraseña no es correcta');
+    }
+    const pinCajaHash = await bcrypt.hash(dto.pin, 10);
+    await db.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: userId },
+        data: { pinCajaHash, pinCajaFallidos: 0, pinCajaBloqueadoHasta: null },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'CAJA_PIN_CONFIGURADO',
+        entidad: 'Usuario',
+        entidadId: userId,
+      });
+    });
+    return { tienePin: true };
+  }
+
+  /**
    * D-CASH-08 (Owner, 2026-12-15): a wrong manual movement is neither edited nor deleted; a new
    * movement of the opposite sign and the same amount reverses it, with a reason. Only in the
    * current open shift, only once, and a reversal is not reversed again.
@@ -402,16 +507,22 @@ export class CashRegisterService {
 
   /**
    * Who can receive the shift in a cash count: the same active people the team list shows, minus
-   * whoever is counting (countCash rejects them), and only id + name. Whoever may count the cash
+   * whoever is counting (countCash rejects them): id, name and whether they have a PIN. Whoever may count the cash
    * needs this list, even without permission to see the team (USERS_VIEW).
    */
-  listShiftCandidates(companyId: string, outgoingUserId: string) {
+  async listShiftCandidates(companyId: string, outgoingUserId: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    return db.usuario.findMany({
+    const people = await db.usuario.findMany({
       where: { activo: true, id: { not: outgoingUserId } },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, pinCajaHash: true },
       orderBy: { nombre: 'asc' },
     });
+    // D-CASH-05: the hash never leaves the service; the panel only needs to know it exists.
+    return people.map((person) => ({
+      id: person.id,
+      nombre: person.nombre,
+      tienePin: Boolean(person.pinCajaHash),
+    }));
   }
 
   async listMovements(companyId: string) {
@@ -467,6 +578,7 @@ export class CashRegisterService {
     });
     return shifts.map((shift) => ({
       id: shift.id,
+      diaNegocio: businessDay(shift.fechaApertura, cashRegister.inicioDiaHora),
       abiertoPor: shift.Usuario?.nombre ?? null,
       usuarioId: shift.usuarioId,
       montoInicial: shift.montoInicial,
@@ -499,6 +611,7 @@ export class CashRegisterService {
     if (!incomingUser) {
       throw new NotFoundException('Usuario entrante no encontrado');
     }
+    await this.checkIncomingPin(companyId, incomingUser, dto.pinEntrante);
 
     return db.$transaction(async (tx) => {
       // The same row lock is taken by every cash write (cash-lock.ts). Whichever
@@ -718,6 +831,13 @@ export class CashRegisterService {
 
   /** D-CASH-02: the business's own difference threshold. Needs CASH_ADJUST (controller). */
   async updateSettings(companyId: string, dto: UpdateCashSettingsDto, userId: string) {
+    if (
+      dto.umbralDiferencia === undefined &&
+      dto.inicioDiaHora === undefined &&
+      dto.fondoFijo === undefined
+    ) {
+      throw new BadRequestException('No hay nada para guardar');
+    }
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
       const { register } = await lockCashRegister(tx, companyId);
@@ -726,14 +846,26 @@ export class CashRegisterService {
       }
       const updated = await tx.caja.update({
         where: { id: register.id },
-        data: { umbralDiferencia: dto.umbralDiferencia },
+        data: {
+          ...(dto.umbralDiferencia !== undefined ? { umbralDiferencia: dto.umbralDiferencia } : {}),
+          ...(dto.inicioDiaHora !== undefined ? { inicioDiaHora: dto.inicioDiaHora } : {}),
+          ...(dto.fondoFijo !== undefined ? { fondoFijo: dto.fondoFijo } : {}),
+        },
       });
       await recordAudit(tx, companyId, userId, {
         accion: 'CAJA_CONFIGURADA',
         entidad: 'Caja',
         entidadId: register.id,
-        antes: { umbralDiferencia: Number(register.umbralDiferencia) },
-        despues: { umbralDiferencia: dto.umbralDiferencia },
+        antes: {
+          umbralDiferencia: Number(register.umbralDiferencia),
+          inicioDiaHora: register.inicioDiaHora,
+          fondoFijo: Number(register.fondoFijo),
+        },
+        despues: {
+          umbralDiferencia: Number(updated.umbralDiferencia),
+          inicioDiaHora: updated.inicioDiaHora,
+          fondoFijo: Number(updated.fondoFijo),
+        },
       });
       return updated;
     });

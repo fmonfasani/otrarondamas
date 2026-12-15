@@ -3,7 +3,7 @@ import { CustomersService, toCustomerView } from './customers.service';
 describe('CustomersService — staff view never exposes customer credentials', () => {
   const stored = {
     id: 'c-1',
-    empresaId: 'company-a',
+    businessId: 'company-a',
     nombre: 'María',
     email: 'maria@ejemplo.com',
     passwordHash: '$2b$10$secret',
@@ -28,7 +28,7 @@ describe('CustomersService — staff view never exposes customer credentials', (
   it('strips passwordHash and googleId', () => {
     expect(toCustomerView(stored)).toEqual({
       id: 'c-1',
-      empresaId: 'company-a',
+      businessId: 'company-a',
       nombre: 'María',
       email: 'maria@ejemplo.com',
     });

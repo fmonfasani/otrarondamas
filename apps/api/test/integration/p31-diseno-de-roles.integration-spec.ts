@@ -25,7 +25,7 @@ describe('P31 — diseño de roles desde Wapsell', () => {
 
   const tokenFor = async (empresaId: string, email: string) => {
     const u = await prisma.usuario.findUniqueOrThrow({ where: { email }, select: { id: true } });
-    return `Bearer ${signStaffToken({ sub: u.id, email, nombre: 'Equipo Wapsell', empresaId, permisos: [] })}`;
+    return `Bearer ${signStaffToken({ sub: u.id, email, nombre: 'Equipo Wapsell', businessId: empresaId, permisos: [] })}`;
   };
 
   beforeAll(async () => {

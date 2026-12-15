@@ -54,7 +54,7 @@ describe('Envíos y retiro del negocio', () => {
     });
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: empresaId, permisos: [] })}`,
     };
   }
 

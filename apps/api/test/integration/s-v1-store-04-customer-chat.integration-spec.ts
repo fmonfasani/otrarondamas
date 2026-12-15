@@ -41,7 +41,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
       sub: legacyOwner.id,
       email: `store-v1-04-owner-${suffix}@example.test`,
       nombre: 'Owner',
-      empresaId: companyA.id,
+      businessId: companyA.id,
       permisos: [],
     })}`;
   const chatOf = (slug: string) => `/${slug}/tienda/chat`;

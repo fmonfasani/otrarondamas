@@ -6,7 +6,7 @@ export interface AuthenticatedUser {
   id: string;
   email: string;
   nombre: string;
-  empresaId: string;
+  businessId: string;
   permisos: string[];
 }
 
@@ -38,7 +38,7 @@ export interface LoginResponse {
 
 export interface Familia {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   prefijo: string; // 3 letras, usado como segmento del SKU
   activo: boolean;
@@ -46,7 +46,7 @@ export interface Familia {
 
 export interface Subfamilia {
   id: string;
-  empresaId: string;
+  businessId: string;
   familiaId: string;
   nombre: string;
   prefijo: string;
@@ -55,7 +55,7 @@ export interface Subfamilia {
 
 export interface Tipo {
   id: string;
-  empresaId: string;
+  businessId: string;
   subfamiliaId: string;
   nombre: string;
   prefijo: string;
@@ -64,7 +64,7 @@ export interface Tipo {
 
 export interface Subtipo {
   id: string;
-  empresaId: string;
+  businessId: string;
   tipoId: string;
   nombre: string;
   prefijo: string;
@@ -83,7 +83,7 @@ export interface JerarquiaCatalogo {
 
 export interface Producto {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   // SKU interno FAM-SUB-TIP-SUBT-NNNNNNNN — no editable después de
   // creado (ver comentario en UpdateProductoRequest).
@@ -188,7 +188,7 @@ export interface VentaItem {
 
 export interface Venta {
   id: string;
-  empresaId: string;
+  businessId: string;
   usuarioId: string;
   clienteId: string | null;
   // Inc-1 (C11): tipado como EstadoVenta
@@ -227,7 +227,7 @@ export interface CreatePagoRequest {
 
 export interface Pago {
   id: string;
-  empresaId: string;
+  businessId: string;
   usuarioId: string | null;
   ventaId: string | null;
   deudaId: string | null;
@@ -280,7 +280,7 @@ export type EstadoCaja = 'CERRADA' | 'ABIERTA' | 'EN_ARQUEO';
 
 export interface Caja {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   fondoFijo: string;
   estado: EstadoCaja;
@@ -439,7 +439,7 @@ export interface AlertasInventario {
 
 export interface Lote {
   id: string;
-  empresaId: string;
+  businessId: string;
   productoId: string;
   numeroLote: string;
   vencimiento: string;
@@ -450,7 +450,7 @@ export interface Lote {
 
 export interface MovimientoStock {
   id: string;
-  empresaId: string;
+  businessId: string;
   productoId: string;
   loteId: string | null;
   tipoMovimiento: string; // 'Entrada' | 'Salida' | 'Ajuste'
@@ -482,7 +482,7 @@ export interface RegistrarAjusteRequest {
 
 export interface Proveedor {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   email: string | null;
   telefono: string | null;
@@ -515,7 +515,7 @@ export interface CompraItem {
 
 export interface Compra {
   id: string;
-  empresaId: string;
+  businessId: string;
   proveedorId: string;
   proveedor?: Proveedor;
   usuarioId: string;
@@ -537,7 +537,7 @@ export interface Compra {
 
 export interface RecepcionCompra {
   id: string;
-  empresaId: string;
+  businessId: string;
   compraId: string;
   usuarioId: string;
   fechaRecepcion: string;
@@ -573,7 +573,7 @@ export interface RecibirCompraRequest {
 
 export interface PagoProveedor {
   id: string;
-  empresaId: string;
+  businessId: string;
   compraId: string;
   proveedorId: string;
   usuarioId: string;
@@ -604,7 +604,7 @@ export interface DevolucionProveedorItem {
 
 export interface DevolucionProveedor {
   id: string;
-  empresaId: string;
+  businessId: string;
   compraId: string;
   proveedorId: string;
   usuarioId: string;
@@ -687,7 +687,7 @@ export type EstadoPedido =
 
 export interface PedidoCreado {
   id: string;
-  empresaId: string;
+  businessId: string;
   clienteId: string;
   usuarioId: string | null;
   estado: EstadoPedido;
@@ -756,7 +756,7 @@ export interface ClienteResumen {
 
 export interface PedidoListado {
   id: string;
-  empresaId: string;
+  businessId: string;
   clienteId: string;
   cliente: ClienteResumen;
   usuarioId: string | null;
@@ -788,7 +788,7 @@ export type NivelFidelidad = 'NUEVO' | 'FRECUENTE' | 'VIP';
 
 export interface Cliente {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   email: string | null;
   telefono: string | null;
@@ -819,7 +819,7 @@ export type UpdateClienteRequest = Partial<CreateClienteRequest>;
 
 export interface ReglaFidelizacion {
   id: string;
-  empresaId: string;
+  businessId: string;
   nombre: string;
   nivelRequerido: NivelFidelidad;
   descuentoPorcentaje: string; // Decimal de Prisma serializa como string

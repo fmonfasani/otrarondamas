@@ -105,7 +105,7 @@ export class SMSNotificationsService {
       const phoneRecord = await this.prisma.phoneNumber.findFirst({
         where: {
           phoneNumber,
-          businessId: context.empresaId,
+          businessId: context.businessId,
         },
       });
 
@@ -165,7 +165,7 @@ export class SMSNotificationsService {
       let phoneRecord = await this.prisma.phoneNumber.findFirst({
         where: {
           phoneNumber,
-          businessId: context.empresaId,
+          businessId: context.businessId,
         },
       });
 
@@ -174,7 +174,7 @@ export class SMSNotificationsService {
         phoneRecord = await this.prisma.phoneNumber.create({
           data: {
             phoneNumber,
-            businessId: context.empresaId,
+            businessId: context.businessId,
             ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
             ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
             countryCode: '+54',
@@ -253,7 +253,7 @@ export class SMSNotificationsService {
     const phoneRecord = await this.prisma.phoneNumber.findFirst({
       where: {
         phoneNumber,
-        businessId: context.empresaId,
+        businessId: context.businessId,
       },
     });
 
@@ -330,13 +330,13 @@ export class SMSNotificationsService {
     const record = await this.prisma.phoneNumber.upsert({
       where: {
         businessId_phoneNumber: {
-          businessId: context.empresaId,
+          businessId: context.businessId,
           phoneNumber,
         },
       },
       create: {
         phoneNumber,
-        businessId: context.empresaId,
+        businessId: context.businessId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
         countryCode: '+54',
@@ -367,7 +367,7 @@ export class SMSNotificationsService {
     const phoneRecord = await this.prisma.phoneNumber.findFirst({
       where: {
         id: phoneNumberId,
-        businessId: context.empresaId,
+        businessId: context.businessId,
       },
     });
 
@@ -436,7 +436,7 @@ export class SMSNotificationsService {
 
     const phoneNumbers = await this.prisma.phoneNumber.findMany({
       where: {
-        businessId: context.empresaId,
+        businessId: context.businessId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
       },
@@ -467,7 +467,7 @@ export class SMSNotificationsService {
     if (!phoneNumberId) {
       const primary = await this.prisma.phoneNumber.findFirst({
         where: {
-          businessId: context.empresaId,
+          businessId: context.businessId,
           ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
           ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
           isPrimary: true,
@@ -485,7 +485,7 @@ export class SMSNotificationsService {
 
     const alert = await this.prisma.sMSAlert.create({
       data: {
-        businessId: context.empresaId,
+        businessId: context.businessId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
         trigger: dto.trigger,
@@ -517,7 +517,7 @@ export class SMSNotificationsService {
 
     const alerts = await this.prisma.sMSAlert.findMany({
       where: {
-        businessId: context.empresaId,
+        businessId: context.businessId,
         ...(auth.type === 'usuario' ? { usuarioId: auth.id } : {}),
         ...(auth.type === 'cliente' ? { clienteId: auth.id } : {}),
       },
@@ -541,7 +541,7 @@ export class SMSNotificationsService {
     const alert = await this.prisma.sMSAlert.findFirst({
       where: {
         id: alertId,
-        businessId: context.empresaId,
+        businessId: context.businessId,
       },
     });
 
@@ -656,17 +656,17 @@ export class SMSNotificationsService {
   /**
    * Get business context from auth.
    */
-  private async getBusinessContext(auth: AuthenticatedUser): Promise<{ empresaId: string }> {
+  private async getBusinessContext(auth: AuthenticatedUser): Promise<{ businessId: string }> {
     // If businessContext service is available, use it
     if (this.businessContext) {
       const context =
         auth.type === 'cliente'
           ? await this.businessContext.resolveForCustomer(auth)
           : await this.businessContext.resolveForAuthenticatedUser(auth);
-      return { empresaId: context.businessId };
+      return { businessId: context.businessId };
     }
 
     // Fallback: use empresaId from token
-    return { empresaId: auth.businessId };
+    return { businessId: auth.businessId };
   }
 }

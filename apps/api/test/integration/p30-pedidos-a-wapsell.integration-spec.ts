@@ -43,7 +43,7 @@ describe('P30 — pedidos a Wapsell', () => {
       data: { userId: user.id, businessId: companyId, role, status: 'ACTIVE' },
     });
     auth[key] =
-      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;
+      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`;
     return email;
   }
 

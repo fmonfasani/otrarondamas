@@ -108,7 +108,7 @@ export class AuthCustomerController {
         if (
           message.includes('Unique constraint failed') ||
           message.includes('Foreign key constraint failed') ||
-          message.includes('empresaId') ||
+          message.includes('businessId') ||
           message.includes('Empresa')
         ) {
           throw new BadRequestException(
@@ -127,8 +127,8 @@ export class AuthCustomerController {
    * Fresh profile of the authenticated Cliente — parallel to GET /auth/me
    * for Usuario. Only accessible with a token of type 'cliente'.
    *
-   * FS-1a: BusinessContext is the sole tenant authority. The legacy
-   * empresaId JWT claim is intentionally ignored; the customer and its
+   * FS-1a: BusinessContext is the sole tenant authority. The
+   * businessId JWT claim is intentionally ignored; the customer and its
    * Business are resolved from persisted Customer data through
    * BusinessContextService, then the profile query is company-scoped.
    */
@@ -157,7 +157,6 @@ export class AuthCustomerController {
       nombre: customer.nombre,
       email: customer.email,
       businessId: customer.businessId,
-      empresaId: customer.businessId,
       empresaNombre: customer.Empresa.nombre,
       esMayorista: customer.esMayorista,
       estadoLegajo: customer.estadoLegajo,

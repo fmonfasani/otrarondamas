@@ -16,6 +16,8 @@ interface CashStatus {
     fondoFijo: string;
     /** D-CASH-02: the business's own difference threshold (5000 by default). */
     umbralDiferencia?: string;
+    /** D-CASH-21: hour (0-23) at which the business day starts. */
+    inicioDiaHora?: number;
   };
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
   /** Last count over the threshold still waiting for an authorization (additive field). */
@@ -35,6 +37,8 @@ interface Movement {
 /** D-CASH-15: one row of GET /caja/turnos (the API already filters by role). */
 export interface ShiftRow {
   id: string;
+  /** D-CASH-21: the business day the shift belongs to (YYYY-MM-DD). */
+  diaNegocio?: string;
   abiertoPor: string | null;
   montoInicial: string;
   fechaApertura: string;
@@ -46,6 +50,8 @@ export interface ShiftRow {
 interface StaffUser {
   id: string;
   nombre: string;
+  /** D-CASH-05: whether the person already created their cash PIN. */
+  tienePin?: boolean;
 }
 interface CashCount {
   id: string;
@@ -185,12 +191,17 @@ export async function action({ request }: ActionFunctionArgs) {
           return data<ActionData>({ ok: false, message: `El detalle por billete suma ${formatMoney(bills.total)} y no coincide con el efectivo contado.` }, { status: 400 });
         }
         const usuarioEntranteId = String(form.get('usuarioEntranteId') ?? '');
+        // D-CASH-05: typed by whoever receives the cash.
+        const pinEntrante = String(form.get('pinEntrante') ?? '');
+        if (!/^\d{4}$/.test(pinEntrante)) {
+          return data<ActionData>({ ok: false, message: 'Quien recibe la caja tiene que escribir su PIN de 4 números.' }, { status: 400 });
+        }
         if (!(efectivoContado >= 0) || !usuarioEntranteId) {
           return data<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
         }
         const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
           method: 'POST',
-          body: JSON.stringify({ usuarioEntranteId, efectivoContado, ...(bills.lines.length ? { detalleBilletes: bills.lines } : {}) }),
+          body: JSON.stringify({ usuarioEntranteId, efectivoContado, pinEntrante, ...(bills.lines.length ? { detalleBilletes: bills.lines } : {}) }),
         });
         return data<ActionData>({
           ok: true,
@@ -251,11 +262,19 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       case 'settings': {
         const umbralDiferencia = amount(form.get('umbralDiferencia'));
+        const inicioDiaHora = Number(form.get('inicioDiaHora') ?? 0);
+        const fondoFijo = amount(form.get('fondoFijo'));
+        if (!(fondoFijo >= 0)) {
+          return data<ActionData>({ ok: false, message: 'Ingresá un fondo fijo válido (puede ser 0).' }, { status: 400 });
+        }
         if (!(umbralDiferencia >= 0)) {
           return data<ActionData>({ ok: false, message: 'Ingresá un tope válido (puede ser 0).' }, { status: 400 });
         }
-        await apiRequest(token, '/caja/configuracion', { method: 'PUT', body: JSON.stringify({ umbralDiferencia }) });
-        return data<ActionData>({ ok: true, message: 'Tope de diferencia guardado.' });
+        if (!Number.isInteger(inicioDiaHora) || inicioDiaHora < 0 || inicioDiaHora > 23) {
+          return data<ActionData>({ ok: false, message: 'Elegí la hora en que empieza el día.' }, { status: 400 });
+        }
+        await apiRequest(token, '/caja/configuracion', { method: 'PUT', body: JSON.stringify({ umbralDiferencia, inicioDiaHora, fondoFijo }) });
+        return data<ActionData>({ ok: true, message: 'Configuración de caja guardada.' });
       }
       case 'close':
         await apiRequest(token, '/caja/cierre', { method: 'POST' });
@@ -487,13 +506,23 @@ export default function CashPage() {
                     <span className="ws-field__label">Recibe el turno</span>
                     <span className="ws-field__control">
                       <select name="usuarioEntranteId" required>
-                        {candidates.map((user) => <option key={user.id} value={user.id}>{user.nombre}</option>)}
+                        {candidates.map((user) => (
+                          <option key={user.id} value={user.id} disabled={user.tienePin === false}>
+                            {user.nombre}{user.tienePin === false ? ' (sin PIN de caja)' : ''}
+                          </option>
+                        ))}
                       </select>
                     </span>
                   </label>
                   <label className="ws-field">
                     <span className="ws-field__label">Efectivo contado</span>
                     <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" /></span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">PIN de quien recibe (lo escribe esa persona)</span>
+                    <span className="ws-field__control">
+                      <input name="pinEntrante" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required autoComplete="off" />
+                    </span>
                   </label>
                   <details>
                     <summary>Contar por billete (opcional)</summary>
@@ -522,6 +551,7 @@ export default function CashPage() {
             <table className="ws-table ws-table--list">
               <thead>
                 <tr>
+                  <th>Día</th>
                   <th>Apertura</th>
                   <th>Cierre</th>
                   <th>Abrió</th>
@@ -534,6 +564,7 @@ export default function CashPage() {
               <tbody>
                 {shifts.map((shift) => (
                   <tr key={shift.id}>
+                    <td>{shift.diaNegocio ?? '—'}</td>
                     <td><Link className="ws-link" to={`/panel/caja/turnos/${shift.id}`}>{formatDateTime(shift.fechaApertura)}</Link></td>
                     <td>{shift.fechaCierre ? formatDateTime(shift.fechaCierre) : <StatusPill tone="success">En curso</StatusPill>}</td>
                     <td>{shift.abiertoPor ?? '—'}</td>
@@ -549,10 +580,10 @@ export default function CashPage() {
         )}
       </section>
       <details className="ws-card">
-        <summary className="ws-card__title">Tope de diferencia</summary>
+        <summary className="ws-card__title">Configuración de caja</summary>
         <p className="ws-page__lead">
-          Si al contar la caja la diferencia supera este monto, alguien con permiso tiene que autorizarla o rechazarla.
-          Lo cambian el dueño y el administrador.
+          Tope de diferencia: si al contar la caja la diferencia supera este monto, alguien con permiso tiene que autorizarla o rechazarla. Fondo fijo: el monto que se sugiere al abrir la caja.
+          Esta configuración la cambian el dueño y el administrador.
         </p>
         <Form method="post" className="ws-form ws-form--inline">
           <input type="hidden" name="intent" value="settings" />
@@ -560,6 +591,22 @@ export default function CashPage() {
             <span className="ws-field__label">Tope en pesos</span>
             <span className="ws-field__control">
               <input name="umbralDiferencia" inputMode="decimal" required defaultValue={String(Number(status.caja.umbralDiferencia ?? 5000))} />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Fondo fijo (monto sugerido al abrir)</span>
+            <span className="ws-field__control">
+              <input name="fondoFijo" inputMode="decimal" required defaultValue={String(Number(status.caja.fondoFijo) || 0)} />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">El día del negocio empieza a las</span>
+            <span className="ws-field__control">
+              <select name="inicioDiaHora" defaultValue={String(status.caja.inicioDiaHora ?? 0)}>
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+                ))}
+              </select>
             </span>
           </label>
           <button className="ws-button ws-button--outline" disabled={busy}>Guardar</button>

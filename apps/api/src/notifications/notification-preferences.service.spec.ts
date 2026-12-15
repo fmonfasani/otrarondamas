@@ -11,7 +11,6 @@ describe('NotificationPreferencesService', () => {
 
   const mockBusinessContext: BusinessContext = {
     usuarioId: 'user-1',
-    empresaId: 'biz-1',
     role: 'OWNER' as any,
     userId: 'user-1',
     businessId: 'biz-1',
@@ -100,7 +99,6 @@ describe('NotificationPreferencesService', () => {
     it('should throw ForbiddenException when user accesses preferences outside their business', async () => {
       const otherContext: BusinessContext = {
         ...mockBusinessContext,
-        empresaId: 'biz-2',
         businessId: 'biz-2',
       };
 

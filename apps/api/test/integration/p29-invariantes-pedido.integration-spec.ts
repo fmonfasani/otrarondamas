@@ -241,11 +241,11 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
 
   it('reports a Business and exports its event log as CSV, with no personal data', async () => {
     const { report, log } = await businessReport(integrity, company);
-    expect(report).toMatchObject({ empresaId: company, violaciones: {}, detalle: [] });
+    expect(report).toMatchObject({ businessId: company, violaciones: {}, detalle: [] });
     expect(report.pedidos).toBeGreaterThanOrEqual(4);
     expect(report.eventos).toBe(log.length);
 
-    const text = eventLogCsv([{ empresaId: company, log }]);
+    const text = eventLogCsv([{ businessId: company, log }]);
     const csv = text.trim().split(/\n/);
     expect(csv[0]).toBe('empresa_id,case_id,activity,from_state,timestamp,actor_id,source');
     expect(csv).toHaveLength(log.length + 1);

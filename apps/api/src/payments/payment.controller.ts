@@ -38,7 +38,7 @@ export class PaymentController {
     private readonly mpProvider: MercadoPagoProviderService,
   ) {}
 
-  private async resolveEmpresaId(user: AuthenticatedUser): Promise<string> {
+  private async resolveBusinessId(user: AuthenticatedUser): Promise<string> {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     return this.businessContext.resolveCompanyId(context.businessId);
   }
@@ -53,8 +53,8 @@ export class PaymentController {
     @Body() dto: CreatePaymentIntentDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const empresaId = await this.resolveEmpresaId(user);
-    return this.paymentService.createPaymentIntent(empresaId, dto.ventaId, dto);
+    const businessId = await this.resolveBusinessId(user);
+    return this.paymentService.createPaymentIntent(businessId, dto.ventaId, dto);
   }
 
   /**
@@ -64,8 +64,8 @@ export class PaymentController {
   @CanonicalPermission('PAYMENTS_REGISTER')
   @Post('confirm')
   async confirmPayment(@Body() dto: ConfirmPaymentDto, @CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    return this.paymentService.confirmPayment(empresaId, dto);
+    const businessId = await this.resolveBusinessId(user);
+    return this.paymentService.confirmPayment(businessId, dto);
   }
 
   /**
@@ -74,8 +74,8 @@ export class PaymentController {
   @CanonicalPermission('PAYMENTS_VIEW')
   @Get(':id')
   async getPaymentDetail(@Param('id') paymentId: string, @CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    return this.paymentService.getPaymentDetail(empresaId, paymentId);
+    const businessId = await this.resolveBusinessId(user);
+    return this.paymentService.getPaymentDetail(businessId, paymentId);
   }
 
   /**
@@ -92,9 +92,9 @@ export class PaymentController {
     if (!user) {
       throw new BadRequestException('User not authenticated');
     }
-    const empresaId = await this.resolveEmpresaId(user);
+    const businessId = await this.resolveBusinessId(user);
     return this.paymentService.getPaymentsByBusiness(
-      empresaId,
+      businessId,
       parseInt(skip || '0'),
       parseInt(take || '20'),
       estado,
@@ -112,8 +112,8 @@ export class PaymentController {
     @Body() dto: RefundDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const empresaId = await this.resolveEmpresaId(user);
-    return this.paymentService.refundPayment(empresaId, paymentId, dto);
+    const businessId = await this.resolveBusinessId(user);
+    return this.paymentService.refundPayment(businessId, paymentId, dto);
   }
 
   /**
@@ -122,8 +122,8 @@ export class PaymentController {
   @CanonicalPermission('PAYMENTS_VIEW')
   @Get(':id/refund')
   async getRefundStatus(@Param('id') paymentId: string, @CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    return this.paymentService.getRefundStatus(empresaId, paymentId);
+    const businessId = await this.resolveBusinessId(user);
+    return this.paymentService.getRefundStatus(businessId, paymentId);
   }
 
   /**
@@ -173,11 +173,11 @@ export class PaymentController {
   // no JWT, so real deliveries are rejected until the providers move from the
   // current mocks to the official SDKs with their real signature schemes.
   private async dispatchWebhook(tipo: string, payload: any) {
-    const empresaId = await this.paymentService.resolveWebhookBusiness(tipo, payload);
-    if (!empresaId) {
+    const businessId = await this.paymentService.resolveWebhookBusiness(tipo, payload);
+    if (!businessId) {
       return { success: true, ignored: true };
     }
-    return this.paymentService.handleWebhook(empresaId, tipo, payload);
+    return this.paymentService.handleWebhook(businessId, tipo, payload);
   }
 
   /**
@@ -186,8 +186,8 @@ export class PaymentController {
   @CanonicalPermission('REPORTS_VIEW')
   @Get('analytics/daily')
   async getDailyRevenue(@CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    const payments = await this.paymentService.getPaymentsByBusiness(empresaId, 0, 1000);
+    const businessId = await this.resolveBusinessId(user);
+    const payments = await this.paymentService.getPaymentsByBusiness(businessId, 0, 1000);
 
     const dailyRevenue = payments.data.reduce(
       (acc, payment) => {
@@ -208,8 +208,8 @@ export class PaymentController {
   @CanonicalPermission('REPORTS_VIEW')
   @Get('analytics/by-method')
   async getPaymentsByMethod(@CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    const payments = await this.paymentService.getPaymentsByBusiness(empresaId, 0, 1000);
+    const businessId = await this.resolveBusinessId(user);
+    const payments = await this.paymentService.getPaymentsByBusiness(businessId, 0, 1000);
 
     const byMethod = payments.data.reduce(
       (acc, payment) => {
@@ -240,10 +240,10 @@ export class PaymentController {
   @CanonicalPermission('PAYMENTS_REGISTER')
   @Post(':id/retry')
   async retryPayment(@Param('id') paymentId: string, @CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    const payment = await this.paymentService.getPaymentDetail(empresaId, paymentId);
+    const businessId = await this.resolveBusinessId(user);
+    const payment = await this.paymentService.getPaymentDetail(businessId, paymentId);
 
-    if (payment.empresaId !== empresaId) {
+    if (payment.businessId !== businessId) {
       throw new BadRequestException('Cannot retry this payment');
     }
 
@@ -262,10 +262,10 @@ export class PaymentController {
   @CanonicalPermission('PAYMENTS_REGISTER')
   @Post(':id/cancel')
   async cancelPayment(@Param('id') paymentId: string, @CurrentUser() user: AuthenticatedUser) {
-    const empresaId = await this.resolveEmpresaId(user);
-    const payment = await this.paymentService.getPaymentDetail(empresaId, paymentId);
+    const businessId = await this.resolveBusinessId(user);
+    const payment = await this.paymentService.getPaymentDetail(businessId, paymentId);
 
-    if (payment.empresaId !== empresaId) {
+    if (payment.businessId !== businessId) {
       throw new BadRequestException('Cannot cancel this payment');
     }
 

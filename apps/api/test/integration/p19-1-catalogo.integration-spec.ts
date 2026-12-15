@@ -68,7 +68,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     }
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`,
     };
   }
 

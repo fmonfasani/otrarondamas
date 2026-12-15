@@ -38,6 +38,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   const PORT = '3391';
   const BASE = `http://127.0.0.1:${PORT}`;
   const PERM = 'caja.gastos';
+  // D-CASH-05: every person of the suite has this cash PIN.
+  const PIN = '1234';
   const PASSWORD = 'S-V1-13-password';
   const OPERATION = 'caja.cierreConDiferencia';
 
@@ -170,7 +172,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ['post', '/caja/movimientos', { tipo: 'Gasto', monto: 10 }],
     ['get', '/caja/movimientos', undefined],
     ['get', '/caja/turno/candidatos', undefined],
-    ['post', '/caja/arqueo', { usuarioEntranteId: randomUUID(), efectivoContado: 0 }],
+    [
+      'post',
+      '/caja/arqueo',
+      { usuarioEntranteId: randomUUID(), efectivoContado: 0, pinEntrante: '1234' },
+    ],
     [
       'patch',
       `/caja/arqueo/${cashCountB.id}/autorizar`,
@@ -184,6 +190,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ['put', '/caja/configuracion', { umbralDiferencia: 5000 }],
     ['get', '/caja/turnos', undefined],
     ['get', '/caja/turnos/00000000-0000-4000-8000-000000000000', undefined],
+    ['get', '/caja/pin', undefined],
+    ['put', '/caja/pin', { pin: '1234', password: PASSWORD }],
     [
       'post',
       '/caja/movimientos/00000000-0000-4000-8000-000000000000/revertir',
@@ -270,6 +278,10 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       ],
       [PERM],
     );
+    await prisma.usuario.updateMany({
+      where: { businessId: { in: [companyA.id, companyB.id] } },
+      data: { pinCajaHash: await bcrypt.hash(PIN, 4) },
+    });
 
     const mkUser = (usuarioId: string, tag: string) =>
       prisma.user.create({
@@ -521,6 +533,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(movement.body.message).toMatch(/apertura de caja vigente/);
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 0,
     }).expect(400);
     await call('post', '/caja/cierre', auth).expect(400);
@@ -595,12 +608,14 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
     const same = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA.id,
+      pinEntrante: PIN,
       efectivoContado: 900,
     }).expect(400);
     expect(same.body.message).toBe('El usuario entrante debe ser distinto del usuario saliente');
 
     const unknown = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: randomUUID(),
+      pinEntrante: PIN,
       efectivoContado: 900,
     }).expect(404);
     expect(unknown.body.message).toBe('Usuario entrante no encontrado');
@@ -608,12 +623,14 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // Usuario of Business B as incoming user of A → not visible from A
     const crossTenant = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserB2.id,
+      pinEntrante: PIN,
       efectivoContado: 900,
     }).expect(404);
     expect(crossTenant.body.message).toBe('Usuario entrante no encontrado');
 
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: -1,
     }).expect(400);
 
@@ -624,6 +641,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-17: arqueo válido (sin permiso especial) → 201 sin autorización requerida; caja EN_ARQUEO', async () => {
     const res = await call('post', '/caja/arqueo', bearer(legacyUserA.id, companyB.id, []), {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 900,
     }).expect(201);
 
@@ -685,6 +703,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       }),
       call('post', '/caja/arqueo', auth, {
         usuarioEntranteId: legacyUserA2.id,
+        pinEntrante: PIN,
         efectivoContado: 1010,
       }),
     ]);
@@ -702,6 +721,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 990,
     }).expect(201);
 
@@ -715,6 +735,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // A recount is still possible and the closing uses the latest one.
     const recount = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 1000,
     }).expect(201);
     expect(Number(recount.body.arqueo.diferencia)).toBe(0);
@@ -730,6 +751,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
     const res = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 10000,
     }).expect(201);
     expect(res.body.requiereAutorizacion).toBe(true);
@@ -745,6 +767,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // D-CASH-04: a new count does not replace the pending difference (R-02).
     const recount = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 1000,
     }).expect(409);
     expect(recount.body.message).toMatch(/diferencia de caja pendiente/);
@@ -777,7 +800,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(listB.body.map((m: { id: string }) => m.id)).toEqual([movementB.id]);
   });
 
-  it('CH-30: a quién pasar el turno — solo personas activas del propio Business, sin quien arquea, solo id y nombre', async () => {
+  it('CH-30: a quién pasar el turno — solo personas activas del propio Business, sin quien arquea, solo id, nombre y si tiene PIN', async () => {
     const res = await call(
       'get',
       '/caja/turno/candidatos',
@@ -790,7 +813,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       expect(ids).not.toContain(foreign);
     }
     for (const user of res.body) {
-      expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual(['id', 'nombre']);
+      expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual([
+        'id',
+        'nombre',
+        'tienePin',
+      ]); // never the PIN hash (D-CASH-05)
     }
   });
 
@@ -819,10 +846,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // A cannot register a cash count whose incoming user belongs to B (and vice-versa)
     await call('post', '/caja/arqueo', bearer(legacyUserA.id, companyB.id), {
       usuarioEntranteId: legacyUserB2.id,
+      pinEntrante: PIN,
       efectivoContado: 1,
     }).expect(404);
     await call('post', '/caja/arqueo', bearer(legacyUserB.id, companyA.id), {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 1,
     }).expect(404);
 
@@ -1043,6 +1072,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await call('post', '/caja/apertura', auth, { montoInicial: 0 }).expect(201); // D-CASH-06
     const counted = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 9000,
     }).expect(201);
     expect(counted.body.requiereAutorizacion).toBe(true);
@@ -1085,6 +1115,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 0,
     }).expect(201);
     await call('post', '/caja/cierre', auth).expect(201);
@@ -1109,6 +1140,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
     const counted = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 10000,
     }).expect(201);
     expect(Number(counted.body.arqueo.diferencia)).toBe(9000);
@@ -1162,6 +1194,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // Leave A closed for the next case.
     await call('post', '/caja/arqueo', owner, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 0,
     }).expect(201);
     await call('post', '/caja/cierre', owner).expect(201);
@@ -1199,11 +1232,13 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ];
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 20000,
       detalleBilletes: bills,
     }).expect(400);
     const counted = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
+      pinEntrante: PIN,
       efectivoContado: 21000,
       detalleBilletes: bills,
     }).expect(201);
@@ -1288,5 +1323,66 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // Leave A closed: the empty test shift is removed.
     await prisma.aperturaCaja.delete({ where: { id: opening.id } });
     await prisma.caja.update({ where: { id: cashA.id }, data: { estado: 'CERRADA' } });
+  });
+
+  it('CH-34: PIN de quien recibe la caja (sin PIN, incorrecto, bloqueo) e inicio del día', async () => {
+    const owner = bearer(legacyUserA.id, companyB.id, []);
+    const incoming = bearer(legacyUserA2.id, companyA.id, []);
+    const beforeB = await snapshotCash(companyB.id);
+    await prisma.usuario.update({ where: { id: legacyUserA2.id }, data: { pinCajaHash: null } });
+    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    const count = (pin: string) =>
+      call('post', '/caja/arqueo', owner, {
+        usuarioEntranteId: legacyUserA2.id,
+        efectivoContado: 0,
+        pinEntrante: pin,
+      });
+
+    const candidates = await call('get', '/caja/turno/candidatos', owner).expect(200);
+    const a2 = candidates.body.find((person: { id: string }) => person.id === legacyUserA2.id);
+    expect(a2).toEqual({ id: legacyUserA2.id, nombre: expect.any(String), tienePin: false });
+    const noPin = await count('1234').expect(400);
+    expect(noPin.body.message).toMatch(/todavía no creó su PIN/);
+
+    await call('put', '/caja/pin', incoming, { pin: '5678' }).expect(400);
+    await call('put', '/caja/pin', incoming, { pin: '12a4', password: PASSWORD }).expect(400);
+    await call('put', '/caja/pin', incoming, { pin: '5678', password: PASSWORD }).expect(200);
+    const status = await call('get', '/caja/pin', incoming).expect(200);
+    expect(status.body).toEqual({ tienePin: true });
+
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const wrong = await count('0000').expect(400);
+      expect(wrong.body.message).toMatch(/no es correcto/);
+    }
+    const locking = await count('0000').expect(400);
+    expect(locking.body.message).toMatch(/bloqueado por 15 minutos/);
+    const locked = await count('5678').expect(400);
+    expect(locked.body.message).toMatch(/bloqueado/);
+    await prisma.usuario.update({
+      where: { id: legacyUserA2.id },
+      data: { pinCajaBloqueadoHasta: null },
+    });
+    await count('5678').expect(201);
+    await call('post', '/caja/cierre', owner).expect(201);
+
+    await call('put', '/caja/configuracion', owner, { inicioDiaHora: 24 }).expect(400);
+    await call('put', '/caja/configuracion', owner, {}).expect(400);
+    const updated = await call('put', '/caja/configuracion', owner, { inicioDiaHora: 6 }).expect(
+      200,
+    );
+    expect(updated.body.inicioDiaHora).toBe(6);
+    const shifts = await call('get', '/caja/turnos', owner).expect(200);
+    expect(shifts.body[0].diaNegocio).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await call('put', '/caja/configuracion', owner, { inicioDiaHora: 0 }).expect(200);
+    // The fixed float is set from the same settings and suggested when opening.
+    await call('put', '/caja/configuracion', owner, { fondoFijo: -1 }).expect(400);
+    const float = await call('put', '/caja/configuracion', owner, { fondoFijo: 15000 }).expect(200);
+    expect(Number(float.body.fondoFijo)).toBe(15000);
+    expect(Number(float.body.umbralDiferencia)).toBe(5000);
+    await prisma.usuario.update({
+      where: { id: legacyUserA2.id },
+      data: { pinCajaHash: await bcrypt.hash(PIN, 4) },
+    });
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
   });
 });

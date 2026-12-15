@@ -87,7 +87,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     owner = {
       usuarioId: usuario.id,
       userId: user.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Owner', empresaId: shop.id, permisos: ['pedidos.gestionar'] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Owner', businessId: shop.id, permisos: ['pedidos.gestionar'] })}`,
     };
     await mp.start();
     await mp.connect(prisma, shop.id);

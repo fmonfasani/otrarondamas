@@ -32,7 +32,7 @@ describe('S-V1-02 — team invitations end to end', () => {
       sub: legacyOwner.id,
       email: `s-v1-02-owner-${suffix}@example.test`,
       nombre: 'Owner',
-      empresaId: company.id,
+      businessId: company.id,
       permisos: [],
     })}`;
 
@@ -402,7 +402,7 @@ describe('S-V1-02 — team invitations end to end', () => {
       sub: adminLegacy.id,
       email: `s-v1-02-admin-${suffix}@example.test`,
       nombre: 'Ana Admin',
-      empresaId: company.id,
+      businessId: company.id,
       permisos: [],
     })}`;
     const invite = (rol: string, n: number) =>

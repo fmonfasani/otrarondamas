@@ -34,9 +34,9 @@ describe('E4 — acciones sobre mensajes (compiled stack + real PostgreSQL)', ()
     return `${header}.${body}.${signature}`;
   };
   const ownerAuth = () =>
-    `Bearer ${sign({ sub: owner.legacyId, email: `e4-owner-${suffix}@example.test`, nombre: 'E4 owner', empresaId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'usuario' })}`;
+    `Bearer ${sign({ sub: owner.legacyId, email: `e4-owner-${suffix}@example.test`, nombre: 'E4 owner', businessId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'usuario' })}`;
   const customerAuth = (index = 0) =>
-    `Bearer ${sign({ sub: customers[index], email: `e4-customer-${index}-${suffix}@example.test`, nombre: 'E4 customer', empresaId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'cliente' })}`;
+    `Bearer ${sign({ sub: customers[index], email: `e4-customer-${index}-${suffix}@example.test`, nombre: 'E4 customer', businessId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'cliente' })}`;
 
   const waitPort = (port: number, attempts = 60) =>
     new Promise<void>((resolve, reject) => {

@@ -4,7 +4,7 @@ export interface StaffTokenClaims {
   sub: string;
   email: string;
   nombre: string;
-  empresaId: string;
+  businessId: string;
   permisos: string[];
 }
 

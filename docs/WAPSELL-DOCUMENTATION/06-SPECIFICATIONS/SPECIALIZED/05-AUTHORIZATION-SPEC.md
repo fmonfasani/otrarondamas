@@ -272,7 +272,7 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 
 | Endpoints | Declared | Effect against the matrix |
 |---|---|---|
-| `/auth/me`, `/auth/memberships`, `/auth/switch-empresa`, `/auth/validate`, `/tenants/my-empresas`, `/legajo/mi-legajo*`, `/emails/preferences`, `/i18n/*` | `AUTHENTICATED` | — |
+| `/auth/me`, `/auth/memberships`, `/auth/switch-business`, `/auth/validate`, `/tenants/my-empresas`, `/legajo/mi-legajo*`, `/emails/preferences`, `/i18n/*` | `AUTHENTICATED` | — |
 | `POST /autorizaciones`, `PATCH /caja/arqueo/:id/autorizar` (D-06: the authorizer's credentials are in the body) | `AUTHENTICATED` | — |
 | `GET /caja/estado`, `GET /caja/movimientos` · `POST /caja/apertura` · `POST /caja/arqueo` | `CASH_VIEW` · `CASH_OPEN` · `CASH_CLOSE` | Gestor de Stock denied |
 | catalogue reads, `GET /ventas/productos` | `CATALOG_VIEW` | — |

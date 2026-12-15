@@ -37,7 +37,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
       sub: legacyOwner.id,
       email: `store-v1-05-owner-${suffix}@example.test`,
       nombre: 'Owner',
-      empresaId: company.id,
+      businessId: company.id,
       permisos: [],
     })}`;
   const fillCart = async (items: Array<{ productoId: string; cantidad: number }>) => {

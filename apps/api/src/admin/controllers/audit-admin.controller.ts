@@ -97,7 +97,7 @@ export class AuditAdminController {
     ];
     const rows = logs.map((log) => [
       log.id,
-      log.empresaId,
+      log.businessId,
       log.usuarioId || '',
       log.accion,
       log.entidadAfectada,
