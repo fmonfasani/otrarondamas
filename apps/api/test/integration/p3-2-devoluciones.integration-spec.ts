@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
@@ -390,10 +391,19 @@ describe('P3-2 — devoluciones', () => {
       .set('Authorization', people.owner.auth)
       .send({ tipo: 'Egreso', monto: 50, descripcion: 'Pago a proveedor en efectivo' })
       .expect(201);
+    // D-CASH-05: whoever receives the cash confirms with their own PIN.
+    await prisma.usuario.update({
+      where: { id: people.vendedor.usuarioId },
+      data: { pinCajaHash: await bcrypt.hash('4321', 4) },
+    });
     const res = await request(BASE)
       .post('/caja/arqueo')
       .set('Authorization', people.owner.auth)
-      .send({ usuarioEntranteId: people.vendedor.usuarioId, efectivoContado: 970 })
+      .send({
+        usuarioEntranteId: people.vendedor.usuarioId,
+        efectivoContado: 970,
+        pinEntrante: '4321',
+      })
       .expect(201);
     // 1000 opening + 40 cash sales (3 + 1 units at 10) − 20 cash refund − 50 Egreso
     expect(Number(res.body.arqueo.efectivoEsperado)).toBe(970);

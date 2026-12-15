@@ -18,6 +18,7 @@ import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
 import { RejectCashCountDto } from './dto/reject-cash-count.dto';
 import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { ReverseMovementDto } from './dto/reverse-movement.dto';
+import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -98,6 +99,26 @@ export class CashRegisterController {
       dto,
       await this.resolveCompanyIdFromContext(user),
       user.id,
+    );
+  }
+
+  // D-CASH-05: each person's own PIN to receive the cash. Only about oneself, so no extra permission.
+  @CanonicalPermission(AUTHENTICATED)
+  @Get('pin')
+  async pinStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.cashRegisterService.pinStatus(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+    );
+  }
+
+  @CanonicalPermission(AUTHENTICATED)
+  @Put('pin')
+  async setPin(@Body() dto: SetCashPinDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.cashRegisterService.setPin(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+      dto,
     );
   }
 

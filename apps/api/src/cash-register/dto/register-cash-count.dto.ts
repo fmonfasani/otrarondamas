@@ -6,7 +6,9 @@ import {
   IsNumber,
   IsOptional,
   IsPositive,
+  IsString,
   IsUUID,
+  Matches,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +39,11 @@ export class RegisterCashCountDto {
   @IsNumber()
   @Min(0)
   efectivoContado: number;
+
+  // D-CASH-05: the 4-digit PIN of whoever receives the cash, typed by them.
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'El PIN tiene que tener 4 números' })
+  pinEntrante: string;
 
   // D-CASH-11: optional; when sent, it has to add up to efectivoContado.
   @IsOptional()
