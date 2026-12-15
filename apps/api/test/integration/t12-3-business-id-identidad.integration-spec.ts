@@ -1,6 +1,9 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «identidad» (D1 §4.4): the Prisma field businessId is now the column
  * "businessId" in Usuario, UserEmpresa, AuditLog, PedidoWapsell and DevTicket. "empresaId" stays
  * nullable, filled by the phase 2 trigger, so the previous image (which writes only "empresaId")
@@ -21,10 +24,10 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
   let A: string;
   let B: string;
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const pair = async (table: 'Usuario' | 'UserEmpresa', id: string) => {
     const rows = await system.$queryRawUnsafe<Pair[]>(
-      `SELECT "empresaId", "businessId" FROM "${table}" WHERE "id" = $1`,
+      `SELECT "businessId" FROM "${table}" WHERE "id" = $1`,
       id,
     );
     return rows[0];
@@ -74,7 +77,7 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in 4 tables; DevTicket keeps both optional', async () => {
+  it('"businessId" is required and "empresaId" is gone in 4 tables; DevTicket keeps it optional', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -86,7 +89,6 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
     expect(columns).toEqual(
       DOMAIN.flatMap((table) => [
         { table, column: 'businessId', nullable: table === 'DevTicket' ? 'YES' : 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
       ]),
     );
   });
@@ -115,9 +117,9 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
     expect(fks).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
+  it('the API writes "businessId"; its upsert works', async () => {
     const created = await user(A, 'api');
-    expect(await pair('Usuario', created.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await pair('Usuario', created.id)).toEqual({ businessId: A });
 
     const where = { usuarioId_businessId: { usuarioId: created.id, businessId: A } };
     const membership = await system.userEmpresa.upsert({
@@ -126,7 +128,7 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
       update: { role: 'admin' },
       select: { id: true },
     });
-    expect(await pair('UserEmpresa', membership.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await pair('UserEmpresa', membership.id)).toEqual({ businessId: A });
     const again = await system.userEmpresa.upsert({
       where,
       create: { usuarioId: created.id, businessId: A },
@@ -134,19 +136,6 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
       select: { id: true, role: true },
     });
     expect(again).toEqual({ id: membership.id, role: 'admin' });
-  });
-
-  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
-    const created = await user(B, 'vieja');
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "UserEmpresa" ("id", "usuarioId", "empresaId", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${created.id}, ${B}, now())
-      ON CONFLICT ("usuarioId", "businessId") DO UPDATE SET "role" = 'admin'
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await pair('UserEmpresa', id)).toEqual({ empresaId: B, businessId: B });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
   });
 
   it('the composite keys refuse a membership of one business for a user of another', async () => {

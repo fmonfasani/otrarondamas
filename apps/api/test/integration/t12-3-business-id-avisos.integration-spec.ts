@@ -2,6 +2,9 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { deleteStoreCompanies } from './helpers/store-catalog.fixture';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «avisos y métricas» (D1 §4.4): the Prisma field businessId is now the column
  * "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous image
  * (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved to
@@ -33,10 +36,10 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
   let A: string;
   let B: string;
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const phonePair = async (id: string) => {
     const rows = await system.$queryRaw<Pair[]>`
-      SELECT "empresaId", "businessId" FROM "PhoneNumber" WHERE "id" = ${id}`;
+      SELECT "businessId" FROM "PhoneNumber" WHERE "id" = ${id}`;
     return rows[0];
   };
   const rejection = async (promise: Promise<unknown>) => {
@@ -78,7 +81,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in the 14 tables', async () => {
+  it('"businessId" is required and "empresaId" is gone in the 14 tables', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -88,10 +91,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      DOMAIN.flatMap((table) => [
-        { table, column: 'businessId', nullable: 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
-      ]),
+      DOMAIN.flatMap((table) => [{ table, column: 'businessId', nullable: 'NO' }]),
     );
   });
 
@@ -115,7 +115,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
     expect(indexes).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
+  it('the API writes "businessId"; its upsert works', async () => {
     const phoneNumber = `+54911${suffix % 100_000_000}`;
     const where = { businessId_phoneNumber: { businessId: A, phoneNumber } };
     const created = await system.phoneNumber.upsert({
@@ -123,26 +123,13 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
       create: { businessId: A, phoneNumber },
       update: { isPrimary: true },
     });
-    expect(await phonePair(created.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await phonePair(created.id)).toEqual({ businessId: A });
     const updated = await system.phoneNumber.upsert({
       where,
       create: { businessId: A, phoneNumber },
       update: { isPrimary: true },
     });
     expect(updated).toMatchObject({ id: created.id, isPrimary: true });
-  });
-
-  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
-    const phoneNumber = `+54922${suffix % 100_000_000}`;
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "PhoneNumber" ("id", "empresaId", "phoneNumber", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${A}, ${phoneNumber}, now())
-      ON CONFLICT ("businessId", "phoneNumber") DO UPDATE SET "isPrimary" = true
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await phonePair(id)).toEqual({ empresaId: A, businessId: A });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
   });
 
   it('the new composite keys refuse another business on the "businessId" column', async () => {

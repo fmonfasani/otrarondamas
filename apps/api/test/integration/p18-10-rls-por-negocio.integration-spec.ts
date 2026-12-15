@@ -75,7 +75,7 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
         AND (c.relname IN ('Empresa', 'RoleTemplate') OR EXISTS (
           SELECT 1 FROM information_schema.columns k
           WHERE k.table_schema = 'public' AND k.table_name = c.relname
-            AND k.column_name IN ('empresaId', 'businessId')))
+            AND k.column_name = 'businessId'))
       ORDER BY 1`;
     expect(tables.length).toBeGreaterThanOrEqual(80);
     expect(tables.filter((t) => !t.rls || t.policies === 0).map((t) => t.table)).toEqual([]);
@@ -93,7 +93,7 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
   it('with no business fixed, wapsell_app sees nothing and cannot write (fails closed)', async () => {
     expect(
       count(
-        await app.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "empresaId" = ${A.id}`,
+        await app.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "businessId" = ${A.id}`,
       ),
     ).toBe(0);
     expect(
@@ -108,7 +108,7 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
     ).toBe(1); // ...and the row is untouched
     expect(
       await failure(
-        app.$executeRaw`INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
+        app.$executeRaw`INSERT INTO "Familia" ("id", "businessId", "nombre", "prefijo", "updatedAt")
                         VALUES (gen_random_uuid()::text, ${A.id}, 'P18-10 sin negocio', 'SNG', now())`,
       ),
     ).toMatch(/row-level security/);
@@ -118,12 +118,12 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
     const db = scoped.forCompany(A.id);
     expect(
       count(
-        await db.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "empresaId" = ${A.id}`,
+        await db.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "businessId" = ${A.id}`,
       ),
     ).toBe(1);
     expect(
       count(
-        await db.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "empresaId" = ${B.id}`,
+        await db.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "businessId" = ${B.id}`,
       ),
     ).toBe(0);
     expect(
@@ -132,14 +132,14 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
     expect(await db.$executeRaw`DELETE FROM "Lote" WHERE "productoId" = ${B.product}`).toBe(0);
     expect(
       await failure(
-        db.$executeRaw`INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
+        db.$executeRaw`INSERT INTO "Familia" ("id", "businessId", "nombre", "prefijo", "updatedAt")
                        VALUES (gen_random_uuid()::text, ${B.id}, 'P18-10 intrusa', 'INT', now())`,
       ),
     ).toMatch(/row-level security/);
     // Moving an own row to another business is refused too (WITH CHECK).
     expect(
       await failure(
-        db.$executeRaw`UPDATE "Lote" SET "empresaId" = ${B.id} WHERE "productoId" = ${A.product}`,
+        db.$executeRaw`UPDATE "Lote" SET "businessId" = ${B.id} WHERE "productoId" = ${A.product}`,
       ),
     ).toMatch(/row-level security|foreign key/);
 
@@ -152,10 +152,10 @@ describe('P18-10 — RLS por negocio (cierre de la Fase 2)', () => {
     const db = scoped.forCompany(A.id);
     const seen = await db.$transaction(async (tx) => [
       count(
-        await tx.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "empresaId" = ${A.id}`,
+        await tx.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "businessId" = ${A.id}`,
       ),
       count(
-        await tx.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "empresaId" = ${B.id}`,
+        await tx.$queryRaw`SELECT count(*)::int AS n FROM "Producto" WHERE "businessId" = ${B.id}`,
       ),
     ]);
     expect(seen).toEqual([1, 0]);

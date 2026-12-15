@@ -132,7 +132,7 @@ describe('P48 — propuestas al catálogo base (F1e E5)', () => {
 
   it('the app role cannot read proposals of other businesses nor write base catalogs', async () => {
     const leaked = await app.$queryRawUnsafe<unknown[]>(
-      'SELECT id FROM "PropuestaCatalogoBase" WHERE "empresaId" = $1',
+      'SELECT id FROM "PropuestaCatalogoBase" WHERE "businessId" = $1',
       shop,
     );
     expect(leaked).toEqual([]);

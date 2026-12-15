@@ -20,7 +20,7 @@ import { Prisma } from '@prisma/client';
  * global (D-005); they must not be filtered to one company.
  */
 /**
- * DevTicket (Gestión de Desarrollo, D-GD-1/D-GD-2) is platform-level: its nullable empresaId only
+ * DevTicket (Gestión de Desarrollo, D-GD-1/D-GD-2) is platform-level: its nullable businessId only
  * says which Business a CLIENTE ticket is about. It is never read inside a business (wapsell_app
  * has no access, db-roles/grants.sql); only the platform admin path uses it.
  */
@@ -59,7 +59,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'PollOption',
   'PollVote',
   // Business-id rename, domain «avisos y métricas» (D1 §4.4): since phase 3 the Prisma field
-  // businessId is the database column "businessId"; "empresaId" stays, filled by a trigger.
+  // businessId is the database column "businessId"; "empresaId" was dropped in phase 6b.
   'EmailCampaign',
   'EmailLog',
   'EmailPreference',
@@ -75,7 +75,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'AnalyticsDashboard',
   'AnalyticsEvent',
   // Business-id rename, domain «catálogo» (D1 §4.4): since phase 3 the Prisma field businessId is
-  // the database column "businessId"; "empresaId" stays, filled by a trigger.
+  // the database column "businessId"; "empresaId" was dropped in phase 6b.
   'Familia',
   'Subfamilia',
   'Tipo',
@@ -89,7 +89,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'PropuestaCatalogoBase',
   'ReglaFidelizacion',
   // Business-id rename, domain «personal y permisos» (D1 §4.4): since phase 3 the Prisma field
-  // businessId is the database column "businessId"; "empresaId" stays, filled by a trigger.
+  // businessId is the database column "businessId"; "empresaId" was dropped in phase 6b.
   // RoleTemplate is in the same domain but stays in GLOBAL_MODELS.
   'RolNegocio', // OR-B4-060 stage C
   'RolNegocioPermiso',
@@ -100,7 +100,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'DocumentoLegajo',
   'UsuarioPermiso',
   // Business-id rename, domain «compras e inventario» (D1 §4.4): since phase 3 the Prisma field
-  // businessId is the database column "businessId"; "empresaId" stays, filled by a trigger.
+  // businessId is the database column "businessId"; "empresaId" was dropped in phase 6b.
   'Proveedor',
   'ProductoProveedor',
   'Compra',
@@ -115,7 +115,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
   // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
-  // database column "businessId"; "empresaId" stays, filled by a trigger.
+  // database column "businessId"; "empresaId" was dropped in phase 6b.
   'Caja',
   // INIT-019 PR 4, module 4a: cash openings, counts, closings and movements.
   'AperturaCaja',
@@ -123,8 +123,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CierreCaja',
   'MovimientoCaja',
   // Business-id rename, domain «clientes, pedidos, ventas y pagos» (D1 §4.4): since phase 3 the
-  // Prisma field businessId is the database column "businessId"; "empresaId" stays, filled by a
-  // trigger.
+  // Prisma field businessId is the database column "businessId"; "empresaId" was
+  // dropped in phase 6b.
   'Cliente',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
@@ -151,7 +151,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   // INIT-019 PR 4, module 4a: payment applications.
   'AplicacionPago',
   // Business-id rename, domain «identidad» (D1 §4.4): since phase 3 the Prisma field businessId is
-  // the database column "businessId"; "empresaId" stays, filled by a trigger.
+  // the database column "businessId"; "empresaId" was dropped in phase 6b.
   'Usuario',
   'PedidoWapsell',
   'UserEmpresa',

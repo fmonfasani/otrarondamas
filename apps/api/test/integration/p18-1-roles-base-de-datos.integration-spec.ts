@@ -98,7 +98,7 @@ type RoleRow = {
     await Promise.all(
       [app, system].map((client) =>
         expect(
-          client.$executeRawUnsafe('UPDATE "AuditLog" SET "empresaId" = "empresaId" WHERE false'),
+          client.$executeRawUnsafe('UPDATE "AuditLog" SET "businessId" = "businessId" WHERE false'),
         ).rejects.toThrow(/permission denied/),
       ),
     );
