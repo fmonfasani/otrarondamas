@@ -9,6 +9,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * that point at Usuario now point at its "businessId" column, so no foreign key of the database
  * uses "empresaId" any more. DevTicket keeps both columns optional: internal tickets have no
  * business.
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = ['AuditLog', 'DevTicket', 'PedidoWapsell', 'UserEmpresa', 'Usuario'];
@@ -89,7 +91,7 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; three unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const indexes = await system.$queryRaw<Array<{ name: string; unique: boolean }>>`
       SELECT i.relname::text AS name, x.indisunique AS unique
       FROM pg_index x
@@ -98,12 +100,7 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'PedidoWapsell_empresaId_id_key',
-      'UserEmpresa_usuarioId_empresaId_key',
-      'Usuario_empresaId_id_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('no foreign key of the database uses an "empresaId" column, on either side', async () => {
@@ -139,12 +136,12 @@ describe('T12-3 — identidad usa la columna businessId (fase 3)', () => {
     expect(again).toEqual({ id: membership.id, role: 'admin' });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const created = await user(B, 'vieja');
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "UserEmpresa" ("id", "usuarioId", "empresaId", "updatedAt")
       VALUES (gen_random_uuid()::text, ${created.id}, ${B}, now())
-      ON CONFLICT ("usuarioId", "empresaId") DO UPDATE SET "role" = 'admin'
+      ON CONFLICT ("usuarioId", "businessId") DO UPDATE SET "role" = 'admin'
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await pair('UserEmpresa', id)).toEqual({ empresaId: B, businessId: B });

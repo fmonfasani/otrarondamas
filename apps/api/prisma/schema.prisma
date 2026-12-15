@@ -27,7 +27,6 @@ model AperturaCaja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model AplicacionPago {
@@ -130,13 +129,12 @@ model Autorizacion {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Caja {
   id             String           @id @default(uuid())
   businessId     String           @unique
-  empresaId         String? @unique // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; el @unique lo usa la imagen anterior y se borra en la fase 4; la columna, en la fase 6
+  empresaId         String?         // T-12 fase 3 (D1 §4.4): columna vieja, la completa el trigger; se borra en la fase 6
   nombre         String           @default("Caja Principal")
   fondoFijo      Decimal          @db.Decimal(18, 2)
   estado         EstadoCaja       @default(CERRADA)
@@ -149,7 +147,6 @@ model Caja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model CapabilityDefinition {
@@ -232,7 +229,6 @@ model CierreCaja {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): the one-to-one reference carries the business.
   @@unique([businessId, aperturaCajaId])
-  @@unique([empresaId, aperturaCajaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Cliente {
@@ -287,11 +283,8 @@ model Cliente {
   ValoracionPedido ValoracionPedido[]
 
   @@unique([businessId, email])
-  @@unique([empresaId, email]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, compradorId])
-  @@unique([empresaId, compradorId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([id, businessId])
-  @@unique([id, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Compra {
@@ -319,7 +312,6 @@ model Compra {
   RecepcionCompra        RecepcionCompra[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model CompraItem {
@@ -493,10 +485,8 @@ model CuentaCorriente {
   Pago      Pago[]
 
   @@unique([businessId, clienteId])
-  @@unique([empresaId, clienteId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Deuda {
@@ -519,7 +509,6 @@ model Deuda {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model DevolucionCliente {
@@ -555,9 +544,7 @@ model DevolucionCliente {
   Reembolso             Reembolso?
 
   @@unique([businessId, numeroDevolucion])
-  @@unique([empresaId, numeroDevolucion]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([businessId, clienteId])
   @@index([businessId, ventaId])
@@ -614,7 +601,6 @@ model Reembolso {
   Empresa           Empresa           @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, devolucionClienteId])
-  @@unique([empresaId, devolucionClienteId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([businessId, createdAt])
   @@index([estado, proximoIntento])
@@ -638,7 +624,6 @@ model DevolucionProveedor {
   DevolucionProveedorItem DevolucionProveedorItem[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model DevolucionProveedorItem {
@@ -802,7 +787,6 @@ model AnalyticsAggregation {
   Empresa     Empresa  @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, period, periodStart, eventType, eventName])
-  @@unique([empresaId, period, periodStart, eventType, eventName]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, period, periodStart])
 }
 
@@ -840,7 +824,6 @@ model Entrega {
   Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, pedidoId])
-  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Familia {
@@ -861,12 +844,9 @@ model Familia {
   Oferta            Oferta[]
 
   @@unique([businessId, nombre])
-  @@unique([empresaId, nombre]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, prefijo])
-  @@unique([empresaId, prefijo]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   /// ADR-DAT-020: lets a new reference carry the business (Oferta, stage C3).
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Invitacion {
@@ -921,11 +901,8 @@ model Legajo {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, usuarioId])
-  @@unique([empresaId, usuarioId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([clienteId, businessId])
-  @@unique([clienteId, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Lote {
@@ -950,9 +927,7 @@ model Lote {
   MovimientoStock         MovimientoStock[]
 
   @@unique([productoId, numeroLote, businessId])
-  @@unique([productoId, numeroLote, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([ubicacionId])
 }
 
@@ -1153,9 +1128,7 @@ model Pago {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, idempotencyKey])
-  @@unique([empresaId, idempotencyKey]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model PagoProveedor {
@@ -1242,9 +1215,7 @@ model Pedido {
   ValoracionPedido ValoracionPedido[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, numero])
-  @@unique([empresaId, numero]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, aceptarAntes])
   @@index([businessId, repartidorId, estado])
 }
@@ -1265,7 +1236,6 @@ model PosicionRepartidor {
   Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, pedidoId, createdAt])
   @@index([createdAt])
 }
@@ -1284,7 +1254,6 @@ model PagoRepartidor {
   Pedido       Pedido[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, repartidorId])
 }
 
@@ -1352,9 +1321,7 @@ model Presentacion {
 
   @@unique([productoId, nombre])
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, codigoBarras])
-  @@unique([empresaId, codigoBarras]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Producto {
@@ -1419,9 +1386,7 @@ model Producto {
   PropuestaCatalogoBase PropuestaCatalogoBase[]
 
   @@unique([businessId, codigoInterno])
-  @@unique([empresaId, codigoInterno]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, catalogoBaseItemId])
 }
 
@@ -1456,7 +1421,6 @@ model Oferta {
   VentaItem           VentaItem[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, hasta])
 }
 
@@ -1506,7 +1470,6 @@ model ImportacionCatalogo {
   Empresa        Empresa           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, createdAt])
 }
 
@@ -1591,9 +1554,7 @@ model Proveedor {
   Empresa             Empresa               @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, nombre])
-  @@unique([empresaId, nombre]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a
@@ -1646,7 +1607,6 @@ model RecepcionCompra {
   Usuario         Usuario           @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model ReglaFidelizacion {
@@ -1674,7 +1634,6 @@ model ReglaFidelizacion {
   VentaItem           VentaItem[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model RoleCapability {
@@ -1740,7 +1699,6 @@ model Subfamilia {
   @@unique([familiaId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Subtipo {
@@ -1762,7 +1720,6 @@ model Subtipo {
   @@unique([tipoId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model Tipo {
@@ -1785,7 +1742,6 @@ model Tipo {
   @@unique([subfamiliaId, prefijo])
   /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// OR-B4-015 / R8-INV-003 (#166): where the stock is. Every business has one main location
@@ -1807,9 +1763,7 @@ model Ubicacion {
   Lote      Lote[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, nombre])
-  @@unique([empresaId, nombre]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 model User {
@@ -1882,7 +1836,6 @@ model Usuario {
   EmailPreference                                  EmailPreference?         @relation("EmailPreference_usuario")
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// Notification Preferences - User notification settings and delivery preferences
@@ -1919,7 +1872,6 @@ model NotificationPreference {
   Empresa Empresa @relation(fields: [businessId], references: [id])
 
   @@unique([usuarioId, businessId])
-  @@unique([usuarioId, empresaId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, usuarioId])
 }
 
@@ -1960,7 +1912,6 @@ model UserEmpresa {
   Empresa Empresa @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([usuarioId, businessId])
-  @@unique([usuarioId, empresaId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([usuarioId])
   @@index([businessId])
 }
@@ -2025,9 +1976,7 @@ model Venta {
   VentaItem          VentaItem[]
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
-  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, numero])
 }
 
@@ -2060,7 +2009,6 @@ model VentaItem {
   Venta                           Venta                   @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 enum CapabilityGrantType {
@@ -2148,9 +2096,7 @@ model CheckoutPedido {
   Pedido              Pedido?        @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
-  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, venceAt])
 }
 
@@ -2181,9 +2127,7 @@ model ReembolsoPedido {
   Pago           Pago                  @relation(fields: [businessId, pagoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pagoId])
-  @@unique([empresaId, pagoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, proximoIntento])
 }
 
@@ -2467,10 +2411,8 @@ model PhoneNumber {
   smsAlerts   SMSAlert[]
 
   @@unique([businessId, phoneNumber])
-  @@unique([empresaId, phoneNumber]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([usuarioId])
   @@index([clienteId])
   @@index([businessId])
@@ -2564,10 +2506,8 @@ model EmailTemplate {
   EmailCampaign EmailCampaign[]
 
   @@unique([businessId, nombre, versionActual])
-  @@unique([empresaId, nombre, versionActual]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, tipo, activo])
 }
 
@@ -2621,12 +2561,9 @@ model EmailPreference {
   Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, email])
-  @@unique([empresaId, email]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, usuarioId])
-  @@unique([empresaId, usuarioId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@unique([clienteId, businessId])
-  @@unique([clienteId, empresaId]) // T-12 fase 3: índice viejo, queda para la imagen anterior hasta la fase 4
   @@index([businessId, suscrito])
   @@index([businessId, desuscritaEn])
 }
@@ -2704,7 +2641,6 @@ model Payment {
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, estado])
   @@index([ventaId])
   @@index([businessId, createdAt])
@@ -2980,9 +2916,7 @@ model RolNegocio {
   Permisos    RolNegocioPermiso[]
 
   @@unique([businessId, codigo])
-  @@unique([empresaId, codigo]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
 }
 
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
@@ -3023,7 +2957,6 @@ model PedidoWapsell {
   DevTicket   DevTicket?
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, createdAt])
 }
 
@@ -3502,9 +3435,7 @@ model ValoracionPedido {
   Cliente    Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@unique([businessId, pedidoId])
-  @@unique([empresaId, pedidoId]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([businessId, createdAt])
 }
 
@@ -3586,7 +3517,6 @@ model PropuestaCatalogoBase {
   Producto           Producto                @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
-  @@unique([empresaId, id]) // T-12 fase 3: lo usa el upsert de la imagen anterior; se borra en la fase 4
   @@index([estado, createdAt])
   @@index([businessId, productoId])
 }

@@ -6,6 +6,8 @@ import { deleteStoreCompanies } from './helpers/store-catalog.fixture';
  * "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous image
  * (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved to
  * "businessId"; the unique indexes on "empresaId" stay until phase 4 for the previous image's upsert.
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
@@ -93,7 +95,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; nine unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -110,18 +112,7 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'AnalyticsAggregation_empresaId_period_periodStart_eventType_key',
-      'EmailPreference_clienteId_empresaId_key',
-      'EmailPreference_empresaId_email_key',
-      'EmailPreference_empresaId_usuarioId_key',
-      'EmailTemplate_empresaId_id_key',
-      'EmailTemplate_empresaId_nombre_versionActual_key',
-      'NotificationPreference_usuarioId_empresaId_key',
-      'PhoneNumber_empresaId_id_key',
-      'PhoneNumber_empresaId_phoneNumber_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
@@ -141,12 +132,12 @@ describe('T12-3 — avisos y métricas usan la columna businessId (fase 3)', () 
     expect(updated).toMatchObject({ id: created.id, isPrimary: true });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const phoneNumber = `+54922${suffix % 100_000_000}`;
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "PhoneNumber" ("id", "empresaId", "phoneNumber", "updatedAt")
       VALUES (gen_random_uuid()::text, ${A}, ${phoneNumber}, now())
-      ON CONFLICT ("empresaId", "phoneNumber") DO UPDATE SET "isPrimary" = true
+      ON CONFLICT ("businessId", "phoneNumber") DO UPDATE SET "isPrimary" = true
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await phonePair(id)).toEqual({ empresaId: A, businessId: A });

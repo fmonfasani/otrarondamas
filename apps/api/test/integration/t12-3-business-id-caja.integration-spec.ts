@@ -8,6 +8,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * previous image's upsert, including the one register per business. The keys towards Usuario point at
  * its "businessId" column since phase 3 of «identidad». No table of another domain points at these,
  * and the domain has no plain index on "empresaId".
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = ['AperturaCaja', 'ArqueoCaja', 'Caja', 'CierreCaja', 'MovimientoCaja'];
@@ -84,7 +86,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; four unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -101,13 +103,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'AperturaCaja_empresaId_id_key',
-      'Caja_empresaId_id_key',
-      'Caja_empresaId_key',
-      'CierreCaja_empresaId_aperturaCajaId_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
@@ -134,11 +130,11 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     );
   });
 
-  it('the previous image still works: it writes only "empresaId", upserts and locks on it', async () => {
+  it('a write that names only "empresaId" still works, upserts on "businessId" and locks on "empresaId"', async () => {
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "Caja" ("id", "empresaId", "fondoFijo", "updatedAt")
       VALUES (gen_random_uuid()::text, ${B}, 0, now())
-      ON CONFLICT ("empresaId") DO UPDATE SET "fondoFijo" = 10
+      ON CONFLICT ("businessId") DO UPDATE SET "fondoFijo" = 10
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await registerPair(id)).toEqual({ empresaId: B, businessId: B });
