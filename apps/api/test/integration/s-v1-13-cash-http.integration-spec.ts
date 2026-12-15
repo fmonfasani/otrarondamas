@@ -183,6 +183,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     ],
     ['put', '/caja/configuracion', { umbralDiferencia: 5000 }],
     ['get', '/caja/turnos', undefined],
+    [
+      'post',
+      '/caja/movimientos/00000000-0000-4000-8000-000000000000/revertir',
+      { motivo: 'S-V1-13 reversión' },
+    ],
     ['post', '/caja/cierre', undefined],
     ['post', '/autorizaciones', { operacion: OPERATION, ...credentialsOf(authorizerA) }],
   ];
@@ -1153,5 +1158,64 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     } finally {
       await prisma.membership.update({ where: { id: membership.id }, data: { role: 'OWNER' } });
     }
+  });
+  it('CH-33: revertir un movimiento manual (una vez, con motivo) y contar por billete', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id, []);
+    const beforeB = await snapshotCash(companyB.id);
+    await call('post', '/caja/apertura', auth, { montoInicial: 21000 }).expect(201);
+    const gasto = await call('post', '/caja/movimientos', auth, {
+      tipo: 'Gasto',
+      monto: 300,
+    }).expect(201);
+    const path = `/caja/movimientos/${gasto.body.id}/revertir`;
+    await call('post', path, auth, { motivo: 'x' }).expect(400);
+    const reversal = await call('post', path, auth, { motivo: 'Cargado dos veces' }).expect(201);
+    expect(reversal.body.tipo).toBe('Ingreso');
+    expect(Number(reversal.body.monto)).toBe(300);
+    expect(reversal.body.revierteMovimientoId).toBe(gasto.body.id);
+    await call('post', path, auth, { motivo: 'Otra vez' }).expect(409);
+    await call('post', `/caja/movimientos/${reversal.body.id}/revertir`, auth, {
+      motivo: 'Revertir la reversión',
+    }).expect(400);
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        businessId: companyA.id,
+        accion: 'CAJA_MOVIMIENTO_REVERTIDO',
+        entidadId: gasto.body.id,
+      },
+    });
+    expect(audit).not.toBeNull();
+
+    const bills = [
+      { denominacion: 20000, cantidad: 1 },
+      { denominacion: 1000, cantidad: 1 },
+    ];
+    await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 20000,
+      detalleBilletes: bills,
+    }).expect(400);
+    const counted = await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 21000,
+      detalleBilletes: bills,
+    }).expect(201);
+    // The reversal cancels the expense: expected = 21000.
+    expect(Number(counted.body.arqueo.diferencia)).toBe(0);
+    expect(counted.body.arqueo.detalleBilletes).toEqual(bills);
+    await call('post', '/caja/cierre', auth).expect(201);
+    // A closed shift's movements are not reversed anymore.
+    const other = await prisma.movimientoCaja.findFirstOrThrow({
+      where: {
+        businessId: companyA.id,
+        tipo: 'Gasto',
+        revierteMovimientoId: null,
+        RevertidoPor: null,
+      },
+    });
+    await call('post', `/caja/movimientos/${other.id}/revertir`, auth, {
+      motivo: 'Turno cerrado',
+    }).expect(400);
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
   });
 });

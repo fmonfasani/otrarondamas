@@ -27,6 +27,8 @@ interface Movement {
   monto: string;
   descripcion: string | null;
   createdAt: string;
+  /** D-CASH-08: set when this movement reverses another one. */
+  revierteMovimientoId?: string | null;
 }
 /** D-CASH-15: one row of GET /caja/turnos (the API already filters by role). */
 export interface ShiftRow {
@@ -72,6 +74,29 @@ export const MOVEMENT_TYPES = [
   { value: 'Gasto', label: 'Gasto' },
   { value: 'Retiro', label: 'Retiro' },
 ];
+/** D-CASH-08: manual movements can be reversed once; a reversal is not reversed again. */
+export function canReverse(movement: Movement, movements: ReadonlyArray<Movement>): boolean {
+  if (!MOVEMENT_TYPES.some((type) => type.value === movement.tipo)) return false;
+  if (movement.revierteMovimientoId) return false;
+  return !movements.some((other) => other.revierteMovimientoId === movement.id);
+}
+
+/** D-CASH-11: Argentine bills offered for the optional count by denomination. */
+export const BILL_DENOMINATIONS = [20000, 10000, 2000, 1000, 500, 200, 100, 50, 20, 10] as const;
+
+/** Lines of the optional count by denomination (fields `billete_<value>`), and their total. */
+export function billsFromForm(form: { get(name: string): FormDataEntryValue | null }) {
+  const lines: Array<{ denominacion: number; cantidad: number }> = [];
+  for (const denominacion of BILL_DENOMINATIONS) {
+    const raw = String(form.get(`billete_${denominacion}`) ?? '').trim();
+    if (!raw) continue;
+    const cantidad = Number(raw);
+    if (!Number.isInteger(cantidad) || cantidad < 0) return { error: true as const, lines: [], total: 0 };
+    if (cantidad > 0) lines.push({ denominacion, cantidad });
+  }
+  const total = lines.reduce((sum, line) => sum + line.denominacion * line.cantidad, 0);
+  return { error: false as const, lines, total };
+}
 /** Cash that leaves the drawer; a cash refund (Devolucion) is also an outflow, as the API counts it. */
 const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
 
@@ -149,14 +174,21 @@ export async function action({ request }: ActionFunctionArgs) {
         return data<ActionData>({ ok: true, message: 'Movimiento registrado.' });
       }
       case 'count': {
-        const efectivoContado = amount(form.get('efectivoContado'));
+        const bills = billsFromForm(form);
+        if (bills.error) return data<ActionData>({ ok: false, message: 'Las cantidades de billetes tienen que ser números enteros.' }, { status: 400 });
+        const typed = String(form.get('efectivoContado') ?? '').trim();
+        // D-CASH-11: with a count by bill the total may be left empty; if both are typed they must match.
+        const efectivoContado = typed ? amount(typed) : bills.lines.length ? bills.total : Number.NaN;
+        if (bills.lines.length && efectivoContado !== bills.total) {
+          return data<ActionData>({ ok: false, message: `El detalle por billete suma ${formatMoney(bills.total)} y no coincide con el efectivo contado.` }, { status: 400 });
+        }
         const usuarioEntranteId = String(form.get('usuarioEntranteId') ?? '');
         if (!(efectivoContado >= 0) || !usuarioEntranteId) {
           return data<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
         }
         const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
           method: 'POST',
-          body: JSON.stringify({ usuarioEntranteId, efectivoContado }),
+          body: JSON.stringify({ usuarioEntranteId, efectivoContado, ...(bills.lines.length ? { detalleBilletes: bills.lines } : {}) }),
         });
         return data<ActionData>({
           ok: true,
@@ -202,6 +234,18 @@ export async function action({ request }: ActionFunctionArgs) {
             ? 'Diferencia rechazada. La caja vuelve a estar abierta: revisá y volvé a contar.'
             : 'Diferencia autorizada. Ya podés cerrar la caja.',
         });
+      }
+      case 'reverse': {
+        const movementId = String(form.get('movimientoId') ?? '');
+        const motivo = String(form.get('motivo') ?? '').trim();
+        if (!movementId || motivo.length < 3) {
+          return data<ActionData>({ ok: false, message: 'Para revertir un movimiento escribí el motivo.' }, { status: 400 });
+        }
+        await apiRequest(token, `/caja/movimientos/${encodeURIComponent(movementId)}/revertir`, {
+          method: 'POST',
+          body: JSON.stringify({ motivo }),
+        });
+        return data<ActionData>({ ok: true, message: 'Movimiento revertido.' });
       }
       case 'settings': {
         const umbralDiferencia = amount(form.get('umbralDiferencia'));
@@ -354,6 +398,7 @@ export default function CashPage() {
                       <th>Tipo</th>
                       <th>Descripción</th>
                       <th className="is-num">Monto</th>
+                      <th><span className="ws-sr-only">Acciones</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -369,6 +414,22 @@ export default function CashPage() {
                           <td className="is-num ws-table__strong">
                             {out ? '−' : '+'}
                             {formatMoney(movement.monto)}
+                          </td>
+                          <td>
+                            {canReverse(movement, movements) && (
+                              <details>
+                                <summary>Revertir</summary>
+                                <Form method="post" className="ws-form">
+                                  <input type="hidden" name="intent" value="reverse" />
+                                  <input type="hidden" name="movimientoId" value={movement.id} />
+                                  <label className="ws-field">
+                                    <span className="ws-field__label">Motivo</span>
+                                    <span className="ws-field__control"><input name="motivo" required minLength={3} maxLength={200} /></span>
+                                  </label>
+                                  <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Revertir movimiento</button>
+                                </Form>
+                              </details>
+                            )}
                           </td>
                         </tr>
                       );
@@ -424,8 +485,18 @@ export default function CashPage() {
                   </label>
                   <label className="ws-field">
                     <span className="ws-field__label">Efectivo contado</span>
-                    <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" required /></span>
+                    <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" /></span>
                   </label>
+                  <details>
+                    <summary>Contar por billete (opcional)</summary>
+                    <p className="ws-field__hint">Si completás los billetes podés dejar vacío el total: se calcula solo.</p>
+                    {BILL_DENOMINATIONS.map((value) => (
+                      <label key={value} className="ws-field">
+                        <span className="ws-field__label">Billetes de {formatMoney(value)}</span>
+                        <span className="ws-field__control"><input name={`billete_${value}`} inputMode="numeric" /></span>
+                      </label>
+                    ))}
+                  </details>
                   <p className="ws-field__hint">Contá el efectivo sin mirar el esperado: lo vas a ver después de registrar el arqueo.</p>
                   <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
                 </Form>

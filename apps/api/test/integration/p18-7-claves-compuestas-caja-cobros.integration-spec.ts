@@ -143,8 +143,8 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
       ORDER BY 1`;
 
     // AperturaCaja 2, ArqueoCaja 6 (rechazadoPorId, SSD-CASH-001 D-CASH-04), CierreCaja 2,
-    // MovimientoCaja 3, Autorizacion 1, CuentaCorriente 1, Deuda 3, Pago 4, AplicacionPago 2.
-    expect(fks).toHaveLength(24);
+    // MovimientoCaja 4 (revierteMovimientoId, D-CASH-08), Autorizacion 1, CuentaCorriente 1, Deuda 3, Pago 4, AplicacionPago 2.
+    expect(fks).toHaveLength(25);
     const wrong = fks
       .filter((fk) => {
         // T-12 fase 3 (D1 §4.4): las tablas de caja y Autorizacion llevan "businessId"; las de cobros
