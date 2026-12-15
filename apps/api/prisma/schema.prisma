@@ -1946,7 +1946,8 @@ model Venta {
 
   @@unique([businessId, id])
   @@unique([businessId, pedidoId])
-  @@index([businessId, numero])
+  /// D-SAL-03: assigned by the "Venta_numerar" trigger, unique per business.
+  @@unique([businessId, numero])
 }
 
 model VentaItem {

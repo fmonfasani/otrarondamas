@@ -229,15 +229,6 @@ export class SalesService {
     const db = this.prismaFactory.forCompany(companyId);
 
     return db.$transaction(async (tx) => {
-      // Inc-3 (D-VTA-10/A): sequential number per company inside the
-      // transaction — SELECT MAX + 1 with implicit row locking in Postgres's
-      // serializable transaction.
-      const maxNumber = await tx.venta.aggregate({
-        where: { businessId: companyId },
-        _max: { numero: true },
-      });
-      const sequenceNumber = (maxNumber._max.numero ?? 0) + 1;
-
       const sale = await tx.venta.create({
         data: {
           businessId: companyId,
@@ -245,7 +236,7 @@ export class SalesService {
           clienteId: dto.clienteId,
           canal: dto.canal,
           total,
-          numero: sequenceNumber,
+          // D-SAL-03: the "Venta_numerar" trigger assigns the number per business.
           estado: 'CONFIRMADA',
           idempotencyKey: dto.idempotencyKey ?? null,
           medioPagoDescuento: discountedMethod,
@@ -278,7 +269,7 @@ export class SalesService {
           entidadAfectada: 'Venta',
           entidadId: sale.id,
           valoresPosteriores: {
-            numero: sequenceNumber,
+            numero: sale.numero,
             total: total.toString(),
             canal: dto.canal,
             items: dto.items.length,
