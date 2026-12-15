@@ -6,9 +6,8 @@ import { deleteStoreCompanies } from './helpers/store-catalog.fixture';
 /**
  * T-12, phase 4a (D1 §4.4): row-level security by business reads "businessId". Every policy that
  * compared "empresaId" with app.business_id was dropped and created again, with the same name,
- * command and roles, over "businessId". The previous image still writes some rows naming only
- * "empresaId" in raw SQL: the phase 2 trigger fills "businessId" before the WITH CHECK runs, so
- * those writes keep working, and a write for another business is still refused.
+ * command and roles, over "businessId". A raw write for the own business passes and one for
+ * another business is refused. Since phase 6b the column "empresaId" is gone.
  */
 describe('T12-4a — la seguridad por negocio lee businessId (fase 4a)', () => {
   let system: PrismaService;
@@ -80,11 +79,11 @@ describe('T12-4a — la seguridad por negocio lee businessId (fase 4a)', () => {
     expect(tables.map((t) => t.table)).toEqual(['DevTicket']);
   });
 
-  it('a write that names only "empresaId" passes for its own business and is refused for another', async () => {
+  it('a raw write passes for its own business and is refused for another', async () => {
     const db = scoped.forCompany(A);
     const own = `T12-4A propia ${suffix}`;
     expect(
-      await db.$executeRaw`INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
+      await db.$executeRaw`INSERT INTO "Familia" ("id", "businessId", "nombre", "prefijo", "updatedAt")
                            VALUES (gen_random_uuid()::text, ${A}, ${own}, 'PRO', now())`,
     ).toBe(1);
     const written = await system.familia.findFirstOrThrow({
@@ -96,7 +95,7 @@ describe('T12-4a — la seguridad por negocio lee businessId (fase 4a)', () => {
 
     expect(
       await failure(
-        db.$executeRaw`INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
+        db.$executeRaw`INSERT INTO "Familia" ("id", "businessId", "nombre", "prefijo", "updatedAt")
                        VALUES (gen_random_uuid()::text, ${B}, ${`T12-4A intrusa ${suffix}`}, 'INT', now())`,
       ),
     ).toMatch(/row-level security/);

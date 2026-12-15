@@ -1,6 +1,9 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «caja» (D1 §4.4): the Prisma field businessId is now the column
  * "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous image
  * (which writes only "empresaId" and locks the register with raw SQL on "empresaId") keeps working.
@@ -21,10 +24,10 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
   let B: string;
   let userOfA: string;
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const registerPair = async (id: string) => {
     const rows = await system.$queryRaw<Pair[]>`
-      SELECT "empresaId", "businessId" FROM "Caja" WHERE "id" = ${id}`;
+      SELECT "businessId" FROM "Caja" WHERE "id" = ${id}`;
     return rows[0];
   };
   const rejection = async (promise: Promise<unknown>) => {
@@ -69,7 +72,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in the 5 tables', async () => {
+  it('"businessId" is required and "empresaId" is gone in the 5 tables', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -79,10 +82,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      DOMAIN.flatMap((table) => [
-        { table, column: 'businessId', nullable: 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
-      ]),
+      DOMAIN.flatMap((table) => [{ table, column: 'businessId', nullable: 'NO' }]),
     );
   });
 
@@ -119,9 +119,9 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     expect(fks).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; one register per business', async () => {
+  it('the API writes "businessId"; one register per business', async () => {
     const register = await system.caja.create({ data: { businessId: A, fondoFijo: 0 } });
-    expect(await registerPair(register.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await registerPair(register.id)).toEqual({ businessId: A });
     expect(
       await system.caja.findUnique({ where: { businessId: A }, select: { id: true } }),
     ).toEqual({ id: register.id });
@@ -130,27 +130,9 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
     );
   });
 
-  it('a write that names only "empresaId" still works, upserts on "businessId" and locks on "empresaId"', async () => {
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "Caja" ("id", "empresaId", "fondoFijo", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${B}, 0, now())
-      ON CONFLICT ("businessId") DO UPDATE SET "fondoFijo" = 10
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await registerPair(id)).toEqual({ empresaId: B, businessId: B });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
-
-    const locked = await system.$transaction(
-      (tx) => tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "Caja" WHERE "empresaId" = ${B} FOR UPDATE`,
-    );
-    expect(locked).toEqual([{ id }]);
-  });
-
   it('the composite keys refuse a cash opening on the register of another business', async () => {
-    const registerOfB = await system.caja.findUniqueOrThrow({
-      where: { businessId: B },
+    const registerOfB = await system.caja.create({
+      data: { businessId: B, fondoFijo: 0 },
       select: { id: true },
     });
     expect(
@@ -170,7 +152,7 @@ describe('T12-3 — caja usa la columna businessId (fase 3)', () => {
       select: { id: true },
     });
     const rows = await system.$queryRaw<Pair[]>`
-      SELECT "empresaId", "businessId" FROM "AperturaCaja" WHERE "id" = ${opening.id}`;
-    expect(rows[0]).toEqual({ empresaId: A, businessId: A });
+      SELECT "businessId" FROM "AperturaCaja" WHERE "id" = ${opening.id}`;
+    expect(rows[0]).toEqual({ businessId: A });
   });
 });

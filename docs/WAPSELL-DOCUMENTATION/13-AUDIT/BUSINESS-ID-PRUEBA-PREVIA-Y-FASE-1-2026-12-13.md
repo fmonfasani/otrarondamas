@@ -558,3 +558,25 @@ D1 §4.4, fila 6 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-1
 **Comprobado en local:** `tsc -p tsconfig.build.json` sin errores; `tsc` completo con 1 error más que main, en `test/migrations/business-migration.spec.ts`, que ya no compilaba (usa `prisma.business`, que no existe) y no corre en ninguna suite; 124 suites unitarias en verde; integración en verde.
 
 **Vuelta atrás:** revertir el PR. No toca la base.
+
+## 25. Fase 6b: se borran la columna `"empresaId"` y su trigger (PR aparte, en borrador; **espera el sí del Owner y un backup del día**)
+
+D1 §4.4, fila 6 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md:145`). Clase C: **irreversible sin datos**.
+
+**Migración** `apps/api/prisma/migrations/20261215130000_business_id_fase_6b_borrar_empresaid/migration.sql`, en una transacción:
+1. Las cuatro funciones de trigger que todavía nombraban `"empresaId"` pasan a `"businessId"`: `wapsell_proteger_cuentas_internas` (`20261118060000_negocio_interno/migration.sql:29`), `wapsell_ubicacion_principal_de_empresa` y `wapsell_lote_ubicacion_principal` (`20261120010000_ubicacion_principal/migration.sql:53` y `:67`) y `wapsell_numerar_pedido` (`20261214090000_business_id_fase_3_cobros/migration.sql:390`, que caía a `"empresaId"` para la imagen anterior).
+2. `DevTicket_interno_check` (`20261208010000_gestion_desarrollo_tickets/migration.sql:121`) pasa a `"businessId"`, con el mismo nombre y la misma regla.
+3. En las 77 tablas: `DROP TRIGGER "<Tabla>_sincronizar_business_id"` y `DROP COLUMN "empresaId"`.
+4. `DROP FUNCTION wapsell_sincronizar_business_id()`.
+
+Relevado en la base local con todas las migraciones hasta main (fases 4a, 4b, 4c y caja): sobre `"empresaId"` no quedaba ninguna FK, índice, política ni vista; el único constraint era el `CHECK` del punto 2, y las únicas funciones que la nombraban eran las cinco de arriba. Ningún índice ni constraint tiene `empresaId` en el nombre, así que no hay nada que renombrar.
+
+**Código:** `schema.prisma` pierde las 77 líneas `empresaId String? @ignore`. `migrate-categoria-a-jerarquia.ts` (script viejo, no corre en el deploy) filtra por `"businessId"`. `customers.service.ts` sigue descartando `empresaId` del DTO, como nombre viejo. Las pruebas `t12-3-*` y `t12-4a` dejan de escribir solo `"empresaId"` y de comparar las dos columnas; `t12-2-business-id-columna-doble` se borra (probaba el trigger que se va) y entra `t12-6b-business-id-sin-empresaid`.
+
+**Orden de deploy:** primero 6a en producción (la imagen de rollback de 6b tiene que ser una que no lea la columna); después 6b, con el sí explícito del Owner y un backup restaurable verificado del mismo día. `deploy-docker.sh:117-123` hace además un `pg_dump` y lo lista antes de aplicar cualquier migración pendiente.
+
+**Comprobado en local:** la migración corre sobre una copia de la base con todos los datos de prueba (`pg_dump` de la base de integración), como `wapsell_owner`, y deja 0 columnas `empresaId`, 0 triggers de sincronización, 0 funciones que la nombren y el `CHECK` sobre `businessId`. Con `prisma migrate deploy` sobre una copia de la base con todas las migraciones de `main` del 2026-12-15 (incluidas las de caja `20261215050000` y `20261215060000`), `prisma migrate diff` contra este `schema.prisma` da "No difference detected"; build sin errores, unit 903 pasadas e integración 159 suites (1285 pruebas) pasadas sobre esa base.
+
+La migración se llama `20261215130000_…` para quedar después de las dos de caja que ya están en producción.
+
+**Vuelta atrás:** restaurar el backup. Volver a la imagen de 6a no alcanza para recuperar los datos de la columna, pero esa imagen funciona sin ella.

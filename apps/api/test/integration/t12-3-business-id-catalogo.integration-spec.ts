@@ -2,6 +2,9 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalog.fixture';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «catálogo» (D1 §4.4): the Prisma field businessId is now the column
  * "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous image
  * (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved to
@@ -33,10 +36,10 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
   let A: string;
   let B: string;
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const familyPair = async (id: string) => {
     const rows = await system.$queryRaw<Pair[]>`
-      SELECT "empresaId", "businessId" FROM "Familia" WHERE "id" = ${id}`;
+      SELECT "businessId" FROM "Familia" WHERE "id" = ${id}`;
     return rows[0];
   };
   const rejection = async (promise: Promise<unknown>) => {
@@ -72,7 +75,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in the 12 tables', async () => {
+  it('"businessId" is required and "empresaId" is gone in the 12 tables', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -82,10 +85,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      DOMAIN.flatMap((table) => [
-        { table, column: 'businessId', nullable: 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
-      ]),
+      DOMAIN.flatMap((table) => [{ table, column: 'businessId', nullable: 'NO' }]),
     );
   });
 
@@ -119,7 +119,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     expect(fks).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
+  it('the API writes "businessId"; its upsert works', async () => {
     const nombre = `T12-3C api ${suffix}`;
     const where = { businessId_nombre: { businessId: A, nombre } };
     const created = await system.familia.upsert({
@@ -127,26 +127,13 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
       create: { businessId: A, nombre, prefijo: 'TCA' },
       update: { orden: 1 },
     });
-    expect(await familyPair(created.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await familyPair(created.id)).toEqual({ businessId: A });
     const updated = await system.familia.upsert({
       where,
       create: { businessId: A, nombre, prefijo: 'TCA' },
       update: { orden: 1 },
     });
     expect(updated).toMatchObject({ id: created.id, orden: 1 });
-  });
-
-  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
-    const nombre = `T12-3C vieja ${suffix}`;
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${A}, ${nombre}, 'TCV', now())
-      ON CONFLICT ("businessId", "nombre") DO UPDATE SET "orden" = 2
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await familyPair(id)).toEqual({ empresaId: A, businessId: A });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
   });
 
   it('the new composite keys refuse another business, inside the catalog and from another domain', async () => {
@@ -171,8 +158,8 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     // target is Producto("businessId", "id").
     const productOfA = await createStoreProduct(system, A, 'T12-3C', 'A', suffix);
     const productOfB = await createStoreProduct(system, B, 'T12-3C', 'B', suffix);
-    const lot = (empresaId: string, productoId: string, numeroLote: string) =>
-      system.lote.create({ data: { businessId: empresaId, productoId, numeroLote, cantidad: 1 } });
+    const lot = (businessId: string, productoId: string, numeroLote: string) =>
+      system.lote.create({ data: { businessId, productoId, numeroLote, cantidad: 1 } });
     expect(await rejection(lot(A, productOfB.id, `T12-3C-I-${suffix}`))).toBe('P2003');
     expect(await rejection(lot(A, productOfA.id, `T12-3C-P-${suffix}`))).toBe('written');
   });

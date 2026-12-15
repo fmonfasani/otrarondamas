@@ -188,7 +188,7 @@ async function main() {
       `SELECT p.id, p."categoriaId", c.nombre AS "categoriaNombre"
        FROM "Producto" p
        JOIN "Categoria" c ON c.id = p."categoriaId"
-       WHERE p."empresaId" = $1 AND p."familiaId" IS NULL`,
+       WHERE p."businessId" = $1 AND p."familiaId" IS NULL`,
       company.id,
     );
     console.log(`  Productos a migrar: ${products.length}`);

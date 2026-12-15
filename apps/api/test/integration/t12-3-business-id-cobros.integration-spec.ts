@@ -1,6 +1,9 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «clientes, pedidos, ventas y pagos» (D1 §4.4): the Prisma field businessId
  * is now the column "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the
  * previous image (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved
@@ -48,10 +51,10 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
   let A: string;
   let B: string;
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const pair = async (table: 'Cliente' | 'Pedido', id: string) => {
     const rows = await system.$queryRawUnsafe<Pair[]>(
-      `SELECT "empresaId", "businessId" FROM "${table}" WHERE "id" = $1`,
+      `SELECT "businessId" FROM "${table}" WHERE "id" = $1`,
       id,
     );
     return rows[0];
@@ -106,7 +109,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in the 22 tables', async () => {
+  it('"businessId" is required and "empresaId" is gone in the 22 tables', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -116,10 +119,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
         AND column_name IN ('empresaId', 'businessId')
       ORDER BY table_name::text COLLATE "C", column_name::text COLLATE "C"`;
     expect(columns).toEqual(
-      DOMAIN.flatMap((table) => [
-        { table, column: 'businessId', nullable: 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
-      ]),
+      DOMAIN.flatMap((table) => [{ table, column: 'businessId', nullable: 'NO' }]),
     );
   });
 
@@ -156,7 +156,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     expect(fks).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
+  it('the API writes "businessId"; its upsert works', async () => {
     const email = `t12-3v-api-${suffix}@example.test`;
     const where = { businessId_email: { businessId: A, email } };
     const created = await system.cliente.upsert({
@@ -164,7 +164,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
       create: { businessId: A, nombre: 'T12-3V api', email },
       update: { telefono: '1' },
     });
-    expect(await pair('Cliente', created.id)).toEqual({ empresaId: A, businessId: A });
+    expect(await pair('Cliente', created.id)).toEqual({ businessId: A });
     const updated = await system.cliente.upsert({
       where,
       create: { businessId: A, nombre: 'T12-3V api', email },
@@ -173,32 +173,19 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     expect(updated).toMatchObject({ id: created.id, telefono: '1' });
   });
 
-  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
-    const email = `t12-3v-vieja-${suffix}@example.test`;
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "Cliente" ("id", "empresaId", "nombre", "email", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${A}, 'T12-3V vieja', ${email}, now())
-      ON CONFLICT ("businessId", "email") DO UPDATE SET "telefono" = '2'
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await pair('Cliente', id)).toEqual({ empresaId: A, businessId: A });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
-  });
-
-  it('orders are numbered per business, whichever image writes them', async () => {
+  it('orders are numbered per business, also when raw SQL writes them', async () => {
     const customerOfB = await customer(B, 'numeros');
     const first = await order(B, customerOfB.id);
     const second = await order(B, customerOfB.id);
     expect([first.numero, second.numero]).toEqual([1, 2]);
-    expect(await pair('Pedido', first.id)).toEqual({ empresaId: B, businessId: B });
+    expect(await pair('Pedido', first.id)).toEqual({ businessId: B });
 
-    const [old] = await system.$queryRaw<Array<{ id: string; numero: number }>>`
-      INSERT INTO "Pedido" ("id", "empresaId", "clienteId", "canalOrigen", "total", "updatedAt")
+    const [raw] = await system.$queryRaw<Array<{ id: string; numero: number }>>`
+      INSERT INTO "Pedido" ("id", "businessId", "clienteId", "canalOrigen", "total", "updatedAt")
       VALUES (gen_random_uuid()::text, ${B}, ${customerOfB.id}, 'WEB', 0, now())
       RETURNING "id", "numero"`;
-    expect(old.numero).toBe(3);
-    expect(await pair('Pedido', old.id)).toEqual({ empresaId: B, businessId: B });
+    expect(raw.numero).toBe(3);
+    expect(await pair('Pedido', raw.id)).toEqual({ businessId: B });
   });
 
   it('the composite keys refuse an order of one business for a customer of another', async () => {

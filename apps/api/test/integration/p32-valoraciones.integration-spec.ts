@@ -101,7 +101,7 @@ describe('P32 — valoraciones de pedidos', () => {
 
   it('refuses stars outside 1–5 in the database itself', async () => {
     await expect(
-      prisma.$executeRaw`INSERT INTO "ValoracionPedido" ("id","empresaId","pedidoId","clienteId","estrellas") VALUES (gen_random_uuid()::text, ${companies[0]}, ${onTheWayA}, ${customerA}, 6)`,
+      prisma.$executeRaw`INSERT INTO "ValoracionPedido" ("id","businessId","pedidoId","clienteId","estrellas") VALUES (gen_random_uuid()::text, ${companies[0]}, ${onTheWayA}, ${customerA}, 6)`,
     ).rejects.toThrow();
   });
 });

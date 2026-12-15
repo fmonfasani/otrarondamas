@@ -1,6 +1,9 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
+ * Since T-12 phase 6b the column "empresaId" and its sync trigger are gone: the checks below that
+ * named it now find it absent, and the writes of the previous image (only "empresaId") are gone.
+ *
  * T-12, phase 3, domain «personal y permisos» (D1 §4.4): the Prisma field businessId is now the
  * column "businessId". "empresaId" stays nullable, filled by the phase 2 trigger, so the previous
  * image (which writes only "empresaId") keeps working. Foreign keys and plain indexes moved to
@@ -31,10 +34,10 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
   let A: { id: string; usuario: string };
   let B: { id: string; usuario: string };
 
-  type Pair = { empresaId: string | null; businessId: string | null };
+  type Pair = { businessId: string | null };
   const rolePair = async (id: string) => {
     const rows = await system.$queryRaw<Pair[]>`
-      SELECT "empresaId", "businessId" FROM "RolNegocio" WHERE "id" = ${id}`;
+      SELECT "businessId" FROM "RolNegocio" WHERE "id" = ${id}`;
     return rows[0];
   };
   const rejection = async (promise: Promise<unknown>) => {
@@ -85,7 +88,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     await system.$disconnect();
   });
 
-  it('"businessId" is required and "empresaId" optional in the 7 tables; RoleTemplate keeps both optional', async () => {
+  it('"businessId" is required and "empresaId" is gone in the 7 tables; RoleTemplate keeps it optional', async () => {
     const columns = await system.$queryRaw<
       Array<{ table: string; column: string; nullable: string }>
     >`
@@ -97,7 +100,6 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     expect(columns).toEqual(
       ALL.flatMap((table) => [
         { table, column: 'businessId', nullable: table === GLOBAL ? 'YES' : 'NO' },
-        { table, column: 'empresaId', nullable: 'YES' },
       ]),
     );
   });
@@ -132,27 +134,14 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     expect(fks).toEqual([]);
   });
 
-  it('the API writes "businessId" and the trigger fills "empresaId"; its upsert works', async () => {
+  it('the API writes "businessId"; its upsert works', async () => {
     const codigo = `t12_3p_api_${suffix}`;
     const where = { businessId_codigo: { businessId: A.id, codigo } };
     const create = { businessId: A.id, codigo, nombre: 'T12-3P api', base: 'VENDEDOR' as const };
     const created = await system.rolNegocio.upsert({ where, create, update: { activo: false } });
-    expect(await rolePair(created.id)).toEqual({ empresaId: A.id, businessId: A.id });
+    expect(await rolePair(created.id)).toEqual({ businessId: A.id });
     const updated = await system.rolNegocio.upsert({ where, create, update: { activo: false } });
     expect(updated).toMatchObject({ id: created.id, activo: false });
-  });
-
-  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
-    const codigo = `t12_3p_vieja_${suffix}`;
-    const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "RolNegocio" ("id", "empresaId", "codigo", "nombre", "base", "updatedAt")
-      VALUES (gen_random_uuid()::text, ${A.id}, ${codigo}, 'T12-3P vieja', 'VENDEDOR', now())
-      ON CONFLICT ("businessId", "codigo") DO UPDATE SET "activo" = false
-      RETURNING "id"`;
-    const [{ id }] = await upsertAsBefore();
-    expect(await rolePair(id)).toEqual({ empresaId: A.id, businessId: A.id });
-    const [again] = await upsertAsBefore();
-    expect(again.id).toBe(id);
   });
 
   it('the new composite keys refuse another business, inside the domain and from another domain', async () => {
@@ -173,8 +162,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
       ),
     ).toBe('P2003');
 
-    // AuditLog is in another domain: its column is still "empresaId", its target is now
-    // Autorizacion("businessId", "id").
+    // AuditLog is in another domain; its target is Autorizacion("businessId", "id").
     const authorization = (businessId: string, autorizadorId: string) =>
       system.autorizacion.create({
         data: { businessId, autorizadorId, operacion: 'T12-3P' },

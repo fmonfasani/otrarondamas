@@ -119,9 +119,9 @@ export class CustomersService {
     // through the generic type returned by companyScopeExtension, TypeScript
     // cannot resolve the Exact<XOR<...>> that Prisma requires for `create`
     // (same pattern as Proveedor/Producto).
-    // The tenant comes only from companyId: any empresaId or businessId the
-    // caller slipped into the DTO is dropped here (the HTTP ValidationPipe
-    // whitelist strips them too). empresaId goes with the column in fase 6.
+    // The tenant comes only from companyId: any businessId, or the old name
+    // empresaId (no column since T-12 fase 6b), that the caller slipped into
+    // the DTO is dropped here (the HTTP ValidationPipe whitelist strips them too).
     const {
       empresaId: _empresaId,
       businessId: _businessId,
