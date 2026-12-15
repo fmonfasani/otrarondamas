@@ -1,6 +1,10 @@
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
+import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { CASH_ACTIVITIES } from '../../src/process-intelligence/cash-event-log';
+import { CashProcessService } from '../../src/process-intelligence/cash-process.service';
+import { OrderIntegrityService } from '../../src/process-intelligence/order-integrity.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import {
@@ -403,7 +407,34 @@ describe('P3-2 — devoluciones', () => {
       .expect(400);
     expect(refused.body.message).toMatch(/no está abierta/);
     // The real flow: close this shift and open the next one for the tests that follow.
-    await request(BASE).post('/caja/cierre').set('Authorization', people.owner.auth).expect(201);
+    const closing = await request(BASE)
+      .post('/caja/cierre')
+      .set('Authorization', people.owner.auth)
+      .expect(201);
+
+    // SSD-CASH-001 R-10: the cash refund names the customer return, which INV-7 accepts.
+    const scoped = new CompanyScopedPrismaService(prisma);
+    const violations = await new OrderIntegrityService(scoped).check(company.id);
+    expect(violations.filter((v) => v.invariant === 'INV-7')).toEqual([]);
+    // SSD-CASH-001 §28.2: the closed shift rebuilt from the cash tables, in process order.
+    const log = await new CashProcessService(scoped).eventLog(company.id);
+    const shift = log.filter((e) => e.caseId === closing.body.aperturaCajaId);
+    const activities = shift.map((e) => e.activity);
+    expect(activities[0]).toBe(CASH_ACTIVITIES.A01);
+    expect(activities).toEqual(
+      expect.arrayContaining([
+        CASH_ACTIVITIES.A05,
+        CASH_ACTIVITIES.A06,
+        CASH_ACTIVITIES.A03,
+        CASH_ACTIVITIES.A08,
+      ]),
+    );
+    expect(activities.at(-1)).toBe(CASH_ACTIVITIES.A13);
+    expect(await new CashProcessService(scoped).eventLog(other.id)).toEqual(
+      expect.not.arrayContaining([
+        expect.objectContaining({ caseId: closing.body.aperturaCajaId }),
+      ]),
+    );
     await request(BASE)
       .post('/caja/apertura')
       .set('Authorization', people.owner.auth)
