@@ -24,7 +24,7 @@ export class TenantsController {
     const empresas = await this.tenantsService.getMyEmpresas(user.id);
     return {
       empresas,
-      current: user.empresaId,
+      current: user.businessId,
     };
   }
 }

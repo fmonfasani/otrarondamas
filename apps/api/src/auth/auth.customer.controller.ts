@@ -156,6 +156,7 @@ export class AuthCustomerController {
       id: customer.id,
       nombre: customer.nombre,
       email: customer.email,
+      businessId: customer.businessId,
       empresaId: customer.businessId,
       empresaNombre: customer.Empresa.nombre,
       esMayorista: customer.esMayorista,

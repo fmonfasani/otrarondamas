@@ -255,6 +255,8 @@ export class AuthCustomerService {
       sub: customer.id,
       email: customer.email,
       nombre: customer.nombre,
+      // T-12 fase 5 (D1 §4.4): both carry the business while the web moves to `businessId`.
+      businessId: customer.businessId,
       empresaId: customer.businessId,
       permisos: [],
       rol: 'OWNER', // placeholder — `type: 'cliente'` es el discriminador real
@@ -269,6 +271,7 @@ export class AuthCustomerService {
         id: customer.id,
         nombre: customer.nombre,
         email: customer.email,
+        businessId: customer.businessId,
         empresaId: customer.businessId,
         empresaNombre: customer.Empresa.nombre,
         esMayorista: customer.esMayorista,

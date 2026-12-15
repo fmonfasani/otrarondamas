@@ -817,7 +817,9 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       esMayorista: false,
     });
     expect(typeof jwt.payload.exp).toBe('number');
-    expect(jwt.payload).not.toHaveProperty('businessId');
+    // T-12 fase 5a (D1 §4.4): deliberate change; the token also names the business as businessId.
+    expect(jwt.payload.businessId).toBe(companyA.id);
+    expect(res.body.cliente.businessId).toBe(companyA.id);
     expect(jwt.payload).not.toHaveProperty('membershipId');
   });
 

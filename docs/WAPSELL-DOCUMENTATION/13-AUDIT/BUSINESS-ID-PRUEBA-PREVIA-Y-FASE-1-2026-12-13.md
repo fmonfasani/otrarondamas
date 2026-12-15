@@ -502,3 +502,28 @@ La fase 4 de D1 §4.4 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026
 **Vuelta atrás:** la misma lista de políticas con `"businessId"` reemplazado por `"empresaId"`.
 
 **Siguiente:** 4b, `VALIDATE` de las 196 FKs.
+
+## 21. Fases 4b y 4c: claves validadas e índices viejos (PRs 517 y 518)
+
+**4b** (`apps/api/prisma/migrations/20261215020000_business_id_fase_4b_validar_claves/migration.sql`): `VALIDATE CONSTRAINT` de las 196 FKs que la fase 3 dejó `NOT VALID` (186 de las tablas renombradas y 10 de tablas que nacieron con `businessId` y apuntan a `Cliente`, `Producto` o `Presentacion`). El chequeo previo en producción dio 0 filas huérfanas (§20). Prueba: `t12-4b-business-id-validar-claves.integration-spec.ts`.
+
+**4c** (`apps/api/prisma/migrations/20261215030000_business_id_fase_4c_indices_viejos/migration.sql`, PR 518): borra los 72 índices únicos sobre `"empresaId"`, 71 declarados en Prisma y el parcial `Ubicacion_una_principal_por_negocio` (`20261120010000_ubicacion_principal/migration.sql:26`); cada uno tiene su gemelo exacto sobre `"businessId"`. En `schema.prisma` se quitan las 70 declaraciones `@@unique` con `empresaId` y el `@unique` de `Caja.empresaId`. Las 7 pruebas `t12-3-*` pasan a exigir 0 índices sobre `"empresaId"`.
+
+## 22. Fase 5a: la sesión nombra el negocio como `businessId` (PR aparte, en borrador)
+
+D1 §4.4, fila 5 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md:144`). La fase 5 se divide en tres PRs: **5a** API (este), **5b** la web lee `businessId`, **5c** el token deja de llevar `empresaId`, después de que pase el plazo del token y haya una versión estable con 5b.
+
+**Qué cambia:**
+- El token de la sesión del equipo (`apps/api/src/auth/auth.service.ts`, `issueSession`) y el del cliente (`auth.customer.service.ts`) llevan `businessId` y `empresaId` con el mismo valor. Lo mismo las respuestas de login, `GET /auth/me` y `GET /auth/cliente/me`.
+- `AuthenticatedUser` (`auth/auth.types.ts`), lo que Nest pone en `request.user`, pasa de `empresaId` a `businessId`. `jwt.strategy.ts` lo lee de `businessId` y, en un token emitido antes de esta fase, de `empresaId`.
+- Quienes leían `user.empresaId` pasan a `user.businessId`: `permissions.guard.ts` (dos lecturas), `tenants.controller.ts` (`current` de `GET /tenants/my-empresas`), `messaging.service.ts` (dos sesiones armadas en código) y, en módulos que `app.module.ts` no importa, `analytics.controller.ts` y `sms-notifications.service.ts`.
+
+**Por qué no rompe la imagen anterior:** la web sigue leyendo `empresaId`, que sigue en el token y en las respuestas. Un token emitido por la imagen anterior abre sesión hasta vencer.
+
+**Fuera de este PR:** la ruta `POST /auth/switch-empresa/:empresaId` no tiene quién la llame en `apps/wapsell-remix/app` (búsqueda vacía); se renombra en 5c. Los nombres internos `empresaId` de variables y parámetros en `apps/api/src` y los mensajes de Kafka (`kafka/kafka.service.ts:19-29`) también van en un PR aparte antes de la fase 6.
+
+**Comprobado en local** (Postgres 16): `tsc -p tsconfig.build.json` sin errores; `tsc` completo con los mismos 175 errores de antes; 122 suites unitarias (891 pruebas) en verde; prettier sin cambios y eslint sin errores en lo tocado. Integración con `dist` recompilado: todas en verde salvo las 7 `t12-3-*`, que fallan solo porque la base local ya tiene la fase 4c (PR 518) y esta rama no.
+
+**Prueba nueva:** `apps/api/test/integration/t12-5a-business-id-sesion.integration-spec.ts`. El login devuelve `businessId` y `empresaId` iguales en la respuesta, en `usuario` y en el token, y `GET /auth/me` también; un token firmado solo con `empresaId` sigue abriendo `/auth/me` y `/tenants/my-empresas`. `s-v1-store-01` (STORE-08a) cambia a propósito: el token del cliente ahora lleva `businessId`.
+
+**Vuelta atrás:** revertir el PR. No toca la base.

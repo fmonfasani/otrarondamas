@@ -1708,7 +1708,7 @@ export class MessagingService {
         id: customer.id,
         email: customer.email ?? '',
         nombre: customer.nombre,
-        empresaId: row.businessId,
+        businessId: row.businessId,
         permisos: [],
         type: 'cliente',
       } as unknown as AuthenticatedUser;
@@ -1722,7 +1722,7 @@ export class MessagingService {
       id: member.id,
       email: member.email,
       nombre: member.nombre,
-      empresaId: row.businessId,
+      businessId: row.businessId,
       permisos: [],
       type: 'usuario',
     } as unknown as AuthenticatedUser;

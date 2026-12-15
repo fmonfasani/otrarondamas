@@ -667,6 +667,6 @@ export class SMSNotificationsService {
     }
 
     // Fallback: use empresaId from token
-    return { empresaId: auth.empresaId };
+    return { empresaId: auth.businessId };
   }
 }

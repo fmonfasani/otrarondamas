@@ -14,7 +14,7 @@ describe('AuditController', () => {
   const mockAuthenticatedUser: AuthenticatedUser = {
     id: 'user-1',
     email: 'test@example.com',
-    empresaId: 'business-1',
+    businessId: 'business-1',
     nombre: 'Test User',
     permisos: [],
     rol: 'ASISTENTE_LOCAL',

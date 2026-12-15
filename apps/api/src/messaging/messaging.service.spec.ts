@@ -20,7 +20,7 @@ describe('MessagingService — M2/M3 messaging', () => {
     id: 'legacy-user-a',
     email: 'owner@example.com',
     nombre: 'Owner',
-    empresaId: 'business-a',
+    businessId: 'business-a',
     permisos: [],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

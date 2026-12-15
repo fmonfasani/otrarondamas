@@ -43,7 +43,7 @@ describe('S-V1-05 — BusinessContext en Purchases (integración, BD real)', () 
     id: userId,
     email: `s-v1-05-p-${userId}@example.test`,
     nombre: 'S V1-05 P',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['compras.gestionar'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

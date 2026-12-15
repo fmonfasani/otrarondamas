@@ -25,7 +25,7 @@ describe('S-V1-02 — BusinessContext + tenant adapter', () => {
     id: userId,
     email: `s-v1-02-${userId}@example.test`,
     nombre: 'S V1-02',
-    empresaId: companyId,
+    businessId: companyId,
     permisos: [],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',

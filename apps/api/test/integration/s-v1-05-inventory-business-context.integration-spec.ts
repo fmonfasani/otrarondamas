@@ -43,7 +43,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     id: userId,
     email: `s-v1-05-${userId}@example.test`,
     nombre: 'S V1-05',
-    empresaId: tokenCompanyId,
+    businessId: tokenCompanyId,
     permisos: ['inventario.ajustes'],
     rol: 'OWNER',
     estadoLegajo: 'APROBADO',
@@ -333,7 +333,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
       session,
     );
     expect(result.businessId).toBe(companyA.id);
-    expect(result.businessId).not.toBe(session.empresaId);
+    expect(result.businessId).not.toBe(session.businessId);
     expect(result.loteId).toBe(batchA.id);
   });
 
