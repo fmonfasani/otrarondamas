@@ -759,12 +759,6 @@ export class OrdersService {
       where: { businessId: companyId, pedidoId: order.id },
     });
     if (already) return already;
-    const last = await tx.venta.findFirst({
-      where: { businessId: companyId, numero: { not: null } },
-      orderBy: { numero: 'desc' },
-      select: { numero: true },
-    });
-    const numero = (last?.numero ?? 0) + 1;
     const sale = await tx.venta.create({
       data: {
         businessId: companyId,
@@ -775,7 +769,7 @@ export class OrdersService {
         total: order.total,
         descuento: order.descuento,
         costoEnvio: order.costoEnvio,
-        numero,
+        // D-SAL-03: the "Venta_numerar" trigger assigns the number per business.
         estado: 'CONFIRMADA',
         VentaItem: {
           create: order.PedidoItem.map((item) => ({
@@ -806,7 +800,7 @@ export class OrdersService {
         entidadAfectada: 'Venta',
         entidadId: sale.id,
         valoresPosteriores: {
-          numero,
+          numero: sale.numero,
           total: order.total.toString(),
           costoEnvio: order.costoEnvio.toString(),
           canal: 'online',
