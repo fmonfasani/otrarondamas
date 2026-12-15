@@ -274,6 +274,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const userNoMembership = await mkUser(legacyNoMembership.id, 'sinmemb');
     const userSuspended = await mkUser(legacySuspended.id, 'susp');
     const userMulti = await mkUser(legacyMulti.id, 'multi');
+    // The incoming user of A also asks for an authorization in CH-22 (D-CASH-03).
+    const userA2 = await mkUser(legacyUserA2.id, 'a2');
     userIds = [
       userA.id,
       userB.id,
@@ -281,6 +283,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       userNoMembership.id,
       userSuspended.id,
       userMulti.id,
+      userA2.id,
     ];
 
     const mkMembership = (userId: string, businessId: string, status: 'ACTIVE' | 'SUSPENDED') =>
@@ -293,6 +296,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await mkMembership(userSuspended.id, companyA.id, 'SUSPENDED');
     await mkMembership(userMulti.id, companyA.id, 'ACTIVE');
     await mkMembership(userMulti.id, companyB.id, 'ACTIVE');
+    await mkMembership(userA2.id, companyA.id, 'ACTIVE');
     // userNoMembership: deliberately no Membership; legacyUnlinked: no canonical User.
 
     cashA = await prisma.caja.create({
