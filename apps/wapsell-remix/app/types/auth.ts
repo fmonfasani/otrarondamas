@@ -20,6 +20,6 @@ export interface AuthResponse {
 export interface Session {
   jwt: string;
   userId: string;
-  empresaId: string;
+  businessId: string;
   empresas: Empresa[];
 }
