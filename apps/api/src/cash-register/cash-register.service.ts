@@ -13,6 +13,7 @@ import { RegisterCashCountDto } from './dto/register-cash-count.dto';
 import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
 import { RejectCashCountDto } from './dto/reject-cash-count.dto';
 import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
+import { ReverseMovementDto } from './dto/reverse-movement.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { lockCashRegister, type CashTx } from './cash-lock';
 
@@ -21,6 +22,20 @@ import { lockCashRegister, type CashTx } from './cash-lock';
 // threshold does not need an authorization.
 function overThreshold(difference: unknown, threshold: unknown): boolean {
   return Math.abs(Number(difference)) > Number(threshold);
+}
+
+// D-CASH-08: only manual movements are reversed here ('Venta', 'DeudaCobro' and 'Devolucion' come
+// from other modules and are corrected there). The reversal is the opposite manual movement.
+const INFLOW_MANUAL = new Set(['Ingreso']);
+const OUTFLOW_MANUAL = new Set(['Egreso', 'Gasto', 'Retiro']);
+
+/** D-CASH-11: total of the optional count by denomination, in cents to avoid float drift. */
+export function billsTotal(lines: ReadonlyArray<{ denominacion: number; cantidad: number }>) {
+  const cents = lines.reduce(
+    (sum, line) => sum + Math.round(line.denominacion * 100) * line.cantidad,
+    0,
+  );
+  return cents / 100;
 }
 
 /** The shift's last count, which is the one the closing uses. */
@@ -178,6 +193,69 @@ export class CashRegisterService {
   }
 
   /**
+   * D-CASH-08 (Owner, 2026-12-15): a wrong manual movement is neither edited nor deleted; a new
+   * movement of the opposite sign and the same amount reverses it, with a reason. Only in the
+   * current open shift, only once, and a reversal is not reversed again.
+   */
+  async reverseMovement(
+    companyId: string,
+    movementId: string,
+    dto: ReverseMovementDto,
+    userId: string,
+  ) {
+    await this.getCashRegisterForCompany(companyId);
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (txClient) => {
+      const { register: lockedCashRegister, opening } = await lockCashRegister(txClient, companyId);
+      const tx = txClient as Prisma.TransactionClient;
+      const original = await tx.movimientoCaja.findFirst({
+        where: { id: movementId, businessId: companyId },
+        include: { RevertidoPor: { select: { id: true } } },
+      });
+      if (!original) throw new NotFoundException('Movimiento no encontrado');
+      if (!opening || original.aperturaCajaId !== opening.id) {
+        throw new BadRequestException('Solo se pueden revertir movimientos del turno abierto');
+      }
+      if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
+        throw new BadRequestException('La caja no está abierta para registrar movimientos');
+      }
+      if (original.revierteMovimientoId) {
+        throw new BadRequestException('Una reversión no se puede revertir');
+      }
+      if (original.RevertidoPor) {
+        throw new ConflictException('Este movimiento ya fue revertido');
+      }
+      const inflow = INFLOW_MANUAL.has(original.tipo);
+      if (!inflow && !OUTFLOW_MANUAL.has(original.tipo)) {
+        throw new BadRequestException(
+          'Solo se revierten movimientos manuales (ingreso, egreso, gasto o retiro)',
+        );
+      }
+      const reversal = await tx.movimientoCaja.create({
+        data: {
+          businessId: companyId,
+          cajaId: lockedCashRegister.id,
+          aperturaCajaId: opening.id,
+          usuarioId: userId,
+          tipo: inflow ? 'Egreso' : 'Ingreso',
+          monto: original.monto,
+          descripcion: `Reversión: ${dto.motivo}`,
+          revierteMovimientoId: original.id,
+        },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'CAJA_MOVIMIENTO_REVERTIDO',
+        entidad: 'MovimientoCaja',
+        entidadId: original.id,
+        antes: { tipo: original.tipo, monto: Number(original.monto) },
+        despues: { reversionId: reversal.id, tipo: reversal.tipo, monto: Number(reversal.monto) },
+        motivo: dto.motivo,
+      });
+      return reversal;
+    });
+  }
+
+  /**
    * Who can receive the shift in a cash count: the same active people the team list shows, minus
    * whoever is counting (countCash rejects them), and only id + name. Whoever may count the cash
    * needs this list, even without permission to see the team (USERS_VIEW).
@@ -271,6 +349,11 @@ export class CashRegisterService {
       throw new BadRequestException('El usuario entrante debe ser distinto del usuario saliente');
     }
 
+    // D-CASH-11: the optional count by denomination has to add up to the counted cash.
+    if (dto.detalleBilletes?.length && billsTotal(dto.detalleBilletes) !== dto.efectivoContado) {
+      throw new BadRequestException('El detalle por billete no suma el efectivo contado');
+    }
+
     await this.getCashRegisterForCompany(companyId);
     const db = this.prismaFactory.forCompany(companyId);
     // Verify that the incoming user exists and belongs to the same company
@@ -349,6 +432,14 @@ export class CashRegisterService {
           efectivoEsperado: expectedCash,
           efectivoContado: dto.efectivoContado,
           diferencia: difference,
+          ...(dto.detalleBilletes?.length
+            ? {
+                detalleBilletes: dto.detalleBilletes.map((line) => ({
+                  denominacion: line.denominacion,
+                  cantidad: line.cantidad,
+                })),
+              }
+            : {}),
         },
       });
       await tx.caja.update({

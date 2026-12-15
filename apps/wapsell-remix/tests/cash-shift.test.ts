@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
+import { billsFromForm, canReverse, pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
 
 describe('Caja cards', () => {
   it('adds what came in and what went out, and the cash the drawer should hold', () => {
@@ -35,5 +35,41 @@ describe('Caja authorization', () => {
 
   it('keeps the pending count after a failed authorization', () => {
     expect(pendingAuthorization({ pendingCountId: 'a1' })).toBe('a1');
+  });
+});
+
+describe('Caja: reversal and count by bill (D-CASH-08, D-CASH-11)', () => {
+  const mv = (id: string, tipo: string, revierteMovimientoId: string | null = null) => ({
+    id,
+    tipo,
+    monto: '100',
+    descripcion: null,
+    createdAt: '2026-12-15T10:00:00Z',
+    revierteMovimientoId,
+  });
+
+  it('only manual movements, once, and never a reversal', () => {
+    const list = [mv('a', 'Gasto'), mv('b', 'Venta'), mv('c', 'Ingreso', 'a'), mv('d', 'Retiro')];
+    expect(canReverse(list[0], list)).toBe(false); // already reversed by c
+    expect(canReverse(list[1], list)).toBe(false); // a sale is corrected in Ventas
+    expect(canReverse(list[2], list)).toBe(false); // a reversal
+    expect(canReverse(list[3], list)).toBe(true);
+  });
+
+  it('reads the bills typed and adds them up', () => {
+    const form = new FormData();
+    form.set('billete_20000', '2');
+    form.set('billete_100', '3');
+    form.set('billete_50', '');
+    expect(billsFromForm(form)).toEqual({
+      error: false,
+      lines: [
+        { denominacion: 20000, cantidad: 2 },
+        { denominacion: 100, cantidad: 3 },
+      ],
+      total: 40300,
+    });
+    form.set('billete_10', '1.5');
+    expect(billsFromForm(form).error).toBe(true);
   });
 });

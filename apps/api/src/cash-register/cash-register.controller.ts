@@ -17,6 +17,7 @@ import { RegisterCashCountDto } from './dto/register-cash-count.dto';
 import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
 import { RejectCashCountDto } from './dto/reject-cash-count.dto';
 import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
+import { ReverseMovementDto } from './dto/reverse-movement.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -96,6 +97,22 @@ export class CashRegisterController {
     return this.cashRegisterService.registerMovement(
       dto,
       await this.resolveCompanyIdFromContext(user),
+      user.id,
+    );
+  }
+
+  // D-CASH-08: reversing a movement is a cash correction («Corregir diferencias de caja»).
+  @CanonicalPermission('CASH_ADJUST')
+  @Post('movimientos/:id/revertir')
+  async reverseMovement(
+    @Param('id') id: string,
+    @Body() dto: ReverseMovementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cashRegisterService.reverseMovement(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto,
       user.id,
     );
   }

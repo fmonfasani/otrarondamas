@@ -60,6 +60,8 @@ model ArqueoCaja {
   diferencia                                    Decimal       @db.Decimal(18, 2)
   autorizacionId                                String?
   fechaArqueo                                   DateTime      @default(now())
+  /// D-CASH-11 (Owner, 2026-12-15): optional count by denomination, [{ denominacion, cantidad }].
+  detalleBilletes   Json?
   createdAt                                     DateTime      @default(now())
   updatedAt                                     DateTime      @updatedAt
   usuarioEntranteId                             String
@@ -1059,11 +1061,19 @@ model MovimientoCaja {
   monto          Decimal       @db.Decimal(18, 2)
   descripcion    String?
   referenciaId   String?
+  /// D-CASH-08 (Owner, 2026-12-15): this movement reverses that one (opposite sign, same amount).
+  revierteMovimientoId String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   AperturaCaja   AperturaCaja? @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Caja           Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario        Usuario       @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Revierte       MovimientoCaja? @relation("MovimientoCaja_reversion", fields: [businessId, revierteMovimientoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  RevertidoPor   MovimientoCaja? @relation("MovimientoCaja_reversion")
+
+  @@unique([businessId, id])
+  /// A movement is reversed at most once.
+  @@unique([businessId, revierteMovimientoId])
 }
 
 model MovimientoStock {
