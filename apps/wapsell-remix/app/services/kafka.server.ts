@@ -1,5 +1,5 @@
 import { Kafka, Consumer, EachMessagePayload } from 'kafkajs';
-import { broadcastToEmpresa } from './websocket.server';
+import { broadcastToBusiness } from './websocket.server';
 
 let kafka: Kafka | null = null;
 let consumer: Consumer | null = null;
@@ -54,13 +54,14 @@ export async function startKafkaConsumer() {
           const rawValue = message.value?.toString() || '';
           const parsed: unknown = JSON.parse(rawValue);
           if (!isKafkaPayload(parsed)) throw new Error('Kafka message payload must be an object');
-          const empresaId = parsed.empresaId;
-          if (typeof empresaId !== 'string' || !empresaId) throw new Error('Kafka message is missing empresaId');
+          // T-12 fase 5b (D1 §4.4): messages from the API still name the business `empresaId`.
+          const businessId = parsed.businessId ?? parsed.empresaId;
+          if (typeof businessId !== 'string' || !businessId) throw new Error('Kafka message is missing businessId');
           switch (topic) {
-            case 'orders.created': broadcastToEmpresa(empresaId, 'order:created', parsed); break;
-            case 'orders.updated': broadcastToEmpresa(empresaId, 'order:updated', parsed); break;
-            case 'inventory.updated': broadcastToEmpresa(empresaId, 'inventory:updated', parsed); break;
-            case 'notifications.sent': broadcastToEmpresa(empresaId, 'notification', parsed); break;
+            case 'orders.created': broadcastToBusiness(businessId, 'order:created', parsed); break;
+            case 'orders.updated': broadcastToBusiness(businessId, 'order:updated', parsed); break;
+            case 'inventory.updated': broadcastToBusiness(businessId, 'inventory:updated', parsed); break;
+            case 'notifications.sent': broadcastToBusiness(businessId, 'notification', parsed); break;
           }
         } catch (error) {
           console.error('[Kafka] Error processing message:', error);
@@ -97,7 +98,7 @@ export async function publishToKafka(topic: string, data: KafkaPayload) {
     await producer.send({
       topic,
       messages: [{
-        key: typeof data.empresaId === 'string' ? data.empresaId : 'default',
+        key: typeof data.businessId === 'string' ? data.businessId : 'default',
         value: JSON.stringify(data),
       }],
     });

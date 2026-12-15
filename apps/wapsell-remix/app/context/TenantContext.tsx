@@ -1,7 +1,7 @@
 import { createContext, useContext, ReactNode } from 'react';
 
 export interface TenantContextType {
-  empresaId: string;
+  businessId: string;
   empresaName: string;
   userId: string;
 }

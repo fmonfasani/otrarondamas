@@ -4,9 +4,9 @@ export function useTenant() {
   return useTenantContext();
 }
 
-export function useEmpresaId(): string {
-  const { empresaId } = useTenantContext();
-  return empresaId;
+export function useBusinessId(): string {
+  const { businessId } = useTenantContext();
+  return businessId;
 }
 
 export function useEmpresaName(): string {

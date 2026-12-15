@@ -17,19 +17,23 @@ export async function publishOrderUpdated(orderId: string, changes: KafkaPayload
   });
 }
 
-export async function publishInventoryUpdated(productId: string, stock: number, empresaId: string) {
+export async function publishInventoryUpdated(
+  productId: string,
+  stock: number,
+  businessId: string,
+) {
   await publishToKafka('inventory.updated', {
     productId,
     stock,
-    empresaId,
+    businessId,
     timestamp: new Date().toISOString(),
   });
 }
 
-export async function publishNotification(userId: string, empresaId: string, message: string) {
+export async function publishNotification(userId: string, businessId: string, message: string) {
   await publishToKafka('notifications.sent', {
     userId,
-    empresaId,
+    businessId,
     message,
     timestamp: new Date().toISOString(),
   });

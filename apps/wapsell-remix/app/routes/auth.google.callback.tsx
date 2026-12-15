@@ -37,7 +37,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!user) return fail;
   session.set('jwt', token);
   session.set('userId', user.id);
-  session.set('empresaId', user.empresaId);
+  session.set('businessId', user.businessId ?? user.empresaId);
   return redirect('/panel', {
     headers: { 'Set-Cookie': await commitSession(session, { maxAge: REMEMBER_ME_MAX_AGE }) },
   });

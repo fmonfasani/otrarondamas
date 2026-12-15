@@ -79,7 +79,7 @@ export type ApiSession = {
   token: string;
   user: { id?: string } | undefined;
   empresas: Array<{ id: string }>;
-  empresaId: string | undefined;
+  businessId: string | undefined;
 };
 
 /** OR-B4-044 — the password is right but a second factor is still missing. */
@@ -91,7 +91,8 @@ export function sessionFrom(data: Record<string, unknown>): ApiSession {
     token: data.accessToken,
     user: data.usuario as ApiSession['user'],
     empresas: Array.isArray(data.empresas) ? data.empresas : [],
-    empresaId: data.empresaId as string | undefined,
+    // T-12 fase 5b (D1 §4.4): the API sends businessId; a session from an older API only empresaId.
+    businessId: (data.businessId ?? data.empresaId) as string | undefined,
   };
 }
 
@@ -134,7 +135,7 @@ export async function commitApiSession(request: Request, api: ApiSession, rememb
   session.set('jwt', api.token);
   session.set('userId', api.user?.id);
   session.set('empresas', api.empresas);
-  session.set('empresaId', api.empresaId ?? api.empresas[0]?.id);
+  session.set('businessId', api.businessId ?? api.empresas[0]?.id);
   return commitSession(session, { maxAge: remember ? REMEMBER_ME_MAX_AGE : undefined });
 }
 
