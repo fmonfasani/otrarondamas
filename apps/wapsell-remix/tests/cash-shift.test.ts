@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shiftTotals } from '../app/routes/_business.panel.caja';
+import { pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
 
 describe('Caja cards', () => {
   it('adds what came in and what went out, and the cash the drawer should hold', () => {
@@ -15,5 +15,25 @@ describe('Caja cards', () => {
 
   it('is just the initial amount without movements', () => {
     expect(shiftTotals(50000, [])).toEqual({ inflow: 0, outflow: 0, expected: 50000 });
+  });
+
+  it('counts a cash refund as money that left the drawer', () => {
+    const totals = shiftTotals(10000, [
+      { tipo: 'Venta', monto: '5000' },
+      { tipo: 'Devolucion', monto: '2000' },
+    ]);
+    expect(totals).toEqual({ inflow: 5000, outflow: 2000, expected: 13000 });
+  });
+});
+
+describe('Caja authorization', () => {
+  it('asks for an authorization only when the count needs one', () => {
+    expect(pendingAuthorization(undefined)).toBeUndefined();
+    expect(pendingAuthorization({ requiereAutorizacion: false, count: { id: 'a1' } })).toBeUndefined();
+    expect(pendingAuthorization({ requiereAutorizacion: true, count: { id: 'a1' } })).toBe('a1');
+  });
+
+  it('keeps the pending count after a failed authorization', () => {
+    expect(pendingAuthorization({ pendingCountId: 'a1' })).toBe('a1');
   });
 });

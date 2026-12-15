@@ -25,6 +25,7 @@ interface StaffUser {
   nombre: string;
 }
 interface CashCount {
+  id: string;
   efectivoEsperado: string;
   efectivoContado: string;
   diferencia: string;
@@ -52,7 +53,8 @@ export const MOVEMENT_TYPES = [
   { value: 'Gasto', label: 'Gasto' },
   { value: 'Retiro', label: 'Retiro' },
 ];
-const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro']);
+/** Cash that leaves the drawer; a cash refund (Devolucion) is also an outflow, as the API counts it. */
+const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
 export function shiftTotals(initial: number, movements: ReadonlyArray<{ tipo: string; monto: string }>) {
@@ -64,6 +66,13 @@ export function shiftTotals(initial: number, movements: ReadonlyArray<{ tipo: st
     else inflow += value;
   }
   return { inflow, outflow, expected: initial + inflow - outflow };
+}
+
+/** The count still waiting for an authorization, from the last action answer (the API does not list it yet). */
+export function pendingAuthorization(result: { requiereAutorizacion?: boolean; count?: { id?: string }; pendingCountId?: string } | undefined) {
+  if (!result) return undefined;
+  if (result.pendingCountId) return result.pendingCountId;
+  return result.requiereAutorizacion ? result.count?.id : undefined;
 }
 
 function cashLead(stateKey: string, opening: CashStatus['aperturaVigente']): string {
@@ -85,7 +94,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return data({ status, movements: movements ?? [], staff: staff ?? [] });
 }
 
-type ActionData = { ok: boolean; message: string; count?: CashCount; requiereAutorizacion?: boolean };
+type ActionData = {
+  ok: boolean;
+  message: string;
+  count?: CashCount;
+  requiereAutorizacion?: boolean;
+  /** Count whose difference still waits for an authorization (kept so a failed attempt can be retried). */
+  pendingCountId?: string;
+};
 
 const amount = (value: FormDataEntryValue | null) => parseArsNumber(value) ?? Number.NaN;
 
@@ -129,6 +145,31 @@ export async function action({ request }: ActionFunctionArgs) {
           requiereAutorizacion: answer.requiereAutorizacion,
         });
       }
+      case 'authorize': {
+        // D-06: the person who authorizes types their own credentials; they are sent once and never echoed back.
+        const arqueoId = String(form.get('arqueoId') ?? '');
+        const email = String(form.get('email') ?? '').trim();
+        const password = String(form.get('password') ?? '');
+        const motivo = String(form.get('motivo') ?? '').trim();
+        if (!arqueoId || !email || !password) {
+          return data<ActionData>(
+            { ok: false, message: 'Ingresá el email y la contraseña de quien autoriza.', pendingCountId: arqueoId || undefined },
+            { status: 400 },
+          );
+        }
+        try {
+          await apiRequest(token, `/caja/arqueo/${encodeURIComponent(arqueoId)}/autorizar`, {
+            method: 'PATCH',
+            body: JSON.stringify({ email, password, ...(motivo ? { motivo } : {}) }),
+          });
+        } catch (error) {
+          if (error instanceof ApiError) {
+            return data<ActionData>({ ok: false, message: error.message, pendingCountId: arqueoId }, { status: error.status });
+          }
+          throw error;
+        }
+        return data<ActionData>({ ok: true, message: 'Diferencia autorizada. Ya podés cerrar la caja.' });
+      }
       case 'close':
         await apiRequest(token, '/caja/cierre', { method: 'POST' });
         return data<ActionData>({ ok: true, message: 'Caja cerrada.' });
@@ -164,6 +205,7 @@ export default function CashPage() {
   const candidates = staff.filter((user) => user.id !== outgoing);
   const totals = shiftTotals(Number(opening?.montoInicial ?? 0), movements);
   const total = totals.inflow - totals.outflow;
+  const pendingCountId = pendingAuthorization(result);
 
   return (
     <div className="ws-page ws-page--wide">
@@ -180,7 +222,7 @@ export default function CashPage() {
           items={[
             { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
             { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
-            { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros y egresos' },
+            { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros, egresos y devoluciones' },
             { icon: Banknote, tone: 'yellow', value: formatMoney(totals.expected), label: 'Efectivo esperado', note: 'lo que debería haber' },
             { icon: ListChecks, tone: 'neutral', value: movements.length, label: 'Movimientos' },
           ]}
@@ -194,6 +236,32 @@ export default function CashPage() {
             ` Esperado ${formatMoney(result.count.efectivoEsperado)}, contado ${formatMoney(result.count.efectivoContado)}, diferencia ${formatMoney(result.count.diferencia)}.`}
           {result.requiereAutorizacion && ' La diferencia supera el límite: hace falta una autorización para cerrar la caja.'}
         </p>
+      )}
+
+      {state.key === 'counted' && pendingCountId && (
+        <section className="ws-card" aria-labelledby="authorize-title">
+          <h2 id="authorize-title" className="ws-card__title">Autorizar la diferencia</h2>
+          <p className="ws-page__lead">
+            La diferencia supera el límite. Otra persona con permiso tiene que autorizarla con su propio email y contraseña antes de cerrar la caja.
+          </p>
+          <Form method="post" className="ws-form" autoComplete="off">
+            <input type="hidden" name="intent" value="authorize" />
+            <input type="hidden" name="arqueoId" value={pendingCountId} />
+            <label className="ws-field">
+              <span className="ws-field__label">Email de quien autoriza</span>
+              <span className="ws-field__control"><input name="email" type="email" required autoComplete="off" /></span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Contraseña de quien autoriza</span>
+              <span className="ws-field__control"><input name="password" type="password" required autoComplete="new-password" /></span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Motivo (opcional)</span>
+              <span className="ws-field__control"><input name="motivo" maxLength={200} /></span>
+            </label>
+            <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Autorizar</button>
+          </Form>
+        </section>
       )}
 
       {state.key === 'counted' && (
@@ -316,10 +384,6 @@ export default function CashPage() {
                   <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
                 </Form>
               )}
-              <Form method="post">
-                <input type="hidden" name="intent" value="close" />
-                <button className="ws-button ws-button--outline" disabled={busy}>Cerrar caja</button>
-              </Form>
             </section>
           </aside>
         </div>
