@@ -8,6 +8,8 @@ import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalo
  * "businessId"; the unique indexes on "empresaId" stay until phase 4 for the previous image's upsert.
  * Foreign keys from other domains (orders, sales, purchases, stock, returns, suppliers, cart) keep
  * their own column and now point at ("businessId", "id") of the catalog table.
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
@@ -87,7 +89,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; fourteen unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -104,23 +106,7 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'Familia_empresaId_id_key',
-      'Familia_empresaId_nombre_key',
-      'Familia_empresaId_prefijo_key',
-      'ImportacionCatalogo_empresaId_id_key',
-      'Oferta_empresaId_id_key',
-      'Presentacion_empresaId_codigoBarras_key',
-      'Presentacion_empresaId_id_key',
-      'Producto_empresaId_codigoInterno_key',
-      'Producto_empresaId_id_key',
-      'PropuestaCatalogoBase_empresaId_id_key',
-      'ReglaFidelizacion_empresaId_id_key',
-      'Subfamilia_empresaId_id_key',
-      'Subtipo_empresaId_id_key',
-      'Tipo_empresaId_id_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('every foreign key that points at the catalog points at its "businessId" column', async () => {
@@ -150,12 +136,12 @@ describe('T12-3 — el catálogo usa la columna businessId (fase 3)', () => {
     expect(updated).toMatchObject({ id: created.id, orden: 1 });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const nombre = `T12-3C vieja ${suffix}`;
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "Familia" ("id", "empresaId", "nombre", "prefijo", "updatedAt")
       VALUES (gen_random_uuid()::text, ${A}, ${nombre}, 'TCV', now())
-      ON CONFLICT ("empresaId", "nombre") DO UPDATE SET "orden" = 2
+      ON CONFLICT ("businessId", "nombre") DO UPDATE SET "orden" = 2
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await familyPair(id)).toEqual({ empresaId: A, businessId: A });

@@ -9,6 +9,8 @@ import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalo
  * partial index that allows one main location per business, which now has a "businessId" twin.
  * The keys towards Usuario point at its "businessId" column since phase 3 of «identidad». No table of
  * another domain points at these, and the domain has no plain index on "empresaId".
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
@@ -89,7 +91,7 @@ describe('T12-3 — compras e inventario usan la columna businessId (fase 3)', (
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; ten unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -106,19 +108,7 @@ describe('T12-3 — compras e inventario usan la columna businessId (fase 3)', (
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'Compra_empresaId_id_key',
-      'DevolucionProveedor_empresaId_id_key',
-      'Lote_empresaId_id_key',
-      'Lote_productoId_numeroLote_empresaId_key',
-      'Proveedor_empresaId_id_key',
-      'Proveedor_empresaId_nombre_key',
-      'RecepcionCompra_empresaId_id_key',
-      'Ubicacion_empresaId_id_key',
-      'Ubicacion_empresaId_nombre_key',
-      'Ubicacion_una_principal_por_negocio',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
@@ -144,12 +134,12 @@ describe('T12-3 — compras e inventario usan la columna businessId (fase 3)', (
     expect(updated).toMatchObject({ id: created.id, plazoPagoDias: 30 });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const nombre = `T12-3K vieja ${suffix}`;
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "Proveedor" ("id", "empresaId", "nombre", "updatedAt")
       VALUES (gen_random_uuid()::text, ${A}, ${nombre}, now())
-      ON CONFLICT ("empresaId", "nombre") DO UPDATE SET "plazoPagoDias" = 15
+      ON CONFLICT ("businessId", "nombre") DO UPDATE SET "plazoPagoDias" = 15
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await supplierPair(id)).toEqual({ empresaId: A, businessId: A });

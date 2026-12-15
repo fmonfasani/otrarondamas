@@ -13,6 +13,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * The order number: BEFORE triggers run in name order, so "Pedido_numerar" runs before
  * "Pedido_sincronizar_business_id". With the new image "empresaId" is still empty when it numbers;
  * the function now takes the business from "businessId", or from "empresaId" for the previous image.
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
@@ -121,7 +123,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; 26 unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -138,35 +140,7 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'CheckoutPedido_empresaId_id_key',
-      'CheckoutPedido_empresaId_pedidoId_key',
-      'Cliente_empresaId_compradorId_key',
-      'Cliente_empresaId_email_key',
-      'Cliente_id_empresaId_key',
-      'CuentaCorriente_empresaId_clienteId_key',
-      'CuentaCorriente_empresaId_id_key',
-      'Deuda_empresaId_id_key',
-      'DevolucionCliente_empresaId_id_key',
-      'DevolucionCliente_empresaId_numeroDevolucion_key',
-      'Entrega_empresaId_pedidoId_key',
-      'PagoRepartidor_empresaId_id_key',
-      'Pago_empresaId_id_key',
-      'Pago_empresaId_idempotencyKey_key',
-      'Payment_empresaId_id_key',
-      'Pedido_empresaId_id_key',
-      'Pedido_empresaId_numero_key',
-      'PosicionRepartidor_empresaId_id_key',
-      'ReembolsoPedido_empresaId_id_key',
-      'ReembolsoPedido_empresaId_pagoId_key',
-      'Reembolso_empresaId_devolucionClienteId_key',
-      'ValoracionPedido_empresaId_id_key',
-      'ValoracionPedido_empresaId_pedidoId_key',
-      'VentaItem_empresaId_id_key',
-      'Venta_empresaId_id_key',
-      'Venta_empresaId_pedidoId_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('no foreign key of the domain, nor one pointing at it, uses an "empresaId" column', async () => {
@@ -199,12 +173,12 @@ describe('T12-3 — clientes, pedidos, ventas y pagos usan la columna businessId
     expect(updated).toMatchObject({ id: created.id, telefono: '1' });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const email = `t12-3v-vieja-${suffix}@example.test`;
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "Cliente" ("id", "empresaId", "nombre", "email", "updatedAt")
       VALUES (gen_random_uuid()::text, ${A}, 'T12-3V vieja', ${email}, now())
-      ON CONFLICT ("empresaId", "email") DO UPDATE SET "telefono" = '2'
+      ON CONFLICT ("businessId", "email") DO UPDATE SET "telefono" = '2'
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await pair('Cliente', id)).toEqual({ empresaId: A, businessId: A });

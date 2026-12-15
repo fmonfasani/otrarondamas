@@ -8,6 +8,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * The keys towards Usuario and Cliente keep their target ("empresaId") until those domains move.
  * ArqueoCaja and AuditLog keep their own column and now point at Autorizacion("businessId", "id").
  * RoleTemplate is global: both columns stay nullable.
+ * Since phase 4c the unique indexes on "empresaId" are gone: an upsert targets the "businessId"
+ * ones, also from raw SQL that writes only "empresaId" (the trigger fills "businessId" first).
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
@@ -100,7 +102,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     );
   });
 
-  it('no foreign key or plain index of the domain uses "empresaId"; six unique indexes still do', async () => {
+  it('no foreign key or index of the domain uses "empresaId" (the unique ones since phase 4c)', async () => {
     const fks = await system.$queryRaw<Array<{ name: string }>>`
       SELECT c.conname::text AS name
       FROM pg_constraint c
@@ -117,15 +119,7 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
       JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = ANY(x.indkey)
       WHERE t.relname::text = ANY(${DOMAIN}) AND a.attname = 'empresaId'
       ORDER BY i.relname::text COLLATE "C"`;
-    expect(indexes.filter((index) => !index.unique)).toEqual([]);
-    expect(indexes.map((index) => index.name)).toEqual([
-      'Autorizacion_empresaId_id_key',
-      'Legajo_clienteId_empresaId_key',
-      'Legajo_empresaId_id_key',
-      'Legajo_empresaId_usuarioId_key',
-      'RolNegocio_empresaId_codigo_key',
-      'RolNegocio_empresaId_id_key',
-    ]);
+    expect(indexes).toEqual([]);
   });
 
   it('every foreign key that points at the domain points at its "businessId" column', async () => {
@@ -148,12 +142,12 @@ describe('T12-3 — personal y permisos usan la columna businessId (fase 3)', ()
     expect(updated).toMatchObject({ id: created.id, activo: false });
   });
 
-  it('the previous image still works: it writes only "empresaId" and upserts on the old index', async () => {
+  it('a write that names only "empresaId" still works and upserts on the "businessId" index', async () => {
     const codigo = `t12_3p_vieja_${suffix}`;
     const upsertAsBefore = () => system.$queryRaw<Array<{ id: string }>>`
       INSERT INTO "RolNegocio" ("id", "empresaId", "codigo", "nombre", "base", "updatedAt")
       VALUES (gen_random_uuid()::text, ${A.id}, ${codigo}, 'T12-3P vieja', 'VENDEDOR', now())
-      ON CONFLICT ("empresaId", "codigo") DO UPDATE SET "activo" = false
+      ON CONFLICT ("businessId", "codigo") DO UPDATE SET "activo" = false
       RETURNING "id"`;
     const [{ id }] = await upsertAsBefore();
     expect(await rolePair(id)).toEqual({ empresaId: A.id, businessId: A.id });
