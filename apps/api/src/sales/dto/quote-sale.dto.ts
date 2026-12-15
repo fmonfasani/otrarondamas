@@ -2,7 +2,9 @@ import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsIn, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { CreateSaleItemDto } from './create-sale-item.dto';
 
-const VALID_CHANNELS = ['presencial', 'mayorista', 'online'] as const;
+// D-SAL-10: no «mayorista» channel — the wholesale price comes from the customer (esMayorista).
+// Sales already recorded with it keep it.
+const VALID_CHANNELS = ['presencial', 'online'] as const;
 
 /* eslint-disable indent */
 export class QuoteSaleDto {
