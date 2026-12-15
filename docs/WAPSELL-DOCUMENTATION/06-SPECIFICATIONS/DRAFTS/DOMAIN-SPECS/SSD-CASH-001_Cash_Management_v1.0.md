@@ -962,6 +962,8 @@ Implementation requires a separate authorization and impact assessment. Approval
 
 ## Appendix A — Functional flow: actor, domain and dependencies
 
+### UML Sequence Diagram
+
 ```mermaid
 sequenceDiagram
     autonumber
