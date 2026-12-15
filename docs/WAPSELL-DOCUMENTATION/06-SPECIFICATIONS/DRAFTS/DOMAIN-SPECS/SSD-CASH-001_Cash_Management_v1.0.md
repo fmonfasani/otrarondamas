@@ -251,7 +251,7 @@ flowchart TD
 
 ### 8.2 BPMN 2.0 process model
 
-The following lane-oriented model is the human-readable process view. A formal BPMN 2.0 XML export remains a delivery artifact to validate with the selected BPMN engine/modeler; Mermaid is not itself BPMN interchange XML.
+The following lane-oriented Mermaid model is the human-readable process view. The formal BPMN 2.0 XML source is available at [CASH-PROC-001_Session_Lifecycle.bpmn](diagrams/CASH-PROC-001_Session_Lifecycle.bpmn). Mermaid is the visual companion, not the BPMN interchange format.
 
 ```mermaid
 flowchart TB
@@ -1039,4 +1039,4 @@ The process in §8.2 must be exported as BPMN 2.0 XML before the BPM workflow is
 - sequence-flow IDs and incoming/outgoing references;
 - BPMN DI shapes/edges for diagram rendering.
 
-The BPMN XML is intentionally not fabricated in this Markdown deliverable; it must be generated and validated with the chosen BPMN modeler/engine after the execution semantics are approved.
+The BPMN 2.0 XML source is provided at `diagrams/CASH-PROC-001_Session_Lifecycle.bpmn`. It is a non-executable conceptual process model (`isExecutable=false`); validate/import it with the selected BPMN modeler before treating it as an approved executable workflow. Gateway conditions and operational semantics remain subject to the OPEN decisions in this SSD.
