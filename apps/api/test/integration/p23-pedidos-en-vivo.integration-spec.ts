@@ -86,7 +86,7 @@ describe('P23 — pedidos en vivo', () => {
         sub: usuario.id,
         email,
         nombre: key,
-        empresaId: businessId,
+        businessId: businessId,
         permisos: ['pedidos.gestionar'],
       }),
     };

@@ -26,7 +26,7 @@ export class PaymentService {
    * Create payment intent with provider routing
    * PRIMARY: Stripe, FALLBACK: MercadoPago
    */
-  async createPaymentIntent(empresaId: string, ventaId: string, dto: CreatePaymentIntentDto) {
+  async createPaymentIntent(businessId: string, ventaId: string, dto: CreatePaymentIntentDto) {
     // Verify venta ownership
     const venta = await this.prisma.venta.findUnique({
       where: { id: ventaId },
@@ -37,7 +37,7 @@ export class PaymentService {
       throw new NotFoundException('Venta not found');
     }
 
-    if (venta.businessId !== empresaId) {
+    if (venta.businessId !== businessId) {
       throw new UnauthorizedException('Cannot create payment for this order');
     }
 
@@ -53,7 +53,7 @@ export class PaymentService {
       // Idempotent retry: answer with the same shape as a new intent, so the
       // caller can confirm with the clientSecret of the intent already issued.
       const existingIntent = await this.prisma.paymentIntent.findFirst({
-        where: { paymentId: existingPayment.id, businessId: empresaId },
+        where: { paymentId: existingPayment.id, businessId: businessId },
         orderBy: { createdAt: 'desc' },
         select: { clientSecret: true, expiresAt: true },
       });
@@ -72,7 +72,7 @@ export class PaymentService {
       // a new one below. Owner decision 2026-11-09: FAILED + new payment. The
       // update is conditional so two concurrent retries cannot both open one.
       const closed = await this.prisma.payment.updateMany({
-        where: { id: existingPayment.id, businessId: empresaId, estado: 'PENDING' },
+        where: { id: existingPayment.id, businessId, estado: 'PENDING' },
         data: { estado: 'FAILED', updatedAt: new Date() },
       });
       if (closed.count === 0) {
@@ -86,7 +86,7 @@ export class PaymentService {
     try {
       // Try Stripe first
       const intentResult = await provider.createPaymentIntent(dto.monto, dto.moneda, {
-        empresaId,
+        businessId,
         ventaId,
         clienteId: venta.clienteId,
         ...dto.metadata,
@@ -95,7 +95,7 @@ export class PaymentService {
       // Create Payment record (convert monto from cents to currency units)
       const payment = await this.prisma.payment.create({
         data: {
-          businessId: empresaId,
+          businessId,
           ventaId,
           monto: dto.monto / 100,
           moneda: dto.moneda,
@@ -108,7 +108,7 @@ export class PaymentService {
       // Create PaymentIntent record
       await this.prisma.paymentIntent.create({
         data: {
-          businessId: empresaId,
+          businessId,
           paymentId: payment.id,
           clientSecret: intentResult.clientSecret,
           providerIntentId: intentResult.providerIntentId,
@@ -136,7 +136,7 @@ export class PaymentService {
       providerName = 'MERCADOPAGO';
 
       const intentResult = await provider.createPaymentIntent(dto.monto, dto.moneda, {
-        empresaId,
+        businessId,
         ventaId,
         clienteId: venta.clienteId,
         ...dto.metadata,
@@ -144,7 +144,7 @@ export class PaymentService {
 
       const payment = await this.prisma.payment.create({
         data: {
-          businessId: empresaId,
+          businessId,
           ventaId,
           monto: dto.monto / 100,
           moneda: dto.moneda,
@@ -156,7 +156,7 @@ export class PaymentService {
 
       await this.prisma.paymentIntent.create({
         data: {
-          businessId: empresaId,
+          businessId,
           paymentId: payment.id,
           clientSecret: intentResult.clientSecret,
           providerIntentId: intentResult.providerIntentId,
@@ -182,7 +182,7 @@ export class PaymentService {
   /**
    * Confirm payment with provider
    */
-  async confirmPayment(empresaId: string, dto: ConfirmPaymentDto) {
+  async confirmPayment(businessId: string, dto: ConfirmPaymentDto) {
     // Find payment intent by client secret
     const paymentIntent = await this.prisma.paymentIntent.findUnique({
       where: { clientSecret: dto.clientSecret },
@@ -193,7 +193,7 @@ export class PaymentService {
       throw new NotFoundException('Payment intent not found');
     }
 
-    if (paymentIntent.payment.businessId !== empresaId) {
+    if (paymentIntent.payment.businessId !== businessId) {
       throw new UnauthorizedException('Cannot confirm this payment');
     }
 
@@ -245,12 +245,12 @@ export class PaymentService {
    * Related records are scoped independently because their empresaId is
    * stored directly and the database does not enforce composite tenant FKs.
    */
-  async getPaymentDetail(empresaId: string, paymentId: string) {
+  async getPaymentDetail(businessId: string, paymentId: string) {
     const payment = await this.prisma.payment.findFirst({
-      where: { id: paymentId, businessId: empresaId },
+      where: { id: paymentId, businessId: businessId },
       include: {
-        PaymentIntent: { where: { businessId: empresaId } },
-        Refund: { where: { businessId: empresaId } },
+        PaymentIntent: { where: { businessId: businessId } },
+        Refund: { where: { businessId: businessId } },
       },
     });
 
@@ -260,7 +260,7 @@ export class PaymentService {
 
     return {
       id: payment.id,
-      empresaId: payment.businessId,
+      businessId: payment.businessId,
       ventaId: payment.ventaId,
       monto: payment.monto,
       moneda: payment.moneda,
@@ -277,12 +277,12 @@ export class PaymentService {
    * Get payments by empresa (paginated)
    */
   async getPaymentsByBusiness(
-    empresaId: string,
+    businessId: string,
     skip: number = 0,
     take: number = 20,
     estado?: string,
   ) {
-    const where: any = { empresaId };
+    const where: any = { businessId };
     if (estado) {
       where.estado = estado;
     }
@@ -311,7 +311,7 @@ export class PaymentService {
   /**
    * Initiate refund
    */
-  async refundPayment(empresaId: string, paymentId: string, dto: RefundDto) {
+  async refundPayment(businessId: string, paymentId: string, dto: RefundDto) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
     });
@@ -320,7 +320,7 @@ export class PaymentService {
       throw new NotFoundException('Payment not found');
     }
 
-    if (payment.businessId !== empresaId) {
+    if (payment.businessId !== businessId) {
       throw new UnauthorizedException('Cannot refund this payment');
     }
 
@@ -343,7 +343,7 @@ export class PaymentService {
 
       const refund = await this.prisma.refund.create({
         data: {
-          businessId: empresaId,
+          businessId,
           paymentId,
           monto: dto.monto / 100,
           razon: dto.razon,
@@ -361,7 +361,7 @@ export class PaymentService {
     } catch (error) {
       const refund = await this.prisma.refund.create({
         data: {
-          businessId: empresaId,
+          businessId,
           paymentId,
           monto: dto.monto / 100,
           razon: dto.razon,
@@ -377,11 +377,11 @@ export class PaymentService {
   /**
    * Get refund status
    */
-  async getRefundStatus(empresaId: string, paymentId: string) {
+  async getRefundStatus(businessId: string, paymentId: string) {
     const refunds = await this.prisma.refund.findMany({
       where: {
         paymentId,
-        businessId: empresaId,
+        businessId,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -422,7 +422,7 @@ export class PaymentService {
     return payment?.businessId ?? null;
   }
 
-  async handleWebhook(empresaId: string, tipo: string, payload: any) {
+  async handleWebhook(businessId: string, tipo: string, payload: any) {
     const providerEventId = payload.id || payload.data?.id || `${Date.now()}`;
 
     // Providers retry deliveries, so the same event can arrive more than once.
@@ -433,7 +433,7 @@ export class PaymentService {
       where: { providerEventId },
       select: { id: true, businessId: true, processed: true },
     });
-    if (existing && (existing.processed || existing.businessId !== empresaId)) {
+    if (existing && (existing.processed || existing.businessId !== businessId)) {
       return { success: true, duplicate: true };
     }
 
@@ -441,7 +441,7 @@ export class PaymentService {
     if (!webhookId) {
       try {
         const webhook = await this.prisma.paymentWebhook.create({
-          data: { businessId: empresaId, tipo, providerEventId, payload, processed: false },
+          data: { businessId, tipo, providerEventId, payload, processed: false },
           select: { id: true },
         });
         webhookId = webhook.id;
@@ -457,13 +457,13 @@ export class PaymentService {
     try {
       switch (tipo) {
         case 'payment.success':
-          await this.handlePaymentSuccess(empresaId, payload);
+          await this.handlePaymentSuccess(businessId, payload);
           break;
         case 'payment.failed':
-          await this.handlePaymentFailed(empresaId, payload);
+          await this.handlePaymentFailed(businessId, payload);
           break;
         case 'refund.completed':
-          await this.handleRefundCompleted(empresaId, payload);
+          await this.handleRefundCompleted(businessId, payload);
           break;
         default:
           console.warn(`Unknown webhook type: ${tipo}`);
@@ -491,12 +491,12 @@ export class PaymentService {
   /**
    * Handle payment success webhook
    */
-  private async handlePaymentSuccess(empresaId: string, payload: any) {
+  private async handlePaymentSuccess(businessId: string, payload: any) {
     const paymentId = payload.paymentId || payload.id;
     if (!paymentId) return;
 
     await this.prisma.payment.updateMany({
-      where: { providerPaymentId: paymentId, businessId: empresaId },
+      where: { providerPaymentId: paymentId, businessId: businessId },
       data: {
         estado: 'COMPLETED',
         updatedAt: new Date(),
@@ -507,12 +507,12 @@ export class PaymentService {
   /**
    * Handle payment failed webhook
    */
-  private async handlePaymentFailed(empresaId: string, payload: any) {
+  private async handlePaymentFailed(businessId: string, payload: any) {
     const paymentId = payload.paymentId || payload.id;
     if (!paymentId) return;
 
     await this.prisma.payment.updateMany({
-      where: { providerPaymentId: paymentId, businessId: empresaId },
+      where: { providerPaymentId: paymentId, businessId: businessId },
       data: {
         estado: 'FAILED',
         updatedAt: new Date(),
@@ -523,12 +523,12 @@ export class PaymentService {
   /**
    * Handle refund completed webhook
    */
-  private async handleRefundCompleted(empresaId: string, payload: any) {
+  private async handleRefundCompleted(businessId: string, payload: any) {
     const refundId = payload.refundId || payload.id;
     if (!refundId) return;
 
     await this.prisma.refund.updateMany({
-      where: { providerRefundId: refundId, businessId: empresaId },
+      where: { providerRefundId: refundId, businessId: businessId },
       data: {
         estado: 'COMPLETED',
         updatedAt: new Date(),

@@ -113,7 +113,7 @@ describe('cash event log (SSD-CASH-001 §28.2, phase 0)', () => {
       [`${A.A01} > ${A.A08} > ${A.A13}`, 2],
       [A.A01, 1],
     ]);
-    const csv = cashEventLogCsv([{ empresaId: 'b1', log }]);
+    const csv = cashEventLogCsv([{ businessId: 'b1', log }]);
     expect(csv.split('\n')[0]).toBe('empresa_id,case_id,activity,timestamp,actor_id,source');
     expect(csv).toContain(`b1,s1,${A.A01},2026-12-15T12:00:00.000Z,u-open,AperturaCaja:s1`);
   });

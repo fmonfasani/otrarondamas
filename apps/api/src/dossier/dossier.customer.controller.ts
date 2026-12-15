@@ -115,9 +115,9 @@ export class CustomerDossierController {
     if (!hasCanonicalRole(context.role, WHOLESALE_DOSSIER_APPROVERS)) {
       throw new ForbiddenException('Solo el Owner o un Admin pueden ver los legajos pendientes');
     }
-    const empresaId = await this.businessContext.resolveCompanyId(context.businessId);
+    const businessId = await this.businessContext.resolveCompanyId(context.businessId);
     const customers = await this.prisma.cliente.findMany({
-      where: { businessId: empresaId, esMayorista: true, estadoLegajo: 'PENDIENTE' },
+      where: { businessId, esMayorista: true, estadoLegajo: 'PENDIENTE' },
       include: { Legajo: true },
     });
     return customers.map((c) => ({
@@ -141,12 +141,12 @@ export class CustomerDossierController {
     if (!hasCanonicalRole(context.role, WHOLESALE_DOSSIER_APPROVERS)) {
       throw new ForbiddenException('Solo el Owner o un Admin pueden aprobar legajos');
     }
-    const empresaId = await this.businessContext.resolveCompanyId(context.businessId);
+    const businessId = await this.businessContext.resolveCompanyId(context.businessId);
 
     const customer = await this.prisma.cliente.findFirst({
       where: {
         id: customerId,
-        businessId: empresaId,
+        businessId,
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },
@@ -164,7 +164,7 @@ export class CustomerDossierController {
     const result = await this.prisma.cliente.updateMany({
       where: {
         id: customerId,
-        businessId: empresaId,
+        businessId,
         esMayorista: true,
         estadoLegajo: 'PENDIENTE',
       },

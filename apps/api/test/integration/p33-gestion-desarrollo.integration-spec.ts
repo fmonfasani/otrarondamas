@@ -44,7 +44,7 @@ describe('P33 — Gestión de Desarrollo (tickets)', () => {
       data: { userId: user.id, businessId: companyId, role: 'OWNER', status: 'ACTIVE' },
     });
     auth[key] =
-      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;
+      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`;
     return email;
   }
 

@@ -103,7 +103,7 @@ export class NotificationAnalyticsService {
    * @returns Delivery metrics
    */
   async getDeliveryRate(
-    empresaId: string,
+    businessId: string,
     startDate: Date,
     endDate: Date,
   ): Promise<DeliveryRateMetrics> {
@@ -200,9 +200,9 @@ export class NotificationAnalyticsService {
    * @param empresaId - Business ID
    * @returns Channel preference statistics
    */
-  async getChannelPreference(empresaId: string): Promise<ChannelPreferenceStats> {
+  async getChannelPreference(businessId: string): Promise<ChannelPreferenceStats> {
     const preferences = await this.prisma.notificationPreference.findMany({
-      where: { businessId: empresaId },
+      where: { businessId: businessId },
       select: {
         pushEnabled: true,
         emailEnabled: true,
@@ -214,7 +214,7 @@ export class NotificationAnalyticsService {
 
     if (totalUsers === 0) {
       return {
-        businessId: empresaId,
+        businessId,
         totalUsers: 0,
         pushEnabled: 0,
         emailEnabled: 0,
@@ -241,7 +241,7 @@ export class NotificationAnalyticsService {
     ).channel as 'push' | 'email' | 'sms';
 
     return {
-      businessId: empresaId,
+      businessId,
       totalUsers,
       pushEnabled: pushCount,
       emailEnabled: emailCount,
@@ -260,7 +260,7 @@ export class NotificationAnalyticsService {
    * @param period - Time period (last 7 days, 30 days, etc.)
    */
   async getDashboardSummary(
-    empresaId: string,
+    businessId: string,
     period: '7d' | '30d' | '90d' = '30d',
   ): Promise<{
     deliveryRate: DeliveryRateMetrics;
@@ -282,9 +282,9 @@ export class NotificationAnalyticsService {
         break;
     }
 
-    const deliveryRate = await this.getDeliveryRate(empresaId, startDate, endDate);
+    const deliveryRate = await this.getDeliveryRate(businessId, startDate, endDate);
 
-    const channelPreference = await this.getChannelPreference(empresaId);
+    const channelPreference = await this.getChannelPreference(businessId);
 
     // Get top engaged users (placeholder)
     const topEngagedUsers: UserEngagementMetrics[] = [];

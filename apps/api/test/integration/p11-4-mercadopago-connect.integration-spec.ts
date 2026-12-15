@@ -57,7 +57,7 @@ describe('P11-4 — Mercado Pago account per Business', () => {
     });
     usuarios.push(usuario.id);
     users.push(user.id);
-    const auth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: role, empresaId, permisos: [] })}`;
+    const auth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: role, businessId: empresaId, permisos: [] })}`;
     return { empresaId, auth };
   }
 

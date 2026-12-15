@@ -145,7 +145,7 @@ export class BusinessContextService {
       select: { id: true },
     });
     if (!company) {
-      throw new NotFoundException('Business inexistente: no se deriva empresaId');
+      throw new NotFoundException('Business inexistente: no se deriva businessId');
     }
     return company.id;
   }

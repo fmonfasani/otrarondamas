@@ -47,7 +47,7 @@ describe('P12-1 — mi perfil y ajustes del negocio', () => {
     people[key] = {
       usuarioId: usuario.id,
       email,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`,
     };
   }
 

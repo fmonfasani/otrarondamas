@@ -74,7 +74,7 @@ export class NotificationDigestService {
    */
   async getOrCreateDigest(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     period: DigestPeriod,
   ): Promise<NotificationDigestResponse> {
     const { startDate, endDate } = this.getPeriodBoundaries(new Date(), period);
@@ -83,7 +83,7 @@ export class NotificationDigestService {
     const existing = await this.prisma.notificationDigest.findFirst({
       where: {
         usuarioId,
-        businessId: empresaId,
+        businessId,
         period,
         startDate,
         endDate,
@@ -99,7 +99,7 @@ export class NotificationDigestService {
     const created = await this.prisma.notificationDigest.create({
       data: {
         usuarioId,
-        businessId: empresaId,
+        businessId,
         period,
         startDate,
         endDate,
@@ -122,10 +122,10 @@ export class NotificationDigestService {
    */
   async batchNotifications(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     period: DigestPeriod,
   ): Promise<NotificationDigestResponse> {
-    const digest = await this.getOrCreateDigest(usuarioId, empresaId, period);
+    const digest = await this.getOrCreateDigest(usuarioId, businessId, period);
 
     // In a full implementation, this would query a Notification table
     // grouped by type within the period. For now, we'll update summary structure.
@@ -158,10 +158,10 @@ export class NotificationDigestService {
    */
   async generateDigest(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     period: DigestPeriod,
   ): Promise<string> {
-    const digest = await this.getOrCreateDigest(usuarioId, empresaId, period);
+    const digest = await this.getOrCreateDigest(usuarioId, businessId, period);
     const summary = digest.summary as DigestSummary;
 
     const html = `
@@ -245,13 +245,13 @@ export class NotificationDigestService {
    */
   async sendDigestEmail(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     period: DigestPeriod,
   ): Promise<NotificationDigestResponse> {
-    const digest = await this.getOrCreateDigest(usuarioId, empresaId, period);
+    const digest = await this.getOrCreateDigest(usuarioId, businessId, period);
 
     if (!digest.content) {
-      await this.generateDigest(usuarioId, empresaId, period);
+      await this.generateDigest(usuarioId, businessId, period);
     }
 
     // Fetch user email
@@ -292,10 +292,10 @@ export class NotificationDigestService {
    */
   async getDigestPreview(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     period: DigestPeriod,
   ): Promise<string> {
-    return this.generateDigest(usuarioId, empresaId, period);
+    return this.generateDigest(usuarioId, businessId, period);
   }
 
   /**
@@ -305,12 +305,12 @@ export class NotificationDigestService {
    */
   async markDigestAsOpened(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     digestId: string,
   ): Promise<NotificationDigestResponse> {
     try {
       const updated = await this.prisma.notificationDigest.update({
-        where: { id: digestId, usuarioId, businessId: empresaId },
+        where: { id: digestId, usuarioId, businessId: businessId },
         data: { openedAt: new Date() },
       });
 
@@ -335,13 +335,13 @@ export class NotificationDigestService {
    */
   async getUserDigests(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     startDate?: Date,
     endDate?: Date,
   ): Promise<NotificationDigestResponse[]> {
     const where: Prisma.NotificationDigestWhereInput = {
       usuarioId,
-      businessId: empresaId,
+      businessId,
     };
 
     if (startDate || endDate) {

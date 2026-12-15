@@ -34,9 +34,9 @@ describe('Paquete 1 — mensajería firme (compiled stack + real PostgreSQL)', (
     return `${header}.${body}.${signature}`;
   };
   const ownerAuth = () =>
-    `Bearer ${sign({ sub: owner.legacyId, email: `p1-owner-${suffix}@example.test`, nombre: 'P1 owner', empresaId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'usuario' })}`;
+    `Bearer ${sign({ sub: owner.legacyId, email: `p1-owner-${suffix}@example.test`, nombre: 'P1 owner', businessId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'usuario' })}`;
   const customerAuth = () =>
-    `Bearer ${sign({ sub: customerId, email: `p1-customer-${suffix}@example.test`, nombre: 'P1 customer', empresaId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'cliente' })}`;
+    `Bearer ${sign({ sub: customerId, email: `p1-customer-${suffix}@example.test`, nombre: 'P1 customer', businessId: businessId, permisos: [], rol: 'OWNER', estadoLegajo: 'APROBADO', type: 'cliente' })}`;
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const waitPort = (port: number, attempts = 60) =>

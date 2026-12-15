@@ -9,7 +9,7 @@ import { OrderIntegrityService, Violation } from './order-integrity.service';
  * reason may carry personal data, so the CSV leaves it out).
  */
 export interface BusinessReport {
-  empresaId: string;
+  businessId: string;
   pedidos: number;
   eventos: number;
   violaciones: Record<string, number>;
@@ -18,17 +18,17 @@ export interface BusinessReport {
 
 export async function businessReport(
   integrity: OrderIntegrityService,
-  empresaId: string,
+  businessId: string,
 ): Promise<{ report: BusinessReport; log: OrderEvent[] }> {
   const [violations, log] = await Promise.all([
-    integrity.check(empresaId),
-    integrity.eventLog(empresaId),
+    integrity.check(businessId),
+    integrity.eventLog(businessId),
   ]);
   const violaciones: Record<string, number> = {};
   for (const v of violations) violaciones[v.invariant] = (violaciones[v.invariant] ?? 0) + 1;
   return {
     report: {
-      empresaId,
+      businessId,
       pedidos: new Set(log.map((e) => e.caseId)).size,
       eventos: log.length,
       violaciones,
@@ -41,13 +41,13 @@ export async function businessReport(
 const CSV_HEADER = 'empresa_id,case_id,activity,from_state,timestamp,actor_id,source';
 
 /** The event log as CSV (one row per event), the format Process Mining tools import. */
-export function eventLogCsv(rows: { empresaId: string; log: OrderEvent[] }[]): string {
+export function eventLogCsv(rows: { businessId: string; log: OrderEvent[] }[]): string {
   const lines = [CSV_HEADER];
-  for (const { empresaId, log } of rows)
+  for (const { businessId, log } of rows)
     for (const e of log)
       lines.push(
         [
-          empresaId,
+          businessId,
           e.caseId,
           e.activity,
           e.from ?? '',
@@ -68,9 +68,9 @@ export interface CashReport {
 
 export async function cashReport(
   cash: CashProcessService,
-  empresaId: string,
+  businessId: string,
 ): Promise<{ report: CashReport; log: CashEvent[] }> {
-  const log = await cash.eventLog(empresaId);
+  const log = await cash.eventLog(businessId);
   const variantesCaja = [...cashVariants(log)]
     .map(([secuencia, turnos]) => ({ secuencia, turnos }))
     .sort((a, b) => b.turnos - a.turnos || a.secuencia.localeCompare(b.secuencia));
@@ -87,12 +87,12 @@ export async function cashReport(
 const CASH_CSV_HEADER = 'empresa_id,case_id,activity,timestamp,actor_id,source';
 
 /** The cash event log as CSV, same shape as the order log (no amounts, no free text). */
-export function cashEventLogCsv(rows: { empresaId: string; log: CashEvent[] }[]): string {
+export function cashEventLogCsv(rows: { businessId: string; log: CashEvent[] }[]): string {
   const lines = [CASH_CSV_HEADER];
-  for (const { empresaId, log } of rows)
+  for (const { businessId, log } of rows)
     for (const e of log)
       lines.push(
-        [empresaId, e.caseId, e.activity, e.at.toISOString(), e.actorId ?? '', e.source].join(','),
+        [businessId, e.caseId, e.activity, e.at.toISOString(), e.actorId ?? '', e.source].join(','),
       );
   return lines.join('\n') + '\n';
 }

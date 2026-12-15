@@ -527,3 +527,24 @@ D1 §4.4, fila 5 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-1
 **Prueba nueva:** `apps/api/test/integration/t12-5a-business-id-sesion.integration-spec.ts`. El login devuelve `businessId` y `empresaId` iguales en la respuesta, en `usuario` y en el token, y `GET /auth/me` también; un token firmado solo con `empresaId` sigue abriendo `/auth/me` y `/tenants/my-empresas`. `s-v1-store-01` (STORE-08a) cambia a propósito: el token del cliente ahora lleva `businessId`.
 
 **Vuelta atrás:** revertir el PR. No toca la base.
+
+## 23. Fases 5b y 5c: la web lee `businessId` y el contrato deja `empresaId` (PR 520 y PR aparte, en borrador)
+
+**5b** (PR 520, en producción desde el deploy de PR 522, 2026-12-15 04:13 UTC): la web (`apps/wapsell-remix`) lee `businessId` del login, de `/auth/me` y de los mensajes de Kafka, y cae a `empresaId` solo si la respuesta viene de una API anterior a 5a.
+
+**5c** (este PR): la API deja de emitir `empresaId` y la web deja de leerlo.
+- El token del equipo y el del cliente llevan solo `businessId` (`auth/auth.service.ts`, `issueSession`; `auth/auth.customer.service.ts`). Lo mismo las respuestas de login, `GET /auth/me` y `GET /auth/cliente/me`. `JwtPayload` (`auth/auth.types.ts`) tiene un solo campo `businessId`, y `jwt.strategy.ts` ya no lee `empresaId`.
+- `POST /auth/switch-empresa/:empresaId` pasa a `POST /auth/switch-business/:businessId` (`auth/auth.controller.ts`). La web no la llama.
+- Kafka publica `businessId` (`kafka/kafka.service.ts`, `publishInventoryUpdated` y `publishNotification`).
+- Las rutas de notificaciones renombran el parámetro `:empresaId` a `:businessId` (misma forma de URL) y `?empresaId=` a `?businessId=`; ninguna la llama la web.
+- `company-scope.extension.ts` pierde el camino `empresaId` (la lista de modelos con esa columna estaba vacía desde la fase 3).
+- En `apps/api/src` los nombres internos `empresaId` de variables, parámetros y campos pasan a `businessId`. La salida JSON del comando `process-check` cambia de clave; los encabezados CSV `empresa_id` quedan igual.
+- La web saca los respaldos `?? empresaId` de `auth.server.ts`, `kafka.server.ts` y `auth.google.callback.tsx`. `packages/shared-types` renombra sus campos (no lo importa nadie).
+
+**Qué queda con `empresaId` hasta la fase 6:** la columna, el trigger que la llena, las 77 líneas `empresaId String?` de `schema.prisma`, el filtro que la descarta en `customers/customers.service.ts` (`create`) y las pruebas `t12-*` que comprueban el trigger por SQL.
+
+**Cuándo se puede mergear:** después de 2026-12-15 12:13 UTC (09:13 ART). El token dura 8 h (`auth/auth-jwt.module.ts:14`) y 5a entró en producción a las 04:13 UTC; un token emitido antes de 5a lleva solo `empresaId` y con 5c dejaría de servir.
+
+**Prueba:** `t12-5a-business-id-sesion` pasa a `t12-5c-business-id-contrato.integration-spec.ts`: el login, el token y `/auth/me` llevan `businessId` y no `empresaId`; `switch-business` responde 200 y `switch-empresa` 404. `jwt.strategy.spec.ts` comprueba que un token con solo `empresaId` ya no da negocio.
+
+**Vuelta atrás:** revertir el PR. No toca la base.

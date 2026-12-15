@@ -11,7 +11,7 @@ describe('NotificationQueueService', () => {
 
   const mockNotification = {
     usuarioId: 'user-1',
-    empresaId: 'biz-1',
+    businessId: 'biz-1',
     type: 'order' as const,
     title: 'New Order',
     body: 'You have a new order',

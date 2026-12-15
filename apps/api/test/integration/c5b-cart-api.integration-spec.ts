@@ -267,7 +267,7 @@ describe('C5B Phase 2: Cart API', () => {
         sub: testCustomerId,
         email: 'staff@example.test',
         nombre: 'Staff',
-        empresaId: testCompanyId,
+        businessId: testCompanyId,
         permisos: [],
       });
       const response = await request(app.getHttpServer())

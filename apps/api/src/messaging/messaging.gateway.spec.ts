@@ -69,7 +69,7 @@ describe('MessagingGateway — M4-02 handshake authentication', () => {
     sub: auth.id,
     email: auth.email,
     nombre: auth.nombre,
-    empresaId: auth.businessId,
+    businessId: auth.businessId,
     permisos: auth.permisos,
     rol: auth.rol,
     estadoLegajo: auth.estadoLegajo,

@@ -19,7 +19,7 @@ describe('AuditService', () => {
   let service: AuditService;
   let prisma: PrismaService;
 
-  const mockEmpresaId = '00000000-0000-0000-0000-000000000001';
+  const mockBusinessId = '00000000-0000-0000-0000-000000000001';
   const mockUsuarioId = '00000000-0000-0000-0000-000000000002';
 
   beforeEach(async () => {
@@ -53,7 +53,7 @@ describe('AuditService', () => {
   describe('log', () => {
     it('should create an audit log entry with correct data', async () => {
       const dto: CreateAuditLogDto = {
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         usuarioId: mockUsuarioId,
         accion: 'CREAR_VENTA' as any,
         entidadAfectada: 'Venta',
@@ -85,7 +85,7 @@ describe('AuditService', () => {
 
     it('should handle optional fields correctly', async () => {
       const dto: CreateAuditLogDto = {
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         accion: 'LOGIN' as any,
         entidadAfectada: 'Usuario',
       };
@@ -120,7 +120,7 @@ describe('AuditService', () => {
   describe('logAsync', () => {
     it('should call log without awaiting result', async () => {
       const dto: CreateAuditLogDto = {
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         accion: 'LOGOUT' as any,
         entidadAfectada: 'Usuario',
       };
@@ -155,7 +155,7 @@ describe('AuditService', () => {
 
     it('should handle errors gracefully', async () => {
       const dto: CreateAuditLogDto = {
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         accion: 'ERROR_CRITICO' as any,
         entidadAfectada: 'System',
       };
@@ -176,13 +176,13 @@ describe('AuditService', () => {
     it('should create multiple audit logs', async () => {
       const dtos: CreateAuditLogDto[] = [
         {
-          businessId: mockEmpresaId,
+          businessId: mockBusinessId,
           accion: 'CREAR_VENTA' as any,
           entidadAfectada: 'Venta',
           entidadId: '1',
         },
         {
-          businessId: mockEmpresaId,
+          businessId: mockBusinessId,
           accion: 'ACTUALIZAR_VENTA' as any,
           entidadAfectada: 'Venta',
           entidadId: '2',
@@ -209,7 +209,7 @@ describe('AuditService', () => {
       const mockLogs = [
         {
           id: '1',
-          businessId: mockEmpresaId,
+          businessId: mockBusinessId,
           usuarioId: mockUsuarioId,
           accionEnum: 'CREAR_VENTA' as any,
           accion: 'CREAR_VENTA',
@@ -229,7 +229,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue(mockLogs as any);
 
       const result = await service.getLogs({
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         limit: 100,
       });
 
@@ -241,7 +241,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         accion: 'CREAR_VENTA' as any,
       });
 
@@ -261,7 +261,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         startDate,
         endDate,
       });
@@ -282,7 +282,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'findMany').mockResolvedValue([]);
 
       await service.getLogs({
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         limit: 5000, // Request 5000, should be capped at 1000
       });
 
@@ -299,7 +299,7 @@ describe('AuditService', () => {
       jest.spyOn(prisma.auditLog, 'count').mockResolvedValue(42);
 
       const count = await service.countLogs({
-        businessId: mockEmpresaId,
+        businessId: mockBusinessId,
         accion: 'CREAR_VENTA' as any,
       });
 
@@ -344,7 +344,7 @@ describe('AuditService', () => {
 
       jest.spyOn(prisma.auditLog, 'groupBy').mockResolvedValue(mockGroups as any);
 
-      const summary = await service.getUserActivitySummary(mockEmpresaId, mockUsuarioId);
+      const summary = await service.getUserActivitySummary(mockBusinessId, mockUsuarioId);
 
       expect(summary).toEqual({
         CREAR_VENTA: 5,
@@ -362,7 +362,7 @@ describe('AuditService', () => {
 
       jest.spyOn(prisma.auditLog, 'groupBy').mockResolvedValue(mockGroups as any);
 
-      const distribution = await service.getActionDistribution(mockEmpresaId);
+      const distribution = await service.getActionDistribution(mockBusinessId);
 
       expect(distribution).toEqual({
         LOGIN: 150,

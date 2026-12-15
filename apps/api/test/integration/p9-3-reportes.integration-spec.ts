@@ -64,7 +64,7 @@ describe('P9-3 — reportes', () => {
     await seedUsuarioPermissions(prisma, [usuario.id], legacy);
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: legacy })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: legacy })}`,
     };
   }
 

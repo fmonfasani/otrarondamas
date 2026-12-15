@@ -3,18 +3,16 @@ import { Prisma } from '@prisma/client';
 /**
  * Multi-company isolation (INV-01, section 5 of the SDD) implemented as a
  * Prisma Client Extension — not as a middleware that "trusts" each service
- * to filter by empresaId by hand.
+ * to filter by businessId by hand.
  *
- * Models with a direct empresaId or businessId are scoped here. Models that inherit scope
+ * Models with a direct businessId are scoped here. Models that inherit scope
  * through relations must still be queried through an already-scoped parent. A reference to
  * another business's row is refused by the database itself: every reference between business
  * tables carries the business in its key (ADR-DAT-020, Fase 2 PR 4), which replaced the
  * relation-ownership registry this extension used to consult.
  */
-// Business-id rename, domain «identidad» (D1 §4.4, fase 1): Usuario, PedidoWapsell, UserEmpresa
-// and AuditLog moved to MODELS_WITH_BUSINESS_ID, so no model filters by empresaId any more. The
-// empty list stays until the phase that removes the empresaId path from this extension.
-export const MODELS_WITH_COMPANY_ID = [] as const;
+// Business-id rename (D1 §4.4): every tenant model is keyed by businessId. Fase 5c removed the
+// empresaId path (and its empty MODELS_WITH_COMPANY_ID list) from this extension.
 
 /**
  * Shared catalog models. These may have a nullable tenant field for future
@@ -160,20 +158,14 @@ export const MODELS_WITH_BUSINESS_ID = [
   'AuditLog',
 ] as const;
 
-type ModelWithCompanyId = (typeof MODELS_WITH_COMPANY_ID)[number];
 type ModelWithBusinessId = (typeof MODELS_WITH_BUSINESS_ID)[number];
-export type TenantField = 'empresaId' | 'businessId';
-
-function isModelWithCompanyId(model: string | undefined): model is ModelWithCompanyId {
-  return !!model && (MODELS_WITH_COMPANY_ID as readonly string[]).includes(model);
-}
+export type TenantField = 'businessId';
 
 function isModelWithBusinessId(model: string | undefined): model is ModelWithBusinessId {
   return !!model && (MODELS_WITH_BUSINESS_ID as readonly string[]).includes(model);
 }
 
 function tenantFieldForModel(model: string | undefined): TenantField | undefined {
-  if (isModelWithCompanyId(model)) return 'empresaId';
   if (isModelWithBusinessId(model)) return 'businessId';
   return undefined;
 }
@@ -289,7 +281,7 @@ export function companyScopeExtension(companyId: string) {
               // unique selector in WhereUniqueInput (ExtendedWhereUnique).
               // Enforce tenant scope in SQL, before projection, so callers
               // cannot bypass isolation by omitting the tenant field from
-              // select (#125). Works for empresaId and businessId models.
+              // select (#125). Works for every businessId model.
               a.where = { ...(a.where ?? {}), [tenantField]: companyId };
               return query(a);
             }

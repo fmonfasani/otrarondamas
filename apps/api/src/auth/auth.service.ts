@@ -78,7 +78,7 @@ export class AuthService {
    * Validates that the user has access to the requested empresa
    * before issuing a new JWT.
    */
-  async switchEmpresa(usuarioId: string, newEmpresaId: string, mfa = false) {
+  async switchBusiness(usuarioId: string, newBusinessId: string, mfa = false) {
     const user = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
       include: {
@@ -93,15 +93,15 @@ export class AuthService {
     }
 
     // Validate that the user has access to the requested empresa
-    const userEmpresa = user.UserEmpresa?.find((ue) => ue.businessId === newEmpresaId);
+    const userEmpresa = user.UserEmpresa?.find((ue) => ue.businessId === newBusinessId);
     if (!userEmpresa) {
       throw new UnauthorizedException('No tienes acceso a esta empresa');
     }
 
-    // Update user's empresaId to the new one
+    // Update user's businessId to the new one
     const updatedUser = await this.prisma.usuario.update({
       where: { id: usuarioId },
-      data: { businessId: newEmpresaId },
+      data: { businessId: newBusinessId },
       include: {
         UsuarioPermiso: { include: { Permiso: true } },
         Empresa: true,
@@ -173,9 +173,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       nombre: user.nombre,
-      // T-12 fase 5 (D1 §4.4): both carry the business while the web moves to `businessId`.
       businessId: user.businessId,
-      empresaId: user.businessId,
       permisos: permissions,
       rol: user.rol,
       estadoLegajo: user.estadoLegajo,
@@ -187,7 +185,6 @@ export class AuthService {
     return {
       accessToken: await this.jwtService.signAsync(payload),
       businessId: user.businessId,
-      empresaId: user.businessId,
       empresa: {
         id: user.businessId,
         nombre: user.Empresa.nombre,
@@ -199,7 +196,6 @@ export class AuthService {
         nombre: user.nombre,
         email: user.email,
         businessId: user.businessId,
-        empresaId: user.businessId,
         empresaNombre: user.Empresa.nombre,
         permisos: permissions,
         fotoUrl: user.fotoUrl,

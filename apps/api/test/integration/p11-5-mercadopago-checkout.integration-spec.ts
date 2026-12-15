@@ -47,7 +47,7 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
       sub: legacyOwner.id,
       email: `p11-5-owner-${suffix}@example.test`,
       nombre: 'Owner',
-      empresaId: company.id,
+      businessId: company.id,
       permisos: [],
     })}`;
   const pay = (id = orderId, auth = customerAuth(), slug = company.slug) =>

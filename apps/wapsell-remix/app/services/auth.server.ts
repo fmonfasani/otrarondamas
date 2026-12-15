@@ -91,8 +91,7 @@ export function sessionFrom(data: Record<string, unknown>): ApiSession {
     token: data.accessToken,
     user: data.usuario as ApiSession['user'],
     empresas: Array.isArray(data.empresas) ? data.empresas : [],
-    // T-12 fase 5b (D1 §4.4): the API sends businessId; a session from an older API only empresaId.
-    businessId: (data.businessId ?? data.empresaId) as string | undefined,
+    businessId: data.businessId as string | undefined,
   };
 }
 

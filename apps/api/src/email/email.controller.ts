@@ -67,10 +67,10 @@ export class EmailController {
   @HttpCode(201)
   async createTemplate(
     @Body() dto: CreateEmailTemplateDto,
-    @ExtractBusinessContext() empresaId: string,
+    @ExtractBusinessContext() businessId: string,
   ) {
     return await this.templateService.create(
-      empresaId,
+      businessId,
       dto.nombre,
       dto.tipo,
       dto.asunto,
@@ -85,8 +85,8 @@ export class EmailController {
    */
   @CanonicalPermission('MESSAGING_MANAGE')
   @Get('templates')
-  async listTemplates(@ExtractBusinessContext() empresaId: string) {
-    return await this.templateService.list(empresaId);
+  async listTemplates(@ExtractBusinessContext() businessId: string) {
+    return await this.templateService.list(businessId);
   }
 
   /**
@@ -95,8 +95,8 @@ export class EmailController {
    */
   @CanonicalPermission('MESSAGING_MANAGE')
   @Get('templates/:id')
-  async getTemplate(@Param('id') id: string, @ExtractBusinessContext() empresaId: string) {
-    return await this.templateService.getById(empresaId, id);
+  async getTemplate(@Param('id') id: string, @ExtractBusinessContext() businessId: string) {
+    return await this.templateService.getById(businessId, id);
   }
 
   /**
@@ -108,9 +108,9 @@ export class EmailController {
   async updateTemplate(
     @Param('id') id: string,
     @Body() dto: UpdateEmailTemplateDto,
-    @ExtractBusinessContext() empresaId: string,
+    @ExtractBusinessContext() businessId: string,
   ) {
-    return await this.templateService.update(empresaId, id, dto);
+    return await this.templateService.update(businessId, id, dto);
   }
 
   /**
@@ -120,8 +120,8 @@ export class EmailController {
   @CanonicalPermission('MESSAGING_MANAGE')
   @Delete('templates/:id')
   @HttpCode(204)
-  async deleteTemplate(@Param('id') id: string, @ExtractBusinessContext() empresaId: string) {
-    await this.templateService.delete(empresaId, id);
+  async deleteTemplate(@Param('id') id: string, @ExtractBusinessContext() businessId: string) {
+    await this.templateService.delete(businessId, id);
   }
 
   // ============================================================================
@@ -136,8 +136,8 @@ export class EmailController {
    */
   @CanonicalPermission('MESSAGING_MANAGE')
   @Get('logs')
-  async listLogs(@ExtractBusinessContext() empresaId: string) {
-    this.logger.debug(`Listing email logs for empresa ${empresaId}`);
+  async listLogs(@ExtractBusinessContext() businessId: string) {
+    this.logger.debug(`Listing email logs for empresa ${businessId}`);
     // TODO: Implement EmailLog query with pagination
     return { message: 'TODO: Implement email logs listing' };
   }
@@ -152,8 +152,8 @@ export class EmailController {
    */
   @CanonicalPermission(AUTHENTICATED)
   @Get('preferences')
-  async getPreferences(@RequestUser() user: any, @ExtractBusinessContext() empresaId: string) {
-    return await this.preferenceService.getByEmail(empresaId, user.email);
+  async getPreferences(@RequestUser() user: any, @ExtractBusinessContext() businessId: string) {
+    return await this.preferenceService.getByEmail(businessId, user.email);
   }
 
   /**
@@ -165,27 +165,27 @@ export class EmailController {
   async updatePreferences(
     @RequestUser() user: any,
     @Body() dto: UpdateEmailPreferenceDto,
-    @ExtractBusinessContext() empresaId: string,
+    @ExtractBusinessContext() businessId: string,
   ) {
-    const pref = await this.preferenceService.getOrCreate(empresaId, user.email);
+    const pref = await this.preferenceService.getOrCreate(businessId, user.email);
 
     if (dto.suscrito !== undefined) {
       if (dto.suscrito) {
-        return await this.preferenceService.subscribe(empresaId, user.email);
+        return await this.preferenceService.subscribe(businessId, user.email);
       } else {
         await this.preferenceService.unsubscribeByToken(pref.unsubscribeToken);
       }
     }
 
     if (dto.frecuencia) {
-      await this.preferenceService.updateFrequency(empresaId, user.email, dto.frecuencia);
+      await this.preferenceService.updateFrequency(businessId, user.email, dto.frecuencia);
     }
 
     if (dto.categoriasOptIn) {
-      await this.preferenceService.updateCategories(empresaId, user.email, dto.categoriasOptIn);
+      await this.preferenceService.updateCategories(businessId, user.email, dto.categoriasOptIn);
     }
 
-    return await this.preferenceService.getByEmail(empresaId, user.email);
+    return await this.preferenceService.getByEmail(businessId, user.email);
   }
 
   // ============================================================================
@@ -223,13 +223,13 @@ export class EmailController {
   async sendTest(
     @Body('templateId') templateId: string,
     @RequestUser() user: any,
-    @ExtractBusinessContext() empresaId: string,
+    @ExtractBusinessContext() businessId: string,
     @Body('testData') testData?: Record<string, any>,
   ) {
-    const template = await this.templateService.getById(empresaId, templateId);
+    const template = await this.templateService.getById(businessId, templateId);
 
     const result = await this.emailService.sendTransactional(
-      empresaId,
+      businessId,
       template.nombre,
       user.email,
       testData || {},

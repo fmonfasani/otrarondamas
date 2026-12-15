@@ -48,7 +48,7 @@ describe('P28 — entregas del negocio', () => {
       sub: usuario.id,
       email,
       nombre,
-      empresaId,
+      businessId: empresaId,
       permisos: ['pedidos.gestionar'],
     });
     return { usuarioId: usuario.id, auth: `Bearer ${token}` };

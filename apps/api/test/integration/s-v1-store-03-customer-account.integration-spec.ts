@@ -104,7 +104,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       password: secretA,
     });
     expect(res.body.accessToken).toEqual(expect.any(String));
-    expect(res.body.cliente).toMatchObject({ email, empresaId: companyA.id, esMayorista: false });
+    expect(res.body.cliente).toMatchObject({ email, businessId: companyA.id, esMayorista: false });
     expect(res.body.cliente).not.toHaveProperty('passwordHash');
     tokenA = res.body.accessToken;
     customerAId = res.body.cliente.id;
@@ -192,7 +192,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       .expect(401);
   });
 
-  it('ignores a token whose empresaId claim points at the store: the account decides', async () => {
+  it('ignores a token whose businessId claim points at the store: the account decides', async () => {
     const forged = signCustomerToken(customerAId, companyB.id);
     await request(BASE)
       .get(`/${companyB.slug}/tienda/mis-pedidos`)

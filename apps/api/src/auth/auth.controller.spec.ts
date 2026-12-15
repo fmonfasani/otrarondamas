@@ -64,7 +64,7 @@ describe('AuthController GET /auth/me', () => {
     // Business-id rename, fase 5: the response carries businessId and keeps empresaId with the
     // same value while the web moves over; both come from the Prisma field businessId.
     expect(profile.businessId).toBe('empresa-1');
-    expect(profile.empresaId).toBe('empresa-1');
+    expect(profile.businessId).toBe('empresa-1');
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: 'usuario-1' },
       include: {

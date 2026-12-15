@@ -47,12 +47,12 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Track an analytics event' })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async trackEvent(@Body() dto: TrackEventDto, @Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
-    const event = await this.eventTrackingService.trackEvent(dto, empresaId, req.user?.id);
+    const event = await this.eventTrackingService.trackEvent(dto, businessId, req.user?.id);
 
     return {
       ok: true,
@@ -67,9 +67,9 @@ export class AnalyticsController {
   @Get('events')
   @ApiOperation({ summary: 'Get events by date range' })
   async getEvents(@Query() query: AggregationQueryDto, @Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
     const startDate = query.startDate
@@ -78,13 +78,13 @@ export class AnalyticsController {
     const endDate = query.endDate ? new Date(query.endDate) : new Date();
 
     const events = await this.eventTrackingService.getEventsByDateRange(
-      empresaId,
+      businessId,
       startDate,
       endDate,
       query.eventType,
     );
 
-    const count = await this.eventTrackingService.getEventCount(empresaId, query.eventType);
+    const count = await this.eventTrackingService.getEventCount(businessId, query.eventType);
 
     return {
       ok: true,
@@ -100,9 +100,9 @@ export class AnalyticsController {
   @Get('aggregations')
   @ApiOperation({ summary: 'Get analytics aggregations' })
   async getAggregations(@Query() query: AggregationQueryDto, @Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
     if (!query.period) {
@@ -115,7 +115,7 @@ export class AnalyticsController {
     const endDate = query.endDate ? new Date(query.endDate) : new Date();
 
     const aggregations = await this.aggregatorService.getAggregations(
-      empresaId,
+      businessId,
       query.period as 'DAILY' | 'WEEKLY' | 'MONTHLY',
       startDate,
       endDate,
@@ -137,12 +137,12 @@ export class AnalyticsController {
   @Get('dashboards/:id')
   @ApiOperation({ summary: 'Get a dashboard' })
   async getDashboard(@Param('id') id: string, @Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
-    const result = await this.dashboardService.getDashboardWithMetrics(id, empresaId);
+    const result = await this.dashboardService.getDashboardWithMetrics(id, businessId);
     if (!result) {
       return { ok: false, message: 'Dashboard not found' };
     }
@@ -161,12 +161,12 @@ export class AnalyticsController {
   @Get('dashboards')
   @ApiOperation({ summary: 'List dashboards' })
   async listDashboards(@Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
-    const dashboards = await this.dashboardService.listDashboards(empresaId);
+    const dashboards = await this.dashboardService.listDashboards(businessId);
     return {
       ok: true,
       data: dashboards,
@@ -190,9 +190,9 @@ export class AnalyticsController {
     },
     @Req() req: any,
   ) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
     if (!body.name) {
@@ -200,7 +200,7 @@ export class AnalyticsController {
     }
 
     const dashboard = await this.dashboardService.createDashboard(
-      empresaId,
+      businessId,
       body.name,
       body.dashboardConfig || { widgets: [] },
       body.description,
@@ -230,12 +230,12 @@ export class AnalyticsController {
     },
     @Req() req: any,
   ) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
-    const updated = await this.dashboardService.updateDashboard(id, empresaId, body);
+    const updated = await this.dashboardService.updateDashboard(id, businessId, body);
     if (!updated) {
       return { ok: false, message: 'Dashboard not found' };
     }
@@ -254,12 +254,12 @@ export class AnalyticsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a dashboard' })
   async deleteDashboard(@Param('id') id: string, @Req() req: any) {
-    const empresaId = req.user?.businessId;
-    if (!empresaId) {
-      throw new BadRequestException('empresaId not found in token');
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+      throw new BadRequestException('businessId not found in token');
     }
 
-    const success = await this.dashboardService.deleteDashboard(id, empresaId);
+    const success = await this.dashboardService.deleteDashboard(id, businessId);
     if (!success) {
       return { ok: false, message: 'Dashboard not found' };
     }

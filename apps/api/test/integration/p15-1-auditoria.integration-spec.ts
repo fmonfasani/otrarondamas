@@ -68,7 +68,7 @@ describe('P15-1 — auditoría del negocio', () => {
       usuarioId: usuario.id,
       membershipId: membership.id,
       email,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`,
     };
   }
 

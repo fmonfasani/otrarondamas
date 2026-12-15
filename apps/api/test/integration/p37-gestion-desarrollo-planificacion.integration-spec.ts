@@ -40,7 +40,7 @@ describe('P37 — Gestión de Desarrollo (planificación)', () => {
       data: { userId: user.id, businessId: e.id, role: 'OWNER', status: 'ACTIVE' },
     });
     auth[tag] =
-      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: tag, empresaId: e.id, permisos: [] })}`;
+      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: tag, businessId: e.id, permisos: [] })}`;
     return email;
   }
 

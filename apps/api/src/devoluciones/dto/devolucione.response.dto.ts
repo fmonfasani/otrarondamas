@@ -45,7 +45,7 @@ export class DevolucionDto {
 
   constructor(data: {
     id: string;
-    empresaId: string;
+    businessId: string;
     ventaId: string;
     clienteId: string;
     estado: string;
@@ -63,7 +63,7 @@ export class DevolucionDto {
     updatedBy?: string;
   }) {
     this.id = data.id;
-    this.businessId = data.empresaId;
+    this.businessId = data.businessId;
     this.ventaId = data.ventaId;
     this.clienteId = data.clienteId;
     this.estado = data.estado as 'SOLICITADA' | 'AUTORIZADA' | 'RECIBIDA' | 'PROCESADA';
