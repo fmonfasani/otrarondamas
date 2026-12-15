@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
+import type { loader as businessLoader } from './_business';
 import { useState } from 'react';
-import { ArrowLeft, Printer, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Ban, Printer, RotateCcw } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { panelLogoUrl, type Brand } from '~/utils/marca';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { returnWindow } from '~/utils/returns';
-import { COLLECTION_STATES, PAYMENT_METHODS, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
+import { COLLECTION_STATES, PAYMENT_METHODS, canVoidSales, voidableToday, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Venta · Wapsell' }];
 
@@ -22,6 +23,10 @@ interface SaleDetail {
   Pedido?: { id: string; numero: number | null } | null;
   saldo: string;
   estadoCobro: string;
+  /** D-SAL-02: CONFIRMADA or ANULADA, with who/when/why once voided. */
+  estado?: string;
+  anuladaAt?: string | null;
+  motivoAnulacion?: string | null;
   createdAt: string;
   Cliente: { nombre: string } | null;
   Usuario: { nombre: string } | null;
@@ -59,6 +64,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const id = encodeURIComponent(params.id ?? '');
   const form = await request.formData();
   try {
+    if (form.get('intent') === 'annul') {
+      const motivo = String(form.get('motivo') ?? '').trim();
+      if (motivo.length < 3) return data({ ok: false, message: 'Contá por qué se anula (al menos 3 letras).' }, { status: 400 });
+      const voided = await apiRequest<{ efectivoDevuelto: string; reintegrosManuales: Array<{ medio: string; monto: string }> }>(
+        token,
+        `/ventas/${id}/anular`,
+        { method: 'POST', body: JSON.stringify({ motivo }) },
+      );
+      const cash = Number(voided.efectivoDevuelto);
+      const manual = voided.reintegrosManuales.map((r) => `${METHOD_LABELS[r.medio] ?? r.medio} ${formatMoney(r.monto)}`);
+      const parts = [
+        'Venta anulada. El stock volvió a su lugar.',
+        cash > 0 ? `Devolvé ${formatMoney(cash)} en efectivo (ya salió de la caja).` : '',
+        manual.length ? `Reintegrá a mano: ${manual.join(', ')}.` : '',
+      ];
+      return data({ ok: true, message: parts.filter(Boolean).join(' ') });
+    }
     const sale = await apiRequest<SaleDetail>(token, `/ventas/${id}`);
     const payment = paymentFrom(form, Number(sale.saldo));
     if (!payment.ok) return data({ ok: false, message: payment.message }, { status: 400 });
@@ -79,6 +101,9 @@ export default function SalePage() {
   const [params] = useSearchParams();
   const [medio, setMedio] = useState<PaymentMethod>('efectivo');
   const [received, setReceived] = useState('');
+  const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
+  const annulled = sale.estado === 'ANULADA';
+  const canVoid = canVoidSales(layout?.user.rol ?? '') && voidableToday(sale);
   const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
   const balance = Number(sale.saldo);
   const lastCash = [...sale.Pago].reverse().find((p) => p.vuelto !== null && Number(p.vuelto) > 0);
@@ -102,6 +127,11 @@ export default function SalePage() {
         </p>
       )}
       {result && <p className={`${result.ok ? 'ws-notice' : 'ws-alert'} ws-no-print`}>{result.message}</p>}
+      {annulled && (
+        <p className="ws-alert" role="status">
+          Venta anulada{sale.anuladaAt ? ` el ${formatDateTime(sale.anuladaAt)}` : ''}{sale.motivoAnulacion ? `: ${sale.motivoAnulacion}` : ''}.
+        </p>
+      )}
 
       <section className="ws-card ws-receipt" aria-labelledby="sale-title">
         {business && (
@@ -198,14 +228,35 @@ export default function SalePage() {
         <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={() => window.print()}>
           <Printer size={16} aria-hidden="true" /> Imprimir comprobante
         </button>
-        {returnWindow(sale.createdAt).open && (
+        {!annulled && returnWindow(sale.createdAt).open && (
           <Link className="ws-button ws-button--outline ws-button--auto" to={`/panel/devoluciones/nueva?venta=${sale.id}`}>
             <RotateCcw size={16} aria-hidden="true" /> Registrar devolución
           </Link>
         )}
       </div>
 
-      {balance > 0 && (
+      {canVoid && (
+        <details className="ws-card ws-no-print">
+          <summary className="ws-card__title">
+            <Ban size={16} aria-hidden="true" /> Anular venta
+          </summary>
+          <p>Solo el mismo día, para corregir un error de carga. El stock vuelve y el efectivo sale de la caja.</p>
+          <Form method="post" className="ws-pos__checkout">
+            <input type="hidden" name="intent" value="annul" />
+            <label className="ws-field">
+              <span className="ws-field__label">Motivo</span>
+              <span className="ws-field__control">
+                <input name="motivo" required minLength={3} maxLength={300} placeholder="Ej.: cargué mal la cantidad" />
+              </span>
+            </label>
+            <button className="ws-button ws-button--outline" type="submit" disabled={navigation.state !== 'idle'}>
+              Confirmar anulación
+            </button>
+          </Form>
+        </details>
+      )}
+
+      {!annulled && balance > 0 && (
         <section className="ws-card ws-no-print" aria-labelledby="pay-title">
           <h2 id="pay-title" className="ws-card__title">Cobrar {formatMoney(balance)}</h2>
           <Form method="post" className="ws-pos__checkout">

@@ -10,9 +10,9 @@ async function main() {
     const usuarios = await prisma.usuario.findMany({
       where: {
         businessId: {
-          not: null
-        }
-      }
+          not: null,
+        },
+      },
     });
 
     console.log(`Found ${usuarios.length} usuarios with empresaId`);
@@ -29,13 +29,15 @@ async function main() {
           where: {
             usuarioId_businessId: {
               usuarioId: usuario.id,
-              businessId: usuario.businessId
-            }
-          }
+              businessId: usuario.businessId,
+            },
+          },
         });
 
         if (existing) {
-          console.log(`  ✓ Skipped: UserEmpresa already exists for Usuario ${usuario.id} (${usuario.email})`);
+          console.log(
+            `  ✓ Skipped: UserEmpresa already exists for Usuario ${usuario.id} (${usuario.email})`,
+          );
           skippedCount++;
           continue;
         }
@@ -46,11 +48,13 @@ async function main() {
           data: {
             usuarioId: usuario.id,
             businessId: usuario.businessId,
-            role: 'owner'
-          }
+            role: 'owner',
+          },
         });
 
-        console.log(`  ✓ Created: UserEmpresa for Usuario ${usuario.id} (${usuario.email}) → Empresa ${usuario.businessId}`);
+        console.log(
+          `  ✓ Created: UserEmpresa for Usuario ${usuario.id} (${usuario.email}) → Empresa ${usuario.businessId}`,
+        );
         createdCount++;
       } catch (error) {
         console.error(`  ✗ Error for Usuario ${usuario.id}: ${error.message}`);
@@ -70,13 +74,15 @@ async function main() {
     // Check for any users without empresaId
     const usersWithoutEmpresa = await prisma.usuario.findMany({
       where: {
-        businessId: null
-      }
+        businessId: null,
+      },
     });
 
     if (usersWithoutEmpresa.length > 0) {
-      console.warn(`\nWarning: ${usersWithoutEmpresa.length} usuarios found without empresaId (not included in seed)`);
-      usersWithoutEmpresa.forEach(u => {
+      console.warn(
+        `\nWarning: ${usersWithoutEmpresa.length} usuarios found without empresaId (not included in seed)`,
+      );
+      usersWithoutEmpresa.forEach((u) => {
         console.warn(`  - ${u.id} (${u.email})`);
       });
     }
@@ -90,8 +96,7 @@ async function main() {
   }
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

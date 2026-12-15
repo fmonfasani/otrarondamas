@@ -78,6 +78,7 @@ export type AuditAction =
   | 'EQUIPO_INVITACION_REENVIADA'
   | 'LEGAJO_APROBADO'
   | 'AUDITORIA_EXPORTADA'
+  | 'VENTA_ANULADA'
   | 'MFA_ACTIVADO'
   | 'MFA_DESACTIVADO'
   | 'MFA_RESETEADO'
@@ -144,6 +145,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   EQUIPO_INVITACION_REENVIADA: { tema: 'equipo', nombre: 'Reenvió una invitación' },
   LEGAJO_APROBADO: { tema: 'equipo', nombre: 'Aprobó un legajo' },
   AUDITORIA_EXPORTADA: { tema: 'otros', nombre: 'Descargó la auditoría' },
+  VENTA_ANULADA: { tema: 'ventas', nombre: 'Anuló una venta' },
   MFA_ACTIVADO: { tema: 'accesos', nombre: 'Activó la verificación en dos pasos' },
   MFA_DESACTIVADO: { tema: 'accesos', nombre: 'Desactivó la verificación en dos pasos' },
   MFA_RESETEADO: { tema: 'accesos', nombre: 'Reseteó la verificación en dos pasos de alguien' },

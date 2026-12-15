@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as salesAction } from '../app/routes/_business.panel.ventas';
 import { action as saleAction } from '../app/routes/_business.panel.ventas_.$id';
-import { changeFor, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA } from '../app/utils/sales';
+import { changeFor, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
 
 const formOf = (pairs: Array<[string, string]>) => {
   const form = new FormData();
@@ -11,6 +11,15 @@ const formOf = (pairs: Array<[string, string]>) => {
 };
 
 describe('sales helpers', () => {
+  it('offers to void only a standing counter sale made today in Argentina', () => {
+    const now = new Date('2026-12-15T15:00:00Z'); // 12:00 in Buenos Aires
+    expect(voidableToday({ createdAt: '2026-12-15T04:00:00Z' }, now)).toBe(true); // 01:00 same day
+    expect(voidableToday({ createdAt: '2026-12-15T02:00:00Z' }, now)).toBe(false); // 23:00 the day before
+    expect(voidableToday({ createdAt: '2026-12-15T12:00:00Z', estado: 'ANULADA' }, now)).toBe(false);
+    expect(voidableToday({ createdAt: '2026-12-15T12:00:00Z', Pedido: { id: 'p' } }, now)).toBe(false);
+  });
+
+
   it('reads sale lines, accepting fractional quantities (kg) and refusing bad ones', () => {
     expect(parseSaleLines('[{"productoId":"p","cantidad":1.25,"nombre":"Queso"}]')).toEqual([{ productoId: 'p', cantidad: 1.25 }]);
     expect(parseSaleLines('[]')).toBeNull();
@@ -104,6 +113,44 @@ describe('sales routes', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Stock insuficiente para el producto p-1: disponible 1, requerido 2' }), { status: 400 }));
     const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'transferencia']]);
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'No hay stock suficiente de Agua mineral 2 L: quedan 1.' });
+  });
+
+  it('voids a sale with its reason and says what to give back (D-SAL-02)', async () => {
+    api.mockResolvedValueOnce(ok({
+      estado: 'ANULADA',
+      efectivoDevuelto: '700',
+      reintegrosManuales: [{ medio: 'transferencia', monto: '300' }],
+    }));
+    const response = toResponse(await runRoute(saleAction, {
+      request: new Request('http://app.test/panel/ventas/venta-1', {
+        method: 'POST',
+        body: formBody([['intent', 'annul'], ['motivo', ' Cargué mal la cantidad ']]),
+        headers: { Cookie: await sessionCookie() },
+      }),
+      params: { lang: 'es', id: 'venta-1' },
+      context: {},
+    }));
+    const body = await response.json();
+    expect(body.ok).toBe(true);
+    expect(body.message).toContain('en efectivo');
+    expect(body.message).toContain('Transferencia');
+    expect(api.mock.calls[0][0]).toBe('http://api.test/ventas/venta-1/anular');
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ motivo: 'Cargué mal la cantidad' });
+  });
+
+  it('does not void without a reason, and explains when the day has passed', async () => {
+    const empty = toResponse(await runRoute(saleAction, {
+      request: new Request('http://app.test/panel/ventas/venta-1', {
+        method: 'POST',
+        body: formBody([['intent', 'annul'], ['motivo', ' ']]),
+        headers: { Cookie: await sessionCookie() },
+      }),
+      params: { lang: 'es', id: 'venta-1' },
+      context: {},
+    }));
+    expect(empty.status).toBe(400);
+    expect(api).not.toHaveBeenCalled();
+    expect(saleErrorMessage('ANULACION_FUERA_DE_PLAZO')).toMatch(/devolución/);
   });
 
   it('charges what is left of a sale from its page', async () => {

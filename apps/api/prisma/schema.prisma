@@ -1933,6 +1933,10 @@ model Venta {
   pedidoId           String?
   /// OR-B4-054/056: the order's delivery fee, 100 % the courier's, kept apart from `total`.
   costoEnvio         Decimal             @default(0) @db.Decimal(18, 2)
+  /// D-SAL-02: when, by whom (Usuario.id) and why the sale was voided; null while it stands.
+  anuladaAt          DateTime?
+  anuladaPorId       String?
+  motivoAnulacion    String?
   AuditLog           AuditLog[]
   Deuda              Deuda[]
   DevolucionCliente  DevolucionCliente[]

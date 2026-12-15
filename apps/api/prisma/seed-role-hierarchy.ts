@@ -231,9 +231,7 @@ async function seed() {
 
     console.log(`  - ${allCapabilities.length} capabilities in catalog`);
     for (const role of allRoles) {
-      console.log(
-        `  - ${role.name}: ${role.RoleCapability.length} capabilities`,
-      );
+      console.log(`  - ${role.name}: ${role.RoleCapability.length} capabilities`);
     }
 
     console.log('\n✅ Role hierarchy seed completed successfully');
