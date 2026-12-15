@@ -2,11 +2,11 @@
 
 The API no longer connects as the Postgres superuser.
 
-| Role             | Used by                                                                                         | Variable                                                                     | Can                                                    | Cannot                                                                                                         |
-| ---------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `wapsell_owner`  | the deploy, to run migrations                                                                   | `MIGRATE_DATABASE_URL` (prod: `/opt/wapsell/secrets/migrate.env`, root only) | create and alter the schema                            | — (never in the API container)                                                                                 |
-| `wapsell_app`    | the API inside one business (`CompanyScopedPrismaService.forCompany()`)                         | `DATABASE_URL`                                                               | read and write business data                           | DDL, `TRUNCATE`, identity tables, edit or delete the audit trail; row-level security applies (INIT-019 step 5) |
-| `wapsell_system` | the API across businesses: login, password recovery, platform, webhooks, jobs (`PrismaService`) | `SYSTEM_DATABASE_URL`                                                        | read and write everything, skipping row-level security | DDL, `TRUNCATE`, edit the audit trail                                                                          |
+| Role | Used by | Variable | Can | Cannot |
+|---|---|---|---|---|
+| `wapsell_owner` | the deploy, to run migrations | `MIGRATE_DATABASE_URL` (prod: `/opt/wapsell/secrets/migrate.env`, root only) | create and alter the schema | — (never in the API container) |
+| `wapsell_app` | the API inside one business (`CompanyScopedPrismaService.forCompany()`) | `DATABASE_URL` | read and write business data | DDL, `TRUNCATE`, identity tables, edit or delete the audit trail; row-level security applies (INIT-019 step 5) |
+| `wapsell_system` | the API across businesses: login, password recovery, platform, webhooks, jobs (`PrismaService`) | `SYSTEM_DATABASE_URL` | read and write everything, skipping row-level security | DDL, `TRUNCATE`, edit the audit trail |
 
 The superuser stays for backups and emergencies, from the server only.
 

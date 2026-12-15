@@ -23,7 +23,12 @@ async function backfillRoleGrants() {
     console.log('Starting RoleGrant backfill...');
 
     // Validate RoleTemplate entities exist
-    const expectedRoles = ['OWNER', 'ASISTENTE_LOCAL', 'PROVEEDOR', 'REPARTIDOR'];
+    const expectedRoles = [
+      'OWNER',
+      'ASISTENTE_LOCAL',
+      'PROVEEDOR',
+      'REPARTIDOR',
+    ];
     const existingRoles = await prisma.roleTemplate.findMany({
       where: {
         name: {
@@ -33,7 +38,9 @@ async function backfillRoleGrants() {
     });
 
     if (existingRoles.length !== expectedRoles.length) {
-      const missing = expectedRoles.filter((r) => !existingRoles.find((er) => er.name === r));
+      const missing = expectedRoles.filter(
+        (r) => !existingRoles.find((er) => er.name === r),
+      );
       throw new Error(
         `Missing RoleTemplate entities: ${missing.join(', ')}. Run seed-role-hierarchy.ts first.`,
       );
@@ -49,7 +56,9 @@ async function backfillRoleGrants() {
       },
     });
 
-    console.log(`Found ${membershipsToBackfill.length} Memberships without RoleGrant`);
+    console.log(
+      `Found ${membershipsToBackfill.length} Memberships without RoleGrant`,
+    );
 
     if (membershipsToBackfill.length === 0) {
       console.log('✅ All Memberships already have RoleGrant. Nothing to do.');
@@ -81,12 +90,16 @@ async function backfillRoleGrants() {
           },
         });
         created++;
-        console.log(`  ✓ Membership ${membership.id} → RoleGrant (${roleTemplateName})`);
+        console.log(
+          `  ✓ Membership ${membership.id} → RoleGrant (${roleTemplateName})`,
+        );
       } catch (error: any) {
         // Handle race condition: RoleGrant might have been created by another process
         if (error.code === 'P2002') {
           // Unique constraint violation
-          console.log(`  - Membership ${membership.id} already has RoleGrant (race condition)`);
+          console.log(
+            `  - Membership ${membership.id} already has RoleGrant (race condition)`,
+          );
           skipped++;
         } else {
           throw error;
@@ -94,7 +107,9 @@ async function backfillRoleGrants() {
       }
     }
 
-    console.log(`\n✅ Backfill completed: ${created} created, ${skipped} skipped`);
+    console.log(
+      `\n✅ Backfill completed: ${created} created, ${skipped} skipped`,
+    );
 
     // Validation: Verify all Memberships now have RoleGrant
     const stillMissing = await prisma.membership.findMany({
@@ -104,13 +119,14 @@ async function backfillRoleGrants() {
     });
 
     if (stillMissing.length > 0) {
-      console.warn(`⚠️  Warning: ${stillMissing.length} Memberships still lack RoleGrant`);
       console.warn(
-        'Failed Memberships:',
-        stillMissing.map((m) => m.id),
+        `⚠️  Warning: ${stillMissing.length} Memberships still lack RoleGrant`,
       );
+      console.warn('Failed Memberships:', stillMissing.map((m) => m.id));
     } else {
-      console.log('✓ All Memberships now have RoleGrant (validation passed)');
+      console.log(
+        '✓ All Memberships now have RoleGrant (validation passed)',
+      );
     }
   } catch (error) {
     console.error('❌ Backfill failed:', error);
