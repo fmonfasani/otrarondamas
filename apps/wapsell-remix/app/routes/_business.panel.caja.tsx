@@ -10,7 +10,13 @@ export const meta: MetaFunction = () => [{ title: 'Caja · Wapsell' }];
 export const handle = { pageHeader: true };
 
 interface CashStatus {
-  caja: { nombre: string; estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA'; fondoFijo: string };
+  caja: {
+    nombre: string;
+    estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA';
+    fondoFijo: string;
+    /** D-CASH-02: the business's own difference threshold (5000 by default). */
+    umbralDiferencia?: string;
+  };
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
   /** Last count over the threshold still waiting for an authorization (additive field). */
   arqueoPendiente?: { id: string; diferencia: string } | null;
@@ -153,6 +159,14 @@ export async function action({ request }: ActionFunctionArgs) {
         const email = String(form.get('email') ?? '').trim();
         const password = String(form.get('password') ?? '');
         const motivo = String(form.get('motivo') ?? '').trim();
+        // D-CASH-04: the same person may authorize the difference or reject it (with a reason).
+        const reject = form.get('decision') === 'reject';
+        if (reject && motivo.length < 3) {
+          return data<ActionData>(
+            { ok: false, message: 'Para rechazar la diferencia escribí el motivo.', pendingCountId: arqueoId || undefined },
+            { status: 400 },
+          );
+        }
         if (!arqueoId || !email || !password) {
           return data<ActionData>(
             { ok: false, message: 'Ingresá el email y la contraseña de quien autoriza.', pendingCountId: arqueoId || undefined },
@@ -160,7 +174,7 @@ export async function action({ request }: ActionFunctionArgs) {
           );
         }
         try {
-          await apiRequest(token, `/caja/arqueo/${encodeURIComponent(arqueoId)}/autorizar`, {
+          await apiRequest(token, `/caja/arqueo/${encodeURIComponent(arqueoId)}/${reject ? 'rechazar' : 'autorizar'}`, {
             method: 'PATCH',
             body: JSON.stringify({ email, password, ...(motivo ? { motivo } : {}) }),
           });
@@ -170,7 +184,20 @@ export async function action({ request }: ActionFunctionArgs) {
           }
           throw error;
         }
-        return data<ActionData>({ ok: true, message: 'Diferencia autorizada. Ya podés cerrar la caja.' });
+        return data<ActionData>({
+          ok: true,
+          message: reject
+            ? 'Diferencia rechazada. La caja vuelve a estar abierta: revisá y volvé a contar.'
+            : 'Diferencia autorizada. Ya podés cerrar la caja.',
+        });
+      }
+      case 'settings': {
+        const umbralDiferencia = amount(form.get('umbralDiferencia'));
+        if (!(umbralDiferencia >= 0)) {
+          return data<ActionData>({ ok: false, message: 'Ingresá un tope válido (puede ser 0).' }, { status: 400 });
+        }
+        await apiRequest(token, '/caja/configuracion', { method: 'PUT', body: JSON.stringify({ umbralDiferencia }) });
+        return data<ActionData>({ ok: true, message: 'Tope de diferencia guardado.' });
       }
       case 'close':
         await apiRequest(token, '/caja/cierre', { method: 'POST' });
@@ -242,9 +269,9 @@ export default function CashPage() {
 
       {state.key === 'counted' && pendingCountId && (
         <section className="ws-card" aria-labelledby="authorize-title">
-          <h2 id="authorize-title" className="ws-card__title">Autorizar la diferencia</h2>
+          <h2 id="authorize-title" className="ws-card__title">Autorizar o rechazar la diferencia</h2>
           <p className="ws-page__lead">
-            La diferencia supera el límite. Otra persona con permiso tiene que autorizarla con su propio email y contraseña antes de cerrar la caja.
+            La diferencia supera el tope del negocio. Otra persona con permiso (no quien contó) la autoriza o la rechaza con su propio email y contraseña. Si la rechaza, hay que volver a contar.
           </p>
           <Form method="post" className="ws-form" autoComplete="off">
             <input type="hidden" name="intent" value="authorize" />
@@ -258,10 +285,13 @@ export default function CashPage() {
               <span className="ws-field__control"><input name="password" type="password" required autoComplete="new-password" /></span>
             </label>
             <label className="ws-field">
-              <span className="ws-field__label">Motivo (opcional)</span>
+              <span className="ws-field__label">Motivo (obligatorio para rechazar)</span>
               <span className="ws-field__control"><input name="motivo" maxLength={200} /></span>
             </label>
-            <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Autorizar</button>
+            <div className="ws-row">
+              <button name="decision" value="authorize" className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Autorizar</button>
+              <button name="decision" value="reject" className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Rechazar</button>
+            </div>
           </Form>
         </section>
       )}
@@ -390,6 +420,23 @@ export default function CashPage() {
           </aside>
         </div>
       )}
+      <details className="ws-card">
+        <summary className="ws-card__title">Tope de diferencia</summary>
+        <p className="ws-page__lead">
+          Si al contar la caja la diferencia supera este monto, alguien con permiso tiene que autorizarla o rechazarla.
+          Lo cambian el dueño y el administrador.
+        </p>
+        <Form method="post" className="ws-form ws-form--inline">
+          <input type="hidden" name="intent" value="settings" />
+          <label className="ws-field">
+            <span className="ws-field__label">Tope en pesos</span>
+            <span className="ws-field__control">
+              <input name="umbralDiferencia" inputMode="decimal" required defaultValue={String(Number(status.caja.umbralDiferencia ?? 5000))} />
+            </span>
+          </label>
+          <button className="ws-button ws-button--outline" disabled={busy}>Guardar</button>
+        </Form>
+      </details>
     </div>
   );
 }

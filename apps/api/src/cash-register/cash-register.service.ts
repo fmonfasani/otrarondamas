@@ -4,22 +4,34 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { AuthorizationsService } from '../authorizations/authorizations.service';
 import { OpenCashRegisterDto } from './dto/open-cash-register.dto';
 import { RegisterMovementDto } from './dto/register-movement.dto';
 import { RegisterCashCountDto } from './dto/register-cash-count.dto';
 import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
+import { RejectCashCountDto } from './dto/reject-cash-count.dto';
+import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
-import { lockCashRegister } from './cash-lock';
+import { lockCashRegister, type CashTx } from './cash-lock';
 
-// D-05 of the SDD: '$5,000 is an initial reference. The exact condition
-// (greater than / greater or equal than) and the treatment of differences
-// below the threshold must be confirmed' — still unconfirmed. It is used
-// as a documented reference value, with strict comparison '>' (not '>='),
-// but it is NOT treated as a closed decision: see the TODO(D-05) in
-// countCash() about what exactly happens at the limit.
-const REFERENCE_DIFFERENCE_THRESHOLD = 5000;
+// D-CASH-02 (Owner, 2026-12-15): each business sets its own threshold (Caja.umbralDiferencia,
+// 5000 by default, the old fixed reference). Strict '>' as before: a difference equal to the
+// threshold does not need an authorization.
+function overThreshold(difference: unknown, threshold: unknown): boolean {
+  return Math.abs(Number(difference)) > Number(threshold);
+}
+
+/** The shift's last count, which is the one the closing uses. */
+function lastCountOf(client: CashTx, openingId: string) {
+  // Same cast as cash-lock.ts: the Business-scoped client is a TransactionClient at runtime.
+  const tx = client as Prisma.TransactionClient;
+  return tx.arqueoCaja.findFirst({
+    where: { aperturaCajaId: openingId },
+    orderBy: { fechaArqueo: 'desc' },
+  });
+}
 
 /**
  * RF-09 (cash register and cash counts). Every cash table carries businessId
@@ -59,7 +71,9 @@ export class CashRegisterService {
     return {
       caja: cashRegister,
       aperturaVigente: opening,
-      arqueoPendiente: opening ? await this.pendingCashCount(companyId, opening.id) : null,
+      arqueoPendiente: opening
+        ? await this.pendingCashCount(companyId, opening.id, cashRegister.umbralDiferencia)
+        : null,
     };
   }
 
@@ -68,7 +82,7 @@ export class CashRegisterService {
    * yet (additive field of GET /caja/estado, so the panel can offer the authorization after a
    * reload). Null otherwise.
    */
-  private async pendingCashCount(companyId: string, openingId: string) {
+  private async pendingCashCount(companyId: string, openingId: string, threshold: unknown) {
     const last = await this.prismaFactory.forCompany(companyId).arqueoCaja.findFirst({
       where: { aperturaCajaId: openingId },
       orderBy: { fechaArqueo: 'desc' },
@@ -79,11 +93,12 @@ export class CashRegisterService {
         efectivoContado: true,
         diferencia: true,
         autorizacionId: true,
+        rechazadoAt: true,
         fechaArqueo: true,
       },
     });
-    if (!last || last.autorizacionId) return null;
-    if (!(Math.abs(Number(last.diferencia)) > REFERENCE_DIFFERENCE_THRESHOLD)) return null;
+    if (!last || last.autorizacionId || last.rechazadoAt) return null;
+    if (!overThreshold(last.diferencia, threshold)) return null;
     return {
       id: last.id,
       usuarioId: last.usuarioId,
@@ -213,6 +228,19 @@ export class CashRegisterService {
       if (!opening || !lockedCashRegister) {
         throw new BadRequestException('No hay una apertura de caja vigente para arquear');
       }
+      // D-CASH-04 (Owner, 2026-12-15): a new count does not replace a difference that still
+      // waits for an authorization (R-02, F1 3-a). It has to be authorized or rejected first.
+      const previous = await lastCountOf(tx, opening.id);
+      if (
+        previous &&
+        !previous.autorizacionId &&
+        !previous.rechazadoAt &&
+        overThreshold(previous.diferencia, lockedCashRegister.umbralDiferencia)
+      ) {
+        throw new ConflictException(
+          'Hay una diferencia de caja pendiente: tiene que autorizarse o rechazarse antes de volver a contar.',
+        );
+      }
 
       const movements = await tx.movimientoCaja.findMany({
         where: { aperturaCajaId: opening.id },
@@ -246,7 +274,7 @@ export class CashRegisterService {
       // (blocked) instead of inventing an automatic authorization: that would
       // explicitly violate D-06 ('no agent or automatic process can authorize
       // itself').
-      const requiresAuthorization = Math.abs(difference) > REFERENCE_DIFFERENCE_THRESHOLD;
+      const requiresAuthorization = overThreshold(difference, lockedCashRegister.umbralDiferencia);
 
       const cashCount = await tx.arqueoCaja.create({
         data: {
@@ -328,13 +356,7 @@ export class CashRegisterService {
     // under the Caja lock, so a concurrent authorization or closing cannot interleave.
     return db.$transaction(async (tx) => {
       const { opening } = await lockCashRegister(tx, companyId);
-      const current = await tx.arqueoCaja.findFirst({ where: { id: cashCountId } });
-      if (!current || current.autorizacionId) {
-        throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
-      }
-      if (!opening || current.aperturaCajaId !== opening.id) {
-        throw new BadRequestException('El arqueo no pertenece al turno abierto.');
-      }
+      const current = await this.decidableCount(tx, opening, cashCountId);
       const authorization = await this.authorizationsService.record(
         tx,
         companyId,
@@ -361,25 +383,123 @@ export class CashRegisterService {
     });
   }
 
+  /**
+   * D-CASH-04: the alternative to authorizing. Someone with CASH_ADJUST (not who counted, not who
+   * asks) rejects the difference with a reason; the register opens again for a new count.
+   */
+  async rejectCashCount(
+    companyId: string,
+    cashCountId: string,
+    dto: RejectCashCountDto,
+    requesterId: string,
+  ) {
+    const cashRegister = await this.getCashRegisterForCompany(companyId);
+    const db = this.prismaFactory.forCompany(companyId);
+    const cashCount = await db.arqueoCaja.findFirst({
+      where: { id: cashCountId, cajaId: cashRegister.id },
+    });
+    if (!cashCount) {
+      throw new NotFoundException('Arqueo no encontrado');
+    }
+    const rejecter = await this.authorizationsService.verifyAuthorizer(
+      companyId,
+      { operacion: 'caja.cierreConDiferencia', email: dto.email, password: dto.password },
+      [requesterId, cashCount.usuarioId],
+    );
+    const motivo = dto.motivo.trim();
+
+    return db.$transaction(async (tx) => {
+      const { register, opening } = await lockCashRegister(tx, companyId);
+      const current = await this.decidableCount(tx, opening, cashCountId);
+      if (!overThreshold(current.diferencia, register?.umbralDiferencia)) {
+        throw new BadRequestException('Este arqueo no tiene una diferencia que requiera decisión.');
+      }
+      const updated = await tx.arqueoCaja.update({
+        where: { id: cashCountId },
+        data: { rechazadoPorId: rejecter.id, rechazadoAt: new Date(), motivoRechazo: motivo },
+      });
+      await tx.caja.update({ where: { id: cashRegister.id }, data: { estado: 'ABIERTA' } });
+      await recordAudit(tx, companyId, requesterId, {
+        accion: 'CAJA_ARQUEO_RECHAZADO',
+        entidad: 'ArqueoCaja',
+        entidadId: cashCountId,
+        despues: { diferencia: Number(current.diferencia), rechazadoPor: rejecter.id, motivo },
+      });
+      return updated;
+    });
+  }
+
+  /** D-CASH-02: the business's own difference threshold. Needs CASH_ADJUST (controller). */
+  async updateSettings(companyId: string, dto: UpdateCashSettingsDto, userId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (tx) => {
+      const { register } = await lockCashRegister(tx, companyId);
+      if (!register) {
+        throw new NotFoundException('La empresa no tiene una caja configurada.');
+      }
+      const updated = await tx.caja.update({
+        where: { id: register.id },
+        data: { umbralDiferencia: dto.umbralDiferencia },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'CAJA_CONFIGURADA',
+        entidad: 'Caja',
+        entidadId: register.id,
+        antes: { umbralDiferencia: Number(register.umbralDiferencia) },
+        despues: { umbralDiferencia: dto.umbralDiferencia },
+      });
+      return updated;
+    });
+  }
+
+  /**
+   * Under the lock: the count exists, is the current shift's last one and nobody decided on it
+   * yet. Authorizing or rejecting an older count would not change what the closing uses.
+   */
+  private async decidableCount(
+    client: CashTx,
+    opening: { id: string } | null,
+    cashCountId: string,
+  ) {
+    const tx = client as Prisma.TransactionClient;
+    const current = await tx.arqueoCaja.findFirst({ where: { id: cashCountId } });
+    if (!current || current.autorizacionId) {
+      throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
+    }
+    if (current.rechazadoAt) {
+      throw new BadRequestException('Este arqueo ya fue rechazado.');
+    }
+    if (!opening || current.aperturaCajaId !== opening.id) {
+      throw new BadRequestException('El arqueo no pertenece al turno abierto.');
+    }
+    const last = await lastCountOf(tx, opening.id);
+    if (last?.id !== current.id) {
+      throw new BadRequestException('Solo se puede decidir sobre el último arqueo del turno.');
+    }
+    return current;
+  }
+
   async close(companyId: string, userId: string) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
       // Under the Caja lock: no cash sale, refund or movement can land between the
       // checks below and the closing.
-      const { opening } = await lockCashRegister(tx, companyId);
+      const { register, opening } = await lockCashRegister(tx, companyId);
       if (!opening) {
         throw new BadRequestException('No hay una apertura de caja vigente para cerrar');
       }
-      const lastCashCount = await tx.arqueoCaja.findFirst({
-        where: { aperturaCajaId: opening.id },
-        orderBy: { fechaArqueo: 'desc' },
-      });
+      const lastCashCount = await lastCountOf(tx, opening.id);
       if (!lastCashCount) {
         throw new BadRequestException('No se puede cerrar la caja sin un arqueo previo del turno');
       }
+      if (lastCashCount.rechazadoAt) {
+        throw new BadRequestException(
+          'La diferencia del último arqueo fue rechazada: hay que volver a contar antes de cerrar.',
+        );
+      }
       if (
-        Math.abs(Number(lastCashCount.diferencia)) > REFERENCE_DIFFERENCE_THRESHOLD &&
+        overThreshold(lastCashCount.diferencia, register?.umbralDiferencia) &&
         !lastCashCount.autorizacionId
       ) {
         // INV-08: 'a closing with a difference above the threshold requires
