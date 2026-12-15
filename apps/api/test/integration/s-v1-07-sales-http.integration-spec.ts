@@ -986,11 +986,13 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(Number(movements[0].monto)).toBe(4);
   });
 
-  // D-SAL-02 (SSD-SAL-001): void a counter sale the same day, with a reason.
+  // D-SAL-02 (SSD-SAL-001): void a counter sale the same day, with a reason. The seed gives the
+  // Owner ventas.anular (legacy rule, shadow); the role matrix gives SALES_CANCEL (enforce).
+  const VOID_GRANTS = ['ventas.crear', 'ventas.ver', 'ventas.anular'];
   it('SV7-H-18e: POST /ventas/:id/anular → stock a su lote, efectivo sale de la caja, pagos cancelados, auditoría', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
-    const auth = bearer(legacyUserA.id, companyA.id);
+    const auth = bearer(legacyUserA.id, companyA.id, VOID_GRANTS);
     await setCashOpen(true);
     const sale = await request(BASE)
       .post('/ventas')
@@ -1009,73 +1011,91 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .expect(201);
     expect(await batchQuantity(batchA.id)).toBe(7);
 
-    await request(BASE)
-      .post(`/ventas/${sale.body.id}/anular`)
-      .set('Authorization', auth)
-      .send({ motivo: '' })
-      .expect(400);
+    // Legacy rule (shadow): without the ventas.anular grant the void is refused.
+    if (!AUTHZ_ENFORCE) {
+      await request(BASE)
+        .post(`/ventas/${sale.body.id}/anular`)
+        .set('Authorization', auth)
+        .send({ motivo: 'sin permiso' })
+        .expect(403);
+    }
+    await replaceUsuarioPermissions(prisma, legacyUserA.id, VOID_GRANTS);
+    try {
+      await request(BASE)
+        .post(`/ventas/${sale.body.id}/anular`)
+        .set('Authorization', auth)
+        .send({ motivo: '' })
+        .expect(400);
 
-    const res = await request(BASE)
-      .post(`/ventas/${sale.body.id}/anular`)
-      .set('Authorization', auth)
-      .send({ motivo: 'Cargué mal la cantidad' })
-      .expect(200);
-    expect(res.body).toMatchObject({
-      estado: 'ANULADA',
-      anuladaPorId: legacyUserA.id,
-      motivoAnulacion: 'Cargué mal la cantidad',
-      efectivoDevuelto: '20',
-    });
-    expect(res.body.reintegrosManuales).toEqual([
-      expect.objectContaining({ medio: 'transferencia', monto: '10', referencia: 'op-7' }),
-    ]);
-    expect(await batchQuantity(batchA.id)).toBe(10);
-    const back = await prisma.movimientoCaja.findMany({ where: { referenciaId: sale.body.id } });
-    expect(back).toHaveLength(1);
-    expect(back[0]).toMatchObject({ tipo: 'Devolucion', aperturaCajaId: openingA.id });
-    expect(Number(back[0].monto)).toBe(20);
-    expect(await prisma.pago.count({ where: { ventaId: sale.body.id, estado: 'APROBADO' } })).toBe(
-      0,
-    );
-    expect(
-      await prisma.auditLog.count({
-        where: { entidadId: sale.body.id, accion: 'VENTA_ANULADA', businessId: companyA.id },
-      }),
-    ).toBe(1);
+      const res = await request(BASE)
+        .post(`/ventas/${sale.body.id}/anular`)
+        .set('Authorization', auth)
+        .send({ motivo: 'Cargué mal la cantidad' })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        estado: 'ANULADA',
+        anuladaPorId: legacyUserA.id,
+        motivoAnulacion: 'Cargué mal la cantidad',
+        efectivoDevuelto: '20',
+      });
+      expect(res.body.reintegrosManuales).toEqual([
+        expect.objectContaining({ medio: 'transferencia', monto: '10', referencia: 'op-7' }),
+      ]);
+      expect(await batchQuantity(batchA.id)).toBe(10);
+      const back = await prisma.movimientoCaja.findMany({ where: { referenciaId: sale.body.id } });
+      expect(back).toHaveLength(1);
+      expect(back[0]).toMatchObject({ tipo: 'Devolucion', aperturaCajaId: openingA.id });
+      expect(Number(back[0].monto)).toBe(20);
+      expect(
+        await prisma.pago.count({ where: { ventaId: sale.body.id, estado: 'APROBADO' } }),
+      ).toBe(0);
+      expect(
+        await prisma.auditLog.count({
+          where: { entidadId: sale.body.id, accion: 'VENTA_ANULADA', businessId: companyA.id },
+        }),
+      ).toBe(1);
 
-    const again = await request(BASE)
-      .post(`/ventas/${sale.body.id}/anular`)
-      .set('Authorization', auth)
-      .send({ motivo: 'otra vez' })
-      .expect(409);
-    expect(again.body.message).toBe('VENTA_ANULADA');
-    expect(await batchQuantity(batchA.id)).toBe(10);
+      const again = await request(BASE)
+        .post(`/ventas/${sale.body.id}/anular`)
+        .set('Authorization', auth)
+        .send({ motivo: 'otra vez' })
+        .expect(409);
+      expect(again.body.message).toBe('VENTA_ANULADA');
+      expect(await batchQuantity(batchA.id)).toBe(10);
+    } finally {
+      await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear', 'ventas.ver']);
+    }
   });
 
   it('SV7-H-18f: anular una venta de otro día → 409 ANULACION_FUERA_DE_PLAZO; de otro negocio → 404', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const productB = await mkProduct(companyB.id, hierB);
     const old = await mkSale(companyA.id, legacyUserA.id, productA.id);
-    await prisma.venta.update({
-      where: { id: old.id },
-      data: { createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) },
-    });
-    const late = await request(BASE)
-      .post(`/ventas/${old.id}/anular`)
-      .set('Authorization', bearer(legacyUserA.id, companyA.id))
-      .send({ motivo: 'tarde' })
-      .expect(409);
-    expect(late.body.message).toBe('ANULACION_FUERA_DE_PLAZO');
+    await replaceUsuarioPermissions(prisma, legacyUserA.id, VOID_GRANTS);
+    try {
+      await prisma.venta.update({
+        where: { id: old.id },
+        data: { createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) },
+      });
+      const late = await request(BASE)
+        .post(`/ventas/${old.id}/anular`)
+        .set('Authorization', bearer(legacyUserA.id, companyA.id, VOID_GRANTS))
+        .send({ motivo: 'tarde' })
+        .expect(409);
+      expect(late.body.message).toBe('ANULACION_FUERA_DE_PLAZO');
 
-    const saleB = await mkSale(companyB.id, legacyUserB.id, productB.id);
-    await request(BASE)
-      .post(`/ventas/${saleB.id}/anular`)
-      .set('Authorization', bearer(legacyUserA.id, companyA.id))
-      .send({ motivo: 'ajena' })
-      .expect(404);
-    expect((await prisma.venta.findUniqueOrThrow({ where: { id: saleB.id } })).estado).toBe(
-      'CONFIRMADA',
-    );
+      const saleB = await mkSale(companyB.id, legacyUserB.id, productB.id);
+      await request(BASE)
+        .post(`/ventas/${saleB.id}/anular`)
+        .set('Authorization', bearer(legacyUserA.id, companyA.id, VOID_GRANTS))
+        .send({ motivo: 'ajena' })
+        .expect(404);
+      expect((await prisma.venta.findUniqueOrThrow({ where: { id: saleB.id } })).estado).toBe(
+        'CONFIRMADA',
+      );
+    } finally {
+      await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear', 'ventas.ver']);
+    }
   });
 
   // ---------------------------------------------------------- fail-closed
