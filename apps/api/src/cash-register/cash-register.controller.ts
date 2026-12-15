@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CashRegisterService } from './cash-register.service';
 import { OpenCashRegisterDto } from './dto/open-cash-register.dto';
@@ -12,6 +22,7 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import {
   CanonicalPermission,
   AUTHENTICATED,
@@ -31,10 +42,8 @@ import {
  * movements of one's own shift, nor counting cash: they are normal
  * operations of any logged-in seller during their shift, with no extra
  * permission (same criterion as users.controller.ts on GET /usuarios).
- * close() DOES require caja.gastos: it irreversibly consolidates the shift
- * (no reopen endpoint) — explicit decision of the owner to treat it with
- * the same weight as expenses/withdrawals, although the SDD does not ask
- * for it in those exact terms.
+ * close() used to also require caja.gastos; D-CASH-07 (Owner, 2026-12-15)
+ * dropped it: CASH_CLOSE alone closes the shift.
  */
 @ApiTags('caja')
 @ApiBearerAuth()
@@ -162,10 +171,26 @@ export class CashRegisterController {
     );
   }
 
-  // Closes the shift irreversibly (no reopen endpoint) — same permission as
-  // expenses/withdrawals, see the controller comment.
+  // D-CASH-15: everyone with CASH_VIEW sees the history; only CASH_ADJUST sees every shift,
+  // the rest only the shifts they took part in.
+  @CanonicalPermission('CASH_VIEW')
+  @Get('turnos')
+  async history(@CurrentUser() user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    if (!hasCanonicalPermission(context.role, 'CASH_VIEW')) {
+      throw new ForbiddenException('Requiere el permiso CASH_VIEW');
+    }
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.cashRegisterService.history(companyId, {
+      usuarioId: user.id,
+      todo: hasCanonicalPermission(context.role, 'CASH_ADJUST'),
+    });
+  }
+
+  // Closes the shift irreversibly (no reopen endpoint, D-CASH-14). D-CASH-07 (Owner,
+  // 2026-12-15): CASH_CLOSE alone is enough — the strong control is the difference
+  // authorization, not a second permission.
   @CanonicalPermission('CASH_CLOSE')
-  @RequirePermission('caja.gastos')
   @Post('cierre')
   async close(@CurrentUser() user: AuthenticatedUser) {
     return this.cashRegisterService.close(await this.resolveCompanyIdFromContext(user), user.id);

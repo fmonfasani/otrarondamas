@@ -204,6 +204,65 @@ export class CashRegisterService {
     });
   }
 
+  /**
+   * D-CASH-15 (Owner, 2026-12-15): shift history. Whoever holds CASH_ADJUST (Dueño, Admin,
+   * Encargado) sees every shift of the business; anyone else only the shifts they opened,
+   * counted, received or closed. Read only, newest first, last 50.
+   */
+  async history(companyId: string, viewer: { usuarioId: string; todo: boolean }) {
+    const cashRegister = await this.getCashRegisterForCompany(companyId);
+    const db = this.prismaFactory.forCompany(companyId);
+    const me = viewer.usuarioId;
+    const shifts = await db.aperturaCaja.findMany({
+      where: {
+        cajaId: cashRegister.id,
+        ...(viewer.todo
+          ? {}
+          : {
+              OR: [
+                { usuarioId: me },
+                { ArqueoCaja: { some: { OR: [{ usuarioId: me }, { usuarioEntranteId: me }] } } },
+                { CierreCaja: { is: { usuarioId: me } } },
+              ],
+            }),
+      },
+      orderBy: { fechaApertura: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        usuarioId: true,
+        montoInicial: true,
+        fechaApertura: true,
+        fechaCierre: true,
+        Usuario: { select: { nombre: true } },
+        CierreCaja: { select: { montoFinal: true, fechaCierre: true, usuarioId: true } },
+        ArqueoCaja: {
+          orderBy: { fechaArqueo: 'desc' },
+          take: 1,
+          select: {
+            efectivoEsperado: true,
+            efectivoContado: true,
+            diferencia: true,
+            autorizacionId: true,
+            rechazadoAt: true,
+          },
+        },
+        _count: { select: { MovimientoCaja: true } },
+      },
+    });
+    return shifts.map((shift) => ({
+      id: shift.id,
+      abiertoPor: shift.Usuario?.nombre ?? null,
+      usuarioId: shift.usuarioId,
+      montoInicial: shift.montoInicial,
+      fechaApertura: shift.fechaApertura,
+      fechaCierre: shift.fechaCierre,
+      montoFinal: shift.CierreCaja?.montoFinal ?? null,
+      ultimoArqueo: shift.ArqueoCaja[0] ?? null,
+      movimientos: shift._count.MovimientoCaja,
+    }));
+  }
+
   async countCash(dto: RegisterCashCountDto, companyId: string, outgoingUserId: string) {
     if (dto.usuarioEntranteId === outgoingUserId) {
       // RF-09: 'confirmed by outgoing and incoming seller' — two different

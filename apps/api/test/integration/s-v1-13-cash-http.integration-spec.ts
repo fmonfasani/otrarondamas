@@ -182,6 +182,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       { ...credentialsOf(authorizerA), motivo: 'S-V1-13 rechazo' },
     ],
     ['put', '/caja/configuracion', { umbralDiferencia: 5000 }],
+    ['get', '/caja/turnos', undefined],
     ['post', '/caja/cierre', undefined],
     ['post', '/autorizaciones', { operacion: OPERATION, ...credentialsOf(authorizerA) }],
   ];
@@ -404,14 +405,14 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(read('cash-register/cash-register.module.ts')).toContain('BusinessContextModule');
     expect(read('authorizations/authorizations.module.ts')).toContain('BusinessContextModule');
 
-    // `caja.gastos` exactly on POST movimientos and POST cierre; nowhere else.
+    // `caja.gastos` exactly on POST movimientos; nowhere else (D-CASH-07 dropped it from cierre).
     const decorated = [
       ...cashController.matchAll(/@RequirePermission\('([^']+)'\)\s*@Post\('([^']+)'\)/g),
     ]
       .map((m) => `${m[1]}:${m[2]}`)
       .sort((a, b) => a.localeCompare(b));
-    expect(decorated).toEqual([`${PERM}:cierre`, `${PERM}:movimientos`]);
-    expect((cashController.match(/^\s*@RequirePermission\(/gm) ?? []).length).toBe(2);
+    expect(decorated).toEqual([`${PERM}:movimientos`]);
+    expect((cashController.match(/^\s*@RequirePermission\(/gm) ?? []).length).toBe(1);
     expect(authzController).not.toMatch(/^\s*@RequirePermission\(/m);
   });
 
@@ -481,13 +482,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   // ------------------------------------------------------------------ authorization regression
 
-  it('CH-11: sin asignación actual de caja.gastos → 403 en POST movimientos/cierre; las demás rutas siguen abiertas', async () => {
+  it('CH-11: sin asignación actual de caja.gastos → 403 en POST movimientos; las demás rutas siguen abiertas', async () => {
     await replaceUsuarioPermissions(prisma, legacyUserA.id, []);
     const auth = bearer(legacyUserA.id, companyB.id, []);
     const before = await snapshotCash(companyA.id);
     const assertions = async () => {
       await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 10 }).expect(403);
-      await call('post', '/caja/cierre', auth).expect(403);
       expect(await snapshotCash(companyA.id)).toBe(before);
 
       // Shadow mode: no legacy permission on these, Membership is enough. Enforce mode: they
@@ -1113,5 +1113,45 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(Number(cashB.umbralDiferencia)).toBe(5000);
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
     await call('put', '/caja/configuracion', auth, { umbralDiferencia: 5000 }).expect(200);
+  });
+  it('CH-32: historial de turnos — CASH_ADJUST ve todos; el vendedor solo los suyos; B no se ve', async () => {
+    const owner = bearer(legacyUserA.id, companyB.id, []);
+    // A shift of A in which A2 takes no part.
+    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    const all = await call('get', '/caja/turnos', owner).expect(200);
+    expect(all.body.length).toBeGreaterThan(1);
+    const cashA = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyA.id } });
+    const shiftsA = await prisma.aperturaCaja.count({ where: { cajaId: cashA.id } });
+    expect(all.body.length).toBe(Math.min(shiftsA, 50));
+    const ownShiftIds = new Set(
+      (
+        await prisma.aperturaCaja.findMany({
+          where: { cajaId: cashA.id, ArqueoCaja: { some: { usuarioEntranteId: legacyUserA2.id } } },
+          select: { id: true },
+        })
+      ).map((shift) => shift.id),
+    );
+    const latest = all.body[0];
+    expect(latest.fechaCierre).toBeNull();
+    expect(ownShiftIds.has(latest.id)).toBe(false);
+
+    const membership = await prisma.membership.findFirstOrThrow({
+      where: { businessId: companyA.id, User: { usuarioId: legacyUserA2.id } },
+    });
+    await prisma.membership.update({ where: { id: membership.id }, data: { role: 'VENDEDOR' } });
+    try {
+      const seller = await call(
+        'get',
+        '/caja/turnos',
+        bearer(legacyUserA2.id, companyA.id, []),
+      ).expect(200);
+      const ids = seller.body.map((shift: { id: string }) => shift.id);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(ids.length).toBeLessThan(all.body.length);
+      expect(ids).not.toContain(latest.id);
+      for (const id of ids) expect(ownShiftIds.has(id)).toBe(true);
+    } finally {
+      await prisma.membership.update({ where: { id: membership.id }, data: { role: 'OWNER' } });
+    }
   });
 });
