@@ -482,3 +482,23 @@ Sin cambios hasta fases posteriores: las políticas RLS `negocio` de `Usuario` y
 - `t12-3` de caja, compras e inventario y cobros: la prueba que listaba las FKs hacia `Usuario` sobre `"empresaId"` ahora espera ninguna.
 
 **Siguiente:** la fase 4 (validar las FKs `NOT VALID`, borrar los índices únicos viejos y pasar las políticas RLS a `"businessId"`).
+
+## 20. Fase 4a: la seguridad por negocio (RLS) pasa a leer `"businessId"` (PR aparte, en borrador)
+
+La fase 4 de D1 §4.4 (`03-DECISIONS/55-PROCESS-PLATFORM-D1-ENMIENDA-SCHEMA-2026-12-13.md:143`) se divide en tres PRs, una migración cada uno (regla 1 de §5): **4a** políticas RLS, **4b** `VALIDATE` de las FKs `NOT VALID`, **4c** borrado de los índices únicos sobre `"empresaId"`. La fila de la tabla pide hacerlo «por dominio»; ese orden servía para que las FKs entre dominios cambiaran de columna destino, y eso quedó resuelto en la fase 3 de identidad (§19): ninguna FK de la base usa `"empresaId"`.
+
+**Inventario antes de la migración** (base armada como el CI, con todas las fases 3 aplicadas): 79 políticas leen `"empresaId"`, en 76 tablas. 76 son la política `negocio` (`FOR ALL`, `USING` y `WITH CHECK` iguales); `RoleTemplate` tiene 4, una por comando, y su lectura deja pasar las plantillas globales con negocio vacío (`20261125010000_rls_por_negocio/migration.sql:259-262`). `DevTicket` es la única tabla con columna de negocio cuya política no la usa (deny-all para la API, `20261208010000_gestion_desarrollo_tickets`).
+
+**Qué hace la migración** (`apps/api/prisma/migrations/20261215010000_business_id_fase_4a_rls/migration.sql`): borra y crea cada una de las 79 políticas con el mismo nombre, comando, roles y forma, cambiando solo la columna. Corre en la transacción de la migración.
+
+**Por qué no rompe la imagen anterior:** la imagen de la fase 3 escribe `"businessId"`. Lo que todavía escribe solo `"empresaId"` en SQL (por ejemplo `wapsell_ubicacion_principal_de_empresa()`) pasa por el trigger `BEFORE` de la fase 2, que completa `"businessId"`; Postgres evalúa el `WITH CHECK` después de los triggers `BEFORE`. En el código de `apps/api/src` no hay `ON CONFLICT` ni claves compuestas sobre `"empresaId"`.
+
+**Chequeo previo de la fase 4b** (regla 3 de §5): el Owner corrió en producción, el 2026-12-15, la consulta de filas huérfanas de las FKs `NOT VALID`: 196 claves sin validar y ninguna fila huérfana.
+
+**Comprobado en local** (Postgres 16): `prisma migrate deploy` aplica la migración y `prisma migrate diff --from-url --to-schema-datamodel` da «No difference detected». Después, 0 políticas leen `"empresaId"` y 102 de las 107 leen `"businessId"`. `tsc -p tsconfig.build.json` sin errores; las 122 suites unitarias (889 pruebas) en verde; prettier y eslint sin errores en lo tocado. Con `dist` recompilado, la integración completa: 157 suites en verde (1285 pruebas) y 2 omitidas, incluidas `p18-10-rls-por-negocio`, `b3-tenant-isolation`, `tenant-isolation`, `p18-3-rls-spike` y `p18-1-roles-base-de-datos`.
+
+**Prueba nueva:** `apps/api/test/integration/t12-4a-business-id-rls.integration-spec.ts`. Verifica que ninguna política lea `"empresaId"`; que toda tabla con `"businessId"` tenga RLS y una política sobre esa columna, salvo `DevTicket`; y que una escritura que nombra solo `"empresaId"` pase para el propio negocio y se rechace para otro, también al mover una fila con `"businessId"`.
+
+**Vuelta atrás:** la misma lista de políticas con `"businessId"` reemplazado por `"empresaId"`.
+
+**Siguiente:** 4b, `VALIDATE` de las 196 FKs.
