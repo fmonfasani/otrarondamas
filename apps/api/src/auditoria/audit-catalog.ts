@@ -62,6 +62,7 @@ export type AuditAction =
   | 'CAJA_ARQUEO_RECHAZADO'
   | 'CAJA_CONFIGURADA'
   | 'CAJA_MOVIMIENTO_REVERTIDO'
+  | 'CAJA_PIN_CONFIGURADO'
   | 'CAJA_CERRADA'
   | 'EQUIPO_INVITACION'
   | 'EQUIPO_ALTA'
@@ -122,6 +123,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CAJA_ARQUEO_RECHAZADO: { tema: 'caja', nombre: 'Rechazó una diferencia de caja' },
   CAJA_CONFIGURADA: { tema: 'caja', nombre: 'Cambió el tope de diferencia de caja' },
   CAJA_MOVIMIENTO_REVERTIDO: { tema: 'caja', nombre: 'Revirtió un movimiento de caja' },
+  CAJA_PIN_CONFIGURADO: { tema: 'caja', nombre: 'Configuró su PIN de caja' },
   CAJA_CERRADA: { tema: 'caja', nombre: 'Cerró la caja' },
   EQUIPO_INVITACION: { tema: 'equipo', nombre: 'Invitó a alguien al equipo' },
   EQUIPO_ALTA: { tema: 'equipo', nombre: 'Se sumó al equipo' },

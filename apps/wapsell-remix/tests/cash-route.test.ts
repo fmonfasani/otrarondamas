@@ -61,7 +61,7 @@ describe('cash route', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       ok({ arqueo: { efectivoEsperado: '5850', efectivoContado: '5800', diferencia: '-50' }, requiereAutorizacion: false }),
     );
-    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '5800' });
+    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '5800', pinEntrante: '1234' });
     await expect(response.json()).resolves.toMatchObject({
       ok: true,
       count: { efectivoEsperado: '5850', efectivoContado: '5800', diferencia: '-50' },
@@ -73,8 +73,14 @@ describe('cash route', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       ok({ arqueo: { efectivoEsperado: '5850', efectivoContado: '3000', diferencia: '-2850' }, requiereAutorizacion: true }),
     );
-    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '3000' });
+    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '3000', pinEntrante: '1234' });
     await expect(response.json()).resolves.toMatchObject({ ok: true, requiereAutorizacion: true });
+  });
+
+  it('asks for the PIN of whoever receives the cash before calling the API (D-CASH-05)', async () => {
+    const response = await post({ intent: 'count', usuarioEntranteId: 'u-2', efectivoContado: '3000', pinEntrante: '12' });
+    expect(response.status).toBe(400);
+    expect(fetch).toHaveBeenCalledTimes(1); // only the session check, never /caja/arqueo
   });
 });
 

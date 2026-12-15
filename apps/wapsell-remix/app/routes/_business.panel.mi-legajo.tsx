@@ -45,7 +45,7 @@ interface Dossier {
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const [user, dossier, status] = await Promise.all([
+  const [user, dossier, status, cashPin] = await Promise.all([
     getCurrentUser(token),
     apiRequest<Dossier>(token, '/legajo/mi-legajo'),
     settle(
@@ -56,6 +56,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
         rechazoMotivo?: string | null;
       }>(token, '/legajo/mi-legajo/estado'),
     ),
+    // D-CASH-05: only whether the cash PIN exists; null when the cash register is not available.
+    settle(apiRequest<{ tienePin: boolean }>(token, '/caja/pin')),
   ]);
   const { DocumentoLegajo, ...json } = dossier;
   return data({
@@ -72,6 +74,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       createdAt,
     })),
     missing: status?.faltantes ?? [],
+    cashPin: cashPin ? cashPin.tienePin : null,
   });
 }
 
@@ -96,6 +99,22 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       await apiRequest(token, '/legajo/mi-legajo', { method: 'PATCH', body: JSON.stringify(body) });
       return data<ActionData>({ ok: true, intent, message: 'Datos guardados.' });
+    }
+    if (intent === 'cashPin') {
+      // D-CASH-05: the person's own 4-digit PIN to receive the cash; it is sent once, never echoed.
+      const pin = String(form.get('pin') ?? '');
+      const password = String(form.get('password') ?? '');
+      if (!/^\d{4}$/.test(pin) || pin !== String(form.get('pinRepetido') ?? '')) {
+        return data<ActionData>(
+          { ok: false, intent, message: 'El PIN tiene que tener 4 números y coincidir las dos veces.' },
+          { status: 400 },
+        );
+      }
+      await apiRequest(token, '/caja/pin', {
+        method: 'PUT',
+        body: JSON.stringify({ pin, ...(password ? { password } : {}) }),
+      });
+      return data<ActionData>({ ok: true, intent, message: 'PIN de caja guardado.' });
     }
     if (intent === 'upload') {
       const file = form.get('archivo');
@@ -148,7 +167,7 @@ function identityDetail(
 }
 
 export default function MyDossier() {
-  const { rol, estadoLegajo, rechazoMotivo, json, documents, missing } =
+  const { rol, estadoLegajo, rechazoMotivo, json, documents, missing, cashPin } =
     useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -286,6 +305,43 @@ export default function MyDossier() {
               disabled={busy}
             >
               Subir documento
+            </button>
+          </Form>
+        </section>
+      )}
+
+      {cashPin !== null && (
+        <section className="ws-card" aria-labelledby="cash-pin-title">
+          <h2 id="cash-pin-title" className="ws-card__title">
+            PIN de caja
+          </h2>
+          <p className="ws-page__lead">
+            {cashPin
+              ? 'Ya tenés un PIN. Lo usás cuando recibís la caja en un cambio de turno. Podés cambiarlo acá.'
+              : 'Creá un PIN de 4 números. Lo vas a escribir vos cuando recibas la caja en un cambio de turno; sin PIN no podés recibirla.'}
+          </p>
+          <Form method="post" encType="multipart/form-data" className="ws-form" autoComplete="off">
+            <input type="hidden" name="intent" value="cashPin" />
+            <label className="ws-field">
+              <span className="ws-field__label">PIN nuevo</span>
+              <span className="ws-field__control">
+                <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required autoComplete="new-password" />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Repetí el PIN</span>
+              <span className="ws-field__control">
+                <input name="pinRepetido" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required autoComplete="new-password" />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Tu contraseña (si entrás con Google, dejalo vacío)</span>
+              <span className="ws-field__control">
+                <input name="password" type="password" autoComplete="current-password" />
+              </span>
+            </label>
+            <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
+              Guardar PIN
             </button>
           </Form>
         </section>

@@ -147,6 +147,8 @@ model Caja {
   estado         EstadoCaja       @default(CERRADA)
   /// D-CASH-02 (Owner, 2026-12-15): a count whose difference is above this amount needs an authorization.
   umbralDiferencia Decimal        @default(5000) @db.Decimal(18, 2)
+  /// D-CASH-21 (Owner, 2026-12-15): hour (0-23, Argentina) at which the business day starts.
+  inicioDiaHora Int @default(0)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   AperturaCaja   AperturaCaja[]
@@ -1818,6 +1820,11 @@ model Usuario {
   googleId                                         String?                  @unique
   estadoLegajo                                     EstadoLegajo             @default(APROBADO)
   rol                                              RolUsuario               @default(OWNER)
+  /// D-CASH-05 (Owner, 2026-12-15): 4-digit PIN to receive the cash in a shift change (bcrypt hash).
+  pinCajaHash                                      String?
+  /// Failed PIN attempts in a row; at 5 the PIN locks for 15 minutes.
+  pinCajaFallidos                                  Int                      @default(0)
+  pinCajaBloqueadoHasta                            DateTime?
   AperturaCaja                                     AperturaCaja[]
   ArqueoCaja_ArqueoCaja_usuarioEntranteIdToUsuario ArqueoCaja[]             @relation("ArqueoCaja_usuarioEntranteIdToUsuario")
   ArqueoCaja_ArqueoCaja_rechazadoPorIdToUsuario    ArqueoCaja[]             @relation("ArqueoCaja_rechazadoPorIdToUsuario")
