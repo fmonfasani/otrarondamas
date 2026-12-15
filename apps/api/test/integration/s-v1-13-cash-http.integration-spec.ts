@@ -799,7 +799,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(listB.body.map((m: { id: string }) => m.id)).toEqual([movementB.id]);
   });
 
-  it('CH-30: a quién pasar el turno — solo personas activas del propio Business, sin quien arquea, solo id y nombre', async () => {
+  it('CH-30: a quién pasar el turno — solo personas activas del propio Business, sin quien arquea, solo id, nombre y si tiene PIN', async () => {
     const res = await call(
       'get',
       '/caja/turno/candidatos',
@@ -812,7 +812,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       expect(ids).not.toContain(foreign);
     }
     for (const user of res.body) {
-      expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual(['id', 'nombre']);
+      expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual([
+        'id',
+        'nombre',
+        'tienePin',
+      ]); // never the PIN hash (D-CASH-05)
     }
   });
 
