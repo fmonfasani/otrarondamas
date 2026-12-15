@@ -28,6 +28,17 @@ interface Movement {
   descripcion: string | null;
   createdAt: string;
 }
+/** D-CASH-15: one row of GET /caja/turnos (the API already filters by role). */
+export interface ShiftRow {
+  id: string;
+  abiertoPor: string | null;
+  montoInicial: string;
+  fechaApertura: string;
+  fechaCierre: string | null;
+  montoFinal: string | null;
+  ultimoArqueo: { efectivoEsperado: string; efectivoContado: string; diferencia: string } | null;
+  movimientos: number;
+}
 interface StaffUser {
   id: string;
   nombre: string;
@@ -95,11 +106,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const status = await settle(apiRequest<CashStatus>(token, '/caja/estado'));
   const open = status?.caja.estado === 'ABIERTA';
-  const [movements, staff] = await Promise.all([
+  const [movements, staff, shifts] = await Promise.all([
     open ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve([] as Movement[]),
     open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve([] as StaffUser[]),
+    status ? settle(apiRequest<ShiftRow[]>(token, '/caja/turnos')) : Promise.resolve([] as ShiftRow[]),
   ]);
-  return data({ status, movements: movements ?? [], staff: staff ?? [] });
+  return data({ status, movements: movements ?? [], staff: staff ?? [], shifts: shifts ?? [] });
 }
 
 type ActionData = {
@@ -213,7 +225,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** Cash register: open → manual movements → shift count (arqueo) → close (GET/POST /caja/*). */
 export default function CashPage() {
-  const { status, movements, staff } = useLoaderData<typeof loader>();
+  const { status, movements, staff, shifts } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state === 'submitting';
@@ -252,7 +264,8 @@ export default function CashPage() {
             { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
             { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
             { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros, egresos y devoluciones' },
-            { icon: Banknote, tone: 'yellow', value: formatMoney(totals.expected), label: 'Efectivo esperado', note: 'lo que debería haber' },
+            // D-CASH-17 (Owner, 2026-12-15): blind count — the expected cash shows only after counting.
+            { icon: Banknote, tone: 'yellow', value: '—', label: 'Efectivo esperado', note: 'se ve después de contar' },
             { icon: ListChecks, tone: 'neutral', value: movements.length, label: 'Movimientos' },
           ]}
         />
@@ -413,6 +426,7 @@ export default function CashPage() {
                     <span className="ws-field__label">Efectivo contado</span>
                     <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" required /></span>
                   </label>
+                  <p className="ws-field__hint">Contá el efectivo sin mirar el esperado: lo vas a ver después de registrar el arqueo.</p>
                   <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
                 </Form>
               )}
@@ -420,6 +434,41 @@ export default function CashPage() {
           </aside>
         </div>
       )}
+      <section className="ws-card" aria-labelledby="history-title">
+        <h2 id="history-title" className="ws-card__title">Turnos anteriores</h2>
+        {shifts.length === 0 ? (
+          <div className="ws-empty"><b>Todavía no hay turnos para mostrar.</b></div>
+        ) : (
+          <div className="ws-table-wrap">
+            <table className="ws-table ws-table--list">
+              <thead>
+                <tr>
+                  <th>Apertura</th>
+                  <th>Cierre</th>
+                  <th>Abrió</th>
+                  <th className="is-num">Inicial</th>
+                  <th className="is-num">Contado</th>
+                  <th className="is-num">Diferencia</th>
+                  <th className="is-num">Movimientos</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shifts.map((shift) => (
+                  <tr key={shift.id}>
+                    <td>{formatDateTime(shift.fechaApertura)}</td>
+                    <td>{shift.fechaCierre ? formatDateTime(shift.fechaCierre) : <StatusPill tone="success">En curso</StatusPill>}</td>
+                    <td>{shift.abiertoPor ?? '—'}</td>
+                    <td className="is-num">{formatMoney(shift.montoInicial)}</td>
+                    <td className="is-num">{shift.ultimoArqueo ? formatMoney(shift.ultimoArqueo.efectivoContado) : '—'}</td>
+                    <td className="is-num">{shift.ultimoArqueo ? formatMoney(shift.ultimoArqueo.diferencia) : '—'}</td>
+                    <td className="is-num">{shift.movimientos}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       <details className="ws-card">
         <summary className="ws-card__title">Tope de diferencia</summary>
         <p className="ws-page__lead">
