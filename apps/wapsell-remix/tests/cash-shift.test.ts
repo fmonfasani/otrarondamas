@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { countState } from '../app/routes/_business.panel.caja_.turnos.$id';
 import { billsFromForm, canReverse, pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
 
 describe('Caja cards', () => {
@@ -71,5 +72,13 @@ describe('Caja: reversal and count by bill (D-CASH-08, D-CASH-11)', () => {
     });
     form.set('billete_10', '1.5');
     expect(billsFromForm(form).error).toBe(true);
+  });
+});
+
+describe('Caja: shift detail', () => {
+  it('names how each count ended', () => {
+    expect(countState('AUTORIZADO')).toEqual({ tone: 'success', label: 'Diferencia autorizada' });
+    expect(countState('RECHAZADO')).toEqual({ tone: 'danger', label: 'Diferencia rechazada' });
+    expect(countState('SIN_DECISION').label).toBe('Sin autorización');
   });
 });

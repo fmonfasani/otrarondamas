@@ -1,5 +1,5 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
@@ -20,6 +20,8 @@ interface CashStatus {
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
   /** Last count over the threshold still waiting for an authorization (additive field). */
   arqueoPendiente?: { id: string; diferencia: string } | null;
+  /** Alerts about the shifts (never about people, D-CASH-20). Additive field. */
+  alertas?: Array<{ codigo: string; mensaje: string }>;
 }
 interface Movement {
   id: string;
@@ -315,6 +317,12 @@ export default function CashPage() {
         />
       ) : null}
 
+      {(status.alertas ?? []).map((alert) => (
+        <p key={alert.codigo} className="ws-alert" role="status">
+          {alert.mensaje}
+        </p>
+      ))}
+
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
           {result.message}
@@ -526,7 +534,7 @@ export default function CashPage() {
               <tbody>
                 {shifts.map((shift) => (
                   <tr key={shift.id}>
-                    <td>{formatDateTime(shift.fechaApertura)}</td>
+                    <td><Link className="ws-link" to={`/panel/caja/turnos/${shift.id}`}>{formatDateTime(shift.fechaApertura)}</Link></td>
                     <td>{shift.fechaCierre ? formatDateTime(shift.fechaCierre) : <StatusPill tone="success">En curso</StatusPill>}</td>
                     <td>{shift.abiertoPor ?? '—'}</td>
                     <td className="is-num">{formatMoney(shift.montoInicial)}</td>

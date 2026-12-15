@@ -204,6 +204,21 @@ export class CashRegisterController {
     });
   }
 
+  // One shift in detail, with the same visibility rule as GET /caja/turnos.
+  @CanonicalPermission('CASH_VIEW')
+  @Get('turnos/:id')
+  async shiftDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    if (!hasCanonicalPermission(context.role, 'CASH_VIEW')) {
+      throw new ForbiddenException('Requiere el permiso CASH_VIEW');
+    }
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.cashRegisterService.shiftDetail(companyId, id, {
+      usuarioId: user.id,
+      todo: hasCanonicalPermission(context.role, 'CASH_ADJUST'),
+    });
+  }
+
   // Closes the shift irreversibly (no reopen endpoint, D-CASH-14). D-CASH-07 (Owner,
   // 2026-12-15): CASH_CLOSE alone is enough — the strong control is the difference
   // authorization, not a second permission.

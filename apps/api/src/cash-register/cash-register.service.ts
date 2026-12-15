@@ -38,6 +38,22 @@ export function billsTotal(lines: ReadonlyArray<{ denominacion: number; cantidad
   return cents / 100;
 }
 
+// Alerts about shifts, never about people (D-CASH-20, Owner 2026-12-15).
+const LONG_SHIFT_MS = 24 * 60 * 60 * 1000;
+const RECENT_COUNTS = 5;
+const REPEATED_DIFFERENCES = 2;
+
+/** Only the shifts a person took part in (opened, counted, received or closed). */
+function participantFilter(me: string) {
+  return {
+    OR: [
+      { usuarioId: me },
+      { ArqueoCaja: { some: { OR: [{ usuarioId: me }, { usuarioEntranteId: me }] } } },
+      { CierreCaja: { is: { usuarioId: me } } },
+    ],
+  };
+}
+
 /** The shift's last count, which is the one the closing uses. */
 function lastCountOf(client: CashTx, openingId: string) {
   // Same cast as cash-lock.ts: the Business-scoped client is a TransactionClient at runtime.
@@ -89,6 +105,135 @@ export class CashRegisterService {
       arqueoPendiente: opening
         ? await this.pendingCashCount(companyId, opening.id, cashRegister.umbralDiferencia)
         : null,
+      alertas: await this.alerts(companyId, cashRegister, opening),
+    };
+  }
+
+  /**
+   * Alerts about the register's shifts (additive field of GET /caja/estado). They describe
+   * shifts, never score people (D-CASH-20):
+   * - TURNO_LARGO: the current shift has been open for more than 24 hours.
+   * - DIFERENCIAS_REPETIDAS: 2 or more of the last 5 counts went over the business threshold.
+   */
+  private async alerts(
+    companyId: string,
+    cashRegister: { id: string; umbralDiferencia: unknown },
+    opening: { fechaApertura: Date } | null,
+  ) {
+    const alerts: Array<{ codigo: string; mensaje: string }> = [];
+    if (opening && Date.now() - opening.fechaApertura.getTime() > LONG_SHIFT_MS) {
+      alerts.push({
+        codigo: 'TURNO_LARGO',
+        mensaje: 'El turno lleva más de 24 horas abierto. Conviene contar y cerrar la caja.',
+      });
+    }
+    const recent = await this.prismaFactory.forCompany(companyId).arqueoCaja.findMany({
+      where: { cajaId: cashRegister.id },
+      orderBy: { fechaArqueo: 'desc' },
+      take: RECENT_COUNTS,
+      select: { diferencia: true },
+    });
+    const over = recent.filter((count) =>
+      overThreshold(count.diferencia, cashRegister.umbralDiferencia),
+    ).length;
+    if (over >= REPEATED_DIFFERENCES) {
+      alerts.push({
+        codigo: 'DIFERENCIAS_REPETIDAS',
+        mensaje: `${over} de los últimos ${recent.length} arqueos superaron el tope de diferencia.`,
+      });
+    }
+    return alerts;
+  }
+
+  /**
+   * One shift with its movements, counts and closing. Same visibility as history(): CASH_ADJUST
+   * sees any shift; anyone else only the shifts they took part in (404 otherwise, so the id of
+   * someone else's shift says nothing).
+   */
+  async shiftDetail(
+    companyId: string,
+    shiftId: string,
+    viewer: { usuarioId: string; todo: boolean },
+  ) {
+    const cashRegister = await this.getCashRegisterForCompany(companyId);
+    const db = this.prismaFactory.forCompany(companyId);
+    const shift = await db.aperturaCaja.findFirst({
+      where: {
+        id: shiftId,
+        cajaId: cashRegister.id,
+        ...(viewer.todo ? {} : participantFilter(viewer.usuarioId)),
+      },
+      select: {
+        id: true,
+        montoInicial: true,
+        fechaApertura: true,
+        fechaCierre: true,
+        Usuario: { select: { nombre: true } },
+        CierreCaja: {
+          select: { montoFinal: true, fechaCierre: true, Usuario: { select: { nombre: true } } },
+        },
+        MovimientoCaja: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            tipo: true,
+            monto: true,
+            descripcion: true,
+            createdAt: true,
+            revierteMovimientoId: true,
+            Usuario: { select: { nombre: true } },
+          },
+        },
+        ArqueoCaja: {
+          orderBy: { fechaArqueo: 'asc' },
+          select: {
+            id: true,
+            fechaArqueo: true,
+            efectivoEsperado: true,
+            efectivoContado: true,
+            diferencia: true,
+            detalleBilletes: true,
+            autorizacionId: true,
+            rechazadoAt: true,
+            motivoRechazo: true,
+            Usuario_ArqueoCaja_usuarioIdToUsuario: { select: { nombre: true } },
+            Usuario_ArqueoCaja_usuarioEntranteIdToUsuario: { select: { nombre: true } },
+          },
+        },
+      },
+    });
+    if (!shift) throw new NotFoundException('Turno no encontrado');
+    return {
+      id: shift.id,
+      abiertoPor: shift.Usuario?.nombre ?? null,
+      montoInicial: shift.montoInicial,
+      fechaApertura: shift.fechaApertura,
+      fechaCierre: shift.fechaCierre,
+      cierre: shift.CierreCaja
+        ? {
+            montoFinal: shift.CierreCaja.montoFinal,
+            fecha: shift.CierreCaja.fechaCierre,
+            cerradoPor: shift.CierreCaja.Usuario?.nombre ?? null,
+          }
+        : null,
+      movimientos: shift.MovimientoCaja.map(({ Usuario, ...movement }) => ({
+        ...movement,
+        cargadoPor: Usuario?.nombre ?? null,
+      })),
+      arqueos: shift.ArqueoCaja.map(
+        ({
+          Usuario_ArqueoCaja_usuarioIdToUsuario: counter,
+          Usuario_ArqueoCaja_usuarioEntranteIdToUsuario: receiver,
+          autorizacionId,
+          rechazadoAt,
+          ...count
+        }) => ({
+          ...count,
+          contadoPor: counter?.nombre ?? null,
+          recibio: receiver?.nombre ?? null,
+          estado: autorizacionId ? 'AUTORIZADO' : rechazadoAt ? 'RECHAZADO' : 'SIN_DECISION',
+        }),
+      ),
     };
   }
 
@@ -294,15 +439,7 @@ export class CashRegisterService {
     const shifts = await db.aperturaCaja.findMany({
       where: {
         cajaId: cashRegister.id,
-        ...(viewer.todo
-          ? {}
-          : {
-              OR: [
-                { usuarioId: me },
-                { ArqueoCaja: { some: { OR: [{ usuarioId: me }, { usuarioEntranteId: me }] } } },
-                { CierreCaja: { is: { usuarioId: me } } },
-              ],
-            }),
+        ...(viewer.todo ? {} : participantFilter(me)),
       },
       orderBy: { fechaApertura: 'desc' },
       take: 50,
