@@ -1361,3 +1361,27 @@ No new `OR-B4` or `D-` IDs are invented for these entries. D3's numbered items r
 - Destructive data changes, legacy cutovers and production deployments remain subject to their specific approval gates.
 
 **Next required governance action:** obtain an explicit Owner ruling on D1 E-1/E-2 and D2, or record a formal decision to defer them. Until then, keep Process Platform runtime implementation blocked at those gates.
+
+## 15. Sales (Ventas) — Owner decisions D-SAL-01..14 (2026-12-15)
+
+**Status:** OWNER-DECIDED 2026-12-15. The Owner approved all the recommended options of `SPEC-SAL-001` (SSD v0.3) §37.2 and authorized incremental implementation, each step in its own PR.
+**Source:** `06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-SAL-001_Sales_v0.1.md` §37.2.
+
+| ID | Decision | Option |
+|---|---|---|
+| D-SAL-01 | Rename the file to `SSD-SAL-001_…` when the document is approved | B |
+| D-SAL-02 | A sale can be voided only on the same business day, with `SALES_CANCEL` and a reason; afterwards, a return | A |
+| D-SAL-03 | Sale number assigned by a DB trigger (like `Pedido_numerar`) plus UNIQUE `(businessId, numero)` | A |
+| D-SAL-04 | Sale and payments in one transaction (`POST /ventas` with `pagos[]`, additive contract) | A |
+| D-SAL-05 | Unpaid balance only for identified customers with current account, within their credit limit; final consumer pays in full. Detail closes with the Accounts Receivable SSD | A |
+| D-SAL-06 | Manual discount with new permission `SALES_ADJUST` and a % cap per business | B |
+| D-SAL-07 | Order-originated sale recognized at delivery and created by a Sales command (resolves CON-015 of the SPEC-pack conflict register) | A |
+| D-SAL-08 | While Billing does not exist, sales are marked «sin comprobante» and issued in batch later; Billing stays on the roadmap | B |
+| D-SAL-09 | Return status on the sale is derived, not stored | A |
+| D-SAL-10 | Remove the `mayorista` counter channel; wholesale price comes from the customer | A |
+| D-SAL-11 | Process Intelligence: backfill from tables now, outbox events when D2 `ProcessOutbox` exists | C |
+| D-SAL-12 | Sale idempotency key unique per business `(businessId, idempotencyKey)` | A |
+| D-SAL-13 | UI events (sale started/abandoned) captured aggregated, without personal data | A |
+| D-SAL-14 | Indicators on processes only, never a ranking of people (same as D-CASH-20) | A |
+
+Limits: each decision is implemented and verified in its own PR; schema changes go through new migrations. A decision does not prove implementation.
