@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SSD-SAL-001: conceptual model, not executable. The xmlns values are BPMN identifiers, not fetched URLs (NOSONAR). -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Process_SAL_ASIS" targetNamespace="https://wapsell.com/bpmn/ssd-sal-001">
+  <bpmn:process id="Process_SAL_ASIS" name="PR-SAL-01 AS-IS Venta de mostrador" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Cliente en el mostrador"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="T_Buscar" name="Buscar y agregar productos"><bpmn:incoming>F1</bpmn:incoming><bpmn:outgoing>F2</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="T_Cotizar" name="Cotizar (POST /ventas/cotizacion)"><bpmn:incoming>F2</bpmn:incoming><bpmn:outgoing>F3</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="G_Efectivo" name="¿Efectivo?"><bpmn:incoming>F3</bpmn:incoming><bpmn:outgoing>F4</bpmn:outgoing><bpmn:outgoing>F5</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="T_Caja" name="Consultar caja (GET /caja/estado)"><bpmn:incoming>F4</bpmn:incoming><bpmn:outgoing>F6</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="G_Caja" name="¿Caja abierta?"><bpmn:incoming>F6</bpmn:incoming><bpmn:outgoing>F7</bpmn:outgoing><bpmn:outgoing>F8</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Caja" name="Rechazo: caja cerrada"><bpmn:incoming>F7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:task id="T_Venta" name="Crear venta: número, líneas, stock, auditoría (POST /ventas)"><bpmn:incoming>F5</bpmn:incoming><bpmn:incoming>F8</bpmn:incoming><bpmn:outgoing>F9</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="T_Pago" name="Registrar cobro (POST /ventas/:id/pagos)"><bpmn:incoming>F9</bpmn:incoming><bpmn:outgoing>F10</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="G_Pago" name="¿Cobro OK?"><bpmn:incoming>F10</bpmn:incoming><bpmn:outgoing>F11</bpmn:outgoing><bpmn:outgoing>F12</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_OK" name="Venta registrada y cobrada"><bpmn:incoming>F11</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="End_Pend" name="Venta registrada con pago pendiente"><bpmn:incoming>F12</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="T_Buscar"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="T_Buscar" targetRef="T_Cotizar"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="T_Cotizar" targetRef="G_Efectivo"/>
+    <bpmn:sequenceFlow id="F4" sourceRef="G_Efectivo" targetRef="T_Caja" name="sí"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="G_Efectivo" targetRef="T_Venta" name="no"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="T_Caja" targetRef="G_Caja"/>
+    <bpmn:sequenceFlow id="F7" sourceRef="G_Caja" targetRef="End_Caja" name="no"/>
+    <bpmn:sequenceFlow id="F8" sourceRef="G_Caja" targetRef="T_Venta" name="sí"/>
+    <bpmn:sequenceFlow id="F9" sourceRef="T_Venta" targetRef="T_Pago"/>
+    <bpmn:sequenceFlow id="F10" sourceRef="T_Pago" targetRef="G_Pago"/>
+    <bpmn:sequenceFlow id="F11" sourceRef="G_Pago" targetRef="End_OK" name="sí"/>
+    <bpmn:sequenceFlow id="F12" sourceRef="G_Pago" targetRef="End_Pend" name="no"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_SAL_ASIS">
+    <bpmndi:BPMNPlane id="Plane_Process_SAL_ASIS" bpmnElement="Process_SAL_ASIS">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="60" y="222" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Buscar_di" bpmnElement="T_Buscar"><dc:Bounds x="150" y="200" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Cotizar_di" bpmnElement="T_Cotizar"><dc:Bounds x="310" y="200" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Efectivo_di" bpmnElement="G_Efectivo" isMarkerVisible="true"><dc:Bounds x="470" y="215" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Caja_di" bpmnElement="T_Caja"><dc:Bounds x="560" y="70" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Caja_di" bpmnElement="G_Caja" isMarkerVisible="true"><dc:Bounds x="720" y="85" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Caja_di" bpmnElement="End_Caja"><dc:Bounds x="830" y="92" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Venta_di" bpmnElement="T_Venta"><dc:Bounds x="820" y="200" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Pago_di" bpmnElement="T_Pago"><dc:Bounds x="980" y="200" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Pago_di" bpmnElement="G_Pago" isMarkerVisible="true"><dc:Bounds x="1140" y="215" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_OK_di" bpmnElement="End_OK"><dc:Bounds x="1250" y="222" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Pend_di" bpmnElement="End_Pend"><dc:Bounds x="1250" y="352" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1"><di:waypoint x="96" y="240"/><di:waypoint x="150" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2"><di:waypoint x="270" y="240"/><di:waypoint x="310" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="430" y="240"/><di:waypoint x="470" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="520" y="240"/><di:waypoint x="540" y="240"/><di:waypoint x="540" y="110"/><di:waypoint x="560" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="520" y="240"/><di:waypoint x="820" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6"><di:waypoint x="680" y="110"/><di:waypoint x="720" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7"><di:waypoint x="770" y="110"/><di:waypoint x="830" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8"><di:waypoint x="770" y="110"/><di:waypoint x="795" y="110"/><di:waypoint x="795" y="240"/><di:waypoint x="820" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9"><di:waypoint x="940" y="240"/><di:waypoint x="980" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="1100" y="240"/><di:waypoint x="1140" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11"><di:waypoint x="1190" y="240"/><di:waypoint x="1250" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F12_di" bpmnElement="F12"><di:waypoint x="1190" y="240"/><di:waypoint x="1220" y="240"/><di:waypoint x="1220" y="370"/><di:waypoint x="1250" y="370"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
