@@ -120,6 +120,8 @@ Cada capacidad declara: código estable, versión, esquema de entrada y salida, 
 
 Todo efecto externo (Mercado Pago, mensajes, mails, ARCA) se escribe como fila de `ProcessOutbox` **en la misma transacción** que el cambio de estado, y lo despacha el worker con `idempotencyKey`. Resuelve un caso concreto de hoy: `rejectLate` cancela el pedido y **después**, en otro paso, encola el reembolso (`apps/api/src/orders/order-deadline.service.ts:67-68`); si el proceso cae entre los dos, el pedido queda cancelado sin reembolso **(deducido)**.
 
+**Pendiente de Caja (D-CASH-13, Owner 2026-12-15):** los eventos de caja (apertura, movimiento, arqueo, autorización, cierre) se publicarán por este `ProcessOutbox` cuando D2 se apruebe; no habrá un outbox propio de caja. Hasta entonces la caja solo se lee desde la base (`apps/api/src/process-intelligence/cash-event-log.ts`). Detalle en SPEC-CASH-001 (`06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md`) §37.2.
+
 ### 6.4 Worker de jobs (reemplaza los `setInterval`)
 
 Un solo worker reclama `ProcessJob` con `FOR UPDATE SKIP LOCKED` y un lease (`lockedUntil`). Hoy **no hay** `SKIP LOCKED` en el código (búsqueda vacía en `apps/api/src`); los barridos corren en cada instancia y solo los protege el compare-and-set de cada fila.

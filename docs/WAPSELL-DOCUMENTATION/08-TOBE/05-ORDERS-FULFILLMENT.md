@@ -34,3 +34,4 @@ El camino de un pedido desde que llega hasta que el cliente lo recibe.
 
 - Responsables de la entrega, zonas, tarifas y evidencia de entrega (D-016)
 - Cuándo un pedido entregado se vuelve Sale (enmienda de OR-B4-035)
+- **Pendiente de Caja (D-CASH-10, Owner 2026-12-15):** el efectivo que cobra el repartidor en una entrega entra a la caja **cuando el repartidor rinde**, no en cada entrega. Se implementa junto con Pedidos tipo Uber (OR-B4-054). Detalle en SPEC-CASH-001 (`06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md`) §37.2.

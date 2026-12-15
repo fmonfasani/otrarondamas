@@ -33,3 +33,5 @@ Ventas del mostrador y cobros: hechos. Mercado Pago real hecho en código; en pr
 
 - Límites de crédito, intereses y conciliación de la cuenta corriente
 - Activar Mercado Pago en producción (configuración de la app)
+- **Pendiente de Caja (D-CASH-09, Owner 2026-12-15):** cuando exista la cobranza de cuenta corriente, un cobro en efectivo genera el movimiento de caja `DeudaCobro` (hoy la caja lo cuenta en 0). Mientras tanto se registra como ingreso manual con nota. Detalle en SPEC-CASH-001 (`06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md`) §37.2.
+- **Pendiente de Caja (D-CASH-18, Owner 2026-12-15):** depósito bancario como movimiento propio de caja (`Deposito`) junto con la conciliación bancaria. Mientras tanto se registra como retiro con la nota «depósito». No hay TO-BE de Finanzas; queda acá hasta que exista. Detalle en SPEC-CASH-001 (`06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md`) §37.2.
