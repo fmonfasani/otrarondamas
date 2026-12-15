@@ -149,11 +149,19 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     expect(mp.refunds.at(-1)?.key).toBe(`refund-${refund.id}`);
     const pago = await prisma.pago.findUniqueOrThrow({ where: { id: refund.pagoId } });
     expect(pago.estado).toBe('REEMBOLSADO_TOTAL');
-    const notices = await prisma.message.findMany({
-      where: { businessId: shop.id, clientMessageId: { startsWith: `pedido-${order.id}-` } },
-      select: { content: true },
-    });
-    const texts = notices.map((n) => n.content ?? '');
+    // The refund notice is sent after the refund is saved as REALIZADO
+    // (order-refunds.service.ts), so it can land a moment later: wait for it too.
+    const texts = await eventually(
+      async () =>
+        (
+          await prisma.message.findMany({
+            where: { businessId: shop.id, clientMessageId: { startsWith: `pedido-${order.id}-` } },
+            select: { content: true },
+          })
+        ).map((n) => n.content ?? ''),
+      (t) => t.some((x) => x.startsWith('Te devolvimos $')),
+      20_000,
+    );
     expect(texts.some((t) => t.includes('Motivo: El negocio no lo aceptó a tiempo'))).toBe(true);
     expect(texts.some((t) => t.startsWith('Te devolvimos $'))).toBe(true);
   }, 90000);
