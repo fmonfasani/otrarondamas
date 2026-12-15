@@ -63,39 +63,33 @@ describe('sales routes', () => {
     expect(api.mock.calls.map(([url]) => url)).toEqual(['http://api.test/caja/estado']);
   });
 
-  it('sells by transfer: quotes, creates the sale with its key, charges the sale total, opens it', async () => {
+  it('sells by transfer: quotes, then creates the sale with its key and its payment in one call (D-SAL-04)', async () => {
     api
       .mockResolvedValueOnce(ok({ total: '2200.00' }))
-      .mockResolvedValueOnce(ok({ id: 'venta-1', total: '2200.00' }))
-      .mockResolvedValueOnce(ok({ saldo: '0' }));
+      .mockResolvedValueOnce(ok({ id: 'venta-1', total: '2200.00', saldo: '0' }));
     const response = await postTo(salesAction, 'ventas', [
       ['intent', 'sell'], ['items', items], ['medio', 'transferencia'], ['referencia', 'OP-9'], ['idempotencyKey', 'key-1'],
     ]);
     expect(response.headers.get('Location')).toBe('/panel/ventas/venta-1?nueva=1');
+    expect(api.mock.calls).toHaveLength(2);
     expect(api.mock.calls[1][0]).toBe('http://api.test/ventas');
     expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({
       canal: 'presencial',
       items: [{ productoId: 'p-1', cantidad: 2 }],
       // OR-B4-051 rule 1: the API prices the sale knowing the method it is paid with.
       medioPago: 'transferencia',
-      idempotencyKey: 'key-1',
-    });
-    expect(api.mock.calls[2][0]).toBe('http://api.test/ventas/venta-1/pagos');
-    expect(JSON.parse(String(api.mock.calls[2][1]?.body))).toEqual({
-      idempotencyKey: 'key-1-pago', // derived from the sale's key: a resubmit charges once
-      medio: 'transferencia',
-      monto: 2200,
-      referencia: 'OP-9',
+      idempotencyKey: 'key-1', // a resubmit gets the same sale back: charged once
+      pagos: [{ medio: 'transferencia', monto: 2200, referencia: 'OP-9' }],
     });
   });
 
-  it('sends to the sale to finish charging when the payment fails after the sale', async () => {
+  it('stays on the cart with the reason when the charge is refused: no sale is left half done', async () => {
     api
       .mockResolvedValueOnce(ok({ total: '2200.00' }))
-      .mockResolvedValueOnce(ok({ id: 'venta-1', total: '2200.00' }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'PAGO_EXCEDE_SALDO' }), { status: 400 }));
     const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'QR']]);
-    expect(response.headers.get('Location')).toMatch(/^\/panel\/ventas\/venta-1\?pago=pendiente&motivo=/);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'El pago supera lo que falta cobrar.' });
   });
 
   it('names the product when there is not enough stock', async () => {
