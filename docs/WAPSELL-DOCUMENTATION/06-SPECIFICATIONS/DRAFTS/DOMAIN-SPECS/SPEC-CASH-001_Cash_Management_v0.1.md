@@ -25,7 +25,7 @@
 |---|---|---|
 | 0.1 | 2026-12-13/14 | SPEC TO-BE inicial con diagramas conceptuales y modelo lógico (§1–§17 de la v0.1, Anexo A) |
 | 0.2 | 2026-12-15 | Evolución a SSD integral: AS-IS verificado, procesos, reglas, datos, API, eventos, frontend vista por vista, Process Intelligence, BPMN AS-IS y TO-BE |
-| 0.3 | 2026-12-15 | El Owner decide D-CASH-02, 03, 04 y 06 (§37.2); implementadas en PRs #522–#525. Las demás filas del documento que dicen `PENDIENTE` por esas decisiones se leen según §37.2 |
+| 0.3 | 2026-12-15 | El Owner decide las 21 decisiones de §37.2; D-CASH-02, 03, 04 y 06 implementadas en PRs #522–#525, el resto pendiente de implementación. Las demás filas del documento que dicen `PENDIENTE` por esas decisiones se leen según §37.2 |
 
 ### 1.2 Archivos de este SSD
 
@@ -1880,31 +1880,31 @@ UAT-CASH-001..010 se conservan del v0.1 (Anexo A). Se agregan:
 
 ### 37.2 Decisiones del Owner
 
-El 2026-12-15 el Owner decidió D-CASH-02, 03, 04 y 06 (marcadas `DECIDIDA`). Las demás siguen abiertas: se recomienda una opción, pero la decisión es del Owner.
+El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-02, 03, 04 y 06 primero, y luego las 17 restantes aprobando la recomendación de cada una (con una tercera opción agregada en el chat). Que una decisión esté tomada no significa que esté implementada.
 
 | ID | Pregunta | Alternativas | Impacto | Recomendación |
 |---|---|---|---|---|
-| D-CASH-01 | ¿Varias cajas por negocio? | A) Una (hoy, `businessId @unique`); B) Varias, con transferencias | B cambia el schema y todas las rutas | A por ahora |
+| D-CASH-01 | ¿Varias cajas por negocio? | A) Una (hoy, `businessId @unique`); B) Varias, con transferencias | B cambia el schema y todas las rutas | **`DECIDIDA` 2026-12-15: A: una caja por negocio** |
 | D-CASH-02 | Umbral de diferencia | A) Fijo 5000; B) Por negocio; C) Por negocio y porcentaje; comparador `>` o `≥` | B y C necesitan migración (M-06) | **`DECIDIDA` 2026-12-15: B**, por negocio, valor inicial 5000, comparador `>`; `PUT /caja/configuracion` con `CASH_ADJUST` (PR #524). Fondo fijo sigue abierto |
 | D-CASH-03 | ¿Quién autoriza? | A) `caja.gastos` (hoy); B) `CASH_ADJUST` (o el nuevo CASH_DISCREPANCY_APPROVE del Anexo A) para OWNER, ADMIN y ENCARGADO; con o sin sesión propia del autorizador | B cierra R-07 | **`DECIDIDA` 2026-12-15: B**, `CASH_ADJUST` para Dueño, Admin y Encargado; quien contó no autoriza su propia diferencia; el autorizador ingresa sus credenciales (PR #523) |
 | D-CASH-04 | Re-arqueo y diferencia | A) Se reemplaza (hoy); B) Se conserva la pendiente; C) Entidad «Discrepancia» | B y C cierran R-02 | **`DECIDIDA` 2026-12-15: B**, recontar no borra la diferencia pendiente (409); se agrega rechazo con motivo (PR #524) |
-| D-CASH-05 | Autenticación del entrante | A) Nada (hoy); B) PIN; C) Sesión propia | B y C cierran R-03 | B |
+| D-CASH-05 | Autenticación del entrante | A) Nada (hoy); B) PIN; C) Sesión propia | B y C cierran R-03 | **`DECIDIDA` 2026-12-15: B: PIN de 4 dígitos de quien recibe la caja** |
 | D-CASH-06 | Monto inicial 0 | A) No (hoy); B) Sí | Cambia la validación | **`DECIDIDA` 2026-12-15: B**, se puede abrir con $0 (PR #523) |
-| D-CASH-07 | Permisos de cierre | A) CASH_CLOSE + `caja.gastos` (hoy); B) Solo CASH_CLOSE | Simplifica | B |
-| D-CASH-08 | Reversión y CASH_ADJUST | A) Sin reversión; B) Movimiento inverso con permiso CASH_ADJUST | B agrega flujo y pantalla | B |
-| D-CASH-09 | Cobro de cuenta corriente en efectivo | A) Fuera; B) Movimiento `DeudaCobro` | Depende del dominio de cuentas corrientes | B cuando exista ese dominio |
-| D-CASH-10 | Pago en efectivo contra entrega | A) Fuera; B) Entra a la caja al rendir el repartidor | Toca Pedidos y la logística | Decidir junto con Pedidos tipo Uber |
-| D-CASH-11 | Conteo por billetes | A) Total; B) Detalle por denominación | B: más datos, más tiempo de conteo | A, con B opcional |
-| D-CASH-12 | ¿Medio de pago en el movimiento? | A) Solo efectivo; B) Todos los medios | B convierte la caja en tesorería | A |
-| D-CASH-13 | Outbox y nombres de contratos | A) Outbox propio; B) `ProcessOutbox` de la plataforma | Depende de D2 | B |
-| D-CASH-14 | Reapertura | A) No; las correcciones son ajustes; B) Reabrir | B rompe la inmutabilidad | A |
-| D-CASH-15 | Historial por rol | A) Todos ven todo; B) El vendedor solo ve sus turnos | Privacidad | B |
-| D-CASH-16 | Nombre del archivo | A) Mantener `SPEC-CASH-001_…v0.1.md`; B) Renombrar a `SSD-CASH-001_…` | B rompe enlaces | A hasta la aprobación |
-| D-CASH-17 | Huso horario; mostrar el esperado antes de contar | A) Mostrar; B) Ocultar (conteo a ciegas) | B es más seguro contra el ajuste a mano | B |
-| D-CASH-18 | Depósitos bancarios y conciliación | A) Fuera; B) Movimiento `Deposito` | Toca Pagos y Finanzas | A |
-| D-CASH-19 | Moneda | A) Solo ARS; B) Varias | B toca todos los montos | A |
-| D-CASH-20 | Modelos de riesgo sobre personas y retención de intentos | A) No evaluar personas; B) Sí, con revisión | Ética y legal | A |
-| D-CASH-21 | Inicio del día del negocio y alerta de 24 h | A) Medianoche; B) Horario configurable | PI-CASH-02, CTL-03-8 | B |
+| D-CASH-07 | Permisos de cierre | A) CASH_CLOSE + `caja.gastos` (hoy); B) Solo CASH_CLOSE | Simplifica | **`DECIDIDA` 2026-12-15: B: cerrar requiere solo CASH_CLOSE** |
+| D-CASH-08 | Reversión y CASH_ADJUST | A) Sin reversión; B) Movimiento inverso con permiso CASH_ADJUST | B agrega flujo y pantalla | **`DECIDIDA` 2026-12-15: B: movimiento inverso con CASH_ADJUST y motivo** |
+| D-CASH-09 | Cobro de cuenta corriente en efectivo | A) Fuera; B) Movimiento `DeudaCobro` | Depende del dominio de cuentas corrientes | **`DECIDIDA` 2026-12-15: B cuando exista cuentas corrientes; mientras tanto ingreso manual con nota** |
+| D-CASH-10 | Pago en efectivo contra entrega | A) Fuera; B) Entra a la caja al rendir el repartidor | Toca Pedidos y la logística | **`DECIDIDA` 2026-12-15: B: entra a la caja al rendir el repartidor; se implementa con Pedidos tipo Uber** |
+| D-CASH-11 | Conteo por billetes | A) Total; B) Detalle por denominación | B: más datos, más tiempo de conteo | **`DECIDIDA` 2026-12-15: C: total, con detalle por denominación opcional** |
+| D-CASH-12 | ¿Medio de pago en el movimiento? | A) Solo efectivo; B) Todos los medios | B convierte la caja en tesorería | **`DECIDIDA` 2026-12-15: A: solo efectivo** |
+| D-CASH-13 | Outbox y nombres de contratos | A) Outbox propio; B) `ProcessOutbox` de la plataforma | Depende de D2 | **`DECIDIDA` 2026-12-15: B: outbox de la plataforma cuando se decida D2; hoy solo lectura** |
+| D-CASH-14 | Reapertura | A) No; las correcciones son ajustes; B) Reabrir | B rompe la inmutabilidad | **`DECIDIDA` 2026-12-15: A: no se reabre; se corrige con ajuste** |
+| D-CASH-15 | Historial por rol | A) Todos ven todo; B) El vendedor solo ve sus turnos | Privacidad | **`DECIDIDA` 2026-12-15: B: el vendedor ve solo sus turnos** |
+| D-CASH-16 | Nombre del archivo | A) Mantener `SPEC-CASH-001_…v0.1.md`; B) Renombrar a `SSD-CASH-001_…` | B rompe enlaces | **`DECIDIDA` 2026-12-15: C: renombrar a SSD-CASH-001 al aprobarse** |
+| D-CASH-17 | Huso horario; mostrar el esperado antes de contar | A) Mostrar; B) Ocultar (conteo a ciegas) | B es más seguro contra el ajuste a mano | **`DECIDIDA` 2026-12-15: B: conteo a ciegas, el esperado se muestra después de confirmar** |
+| D-CASH-18 | Depósitos bancarios y conciliación | A) Fuera; B) Movimiento `Deposito` | Toca Pagos y Finanzas | **`DECIDIDA` 2026-12-15: C ahora (retiro con nota «depósito»); B con Finanzas** |
+| D-CASH-19 | Moneda | A) Solo ARS; B) Varias | B toca todos los montos | **`DECIDIDA` 2026-12-15: A: solo ARS** |
+| D-CASH-20 | Modelos de riesgo sobre personas y retención de intentos | A) No evaluar personas; B) Sí, con revisión | Ética y legal | **`DECIDIDA` 2026-12-15: C: alertas sobre turnos, nunca puntaje sobre personas** |
+| D-CASH-21 | Inicio del día del negocio y alerta de 24 h | A) Medianoche; B) Horario configurable | PI-CASH-02, CTL-03-8 | **`DECIDIDA` 2026-12-15: B: inicio del día configurable por negocio** |
 
 ## 38. Matriz de trazabilidad
 
