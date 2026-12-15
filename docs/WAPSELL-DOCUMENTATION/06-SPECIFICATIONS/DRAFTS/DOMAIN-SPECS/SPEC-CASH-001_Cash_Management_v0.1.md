@@ -25,6 +25,7 @@
 |---|---|---|
 | 0.1 | 2026-12-13/14 | SPEC TO-BE inicial con diagramas conceptuales y modelo lógico (§1–§17 de la v0.1, Anexo A) |
 | 0.2 | 2026-12-15 | Evolución a SSD integral: AS-IS verificado, procesos, reglas, datos, API, eventos, frontend vista por vista, Process Intelligence, BPMN AS-IS y TO-BE |
+| 0.3 | 2026-12-15 | El Owner decide D-CASH-02, 03, 04 y 06 (§37.2); implementadas en PRs #522–#525. Las demás filas del documento que dicen `PENDIENTE` por esas decisiones se leen según §37.2 |
 
 ### 1.2 Archivos de este SSD
 
@@ -1877,18 +1878,18 @@ UAT-CASH-001..010 se conservan del v0.1 (Anexo A). Se agregan:
 | R-15 | Los candidatos de turno incluyen usuarios sin permisos de caja | `turno/candidatos` | Entregas a quien no corresponde | SEC-CASH-12 |
 | R-16 | Sesiones que cruzan días | Sin control | Reportes diarios distorsionados | CTL-03-8 |
 
-### 37.2 Decisiones pendientes del Owner
+### 37.2 Decisiones del Owner
 
-Ninguna está tomada. Se recomienda una opción, pero la decisión es del Owner.
+El 2026-12-15 el Owner decidió D-CASH-02, 03, 04 y 06 (marcadas `DECIDIDA`). Las demás siguen abiertas: se recomienda una opción, pero la decisión es del Owner.
 
 | ID | Pregunta | Alternativas | Impacto | Recomendación |
 |---|---|---|---|---|
 | D-CASH-01 | ¿Varias cajas por negocio? | A) Una (hoy, `businessId @unique`); B) Varias, con transferencias | B cambia el schema y todas las rutas | A por ahora |
-| D-CASH-02 | Umbral de diferencia | A) Fijo 5000; B) Por negocio; C) Por negocio y porcentaje; comparador `>` o `≥` | B y C necesitan migración (M-06) | B, conservando `>` |
-| D-CASH-03 | ¿Quién autoriza? | A) `caja.gastos` (hoy); B) `CASH_ADJUST` (o el nuevo CASH_DISCREPANCY_APPROVE del Anexo A) para OWNER, ADMIN y ENCARGADO; con o sin sesión propia del autorizador | B cierra R-07 | B, con sesión propia |
-| D-CASH-04 | Re-arqueo y diferencia | A) Se reemplaza (hoy); B) Se conserva la pendiente; C) Entidad «Discrepancia» | B y C cierran R-02 | C |
+| D-CASH-02 | Umbral de diferencia | A) Fijo 5000; B) Por negocio; C) Por negocio y porcentaje; comparador `>` o `≥` | B y C necesitan migración (M-06) | **`DECIDIDA` 2026-12-15: B**, por negocio, valor inicial 5000, comparador `>`; `PUT /caja/configuracion` con `CASH_ADJUST` (PR #524). Fondo fijo sigue abierto |
+| D-CASH-03 | ¿Quién autoriza? | A) `caja.gastos` (hoy); B) `CASH_ADJUST` (o el nuevo CASH_DISCREPANCY_APPROVE del Anexo A) para OWNER, ADMIN y ENCARGADO; con o sin sesión propia del autorizador | B cierra R-07 | **`DECIDIDA` 2026-12-15: B**, `CASH_ADJUST` para Dueño, Admin y Encargado; quien contó no autoriza su propia diferencia; el autorizador ingresa sus credenciales (PR #523) |
+| D-CASH-04 | Re-arqueo y diferencia | A) Se reemplaza (hoy); B) Se conserva la pendiente; C) Entidad «Discrepancia» | B y C cierran R-02 | **`DECIDIDA` 2026-12-15: B**, recontar no borra la diferencia pendiente (409); se agrega rechazo con motivo (PR #524) |
 | D-CASH-05 | Autenticación del entrante | A) Nada (hoy); B) PIN; C) Sesión propia | B y C cierran R-03 | B |
-| D-CASH-06 | Monto inicial 0 | A) No (hoy); B) Sí | Cambia la validación | B |
+| D-CASH-06 | Monto inicial 0 | A) No (hoy); B) Sí | Cambia la validación | **`DECIDIDA` 2026-12-15: B**, se puede abrir con $0 (PR #523) |
 | D-CASH-07 | Permisos de cierre | A) CASH_CLOSE + `caja.gastos` (hoy); B) Solo CASH_CLOSE | Simplifica | B |
 | D-CASH-08 | Reversión y CASH_ADJUST | A) Sin reversión; B) Movimiento inverso con permiso CASH_ADJUST | B agrega flujo y pantalla | B |
 | D-CASH-09 | Cobro de cuenta corriente en efectivo | A) Fuera; B) Movimiento `DeudaCobro` | Depende del dominio de cuentas corrientes | B cuando exista ese dominio |
