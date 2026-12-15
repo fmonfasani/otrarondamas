@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_CASH_PR03_ASIS" targetNamespace="https://wapsell.com/bpmn/cash" exporter="SSD-CASH-001 generator" exporterVersion="1.0">
+  <bpmn:collaboration id="Collab_CASH_PR03_ASIS">
+    <bpmn:participant id="Pool_CASH_PR03_ASIS" name="PR-03 Caja — AS-IS" processRef="CASH_PR03_ASIS" />
+  </bpmn:collaboration>
+  <bpmn:process id="CASH_PR03_ASIS" name="PR-03 Caja — AS-IS" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_CASH_PR03_ASIS">
+      <bpmn:lane id="Lane_Op" name="Operador de caja">
+        <bpmn:flowNodeRef>Start_AsIs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CASH_A01</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CASH_A02_A04</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CASH_A08</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CASH_A13</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_AsIs</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Auth" name="Autorizador">
+        <bpmn:flowNodeRef>CASH_A10</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Sys" name="Sistema (API caja)">
+        <bpmn:flowNodeRef>CASH_A05_A06</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Diff</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_AsIs" name="Inicio del día">
+      <bpmn:outgoing>F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="CASH_A01" name="Abrir caja (monto inicial &gt; 0)">
+      <bpmn:incoming>F01</bpmn:incoming>
+      <bpmn:outgoing>F02</bpmn:outgoing>
+      <bpmn:outgoing>F11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="CASH_A02_A04" name="Registrar ingresos, gastos y retiros">
+      <bpmn:incoming>F02</bpmn:incoming>
+      <bpmn:outgoing>F03</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="CASH_A05_A06" name="Registrar cobros y devoluciones en efectivo">
+      <bpmn:incoming>F11</bpmn:incoming>
+      <bpmn:outgoing>F04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="CASH_A08" name="Contar efectivo (arqueo)">
+      <bpmn:incoming>F03</bpmn:incoming>
+      <bpmn:incoming>F04</bpmn:incoming>
+      <bpmn:incoming>F09</bpmn:incoming>
+      <bpmn:outgoing>F05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_Diff" name="¿Diferencia &gt; 5000?">
+      <bpmn:incoming>F05</bpmn:incoming>
+      <bpmn:outgoing>F06</bpmn:outgoing>
+      <bpmn:outgoing>F07</bpmn:outgoing>
+      <bpmn:outgoing>F09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="CASH_A10" name="Autorizar diferencia (dos transacciones)">
+      <bpmn:incoming>F06</bpmn:incoming>
+      <bpmn:outgoing>F08</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="CASH_A13" name="Cerrar caja">
+      <bpmn:incoming>F07</bpmn:incoming>
+      <bpmn:incoming>F08</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_AsIs" name="Caja cerrada">
+      <bpmn:incoming>F10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F01" sourceRef="Start_AsIs" targetRef="CASH_A01" />
+    <bpmn:sequenceFlow id="F02" sourceRef="CASH_A01" targetRef="CASH_A02_A04" />
+    <bpmn:sequenceFlow id="F03" sourceRef="CASH_A02_A04" targetRef="CASH_A08" />
+    <bpmn:sequenceFlow id="F04" name="Movimientos automáticos" sourceRef="CASH_A05_A06" targetRef="CASH_A08" />
+    <bpmn:sequenceFlow id="F05" sourceRef="CASH_A08" targetRef="GW_Diff" />
+    <bpmn:sequenceFlow id="F06" name="Sí" sourceRef="GW_Diff" targetRef="CASH_A10" />
+    <bpmn:sequenceFlow id="F07" name="No" sourceRef="GW_Diff" targetRef="CASH_A13" />
+    <bpmn:sequenceFlow id="F08" sourceRef="CASH_A10" targetRef="CASH_A13" />
+    <bpmn:sequenceFlow id="F09" name="Re-arqueo (evita la autorización, R-02)" sourceRef="GW_Diff" targetRef="CASH_A08" />
+    <bpmn:sequenceFlow id="F10" sourceRef="CASH_A13" targetRef="End_AsIs" />
+    <bpmn:sequenceFlow id="F11" name="Caja abierta" sourceRef="CASH_A01" targetRef="CASH_A05_A06" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_CASH_PR03_ASIS">
+    <bpmndi:BPMNPlane id="Plane_CASH_PR03_ASIS" bpmnElement="Collab_CASH_PR03_ASIS">
+      <bpmndi:BPMNShape id="Pool_CASH_PR03_ASIS_di" bpmnElement="Pool_CASH_PR03_ASIS" isHorizontal="true"><dc:Bounds x="160" y="40" width="1378" height="600" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Op_di" bpmnElement="Lane_Op" isHorizontal="true"><dc:Bounds x="190" y="40" width="1348" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Auth_di" bpmnElement="Lane_Auth" isHorizontal="true"><dc:Bounds x="190" y="240" width="1348" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Sys_di" bpmnElement="Lane_Sys" isHorizontal="true"><dc:Bounds x="190" y="440" width="1348" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_AsIs_di" bpmnElement="Start_AsIs"><dc:Bounds x="232" y="122" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A01_di" bpmnElement="CASH_A01"><dc:Bounds x="360" y="100" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A02_A04_di" bpmnElement="CASH_A02_A04"><dc:Bounds x="530" y="100" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A05_A06_di" bpmnElement="CASH_A05_A06"><dc:Bounds x="530" y="500" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A08_di" bpmnElement="CASH_A08"><dc:Bounds x="700" y="100" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Diff_di" bpmnElement="GW_Diff" isMarkerVisible="true"><dc:Bounds x="905" y="515" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A10_di" bpmnElement="CASH_A10"><dc:Bounds x="1040" y="300" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CASH_A13_di" bpmnElement="CASH_A13"><dc:Bounds x="1210" y="100" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_AsIs_di" bpmnElement="End_AsIs"><dc:Bounds x="1422" y="122" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F01_di" bpmnElement="F01"><di:waypoint x="268" y="140" /><di:waypoint x="360" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F02_di" bpmnElement="F02"><di:waypoint x="480" y="140" /><di:waypoint x="530" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F03_di" bpmnElement="F03"><di:waypoint x="650" y="140" /><di:waypoint x="700" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F04_di" bpmnElement="F04"><di:waypoint x="650" y="540" /><di:waypoint x="675" y="540" /><di:waypoint x="675" y="140" /><di:waypoint x="700" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F05_di" bpmnElement="F05"><di:waypoint x="820" y="140" /><di:waypoint x="862" y="140" /><di:waypoint x="862" y="540" /><di:waypoint x="905" y="540" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F06_di" bpmnElement="F06"><di:waypoint x="955" y="540" /><di:waypoint x="997" y="540" /><di:waypoint x="997" y="340" /><di:waypoint x="1040" y="340" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F07_di" bpmnElement="F07"><di:waypoint x="955" y="540" /><di:waypoint x="1082" y="540" /><di:waypoint x="1082" y="140" /><di:waypoint x="1210" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F08_di" bpmnElement="F08"><di:waypoint x="1160" y="340" /><di:waypoint x="1185" y="340" /><di:waypoint x="1185" y="140" /><di:waypoint x="1210" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F09_di" bpmnElement="F09"><di:waypoint x="930" y="565" /><di:waypoint x="930" y="595" /><di:waypoint x="760" y="595" /><di:waypoint x="760" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="1330" y="140" /><di:waypoint x="1422" y="140" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11"><di:waypoint x="480" y="140" /><di:waypoint x="505" y="140" /><di:waypoint x="505" y="540" /><di:waypoint x="530" y="540" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
