@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CashRegisterService } from './cash-register.service';
 import { OpenCashRegisterDto } from './dto/open-cash-register.dto';
 import { RegisterMovementDto } from './dto/register-movement.dto';
 import { RegisterCashCountDto } from './dto/register-cash-count.dto';
 import { AuthorizeCashCountDto } from './dto/authorize-cash-count.dto';
+import { RejectCashCountDto } from './dto/reject-cash-count.dto';
+import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -128,6 +130,33 @@ export class CashRegisterController {
     return this.cashRegisterService.authorizeCashCount(
       await this.resolveCompanyIdFromContext(user),
       id,
+      dto,
+      user.id,
+    );
+  }
+
+  // D-CASH-04: same rule as autorizar — the credentials in the body decide (CASH_ADJUST).
+  @CanonicalPermission(AUTHENTICATED)
+  @Patch('arqueo/:id/rechazar')
+  async rejectCashCount(
+    @Param('id') id: string,
+    @Body() dto: RejectCashCountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cashRegisterService.rejectCashCount(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto,
+      user.id,
+    );
+  }
+
+  // D-CASH-02: the business's difference threshold («Corregir diferencias de caja»).
+  @CanonicalPermission('CASH_ADJUST')
+  @Put('configuracion')
+  async updateSettings(@Body() dto: UpdateCashSettingsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.cashRegisterService.updateSettings(
+      await this.resolveCompanyIdFromContext(user),
       dto,
       user.id,
     );

@@ -107,7 +107,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   const bearer = (...args: Parameters<typeof tokenFor>) => `Bearer ${tokenFor(...args)}`;
 
-  type Method = 'get' | 'post' | 'patch';
+  type Method = 'get' | 'post' | 'patch' | 'put';
   const call = (method: Method, path: string, auth?: string, body?: object) => {
     let req = request(BASE)[method](path);
     if (auth) req = req.set('Authorization', auth);
@@ -161,7 +161,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   const credentialsOf = (user: { email: string }) => ({ email: user.email, password: PASSWORD });
 
-  // The 9 routes in scope (8 /caja handlers + POST /autorizaciones) with
+  // The 11 routes in scope (10 /caja handlers + POST /autorizaciones) with
   // VALID bodies, so a rejection is attributable to the guard/BusinessContext
   // and not to DTO validation.
   const allRoutes = (): Array<[Method, string, object | undefined]> => [
@@ -176,6 +176,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       `/caja/arqueo/${cashCountB.id}/autorizar`,
       { ...credentialsOf(authorizerA), motivo: 'x' },
     ],
+    [
+      'patch',
+      `/caja/arqueo/${cashCountB.id}/rechazar`,
+      { ...credentialsOf(authorizerA), motivo: 'S-V1-13 rechazo' },
+    ],
+    ['put', '/caja/configuracion', { umbralDiferencia: 5000 }],
     ['post', '/caja/cierre', undefined],
     ['post', '/autorizaciones', { operacion: OPERATION, ...credentialsOf(authorizerA) }],
   ];
@@ -730,6 +736,14 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(closing.body.message).toMatch(/supera el umbral y no tiene autorización/);
     expect(await snapshotCash(companyA.id)).toBe(before);
 
+    // D-CASH-04: a new count does not replace the pending difference (R-02).
+    const recount = await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 1000,
+    }).expect(409);
+    expect(recount.body.message).toMatch(/diferencia de caja pendiente/);
+    expect(await snapshotCash(companyA.id)).toBe(before);
+
     // The pending count is reported by GET /caja/estado, so the panel can offer it after a reload.
     const status = await call('get', '/caja/estado', auth).expect(200);
     expect(status.body.arqueoPendiente.id).toBe(cashCountA.id);
@@ -1013,5 +1027,91 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(cash.estado).toBe('CERRADA');
 
     expect(await snapshotCash(companyA.id)).toBe(beforeA);
+  });
+
+  // ------------------------------------------------------------------ D-CASH-02 / D-CASH-04 on A
+
+  it('CH-30: rechazar una diferencia — permiso, quien contó, motivo; después hay que recontar para cerrar', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id, []);
+    const beforeB = await snapshotCash(companyB.id);
+    await call('post', '/caja/apertura', auth, { montoInicial: 0 }).expect(201); // D-CASH-06
+    const counted = await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 9000,
+    }).expect(201);
+    expect(counted.body.requiereAutorizacion).toBe(true);
+    const path = `/caja/arqueo/${counted.body.arqueo.id}/rechazar`;
+    const reason = { motivo: 'Faltan comprobantes' };
+
+    await call('patch', path, auth, { ...credentialsOf(authorizerA) }).expect(400); // no reason
+    const noPerm = await call('patch', path, auth, {
+      ...credentialsOf(authorizerNoPerm),
+      ...reason,
+    }).expect(403);
+    expect(noPerm.body.message).toMatch(/permiso requerido/);
+    const counter = await call('patch', path, auth, { ...credentialsOf(legacyUserA), ...reason });
+    expect(counter.status).toBe(403);
+
+    const rejected = await call('patch', path, auth, {
+      ...credentialsOf(authorizerA),
+      ...reason,
+    }).expect(200);
+    expect(rejected.body.rechazadoPorId).toBe(authorizerA.id);
+    expect(rejected.body.motivoRechazo).toBe('Faltan comprobantes');
+    expect(rejected.body.autorizacionId).toBeNull();
+    const cash = await prisma.caja.findUniqueOrThrow({ where: { id: cashA.id } });
+    expect(cash.estado).toBe('ABIERTA');
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        businessId: companyA.id,
+        accion: 'CAJA_ARQUEO_RECHAZADO',
+        entidadId: counted.body.arqueo.id,
+      },
+    });
+    expect(audit).not.toBeNull();
+
+    // Decided already: neither authorize nor reject again; the closing asks for a new count.
+    await call('patch', path, auth, { ...credentialsOf(authorizerA), ...reason }).expect(400);
+    const status = await call('get', '/caja/estado', auth).expect(200);
+    expect(status.body.arqueoPendiente).toBeNull();
+    const blocked = await call('post', '/caja/cierre', auth).expect(400);
+    expect(blocked.body.message).toMatch(/fue rechazada/);
+
+    await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 0,
+    }).expect(201);
+    await call('post', '/caja/cierre', auth).expect(201);
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
+  });
+
+  it('CH-31: tope de diferencia por negocio — valida, audita y cambia qué necesita autorización; B no se toca', async () => {
+    const auth = bearer(legacyUserA.id, companyB.id, []);
+    const beforeB = await snapshotCash(companyB.id);
+    await call('put', '/caja/configuracion', auth, { umbralDiferencia: -1 }).expect(400);
+    await call('put', '/caja/configuracion', auth, { umbralDiferencia: 10.123 }).expect(400);
+
+    const updated = await call('put', '/caja/configuracion', auth, {
+      umbralDiferencia: 20000,
+    }).expect(200);
+    expect(Number(updated.body.umbralDiferencia)).toBe(20000);
+    const audit = await prisma.auditLog.findFirst({
+      where: { businessId: companyA.id, accion: 'CAJA_CONFIGURADA' },
+    });
+    expect(audit).not.toBeNull();
+
+    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    const counted = await call('post', '/caja/arqueo', auth, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 10000,
+    }).expect(201);
+    expect(Number(counted.body.arqueo.diferencia)).toBe(9000);
+    expect(counted.body.requiereAutorizacion).toBe(false);
+    await call('post', '/caja/cierre', auth).expect(201);
+
+    const cashB = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyB.id } });
+    expect(Number(cashB.umbralDiferencia)).toBe(5000);
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
+    await call('put', '/caja/configuracion', auth, { umbralDiferencia: 5000 }).expect(200);
   });
 });
