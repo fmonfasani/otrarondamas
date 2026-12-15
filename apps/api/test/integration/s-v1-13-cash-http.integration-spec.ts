@@ -1158,6 +1158,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     } finally {
       await prisma.membership.update({ where: { id: membership.id }, data: { role: 'OWNER' } });
     }
+    // Leave A closed for the next case.
+    await call('post', '/caja/arqueo', owner, {
+      usuarioEntranteId: legacyUserA2.id,
+      efectivoContado: 0,
+    }).expect(201);
+    await call('post', '/caja/cierre', owner).expect(201);
   });
   it('CH-33: revertir un movimiento manual (una vez, con motivo) y contar por billete', async () => {
     const auth = bearer(legacyUserA.id, companyB.id, []);
