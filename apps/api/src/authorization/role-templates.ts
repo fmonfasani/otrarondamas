@@ -39,6 +39,7 @@ const ENCARGADO_LOCAL: readonly Permission[] = [
   'REFUNDS_MANAGE',
   'INVENTORY_MOVE',
   'CASH_WITHDRAW',
+  'CASH_ADJUST', // D-CASH-03 (Owner, 2026-12-15): authorizes cash count differences
   'REPORTS_VIEW',
   'USERS_VIEW',
   'MESSAGING_MANAGE',

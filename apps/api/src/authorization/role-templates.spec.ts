@@ -41,6 +41,9 @@ describe('role templates (OR-B4-060 stage C)', () => {
     for (const p of ['PRICING_CHANGE', 'PAYMENTS_CONFIGURE', 'USERS_MANAGE', 'BRAND_MANAGE']) {
       expect(encargado.has(p as Permission)).toBe(false);
     }
+    // D-CASH-03 (Owner, 2026-12-15): the Encargado authorizes cash count differences; a Cajero does not.
+    expect(encargado.has('CASH_ADJUST')).toBe(true);
+    expect(cajero.has('CASH_ADJUST')).toBe(false);
     const compras = of('GERENTE_COMPRAS');
     for (const p of ['SALES_CREATE', 'CASH_OPEN', 'PRICING_CHANGE', 'INVENTORY_ADJUST']) {
       expect(compras.has(p as Permission)).toBe(false);

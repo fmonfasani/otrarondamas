@@ -12,6 +12,8 @@ export const handle = { pageHeader: true };
 interface CashStatus {
   caja: { nombre: string; estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA'; fondoFijo: string };
   aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
+  /** Last count over the threshold still waiting for an authorization (additive field). */
+  arqueoPendiente?: { id: string; diferencia: string } | null;
 }
 interface Movement {
   id: string;
@@ -113,7 +115,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case 'open': {
         const montoInicial = amount(form.get('montoInicial'));
-        if (!(montoInicial > 0)) return data<ActionData>({ ok: false, message: 'Ingresa un monto inicial mayor a cero.' }, { status: 400 });
+        if (!(montoInicial >= 0)) return data<ActionData>({ ok: false, message: 'Ingresá el monto inicial (puede ser 0).' }, { status: 400 });
         await apiRequest(token, '/caja/apertura', { method: 'POST', body: JSON.stringify({ montoInicial }) });
         return data<ActionData>({ ok: true, message: 'Caja abierta.' });
       }
@@ -205,7 +207,7 @@ export default function CashPage() {
   const candidates = staff.filter((user) => user.id !== outgoing);
   const totals = shiftTotals(Number(opening?.montoInicial ?? 0), movements);
   const total = totals.inflow - totals.outflow;
-  const pendingCountId = pendingAuthorization(result);
+  const pendingCountId = pendingAuthorization(result) ?? status.arqueoPendiente?.id ?? undefined;
 
   return (
     <div className="ws-page ws-page--wide">
