@@ -10,7 +10,8 @@ import { AuditRow, buildOrderEventLog, OrderEvent } from './order-event-log';
  * - INV-1: an ENTREGADO order has exactly one sale; no other order has one.
  * - INV-3: the stock an order has out of the business (its exits minus what came back) is its
  *   items once the goods left (EN_CAMINO, ENTREGADO), and zero in every other state.
- * - INV-7: every cash movement that names a reference names a sale or a payment of this Business.
+ * - INV-7: every cash movement that names a reference names a sale, a payment or (for a cash
+ *   refund) a customer return of this Business (SSD-CASH-001 R-10).
  * - INV-2: the approved payments of a sale never exceed what it charges (total + delivery fee),
  *   and an approved payment of a delivered order is attached to that order's sale.
  * - INV-4: a lot holds its entries minus its exits (every path that changes a lot writes a
@@ -172,7 +173,7 @@ export class OrderIntegrityService {
       }));
   }
 
-  /** INV-7: cash movement references name a sale or a payment of this Business. */
+  /** INV-7: cash movement references name a sale, a payment or a customer return of this Business. */
   private async cashReferences(db: Db, companyId: string): Promise<Violation[]> {
     const cash = await db.movimientoCaja.findMany({
       where: { businessId: companyId, referenciaId: { not: null } },
@@ -183,7 +184,7 @@ export class OrderIntegrityService {
     );
     if (!referenced.length) return [];
     const refs = [...new Set(referenced.map((c) => c.ref))];
-    const [sales, payments] = await Promise.all([
+    const [sales, payments, returns] = await Promise.all([
       db.venta.findMany({
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
@@ -192,14 +193,19 @@ export class OrderIntegrityService {
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
       }),
+      // A cash refund (tipo Devolucion) names the customer return it pays back.
+      db.devolucionCliente.findMany({
+        where: { businessId: companyId, id: { in: refs } },
+        select: { id: true },
+      }),
     ]);
-    const known = new Set([...sales, ...payments].map((r) => r.id));
+    const known = new Set([...sales, ...payments, ...returns].map((r) => r.id));
     return referenced
       .filter((c) => !known.has(c.ref))
       .map((c) => ({
         invariant: 'INV-7' as const,
         id: c.id,
-        detail: `referencia ${c.ref} no es una venta ni un pago del negocio`,
+        detail: `referencia ${c.ref} no es una venta, un pago ni una devolución del negocio`,
       }));
   }
 
