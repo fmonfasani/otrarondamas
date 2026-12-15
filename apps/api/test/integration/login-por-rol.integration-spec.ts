@@ -41,7 +41,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
       usuarioId: usuario.id,
       userId: user.id,
       email,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: company.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: company.id, permisos: [] })}`,
     };
   }
 

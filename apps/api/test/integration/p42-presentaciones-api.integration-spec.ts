@@ -51,7 +51,7 @@ describe('P42 — presentaciones (F1b, API)', () => {
       data: { businessId: companyId, usuarioId: usuario.id, permisoId: permiso.id },
     });
     auth[key] =
-      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;
+      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`;
   }
 
   const api = (method: 'get' | 'patch' | 'post', path: string, who = 'owner') =>

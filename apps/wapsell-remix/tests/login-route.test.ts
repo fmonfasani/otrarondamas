@@ -26,7 +26,7 @@ describe('Login route action', () => {
       new Response(
         JSON.stringify({
           accessToken: 'jwt-token',
-          empresaId: 'business-1',
+          businessId: 'business-1',
           usuario: { id: 'user-1' },
           empresas: [{ id: 'business-1' }],
         }),

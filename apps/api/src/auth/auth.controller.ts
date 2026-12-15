@@ -150,7 +150,6 @@ export class AuthController {
       email: userRecord.email,
       nombre: userRecord.nombre,
       businessId: userRecord.businessId,
-      empresaId: userRecord.businessId,
       empresaNombre: userRecord.Empresa.nombre,
       empresaInterna: userRecord.Empresa.interno,
       permisos: userRecord.UsuarioPermiso.map((assignment) => assignment.Permiso.nombre),
@@ -226,16 +225,16 @@ export class AuthController {
     return this.membershipService.getMembershipsForUser(canonical.id);
   }
 
-  // Multi-business: switch to a different empresa
+  // Multi-business: switch to a different business
   @ApiBearerAuth()
   @CanonicalPermission(AUTHENTICATED)
-  @Post('switch-empresa/:empresaId')
+  @Post('switch-business/:businessId')
   @HttpCode(HttpStatus.OK)
-  async switchEmpresa(
+  async switchBusiness(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
   ) {
-    return this.authService.switchEmpresa(user.id, empresaId, user.mfa === true);
+    return this.authService.switchBusiness(user.id, businessId, user.mfa === true);
   }
 
   // Triggers the redirect to the Google consent screen. AuthGuard('google')

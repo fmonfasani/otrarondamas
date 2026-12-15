@@ -6,7 +6,7 @@ import { NotificationPreferencesService } from './notification-preferences.servi
 export interface QueuedNotification {
   id: string;
   usuarioId: string;
-  empresaId: string;
+  businessId: string;
   type: 'order' | 'message' | 'inventory' | 'system';
   title: string;
   body: string;
@@ -67,7 +67,7 @@ export class NotificationQueueService {
     const queued: QueuedNotification = {
       id,
       usuarioId,
-      empresaId: notification.empresaId,
+      businessId: notification.businessId,
       type: notification.type,
       title: notification.title,
       body: notification.body,
@@ -102,7 +102,7 @@ export class NotificationQueueService {
     for (const notif of notifications) {
       const preferences = await this.notificationPreferencesService.getOrCreatePreferences(
         notif.usuarioId,
-        notif.empresaId,
+        notif.businessId,
       );
 
       // Apply preferences to notification
@@ -192,7 +192,7 @@ export class NotificationQueueService {
     ) {
       const inQuietHours = await this.notificationPreferencesService.isInQuietHours(
         notification.usuarioId,
-        notification.empresaId,
+        notification.businessId,
       );
 
       if (inQuietHours) {

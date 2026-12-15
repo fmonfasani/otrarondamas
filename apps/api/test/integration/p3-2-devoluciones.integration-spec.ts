@@ -74,7 +74,7 @@ describe('P3-2 — devoluciones', () => {
     people[key] = {
       usuarioId: usuario.id,
       userId: user.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: legacy })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: legacy })}`,
     };
   }
 

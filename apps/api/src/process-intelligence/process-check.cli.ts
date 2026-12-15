@@ -38,8 +38,8 @@ async function main() {
       const caja = await cashReport(cash, id);
       failed ||= report.detalle.length > 0;
       console.log(JSON.stringify({ ...report, ...caja.report }));
-      logs.push({ empresaId: id, log });
-      cashLogs.push({ empresaId: id, log: caja.log });
+      logs.push({ businessId: id, log });
+      cashLogs.push({ businessId: id, log: caja.log });
     }
     if (logPath) {
       writeFileSync(logPath, eventLogCsv(logs));

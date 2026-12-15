@@ -74,7 +74,7 @@ export class NotificationPreferencesService {
    */
   async getUserPreferences(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     context: BusinessContext,
   ): Promise<NotificationPreferenceResponse> {
     // Authorization: user can only access their own preferences
@@ -83,7 +83,7 @@ export class NotificationPreferencesService {
     }
 
     // Tenant scoping: verify usuario belongs to the requested empresa
-    if (context.businessId !== empresaId) {
+    if (context.businessId !== businessId) {
       throw new ForbiddenException('Cannot access preferences outside your business context');
     }
 
@@ -91,7 +91,7 @@ export class NotificationPreferencesService {
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
     });
@@ -112,13 +112,13 @@ export class NotificationPreferencesService {
    */
   async getOrCreatePreferences(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
   ): Promise<NotificationPreferenceResponse> {
     const existing = await this.prisma.notificationPreference.findUnique({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
     });
@@ -131,7 +131,7 @@ export class NotificationPreferencesService {
     const created = await this.prisma.notificationPreference.create({
       data: {
         usuarioId,
-        businessId: empresaId,
+        businessId,
         pushEnabled: true,
         emailEnabled: true,
         smsEnabled: false,
@@ -159,7 +159,7 @@ export class NotificationPreferencesService {
    */
   async updatePreferences(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     updates: UpdateNotificationPreferencesDto,
     context: BusinessContext,
   ): Promise<NotificationPreferenceResponse> {
@@ -168,7 +168,7 @@ export class NotificationPreferencesService {
       throw new ForbiddenException('Cannot update notification preferences for another user');
     }
 
-    if (context.businessId !== empresaId) {
+    if (context.businessId !== businessId) {
       throw new ForbiddenException('Cannot update preferences outside your business context');
     }
 
@@ -186,13 +186,13 @@ export class NotificationPreferencesService {
     }
 
     // Ensure preferences exist or create with defaults
-    await this.getOrCreatePreferences(usuarioId, empresaId);
+    await this.getOrCreatePreferences(usuarioId, businessId);
 
     const updated = await this.prisma.notificationPreference.update({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
       data: updates as Prisma.NotificationPreferenceUpdateInput,
@@ -211,14 +211,14 @@ export class NotificationPreferencesService {
    */
   async getPreferenceByType(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     type: 'order' | 'message' | 'inventory' | 'system',
   ): Promise<NotificationFrequency> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
       select: {
@@ -260,14 +260,14 @@ export class NotificationPreferencesService {
    */
   async getPreferenceByChannel(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     channel: 'push' | 'email' | 'sms',
   ): Promise<boolean> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
       select: {
@@ -307,7 +307,7 @@ export class NotificationPreferencesService {
    */
   async setFrequency(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     type: 'order' | 'message' | 'inventory' | 'system',
     frequency: NotificationFrequency,
     context: BusinessContext,
@@ -323,7 +323,7 @@ export class NotificationPreferencesService {
       [typeFieldMap[type]]: frequency,
     };
 
-    return this.updatePreferences(usuarioId, empresaId, updateData as any, context);
+    return this.updatePreferences(usuarioId, businessId, updateData as any, context);
   }
 
   /**
@@ -337,7 +337,7 @@ export class NotificationPreferencesService {
    */
   async setQuietHours(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     startTime: string,
     endTime: string,
     context: BusinessContext,
@@ -352,7 +352,7 @@ export class NotificationPreferencesService {
 
     return this.updatePreferences(
       usuarioId,
-      empresaId,
+      businessId,
       {
         quietHoursEnabled: true,
         quietHoursStart: startTime,
@@ -367,12 +367,12 @@ export class NotificationPreferencesService {
    */
   async disableQuietHours(
     usuarioId: string,
-    empresaId: string,
+    businessId: string,
     context: BusinessContext,
   ): Promise<NotificationPreferenceResponse> {
     return this.updatePreferences(
       usuarioId,
-      empresaId,
+      businessId,
       {
         quietHoursEnabled: false,
       },
@@ -387,12 +387,12 @@ export class NotificationPreferencesService {
    * @param empresaId - Empresa/Business ID
    * @returns true if currently in quiet hours, false otherwise
    */
-  async isInQuietHours(usuarioId: string, empresaId: string): Promise<boolean> {
+  async isInQuietHours(usuarioId: string, businessId: string): Promise<boolean> {
     const preferences = await this.prisma.notificationPreference.findUnique({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
       select: {

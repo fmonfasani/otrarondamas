@@ -69,7 +69,7 @@ describe('P20-3 — ofertas con fecha', () => {
     }
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: shop.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: shop.id, permisos: [] })}`,
     };
   }
 

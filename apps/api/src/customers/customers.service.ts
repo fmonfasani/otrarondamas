@@ -121,7 +121,7 @@ export class CustomersService {
     // (same pattern as Proveedor/Producto).
     // The tenant comes only from companyId: any empresaId or businessId the
     // caller slipped into the DTO is dropped here (the HTTP ValidationPipe
-    // whitelist strips them too).
+    // whitelist strips them too). empresaId goes with the column in fase 6.
     const {
       empresaId: _empresaId,
       businessId: _businessId,

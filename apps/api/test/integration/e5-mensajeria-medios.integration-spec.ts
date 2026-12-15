@@ -65,7 +65,7 @@ describe('E5 — notas de voz, videos y vista previa de links', () => {
     owner = {
       usuarioId: usuario.id,
       userId: user.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Dueña', empresaId: company.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Dueña', businessId: company.id, permisos: [] })}`,
     };
     customer = await prisma.cliente.create({
       data: { businessId: company.id, nombre: 'Cliente Voz', email: `e5-c-${suffix}@example.test` },

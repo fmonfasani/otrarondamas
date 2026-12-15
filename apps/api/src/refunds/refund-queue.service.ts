@@ -60,14 +60,14 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
    * Creates or updates Reembolso record with estado=PENDIENTE.
    */
   async enqueueRefund(
-    empresaId: string,
+    businessId: string,
     devolucionClienteId: string,
     ventaId: string,
     clienteId: string,
     monto: Prisma.Decimal,
     metodoReembolso: string,
   ): Promise<void> {
-    const db = this.prismaFactory.forCompany(empresaId);
+    const db = this.prismaFactory.forCompany(businessId);
     const now = new Date();
 
     try {
@@ -84,7 +84,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
         },
         create: {
           id: `reemb_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-          businessId: empresaId,
+          businessId,
           devolucionClienteId,
           estado: 'PENDIENTE',
           montoReembolsable: monto,
@@ -99,7 +99,7 @@ export class RefundQueueService implements OnModuleInit, OnModuleDestroy {
 
       // Audit log: Refund enqueued
       await this.auditService.logSystemAction({
-        businessId: empresaId,
+        businessId,
         accion: 'REEMBOLSO_ENQUEUED',
         entidadAfectada: 'Reembolso',
         entidadId: devolucionClienteId,

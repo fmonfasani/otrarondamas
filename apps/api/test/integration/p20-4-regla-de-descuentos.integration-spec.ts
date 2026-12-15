@@ -63,7 +63,7 @@ describe('P20-4 — regla de descuentos', () => {
     }
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: shop.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: shop.id, permisos: [] })}`,
     };
   }
 

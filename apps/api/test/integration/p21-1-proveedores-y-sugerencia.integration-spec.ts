@@ -61,7 +61,7 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
     }
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: shop.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: shop.id, permisos: [] })}`,
     };
   }
 

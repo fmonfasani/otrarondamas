@@ -28,7 +28,7 @@ describe('FS-1a — Customer BusinessContext (HTTP, stack real)', () => {
       sub: customerId,
       email: 'fs-1a-' + customerId + '@example.test',
       nombre: 'FS-1a Customer',
-      empresaId: tokenCompanyId,
+      businessId: tokenCompanyId,
       permisos: [],
       rol: null,
       estadoLegajo: 'APROBADO',
@@ -97,30 +97,30 @@ describe('FS-1a — Customer BusinessContext (HTTP, stack real)', () => {
     if (server && !server.killed) server.kill();
   });
 
-  it('FS1A-H-01: CUSTOMER A con claim empresaId=B → responde perfil de A', async () => {
+  it('FS1A-H-01: CUSTOMER A con claim businessId=B → responde perfil de A', async () => {
     const res = await request(BASE)
       .get('/auth/cliente/me')
       .set('Authorization', 'Bearer ' + tokenFor(customerA.id, companyB.id))
       .expect(200);
     expect(res.body).toMatchObject({
       id: customerA.id,
-      empresaId: companyA.id,
+      businessId: companyA.id,
       empresaNombre: 'FS-1a HTTP A ' + suffix,
     });
-    expect(res.body.empresaId).not.toBe(companyB.id);
+    expect(res.body.businessId).not.toBe(companyB.id);
   });
 
-  it('FS1A-H-02: CUSTOMER B con claim empresaId=A → responde perfil de B', async () => {
+  it('FS1A-H-02: CUSTOMER B con claim businessId=A → responde perfil de B', async () => {
     const res = await request(BASE)
       .get('/auth/cliente/me')
       .set('Authorization', 'Bearer ' + tokenFor(customerB.id, companyA.id))
       .expect(200);
     expect(res.body).toMatchObject({
       id: customerB.id,
-      empresaId: companyB.id,
+      businessId: companyB.id,
       empresaNombre: 'FS-1a HTTP B ' + suffix,
     });
-    expect(res.body.empresaId).not.toBe(companyA.id);
+    expect(res.body.businessId).not.toBe(companyA.id);
   });
 
   it('FS1A-H-03: CUSTOMER token con id inexistente → 404 fail-closed', async () => {

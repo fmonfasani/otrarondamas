@@ -11,7 +11,7 @@ describe('JwtStrategy — only sessions are sessions', () => {
     sub: 'u1',
     email: 'a@test',
     nombre: 'A',
-    empresaId: 'e1',
+    businessId: 'e1',
     permisos: [],
     rol: 'VENDEDOR',
     type: 'usuario',
@@ -21,15 +21,20 @@ describe('JwtStrategy — only sessions are sessions', () => {
     await expect(strategy.validate(session)).resolves.toMatchObject({ id: 'u1', type: 'usuario' });
   });
 
-  // T-12 fase 5 (D1 §4.4): tokens issued before the phase only carry `empresaId`.
-  it('reads the business from a token issued before businessId existed', async () => {
+  it('reads the business from the businessId claim', async () => {
     await expect(strategy.validate(session)).resolves.toMatchObject({ businessId: 'e1' });
   });
 
-  it('reads the business from businessId when the token carries both', async () => {
-    const both = { ...session, businessId: 'e2', empresaId: 'e2' } as JwtPayload;
-    const user = await strategy.validate(both);
-    expect(user.businessId).toBe('e2');
+  // T-12 fase 5c (D1 §4.4): the old `empresaId` claim is no longer read. Tokens that only
+  // carried it were issued before fase 5a and expired 8 hours after its deploy.
+  it('does not read the old empresaId claim', async () => {
+    const { businessId: _ignored, ...withoutBusiness } = session as unknown as Record<
+      string,
+      unknown
+    >;
+    const old = { ...withoutBusiness, empresaId: 'e2' } as unknown as JwtPayload;
+    const user = await strategy.validate(old);
+    expect(user.businessId).toBeUndefined();
     expect(user).not.toHaveProperty('empresaId');
   });
 

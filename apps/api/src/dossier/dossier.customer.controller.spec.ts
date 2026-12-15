@@ -66,7 +66,7 @@ describe('CustomerDossierController Owner authorization and tenant context', () 
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('uses the current BusinessContext, not the legacy JWT empresaId, for the pending inbox', async () => {
+  it('uses the current BusinessContext, not the legacy JWT businessId, for the pending inbox', async () => {
     await controller.listPending(user);
 
     expect(resolveForAuthenticatedUser).toHaveBeenCalledWith(user);

@@ -100,7 +100,7 @@ describe('P26 — CUIT validado con ARCA', () => {
     });
     usuarios.push(usuario.id);
     users.push(user.id);
-    return `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: role, empresaId, permisos: [] })}`;
+    return `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: role, businessId: empresaId, permisos: [] })}`;
   }
 
   /** The store's Mercado Pago account, as the OAuth callback stores it, held by `holder`. */

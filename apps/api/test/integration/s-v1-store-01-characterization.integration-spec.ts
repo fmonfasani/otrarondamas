@@ -703,7 +703,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     expect(confirmed.body.cliente).toMatchObject({
       id: row!.id,
       email: regEmail,
-      empresaId: companyA.id,
+      businessId: companyA.id,
       empresaNombre: companyA.nombre,
       estadoLegajo: 'APROBADO',
       metodoLogin: 'password',
@@ -784,7 +784,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   // ------------------------------------------------------------------ STORE-08
 
-  it('STORE-08a: login → 200 y JWT con los claims AS-IS (type cliente, empresaId, permisos [], rol OWNER placeholder, estadoLegajo APROBADO)', async () => {
+  it('STORE-08a: login → 200 y JWT con los claims AS-IS (type cliente, businessId, permisos [], rol OWNER placeholder, estadoLegajo APROBADO)', async () => {
     const loginEmail = email('login');
     const registered = await registerConfirmed(BASE, prisma, companyA.slug, {
       nombre: 'Login Store',
@@ -799,7 +799,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
     expect(res.body.cliente).toMatchObject({
       id: registered.body.cliente.id,
-      empresaId: companyA.id,
+      businessId: companyA.id,
       metodoLogin: 'password',
       estadoLegajo: 'APROBADO',
     });
@@ -809,7 +809,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       sub: registered.body.cliente.id,
       email: loginEmail,
       nombre: 'Login Store',
-      empresaId: companyA.id,
+      businessId: companyA.id,
       permisos: [],
       rol: 'OWNER',
       estadoLegajo: 'APROBADO',
@@ -817,9 +817,9 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       esMayorista: false,
     });
     expect(typeof jwt.payload.exp).toBe('number');
-    // T-12 fase 5a (D1 §4.4): deliberate change; the token also names the business as businessId.
-    expect(jwt.payload.businessId).toBe(companyA.id);
-    expect(res.body.cliente.businessId).toBe(companyA.id);
+    // T-12 fase 5c (D1 §4.4): deliberate change; the business travels only as businessId.
+    expect(jwt.payload).not.toHaveProperty('empresaId');
+    expect(res.body.cliente).not.toHaveProperty('empresaId');
     expect(jwt.payload).not.toHaveProperty('membershipId');
   });
 
@@ -885,7 +885,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     expect(res.body).toMatchObject({
       id: reg.body.cliente.id,
       email: meEmail,
-      empresaId: companyA.id,
+      businessId: companyA.id,
       empresaNombre: companyA.nombre,
       esMayorista: false,
       metodoLogin: 'password',

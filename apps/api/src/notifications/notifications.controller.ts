@@ -75,15 +75,15 @@ export class NotificationsController {
    *
    * GET /api/notifications/preferences/:empresaId
    */
-  @Get('preferences/:empresaId')
+  @Get('preferences/:businessId')
   async getPreferences(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
   ) {
     const context = await this.resolveContext(user);
     const preferences = await this.preferencesService.getUserPreferences(
       user.id,
-      empresaId,
+      businessId,
       context,
     );
 
@@ -98,16 +98,16 @@ export class NotificationsController {
    *
    * PUT /api/notifications/preferences/:empresaId
    */
-  @Put('preferences/:empresaId')
+  @Put('preferences/:businessId')
   async updatePreferences(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Body() updates: UpdateNotificationPreferencesDto,
   ) {
     const context = await this.resolveContext(user);
     const updated = await this.preferencesService.updatePreferences(
       user.id,
-      empresaId,
+      businessId,
       updates,
       context,
     );
@@ -130,7 +130,7 @@ export class NotificationsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body()
     body: {
-      empresaId: string;
+      businessId: string;
       startTime: string;
       endTime: string;
     },
@@ -138,7 +138,7 @@ export class NotificationsController {
     const context = await this.resolveContext(user);
     const updated = await this.preferencesService.setQuietHours(
       user.id,
-      body.empresaId,
+      body.businessId,
       body.startTime,
       body.endTime,
       context,
@@ -160,14 +160,14 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   async disableQuietHours(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('empresaId') empresaId: string,
+    @Query('businessId') businessId: string,
   ) {
-    if (!empresaId) {
-      throw new BadRequestException('empresaId query parameter is required');
+    if (!businessId) {
+      throw new BadRequestException('businessId query parameter is required');
     }
 
     const context = await this.resolveContext(user);
-    const updated = await this.preferencesService.disableQuietHours(user.id, empresaId, context);
+    const updated = await this.preferencesService.disableQuietHours(user.id, businessId, context);
 
     return {
       success: true,
@@ -185,16 +185,16 @@ export class NotificationsController {
    * GET /api/notifications/digests/:empresaId
    * Query: ?startDate=...&endDate=...
    */
-  @Get('digests/:empresaId')
+  @Get('digests/:businessId')
   async getDigests(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
     const digests = await this.digestService.getUserDigests(
       user.id,
-      empresaId,
+      businessId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
     );
@@ -211,13 +211,13 @@ export class NotificationsController {
    * GET /api/notifications/digests/:empresaId/preview
    * Query: ?period=daily
    */
-  @Get('digests/:empresaId/preview')
+  @Get('digests/:businessId/preview')
   async getDigestPreview(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Query('period') period: DigestPeriod = DigestPeriod.DAILY,
   ) {
-    const html = await this.digestService.getDigestPreview(user.id, empresaId, period);
+    const html = await this.digestService.getDigestPreview(user.id, businessId, period);
 
     return {
       success: true,
@@ -255,14 +255,14 @@ export class NotificationsController {
    * POST /api/notifications/digests/:empresaId/send
    * Body: { period: "daily" }
    */
-  @Post('digests/:empresaId/send')
+  @Post('digests/:businessId/send')
   @HttpCode(HttpStatus.OK)
   async sendDigestNow(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Body() body: { period: DigestPeriod },
   ) {
-    const sent = await this.digestService.sendDigestEmail(user.id, empresaId, body.period);
+    const sent = await this.digestService.sendDigestEmail(user.id, businessId, body.period);
 
     return {
       success: true,
@@ -280,16 +280,16 @@ export class NotificationsController {
    * GET /api/notifications/analytics/:empresaId/delivery-rate
    * Query: ?startDate=...&endDate=...
    */
-  @Get('analytics/:empresaId/delivery-rate')
+  @Get('analytics/:businessId/delivery-rate')
   async getDeliveryRate(
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
     const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const end = endDate ? new Date(endDate) : new Date();
 
-    const metrics = await this.analyticsService.getDeliveryRate(empresaId, start, end);
+    const metrics = await this.analyticsService.getDeliveryRate(businessId, start, end);
 
     return {
       success: true,
@@ -302,10 +302,10 @@ export class NotificationsController {
    *
    * GET /api/notifications/analytics/:empresaId/engagement
    */
-  @Get('analytics/:empresaId/engagement')
+  @Get('analytics/:businessId/engagement')
   async getUserEngagement(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
   ) {
     const metrics = await this.analyticsService.getUserEngagement(user.id);
 
@@ -320,9 +320,9 @@ export class NotificationsController {
    *
    * GET /api/notifications/analytics/:empresaId/channels
    */
-  @Get('analytics/:empresaId/channels')
-  async getChannelPreferences(@Param('empresaId') empresaId: string) {
-    const stats = await this.analyticsService.getChannelPreference(empresaId);
+  @Get('analytics/:businessId/channels')
+  async getChannelPreferences(@Param('businessId') businessId: string) {
+    const stats = await this.analyticsService.getChannelPreference(businessId);
 
     return {
       success: true,
@@ -336,12 +336,12 @@ export class NotificationsController {
    * GET /api/notifications/analytics/:empresaId/dashboard
    * Query: ?period=30d
    */
-  @Get('analytics/:empresaId/dashboard')
+  @Get('analytics/:businessId/dashboard')
   async getDashboardSummary(
-    @Param('empresaId') empresaId: string,
+    @Param('businessId') businessId: string,
     @Query('period') period: '7d' | '30d' | '90d' = '30d',
   ) {
-    const summary = await this.analyticsService.getDashboardSummary(empresaId, period);
+    const summary = await this.analyticsService.getDashboardSummary(businessId, period);
 
     return {
       success: true,

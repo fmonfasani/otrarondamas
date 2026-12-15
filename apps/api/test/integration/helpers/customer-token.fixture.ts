@@ -1,14 +1,14 @@
 import { createHmac } from 'node:crypto';
 
 /** HS256 token with the claim shape issued by /auth/cliente/login (type=cliente). */
-export function signCustomerToken(customerId: string, empresaId: string): string {
+export function signCustomerToken(customerId: string, businessId: string): string {
   const b64url = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url');
   const header = b64url({ alg: 'HS256', typ: 'JWT' });
   const payload = b64url({
     sub: customerId,
     email: `customer-${customerId}@example.test`,
     nombre: 'Customer',
-    empresaId,
+    businessId,
     permisos: [],
     rol: null,
     estadoLegajo: 'APROBADO',

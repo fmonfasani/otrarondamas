@@ -51,13 +51,11 @@ describe('Auth Service', () => {
     await expect(validateJWT('valid-token')).rejects.toMatchObject({ status: 503 });
   });
 
-  // Contract of the API: AuthService.issueSession → { accessToken, usuario, empresas, businessId },
-  // and empresaId with the same value while T-12 fase 5 lasts.
+  // Contract of the API: AuthService.issueSession → { accessToken, usuario, empresas, businessId }.
   it('returns token and identity data after successful login', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({
       accessToken: 'jwt-token',
       businessId: 'business-1',
-      empresaId: 'business-1',
       usuario: { id: 'user-1', email: 'test@example.com' },
       empresas: [{ id: 'business-1' }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -68,19 +66,6 @@ describe('Auth Service', () => {
       businessId: 'business-1',
     });
     expect(fetch).toHaveBeenCalledWith('http://api.test/auth/login', expect.objectContaining({ method: 'POST' }));
-  });
-
-  // T-12 fase 5b: an API from before fase 5a only sends empresaId.
-  it('reads the business from empresaId when the API does not send businessId', async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({
-      accessToken: 'jwt-token',
-      empresaId: 'business-1',
-      usuario: { id: 'user-1' },
-      empresas: [{ id: 'business-1' }],
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    await expect(loginWithNestJS('test@example.com', 'password')).resolves.toMatchObject({
-      businessId: 'business-1',
-    });
   });
 
   it('rejects a response without an access token', async () => {

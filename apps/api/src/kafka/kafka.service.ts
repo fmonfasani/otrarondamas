@@ -16,17 +16,17 @@ export class KafkaService {
     );
   }
 
-  async publishInventoryUpdated(productId: string, stock: number, empresaId: string) {
+  async publishInventoryUpdated(productId: string, stock: number, businessId: string) {
     await this.kafkaClient.emit(
       'inventory.updated',
-      JSON.stringify({ productId, stock, empresaId, timestamp: new Date() }),
+      JSON.stringify({ productId, stock, businessId, timestamp: new Date() }),
     );
   }
 
-  async publishNotification(userId: string, empresaId: string, message: string) {
+  async publishNotification(userId: string, businessId: string, message: string) {
     await this.kafkaClient.emit(
       'notifications.sent',
-      JSON.stringify({ userId, empresaId, message, timestamp: new Date() }),
+      JSON.stringify({ userId, businessId, message, timestamp: new Date() }),
     );
   }
 }

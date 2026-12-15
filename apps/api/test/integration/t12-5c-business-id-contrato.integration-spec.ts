@@ -2,18 +2,17 @@ import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
-import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { deleteStoreCompanies, waitPort, deleteMessagingOf } from './helpers/store-catalog.fixture';
 
 /**
- * T-12 fase 5a (D1 §4.4): the staff session names the business as `businessId`.
- * The token and the login and /auth/me responses carry `businessId` and still carry
- * `empresaId` with the same value, because the web reads `empresaId` until it moves over.
- * A token issued before this phase, with `empresaId` only, keeps working until it expires.
+ * T-12 fase 5c (D1 §4.4): the staff session names the business only as `businessId`.
+ * The token and the login, /auth/me and business-switch responses no longer carry `empresaId`
+ * (fase 5a carried both; the web moved to `businessId` in fase 5b). The switch route is
+ * POST /auth/switch-business/:businessId; the old /auth/switch-empresa/:empresaId is gone.
  */
-describe('T-12 fase 5a — la sesión lleva businessId', () => {
+describe('T-12 fase 5c — la sesión lleva solo businessId', () => {
   const PORT = '3411';
   const BASE = `http://127.0.0.1:${PORT}`;
   const password = `${randomUUID()}-Aa1`;
@@ -37,16 +36,16 @@ describe('T-12 fase 5a — la sesión lleva businessId', () => {
     const suffix = Date.now();
     shopId = (
       await prisma.empresa.create({
-        data: { nombre: `T12-5a ${suffix}`, slug: `t12-5a-${suffix}`, configuracion: {} },
+        data: { nombre: `T12-5c ${suffix}`, slug: `t12-5c-${suffix}`, configuracion: {} },
         select: { id: true },
       })
     ).id;
-    email = `t12-5a-${suffix}@example.test`;
+    email = `t12-5c-${suffix}@example.test`;
     usuarioId = (
       await prisma.usuario.create({
         data: {
           businessId: shopId,
-          nombre: 'Vendedor T12-5a',
+          nombre: 'Vendedor T12-5c',
           email,
           activo: true,
           rol: 'VENDEDOR',
@@ -56,7 +55,7 @@ describe('T-12 fase 5a — la sesión lleva businessId', () => {
       })
     ).id;
     const user = await prisma.user.create({
-      data: { email: `user-${email}`, nombre: 'Vendedor T12-5a', usuarioId },
+      data: { email: `user-${email}`, nombre: 'Vendedor T12-5c', usuarioId },
       select: { id: true },
     });
     await prisma.membership.create({
@@ -79,44 +78,34 @@ describe('T-12 fase 5a — la sesión lleva businessId', () => {
     await prisma.$disconnect();
   });
 
-  it('the login names the business as businessId, and still as empresaId', async () => {
+  it('the login, the token and /auth/me name the business only as businessId', async () => {
     const res = await request(BASE).post('/auth/login').send({ email, password }).expect(200);
     expect(res.body.businessId).toBe(shopId);
-    expect(res.body.empresaId).toBe(shopId);
+    expect(res.body).not.toHaveProperty('empresaId');
     expect(res.body.usuario.businessId).toBe(shopId);
-    expect(res.body.usuario.empresaId).toBe(shopId);
+    expect(res.body.usuario).not.toHaveProperty('empresaId');
     const token = claims(res.body.accessToken);
     expect(token.businessId).toBe(shopId);
-    expect(token.empresaId).toBe(shopId);
+    expect(token).not.toHaveProperty('empresaId');
 
     const profile = await me(res.body.accessToken).expect(200);
     expect(profile.body.businessId).toBe(shopId);
-    expect(profile.body.empresaId).toBe(shopId);
+    expect(profile.body).not.toHaveProperty('empresaId');
   });
 
-  it('a token issued before the phase, with empresaId only, still opens a session', async () => {
-    const jwt = new JwtService({ secret: process.env.JWT_SECRET });
-    const old = await jwt.signAsync(
-      {
-        sub: usuarioId,
-        email,
-        nombre: 'Vendedor T12-5a',
-        empresaId: shopId,
-        permisos: [],
-        rol: 'VENDEDOR',
-        estadoLegajo: 'APROBADO',
-        type: 'usuario',
-      },
-      { expiresIn: '5m' },
-    );
-    expect(claims(old)).not.toHaveProperty('businessId');
-    const profile = await me(old).expect(200);
-    expect(profile.body.businessId).toBe(shopId);
-    expect(profile.body.empresaId).toBe(shopId);
-    const tenants = await request(BASE)
-      .get('/tenants/my-empresas')
-      .set('Authorization', `Bearer ${old}`)
+  it('switches the business at /auth/switch-business, and the old route is gone', async () => {
+    const login = await request(BASE).post('/auth/login').send({ email, password }).expect(200);
+    const auth = `Bearer ${login.body.accessToken}`;
+    const res = await request(BASE)
+      .post(`/auth/switch-business/${shopId}`)
+      .set('Authorization', auth)
       .expect(200);
-    expect(tenants.body.current).toBe(shopId);
+    expect(res.body.businessId).toBe(shopId);
+    expect(res.body).not.toHaveProperty('empresaId');
+    expect(claims(res.body.accessToken).businessId).toBe(shopId);
+    await request(BASE)
+      .post(`/auth/switch-empresa/${shopId}`)
+      .set('Authorization', auth)
+      .expect(404);
   });
 });

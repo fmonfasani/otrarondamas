@@ -18,7 +18,7 @@ describe('P13-1: Internationalization (i18n)', () => {
       sub: 'p13-i18n-user',
       email: 'p13-i18n@example.test',
       nombre: 'P13 i18n',
-      empresaId: 'p13-i18n-business',
+      businessId: 'p13-i18n-business',
       permisos: [],
     })}`;
     const moduleFixture: TestingModule = await Test.createTestingModule({

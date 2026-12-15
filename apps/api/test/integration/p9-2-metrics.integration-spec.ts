@@ -683,7 +683,7 @@ describe.skip('P9-2: Business Metrics & KPIs', () => {
       sub: usuario.id,
       email: uniqueEmail,
       nombre: `Test User ${suffix}`,
-      empresaId: companyId,
+      businessId: companyId,
       permisos: ['metrics.read'],
     });
   }

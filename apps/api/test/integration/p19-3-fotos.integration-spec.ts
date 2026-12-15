@@ -69,7 +69,7 @@ describe('P19-3 — fotos de productos', () => {
       });
     }
     people[key] =
-      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;
+      `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`;
   }
 
   const upload = (who: string, productId: string, file: Buffer, name = 'foto.jpg') =>

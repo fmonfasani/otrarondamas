@@ -100,7 +100,7 @@ describe('MessagingGateway — M4-03 transport ACK contract (real Socket.IO)', (
     sub: actor.id,
     email: actor.email,
     nombre: actor.nombre,
-    empresaId: actor.businessId,
+    businessId: actor.businessId,
     permisos: actor.permisos,
     rol: actor.rol,
     estadoLegajo: actor.estadoLegajo,

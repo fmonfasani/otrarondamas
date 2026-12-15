@@ -43,7 +43,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     staff[key] = {
       usuarioId: usuario.id,
       userId: user.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: company.id, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: company.id, permisos: [] })}`,
     };
   }
 

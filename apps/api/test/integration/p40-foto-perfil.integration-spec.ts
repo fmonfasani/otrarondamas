@@ -51,7 +51,7 @@ describe('P40 — foto de perfil en los chats', () => {
     await prisma.membership.create({
       data: { userId: user.id, businessId: companyId, role: 'OWNER', status: 'ACTIVE' },
     });
-    const auth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: companyId, permisos: [] })}`;
+    const auth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: companyId, permisos: [] })}`;
     return { auth, userId: user.id };
   }
 

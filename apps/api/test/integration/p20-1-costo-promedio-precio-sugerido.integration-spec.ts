@@ -56,7 +56,7 @@ describe('P20-1 — costo promedio y precio sugerido', () => {
     }
     people[key] = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: company, permisos: [] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: key, businessId: company, permisos: [] })}`,
     };
   }
 

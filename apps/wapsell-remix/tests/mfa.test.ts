@@ -70,7 +70,7 @@ describe('second factor at sign-in', () => {
         accessToken: 'jwt-mfa',
         usuario: { id: 'u' },
         empresas: [{ id: 'e' }],
-        empresaId: 'e',
+        businessId: 'e',
         dispositivo: 'dev-1',
       }),
     );

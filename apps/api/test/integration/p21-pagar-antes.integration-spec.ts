@@ -186,7 +186,7 @@ describe('P21 — pagar antes: el pedido nace cuando se paga', () => {
       sub: usuario.id,
       email: `p21-owner-${suffix}@example.test`,
       nombre: 'Owner',
-      empresaId: shop.id,
+      businessId: shop.id,
       permisos: [],
     })}`;
     const connect = await request(BASE)

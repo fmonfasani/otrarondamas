@@ -30,7 +30,7 @@ describe('C3: Idempotency, Consistency, Concurrency', () => {
           if (data.idempotencyKey) {
             const order = {
               id: `ORDER-${Math.random().toString(36).substr(2, 9)}`,
-              empresaId: data.empresaId,
+              businessId: data.businessId,
               clienteId: data.clienteId,
               estado: data.estado,
               total: data.total,

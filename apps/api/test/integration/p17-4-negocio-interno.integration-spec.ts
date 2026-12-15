@@ -88,7 +88,7 @@ describe('P17-4 — negocio interno de Wapsell', () => {
       sub: usuarioId,
       email,
       nombre: 'Administración',
-      empresaId,
+      businessId: empresaId,
       permisos: [],
     });
     const me = await request(BASE)

@@ -17,7 +17,7 @@ export class TenantsService {
     });
 
     if (userEmpresas.length === 0) {
-      // If user has no UserEmpresa records, fallback to their current empresaId
+      // If user has no UserEmpresa records, fallback to their current businessId
       const user = await this.prisma.usuario.findUnique({
         where: { id: usuarioId },
         include: { Empresa: true },
@@ -49,24 +49,24 @@ export class TenantsService {
    * Validate that a user has access to a specific empresa.
    * Throws ForbiddenException if not.
    */
-  async validateUserAccess(usuarioId: string, empresaId: string) {
+  async validateUserAccess(usuarioId: string, businessId: string) {
     const userEmpresa = await this.prisma.userEmpresa.findUnique({
       where: {
         usuarioId_businessId: {
           usuarioId,
-          businessId: empresaId,
+          businessId,
         },
       },
     });
 
     if (!userEmpresa) {
-      // Fallback: check if it's the user's current empresaId
+      // Fallback: check if it's the user's current businessId
       const user = await this.prisma.usuario.findUnique({
         where: { id: usuarioId },
         select: { businessId: true, activo: true },
       });
 
-      if (!user || !user.activo || user.businessId !== empresaId) {
+      if (!user || !user.activo || user.businessId !== businessId) {
         throw new ForbiddenException('No tienes acceso a esta empresa');
       }
     }

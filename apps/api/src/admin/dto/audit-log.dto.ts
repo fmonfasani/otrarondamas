@@ -1,6 +1,6 @@
 export class AuditLogEntryDto {
   id: string;
-  empresaId: string;
+  businessId: string;
   usuarioId?: string;
   usuarioNombre?: string;
   fechaHora: Date;
@@ -21,7 +21,7 @@ export class ListAuditLogsDto {
 }
 
 export class AuditLogFilterDto {
-  empresaId?: string;
+  businessId?: string;
   usuarioId?: string;
   accion?: string;
   entidadAfectada?: string;

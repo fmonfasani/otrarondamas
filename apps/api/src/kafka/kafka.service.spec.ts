@@ -18,7 +18,7 @@ describe('KafkaService', () => {
   });
 
   it('should publish order created event', async () => {
-    const orderData = { id: '123', empresaId: '456', total: 100 };
+    const orderData = { id: '123', businessId: '456', total: 100 };
     await service.publishOrderCreated(orderData);
     expect(mockClient.emit).toHaveBeenCalledWith('orders.created', expect.any(String));
   });

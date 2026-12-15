@@ -102,7 +102,7 @@ describe('P25 — repartidores', () => {
     staff[key] = {
       usuarioId: usuario.id,
       userId: user.id,
-      token: signStaffToken({ sub: usuario.id, email, nombre: key, empresaId: shop.id, permisos }),
+      token: signStaffToken({ sub: usuario.id, email, nombre: key, businessId: shop.id, permisos }),
     };
   };
 

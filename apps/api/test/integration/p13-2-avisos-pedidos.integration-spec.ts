@@ -71,7 +71,7 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
     await seedUsuarioPermissions(prisma, [usuario.id], ['pedidos.gestionar']);
     owner = {
       usuarioId: usuario.id,
-      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Owner', empresaId: company.id, permisos: ['pedidos.gestionar'] })}`,
+      auth: `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Owner', businessId: company.id, permisos: ['pedidos.gestionar'] })}`,
     };
     customer = await prisma.cliente.create({
       data: {
