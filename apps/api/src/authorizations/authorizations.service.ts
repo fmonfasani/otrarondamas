@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Autorizacion } from '@prisma/client';
+import { hasCanonicalPermission, type Permission } from '../authorization/canonical-permissions';
 import { AuthService } from '../auth/auth.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { RequestAuthorizationDto } from './dto/request-authorization.dto';
@@ -27,13 +28,24 @@ import { RequestAuthorizationDto } from './dto/request-authorization.dto';
 // (exhaustive Record<..., string> over AUTHORIZABLE_OPERATIONS).
 import { AUTHORIZABLE_OPERATIONS } from './dto/request-authorization.dto';
 
-const REQUIRED_PERMISSION_BY_OPERATION: Record<(typeof AUTHORIZABLE_OPERATIONS)[number], string> = {
+const REQUIRED_PERMISSION_BY_OPERATION: Record<
+  (typeof AUTHORIZABLE_OPERATIONS)[number],
+  Permission
+> = {
   // RF-09/INV-08: closing the cash register with a cash count that exceeded
-  // the difference threshold without prior authorization. Same permission
-  // that already protects manual cash register movements (caja.gastos) —
-  // no new one is invented just for this exception.
-  'caja.cierreConDiferencia': 'caja.gastos',
+  // the difference threshold. D-CASH-03 (Owner, 2026-12-15): authorized by
+  // CASH_ADJUST («Corregir diferencias de caja») — Owner, Admin and the
+  // Encargado de local template — no longer by caja.gastos, which every
+  // seller holds.
+  'caja.cierreConDiferencia': 'CASH_ADJUST',
 };
+
+/** The one call `record` needs; a company-scoped client or a transaction both fit. */
+interface AuthorizationWriter {
+  autorizacion: {
+    create(args: { data: Prisma.AutorizacionUncheckedCreateInput }): Promise<Autorizacion>;
+  };
+}
 
 @Injectable()
 export class AuthorizationsService {
@@ -49,9 +61,23 @@ export class AuthorizationsService {
    * is self-authorization and D-06 explicitly forbids it.
    */
   async authorize(companyId: string, dto: RequestAuthorizationDto, requesterId: string) {
+    const authorizer = await this.verifyAuthorizer(companyId, dto, [requesterId]);
+    return this.record(this.prismaFactory.forCompany(companyId), companyId, authorizer.id, dto);
+  }
+
+  /**
+   * Checks the credentials and that whoever they belong to may authorize the operation:
+   * same company, the permission the operation requires, and none of `excludedUserIds`
+   * (the requester, and for a cash count whoever counted — D-06, D-CASH-03).
+   */
+  async verifyAuthorizer(
+    companyId: string,
+    dto: Pick<RequestAuthorizationDto, 'operacion' | 'email' | 'password'>,
+    excludedUserIds: readonly string[],
+  ) {
     const authorizer = await this.authService.verifyCredentials(dto.email, dto.password);
 
-    if (authorizer.id === requesterId) {
+    if (excludedUserIds.includes(authorizer.id)) {
       throw new ForbiddenException(
         'No podés autorizar tu propia operación (D-06: ningún usuario puede autorizarse a sí mismo).',
       );
@@ -65,31 +91,33 @@ export class AuthorizationsService {
     }
 
     const requiredPermission = REQUIRED_PERMISSION_BY_OPERATION[dto.operacion];
-    const db = this.prismaFactory.forCompany(companyId);
-    const hasPermission = await db.usuarioPermiso.findFirst({
-      where: { usuarioId: authorizer.id, Permiso: { nombre: requiredPermission } },
-      include: { Permiso: true },
-    });
-    if (!hasPermission) {
+    if (!hasCanonicalPermission(authorizer.rol, requiredPermission)) {
       throw new ForbiddenException(
         `El usuario autorizador no tiene el permiso requerido ('${requiredPermission}') para autorizar '${dto.operacion}'.`,
       );
     }
+    return authorizer;
+  }
 
+  /** Stores the Autorizacion; pass the caller's transaction so it commits with what it authorizes. */
+  async record(
+    db: AuthorizationWriter,
+    companyId: string,
+    authorizerId: string,
+    dto: Pick<RequestAuthorizationDto, 'operacion' | 'entidadAfectada' | 'entidadId' | 'motivo'>,
+  ) {
     // Explicit Prisma.AutorizacionUncheckedCreateInput: same problem already
     // documented in catalog.controller.ts — without the annotation, through
     // the generic type returned by companyScopeExtension, TypeScript does not
     // resolve the Exact<XOR<...>> that Prisma requires.
     const data: Prisma.AutorizacionUncheckedCreateInput = {
       businessId: companyId,
-      autorizadorId: authorizer.id,
+      autorizadorId: authorizerId,
       operacion: dto.operacion,
       entidadAfectada: dto.entidadAfectada,
       entidadId: dto.entidadId,
       motivo: dto.motivo,
     };
-    return db.autorizacion.create({
-      data,
-    });
+    return db.autorizacion.create({ data });
   }
 }

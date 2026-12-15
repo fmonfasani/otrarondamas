@@ -56,7 +56,42 @@ export class CashRegisterService {
   async status(companyId: string) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
     const opening = await this.getCurrentOpening(companyId, cashRegister.id);
-    return { caja: cashRegister, aperturaVigente: opening };
+    return {
+      caja: cashRegister,
+      aperturaVigente: opening,
+      arqueoPendiente: opening ? await this.pendingCashCount(companyId, opening.id) : null,
+    };
+  }
+
+  /**
+   * The shift's last count when its difference is over the threshold and nobody authorized it
+   * yet (additive field of GET /caja/estado, so the panel can offer the authorization after a
+   * reload). Null otherwise.
+   */
+  private async pendingCashCount(companyId: string, openingId: string) {
+    const last = await this.prismaFactory.forCompany(companyId).arqueoCaja.findFirst({
+      where: { aperturaCajaId: openingId },
+      orderBy: { fechaArqueo: 'desc' },
+      select: {
+        id: true,
+        usuarioId: true,
+        efectivoEsperado: true,
+        efectivoContado: true,
+        diferencia: true,
+        autorizacionId: true,
+        fechaArqueo: true,
+      },
+    });
+    if (!last || last.autorizacionId) return null;
+    if (!(Math.abs(Number(last.diferencia)) > REFERENCE_DIFFERENCE_THRESHOLD)) return null;
+    return {
+      id: last.id,
+      usuarioId: last.usuarioId,
+      efectivoEsperado: last.efectivoEsperado,
+      efectivoContado: last.efectivoContado,
+      diferencia: last.diferencia,
+      fechaArqueo: last.fechaArqueo,
+    };
   }
 
   async open(dto: OpenCashRegisterDto, companyId: string, userId: string) {
@@ -275,20 +310,37 @@ export class CashRegisterService {
       throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
     }
 
-    const authorization = await this.authorizationsService.authorize(
+    // Credentials first (bcrypt, outside the lock). D-CASH-03: neither the requester nor
+    // whoever counted may authorize this difference.
+    const operation = {
+      operacion: 'caja.cierreConDiferencia' as const,
+      entidadAfectada: 'ArqueoCaja',
+      entidadId: cashCountId,
+      motivo: dto.motivo,
+    };
+    const authorizer = await this.authorizationsService.verifyAuthorizer(
       companyId,
-      {
-        operacion: 'caja.cierreConDiferencia',
-        entidadAfectada: 'ArqueoCaja',
-        entidadId: cashCountId,
-        motivo: dto.motivo,
-        email: dto.email,
-        password: dto.password,
-      },
-      requesterId,
+      { ...operation, email: dto.email, password: dto.password },
+      [requesterId, cashCount.usuarioId],
     );
 
+    // R-04: the Autorizacion, its link to the count and the audit entry commit together,
+    // under the Caja lock, so a concurrent authorization or closing cannot interleave.
     return db.$transaction(async (tx) => {
+      const { opening } = await lockCashRegister(tx, companyId);
+      const current = await tx.arqueoCaja.findFirst({ where: { id: cashCountId } });
+      if (!current || current.autorizacionId) {
+        throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
+      }
+      if (!opening || current.aperturaCajaId !== opening.id) {
+        throw new BadRequestException('El arqueo no pertenece al turno abierto.');
+      }
+      const authorization = await this.authorizationsService.record(
+        tx,
+        companyId,
+        authorizer.id,
+        operation,
+      );
       const updated = await tx.arqueoCaja.update({
         where: { id: cashCountId },
         data: { autorizacionId: authorization.id },
@@ -300,7 +352,7 @@ export class CashRegisterService {
           accion: 'CAJA_ARQUEO_AUTORIZADO',
           entidadAfectada: 'ArqueoCaja',
           entidadId: cashCountId,
-          valoresPosteriores: { diferencia: Number(cashCount.diferencia) },
+          valoresPosteriores: { diferencia: Number(current.diferencia) },
           motivo: dto.motivo ?? null,
           autorizacionId: authorization.id,
         },

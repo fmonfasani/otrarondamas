@@ -55,7 +55,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   let legacyUserA: { id: string; email: string };
   let legacyUserA2: { id: string; email: string }; // incoming user of A
   let authorizerA: { id: string; email: string }; // has caja.gastos
-  let authorizerNoPerm: { id: string; email: string }; // company A, without the permission
+  // company A, VENDEDOR: holds caja.gastos but not CASH_ADJUST (D-CASH-03, R-07)
+  let authorizerNoPerm: { id: string; email: string };
   let legacyUserB: { id: string; email: string };
   let legacyUserB2: { id: string; email: string };
   let authorizerB: { id: string; email: string }; // has caja.gastos
@@ -213,7 +214,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       select: { id: true },
     });
 
-    const mkLegacyUser = (companyId: string, tag: string) =>
+    const mkLegacyUser = (companyId: string, tag: string, rol: 'OWNER' | 'VENDEDOR' = 'OWNER') =>
       prisma.usuario.create({
         data: {
           businessId: companyId,
@@ -221,7 +222,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
           email: `s-v1-13-${tag}-${suffix}@example.test`,
           passwordHash,
           activo: true,
-          rol: 'OWNER',
+          rol,
         },
         select: { id: true, email: true },
       });
@@ -229,7 +230,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     legacyUserA = await mkLegacyUser(companyA.id, 'a');
     legacyUserA2 = await mkLegacyUser(companyA.id, 'a2');
     authorizerA = await mkLegacyUser(companyA.id, 'authz-a');
-    authorizerNoPerm = await mkLegacyUser(companyA.id, 'authz-noperm');
+    authorizerNoPerm = await mkLegacyUser(companyA.id, 'authz-noperm', 'VENDEDOR');
     legacyUserB = await mkLegacyUser(companyB.id, 'b');
     legacyUserB2 = await mkLegacyUser(companyB.id, 'b2');
     authorizerB = await mkLegacyUser(companyB.id, 'authz-b');
@@ -244,6 +245,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
         legacyUserA.id,
         legacyUserA2.id,
         authorizerA.id,
+        authorizerNoPerm.id, // caja.gastos alone no longer authorizes (D-CASH-03)
         legacyUserB.id,
         legacyUserB2.id,
         authorizerB.id,
@@ -526,12 +528,14 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(cash.estado).toBe('ABIERTA');
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
 
+    await call('post', '/caja/apertura', auth, { montoInicial: -1 }).expect(400);
     const again = await call('post', '/caja/apertura', auth, { montoInicial: 1 }).expect(409);
     expect(again.body.message).toBe('Ya hay una apertura de caja vigente para esta empresa');
     expect(await prisma.aperturaCaja.count({ where: { cajaId: cashA.id } })).toBe(1);
 
     const status = await call('get', '/caja/estado', auth).expect(200);
     expect(status.body.aperturaVigente.id).toBe(res.body.id);
+    expect(status.body.arqueoPendiente).toBeNull();
   });
 
   it('CH-14: movimiento → 201 en A con caja.gastos (claim B); datos inválidos → 400; B no se toca', async () => {
@@ -721,6 +725,11 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const closing = await call('post', '/caja/cierre', auth).expect(400);
     expect(closing.body.message).toMatch(/supera el umbral y no tiene autorización/);
     expect(await snapshotCash(companyA.id)).toBe(before);
+
+    // The pending count is reported by GET /caja/estado, so the panel can offer it after a reload.
+    const status = await call('get', '/caja/estado', auth).expect(200);
+    expect(status.body.arqueoPendiente.id).toBe(cashCountA.id);
+    expect(Number(status.body.arqueoPendiente.diferencia)).toBe(9000);
   });
 
   it('CH-20: aislamiento de lectura — cada Business ve solo su Caja y sus movimientos (simetría)', async () => {
@@ -811,7 +820,15 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const self = await call('patch', path, auth, credentialsOf(legacyUserA)).expect(403);
     expect(self.body.message).toMatch(/propia operación/);
     const noPerm = await call('patch', path, auth, credentialsOf(authorizerNoPerm)).expect(403);
-    expect(noPerm.body.message).toMatch(/permiso requerido/);
+    expect(noPerm.body.message).toMatch(/permiso requerido \('CASH_ADJUST'\)/);
+    // D-CASH-03: whoever counted cannot authorize their own difference, even when someone else asks.
+    const counter = await call(
+      'patch',
+      path,
+      bearer(legacyUserA2.id, companyB.id, []),
+      credentialsOf(legacyUserA),
+    ).expect(403);
+    expect(counter.body.message).toMatch(/propia operación/);
     const otherCompany = await call('patch', path, auth, credentialsOf(authorizerB)).expect(403);
     expect(otherCompany.body.message).toBe('El autorizador debe pertenecer a la misma empresa.');
 
