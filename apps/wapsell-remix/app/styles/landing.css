@@ -119,12 +119,17 @@
 .lp-play svg { margin-left: 2px; fill: currentColor; }
 .lp-top .lp-checks { gap: 10px 24px; font-size: 14px; color: var(--lp-on-night-muted); }
 .lp-top .lp-checks svg { color: var(--lp-orange); }
-.lp-hero__visual { margin: 0 -20px; }
-.lp-hero__visual img {
-  display: block; width: 100%; height: auto;
-  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 16%);
-  mask-image: linear-gradient(to top, transparent 0, #000 16%);
-}
+/* The hero visual is built from separate pieces with transparent backgrounds.
+   Positions are percentages of the box, so the group scales as one.
+   On small screens only the laptop and the phone show. */
+.lp-hero__visual { position: relative; margin: 0 -8px; aspect-ratio: 1.6; }
+.lp-hero__piece { position: absolute; display: block; height: auto; }
+.lp-hero__piece--laptop { left: 4%; top: 0; width: 86%; }
+.lp-hero__piece--phone { right: -1%; top: 22%; width: 24%; }
+.lp-hero__piece--mug { left: -4%; bottom: 8%; width: 15%; }
+.lp-hero__piece--notebook { left: 5%; bottom: 1%; width: 30%; }
+.lp-hero__piece--pen { left: 24%; bottom: -1%; width: 27%; }
+.lp-hero__piece--mug, .lp-hero__piece--notebook, .lp-hero__piece--pen { display: none; }
 
 .lp-benefits { position: relative; z-index: 1; display: grid; gap: 22px; margin: 0 auto; padding-top: 28px; padding-bottom: 44px; list-style: none; border-top: 1px solid var(--lp-night-line); }
 .lp-benefits li { display: flex; align-items: center; gap: 16px; }
@@ -353,6 +358,8 @@
   .fc__visual { padding: 16px 8px 24px; }
 }
 @media (min-width: 640px) {
+  .lp-hero__visual { aspect-ratio: 1.4; margin: 0; }
+  .lp-hero__piece--mug, .lp-hero__piece--notebook, .lp-hero__piece--pen { display: block; }
   .lp-header__actions .lp-btn--ghost { display: inline-flex; }
   .lp-benefits { grid-template-columns: repeat(2, 1fr); }
   .lp-facts { grid-template-columns: repeat(3, 1fr); }
@@ -363,13 +370,7 @@
   .lp-nav { display: flex; }
   .lp-hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding-top: 28px; padding-bottom: 8px; }
   .lp-hero__title { font-size: 58px; letter-spacing: -2.2px; }
-  .lp-hero__visual { margin: 0 -40px 0 -60px; }
-  .lp-hero__visual img {
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%), linear-gradient(to top, transparent 0, #000 14%);
-    -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to right, transparent 0, #000 14%), linear-gradient(to top, transparent 0, #000 14%);
-    mask-composite: intersect;
-  }
+  .lp-hero__visual { margin: 0 -24px 0 8px; }
   .lp-benefits { grid-template-columns: repeat(4, 1fr); gap: 28px; }
   .fc__tabs { justify-content: center; flex-wrap: wrap; }
   .fc-table td { white-space: nowrap; }

@@ -144,13 +144,49 @@ export function HeroSection() {
         </div>
         <div className="lp-hero__visual">
           <img
-            src="/landing/hero-panel-1132.webp"
-            srcSet="/landing/hero-panel-720.webp 720w, /landing/hero-panel-1132.webp 1132w"
-            sizes="(min-width: 1024px) 58vw, 100vw"
-            width={1132}
-            height={758}
+            className="lp-hero__piece lp-hero__piece--mug"
+            src="/landing/hero/mug-240.webp"
+            width={240}
+            height={212}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+          />
+          <img
+            className="lp-hero__piece lp-hero__piece--laptop"
+            src="/landing/hero/laptop-1200.webp"
+            srcSet="/landing/hero/laptop-720.webp 720w, /landing/hero/laptop-1200.webp 1200w"
+            sizes="(min-width: 1024px) 50vw, 90vw"
+            width={1200}
+            height={800}
             alt="El panel de Wapsell en una laptop, con conversaciones, ventas y un pedido, y el seguimiento de la entrega en el celular"
             fetchPriority="high"
+          />
+          <img
+            className="lp-hero__piece lp-hero__piece--phone"
+            src="/landing/hero/phone-360.webp"
+            width={360}
+            height={719}
+            alt=""
+            aria-hidden="true"
+          />
+          <img
+            className="lp-hero__piece lp-hero__piece--notebook"
+            src="/landing/hero/notebook-460.webp"
+            width={460}
+            height={348}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+          />
+          <img
+            className="lp-hero__piece lp-hero__piece--pen"
+            src="/landing/hero/pen-440.webp"
+            width={440}
+            height={215}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
           />
         </div>
       </div>
