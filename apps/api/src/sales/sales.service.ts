@@ -187,7 +187,8 @@ export class SalesService {
     // Inc-1: idempotencia
     if (dto.idempotencyKey) {
       const db = this.prismaFactory.forCompany(companyId);
-      const existing = await db.venta.findUnique({
+      // D-SAL-12: the key is unique per business; the scoped client adds the businessId.
+      const existing = await db.venta.findFirst({
         where: { idempotencyKey: dto.idempotencyKey },
         include: { VentaItem: true, Pago: true },
       });

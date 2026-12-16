@@ -917,7 +917,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     expect(await prisma.venta.count({ where: { usuarioId: crossUsuario.id } })).toBe(0);
   });
 
-  it('SBC-23 (idempotency cross-tenant, characterization): the key is globally unique — B reusing A key fails with P2002 and nothing leaks', async () => {
+  it('SBC-23 (idempotency cross-tenant, D-SAL-12): the key is unique per business — B reusing A key gets its own sale and nothing leaks', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const productB = await mkProduct(companyB.id, hierB);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
@@ -933,25 +933,22 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
       sessionOf(usuarioA.id, companyA.id),
     );
 
-    // Existing dependency (global @unique idempotencyKey): the scoped lookup
-    // does not see A's sale, the INSERT then collides. Not corrected here.
-    await expect(
-      sales.create(
-        {
-          canal: 'presencial',
-          items: [{ productoId: productB.id, cantidad: 1 }],
-          idempotencyKey: key,
-        },
-        sessionOf(usuarioB.id, companyB.id),
-      ),
-    ).rejects.toMatchObject({ code: 'P2002' });
-
-    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(1);
-    expect((await prisma.venta.findUniqueOrThrow({ where: { idempotencyKey: key } })).id).toBe(
-      saleA.id,
+    // D-SAL-12 (SSD-SAL-001): the key is unique per business; B's scoped lookup does not see
+    // A's sale and B gets a sale of its own.
+    const saleB = await sales.create(
+      {
+        canal: 'presencial',
+        items: [{ productoId: productB.id, cantidad: 1 }],
+        idempotencyKey: key,
+      },
+      sessionOf(usuarioB.id, companyB.id),
     );
+
+    expect(saleB.id).not.toBe(saleA.id);
+    expect(saleB.businessId).toBe(companyB.id);
+    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(2);
     expect(await batchQuantity(batchA.id)).toBe(9);
-    expect(await batchQuantity(batchB.id)).toBe(10);
+    expect(await batchQuantity(batchB.id)).toBe(9);
   });
 
   it('SBC-24: a member of B only sees B (symmetric isolation) and cannot touch A sales', async () => {
