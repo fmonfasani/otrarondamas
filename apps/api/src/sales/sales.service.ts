@@ -40,6 +40,11 @@ const businessDay = (at: Date) =>
  */
 /** The scoped client or its transaction: both expose the same scoped models. */
 type PaymentReader = Pick<ReturnType<CompanyScopedPrismaService['forCompany']>, 'pago' | 'venta'>;
+/** What writing a payment touches, on the scoped client's transaction. */
+type PaymentWriter = Pick<
+  ReturnType<CompanyScopedPrismaService['forCompany']>,
+  'pago' | 'movimientoCaja' | 'auditLog'
+>;
 
 @Injectable()
 export class SalesService {
@@ -230,6 +235,10 @@ export class SalesService {
       return acc.plus(subtotal);
     }, new Prisma.Decimal(0));
 
+    // D-SAL-04: the payments that come with the sale are checked before anything is written.
+    const payments = dto.pagos ?? [];
+    this.assertPaymentsFit(payments, total, discountedMethod);
+
     const db = this.prismaFactory.forCompany(companyId);
 
     return db.$transaction(async (tx) => {
@@ -304,9 +313,29 @@ export class SalesService {
         }
       }
 
+      // D-SAL-04: sale and payments commit together; if a payment fails, nothing is recorded.
+      const recorded = [];
+      let paid = new Prisma.Decimal(0);
+      for (const payment of payments) {
+        const amount = new Prisma.Decimal(payment.monto);
+        recorded.push(
+          await this.writePayment(
+            tx,
+            sale.numero,
+            sale.id,
+            { ...payment, idempotencyKey: undefined },
+            companyId,
+            userId,
+            amount,
+          ),
+        );
+        paid = paid.plus(amount);
+      }
+
       return {
         ...sale,
-        saldo: total.toString(),
+        pagos: recorded,
+        saldo: total.minus(paid).toDecimalPlaces(2).toString(),
         advertenciasStockVencido: [...productsWithExpiredBatch],
       };
     });
@@ -485,67 +514,15 @@ export class SalesService {
         throw new BadRequestException('PAGO_EXCEDE_SALDO');
       }
 
-      const receivedAmount =
-        dto.medio === 'efectivo' && dto.montoRecibido
-          ? new Prisma.Decimal(dto.montoRecibido)
-          : null;
-      const change = receivedAmount ? receivedAmount.minus(amountDecimal).toDecimalPlaces(2) : null;
-
-      const payment = await tx.pago.create({
-        data: {
-          businessId: companyId,
-          usuarioId: userId,
-          ventaId: saleId,
-          monto: amountDecimal,
-          medio: dto.medio,
-          estado: 'APROBADO',
-          montoRecibido: receivedAmount,
-          vuelto: change,
-          referencia: dto.referencia ?? null,
-          idempotencyKey: dto.idempotencyKey ?? null,
-        },
-      });
-
-      // RF-09: every cash sale collection must be reflected in the active
-      // cash opening in the same transaction as Pago. Record the amount
-      // collected (not montoRecibido, which includes change returned).
-      if (dto.medio === 'efectivo') {
-        // Same Caja lock as the shift count and closing (cash-lock.ts): after the count
-        // (EN_ARQUEO) the register only accepts the closing.
-        const register = await lockOpenRegisterForCash(tx, companyId);
-        if (!register) throw new ConflictException('CAJA_CERRADA');
-
-        await tx.movimientoCaja.create({
-          data: {
-            businessId: companyId,
-            cajaId: register.cajaId,
-            aperturaCajaId: register.aperturaCajaId,
-            usuarioId: userId,
-            tipo: 'Venta',
-            monto: amountDecimal,
-            descripcion: `Cobro en efectivo de venta ${sale.numero ?? saleId}`,
-            referenciaId: payment.id,
-          },
-        });
-      }
-
-      // Inc-1 (RN-VTA-18): AuditLog of the collection
-      await tx.auditLog.create({
-        data: {
-          businessId: companyId,
-          usuarioId: userId,
-          accion: 'PAGO',
-          entidadAfectada: 'Pago',
-          entidadId: payment.id,
-          valoresPosteriores: {
-            ventaId: saleId,
-            monto: amountDecimal.toString(),
-            medio: dto.medio,
-            vuelto: change?.toString() ?? null,
-          },
-          ventaId: saleId,
-        },
-      });
+      const payment = await this.writePayment(
+        tx,
+        sale.numero,
+        saleId,
+        dto,
+        companyId,
+        userId,
+        amountDecimal,
+      );
 
       const newBalance = balance.minus(amountDecimal).toDecimalPlaces(2);
       return { pago: payment, saldo: newBalance.toString() };
@@ -667,6 +644,108 @@ export class SalesService {
       });
       return { ...voided, efectivoDevuelto: cash.toString(), reintegrosManuales: manualRefunds };
     });
+  }
+
+  /**
+   * Writes one approved payment of a sale inside the caller's transaction: the Pago, its cash
+   * movement (cash only, under the register lock) and its audit entry. Used by POST /ventas/:id/pagos
+   * and, D-SAL-04, by POST /ventas with `pagos[]`.
+   */
+  private async writePayment(
+    tx: PaymentWriter,
+    saleNumber: number | null,
+    saleId: string,
+    dto: CreateSalePaymentDto,
+    companyId: string,
+    userId: string,
+    amountDecimal: Prisma.Decimal,
+  ) {
+    const receivedAmount =
+      dto.medio === 'efectivo' && dto.montoRecibido ? new Prisma.Decimal(dto.montoRecibido) : null;
+    const change = receivedAmount ? receivedAmount.minus(amountDecimal).toDecimalPlaces(2) : null;
+
+    const payment = await tx.pago.create({
+      data: {
+        businessId: companyId,
+        usuarioId: userId,
+        ventaId: saleId,
+        monto: amountDecimal,
+        medio: dto.medio,
+        estado: 'APROBADO',
+        montoRecibido: receivedAmount,
+        vuelto: change,
+        referencia: dto.referencia ?? null,
+        idempotencyKey: dto.idempotencyKey ?? null,
+      },
+    });
+
+    // RF-09: every cash sale collection must be reflected in the active
+    // cash opening in the same transaction as Pago. Record the amount
+    // collected (not montoRecibido, which includes change returned).
+    if (dto.medio === 'efectivo') {
+      // Same Caja lock as the shift count and closing (cash-lock.ts): after the count
+      // (EN_ARQUEO) the register only accepts the closing.
+      const register = await lockOpenRegisterForCash(tx, companyId);
+      if (!register) throw new ConflictException('CAJA_CERRADA');
+
+      await tx.movimientoCaja.create({
+        data: {
+          businessId: companyId,
+          cajaId: register.cajaId,
+          aperturaCajaId: register.aperturaCajaId,
+          usuarioId: userId,
+          tipo: 'Venta',
+          monto: amountDecimal,
+          descripcion: `Cobro en efectivo de venta ${saleNumber ?? saleId}`,
+          referenciaId: payment.id,
+        },
+      });
+    }
+
+    // Inc-1 (RN-VTA-18): AuditLog of the collection
+    await tx.auditLog.create({
+      data: {
+        businessId: companyId,
+        usuarioId: userId,
+        accion: 'PAGO',
+        entidadAfectada: 'Pago',
+        entidadId: payment.id,
+        valoresPosteriores: {
+          ventaId: saleId,
+          monto: amountDecimal.toString(),
+          medio: dto.medio,
+          vuelto: change?.toString() ?? null,
+        },
+        ventaId: saleId,
+      },
+    });
+
+    return payment;
+  }
+
+  /** D-SAL-04: the payments sent with a new sale must fit it (same rules as POST /ventas/:id/pagos). */
+  private assertPaymentsFit(
+    payments: CreateSalePaymentDto[],
+    total: Prisma.Decimal,
+    discountedMethod: string | null,
+  ) {
+    let sum = new Prisma.Decimal(0);
+    for (const payment of payments) {
+      // OR-B4-051 rule 1: a payment-method discount holds only if paid with that method.
+      if (discountedMethod && payment.medio !== discountedMethod) {
+        throw new ConflictException('MEDIO_PAGO_DEL_DESCUENTO');
+      }
+      const amount = new Prisma.Decimal(payment.monto);
+      if (payment.medio === 'efectivo' && payment.montoRecibido !== undefined) {
+        if (new Prisma.Decimal(payment.montoRecibido).lessThan(amount)) {
+          throw new BadRequestException('MONTO_RECIBIDO_INSUFICIENTE');
+        }
+      }
+      sum = sum.plus(amount);
+    }
+    if (sum.greaterThan(total.plus(new Prisma.Decimal('0.001')))) {
+      throw new BadRequestException('PAGO_EXCEDE_SALDO');
+    }
   }
 
   private calculateCollectionStatus(

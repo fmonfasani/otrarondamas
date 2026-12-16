@@ -1098,6 +1098,83 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     }
   });
 
+  // D-SAL-04 (SSD-SAL-001): the sale and its payments in one transaction — all or nothing.
+  it('SV7-H-18b: POST /ventas con pagos[] → venta cobrada en un paso, vuelto y MovimientoCaja', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const batchA = await mkBatch(companyA.id, productA.id, 10);
+    await setCashOpen(true);
+
+    const res = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', bearer(legacyUserA.id, companyA.id))
+      .send({
+        canal: 'presencial',
+        items: [{ productoId: productA.id, cantidad: 4 }],
+        pagos: [
+          { medio: 'efectivo', monto: 30, montoRecibido: 50 },
+          { medio: 'transferencia', monto: 10, referencia: 'op-1' },
+        ],
+      })
+      .expect(201);
+
+    expect(res.body.saldo).toBe('0');
+    expect(res.body.pagos).toHaveLength(2);
+    expect(Number(res.body.pagos[0].vuelto)).toBe(20);
+    expect(await prisma.pago.count({ where: { ventaId: res.body.id, estado: 'APROBADO' } })).toBe(
+      2,
+    );
+    const movements = await cashMovements(res.body.pagos[0].id);
+    expect(movements).toHaveLength(1);
+    expect(Number(movements[0].monto)).toBe(30);
+    expect(await cashMovements(res.body.pagos[1].id)).toHaveLength(0);
+    expect(await batchQuantity(batchA.id)).toBe(6);
+  });
+
+  it('SV7-H-18c: POST /ventas con pago en efectivo y caja cerrada → 409 y no queda ni venta ni stock descontado', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const batchA = await mkBatch(companyA.id, productA.id, 10);
+    const key = randomUUID();
+
+    await setCashOpen(false);
+    try {
+      const res = await request(BASE)
+        .post('/ventas')
+        .set('Authorization', bearer(legacyUserA.id, companyA.id))
+        .send({
+          canal: 'presencial',
+          idempotencyKey: key,
+          items: [{ productoId: productA.id, cantidad: 2 }],
+          pagos: [{ medio: 'efectivo', monto: 20 }],
+        })
+        .expect(409);
+      expect(res.body.message).toBe('CAJA_CERRADA');
+    } finally {
+      await setCashOpen(true);
+    }
+    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
+    expect(await batchQuantity(batchA.id)).toBe(10);
+  });
+
+  it('SV7-H-18d: POST /ventas con pagos que superan el total → 400 PAGO_EXCEDE_SALDO y nada persiste', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const batchA = await mkBatch(companyA.id, productA.id, 10);
+    const key = randomUUID();
+
+    const res = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', bearer(legacyUserA.id, companyA.id))
+      .send({
+        canal: 'presencial',
+        idempotencyKey: key,
+        items: [{ productoId: productA.id, cantidad: 1 }],
+        pagos: [{ medio: 'transferencia', monto: 11 }],
+      })
+      .expect(400);
+    expect(res.body.message).toBe('PAGO_EXCEDE_SALDO');
+    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
+    expect(await batchQuantity(batchA.id)).toBe(10);
+  });
+
   // ---------------------------------------------------------- fail-closed
 
   it('SV7-H-19: sin Membership ACTIVE o SUSPENDED → 403 fail-closed en todas las rutas', async () => {

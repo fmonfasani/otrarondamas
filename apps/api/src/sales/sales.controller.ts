@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Get,
   HttpCode,
@@ -21,6 +22,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 
 /**
  * RF-05: in-person sales. No DELETE — INV-02 forbids physically deleting
@@ -68,7 +70,13 @@ export class SalesController {
   @CanonicalPermission('SALES_CREATE')
   @Post()
   async create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.salesService.create(dto, await this.resolveCompanyIdFromContext(user), user.id);
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    // D-SAL-04: charging with the sale also needs the permission of POST /ventas/:id/pagos.
+    if (dto.pagos?.length && !hasCanonicalPermission(context.role, 'PAYMENTS_REGISTER')) {
+      throw new ForbiddenException('PERMISO_COBRO_REQUERIDO');
+    }
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.salesService.create(dto, companyId, user.id);
   }
 
   // D-SAL-02: void a counter sale the same day, with a reason.
