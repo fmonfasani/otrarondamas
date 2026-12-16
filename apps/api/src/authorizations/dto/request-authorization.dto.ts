@@ -5,7 +5,10 @@ import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-va
 // exact permission each one demands from whoever authorizes). Closed list
 // on purpose: adding an operation here is an explicit decision, not a free
 // string that any endpoint can invent.
-export const AUTHORIZABLE_OPERATIONS = ['caja.cierreConDiferencia'] as const;
+export const AUTHORIZABLE_OPERATIONS = [
+  'caja.cierreConDiferencia',
+  'ventas.descuentoSobreTope', // D-SAL-06
+] as const;
 
 /* eslint-disable indent -- known false positive of the base `indent`
    rule with decorators on class properties, see the rest of the

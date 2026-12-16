@@ -50,6 +50,7 @@ ORDERS_MANAGE | MODIFICAR | Mover pedidos de estado (preparar, enviar)
 ORDER_CONFIRM | MODIFICAR | Confirmar pedidos
 RETURNS_RECEIVE | MODIFICAR | Recibir y revisar productos devueltos
 REFUNDS_MANAGE | MODIFICAR | Resolver devoluciones con dinero
+SALES_ADJUST | MODIFICAR | Hacer descuentos sobre el tope y fijar el tope
 ORDER_CANCEL | BORRAR | Cancelar pedidos (queda registrado)
 SALES_CANCEL | BORRAR | Anular ventas (queda registrado)
 # inventario | Stock y compras

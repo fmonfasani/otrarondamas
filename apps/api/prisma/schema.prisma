@@ -1971,6 +1971,8 @@ model VentaItem {
   cantidad                        Decimal                 @db.Decimal(18, 4)
   precioUnitario                  Decimal                 @db.Decimal(18, 2)
   descuentoItem                   Decimal                 @default(0) @db.Decimal(18, 2)
+  /// D-SAL-06: why the line got a manual discount (null without one).
+  motivoDescuento                 String?
   createdAt                       DateTime                @default(now())
   updatedAt                       DateTime                @updatedAt
   descuentoFidelizacionPorcentaje Decimal?                @db.Decimal(5, 2)

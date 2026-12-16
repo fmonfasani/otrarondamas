@@ -6,6 +6,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { CustomersModule } from '../customers/customers.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
+import { AuthorizationsModule } from '../authorizations/authorizations.module';
 
 @Module({
   // InventoryModule: SalesService uses InventoryService.deductStock() (moved
@@ -14,7 +15,15 @@ import { BusinessContextModule } from '../business-context/business-context.modu
   // LoyaltyModule/CustomersModule: Phase 5 of the Loyalty roadmap — compute
   // the customer's level and the automatic discount applicable to each
   // item, see sales.service.ts.
-  imports: [PrismaModule, InventoryModule, LoyaltyModule, CustomersModule, BusinessContextModule],
+  // AuthorizationsModule: D-SAL-06, who authorizes a discount over the cap.
+  imports: [
+    PrismaModule,
+    InventoryModule,
+    LoyaltyModule,
+    CustomersModule,
+    BusinessContextModule,
+    AuthorizationsModule,
+  ],
   controllers: [SalesController],
   providers: [SalesService],
   exports: [SalesService],

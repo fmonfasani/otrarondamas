@@ -523,7 +523,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     expect(item.reglaFidelizacionId).not.toBeNull();
   });
 
-  it('SBC-08: a non-zero descuentoItem is 403 DESCUENTO_NO_AUTORIZADO and persists nothing', async () => {
+  it('SBC-08: a manual discount without its reason is 400 (D-SAL-06) and persists nothing', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
     const key = randomUUID();
@@ -537,7 +537,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
         },
         sessionOf(usuarioA.id, companyA.id),
       ),
-    ).rejects.toThrow(ForbiddenException);
+    ).rejects.toMatchObject({ message: 'MOTIVO_DESCUENTO_REQUERIDO' });
 
     expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
     expect(await batchQuantity(batchA.id)).toBe(10);

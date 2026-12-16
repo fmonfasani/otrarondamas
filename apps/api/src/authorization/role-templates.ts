@@ -40,6 +40,7 @@ const ENCARGADO_LOCAL: readonly Permission[] = [
   'INVENTORY_MOVE',
   'CASH_WITHDRAW',
   'CASH_ADJUST', // D-CASH-03 (Owner, 2026-12-15): authorizes cash count differences
+  'SALES_ADJUST', // D-SAL-06 (Owner, 2026-12-16): authorizes discounts over the cap
   'REPORTS_VIEW',
   'USERS_VIEW',
   'MESSAGING_MANAGE',

@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { CreateSaleItemDto } from './create-sale-item.dto';
 import { CreateSalePaymentDto } from './create-sale-payment.dto';
+import { DiscountAuthorizationDto } from './discount-authorization.dto';
 
 // D-SAL-10: no «mayorista» channel — the wholesale price comes from the customer (esMayorista).
 // Sales already recorded with it keep it.
@@ -53,4 +54,13 @@ export class CreateSaleDto {
   @ValidateNested({ each: true })
   @Type(() => CreateSalePaymentDto)
   pagos?: CreateSalePaymentDto[];
+
+  /**
+   * D-SAL-06: credentials of whoever authorizes a discount over the business's cap (Owner, Admin or
+   * Encargado), never the seller's own. Not needed when the seller holds SALES_ADJUST.
+   */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DiscountAuthorizationDto)
+  autorizacionDescuento?: DiscountAuthorizationDto;
 }
