@@ -798,6 +798,7 @@ export class SalesService {
       desde: from,
       hasta: until,
       estadoCobro: collectionStatus,
+      estadoComprobante: receiptStatus,
       usuarioId: userId,
       clienteId: customerId,
       numero: sequenceNumber,
@@ -813,6 +814,7 @@ export class SalesService {
     const where: Prisma.VentaWhereInput = {
       businessId: companyId,
       ...(createdAtFilter ? { createdAt: createdAtFilter } : {}),
+      ...(receiptStatus ? { estadoComprobante: receiptStatus } : {}),
       ...(userId ? { usuarioId: userId } : {}),
       ...(customerId ? { clienteId: customerId } : {}),
       ...(sequenceNumber ? { numero: sequenceNumber } : {}),
@@ -882,7 +884,12 @@ export class SalesService {
       };
     });
 
-    return { data, total, page, pageSize };
+    // D-SAL-08: how many live sales still wait for their receipt (voided ones never need it).
+    const sinComprobante = await db.venta.count({
+      where: { estadoComprobante: 'PENDIENTE', estado: 'CONFIRMADA' },
+    });
+
+    return { data, total, page, pageSize, sinComprobante };
   }
 
   private sumPayments(payments: ReadonlyArray<{ monto: Prisma.Decimal | string | number }>) {

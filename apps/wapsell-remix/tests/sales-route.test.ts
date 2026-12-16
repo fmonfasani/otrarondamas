@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as salesAction } from '../app/routes/_business.panel.ventas';
 import { action as saleAction } from '../app/routes/_business.panel.ventas_.$id';
-import { RETURN_STATES, changeFor, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
+import { RETURN_STATES, changeFor, pendingReceiptsText, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
 
 const formOf = (pairs: Array<[string, string]>) => {
   const form = new FormData();
@@ -54,6 +54,15 @@ describe('sales helpers', () => {
 
   it('starts "today" at midnight in Buenos Aires', () => {
     expect(startOfTodayBA(new Date('2026-11-13T02:30:00Z'))).toBe('2026-11-12T03:00:00.000Z');
+  });
+});
+
+describe('D-SAL-08: sales waiting for their receipt', () => {
+  it('says how many sales have no receipt yet, and nothing when there are none', () => {
+    expect(pendingReceiptsText(1)).toBe('1 venta sin factura: se van a poder emitir juntas cuando esté la facturación electrónica.');
+    expect(pendingReceiptsText(1200)).toMatch(/^1\.200 ventas sin factura/);
+    expect(pendingReceiptsText(0)).toBeNull();
+    expect(pendingReceiptsText(null)).toBeNull();
   });
 });
 

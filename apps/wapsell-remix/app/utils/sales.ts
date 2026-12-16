@@ -67,6 +67,16 @@ export const COLLECTION_STATES: Record<string, { label: string; tone: string }> 
   PENDIENTE: { label: 'Sin cobrar', tone: 'danger' },
 };
 
+/**
+ * D-SAL-08: until electronic invoicing (ARCA) exists every sale waits for its receipt, to be
+ * issued in a batch later. Nothing to say when there are none (or the count did not load).
+ */
+export function pendingReceiptsText(count: number | null | undefined): string | null {
+  if (!count || count <= 0) return null;
+  const sales = count === 1 ? '1 venta' : `${count.toLocaleString('es-AR')} ventas`;
+  return `${sales} sin factura: se van a poder emitir juntas cuando esté la facturación electrónica.`;
+}
+
 /** D-SAL-09: derived from processed returns; SIN_DEVOLUCION shows nothing. */
 export const RETURN_STATES: Record<string, { label: string; tone: string }> = {
   PARCIALMENTE_DEVUELTA: { label: 'Devuelta en parte', tone: 'warning' },

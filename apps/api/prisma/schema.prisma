@@ -1926,6 +1926,8 @@ model Venta {
   updatedAt          DateTime            @updatedAt
   estado             EstadoVenta         @default(CONFIRMADA)
   idempotencyKey     String?
+  /// D-SAL-08: whether the fiscal receipt is still to be issued (batch issue once Billing exists).
+  estadoComprobante  EstadoComprobante   @default(PENDIENTE)
   /// OR-B4-051 (stage C4): the payment method whose discount priced this sale; it must be paid with it.
   medioPagoDescuento String?
   numero             Int?
@@ -1954,6 +1956,7 @@ model Venta {
   @@unique([businessId, numero])
   /// D-SAL-12: the idempotency key is unique per business, like Pago's.
   @@unique([businessId, idempotencyKey])
+  @@index([businessId, estadoComprobante])
 }
 
 model VentaItem {
@@ -2139,6 +2142,13 @@ enum EstadoPedido {
   REQUIERE_MODIFICACION
   /// P04-V03: the store said no before accepting; refunded.
   RECHAZADO
+}
+
+/// D-SAL-08: fiscal receipt of a sale.
+enum EstadoComprobante {
+  PENDIENTE
+  EMITIDO
+  NO_CORRESPONDE
 }
 
 enum EstadoVenta {
