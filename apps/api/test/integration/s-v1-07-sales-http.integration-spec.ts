@@ -803,9 +803,10 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     });
     const vendedor = bearer(vendedorUsuario.id, companyA.id);
     const ownerEmail = `s-v1-07-http-a-${suffix}@example.test`;
+    const ownerSecret = randomUUID();
     await prisma.usuario.update({
       where: { id: legacyUserA.id },
-      data: { passwordHash: await bcrypt.hash('clave-del-owner', 4) },
+      data: { passwordHash: await bcrypt.hash(ownerSecret, 4) },
     });
 
     try {
@@ -856,7 +857,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         .send({
           canal: 'presencial',
           items: [line(50)],
-          autorizacionDescuento: { email: ownerEmail, password: 'otra' },
+          autorizacionDescuento: { email: ownerEmail, password: randomUUID() },
         })
         .expect(401);
 
@@ -866,7 +867,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         .send({
           canal: 'presencial',
           items: [line(50)],
-          autorizacionDescuento: { email: ownerEmail, password: 'clave-del-owner' },
+          autorizacionDescuento: { email: ownerEmail, password: ownerSecret },
         })
         .expect(201);
       expect(authorized.body.total).toBe('50');

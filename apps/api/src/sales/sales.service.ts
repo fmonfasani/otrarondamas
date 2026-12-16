@@ -294,7 +294,7 @@ export class SalesService {
   }
 
   /** D-SAL-06: PUT /ventas/configuracion — the cap, kept in configuracion.ventas, audited. */
-  async updateSettings(companyId: string, userId: string, data: SalesSettings) {
+  updateSettings(companyId: string, userId: string, data: SalesSettings) {
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
       const business = await tx.empresa.findUnique({
