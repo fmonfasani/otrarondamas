@@ -706,7 +706,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(unprocessable.body.message).toBe('PRODUCTO_INACTIVO');
   });
 
-  it('SV7-H-12 (idempotencia cross-tenant, caracterización): B reusando la key de A → 500 (P2002 global) y nada se filtra', async () => {
+  it('SV7-H-12 (idempotencia cross-tenant, D-SAL-12): B reusando la key de A crea su propia venta y nada se filtra', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const productB = await mkProduct(companyB.id, hierB);
     const batchA = await mkBatch(companyA.id, productA.id, 10);
@@ -723,9 +723,8 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       })
       .expect(201);
 
-    // Existing dependency: idempotencyKey is globally @unique. The scoped
-    // lookup does not see A's sale, so the INSERT collides (unhandled → 500).
-    // Not corrected here; B never receives A's sale.
+    // D-SAL-12 (SSD-SAL-001): the key is unique per business. B's lookup does not see A's sale
+    // and B gets a sale of its own; nothing of A's comes back.
     const res = await request(BASE)
       .post('/ventas')
       .set('Authorization', bearer(legacyUserB.id, companyB.id))
@@ -734,12 +733,13 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         items: [{ productoId: productB.id, cantidad: 1 }],
         idempotencyKey: key,
       })
-      .expect(500);
+      .expect(201);
+    expect(res.body.businessId).toBe(companyB.id);
     expect(JSON.stringify(res.body)).not.toContain(saleA.body.id);
 
-    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(1);
+    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(2);
     expect(await batchQuantity(batchA.id)).toBe(9);
-    expect(await batchQuantity(batchB.id)).toBe(10);
+    expect(await batchQuantity(batchB.id)).toBe(9);
   });
 
   // ----------------------------------- Payments over HTTP (route as registered)
