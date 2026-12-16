@@ -347,7 +347,8 @@ export function FeatureCarousel() {
             className={`fc__tab${i === index ? ' is-on' : ''}`}
             onClick={() => go(i)}
           >
-            <s.icon size={15} aria-hidden="true" /> {s.tag}
+            <s.icon size={15} aria-hidden="true" />
+            {s.tag}
           </button>
         ))}
       </div>
