@@ -9,7 +9,7 @@ const SUGGESTIONS = [
 /** Owner decision 2026-11-30: the landing presents Wapsell's AI assistant. */
 export function AiSection() {
   return (
-    <section className="lp-section lp-ai" aria-labelledby="lp-ai-title">
+    <section id="plataforma" className="lp-section lp-ai" aria-labelledby="lp-ai-title">
       <div className="lp-inner lp-split">
         <div className="lp-intro lp-intro--left">
           <p className="lp-eyebrow">PLATAFORMA INTELIGENTE</p>
