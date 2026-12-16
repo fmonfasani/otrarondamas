@@ -338,6 +338,15 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
   }, 120000);
 
   afterAll(async () => {
+    try {
+      await cleanUp();
+    } finally {
+      // Never leave the API running: a failed clean-up must not keep the shard waiting.
+      if (server && !server.killed) server.kill();
+    }
+  });
+
+  async function cleanUp() {
     const companies = [companyA.id, companyB.id];
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
@@ -358,11 +367,12 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
+    // D-SAL-06: the discount authorizations point at the Owner who granted them.
+    await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
-    if (server && !server.killed) server.kill();
-  });
+  }
 
   // ------------------------------------------------------------------ auth
 
