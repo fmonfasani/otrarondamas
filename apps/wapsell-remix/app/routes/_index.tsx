@@ -12,22 +12,22 @@ import { FinalCtaSection } from '~/components/landing/FinalCtaSection';
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: landingStyles }];
 
 export const meta: MetaFunction = () => [
-  { title: 'Wapsell · Abrí tu negocio y vendé en 15 minutos' },
+  { title: 'Wapsell · Atendé, vendé, gestioná pedidos y hacé crecer tu negocio' },
   {
     name: 'description',
     content:
-      'Tienda online, ventas en el local, stock y caja en un solo lugar. Probá Wapsell gratis 14 días.',
+      'Conversaciones, ventas y pedidos en un solo lugar: centralizá tus canales, despachá pedidos y seguí cada entrega. Probá Wapsell gratis 14 días.',
   },
-  { name: 'theme-color', content: '#fff8f3' },
+  { name: 'theme-color', content: '#1d140d' },
   { property: 'og:type', content: 'website' },
-  { property: 'og:title', content: 'Wapsell · Abrí tu negocio y vendé en 15 minutos' },
+  { property: 'og:title', content: 'Wapsell · Atendé, vendé, gestioná pedidos y hacé crecer tu negocio' },
   {
     property: 'og:description',
-    content: 'Cargá tus productos, abrí tu tienda online y empezá a vender en 15 minutos.',
+    content: 'Centralizá tus canales, convertí conversaciones en ventas y seguí cada entrega en tiempo real.',
   },
 ];
 
-/** Public acquisition landing — brand references of 2026-11-30 (orange, «vendé en 15 minutos»). */
+/** Public acquisition landing — dark hero from the owner design of 2026-12-16; sections below as of 2026-11-30. */
 export default function LandingPage() {
   return (
     <div className="lp">
