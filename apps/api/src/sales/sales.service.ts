@@ -46,6 +46,41 @@ type PaymentWriter = Pick<
   'pago' | 'movimientoCaja' | 'auditLog'
 >;
 
+/**
+ * D-SAL-09 (SSD-SAL-001): the return status of a sale is derived, never stored. It compares what
+ * each line sold with what PROCESSED returns gave back; requested, authorised or received returns
+ * do not count yet.
+ */
+const RETURNED_ITEMS_SELECT = {
+  cantidad: true,
+  DevolucionClienteItem: {
+    where: { DevolucionCliente: { estado: 'PROCESADA' as const } },
+    select: { cantidad: true },
+  },
+} satisfies Prisma.VentaItemSelect;
+
+export type ReturnStatus = 'SIN_DEVOLUCION' | 'PARCIALMENTE_DEVUELTA' | 'DEVUELTA';
+
+export function returnStatusOf(
+  items: ReadonlyArray<{
+    cantidad: Prisma.Decimal | string | number;
+    DevolucionClienteItem: ReadonlyArray<{ cantidad: Prisma.Decimal | string | number }>;
+  }>,
+): ReturnStatus {
+  let anyReturned = false;
+  let allReturned = items.length > 0;
+  for (const item of items) {
+    const returned = item.DevolucionClienteItem.reduce(
+      (acc, r) => acc.plus(new Prisma.Decimal(r.cantidad)),
+      new Prisma.Decimal(0),
+    );
+    if (returned.greaterThan(0)) anyReturned = true;
+    if (returned.lessThan(new Prisma.Decimal(item.cantidad))) allReturned = false;
+  }
+  if (!anyReturned) return 'SIN_DEVOLUCION';
+  return allReturned ? 'DEVUELTA' : 'PARCIALMENTE_DEVUELTA';
+}
+
 @Injectable()
 export class SalesService {
   constructor(
@@ -791,6 +826,7 @@ export class SalesService {
       Cliente: { select: { id: true, nombre: true } },
       Pago: { where: { estado: 'APROBADO' as const }, select: { monto: true, medio: true } },
       _count: { select: { Pago: true } },
+      VentaItem: { select: RETURNED_ITEMS_SELECT },
     };
 
     let sales: Prisma.VentaGetPayload<{ include: typeof include }>[];
@@ -844,6 +880,7 @@ export class SalesService {
         estadoCobro: this.calculateCollectionStatus(balanceDecimal, totalDecimal),
         numeroFormateado: formattedNumber,
         medios: [...new Set(v.Pago.map((p) => p.medio))],
+        estadoDevolucion: returnStatusOf(v.VentaItem),
       };
     });
 
@@ -882,7 +919,10 @@ export class SalesService {
         Cliente: { select: { id: true, nombre: true } },
         Pedido: { select: { id: true, numero: true } },
         VentaItem: {
-          include: { Producto: { select: { id: true, nombre: true, codigoInterno: true } } },
+          include: {
+            Producto: { select: { id: true, nombre: true, codigoInterno: true } },
+            DevolucionClienteItem: RETURNED_ITEMS_SELECT.DevolucionClienteItem,
+          },
         },
         Pago: { orderBy: { createdAt: 'asc' } },
       },
@@ -904,6 +944,7 @@ export class SalesService {
       saldo: balanceDecimal.toDecimalPlaces(2).toString(),
       estadoCobro: collectionStatus,
       numeroFormateado: formattedNumber,
+      estadoDevolucion: returnStatusOf(sale.VentaItem),
       ventaItems: sale.VentaItem.map((item) => ({
         ...item,
         nombre: item.Producto?.nombre ?? item.productoId,

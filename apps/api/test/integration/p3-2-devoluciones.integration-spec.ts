@@ -336,6 +336,12 @@ describe('P3-2 — devoluciones', () => {
   });
 
   it('refunds cash from the open register and closes the return', async () => {
+    // D-SAL-09: until the return is processed the sale shows no return status.
+    const before = await request(BASE)
+      .get(`/ventas/${cashSale.id}`)
+      .set('Authorization', people.owner.auth)
+      .expect(200);
+    expect(before.body.estadoDevolucion).toBe('SIN_DEVOLUCION');
     const res = await request(BASE)
       .put(`/devoluciones/${returnId}/process-refund`)
       .set('Authorization', people.owner.auth)
@@ -348,6 +354,19 @@ describe('P3-2 — devoluciones', () => {
     const cash = await prisma.movimientoCaja.findFirst({ where: { referenciaId: returnId } });
     expect(cash).toMatchObject({ tipo: 'Devolucion' });
     expect(Number(cash?.monto)).toBe(20);
+    // D-SAL-09: 2 of the 3 units sold came back, processed → partly returned, in detail and list.
+    const after = await request(BASE)
+      .get(`/ventas/${cashSale.id}`)
+      .set('Authorization', people.owner.auth)
+      .expect(200);
+    expect(after.body.estadoDevolucion).toBe('PARCIALMENTE_DEVUELTA');
+    const list = await request(BASE)
+      .get('/ventas')
+      .set('Authorization', people.owner.auth)
+      .expect(200);
+    expect(list.body.data.find((v: { id: string }) => v.id === cashSale.id)?.estadoDevolucion).toBe(
+      'PARCIALMENTE_DEVUELTA',
+    );
     await request(BASE)
       .put(`/devoluciones/${returnId}/process-refund`)
       .set('Authorization', people.owner.auth)

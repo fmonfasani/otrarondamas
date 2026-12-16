@@ -16,6 +16,7 @@ describe('SalesService.findAll — collection status with pagination', () => {
     Cliente: null,
     Pago: paid.map((monto) => ({ monto: new Prisma.Decimal(monto), medio: 'EFECTIVO' })),
     _count: { Pago: paid.length },
+    VentaItem: [],
   });
   // Newest first: two paid sales, then one unpaid, then one partially paid.
   const rows = [
