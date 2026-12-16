@@ -15,6 +15,7 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, formatTime } from '~/utils/format';
 import {
   COLLECTION_STATES,
+  RETURN_STATES,
   PAYMENT_METHODS,
   addLine,
   counterPrice,
@@ -48,6 +49,8 @@ interface SaleRow {
   total: string;
   saldo: string;
   estadoCobro: string;
+  /** D-SAL-09: SIN_DEVOLUCION, PARCIALMENTE_DEVUELTA or DEVUELTA. */
+  estadoDevolucion?: string;
   createdAt: string;
   medios: string[];
   Cliente: { nombre: string } | null;
@@ -424,6 +427,7 @@ function TodaySales({ sales }: Readonly<{ sales: SaleRow[]; lang: string }>) {
             <tbody>
               {sales.map((sale) => {
                 const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
+                const returned = sale.estadoDevolucion ? RETURN_STATES[sale.estadoDevolucion] : undefined;
                 return (
                   <tr key={sale.id}>
                     <td className="ws-table__strong">{saleNumber(sale)}</td>
@@ -431,6 +435,12 @@ function TodaySales({ sales }: Readonly<{ sales: SaleRow[]; lang: string }>) {
                     <td>{sale.Cliente?.nombre ?? 'Consumidor final'}</td>
                     <td>
                       <StatusPill tone={state.tone}>{state.label}</StatusPill>
+                      {returned && (
+                        <>
+                          {' '}
+                          <StatusPill tone={returned.tone}>{returned.label}</StatusPill>
+                        </>
+                      )}
                     </td>
                     <td className="is-num ws-table__strong">{formatMoney(sale.total)}</td>
                     <td className="is-actions">
