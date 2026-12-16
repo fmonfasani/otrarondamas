@@ -11,7 +11,9 @@ import {
 import { CreateSaleItemDto } from './create-sale-item.dto';
 import { CreateSalePaymentDto } from './create-sale-payment.dto';
 
-const VALID_CHANNELS = ['presencial', 'mayorista', 'online'] as const;
+// D-SAL-10: no «mayorista» channel — the wholesale price comes from the customer (esMayorista).
+// Sales already recorded with it keep it.
+const VALID_CHANNELS = ['presencial', 'online'] as const;
 
 /* eslint-disable indent */
 export class CreateSaleDto {
