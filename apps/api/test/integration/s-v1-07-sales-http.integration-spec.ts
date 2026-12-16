@@ -635,6 +635,46 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(1);
   });
 
+  // D-SAL-08 (SSD-SAL-001 §37.3): every sale is born waiting for its receipt.
+  it('SV7-H-09c: la venta nace con comprobante PENDIENTE; filtro y contador por negocio', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    await mkBatch(companyA.id, productA.id, 10);
+    const auth = bearer(legacyUserA.id, companyA.id);
+
+    const sale = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({ canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] })
+      .expect(201);
+    expect(sale.body.estadoComprobante).toBe('PENDIENTE');
+
+    const pendingA = await prisma.venta.count({
+      where: { businessId: companyA.id, estadoComprobante: 'PENDIENTE', estado: 'CONFIRMADA' },
+    });
+    const list = await request(BASE)
+      .get('/ventas?estadoComprobante=PENDIENTE&pageSize=50')
+      .set('Authorization', auth)
+      .expect(200);
+    expect(list.body.sinComprobante).toBe(pendingA);
+    expect(list.body.data.some((v: { id: string }) => v.id === sale.body.id)).toBe(true);
+    expect(
+      list.body.data.every(
+        (v: { estadoComprobante: string }) => v.estadoComprobante === 'PENDIENTE',
+      ),
+    ).toBe(true);
+
+    const issued = await request(BASE)
+      .get('/ventas?estadoComprobante=EMITIDO')
+      .set('Authorization', auth)
+      .expect(200);
+    expect(issued.body.data.some((v: { id: string }) => v.id === sale.body.id)).toBe(false);
+
+    await request(BASE)
+      .get('/ventas?estadoComprobante=OTRO')
+      .set('Authorization', auth)
+      .expect(400);
+  });
+
   it('SV7-H-10: cliente + regla de fidelización de A se aplican; la regla (mayor) de B no', async () => {
     const marca = `S7HMARCA-${suffix}`;
     const productA = await mkProduct(companyA.id, hierA, { marca });

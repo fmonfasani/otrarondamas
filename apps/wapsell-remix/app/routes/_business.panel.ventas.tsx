@@ -15,6 +15,7 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, formatTime } from '~/utils/format';
 import {
   COLLECTION_STATES,
+  pendingReceiptsText,
   PAYMENT_METHODS,
   addLine,
   counterPrice,
@@ -79,7 +80,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const [today, yesterday, customers, cash] = await Promise.all([
     settle(todaySales(token, todayStart)),
     // Only the count: the API answers how many sales match.
-    settle(apiRequest<{ total: number }>(token, `/ventas?desde=${encodeURIComponent(yesterdayStart)}&hasta=${encodeURIComponent(new Date(Date.parse(todayStart) - 1).toISOString())}&pageSize=1`)),
+    settle(apiRequest<{ total: number; sinComprobante?: number }>(token, `/ventas?desde=${encodeURIComponent(yesterdayStart)}&hasta=${encodeURIComponent(new Date(Date.parse(todayStart) - 1).toISOString())}&pageSize=1`)),
     settle(apiRequest<Customer[]>(token, '/clientes')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
   ]);
@@ -87,6 +88,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     kind: 'page' as const,
     sales: today,
     yesterdayCount: yesterday?.total ?? null,
+    // D-SAL-08: the API also answers how many live sales wait for their receipt.
+    pendingReceipts: yesterday?.sinComprobante ?? null,
     customers: customers ?? [],
     cashOpen: Boolean(cash?.aperturaVigente),
   });
@@ -200,6 +203,9 @@ export default function Ventas() {
           { icon: ShoppingCart, tone: 'red', value: formatMoney(k.average), label: 'Ticket promedio' },
         ]}
       />
+      {pendingReceiptsText(data.pendingReceipts) && (
+        <p className="ws-notice">{pendingReceiptsText(data.pendingReceipts)}</p>
+      )}
       <div className="ws-pos">
         <NewSale customers={data.customers} cashOpen={data.cashOpen} lang={lang} />
         <TodaySales sales={data.sales} lang={lang} />
