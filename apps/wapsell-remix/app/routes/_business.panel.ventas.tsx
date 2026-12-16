@@ -108,28 +108,6 @@ async function todaySales(token: string, since: string): Promise<SaleRow[]> {
 
 type ActionData = { intent: string; ok: boolean; message?: string; total?: string; lineas?: QuoteLine[] };
 
-async function registerSalePayment(
-  token: string,
-  sale: { id: string; total: string },
-  payment: Extract<ReturnType<typeof paymentFrom>, { ok: true }>,
-  saleKey: string,
-) {
-  const base = `/panel/ventas/${sale.id}`;
-  try {
-    await apiRequest(token, `/ventas/${sale.id}/pagos`, {
-      method: 'POST',
-      body: JSON.stringify({
-        ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined),
-        monto: Number(sale.total),
-      }),
-    });
-    return null;
-  } catch (error) {
-    const reason = error instanceof ApiError ? saleErrorMessage(error.message) : 'No pudimos registrar el pago.';
-    return redirect(`${base}?pago=pendiente&motivo=${encodeURIComponent(reason)}`);
-  }
-}
-
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -172,14 +150,12 @@ export async function action({ request }: ActionFunctionArgs) {
     if (!payment.ok) return data<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
 
     const saleKey = String(form.get('idempotencyKey') ?? '');
+    // D-SAL-04: the sale and its payment go together; if the charge fails, nothing is recorded
+    // and the seller stays on the cart with the reason.
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
-      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined }),
+      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos: [paymentBody(payment)] }),
     });
-    // The sale's own total is used in case prices changed between the quote and the sale.
-    // A failed charge leaves the created sale available for payment from its detail page.
-    const paymentFailure = await registerSalePayment(token, sale, payment, saleKey);
-    if (paymentFailure) return paymentFailure;
     return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
     if (error instanceof ApiError) {

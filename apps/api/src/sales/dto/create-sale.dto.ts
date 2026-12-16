@@ -1,8 +1,19 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsIn, IsOptional, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsOptional,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { CreateSaleItemDto } from './create-sale-item.dto';
+import { CreateSalePaymentDto } from './create-sale-payment.dto';
 
-const VALID_CHANNELS = ['presencial', 'mayorista', 'online'] as const;
+// D-SAL-10: no «mayorista» channel — the wholesale price comes from the customer (esMayorista).
+// Sales already recorded with it keep it.
+const VALID_CHANNELS = ['presencial', 'online'] as const;
 
 /* eslint-disable indent */
 export class CreateSaleDto {
@@ -30,4 +41,16 @@ export class CreateSaleDto {
   @IsOptional()
   @IsUUID()
   idempotencyKey?: string;
+
+  /**
+   * D-SAL-04: the payments of the sale, recorded in the same transaction (all or nothing).
+   * Optional: without it the sale stays pending, as before. Each payment's own idempotencyKey is
+   * ignored here; the sale's key covers the retry.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSalePaymentDto)
+  pagos?: CreateSalePaymentDto[];
 }
