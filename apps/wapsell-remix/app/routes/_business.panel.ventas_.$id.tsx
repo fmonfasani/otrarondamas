@@ -10,7 +10,7 @@ import { BrandMark } from '~/components/brand/BrandMark';
 import { panelLogoUrl, type Brand } from '~/utils/marca';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { returnWindow } from '~/utils/returns';
-import { COLLECTION_STATES, PAYMENT_METHODS, canVoidSales, voidableToday, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
+import { COLLECTION_STATES, RETURN_STATES, PAYMENT_METHODS, canVoidSales, voidableToday, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Venta · Wapsell' }];
 
@@ -23,6 +23,8 @@ interface SaleDetail {
   Pedido?: { id: string; numero: number | null } | null;
   saldo: string;
   estadoCobro: string;
+  /** D-SAL-09: SIN_DEVOLUCION, PARCIALMENTE_DEVUELTA or DEVUELTA. */
+  estadoDevolucion?: string;
   /** D-SAL-02: CONFIRMADA or ANULADA, with who/when/why once voided. */
   estado?: string;
   anuladaAt?: string | null;
@@ -105,6 +107,7 @@ export default function SalePage() {
   const annulled = sale.estado === 'ANULADA';
   const canVoid = canVoidSales(layout?.user.rol ?? '') && voidableToday(sale);
   const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
+  const returned = sale.estadoDevolucion ? RETURN_STATES[sale.estadoDevolucion] : undefined;
   const balance = Number(sale.saldo);
   const lastCash = [...sale.Pago].reverse().find((p) => p.vuelto !== null && Number(p.vuelto) > 0);
   const change = medio === 'efectivo' ? changeFor(balance, parseNumber(received)) : null;
@@ -164,6 +167,7 @@ export default function SalePage() {
             </p>
           </div>
           <span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span>
+          {returned && <span className={`ws-chip ws-chip--${returned.tone}`}>{returned.label}</span>}
         </div>
         <table className="ws-table">
           <thead>

@@ -1085,6 +1085,21 @@ Conservados de v0.1 (UAT-SAL-001..010) y concretados:
 | D-SAL-13 | ¿Capturar eventos de UI (inicio/abandono de venta)? | A) Sí, agregados sin datos personales · B) No · C) Muestreo | Volumen | **A** | **DECIDIDA 2026-12-15: A** |
 | D-SAL-14 | ¿Indicadores por vendedor? | A) Solo procesos, nunca ranking de personas (como D-CASH-20) · B) Ranking visible al Dueño · C) Ranking anónimo | Ético/legal | **A** | **DECIDIDA 2026-12-15: A** |
 
+### 37.3 Forma de implementación (DECIDIDA por el Owner el 2026-12-16: se aprobaron todas las recomendadas)
+
+Implementadas antes: D-SAL-03 (#537), D-SAL-04 (#538), D-SAL-02 (#539), D-SAL-10 (#540), D-SAL-12 (#541), D-SAL-09 (#543), D-SAL-07 (#544).
+
+| ID | Opciones evaluadas | Forma aprobada | Requiere |
+|---|---|---|---|
+| D-SAL-08 | A) Campo de estado de comprobante en la venta · B) Lista aparte de ventas a facturar · C) Derivado de la ausencia de factura | **A**: `Venta` guarda el estado del comprobante (pendiente / emitido / no corresponde); toda venta nace pendiente; el panel cuenta las ventas sin factura | Migración (columna) |
+| D-SAL-06 | A) Permiso nuevo solo para Dueño/Admin/Encargado + tope % · B) Igual, y el vendedor puede hasta el tope; por encima autoriza un encargado · C) Solo descuento sobre el total | **B**: permiso `SALES_ADJUST`, tope % por negocio en Ajustes; descuento por línea con motivo y auditoría | Permiso nuevo + migración (tope) |
+| D-SAL-05 | A) Esperar al SSD de Cuenta corriente · B) Fiado ya, a deuda con límite · C) Bloquear el cierre con saldo sin cliente | **C ahora, A después**: una venta con saldo pendiente exige cliente identificado; el fiado completo se diseña con Cuenta corriente | Regla de validación |
+| D-SAL-11 | A) Backfill desde tablas y después `ProcessOutbox` · B) Solo `ProcessOutbox` · C) Ambos en paralelo | **A**: primero reconstruir eventos desde las tablas existentes; emitir en línea cuando exista D2 | Sin migración en el paso 1 |
+| D-SAL-13 | A) Totales agregados · B) Cada intento sin datos personales · C) Postergar | **C y después A**: se hace después de D-SAL-11, solo con totales por día y negocio | — |
+| D-SAL-14 | A) Reportes por franja, medio y caja · B) A + alertas de proceso sin nombres · C) Bloqueo técnico de agrupar por vendedor | **B + C**: reportes y alertas de proceso, más una regla y un test que impiden rankings de personas | — |
+
+Orden aprobado: D-SAL-08 → D-SAL-06 → D-SAL-05 (C) → D-SAL-11 (A) → D-SAL-14 → D-SAL-13.
+
 ## 38. Matriz de trazabilidad
 
 | Regla | Proceso | Entidad | Endpoint | Vista | UAT / CA |

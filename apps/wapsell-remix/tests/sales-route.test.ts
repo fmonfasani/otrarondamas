@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as salesAction } from '../app/routes/_business.panel.ventas';
 import { action as saleAction } from '../app/routes/_business.panel.ventas_.$id';
-import { changeFor, pendingReceiptsText, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
+import { RETURN_STATES, changeFor, pendingReceiptsText, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
 
 const formOf = (pairs: Array<[string, string]>) => {
   const form = new FormData();
@@ -63,6 +63,14 @@ describe('D-SAL-08: sales waiting for their receipt', () => {
     expect(pendingReceiptsText(1200)).toMatch(/^1\.200 ventas sin factura/);
     expect(pendingReceiptsText(0)).toBeNull();
     expect(pendingReceiptsText(null)).toBeNull();
+  });
+});
+
+describe('D-SAL-09: return status labels', () => {
+  it('labels partial and full returns and shows nothing without returns', () => {
+    expect(RETURN_STATES.PARCIALMENTE_DEVUELTA.label).toBe('Devuelta en parte');
+    expect(RETURN_STATES.DEVUELTA.label).toBe('Devuelta');
+    expect(RETURN_STATES.SIN_DEVOLUCION).toBeUndefined();
   });
 });
 

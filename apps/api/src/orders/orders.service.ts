@@ -1,4 +1,5 @@
 import { soldAs } from '../catalog/presentations';
+import { createSaleFromDeliveredOrder } from '../sales/sale-from-order';
 import {
   BadRequestException,
   ConflictException,
@@ -446,7 +447,8 @@ export class OrdersService {
             await this.bringBack(tx, companyId, order.id, userId, 'Entrega fallida');
           }
           if (dto.estado === 'ENTREGADO') {
-            await this.becomeSale(tx, companyId, order, userId);
+            // D-SAL-07: Sales owns the sale; Orders asks for it on delivery, same transaction.
+            await createSaleFromDeliveredOrder(tx, companyId, order, userId);
           }
 
           await recordAudit(tx, companyId, userId, {
@@ -741,76 +743,6 @@ export class OrdersService {
         );
       }
     }
-  }
-
-  /**
-   * OR-B4-056 (amends OR-B2-013): a delivered order becomes a Sale, in the same transaction as the
-   * delivery. The Sale copies the order's lines and prices, carries the delivery fee apart from the
-   * products (it is the courier's) and takes the order's approved payments, so it is born paid.
-   * It moves no stock: the order already took its goods out (OR-B4-049). One Sale per order.
-   */
-  private async becomeSale(
-    tx: CompanyScopedTx,
-    companyId: string,
-    order: Prisma.PedidoGetPayload<{ include: { PedidoItem: true } }>,
-    userId: string,
-  ) {
-    const already = await tx.venta.findFirst({
-      where: { businessId: companyId, pedidoId: order.id },
-    });
-    if (already) return already;
-    const sale = await tx.venta.create({
-      data: {
-        businessId: companyId,
-        usuarioId: userId,
-        clienteId: order.clienteId,
-        pedidoId: order.id,
-        canal: 'online',
-        total: order.total,
-        descuento: order.descuento,
-        costoEnvio: order.costoEnvio,
-        // D-SAL-03: the "Venta_numerar" trigger assigns the number per business.
-        estado: 'CONFIRMADA',
-        VentaItem: {
-          create: order.PedidoItem.map((item) => ({
-            productoId: item.productoId,
-            // F1c: the sale keeps the presentation and factor the order froze.
-            presentacionId: item.presentacionId,
-            factor: item.factor,
-            cantidad: item.cantidad,
-            precioUnitario: item.precioUnitario,
-            descuentoItem: item.descuentoItem,
-            descuentoFidelizacionPorcentaje: item.descuentoFidelizacionPorcentaje,
-            reglaFidelizacionId: item.reglaFidelizacionId,
-            ofertaId: item.ofertaId,
-            origenPrecio: item.origenPrecio,
-          })),
-        },
-      },
-    });
-    await tx.pago.updateMany({
-      where: { businessId: companyId, pedidoId: order.id, estado: 'APROBADO', ventaId: null },
-      data: { ventaId: sale.id },
-    });
-    await tx.auditLog.create({
-      data: {
-        businessId: companyId,
-        usuarioId: userId,
-        accion: 'CREATE',
-        entidadAfectada: 'Venta',
-        entidadId: sale.id,
-        valoresPosteriores: {
-          numero: sale.numero,
-          total: order.total.toString(),
-          costoEnvio: order.costoEnvio.toString(),
-          canal: 'online',
-          pedido: order.numero,
-          items: order.PedidoItem.length,
-        },
-        ventaId: sale.id,
-      },
-    });
-    return sale;
   }
 
   /** OR-B4-049: the stock exit. What the order has not taken out yet leaves FEFO/FIFO, with its cost. */

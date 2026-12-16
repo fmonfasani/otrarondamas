@@ -77,6 +77,12 @@ export function pendingReceiptsText(count: number | null | undefined): string | 
   return `${sales} sin factura: se van a poder emitir juntas cuando esté la facturación electrónica.`;
 }
 
+/** D-SAL-09: derived from processed returns; SIN_DEVOLUCION shows nothing. */
+export const RETURN_STATES: Record<string, { label: string; tone: string }> = {
+  PARCIALMENTE_DEVUELTA: { label: 'Devuelta en parte', tone: 'warning' },
+  DEVUELTA: { label: 'Devuelta', tone: 'muted' },
+};
+
 const MAX_LINES = 100;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
