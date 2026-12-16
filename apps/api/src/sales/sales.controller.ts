@@ -15,6 +15,7 @@ import { BusinessContextService } from '../business-context/business-context.ser
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SalesService } from './sales.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
+import { AnnulSaleDto } from './dto/annul-sale.dto';
 import { QuoteSaleDto } from './dto/quote-sale.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -76,6 +77,24 @@ export class SalesController {
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
     return this.salesService.create(dto, companyId, user.id);
+  }
+
+  // D-SAL-02: void a counter sale the same day, with a reason.
+  @RequirePermission('ventas.anular')
+  @CanonicalPermission('SALES_CANCEL')
+  @Post(':id/anular')
+  @HttpCode(HttpStatus.OK)
+  async annul(
+    @Param('id') id: string,
+    @Body() dto: AnnulSaleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.salesService.annul(
+      id,
+      dto.motivo.trim(),
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+    );
   }
 
   @RequirePermission('ventas.ver')

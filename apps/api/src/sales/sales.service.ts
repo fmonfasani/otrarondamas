@@ -23,6 +23,10 @@ import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 
+/** The calendar day in Argentina, YYYY-MM-DD. */
+const businessDay = (at: Date) =>
+  at.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+
 /**
  * RF-05 (in-person sales).
  *
@@ -522,6 +526,123 @@ export class SalesService {
 
       const newBalance = balance.minus(amountDecimal).toDecimalPlaces(2);
       return { pago: payment, saldo: newBalance.toString() };
+    });
+  }
+
+  /**
+   * D-SAL-02: void a counter sale on the day it was made, with a reason. In one transaction the
+   * stock goes back to the lots it left, the cash collected leaves the open register, every
+   * approved payment is cancelled and the sale keeps who, when and why. After that day, or for a
+   * sale born from an order or with a return, the way is a return.
+   */
+  async annul(saleId: string, reason: string, companyId: string, userId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (tx) => {
+      // One void at a time per sale, and no payment can slip in meanwhile.
+      await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "businessId" = ${companyId} AND "id" = ${saleId} FOR UPDATE`;
+      const sale = await tx.venta.findUnique({
+        where: { id: saleId },
+        include: {
+          Pago: { where: { estado: 'APROBADO' } },
+          DevolucionCliente: { select: { id: true } },
+        },
+      });
+      if (!sale || sale.businessId !== companyId)
+        throw new NotFoundException('Venta no encontrada');
+      if (sale.estado === 'ANULADA') throw new ConflictException('VENTA_ANULADA');
+      if (sale.pedidoId) throw new ConflictException('VENTA_DE_PEDIDO');
+      if (sale.DevolucionCliente.length > 0) throw new ConflictException('VENTA_CON_DEVOLUCION');
+      if (businessDay(sale.createdAt) !== businessDay(new Date())) {
+        throw new ConflictException('ANULACION_FUERA_DE_PLAZO');
+      }
+
+      // Stock: each unit back to the lot it left, valued as it left.
+      const outflows = await tx.movimientoStock.findMany({
+        where: { businessId: companyId, referenciaId: saleId, tipoMovimiento: 'Salida' },
+      });
+      for (const out of outflows) {
+        if (out.loteId) {
+          await tx.lote.updateMany({
+            where: { id: out.loteId, businessId: companyId },
+            data: { cantidad: { increment: out.cantidad } },
+          });
+        }
+        await tx.movimientoStock.create({
+          data: {
+            businessId: companyId,
+            productoId: out.productoId,
+            loteId: out.loteId,
+            tipoMovimiento: 'Entrada',
+            cantidad: out.cantidad,
+            motivo: 'Anulación venta',
+            referenciaId: saleId,
+            usuarioId: userId,
+            costoUnitario: out.costoUnitario,
+          },
+        });
+      }
+
+      // Cash collected goes back out of the open register; other methods are refunded by hand.
+      const cash = sale.Pago.filter((p) => p.medio === 'efectivo').reduce(
+        (sum, p) => sum.plus(p.monto),
+        new Prisma.Decimal(0),
+      );
+      if (cash.greaterThan(0)) {
+        const register = await lockOpenRegisterForCash(tx, companyId);
+        if (!register) throw new ConflictException('CAJA_CERRADA');
+        await tx.movimientoCaja.create({
+          data: {
+            businessId: companyId,
+            cajaId: register.cajaId,
+            aperturaCajaId: register.aperturaCajaId,
+            usuarioId: userId,
+            // Counted as money out by the cash count, like a refund of a return.
+            tipo: 'Devolucion',
+            monto: cash,
+            descripcion: `Anulación de la venta ${sale.numero ?? saleId}`,
+            referenciaId: saleId,
+          },
+        });
+      }
+      await tx.pago.updateMany({
+        where: { ventaId: saleId, estado: 'APROBADO' },
+        data: { estado: 'CANCELADO' },
+      });
+      const manualRefunds = sale.Pago.filter((p) => p.medio !== 'efectivo').map((p) => ({
+        pagoId: p.id,
+        medio: p.medio,
+        monto: p.monto.toString(),
+        referencia: p.referencia,
+      }));
+
+      const voided = await tx.venta.update({
+        where: { id: saleId },
+        data: {
+          estado: 'ANULADA',
+          anuladaAt: new Date(),
+          anuladaPorId: userId,
+          motivoAnulacion: reason,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          businessId: companyId,
+          usuarioId: userId,
+          accion: 'VENTA_ANULADA',
+          entidadAfectada: 'Venta',
+          entidadId: saleId,
+          valoresAnteriores: { estado: 'CONFIRMADA' },
+          valoresPosteriores: {
+            estado: 'ANULADA',
+            numero: sale.numero,
+            motivo: reason,
+            efectivoDevuelto: cash.toString(),
+            reintegrosManuales: manualRefunds.length,
+          },
+          ventaId: saleId,
+        },
+      });
+      return { ...voided, efectivoDevuelto: cash.toString(), reintegrosManuales: manualRefunds };
     });
   }
 

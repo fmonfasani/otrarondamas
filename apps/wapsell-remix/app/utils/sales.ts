@@ -192,6 +192,9 @@ const CODES: Record<string, string> = {
   CLIENTE_NO_ENCONTRADO: 'Ese cliente no está disponible.',
   DESCUENTO_NO_AUTORIZADO: 'No se pueden aplicar descuentos manuales.',
   VENTA_ANULADA: 'La venta está anulada.',
+  ANULACION_FUERA_DE_PLAZO: 'Solo se puede anular el mismo día. Para corregirla, registrá una devolución.',
+  VENTA_DE_PEDIDO: 'Esta venta viene de un pedido entregado: se corrige con una devolución.',
+  VENTA_CON_DEVOLUCION: 'Esta venta ya tiene una devolución: no se puede anular.',
   IDEMPOTENCY_KEY_REUSED: 'Ese cobro ya se usó en otra venta. Recargá la página e intentá de nuevo.',
 };
 
@@ -227,4 +230,19 @@ export function salesKpis(sales: ReadonlyArray<{ total: string; saldo: string }>
     collected: Math.max(0, billed - pending),
     average: sales.length ? billed / sales.length : 0,
   };
+}
+
+/** The calendar day in Argentina, YYYY-MM-DD. */
+const dayBA = (at: Date) => at.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+
+/** D-SAL-02: who may void a sale (SALES_CANCEL in the role matrix). The API decides anyway. */
+export const canVoidSales = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+
+/** D-SAL-02: a counter sale standing, made today in Argentina, without an order behind it. */
+export function voidableToday(
+  sale: { estado?: string; createdAt: string; Pedido?: { id: string } | null },
+  now = new Date(),
+): boolean {
+  if (sale.estado === 'ANULADA' || sale.Pedido) return false;
+  return dayBA(new Date(sale.createdAt)) === dayBA(now);
 }
