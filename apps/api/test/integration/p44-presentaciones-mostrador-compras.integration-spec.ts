@@ -100,9 +100,15 @@ describe('P44 — presentaciones en mostrador y compras (F1c)', () => {
   });
 
   it('sells a pack at the counter: 6 bottles leave, the line keeps the presentation', async () => {
+    // D-SAL-05: left owing, so it goes to a known customer.
+    const customer = await prisma.cliente.create({
+      data: { businessId: shop, nombre: 'Mostrador', email: `p44-counter-${suffix}@example.test` },
+      select: { id: true },
+    });
     const sale = await sales.create(
       {
         canal: 'presencial',
+        clienteId: customer.id,
         items: [
           { productoId: product, presentacionId: pack, cantidad: 1 },
           { productoId: product, cantidad: 2 },

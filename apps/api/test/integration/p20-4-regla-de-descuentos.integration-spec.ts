@@ -205,6 +205,8 @@ describe('P20-4 — regla de descuentos', () => {
     const sale = await sales.create(
       {
         canal: 'presencial',
+        // D-SAL-05: left owing, so it goes to a known customer (no rule of its own applies).
+        clienteId: ids.retail,
         items: [{ productoId: ids.Yerba, cantidad: 1 }],
         medioPago: 'efectivo',
       } as never,
@@ -227,6 +229,7 @@ describe('P20-4 — regla de descuentos', () => {
     const plain = await sales.create(
       {
         canal: 'presencial',
+        clienteId: ids.retail,
         items: [{ productoId: ids.Yerba, cantidad: 1 }],
         medioPago: 'transferencia',
       } as never,

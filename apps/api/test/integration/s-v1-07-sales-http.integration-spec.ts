@@ -519,7 +519,12 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const res = await request(BASE)
       .post('/ventas')
       .set('Authorization', bearer(legacyUserA.id, companyB.id))
-      .send({ canal: 'presencial', items: [{ productoId: productA.id, cantidad: 4 }] })
+      // D-SAL-05: the sale is left owing (saldo 40), so it goes to a known customer.
+      .send({
+        canal: 'presencial',
+        clienteId: customerA.id,
+        items: [{ productoId: productA.id, cantidad: 4 }],
+      })
       .expect(201);
 
     expect(res.body).toMatchObject({
@@ -601,6 +606,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .set('Authorization', bearer(legacyUserA.id, companyA.id))
       .send({
         canal: 'presencial',
+        clienteId: customerA.id,
         items: [
           { productoId: productOk.id, cantidad: 2 },
           { productoId: productShort.id, cantidad: 999 },
@@ -625,6 +631,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const key = randomUUID();
     const body = {
       canal: 'presencial',
+      clienteId: customerA.id,
       items: [{ productoId: productA.id, cantidad: 2 }],
       idempotencyKey: key,
     };
@@ -655,7 +662,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const sale = await request(BASE)
       .post('/ventas')
       .set('Authorization', auth)
-      .send({ canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] })
+      .send({
+        canal: 'presencial',
+        clienteId: customerA.id,
+        items: [{ productoId: productA.id, cantidad: 1 }],
+      })
       .expect(201);
     expect(sale.body.estadoComprobante).toBe('PENDIENTE');
 
@@ -842,7 +853,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       const within = await request(BASE)
         .post('/ventas')
         .set('Authorization', vendedor)
-        .send({ canal: 'presencial', items: [line(5)] })
+        .send({ canal: 'presencial', clienteId: customerA.id, items: [line(5)] })
         .expect(201);
       expect(within.body.total).toBe('95');
       const item = await prisma.ventaItem.findFirstOrThrow({ where: { ventaId: within.body.id } });
@@ -876,6 +887,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         .set('Authorization', vendedor)
         .send({
           canal: 'presencial',
+          clienteId: customerA.id,
           items: [line(50)],
           autorizacionDescuento: { email: ownerEmail, password: ownerSecret },
         })
@@ -901,7 +913,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         await request(BASE)
           .post('/ventas')
           .set('Authorization', owner)
-          .send({ canal: 'presencial', items: [line(50)] })
+          .send({ canal: 'presencial', clienteId: customerA.id, items: [line(50)] })
           .expect(201);
       }
     } finally {
@@ -925,6 +937,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .set('Authorization', bearer(legacyUserA.id, companyA.id))
       .send({
         canal: 'presencial',
+        clienteId: customerA.id,
         items: [{ productoId: productA.id, cantidad: 1 }],
         idempotencyKey: key,
       })
@@ -937,6 +950,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .set('Authorization', bearer(legacyUserB.id, companyB.id))
       .send({
         canal: 'presencial',
+        clienteId: customerB.id,
         items: [{ productoId: productB.id, cantidad: 1 }],
         idempotencyKey: key,
       })
@@ -1204,7 +1218,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const sale = await request(BASE)
       .post('/ventas')
       .set('Authorization', auth)
-      .send({ canal: 'presencial', items: [{ productoId: productA.id, cantidad: 3 }] })
+      .send({
+        canal: 'presencial',
+        clienteId: customerA.id,
+        items: [{ productoId: productA.id, cantidad: 3 }],
+      })
       .expect(201);
     await request(BASE)
       .post(`/ventas/${sale.body.id}/pagos`)
@@ -1335,6 +1353,49 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(Number(movements[0].monto)).toBe(30);
     expect(await cashMovements(res.body.pagos[1].id)).toHaveLength(0);
     expect(await batchQuantity(batchA.id)).toBe(6);
+  });
+
+  // D-SAL-05 (SSD-SAL-001 §37.3, C): until Cuenta corriente exists, what is left owed needs a
+  // known customer; a walk-in customer pays the whole sale at once.
+  it('SV7-H-18f: venta con saldo sin cliente → 422; consumidor final pagando todo o cliente con saldo → 201', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const batchA = await mkBatch(companyA.id, productA.id, 10);
+    const auth = bearer(legacyUserA.id, companyA.id);
+    const key = randomUUID();
+    const items = [{ productoId: productA.id, cantidad: 2 }];
+
+    const unpaid = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({ canal: 'presencial', idempotencyKey: key, items })
+      .expect(422);
+    expect(unpaid.body.message).toBe('VENTA_CON_SALDO_REQUIERE_CLIENTE');
+    const partly = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({
+        canal: 'presencial',
+        idempotencyKey: key,
+        items,
+        pagos: [{ medio: 'transferencia', monto: 5 }],
+      })
+      .expect(422);
+    expect(partly.body.message).toBe('VENTA_CON_SALDO_REQUIERE_CLIENTE');
+    expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
+    expect(await batchQuantity(batchA.id)).toBe(10);
+
+    const walkIn = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({ canal: 'presencial', items, pagos: [{ medio: 'transferencia', monto: 20 }] })
+      .expect(201);
+    expect(walkIn.body).toMatchObject({ clienteId: null, saldo: '0' });
+    const owing = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({ canal: 'presencial', clienteId: customerA.id, items })
+      .expect(201);
+    expect(owing.body).toMatchObject({ clienteId: customerA.id, saldo: '20' });
   });
 
   it('SV7-H-18c: POST /ventas con pago en efectivo y caja cerrada → 409 y no queda ni venta ni stock descontado', async () => {

@@ -361,7 +361,12 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const batchB = await mkBatch(companyB.id, productB.id, 10);
 
     const sale = await sales.create(
-      { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 4 }] },
+      // D-SAL-05: left owing (saldo 40), so it goes to a known customer.
+      {
+        canal: 'presencial',
+        clienteId: customerA.id,
+        items: [{ productoId: productA.id, cantidad: 4 }],
+      },
       sessionOf(usuarioA.id, companyB.id),
     );
 
@@ -441,6 +446,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
       sales.create(
         {
           canal: 'presencial',
+          clienteId: customerA.id,
           items: [
             { productoId: productOk.id, cantidad: 2 },
             { productoId: productShort.id, cantidad: 999 },
@@ -467,6 +473,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const key = randomUUID();
     const dto = {
       canal: 'presencial' as const,
+      clienteId: customerA.id,
       items: [{ productoId: productA.id, cantidad: 2 }],
       idempotencyKey: key,
     };
@@ -927,6 +934,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const saleA = await sales.create(
       {
         canal: 'presencial',
+        clienteId: customerA.id,
         items: [{ productoId: productA.id, cantidad: 1 }],
         idempotencyKey: key,
       },
@@ -938,6 +946,7 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const saleB = await sales.create(
       {
         canal: 'presencial',
+        clienteId: customerB.id,
         items: [{ productoId: productB.id, cantidad: 1 }],
         idempotencyKey: key,
       },

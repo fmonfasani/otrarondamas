@@ -402,6 +402,11 @@ export class SalesService {
     // D-SAL-04: the payments that come with the sale are checked before anything is written.
     const payments = dto.pagos ?? [];
     this.assertPaymentsFit(payments, total, discountedMethod);
+    // D-SAL-05 (C, until Cuenta corriente): what is left unpaid is owed by someone known.
+    // A walk-in customer (no clienteId) pays the whole sale at once.
+    if (!dto.clienteId && this.paidOf(payments).lessThan(total)) {
+      throw new UnprocessableEntityException('VENTA_CON_SALDO_REQUIERE_CLIENTE');
+    }
 
     const db = this.prismaFactory.forCompany(companyId);
 
@@ -912,6 +917,13 @@ export class SalesService {
     });
 
     return payment;
+  }
+
+  private paidOf(payments: CreateSalePaymentDto[]): Prisma.Decimal {
+    return payments.reduce(
+      (sum, p) => sum.plus(new Prisma.Decimal(p.monto)),
+      new Prisma.Decimal(0),
+    );
   }
 
   /** D-SAL-04: the payments sent with a new sale must fit it (same rules as POST /ventas/:id/pagos). */

@@ -279,8 +279,21 @@ describe('P20-3 — ofertas con fecha', () => {
   });
 
   it('the counter sale keeps the offer that set its price', async () => {
+    // D-SAL-05: left owing, so it goes to a known customer.
+    const counterCustomer = await prisma.cliente.create({
+      data: {
+        businessId: shop.id,
+        nombre: 'Mostrador',
+        email: `p20-3-counter-${suffix}@example.test`,
+      },
+      select: { id: true },
+    });
     const sale = await sales.create(
-      { canal: 'presencial', items: [{ productoId: ids.Yerba, cantidad: 2 }] } as never,
+      {
+        canal: 'presencial',
+        clienteId: counterCustomer.id,
+        items: [{ productoId: ids.Yerba, cantidad: 2 }],
+      } as never,
       shop.id,
       people.owner.usuarioId,
     );

@@ -159,13 +159,22 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     // The counter sells what is free, not what is reserved.
     await expect(
       sales.create(
-        { canal: 'presencial', items: [{ productoId: product, cantidad: 3 }] },
+        {
+          canal: 'presencial',
+          items: [{ productoId: product, cantidad: 3 }],
+          pagos: [{ medio: 'transferencia', monto: 60 }],
+        },
         company,
         user,
       ),
     ).rejects.toThrow('disponible 2 (3 reservado para pedidos)');
+    // D-SAL-05: a walk-in customer pays the whole sale at once.
     await sales.create(
-      { canal: 'presencial', items: [{ productoId: product, cantidad: 2 }] },
+      {
+        canal: 'presencial',
+        items: [{ productoId: product, cantidad: 2 }],
+        pagos: [{ medio: 'transferencia', monto: 40 }],
+      },
       company,
       user,
     );
