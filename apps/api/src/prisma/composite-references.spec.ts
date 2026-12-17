@@ -26,7 +26,6 @@ const CASCADE = new Set([
   // soft-deleted in production; the cascade keeps test cleanups simple).
   'ConversationReadState.ConversationParticipant',
   'DevolucionClienteItem.DevolucionCliente',
-  'PaymentIntent.payment',
   'Reembolso.DevolucionCliente',
   'RoleGrant.Membership',
 ]);

@@ -60,7 +60,7 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
     expect({
       'Venta.total': kinds['Venta.total'],
       'VentaItem.precioUnitario': kinds['VentaItem.precioUnitario'],
-      'Payment.monto': kinds['Payment.monto'],
+      'Pago.monto': kinds['Pago.monto'],
       'VentaItem.cantidad': kinds['VentaItem.cantidad'],
       'Producto.costo': kinds['Producto.costo'],
       'Presentacion.factorConversion': kinds['Presentacion.factorConversion'],
@@ -68,7 +68,7 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
     }).toEqual({
       'Venta.total': '18,2',
       'VentaItem.precioUnitario': '18,2',
-      'Payment.monto': '18,2',
+      'Pago.monto': '18,2',
       'VentaItem.cantidad': '18,4',
       'Producto.costo': '18,4',
       'Presentacion.factorConversion': '18,4',
