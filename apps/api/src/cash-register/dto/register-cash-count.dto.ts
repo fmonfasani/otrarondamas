@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNumber,
   IsOptional,
@@ -9,7 +10,9 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -33,17 +36,31 @@ export class BillCountDto {
 // cash-register.service.ts about this real gap in the model.
 /* eslint-disable indent */
 export class RegisterCashCountDto {
+  // D-CASH-22 / BR-CASH-041 (Owner, 2026-12-17): when nobody else in the business can open the
+  // register, the same person counts alone, without someone who receives it nor a PIN.
+  @IsOptional()
+  @IsBoolean()
+  sinRelevo?: boolean;
+
+  // Required when the difference is over the threshold (checked in the service, which knows it).
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  motivoSinRelevo?: string;
+
+  @ValidateIf((dto: RegisterCashCountDto) => dto.sinRelevo !== true)
   @IsUUID()
-  usuarioEntranteId: string;
+  usuarioEntranteId?: string;
 
   @IsNumber()
   @Min(0)
   efectivoContado: number;
 
   // D-CASH-05: the 4-digit PIN of whoever receives the cash, typed by them.
+  @ValidateIf((dto: RegisterCashCountDto) => dto.sinRelevo !== true)
   @IsString()
   @Matches(/^\d{4}$/, { message: 'El PIN tiene que tener 4 números' })
-  pinEntrante: string;
+  pinEntrante?: string;
 
   // D-CASH-11: optional; when sent, it has to add up to efectivoContado.
   @IsOptional()

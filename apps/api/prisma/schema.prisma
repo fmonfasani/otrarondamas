@@ -66,6 +66,11 @@ model ArqueoCaja {
   rechazadoPorId                                String?
   rechazadoAt                                   DateTime?
   motivoRechazo                                 String?
+  /// D-CASH-22 (Owner, 2026-12-17): counted alone because nobody else can receive the register.
+  /// usuarioEntranteId is then the same person (ArqueoCaja_sinRelevo_check).
+  sinRelevo                                     Boolean       @default(false)
+  /// Required by the service when the difference is over the threshold (BR-CASH-041).
+  motivoSinRelevo                               String?
   AperturaCaja                                  AperturaCaja  @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Autorizacion                                  Autorizacion? @relation(fields: [businessId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Caja                                          Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
