@@ -143,7 +143,7 @@ describe('SSD-CRE-001 — tablas de creadores con sus cerraduras', () => {
         data: { userId: juana, titulo: 'Dólares', formato: 'POST', moneda: 'USD' },
       }),
       asJuana.creatorSocialLink.create({
-        data: { userId: juana, red: 'INSTAGRAM', url: 'ftp://instagram.com/juana' },
+        data: { userId: juana, red: 'INSTAGRAM', url: 'instagram.com/juana' },
       }),
       asJuana.creatorSocialLink.create({
         data: { userId: juana, red: 'MYSPACE', url: 'https://myspace.com/juana' },
