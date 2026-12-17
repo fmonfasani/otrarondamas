@@ -50,6 +50,10 @@ describe('P41 — registro con Google sin robo anticipado', () => {
     ).map((b) => b.id);
     await prisma.compradorToken.deleteMany({ where: { compradorId: { in: ids } } });
     await prisma.comprador.deleteMany({ where: { id: { in: ids } } });
+    // SSD-IAM-002: a verified buyer gets a person-only User.
+    await prisma.user.deleteMany({
+      where: { email: { contains: `-${suffix}@` }, usuarioId: null },
+    });
     await prisma.$disconnect();
   });
 
