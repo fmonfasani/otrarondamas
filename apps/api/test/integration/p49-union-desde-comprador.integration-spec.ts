@@ -1,0 +1,189 @@
+import type { ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { JwtService } from '@nestjs/jwt';
+import bcrypt from 'bcryptjs';
+import request from 'supertest';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { spawnApi } from './helpers/api-server.fixture';
+import { deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
+
+/**
+ * SSD-IAM-002 C3 (D-IAM2-02) — a buyer whose email is also a work account's joins them from the
+ * buyer session: with the work password, or (Google-only work accounts) a fresh emailed link.
+ * A work account that never proved the email (a business registered with someone else's email)
+ * can never be joined. Real API and PostgreSQL.
+ */
+describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
+  const PORT = '3497';
+  const BASE = `http://127.0.0.1:${PORT}`;
+  const WORK_PASSWORD = 'clave-de-trabajo-1';
+  let prisma: PrismaService;
+  let server: ChildProcess;
+  let suffix: number;
+  let company: { id: string };
+  const people: Record<
+    string,
+    { usuarioId: string; userId: string; buyerId: string; auth: string; email: string }
+  > = {};
+
+  /** A work account (Usuario + User) and a verified buyer with the same email. */
+  async function person(key: string, work: { passwordHash?: string; googleId?: string }) {
+    const email = `p49-${key}-${suffix}@example.test`;
+    const usuario = await prisma.usuario.create({
+      data: {
+        businessId: company.id,
+        nombre: `Persona ${key}`,
+        email,
+        activo: true,
+        rol: 'OWNER',
+        ...work,
+      },
+      select: { id: true },
+    });
+    const user = await prisma.user.create({
+      data: { email, nombre: `Persona ${key}`, usuarioId: usuario.id },
+      select: { id: true },
+    });
+    const buyer = await prisma.comprador.create({
+      data: { email, nombre: `Comprador ${key}`, emailVerificadoAt: new Date() },
+      select: { id: true },
+    });
+    const jwt = new JwtService({ secret: process.env.JWT_SECRET });
+    const token = await jwt.signAsync({ sub: buyer.id, typ: 'comprador' });
+    people[key] = {
+      usuarioId: usuario.id,
+      userId: user.id,
+      buyerId: buyer.id,
+      auth: `Bearer ${token}`,
+      email,
+    };
+  }
+
+  const status = (key: string) =>
+    request(BASE).get('/auth/comprador/unir').set('Authorization', people[key].auth);
+  const joinedTo = async (key: string) =>
+    (await prisma.comprador.findUniqueOrThrow({ where: { id: people[key].buyerId } })).userId;
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    suffix = Date.now();
+    company = await prisma.empresa.create({
+      data: { nombre: `P49 ${suffix}`, slug: `p49-${suffix}`, configuracion: {} },
+      select: { id: true },
+    });
+    const hash = await bcrypt.hash(WORK_PASSWORD, 4);
+    await person('clave', { passwordHash: hash });
+    await person('google', { googleId: `g49-${suffix}` });
+    await person('otro', { googleId: `g49b-${suffix}` });
+    // Registered by someone else with this buyer's email: the work account never proved it.
+    await person('sinprobar', {});
+    server = spawnApi({ PORT });
+    await waitPort(Number(PORT));
+  }, 120000);
+
+  afterAll(async () => {
+    if (server && !server.killed) server.kill();
+    const list = Object.values(people);
+    await prisma.compradorToken.deleteMany({
+      where: { compradorId: { in: list.map((p) => p.buyerId) } },
+    });
+    await prisma.comprador.deleteMany({ where: { id: { in: list.map((p) => p.buyerId) } } });
+    await prisma.user.deleteMany({ where: { id: { in: list.map((p) => p.userId) } } });
+    await prisma.usuario.deleteMany({ where: { id: { in: list.map((p) => p.usuarioId) } } });
+    await deleteStoreCompanies(prisma, [company.id]);
+    await prisma.$disconnect();
+  });
+
+  it('joins with the work password; a wrong one does not', async () => {
+    expect((await status('clave').expect(200)).body).toEqual({
+      estado: 'por-confirmar',
+      metodo: 'clave',
+    });
+    await request(BASE)
+      .post('/auth/comprador/unir/clave')
+      .set('Authorization', people.clave.auth)
+      .send({ password: 'mal' })
+      .expect(401);
+    expect(await joinedTo('clave')).toBeNull();
+    // A password-protected work account is never joined by email.
+    await request(BASE)
+      .post('/auth/comprador/unir/mail')
+      .set('Authorization', people.clave.auth)
+      .expect(409);
+    await request(BASE)
+      .post('/auth/comprador/unir/clave')
+      .set('Authorization', people.clave.auth)
+      .send({ password: WORK_PASSWORD })
+      .expect(200);
+    expect(await joinedTo('clave')).toBe(people.clave.userId);
+    expect((await status('clave').expect(200)).body).toEqual({ estado: 'unida' });
+    await request(BASE)
+      .post('/auth/comprador/unir/clave')
+      .set('Authorization', people.clave.auth)
+      .send({ password: WORK_PASSWORD })
+      .expect(409);
+  });
+
+  it('a Google-only work account joins with a fresh link opened by the same buyer, once', async () => {
+    expect((await status('google').expect(200)).body).toEqual({
+      estado: 'por-confirmar',
+      metodo: 'mail',
+    });
+    const sent = await request(BASE)
+      .post('/auth/comprador/unir/mail')
+      .set('Authorization', people.google.auth)
+      .expect(200);
+    expect(sent.body.email).toBe(people.google.email);
+    // The emailed link (only its hash is kept): a known one, as if read from the inbox.
+    const link = `p49-link-${suffix}`;
+    await prisma.compradorToken.create({
+      data: {
+        compradorId: people.google.buyerId,
+        tipo: 'UNIR_CUENTA',
+        tokenHash: createHash('sha256').update(link).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    // Another buyer cannot use it.
+    await request(BASE)
+      .post('/auth/comprador/unir/confirmar')
+      .set('Authorization', people.otro.auth)
+      .send({ token: link })
+      .expect(401);
+    await request(BASE)
+      .post('/auth/comprador/unir/confirmar')
+      .set('Authorization', people.google.auth)
+      .send({ token: link })
+      .expect(200);
+    expect(await joinedTo('google')).toBe(people.google.userId);
+    expect(await joinedTo('otro')).toBeNull();
+    await request(BASE)
+      .post('/auth/comprador/unir/confirmar')
+      .set('Authorization', people.google.auth)
+      .send({ token: link })
+      .expect(401);
+  });
+
+  it('a work account that never proved the email cannot be joined', async () => {
+    expect((await status('sinprobar').expect(200)).body).toEqual({ estado: 'nada' });
+    await request(BASE)
+      .post('/auth/comprador/unir/mail')
+      .set('Authorization', people.sinprobar.auth)
+      .expect(409);
+    await request(BASE)
+      .post('/auth/comprador/unir/clave')
+      .set('Authorization', people.sinprobar.auth)
+      .send({ password: 'lo-que-sea' })
+      .expect(409);
+    expect(await joinedTo('sinprobar')).toBeNull();
+  });
+
+  it('needs a buyer session: a staff or missing token is refused', async () => {
+    await request(BASE).get('/auth/comprador/unir').expect(401);
+    await request(BASE)
+      .post('/auth/comprador/unir/mail')
+      .set('Authorization', 'Bearer x.y.z')
+      .expect(401);
+  });
+});

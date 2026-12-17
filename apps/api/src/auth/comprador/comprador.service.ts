@@ -82,6 +82,16 @@ export function linkEmailHtml(nombre: string, link: string): string {
 </div>`;
 }
 
+/** SSD-IAM-002 C3 — the email that confirms, from the buyer side, joining the work account. */
+export function joinEmailHtml(nombre: string, link: string): string {
+  return `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;color:#1a1a19">
+  <h2 style="margin:0 0 12px">Uní tus cuentas de Wapsell</h2>
+  <p>Hola ${escapeHtml(nombre)}, pediste unir tu cuenta para comprar con tu cuenta de trabajo.</p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Unir mis cuentas</a></p>
+  <p style="font-size:12px;color:#6b6a65">Abrilo en el mismo dispositivo donde lo pediste. Vale 30 minutos. Si no lo pediste, ignorá este mail: nada cambia.</p>
+</div>`;
+}
+
 export function verifyEmailHtml(nombre: string, link: string): string {
   return `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;color:#141413">
   <h1 style="font-size:22px">¡Hola, ${escapeHtml(nombre.split(' ')[0] || nombre)}!</h1>
@@ -314,6 +324,141 @@ export class CompradorService {
       });
     });
     return this.session(joined);
+  }
+
+  /**
+   * SSD-IAM-002 C3 — the buyer side of «Login por rol»: a buyer whose email is also a work
+   * account's confirms, from the buyer session, that both are theirs. Only a work account that
+   * proved the email itself qualifies (its password was created from an emailed link, or Google
+   * verified it): a business registered with someone else's email never proved it, and joining
+   * it would hand the buyer account to whoever registered it.
+   */
+  private async buyerAndWork(token: string) {
+    const session = await this.fromSession(token);
+    const buyer = await this.prisma.comprador.findUniqueOrThrow({
+      where: { id: session.id },
+      select: { id: true, nombre: true, email: true, userId: true },
+    });
+    const user = buyer.userId
+      ? null
+      : await this.prisma.user.findFirst({
+          where: {
+            email: { equals: buyer.email.trim(), mode: 'insensitive' },
+            usuarioId: { not: null },
+          },
+          select: { id: true, usuarioId: true, Comprador: { select: { id: true } } },
+        });
+    const usuario = user?.usuarioId
+      ? await this.prisma.usuario.findUnique({
+          where: { id: user.usuarioId },
+          select: { activo: true, passwordHash: true, googleId: true },
+        })
+      : null;
+    const proven = Boolean(usuario?.activo && (usuario.passwordHash || usuario.googleId));
+    const work = user && !user.Comprador && proven ? { userId: user.id, usuario: usuario! } : null;
+    return { buyer, work };
+  }
+
+  /** How the buyer stands: joined, a work account to confirm (and how), or nothing to join. */
+  async joinStatus(token: string) {
+    const { buyer, work } = await this.buyerAndWork(token);
+    if (buyer.userId) return { estado: 'unida' as const };
+    if (!work) return { estado: 'nada' as const };
+    return {
+      estado: 'por-confirmar' as const,
+      metodo: work.usuario.passwordHash ? ('clave' as const) : ('mail' as const),
+    };
+  }
+
+  /** Fixes the person once: only while the buyer is still unjoined. */
+  private async joinBuyer(compradorId: string, userId: string) {
+    try {
+      const { count } = await this.prisma.comprador.updateMany({
+        where: { id: compradorId, userId: null },
+        data: { userId },
+      });
+      if (count !== 1) throw new ConflictException('Tu cuenta ya está unida.');
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Esa cuenta de trabajo ya está unida a otra.');
+      }
+      throw error;
+    }
+    return { estado: 'unida' as const };
+  }
+
+  /** Joins with the work account's password (the one used to enter the panel). */
+  async joinWithWorkPassword(token: string, password: string) {
+    const { buyer, work } = await this.buyerAndWork(token);
+    if (!work?.usuario.passwordHash) {
+      throw new ConflictException('No hay una cuenta de trabajo para unir.');
+    }
+    this.linkThrottle(`comprador:${buyer.id}`);
+    if (!(await bcrypt.compare(password, work.usuario.passwordHash))) {
+      throw new UnauthorizedException('La contraseña de tu cuenta de trabajo no es correcta.');
+    }
+    this.linkTries.delete(`comprador:${buyer.id}`);
+    return this.joinBuyer(buyer.id, work.userId);
+  }
+
+  /** The work account has no password (Google only): a fresh link to the inbox proves it. */
+  async joinByEmail(token: string, now = new Date()) {
+    const { buyer, work } = await this.buyerAndWork(token);
+    if (!work || work.usuario.passwordHash) {
+      throw new ConflictException('No hay una cuenta de trabajo para unir por mail.');
+    }
+    this.linkThrottle(`comprador:${buyer.id}`);
+    const link = randomBytes(32).toString('base64url');
+    await this.prisma.$transaction([
+      this.prisma.compradorToken.updateMany({
+        where: { compradorId: buyer.id, tipo: 'UNIR_CUENTA', usedAt: null },
+        data: { usedAt: now },
+      }),
+      this.prisma.compradorToken.create({
+        data: {
+          compradorId: buyer.id,
+          tipo: 'UNIR_CUENTA',
+          tokenHash: hashToken(link),
+          expiresAt: new Date(now.getTime() + LINK_TTL_MS),
+        },
+      }),
+    ]);
+    const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    const sent = await this.email.send(
+      buyer.email,
+      'Uní tus cuentas de Wapsell',
+      joinEmailHtml(buyer.nombre, `${base}/cuenta/unir?token=${encodeURIComponent(link)}`),
+    );
+    return { email: buyer.email, mailEnviado: sent };
+  }
+
+  /** The emailed link, opened with the same buyer session that asked for it. */
+  async joinWithToken(token: string, link: string, now = new Date()) {
+    const { buyer, work } = await this.buyerAndWork(token);
+    const record = await this.prisma.compradorToken.findUnique({
+      where: { tokenHash: hashToken(link) },
+      select: { id: true, tipo: true, usedAt: true, expiresAt: true, compradorId: true },
+    });
+    if (
+      record?.tipo !== 'UNIR_CUENTA' ||
+      record.usedAt ||
+      record.expiresAt < now ||
+      record.compradorId !== buyer.id ||
+      !work ||
+      work.usuario.passwordHash
+    ) {
+      throw new UnauthorizedException(
+        'El enlace venció, ya se usó o es de otra cuenta. Pedí uno nuevo.',
+      );
+    }
+    const used = await this.prisma.compradorToken.updateMany({
+      where: { id: record.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    if (used.count !== 1) {
+      throw new UnauthorizedException('El enlace ya se usó. Pedí uno nuevo.');
+    }
+    return this.joinBuyer(buyer.id, work.userId);
   }
 
   private throttle(now = Date.now()) {
