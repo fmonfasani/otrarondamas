@@ -28,10 +28,10 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
   });
 
-  it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
-    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
+  it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
