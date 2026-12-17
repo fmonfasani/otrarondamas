@@ -19,19 +19,23 @@ import {
  * own route, which answers with cashAction, so the message shows where the form was.
  */
 
-/** What a Caja tab needs from the API; each tab asks only for its parts. */
+/**
+ * What a Caja tab needs from the API; each tab asks only for its parts. `shiftsQuery` filters
+ * GET /caja/turnos (Cierres: desde and hasta, already checked by shiftDateFilter).
+ */
 export async function loadCash(
   token: string,
-  want: { movements?: boolean; staff?: boolean; shifts?: boolean },
+  want: { movements?: boolean; staff?: boolean; shifts?: boolean; shiftsQuery?: string },
 ): Promise<{ status: CashStatus | null; movements: Movement[]; staff: StaffUser[]; shifts: ShiftRow[] }> {
   const status = await settle(apiRequest<CashStatus>(token, '/caja/estado'));
   // GET /caja/movimientos lists the current shift, open or counted (EN_ARQUEO).
   const hasShift = Boolean(status?.aperturaVigente);
   const open = status?.caja.estado === 'ABIERTA';
+  const shiftsPath = want.shiftsQuery ? `/caja/turnos?${want.shiftsQuery}` : '/caja/turnos';
   const [movements, staff, shifts] = await Promise.all([
     want.movements && hasShift ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve(null),
     want.staff && open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve(null),
-    want.shifts && status ? settle(apiRequest<ShiftRow[]>(token, '/caja/turnos')) : Promise.resolve(null),
+    want.shifts && status ? settle(apiRequest<ShiftRow[]>(token, shiftsPath)) : Promise.resolve(null),
   ]);
   return { status, movements: movements ?? [], staff: staff ?? [], shifts: shifts ?? [] };
 }

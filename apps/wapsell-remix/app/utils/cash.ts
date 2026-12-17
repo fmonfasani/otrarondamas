@@ -23,6 +23,15 @@ export interface CashStatus {
   cobrosNoEfectivo?: NonCashSummaryData | null;
   /** BR-CASH-043 / D-CASH-25: with the register closed, the last closing's final amount (additive field). */
   montoSugerido?: number | null;
+  /** Owner, 2026-12-17: sales made while the shift is open, in-person and online (additive field). */
+  ventasTurno?: ShiftSales | null;
+}
+
+/** The shift's sales: count and total, and the same split by channel. */
+export interface ShiftSales {
+  cantidad: number;
+  total: string;
+  canales: Array<{ canal: string; cantidad: number; total: string }>;
 }
 
 export interface Movement {
@@ -33,6 +42,9 @@ export interface Movement {
   createdAt: string;
   /** D-CASH-08: set when this movement reverses another one. */
   revierteMovimientoId?: string | null;
+  /** Who registered it (additive fields). */
+  usuarioId?: string;
+  Usuario?: { nombre: string } | null;
 }
 
 /** D-CASH-15: one row of GET /caja/turnos (the API already filters by role). */
@@ -179,4 +191,65 @@ export function latestMovements<T>(movements: ReadonlyArray<T>, limit: number): 
 /** Who opened the current shift, from the shift list (the row without a closing). */
 export function currentShiftOwner(shifts: ReadonlyArray<ShiftRow>): string | null {
   return shifts.find((shift) => shift.fechaCierre === null)?.abiertoPor ?? null;
+}
+
+/** Movimientos tab: the type and person filters, read from the URL (empty means all). */
+export function movementFilters(params: URLSearchParams): { tipo: string; usuario: string } {
+  return { tipo: params.get('tipo')?.trim() ?? '', usuario: params.get('usuario')?.trim() ?? '' };
+}
+
+/** The movements that match the filters; the shift totals still use the full list. */
+export function filterMovements<T extends Pick<Movement, 'tipo' | 'usuarioId'>>(
+  movements: ReadonlyArray<T>,
+  filters: { tipo: string; usuario: string },
+): T[] {
+  return movements.filter(
+    (movement) =>
+      (!filters.tipo || movement.tipo === filters.tipo) && (!filters.usuario || movement.usuarioId === filters.usuario),
+  );
+}
+
+/** The filter options: «all» first, then the types and the people present in the shift. */
+export function movementFilterOptions(movements: ReadonlyArray<Movement>): {
+  types: Array<{ value: string; label: string }>;
+  people: Array<{ value: string; label: string }>;
+} {
+  const types = [...new Set(movements.map((movement) => movement.tipo))].sort((a, b) => a.localeCompare(b, 'es'));
+  const people = new Map<string, string>();
+  for (const movement of movements) {
+    if (movement.usuarioId && !people.has(movement.usuarioId)) {
+      people.set(movement.usuarioId, movement.Usuario?.nombre ?? 'Sin nombre');
+    }
+  }
+  return {
+    types: [{ value: '', label: 'Todos los tipos' }, ...types.map((tipo) => ({ value: tipo, label: tipo }))],
+    people: [
+      { value: '', label: 'Todas las personas' },
+      ...[...people].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
+    ],
+  };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Cierres tab: the business-day range from the URL (AAAA-MM-DD, both optional). `query` is what
+ * goes to GET /caja/turnos; with a bad range it is empty and `error` says why (the API answers 400).
+ */
+export function shiftDateFilter(params: URLSearchParams): {
+  desde: string;
+  hasta: string;
+  query: string;
+  error: string | null;
+} {
+  const desde = params.get('desde')?.trim() ?? '';
+  const hasta = params.get('hasta')?.trim() ?? '';
+  if ((desde && !DAY.test(desde)) || (hasta && !DAY.test(hasta))) {
+    return { desde, hasta, query: '', error: 'Las fechas van como AAAA-MM-DD.' };
+  }
+  if (desde && hasta && desde > hasta) {
+    return { desde, hasta, query: '', error: '«Desde» no puede ser posterior a «Hasta».' };
+  }
+  const query = new URLSearchParams({ ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) }).toString();
+  return { desde, hasta, query, error: null };
 }
