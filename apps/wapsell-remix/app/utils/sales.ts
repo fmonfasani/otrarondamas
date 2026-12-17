@@ -211,8 +211,11 @@ export function paymentFrom(form: FormData, total: number): PaymentInput {
     if (received < total) return { ok: false, message: 'Lo que entrega el cliente no alcanza para el total.' };
     return { ok: true, medio, monto: total, montoRecibido: round2(received) };
   }
+  // D-PAY-07: a transfer or QR payment always carries its operation number, so it can be traced.
   const referencia = String(form.get('referencia') ?? '').trim();
-  return { ok: true, medio, monto: total, ...(referencia ? { referencia } : {}) };
+  if (referencia.length < 3) return { ok: false, message: 'Cargá el N.º de operación de la transferencia o el QR.' };
+  if (referencia.length > 100) return { ok: false, message: 'El N.º de operación es demasiado largo (máximo 100 caracteres).' };
+  return { ok: true, medio, monto: total, referencia };
 }
 
 /** The JSON body of POST /ventas/:id/pagos for a valid payment. */
