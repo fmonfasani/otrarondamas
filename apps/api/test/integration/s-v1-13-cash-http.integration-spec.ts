@@ -574,9 +574,16 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await call('post', '/caja/movimientos', auth, { tipo: 'Otro', monto: 10 }).expect(400);
     await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 0 }).expect(400);
     // VAL-CASH-05 (D-CASH-24 batch, 2026-12-17): Gasto, Egreso and Retiro need a description.
-    const noReason = await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 10 }).expect(400);
+    const noReason = await call('post', '/caja/movimientos', auth, {
+      tipo: 'Gasto',
+      monto: 10,
+    }).expect(400);
     expect(noReason.body.message).toMatch(/descripción es obligatoria/);
-    await call('post', '/caja/movimientos', auth, { tipo: 'Retiro', monto: 10, descripcion: '  ab ' }).expect(400);
+    await call('post', '/caja/movimientos', auth, {
+      tipo: 'Retiro',
+      monto: 10,
+      descripcion: '  ab ',
+    }).expect(400);
     // VAL-CASH-04: at most 200 characters.
     await call('post', '/caja/movimientos', auth, {
       tipo: 'Egreso',
@@ -1101,7 +1108,10 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const counter = await call('patch', path, auth, { ...credentialsOf(legacyUserA), ...reason });
     expect(counter.status).toBe(403);
     // D-CASH-24: nor reject it.
-    const incoming = await call('patch', path, auth, { ...credentialsOf(legacyUserA2), ...reason }).expect(403);
+    const incoming = await call('patch', path, auth, {
+      ...credentialsOf(legacyUserA2),
+      ...reason,
+    }).expect(403);
     expect(incoming.body.message).toMatch(/recibe el turno/);
 
     const rejected = await call('patch', path, auth, {
