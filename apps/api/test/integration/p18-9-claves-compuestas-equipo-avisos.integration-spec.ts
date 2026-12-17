@@ -29,9 +29,6 @@ const MODULE_TABLES = [
   'NotificationPreference',
   'NotificationDigest',
   'Notificacion',
-  'Payment',
-  'PaymentIntent',
-  'Refund',
 ];
 
 /** Global catalogs: not business tables. */
@@ -39,7 +36,6 @@ const GLOBAL_TARGETS = ['Empresa', 'RoleTemplate', 'CapabilityDefinition', 'Perm
 
 const CASCADE = [
   'CapabilityGrant_businessId_roleGrantId_fkey',
-  'PaymentIntent_businessId_paymentId_fkey',
   'RoleGrant_businessId_membershipId_fkey',
 ];
 
@@ -168,7 +164,8 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     expect(audit.map((fk) => fk.columns)).toEqual([['usuarioId']]);
 
     const composite = fks.filter((fk) => fk.name !== 'AuditLog_usuarioId_fkey');
-    expect(composite).toHaveLength(27);
+    // D-PAY-02: 3 fewer, those of the legacy Payment, PaymentIntent and Refund tables.
+    expect(composite).toHaveLength(24);
     const wrong = composite
       .filter((fk) => {
         const own = fk.columns.includes('businessId') ? 'businessId' : 'empresaId';

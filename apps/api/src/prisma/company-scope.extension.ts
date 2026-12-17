@@ -140,10 +140,6 @@ export const MODELS_WITH_BUSINESS_ID = [
   // D-SAL-13: daily totals of quotes and rejected payments.
   'VentaContadorDiario',
   'Pago',
-  'Payment',
-  'PaymentIntent',
-  'PaymentWebhook',
-  'Refund',
   'Reembolso',
   'ReembolsoPedido',
   'DevolucionCliente',
