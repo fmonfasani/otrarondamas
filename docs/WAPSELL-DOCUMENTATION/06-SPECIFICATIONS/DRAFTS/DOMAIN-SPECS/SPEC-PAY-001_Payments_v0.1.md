@@ -5,8 +5,8 @@
 |---|---|
 | Identificador | `SPEC-PAY-001` (evolución SSD: `SSD-PAY-001`; el renombre del archivo es la decisión pendiente D-PAY-01) |
 | Dominio | Payments (Pagos / Cobros) |
-| Versión | 0.2 (SSD integral) — sucede a 0.1 |
-| Estado | **DRAFT** — 14 decisiones `D-PAY-NN` aprobadas por el Owner el 2026-12-17 con la opción sugerida (§37.3); el documento sigue en DRAFT hasta su aprobación (D-PAY-01 B) |
+| Versión | 0.4 — decisiones de tarjeta D-PAY-15 a D-PAY-20 (sobre 0.2 SSD integral) |
+| Estado | **DRAFT** — 14 decisiones `D-PAY-NN` aprobadas por el Owner el 2026-12-17 con la opción sugerida (§37.3), más 6 decisiones de cobro con tarjeta `D-PAY-15..20` aprobadas el mismo día (§37.4); el documento sigue en DRAFT hasta su aprobación (D-PAY-01 B) |
 | Fecha | 2026-12-17 |
 | Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 + Owner Rulings R8-PAY-002, R8-PAY-003, OR-B4-016, OR-B4-025, OR-B4-032, OR-B4-033, OR-B4-034, OR-B4-055 + ADR-007, ADR-010, ADR-013 |
 | AS-IS | Verificado en código el 2026-12-17 sobre `origin/main` `d5b905f9` (rutas y líneas citadas en §11) |
@@ -22,6 +22,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC de dominio inicial (17 secciones conceptuales). Su contenido válido se conserva: propósito (§2), invariantes (§16), vocabulario de estados (§21), permisos (§6), UAT-PAY-001..010 (§35), modelo lógico TO-BE (§19-§20, reubicado y reclasificado). |
 | 0.3 | 2026-12-17 | El Owner aprueba las 14 decisiones `D-PAY-01..14` con la opción recomendada (§37.3). |
+| 0.4 | 2026-12-17 | El Owner aprueba las 6 decisiones de cobro con tarjeta en mostrador `D-PAY-15..20` (§37.4). Solo especificación: nada implementado. |
 | 0.2 | 2026-12-17 | Evolución a SSD integral: AS-IS verificado en código y schema, procesos AS-IS/TO-BE, frontend vista por vista, Process Intelligence, diagramas Mermaid y BPMN (`SSD-PAY-001-bpmn/`), 14 decisiones `D-PAY-NN`. |
 
 Estado de aprobación: DRAFT. Ninguna decisión `D-PAY-NN` está tomada. Las reglas que citan un Owner Ruling o ADR valen por ese ruling.
@@ -161,7 +162,8 @@ Relaciones: Sales, Orders, Returns y Cuenta corriente son **clientes** del coman
 | Término | Definición |
 |---|---|
 | Cobro (`Pago`) | Plata recibida por un medio, contra una venta, un pedido o una deuda. Tabla `Pago`. |
-| Medio | `efectivo`, `transferencia`, `QR` (mostrador), `MERCADOPAGO` (online), `cambio` (crédito de devolución). |
+| Medio | `efectivo`, `transferencia`, `QR` (mostrador), `MERCADOPAGO` (online), `cambio` (crédito de devolución). PROPUESTO (D-PAY-15): `tarjeta_debito` y `tarjeta_credito` (mostrador, con posnet). |
+| Cupón | Número del comprobante que imprime el posnet al cobrar con tarjeta; se guarda como `referencia` del cobro (D-PAY-16). |
 | Referencia | Identificador externo: N.º de operación de una transferencia, `mercadopago:<id>` en MP. |
 | Monto recibido / vuelto | Solo efectivo: lo que entrega el cliente y lo que se le devuelve. |
 | Cuenta de cobro | La cuenta de Mercado Pago conectada del negocio (`Empresa.configuracion.mercadoPago`). |
@@ -334,6 +336,12 @@ Invariantes de v0.1 conservados como BR-PAY-001..007; reglas verificadas y propu
 | BR-PAY-025 | Los tokens del proveedor se guardan cifrados; Wapsell nunca ve la clave del Owner. | OR-B4-032 | EXISTENTE | `mercadopago-crypto.ts` |
 | BR-PAY-026 | Transferencia/QR llevan referencia (obligatoria u opcional según D-PAY-07). | — | PENDIENTE | DTO |
 | BR-PAY-027 | Un contracargo no se confunde con un reembolso pedido por el negocio. | — | PENDIENTE (D-PAY-10) | `pagoStateFor` |
+| BR-PAY-028 | Débito y crédito son dos medios distintos (`tarjeta_debito`, `tarjeta_credito`) y se informan por separado en cobros, cierre de caja y reportes. | D-PAY-15 | PROPUESTO | DTOs de venta y cobro, `NON_CASH_METHODS` |
+| BR-PAY-029 | Un cobro con tarjeta en mostrador se registra a mano y exige el número de cupón del posnet como referencia. Wapsell no habla con el posnet. | D-PAY-16 | PROPUESTO | DTO + panel |
+| BR-PAY-030 | Un cobro con tarjeta no guarda cuotas ni recargo; el monto cobrado es el total de la venta o el saldo. | D-PAY-17 | PROPUESTO | DTO |
+| BR-PAY-031 | `Pago.comision` queda en 0 para tarjeta hasta que exista la conciliación (D-PAY-06). | D-PAY-18 | PROPUESTO | `PaymentRecorder` |
+| BR-PAY-032 | Un cobro con tarjeta no exige caja abierta ni genera `MovimientoCaja`; Caja lo muestra en «Cobros no efectivo». | D-PAY-19, D-CASH-28 | PROPUESTO | `sales.service.ts`, `non-cash-summary.ts` |
+| BR-PAY-033 | Al anular o devolver, un cobro con tarjeta se reintegra en el posnet y se confirma a mano en la bandeja de reembolsos; nunca en efectivo. | D-PAY-20, OR-B4-034 | PROPUESTO | anulación, devoluciones, PAY-V06 |
 
 ## 17. Validaciones y excepciones
 
@@ -529,7 +537,7 @@ erDiagram
 | `monto` | Decimal(18,2) | no | > 0; ≤ saldo | EXISTENTE |
 | `medio` | text | no | catálogo de §10; texto libre en schema (D-PAY-03 propone enum) | EXISTENTE |
 | `estado` | EstadoPago | no | transiciones de §21 | EXISTENTE |
-| `comision` | Decimal(18,2) | no | hoy siempre 0; candidato para la comisión de MP (D-PAY-06) | EXISTENTE sin uso |
+| `comision` | Decimal(18,2) | no | hoy siempre 0; candidato para la comisión de MP (D-PAY-06). Para tarjeta sigue en 0 hasta la conciliación (D-PAY-18) | EXISTENTE sin uso |
 | `montoRecibido` / `vuelto` | Decimal(18,2) | sí | solo efectivo | EXISTENTE |
 | `referencia` | text | sí | `mercadopago:<id>` o N.º de operación | EXISTENTE |
 | `idempotencyKey` | text | sí | único por negocio | EXISTENTE |
@@ -804,6 +812,7 @@ flowchart TD
 - **Dónde:** checkout del POS (`_business.panel.ventas.tsx`, «Cómo paga», «Paga con», «Referencia», botón «Cobrar $X») y tarjeta «Cobrar saldo» del detalle de venta.
 - **Flujo efectivo:** `Elige Efectivo → (front) caja abierta, recibido ≥ total → POST /ventas {pagos[]} o POST /ventas/:id/pagos → BR-PAY-009/012/013 → Pago + MovimientoCaja + AuditLog → 201 {pago, saldo, vuelto} → redirige al ticket / recarga el detalle → PaymentsPaymentRegistered`.
 - **Flujo transferencia/QR:** igual sin caja; referencia opcional hoy (D-PAY-07).
+- **Flujo tarjeta (PROPUESTO, D-PAY-15..19):** `Elige Débito o Crédito → cobra en el posnet → carga el número de cupón (obligatorio) → POST /ventas {pagos[]} o POST /ventas/:id/pagos → Pago APROBADO sin MovimientoCaja → 201 {pago, saldo}`. Sin caja abierta, sin vuelto, sin cuotas ni recargo.
 - **Validaciones front:** monto > 0 y ≤ saldo; recibido ≥ monto; medio exigido por el descuento.
 - **Mensajes:** traducción de §17 en `saleErrorMessage`.
 - **Habilitado:** «Cobrar» deshabilitado sin líneas o con efectivo y caja cerrada (con link a Caja).
@@ -1107,6 +1116,12 @@ Nuevos:
 | D-PAY-12 | ¿Eventos para PI? | A) Backfill desde tablas y después outbox · B) Solo outbox · C) Ambos en paralelo | Arquitectura | **A**, como D-SAL-11 |
 | D-PAY-13 | ¿Reembolso parcial y reembolso pedido desde el panel? | A) Solo registrar los manuales (confirmación) · B) Pedir reembolsos MP desde el panel, parciales incluidos · C) Nada | Integración, permisos | **A**, después B |
 | D-PAY-14 | ¿Qué datos del proveedor guardamos? | A) Solo ids y estados · B) Payload completo · C) Payload sin datos personales | Privacidad | **A** |
+| D-PAY-15 | ¿Cómo se modela el cobro con tarjeta en mostrador? | A) Dos medios, débito y crédito · B) Un medio «tarjeta» · C) Un medio «tarjeta» con subtipo | Medios, Caja, reportes | **A**: el cierre y los reportes los separan sin campo nuevo |
+| D-PAY-16 | ¿Cómo se registra? | A) A mano con número de cupón obligatorio · B) A mano sin cupón · C) Integración con posnet (Point, Clover) | Mostrador, integraciones | **A**; la integración con posnet es una decisión aparte |
+| D-PAY-17 | ¿Cuotas y recargo? | A) No por ahora · B) Guardar cuotas sin recargo · C) Cuotas con recargo sobre el precio | Precios, facturación | **A**: el recargo toca el cálculo de precio y la factura |
+| D-PAY-18 | ¿Comisión del procesador? | A) `comision` en 0 hasta la conciliación · B) Porcentaje fijo configurable · C) Carga manual por cobro | Payments, Contabilidad | **A**, ligado a D-PAY-06 |
+| D-PAY-19 | ¿Qué pasa en Caja? | A) Sin `MovimientoCaja`, sin exigir caja, suma en «Cobros no efectivo» · B) Movimiento en caja como el efectivo · C) Exigir caja abierta sin movimiento | Caja | **A**: la tarjeta no es plata del cajón (ADR-010, INV-CASH-003) |
+| D-PAY-20 | ¿Cómo se reintegra al anular o devolver? | A) En el posnet, confirmado a mano en la bandeja de reembolsos · B) En efectivo desde la caja · C) A elección del vendedor | Ventas, Devoluciones, Caja | **A**, como transferencia; nunca en efectivo |
 
 ### 37.3 Decisiones tomadas (Owner, 2026-12-17)
 
@@ -1131,6 +1146,25 @@ El Owner aprobó todas las opciones recomendadas. Ninguna está implementada: ca
 
 Orden de implementación sugerido: D-PAY-07 → D-PAY-11 → D-PAY-13 (+ vista de D-PAY-05) → D-PAY-12 → D-PAY-02 → D-PAY-03 → D-PAY-04 → D-PAY-10 → D-PAY-14.
 
+### 37.4 Decisiones de tarjeta en mostrador (Owner, 2026-12-17)
+
+El Owner aprobó las 6 opciones recomendadas para cobrar con tarjeta en el mostrador. Ninguna está implementada. El checkout online no cambia: sigue cobrando tarjetas por Mercado Pago (BR-PAY-017).
+
+**AS-IS verificado en código** (`origin/main` `b100a04`): los medios válidos del mostrador son `efectivo`, `transferencia` y `QR` (`create-sale.dto.ts`, `quote-sale.dto.ts`, `create-sale-payment.dto.ts`, `exchange-devolucion.dto.ts`); solo efectivo exige caja abierta; al anular, los cobros no efectivo pasan a reembolsos manuales; `Pago.comision` existe y no se usa; `NON_CASH_METHODS` de Caja es `['transferencia','QR']`; el panel exige referencia de 3 o más caracteres para los cobros no efectivo; los descuentos por medio de pago cubren solo efectivo y transferencia; no hay integración con posnet.
+
+| ID | Decisión aprobada | Consecuencia |
+|---|---|---|
+| D-PAY-15 | A — débito y crédito son dos medios | `tarjeta_debito` y `tarjeta_credito` se suman a los `@IsIn` de venta, cotización, cobro, listado, reembolso y cambio; Caja y reportes los muestran por separado (BR-PAY-028) |
+| D-PAY-16 | A — registro manual con número de cupón obligatorio | El cupón va en `Pago.referencia`; el panel lo pide como la referencia de transferencia/QR (BR-PAY-029). La integración con posnet queda para otra decisión |
+| D-PAY-17 | A — sin cuotas ni recargo por ahora | Sin campos nuevos; tarjeta no entra en los descuentos por medio de pago (BR-PAY-030) |
+| D-PAY-18 | A — `comision` en 0 hasta la conciliación | Se revisa junto con D-PAY-06 (BR-PAY-031) |
+| D-PAY-19 | A — sin `MovimientoCaja` y sin exigir caja | `NON_CASH_METHODS` suma los dos medios; «Ventas del turno» ya los cuenta (BR-PAY-032, D-CASH-28) |
+| D-PAY-20 | A — reintegro en el posnet, confirmado a mano | Mismo camino que transferencia: reembolso manual pendiente y confirmación en la bandeja; un cobro con tarjeta no se devuelve en efectivo (BR-PAY-033) |
+
+Migraciones: ninguna. `Pago.medio` es texto y `comision` ya existe.
+
+Orden de implementación sugerido: D-PAY-15 + D-PAY-16 + D-PAY-19 en un PR (API, panel y Caja) → D-PAY-20 (anulación y devoluciones) → reportes por medio.
+
 ## 38. Matriz de trazabilidad
 
 | Regla | Proceso | Entidad | Endpoint | Vista | Prueba / UAT |
@@ -1147,6 +1181,9 @@ Orden de implementación sugerido: D-PAY-07 → D-PAY-11 → D-PAY-13 (+ vista d
 | BR-PAY-021 | PR-SAL anulación | `Pago` | `POST /ventas/:id/anular` | PAY-V02 | SV7-H-18e |
 | BR-PAY-022 | PR-PAY-08 | `AplicacionPago` | PENDIENTE | PAY-V08 | — |
 | BR-PAY-024 | PR-PAY-01 | `Venta`, `Pago` | `POST /ventas` | PAY-V03 | SV7-H-18f |
+| BR-PAY-028/029 | PR-PAY-01 | `Pago` | `POST /ventas`, `POST /ventas/:id/pagos` | PAY-V03 | PENDIENTE (PR de tarjeta) |
+| BR-PAY-032 | PR-PAY-01 | `Pago` | idem, `GET /caja/turnos/:id` | PAY-V03, Caja | PENDIENTE (PR de tarjeta) |
+| BR-PAY-033 | PR-SAL anulación, PR-PAY-05 | `Pago`, `Reembolso` | `POST /ventas/:id/anular`, devoluciones | PAY-V06 | PENDIENTE (PR de tarjeta) |
 
 ## 39. Diagramas de secuencia
 
