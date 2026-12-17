@@ -29,19 +29,27 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-17, actualizado tras #585–#588)
+## Resumen (2026-12-17, actualizado tras SSD-PRF-001 v0.2)
 
 | Nivel SSD | Módulos |
 |---|---|
-| 🟩 Completo | 5 |
-| 🟧 Compacto | 6 |
+| 🟩 Completo | 6 |
+| 🟧 Compacto | 5 |
 | 🟨 SPEC base | 17 |
 | ⬜ No escrito | 9 |
 | **Total** | **37** |
 
+| Prioridad | Módulos |
+|---|---|
+| P0 | 6 |
+| P1 | 10 |
+| P2 | 10 |
+| P3 | 11 |
+| **Total** | **37** |
+
 ## Orden de trabajo sugerido
 
-1. ~~SSD-COL-001 Colaboraciones~~ (hecho, #588). Ahora: servicio de Perfiles (M05).
+1. ~~SSD-COL-001 Colaboraciones~~ (hecho, #588). ~~SSD-PRF-001 al esqueleto `ssd-modulo`~~ (hecho). Ahora: decidir D-PRF-07..12 y programar el servicio de Perfiles (M05).
 2. Pedidos completo, que absorbe la adenda de captura.
 3. Identidad completo, que absorbe IAM-002.
 4. Inventario y Catálogo, intercalados con Trabajo y Comisiones de vendedores.
@@ -55,7 +63,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M02 | Identidad y acceso | SPEC-IAM-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber IAM-002 y las capacidades | — |
 | M03 | Arquitectura y contrato de eventos | SSD-RED-000 | Transversal | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
 | M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008) | P0 | Volver a medir C2/C3/C4 en prod (solo lectura) antes del PR 4; luego se absorbe en IAM-001 | #584, #585, #586 |
-| M05 | N1 Perfiles de la Red | SSD-PRF-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (tablas + RLS por persona en #589) | P0 | Servicio de perfiles: crear, editar, publicar, página pública @alias, anonimizar al borrar cuenta | #584, #589 |
+| M05 | N1 Perfiles de la Red | SSD-PRF-001 (+ BPMN) | App Cliente | Red | 🟩 | PENDIENTES (6) (D-PRF-07..12; 01-06 APROBADAS 2026-12-17) | IN_PROGRESS (tablas + RLS por persona en #589) | P0 | Decidir D-PRF-07..12; después programar el servicio, empezando por el borrado de cuenta con perfil (D-PRF-09) | #584, #589, A verificar |
 | M06 | N3 Colaboraciones | SSD-COL-001 | Ambos | Red | 🟩 | APROBADAS 2026-12-17 (01-11 A, 12 B) | NOT_STARTED | P0 | Programar después de PRF, CRE y ATR | #588 |
 | M07 | Caja | SPEC-CASH-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-15 | IN_PROGRESS (D-CASH) | P1 | Terminar D-CASH; D-CASH-13 espera el outbox D2 | #521, #526, #581 |
 | M08 | Ventas | SPEC-SAL-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
