@@ -9,20 +9,22 @@ datasource db {
 }
 
 model AperturaCaja {
-  id             String           @id @default(uuid())
-  businessId     String
-  cajaId         String
-  usuarioId      String
-  montoInicial   Decimal          @db.Decimal(18, 2)
-  fechaApertura  DateTime         @default(now())
-  fechaCierre    DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  Caja           Caja             @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  ArqueoCaja     ArqueoCaja[]
-  CierreCaja     CierreCaja?
-  MovimientoCaja MovimientoCaja[]
+  id                 String           @id @default(uuid())
+  businessId         String
+  cajaId             String
+  usuarioId          String
+  montoInicial       Decimal          @db.Decimal(18, 2)
+  /// BR-CASH-043 / D-CASH-25: why the opening amount differs from the last closing (3-200).
+  motivoMontoInicial String?
+  fechaApertura      DateTime         @default(now())
+  fechaCierre        DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  Caja               Caja             @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario            Usuario          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ArqueoCaja         ArqueoCaja[]
+  CierreCaja         CierreCaja?
+  MovimientoCaja     MovimientoCaja[]
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])

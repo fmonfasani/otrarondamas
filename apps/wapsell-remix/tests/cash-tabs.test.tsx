@@ -6,7 +6,7 @@ import { loader as summaryLoader } from '../app/routes/_business.panel.caja';
 import { loader as countLoader } from '../app/routes/_business.panel.caja_.arqueo';
 import { loader as closingsLoader } from '../app/routes/_business.panel.caja_.cierres';
 import { loader as movementsLoader } from '../app/routes/_business.panel.caja_.movimientos';
-import { currentShiftOwner, latestMovements, type CashStatus, type ShiftRow } from '../app/utils/cash';
+import { currentShiftOwner, latestMovements, openingNeedsReason, type CashStatus, type ShiftRow } from '../app/utils/cash';
 import { ok, runRoute, sessionCookie, stubApi, toResponse } from './helpers/route';
 
 // Caja on the marco estándar: tabs Caja, Movimientos, Arqueo and Cierres, each asking the API
@@ -97,6 +97,15 @@ describe('Caja tab parts', () => {
     expect(render('counted')).toMatch(/href="\/panel\/caja\/arqueo"[^>]*>Cerrar caja/);
     expect(render('open')).toContain('Neto del turno');
     expect(render('open')).toMatch(/900/);
+  });
+
+  it('asks for a reason only when the opening amount differs from the last closing (D-CASH-25)', () => {
+    expect(openingNeedsReason(null, 500)).toBe(false);
+    expect(openingNeedsReason(undefined, 500)).toBe(false);
+    expect(openingNeedsReason(1500.5, 1500.5)).toBe(false);
+    expect(openingNeedsReason(0.1 + 0.2, 0.3)).toBe(false);
+    expect(openingNeedsReason(1500, 1000)).toBe(true);
+    expect(openingNeedsReason(0, 200)).toBe(true);
   });
 
   it('previews the newest movements first and finds who opened the current shift', () => {

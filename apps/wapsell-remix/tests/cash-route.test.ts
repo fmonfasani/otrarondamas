@@ -36,6 +36,24 @@ describe('cash route', () => {
     expect(init.body).toBe(JSON.stringify({ montoInicial: 5000.5 }));
   });
 
+  it('asks why the opening amount differs from the last closing before calling the API (D-CASH-25)', async () => {
+    const response = await post({ intent: 'open', montoInicial: '1000', montoSugerido: '1500.5', motivoMontoInicial: ' ab ' });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: expect.stringMatching(/último cierre/) });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens with the last closing amount and no reason, or with another amount and its reason (D-CASH-25)', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'a-2' }));
+    await post({ intent: 'open', montoInicial: '1500,50', montoSugerido: '1500.5', motivoMontoInicial: '' });
+    expect((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body).toBe(JSON.stringify({ montoInicial: 1500.5 }));
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'u-1' })).mockResolvedValueOnce(ok({ id: 'a-3' }));
+    await post({ intent: 'open', montoInicial: '1000', montoSugerido: '1500.5', motivoMontoInicial: ' Cambio para el banco ' });
+    expect((vi.mocked(fetch).mock.calls[3][1] as RequestInit).body).toBe(
+      JSON.stringify({ montoInicial: 1000, motivoMontoInicial: 'Cambio para el banco' }),
+    );
+  });
+
   it('rejects a non-positive amount without calling the API', async () => {
     const response = await post({ intent: 'movement', tipo: 'Gasto', monto: '0' });
     expect(response.status).toBe(400);

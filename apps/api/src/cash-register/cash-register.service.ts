@@ -21,6 +21,7 @@ import { recordAudit } from '../auditoria/audit-catalog';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
 import { nonCashSummary, nonCashWhere } from './non-cash-summary';
+import { openingReason } from './opening-amount';
 
 // D-CASH-02 (Owner, 2026-12-15): each business sets its own threshold (Caja.umbralDiferencia,
 // 5000 by default, the old fixed reference). Strict '>' as before: a difference equal to the
@@ -143,7 +144,31 @@ export class CashRegisterService {
       cobrosNoEfectivo: opening
         ? await this.nonCashOfShift(companyId, opening.fechaApertura, null)
         : null,
+      // BR-CASH-043 / D-CASH-25: with the register closed, the amount the next opening starts from.
+      montoSugerido: opening
+        ? null
+        : await this.lastClosingAmount(
+            this.prismaFactory.forCompany(companyId),
+            companyId,
+            cashRegister.id,
+          ),
     };
+  }
+
+  /** BR-CASH-043: final amount of the register's last closing, or null before the first one. */
+  private async lastClosingAmount(
+    client: CashTx,
+    companyId: string,
+    cashRegisterId: string,
+  ): Promise<number | null> {
+    // Plain or Business-scoped client (see lockCashRegister): same delegate at runtime.
+    const db = client as Prisma.TransactionClient;
+    const last = await db.cierreCaja.findFirst({
+      where: { businessId: companyId, AperturaCaja: { cajaId: cashRegisterId } },
+      orderBy: { fechaCierre: 'desc' },
+      select: { montoFinal: true },
+    });
+    return last ? Number(last.montoFinal) : null;
   }
 
   /**
@@ -215,6 +240,7 @@ export class CashRegisterService {
       select: {
         id: true,
         montoInicial: true,
+        motivoMontoInicial: true,
         fechaApertura: true,
         fechaCierre: true,
         Usuario: { select: { nombre: true } },
@@ -258,6 +284,7 @@ export class CashRegisterService {
       id: shift.id,
       abiertoPor: shift.Usuario?.nombre ?? null,
       montoInicial: shift.montoInicial,
+      motivoMontoInicial: shift.motivoMontoInicial,
       fechaApertura: shift.fechaApertura,
       fechaCierre: shift.fechaCierre,
       cierre: shift.CierreCaja
@@ -336,12 +363,20 @@ export class CashRegisterService {
       if (existing) {
         throw new ConflictException('Ya hay una apertura de caja vigente para esta empresa');
       }
+      // BR-CASH-043 / D-CASH-25: a different amount from the last closing needs a reason.
+      const montoUltimoCierre = await this.lastClosingAmount(tx, companyId, cashRegister.id);
+      const motivoMontoInicial = openingReason(
+        montoUltimoCierre,
+        dto.montoInicial,
+        dto.motivoMontoInicial,
+      );
       const opening = await tx.aperturaCaja.create({
         data: {
           businessId: companyId,
           cajaId: cashRegister.id,
           usuarioId: userId,
           montoInicial: dto.montoInicial,
+          ...(motivoMontoInicial ? { motivoMontoInicial } : {}),
         },
       });
       await tx.caja.update({ where: { id: cashRegister.id }, data: { estado: 'ABIERTA' } });
@@ -349,7 +384,11 @@ export class CashRegisterService {
         accion: 'CAJA_ABIERTA',
         entidad: 'AperturaCaja',
         entidadId: opening.id,
-        despues: { montoInicial: Number(opening.montoInicial) },
+        despues: {
+          montoInicial: Number(opening.montoInicial),
+          ...(montoUltimoCierre === null ? {} : { montoUltimoCierre }),
+          ...(motivoMontoInicial ? { motivoMontoInicial } : {}),
+        },
       });
       return opening;
     });

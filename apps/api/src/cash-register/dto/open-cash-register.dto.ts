@@ -1,4 +1,4 @@
-import { IsNumber, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 /* eslint-disable indent */
 export class OpenCashRegisterDto {
@@ -6,4 +6,11 @@ export class OpenCashRegisterDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   montoInicial: number;
+
+  // BR-CASH-043 / D-CASH-25: required by the service only when the amount differs from the last
+  // closing (3 to 200 characters).
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  motivoMontoInicial?: string;
 }
