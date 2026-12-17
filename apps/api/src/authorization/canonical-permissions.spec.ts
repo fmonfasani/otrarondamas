@@ -23,8 +23,8 @@ import {
 describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
-  it('has 43 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054)', () => {
-    expect(PERMISSIONS).toHaveLength(43);
+  it('has 44 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06)', () => {
+    expect(PERMISSIONS).toHaveLength(44);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
@@ -67,6 +67,7 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       const notVendedor: Permission[] = [
         'ORDER_CANCEL',
         'SALES_CANCEL',
+        'SALES_ADJUST',
         'REFUNDS_MANAGE',
         'CASH_ADJUST',
         'CASH_WITHDRAW',

@@ -38,6 +38,9 @@ const REQUIRED_PERMISSION_BY_OPERATION: Record<
   // Encargado de local template — no longer by caja.gastos, which every
   // seller holds.
   'caja.cierreConDiferencia': 'CASH_ADJUST',
+  // D-SAL-06 (Owner, 2026-12-16): a manual discount over the business's cap is authorized by
+  // SALES_ADJUST — Owner, Admin and the Encargado de local template.
+  'ventas.descuentoSobreTope': 'SALES_ADJUST',
 };
 
 /** The one call `record` needs; a company-scoped client or a transaction both fit. */

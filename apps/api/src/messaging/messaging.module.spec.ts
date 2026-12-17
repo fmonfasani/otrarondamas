@@ -6,6 +6,12 @@ await jest.unstable_mockModule('../auth/auth-jwt.module', () => ({
   AuthJwtModule: class AuthJwtModuleMock {},
 }));
 
+// Sales (D-SAL-06) asks AuthorizationsModule who authorizes a discount; that module pulls the
+// whole AuthModule (Google OAuth config). This spec only checks Messaging's own wiring.
+await jest.unstable_mockModule('../authorizations/authorizations.module', () => ({
+  AuthorizationsModule: class AuthorizationsModuleMock {},
+}));
+
 await jest.unstable_mockModule('./messaging.gateway', () => ({
   MessagingGateway: class MessagingGatewayMock {},
 }));

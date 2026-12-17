@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +23,8 @@ import { QuoteSaleDto } from './dto/quote-sale.dto';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
+import { AuthorizationsService } from '../authorizations/authorizations.service';
+import { recordAudit } from '../auditoria/audit-catalog';
 
 /** The calendar day in Argentina, YYYY-MM-DD. */
 const businessDay = (at: Date) =>
@@ -81,6 +84,20 @@ export function returnStatusOf(
   return allReturned ? 'DEVUELTA' : 'PARCIALMENTE_DEVUELTA';
 }
 
+/** D-SAL-06: the sales settings of a business, kept in Empresa.configuracion.ventas. */
+export type SalesSettings = { topeDescuentoManual: number };
+
+export function salesSettingsOf(configuracion: Prisma.JsonValue | null): SalesSettings {
+  const raw = ((configuracion ?? {}) as { ventas?: Record<string, unknown> }).ventas ?? {};
+  const cap = raw.topeDescuentoManual;
+  return {
+    topeDescuentoManual:
+      typeof cap === 'number' && Number.isFinite(cap) && cap > 0
+        ? Math.min(100, Math.round(cap * 100) / 100)
+        : 0,
+  };
+}
+
 @Injectable()
 export class SalesService {
   constructor(
@@ -88,6 +105,7 @@ export class SalesService {
     private readonly inventoryService: InventoryService,
     private readonly loyaltyService: LoyaltyService,
     private readonly customersService: CustomersService,
+    @Optional() private readonly authorizationsService?: AuthorizationsService,
   ) {}
 
   // Inc-2: subtotal per line with Decimal, round half up to 2 decimals.
@@ -111,6 +129,7 @@ export class SalesService {
       presentacionId?: string;
       cantidad: number;
       descuentoItem?: number;
+      motivoDescuento?: string;
     }>,
     customerId?: string,
     paymentMethod?: string,
@@ -125,8 +144,6 @@ export class SalesService {
       const product = productById.get(item.productoId);
       if (!product) throw new NotFoundException('PRODUCTO_NO_ENCONTRADO');
       if (!product.activo) throw new UnprocessableEntityException('PRODUCTO_INACTIVO');
-      if (item.descuentoItem && item.descuentoItem > 0)
-        throw new ForbiddenException('DESCUENTO_NO_AUTORIZADO');
     }
 
     // Mercadería F1c: the presentations sold, active and of the same product; each line goes to
@@ -209,6 +226,100 @@ export class SalesService {
     });
   }
 
+  /**
+   * D-SAL-06 (SSD-SAL-001 §37.3): the manual discounts of a sale. Each one is in pesos, never more
+   * than what the line costs after its automatic discount, and needs a reason when the sale is
+   * recorded. `overCap` = some line's discount is over the business's cap (a percent of that line).
+   */
+  private async manualDiscounts(
+    companyId: string,
+    items: ReadonlyArray<{
+      productoId: string;
+      cantidad: number | string;
+      precioUnitario: Prisma.Decimal | number | string;
+      descuentoFidelizacionPorcentaje?: Prisma.Decimal | number | string | null;
+      descuentoItem?: number;
+      motivoDescuento?: string;
+    }>,
+    requireReason: boolean,
+  ) {
+    const capPct = await this.discountCapOf(companyId);
+    const lines: Array<{ productoId: string; monto: string; porcentaje: string; motivo: string }> =
+      [];
+    let overCap = false;
+    for (const item of items) {
+      const discount = new Prisma.Decimal(item.descuentoItem ?? 0);
+      if (discount.lessThanOrEqualTo(0)) continue;
+      const reason = item.motivoDescuento?.trim() ?? '';
+      if (requireReason && reason.length < 3) {
+        throw new BadRequestException('MOTIVO_DESCUENTO_REQUERIDO');
+      }
+      const lineAmount = this.calculateLineSubtotal(
+        new Prisma.Decimal(item.precioUnitario.toString()),
+        new Prisma.Decimal(item.cantidad),
+        item.descuentoFidelizacionPorcentaje
+          ? new Prisma.Decimal(item.descuentoFidelizacionPorcentaje.toString())
+          : null,
+        new Prisma.Decimal(0),
+      );
+      if (discount.greaterThan(lineAmount)) throw new BadRequestException('DESCUENTO_EXCEDE_LINEA');
+      const percent = lineAmount.isZero()
+        ? new Prisma.Decimal(100)
+        : discount.dividedBy(lineAmount).times(100).toDecimalPlaces(2);
+      if (percent.greaterThan(capPct)) overCap = true;
+      lines.push({
+        productoId: item.productoId,
+        monto: discount.toDecimalPlaces(2).toString(),
+        porcentaje: percent.toString(),
+        motivo: reason,
+      });
+    }
+    return { capPct: capPct.toString(), overCap, lines };
+  }
+
+  /** D-SAL-06: the business's cap, kept in Empresa.configuracion.ventas; 0 = every discount asks. */
+  private async discountCapOf(companyId: string): Promise<Prisma.Decimal> {
+    const business = await this.prismaFactory
+      .forCompany(companyId)
+      .empresa.findUnique({ where: { id: companyId }, select: { configuracion: true } });
+    return new Prisma.Decimal(salesSettingsOf(business?.configuracion ?? null).topeDescuentoManual);
+  }
+
+  /** D-SAL-06: GET /ventas/configuracion. */
+  async getSettings(companyId: string) {
+    const business = await this.prismaFactory
+      .forCompany(companyId)
+      .empresa.findUnique({ where: { id: companyId }, select: { configuracion: true } });
+    return salesSettingsOf(business?.configuracion ?? null);
+  }
+
+  /** D-SAL-06: PUT /ventas/configuracion — the cap, kept in configuracion.ventas, audited. */
+  updateSettings(companyId: string, userId: string, data: SalesSettings) {
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const before = salesSettingsOf(business.configuracion);
+      const after = salesSettingsOf({ ventas: data } as Prisma.JsonValue);
+      const current = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...current, ventas: after } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'VENTAS_TOPE_DESCUENTO',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: before,
+        despues: after,
+      });
+      return after;
+    });
+  }
+
   // Inc-3 (D-VTA-07/A): checks whether there is a current cash register
   // opening. The company may have no cash register configured (initial
   // startup) — in that case it is treated as a closed cash register.
@@ -222,7 +333,7 @@ export class SalesService {
     return !!opening;
   }
 
-  async create(dto: CreateSaleDto, companyId: string, userId: string) {
+  async create(dto: CreateSaleDto, companyId: string, userId: string, canAdjust = false) {
     // Inc-1: idempotencia
     if (dto.idempotencyKey) {
       const db = this.prismaFactory.forCompany(companyId);
@@ -257,6 +368,23 @@ export class SalesService {
     const discountedMethod = itemsWithPrice.some((item) => item.origenPrecio === 'MEDIO_PAGO')
       ? (dto.medioPago ?? null)
       : null;
+
+    // D-SAL-06: manual discounts — each with its reason, never more than the line; over the cap
+    // they need SALES_ADJUST, the seller's own or the credentials of whoever authorizes.
+    const discounts = await this.manualDiscounts(companyId, itemsWithPrice, true);
+    let discountAuthorizer: { id: string } | null = null;
+    if (discounts.overCap && !canAdjust) {
+      if (!dto.autorizacionDescuento) {
+        throw new ForbiddenException('DESCUENTO_REQUIERE_AUTORIZACION');
+      }
+      if (!this.authorizationsService)
+        throw new ForbiddenException('DESCUENTO_REQUIERE_AUTORIZACION');
+      discountAuthorizer = await this.authorizationsService.verifyAuthorizer(
+        companyId,
+        { operacion: 'ventas.descuentoSobreTope', ...dto.autorizacionDescuento },
+        [userId],
+      );
+    }
 
     // Inc-2: total with Decimal
     const total = itemsWithPrice.reduce((acc, item) => {
@@ -297,6 +425,10 @@ export class SalesService {
               cantidad: new Prisma.Decimal(item.cantidad),
               precioUnitario: new Prisma.Decimal(item.precioUnitario.toString()),
               descuentoItem: new Prisma.Decimal(item.descuentoItem ?? 0),
+              motivoDescuento:
+                item.descuentoItem && item.descuentoItem > 0
+                  ? (item.motivoDescuento?.trim() ?? null)
+                  : null,
               descuentoFidelizacionPorcentaje: item.descuentoFidelizacionPorcentaje
                 ? new Prisma.Decimal(item.descuentoFidelizacionPorcentaje.toString())
                 : null,
@@ -322,10 +454,26 @@ export class SalesService {
             total: total.toString(),
             canal: dto.canal,
             items: dto.items.length,
+            // D-SAL-06: every manual discount, its reason and, over the cap, who authorized it.
+            ...(discounts.lines.length
+              ? {
+                  descuentos: discounts.lines,
+                  topeDescuento: discounts.capPct,
+                  ...(discountAuthorizer ? { descuentoAutorizadoPor: discountAuthorizer.id } : {}),
+                }
+              : {}),
           },
           ventaId: sale.id,
         },
       });
+      if (discountAuthorizer && this.authorizationsService) {
+        await this.authorizationsService.record(tx, companyId, discountAuthorizer.id, {
+          operacion: 'ventas.descuentoSobreTope',
+          entidadAfectada: 'Venta',
+          entidadId: sale.id,
+          motivo: discounts.lines.map((l) => l.motivo).join(' · '),
+        });
+      }
 
       // OR-B4-049: the counter cannot sell what confirmed orders reserved.
       const reserved = await reservedByProduct(
@@ -424,7 +572,14 @@ export class SalesService {
       .reduce((acc, l) => acc.plus(new Prisma.Decimal(l.subtotal)), new Prisma.Decimal(0))
       .toDecimalPlaces(2);
 
-    return { lineas: lines, total: total.toString() };
+    // D-SAL-06: the counter learns before charging whether the discounts need authorization.
+    const discounts = await this.manualDiscounts(companyId, itemsWithPrice, false);
+    return {
+      lineas: lines,
+      total: total.toString(),
+      topeDescuento: discounts.capPct,
+      descuentoSobreTope: discounts.overCap,
+    };
   }
 
   // Inc-3 (RF-VTA-14, RF-VTA-15, RF-VTA-16): record a payment on a sale.

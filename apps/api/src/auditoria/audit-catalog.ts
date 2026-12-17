@@ -79,6 +79,7 @@ export type AuditAction =
   | 'LEGAJO_APROBADO'
   | 'AUDITORIA_EXPORTADA'
   | 'VENTA_ANULADA'
+  | 'VENTAS_TOPE_DESCUENTO'
   | 'MFA_ACTIVADO'
   | 'MFA_DESACTIVADO'
   | 'MFA_RESETEADO'
@@ -146,6 +147,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   LEGAJO_APROBADO: { tema: 'equipo', nombre: 'Aprobó un legajo' },
   AUDITORIA_EXPORTADA: { tema: 'otros', nombre: 'Descargó la auditoría' },
   VENTA_ANULADA: { tema: 'ventas', nombre: 'Anuló una venta' },
+  VENTAS_TOPE_DESCUENTO: { tema: 'ventas', nombre: 'Cambió el tope de descuento manual' },
   MFA_ACTIVADO: { tema: 'accesos', nombre: 'Activó la verificación en dos pasos' },
   MFA_DESACTIVADO: { tema: 'accesos', nombre: 'Desactivó la verificación en dos pasos' },
   MFA_RESETEADO: { tema: 'accesos', nombre: 'Reseteó la verificación en dos pasos de alguien' },

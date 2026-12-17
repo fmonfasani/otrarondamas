@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   'SALES_VIEW',
   'SALES_CREATE',
   'SALES_CANCEL',
+  'SALES_ADJUST', // D-SAL-06: manual discounts over the business's cap, and the cap itself
   'REFUNDS_MANAGE',
   'RETURNS_VIEW', // OR-B4-025
   'RETURNS_RECEIVE', // OR-B4-035 rule 11: receive and inspect returned products (no money)
@@ -67,6 +68,7 @@ export const HIGH_SENSITIVITY: readonly Permission[] = [
   'ORDER_CONFIRM',
   'ORDER_CANCEL',
   'SALES_CANCEL',
+  'SALES_ADJUST',
   'REFUNDS_MANAGE',
   'INVENTORY_ADJUST',
   'CASH_ADJUST',
@@ -214,6 +216,7 @@ export const LEGACY_PERMISSION_MAP: Readonly<
   'ventas.anular': ['SALES_CANCEL'],
   'ventas.eliminar': ['SALES_CANCEL'],
   'sales.cancel': ['SALES_CANCEL'],
+  'ventas.descuento': ['SALES_ADJUST'],
   'ventas.editar': ['PAYMENTS_REGISTER'],
   'ventas.reembolsar': ['REFUNDS_MANAGE', 'PAYMENTS_REFUND'],
   'payments.process_refunds': ['REFUNDS_MANAGE', 'PAYMENTS_REFUND'],

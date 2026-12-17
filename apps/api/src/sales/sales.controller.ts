@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { CreateSaleDto } from './dto/create-sale.dto';
 import { AnnulSaleDto } from './dto/annul-sale.dto';
 import { QuoteSaleDto } from './dto/quote-sale.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
+import { UpdateSalesSettingsDto } from './dto/update-sales-settings.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -76,7 +78,34 @@ export class SalesController {
       throw new ForbiddenException('PERMISO_COBRO_REQUERIDO');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return this.salesService.create(dto, companyId, user.id);
+    // D-SAL-06: whoever holds SALES_ADJUST may discount over the cap without anyone else.
+    return this.salesService.create(
+      dto,
+      companyId,
+      user.id,
+      hasCanonicalPermission(context.role, 'SALES_ADJUST'),
+    );
+  }
+
+  // D-SAL-06: the business's sales settings (the manual-discount cap). Routes before ':id'.
+  @RequirePermission('ventas.ver')
+  @CanonicalPermission('SALES_VIEW')
+  @Get('configuracion')
+  async getSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.getSettings(await this.resolveCompanyIdFromContext(user));
+  }
+
+  @CanonicalPermission('SALES_ADJUST')
+  @Put('configuracion')
+  async updateSettings(
+    @Body() dto: UpdateSalesSettingsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.salesService.updateSettings(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+      dto,
+    );
   }
 
   // D-SAL-02: void a counter sale the same day, with a reason.

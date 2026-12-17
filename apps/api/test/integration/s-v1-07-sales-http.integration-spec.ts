@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { createHmac, randomUUID } from 'crypto';
 import type { ChildProcess } from 'child_process';
 import * as net from 'net';
@@ -337,6 +338,15 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
   }, 120000);
 
   afterAll(async () => {
+    try {
+      await cleanUp();
+    } finally {
+      // Never leave the API running: a failed clean-up must not keep the shard waiting.
+      if (server && !server.killed) server.kill();
+    }
+  });
+
+  async function cleanUp() {
     const companies = [companyA.id, companyB.id];
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
     await prisma.aperturaCaja.deleteMany({ where: { cajaId: cashRegisterA.id } });
@@ -357,11 +367,12 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
+    // D-SAL-06: the discount authorizations point at the Owner who granted them.
+    await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
-    if (server && !server.killed) server.kill();
-  });
+  }
 
   // ------------------------------------------------------------------ auth
 
@@ -717,7 +728,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(item.reglaFidelizacionId).not.toBeNull();
   });
 
-  it('SV7-H-11: descuentoItem ≠ 0 → 403 DESCUENTO_NO_AUTORIZADO; producto inactivo → 422', async () => {
+  it('SV7-H-11: descuento sin motivo → 400, mayor que la línea → 400; producto inactivo → 422', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const inactive = await mkProduct(companyA.id, hierA, { activo: false });
     const batchA = await mkBatch(companyA.id, productA.id, 10);
@@ -725,7 +736,8 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     const key = randomUUID();
     const auth = bearer(legacyUserA.id, companyA.id);
 
-    const forbidden = await request(BASE)
+    // D-SAL-06: every manual discount carries its reason.
+    const noReason = await request(BASE)
       .post('/ventas')
       .set('Authorization', auth)
       .send({
@@ -733,8 +745,20 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         items: [{ productoId: productA.id, cantidad: 1, descuentoItem: 5 }],
         idempotencyKey: key,
       })
-      .expect(403);
-    expect(forbidden.body.message).toBe('DESCUENTO_NO_AUTORIZADO');
+      .expect(400);
+    expect(noReason.body.message).toBe('MOTIVO_DESCUENTO_REQUERIDO');
+    const tooMuch = await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({
+        canal: 'presencial',
+        items: [
+          { productoId: productA.id, cantidad: 1, descuentoItem: 11, motivoDescuento: 'Cliente' },
+        ],
+        idempotencyKey: key,
+      })
+      .expect(400);
+    expect(tooMuch.body.message).toBe('DESCUENTO_EXCEDE_LINEA');
     expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
     expect(await batchQuantity(batchA.id)).toBe(10);
 
@@ -744,6 +768,149 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .send({ canal: 'presencial', items: [{ productoId: inactive.id, cantidad: 1 }] })
       .expect(422);
     expect(unprocessable.body.message).toBe('PRODUCTO_INACTIVO');
+  });
+
+  // D-SAL-06 (SSD-SAL-001 §37.3): a seller discounts up to the business's cap; over it, an Owner,
+  // Admin or Encargado authorizes with their own credentials. SALES_ADJUST needs nobody.
+  it('SV7-H-11b: tope de descuento: el vendedor hasta el tope, por encima autoriza otro', async () => {
+    const product = await mkProduct(companyA.id, hierA);
+    await mkBatch(companyA.id, product.id, 100);
+    const owner = bearer(legacyUserA.id, companyA.id);
+    const line = (descuentoItem: number) => ({
+      productoId: product.id,
+      cantidad: 10, // $100
+      descuentoItem,
+      motivoDescuento: 'Cliente frecuente',
+    });
+
+    const vendedorUsuario = await prisma.usuario.create({
+      data: {
+        businessId: companyA.id,
+        nombre: `S-V1-07 HTTP vendedor ${suffix}`,
+        email: `s-v1-07-http-vendedor-${suffix}@example.test`,
+        activo: true,
+        rol: 'VENDEDOR',
+      },
+      select: { id: true },
+    });
+    await seedUsuarioPermissions(prisma, [vendedorUsuario.id], ['ventas.crear', 'ventas.ver']);
+    const vendedorUser = await prisma.user.create({
+      data: {
+        email: `s-v1-07-http-user-vendedor-${suffix}@example.test`,
+        nombre: 'S V1-07 HTTP vendedor',
+        usuarioId: vendedorUsuario.id,
+      },
+      select: { id: true },
+    });
+    userIds.push(vendedorUser.id);
+    await prisma.membership.create({
+      data: {
+        userId: vendedorUser.id,
+        businessId: companyA.id,
+        role: 'VENDEDOR',
+        status: 'ACTIVE',
+      },
+    });
+    const vendedor = bearer(vendedorUsuario.id, companyA.id);
+    const ownerEmail = `s-v1-07-http-a-${suffix}@example.test`;
+    const ownerSecret = randomUUID();
+    await prisma.usuario.update({
+      where: { id: legacyUserA.id },
+      data: { passwordHash: await bcrypt.hash(ownerSecret, 4) },
+    });
+
+    try {
+      await request(BASE)
+        .put('/ventas/configuracion')
+        .set('Authorization', owner)
+        .send({ topeDescuentoManual: 10 })
+        .expect(200);
+      const settings = await request(BASE)
+        .get('/ventas/configuracion')
+        .set('Authorization', vendedor)
+        .expect(200);
+      expect(settings.body).toEqual({ topeDescuentoManual: 10 });
+      if (AUTHZ_ENFORCE) {
+        await request(BASE)
+          .put('/ventas/configuracion')
+          .set('Authorization', vendedor)
+          .send({ topeDescuentoManual: 90 })
+          .expect(403);
+      }
+
+      // Within the cap: 5 % of the line.
+      const within = await request(BASE)
+        .post('/ventas')
+        .set('Authorization', vendedor)
+        .send({ canal: 'presencial', items: [line(5)] })
+        .expect(201);
+      expect(within.body.total).toBe('95');
+      const item = await prisma.ventaItem.findFirstOrThrow({ where: { ventaId: within.body.id } });
+      expect(item.motivoDescuento).toBe('Cliente frecuente');
+
+      // Over the cap: the quote warns, the sale asks for someone else.
+      const quote = await request(BASE)
+        .post('/ventas/cotizacion')
+        .set('Authorization', vendedor)
+        .send({ canal: 'presencial', items: [line(50)] })
+        .expect(200);
+      expect(quote.body).toMatchObject({ topeDescuento: '10', descuentoSobreTope: true });
+      const asks = await request(BASE)
+        .post('/ventas')
+        .set('Authorization', vendedor)
+        .send({ canal: 'presencial', items: [line(50)] })
+        .expect(403);
+      expect(asks.body.message).toBe('DESCUENTO_REQUIERE_AUTORIZACION');
+      await request(BASE)
+        .post('/ventas')
+        .set('Authorization', vendedor)
+        .send({
+          canal: 'presencial',
+          items: [line(50)],
+          autorizacionDescuento: { email: ownerEmail, password: randomUUID() },
+        })
+        .expect(401);
+
+      const authorized = await request(BASE)
+        .post('/ventas')
+        .set('Authorization', vendedor)
+        .send({
+          canal: 'presencial',
+          items: [line(50)],
+          autorizacionDescuento: { email: ownerEmail, password: ownerSecret },
+        })
+        .expect(201);
+      expect(authorized.body.total).toBe('50');
+      const authorization = await prisma.autorizacion.findFirstOrThrow({
+        where: { entidadId: authorized.body.id },
+      });
+      expect(authorization).toMatchObject({
+        operacion: 'ventas.descuentoSobreTope',
+        autorizadorId: legacyUserA.id,
+      });
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { entidadId: authorized.body.id, accion: 'CREATE' },
+      });
+      expect(audit.valoresPosteriores).toMatchObject({
+        descuentoAutorizadoPor: legacyUserA.id,
+        descuentos: [{ monto: '50', porcentaje: '50', motivo: 'Cliente frecuente' }],
+      });
+
+      // SALES_ADJUST (the Owner) discounts over the cap without anyone else.
+      if (AUTHZ_ENFORCE) {
+        await request(BASE)
+          .post('/ventas')
+          .set('Authorization', owner)
+          .send({ canal: 'presencial', items: [line(50)] })
+          .expect(201);
+      }
+    } finally {
+      await request(BASE)
+        .put('/ventas/configuracion')
+        .set('Authorization', owner)
+        .send({ topeDescuentoManual: 0 });
+      await prisma.usuario.update({ where: { id: legacyUserA.id }, data: { passwordHash: null } });
+    }
   });
 
   it('SV7-H-12 (idempotencia cross-tenant, D-SAL-12): B reusando la key de A crea su propia venta y nada se filtra', async () => {

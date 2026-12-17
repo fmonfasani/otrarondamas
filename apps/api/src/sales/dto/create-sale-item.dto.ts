@@ -1,4 +1,4 @@
-import { IsNumber, IsPositive, IsUUID, IsOptional, Min } from 'class-validator';
+import { IsNumber, IsPositive, IsString, IsUUID, IsOptional, Length, Min } from 'class-validator';
 
 /* eslint-disable indent */
 export class CreateSaleItemDto {
@@ -15,8 +15,15 @@ export class CreateSaleItemDto {
   @IsPositive()
   cantidad: number;
 
+  /** D-SAL-06: manual discount of the line, in pesos. Over the business's cap it needs SALES_ADJUST. */
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   descuentoItem?: number;
+
+  /** D-SAL-06: why the line was discounted; required on the sale when descuentoItem > 0. */
+  @IsOptional()
+  @IsString()
+  @Length(3, 200)
+  motivoDescuento?: string;
 }
