@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barHeights, dayLabel, methodName, periodFrom, todayAR, variationText } from '../app/utils/reports';
+import { barHeights, dayLabel, methodName, periodFrom, todayAR, variationText, busyHours, hourLabel } from '../app/utils/reports';
 
 /** OR-B4-036 — Reportes helpers. */
 describe('reports helpers', () => {
@@ -35,5 +35,16 @@ describe('reports helpers', () => {
     expect(barHeights([{ vendido: 0 }])).toEqual([0]);
     expect(methodName('QR')).toBe('QR / billetera');
     expect(methodName('otro')).toBe('otro');
+  });
+});
+
+describe('sale process by hour (D-SAL-14)', () => {
+  const hour = (hora: number, operaciones: number) => ({ hora, operaciones, vendido: operaciones * 10 });
+  it('keeps the stretch from the first to the last hour with sales', () => {
+    const day = Array.from({ length: 24 }, (_, h) => hour(h, [9, 12].includes(h) ? 1 : 0));
+    expect(busyHours(day).map((h) => h.hora)).toEqual([9, 10, 11, 12]);
+    expect(busyHours(undefined)).toEqual([]);
+    expect(busyHours([hour(3, 0)])).toEqual([]);
+    expect(hourLabel(9)).toBe('09 h');
   });
 });

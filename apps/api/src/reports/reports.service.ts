@@ -1,6 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  assertNoPersonDimension,
+  hourOf,
+  processAlerts,
+  ProcessFacts,
+  STALE_DAYS,
+} from './process-indicators';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -155,9 +162,10 @@ export class ReportsService {
   async summary(companyId: string, desde: string, hasta: string) {
     const { from, to } = this.range(desde, hasta);
     const span = to.getTime() - from.getTime();
-    const [current, previous] = await Promise.all([
+    const [current, previous, facts] = await Promise.all([
       this.totals(companyId, from, to),
       this.totals(companyId, new Date(from.getTime() - span), from),
+      this.processFacts(companyId, from, to),
     ]);
     const { tx, refunds, vendido, devoluciones, neto } = current;
     const operaciones = tx.length;
@@ -173,6 +181,14 @@ export class ReportsService {
     for (const r of refunds) {
       const d = byDay.get(dayOf(r.createdAt));
       if (d) d.devoluciones += Number(r.montoActual);
+    }
+
+    // D-SAL-14: by hour of the day, to see the busy stretches (Argentina time).
+    const byHour = Array.from({ length: 24 }, () => ({ operaciones: 0, vendido: 0 }));
+    for (const t of tx) {
+      const h = byHour[hourOf(t.createdAt)];
+      h.operaciones += 1;
+      h.vendido += t.total;
     }
 
     const channels = new Map<string, { operaciones: number; vendido: number }>();
@@ -199,7 +215,7 @@ export class ReportsService {
       }
     }
 
-    return {
+    return assertNoPersonDimension({
       desde,
       hasta,
       vendido,
@@ -235,6 +251,52 @@ export class ReportsService {
         }))
         .sort((a, b) => b.vendido - a.vendido)
         .slice(0, 10),
+      porHora: byHour.map((h, hora) => ({
+        hora,
+        operaciones: h.operaciones,
+        vendido: round2(h.vendido),
+      })),
+      // D-SAL-14: how the sale process went, and alerts about it, never about people.
+      proceso: facts,
+      alertas: processAlerts(facts),
+    });
+  }
+
+  /** D-SAL-14: counts of the counter sale process in [from, to); no person dimension. */
+  private async processFacts(companyId: string, from: Date, to: Date): Promise<ProcessFacts> {
+    const counter = { businessId: companyId, pedidoId: null, createdAt: { gte: from, lt: to } };
+    const [sales, anuladas, descuentosManuales, descuentosAutorizados] = await Promise.all([
+      this.prisma.venta.findMany({
+        where: { ...counter, estado: { not: 'ANULADA' } },
+        select: {
+          total: true,
+          createdAt: true,
+          Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
+        },
+      }),
+      this.prisma.venta.count({ where: { ...counter, estado: 'ANULADA' } }),
+      this.prisma.ventaItem.count({
+        where: { businessId: companyId, descuentoItem: { gt: 0 }, Venta: counter },
+      }),
+      this.prisma.autorizacion.count({
+        where: {
+          businessId: companyId,
+          operacion: 'ventas.descuentoSobreTope',
+          fechaAutorizacion: { gte: from, lt: to },
+        },
+      }),
+    ]);
+    const staleBefore = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+    const owing = sales.filter(
+      (s) => Number(s.total) - s.Pago.reduce((sum, p) => sum + Number(p.monto), 0) > 0.001,
+    );
+    return {
+      ventas: sales.length + anuladas,
+      anuladas,
+      descuentosManuales,
+      descuentosAutorizados,
+      conSaldo: owing.length,
+      conSaldoViejo: owing.filter((s) => s.createdAt.getTime() < staleBefore).length,
     };
   }
 }
