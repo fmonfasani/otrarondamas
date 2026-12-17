@@ -239,7 +239,7 @@ Igual que hoy (`POST /ventas/:id/pagos`), más evento `SalesSaleCollected` cuand
 
 ### 12.4 PR-SAL-05 TO-BE — Anulación (PROPUESTO, D-SAL-02)
 
-Actor con `SALES_CANCEL` (y, según decisión, solo dentro del día de negocio). Motivo obligatorio (3–200). En una transacción: venta `CONFIRMADA`, sin devoluciones → estado `ANULADA`, `anuladaAt`, `anuladaPorId`, `motivoAnulacion` → reingreso de stock por las mismas líneas (movimiento `Anulación venta`, mismo costo) → por cada pago aprobado: reembolso en el mismo medio (efectivo: `MovimientoCaja` negativo tipo `Anulación` con caja abierta; si la caja del pago ya cerró, va a revisión) → auditoría `VENTA_ANULADA` → evento `SalesSaleVoided`. Si hay comprobante fiscal emitido, se pide nota de crédito a Billing (D-SAL-08).
+Actor con `SALES_CANCEL` (y, según decisión, solo dentro del día de negocio). Motivo obligatorio (3–200). En una transacción: venta `CONFIRMADA`, sin devoluciones → estado `ANULADA`, `anuladaAt`, `anuladaPorId`, `motivoAnulacion` → reingreso de stock por las mismas líneas (movimiento `Anulación venta`, mismo costo) → por cada pago aprobado: reembolso en el mismo medio (efectivo: movimiento de caja de salida con la caja abierta en ese momento, aunque el pago sea de un turno ya cerrado; con la caja cerrada o en arqueo responde `CAJA_CERRADA` «Abrí la caja para devolver el efectivo» y no anula, D-CASH-26 / BR-CASH-044; no hay cola de revisión en el MVP) → auditoría `VENTA_ANULADA` → evento `SalesSaleVoided`. Si hay comprobante fiscal emitido, se pide nota de crédito a Billing (D-SAL-08).
 
 ### 12.5 PR-SAL-06 TO-BE — Devolución (efecto en Ventas)
 
@@ -360,7 +360,7 @@ Escenarios de excepción clave: producto inactivo (422), stock insuficiente (409
 | término < 2 caracteres | 400 | búsqueda corta | — | EXISTENTE |
 | `VENTA_NO_ANULABLE` | 409 | anular con devoluciones o ya anulada | devolución | PROPUESTO |
 | `MOTIVO_REQUERIDO` | 400 | anular sin motivo | — | PROPUESTO |
-| `CAJA_DEL_PAGO_CERRADA` | 409 | reembolso efectivo de un turno cerrado | revisión manual | PROPUESTO |
+| `CAJA_DEL_PAGO_CERRADA` | 409 | reembolso efectivo de un turno cerrado | revisión manual | DESCARTADO para el MVP (D-CASH-26: se usa `CAJA_CERRADA` y el reembolso sale de la caja abierta) |
 | `LIMITE_CREDITO_EXCEDIDO` | 409 | fiado sobre el límite | autorización | PENDIENTE |
 | `NUMERO_EN_CONFLICTO` | 409→reintento | colisión de numeración | reintento automático | PROPUESTO |
 

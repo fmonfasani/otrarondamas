@@ -31,6 +31,7 @@
       <bpmn:outgoing>T01</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="CASH_A01" name="Abrir caja">
+      <bpmn:documentation>Monto inicial precargado con el monto final del último cierre; si se cambia, motivo obligatorio (D-CASH-25, BR-CASH-043).</bpmn:documentation>
       <bpmn:incoming>T01</bpmn:incoming>
       <bpmn:outgoing>T02</bpmn:outgoing>
       <bpmn:outgoing>T03</bpmn:outgoing>
@@ -40,10 +41,12 @@
       <bpmn:outgoing>T04</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="CASH_A05_A07" name="Registrar cobros, devoluciones y cobranzas en efectivo">
+      <bpmn:documentation>Incluye el pago a proveedor en efectivo como salida PagoProveedor (D-CASH-23, BR-CASH-042) y el reembolso de una venta anulada desde la caja abierta (D-CASH-26, BR-CASH-044).</bpmn:documentation>
       <bpmn:incoming>T03</bpmn:incoming>
       <bpmn:outgoing>T05</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:userTask id="CASH_A08" name="Contar efectivo (conteo a ciegas)">
+      <bpmn:documentation>Sin otra persona con CASH_OPEN, arqueo sin relevo: cuenta el mismo usuario, sin PIN de entrante (D-CASH-22, BR-CASH-041).</bpmn:documentation>
       <bpmn:incoming>T04</bpmn:incoming>
       <bpmn:incoming>T05</bpmn:incoming>
       <bpmn:incoming>T13</bpmn:incoming>
@@ -54,6 +57,7 @@
       <bpmn:outgoing>T07</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="GW_Diff" name="¿Diferencia supera el umbral del negocio?">
+      <bpmn:documentation>En arqueo sin relevo la diferencia sobre el umbral no pasa por autorización: exige motivo y queda marcada (D-CASH-22, BR-CASH-041).</bpmn:documentation>
       <bpmn:incoming>T07</bpmn:incoming>
       <bpmn:outgoing>T08</bpmn:outgoing>
       <bpmn:outgoing>T09</bpmn:outgoing>
@@ -63,6 +67,7 @@
       <bpmn:outgoing>T10</bpmn:outgoing>
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="CASH_A10_A11" name="Autorizar o rechazar (otra persona, permiso propio)">
+      <bpmn:documentation>El autorizador no es quien contó ni quien recibe el turno (D-CASH-24, BR-CASH-022).</bpmn:documentation>
       <bpmn:incoming>T10</bpmn:incoming>
       <bpmn:outgoing>T11</bpmn:outgoing>
     </bpmn:userTask>
@@ -82,6 +87,7 @@
       <bpmn:outgoing>T16</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="CASH_A13" name="Cerrar caja">
+      <bpmn:documentation>Muestra, solo como información, lo cobrado por transferencia y QR en el turno (D-CASH-27, BR-CASH-045).</bpmn:documentation>
       <bpmn:incoming>T15</bpmn:incoming>
       <bpmn:incoming>T16</bpmn:incoming>
       <bpmn:outgoing>T17</bpmn:outgoing>

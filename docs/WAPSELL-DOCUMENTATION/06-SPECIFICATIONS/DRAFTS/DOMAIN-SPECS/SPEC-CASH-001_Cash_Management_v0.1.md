@@ -7,9 +7,9 @@
 |---|---|
 | Identificador | `SSD-CASH-001` (continúa `SPEC-CASH-001`; el archivo conserva su nombre para no romper enlaces, ver D-CASH-16) |
 | Dominio | Cash Management (DOM-14) |
-| Versión | 0.2 — evolución SSD de la v0.1 |
+| Versión | 0.4 — decisiones D-CASH-22 a D-CASH-27 (sobre la v0.2/0.3) |
 | Estado | **DRAFT** — pendiente de revisión y aprobación del Owner |
-| Fecha | 2026-12-15 |
+| Fecha | 2026-12-17 |
 | Base AS-IS | `fmonfasani/otrarondamas` `origin/main` `c659026b` (2026-12-15) |
 | Fuente normativa | Decision Register TO-BE v0.1 (ADR-010, ADR-012, ADR-013, ADR-014); Decision Register (D-013, R8-PAY-003, OR-B4-023, OR-B4-024/025, OR-B4-034, OR-B4-041); Plan Maestro v1.0 (externo) |
 | Implementación | **NO AUTORIZA IMPLEMENTACIÓN.** No autoriza código, cambios de schema, migraciones, cambios de contratos productivos, merges ni despliegues |
@@ -26,6 +26,7 @@
 | 0.1 | 2026-12-13/14 | SPEC TO-BE inicial con diagramas conceptuales y modelo lógico (§1–§17 de la v0.1, Anexo A) |
 | 0.2 | 2026-12-15 | Evolución a SSD integral: AS-IS verificado, procesos, reglas, datos, API, eventos, frontend vista por vista, Process Intelligence, BPMN AS-IS y TO-BE |
 | 0.3 | 2026-12-15 | El Owner decide las 21 decisiones de §37.2; D-CASH-02, 03, 04 y 06 implementadas en PRs #522–#525, el resto pendiente de implementación. Las demás filas del documento que dicen `PENDIENTE` por esas decisiones se leen según §37.2 |
+| 0.4 | 2026-12-17 | El Owner decide D-CASH-22 a D-CASH-27 (§37.2), surgidas del análisis de la vista y el backend de Caja sobre `d5b905f`: arqueo sin relevo en negocio de una sola persona, pago a proveedor en efectivo como egreso de caja, el entrante no autoriza, continuidad del monto inicial, anulación en efectivo con caja cerrada y resumen informativo de medios no efectivo. Nuevas reglas BR-CASH-041 a 045; BR-CASH-015, 017 y 022 ajustadas. Ninguna está implementada |
 
 ### 1.2 Archivos de este SSD
 
@@ -438,14 +439,14 @@ Cada regla se vincula con procesos (P), entidades (E), endpoints (API), vistas (
 | BR-CASH-012 | Todo movimiento automático referencia su origen (`referenciaId`: Pago o DevolucionCliente) | P03, P04 | MovimientoCaja | — | V10 | 017 | `EXISTENTE` | D-013 |
 | BR-CASH-013 | Un movimiento no se edita ni se borra; se corrige con una reversión enlazada, solo en la sesión abierta | P08 | MovimientoCaja | API-CASH-12 | V10 | 010 | `PROPUESTO` (hoy no hay edición ni reversión) | D-013 |
 | BR-CASH-014 | Los movimientos automáticos (Venta, Devolucion) no se revierten desde Cash; se revierten en su dominio | P08 | — | API-CASH-12 | V10 | 018 | `PROPUESTO` | R8-PAY-003 |
-| BR-CASH-015 | Efectivo esperado = monto inicial + Venta + DeudaCobro + Ingreso − (Gasto + Retiro + Egreso + Devolucion) ± reversiones | P05 | ArqueoCaja | API-CASH-06 | V03, V05 | 019 | `EXISTENTE` (sin reversiones) | INV-CASH-002 |
+| BR-CASH-015 | Efectivo esperado = monto inicial + Venta + DeudaCobro + Ingreso − (Gasto + Retiro + Egreso + Devolucion + PagoProveedor) ± reversiones | P05 | ArqueoCaja | API-CASH-06 | V03, V05 | 019 | `EXISTENTE` (sin reversiones ni `PagoProveedor`); `PROPUESTO` sumar `PagoProveedor` (D-CASH-23) | INV-CASH-002, D-CASH-23 |
 | BR-CASH-016 | El esperado lo calcula el servidor con los movimientos, nunca lo declara el operador | P05 | ArqueoCaja | API-CASH-06 | V05 | 019 | `EXISTENTE` | INV-CASH-002 |
-| BR-CASH-017 | En el arqueo intervienen dos personas distintas del mismo negocio: saliente y entrante | P05 | ArqueoCaja | API-CASH-06 | V05 | 020 | `EXISTENTE` | RF-09 |
+| BR-CASH-017 | En el arqueo intervienen dos personas distintas del mismo negocio: saliente y entrante, salvo el arqueo sin relevo de BR-CASH-041 | P05 | ArqueoCaja | API-CASH-06 | V05 | 020 | `EXISTENTE` (siempre dos personas); `PROPUESTO` la excepción (D-CASH-22) | RF-09, D-CASH-22 |
 | BR-CASH-018 | La persona entrante confirma con su propia autenticación | P05 | ArqueoCaja | API-CASH-13 | V11 | 021 | `PENDIENTE` D-CASH-05 | F1 3-b, CTL-03-2 |
 | BR-CASH-019 | Tras el arqueo la caja queda EN_ARQUEO: no acepta movimientos ni cobros, solo cierre o nuevo arqueo | P05 | Caja | — | V05 | 013 | `EXISTENTE` | RF-09 |
 | BR-CASH-020 | Una diferencia requiere autorización si su valor absoluto supera el umbral del negocio | P05, P06 | ArqueoCaja | API-CASH-06 | V05, V06 | 022 | `EXISTENTE` con umbral fijo $5.000 y `>`; `PENDIENTE` por negocio | D-05, F1 3-d |
 | BR-CASH-021 | Mientras un arqueo espera autorización no se admite otro arqueo | P05 | ArqueoCaja | API-CASH-06 | V05 | 023 | `PROPUESTO` (hoy se permite, R-02) | F1 3-a |
-| BR-CASH-022 | Autoriza un tercero con permiso, distinto de quien contó y de quien recibe; nadie se autoriza a sí mismo | P06 | Autorizacion | API-CASH-07 | V06 | 024 | `EXISTENTE` parcial (no se autoriza a sí mismo; no se valida contra el entrante) | D-06 |
+| BR-CASH-022 | Autoriza un tercero con permiso, distinto de quien contó y de quien recibe; nadie se autoriza a sí mismo | P06 | Autorizacion | API-CASH-07 | V06 | 024 | `EXISTENTE` parcial (se excluye a quien pide y a quien contó, `cash-register.service.ts` authorize/reject; no se valida contra el entrante); `PROPUESTO` excluir al entrante (D-CASH-24) | D-06, D-CASH-24 |
 | BR-CASH-023 | La autorización y su vínculo con el arqueo se guardan en una sola transacción | P06 | Autorizacion, ArqueoCaja | API-CASH-07 | — | 025 | `PROPUESTO` (hoy dos transacciones, R-04) | F1 3-c |
 | BR-CASH-024 | Una diferencia rechazada vuelve la sesión a OPEN y exige un nuevo arqueo | P06 | ArqueoCaja | API-CASH-08 | V06 | 023 | `PROPUESTO` | — |
 | BR-CASH-025 | No se cierra sin arqueo en la sesión | P07 | CierreCaja | API-CASH-09 | V07 | 026 | `EXISTENTE` | INV-08 |
@@ -460,6 +461,11 @@ Cada regla se vincula con procesos (P), entidades (E), endpoints (API), vistas (
 | BR-CASH-034 | Una cuenta con legajo PENDIENTE no opera la caja | todos | — | todos | — | 002 | `EXISTENTE` (`ApprovedDossierGuard`) | RF-17 |
 | BR-CASH-035 | Los candidatos a recibir el turno son personas activas del negocio, sin quien cuenta, solo id y nombre | P05 | Usuario | API-CASH-05 | V05 | 020 | `EXISTENTE`; `PROPUESTO` filtrar a quienes tengan `CASH_OPEN` | — |
 | BR-CASH-040 | Cada cambio confirmado publica su evento por outbox en la misma transacción | todos | CashOutbox | — | — | 007 | `PROPUESTO` | ADR-013 |
+| BR-CASH-041 | Arqueo sin relevo: si no hay otra persona activa del negocio con `CASH_OPEN` además de quien cuenta, el mismo usuario arquea sin entrante ni PIN y puede cerrar. Si la diferencia supera el umbral, no hace falta autorización de un tercero pero el motivo es obligatorio (3–200), el arqueo queda marcado «sin relevo» y el historial lo muestra. Con otra persona habilitada rige BR-CASH-017 | P05, P07 | ArqueoCaja, CierreCaja | API-CASH-06, API-CASH-09 | V05, V07, V08, V09 | — | `PROPUESTO` (hoy el arqueo exige entrante distinto y PIN, `countCash`; un negocio de una sola persona no puede cerrar) | D-CASH-22 |
+| BR-CASH-042 | Un pago a proveedor en efectivo exige caja abierta y fuera de arqueo y registra un movimiento `PagoProveedor` (salida) en la misma transacción que el pago, con el mismo bloqueo de la caja (BR-CASH-032) y `referenciaId` al `PagoProveedor`. Con la caja cerrada o en arqueo el pago en efectivo se rechaza con `CAJA_CERRADA`; los demás medios no tocan la caja | P04 | MovimientoCaja, PagoProveedor | — | V03 | — | `PROPUESTO` (hoy `purchases.service.ts` `createPayment` no crea movimiento de caja) | D-CASH-23, BR-PROC-034 |
+| BR-CASH-043 | Al abrir, el monto inicial se precarga con el monto final del último cierre. Si quien abre lo cambia, el motivo es obligatorio (3–200) y queda en la apertura y en la auditoría. No bloquea la apertura | P01 | AperturaCaja | API-CASH-02 | V02, V09 | — | `PROPUESTO` (hoy el monto inicial es libre y no se compara con el cierre anterior) | D-CASH-25 |
+| BR-CASH-044 | Anular una venta con pagos en efectivo exige una caja abierta y fuera de arqueo; el reembolso sale de la sesión abierta en ese momento aunque el pago sea de un turno ya cerrado. Con la caja cerrada o en arqueo responde `CAJA_CERRADA` con el texto «Abrí la caja para devolver el efectivo». No hay cola de revisión para el MVP | P04 | MovimientoCaja | — | — | — | `EXISTENTE` el bloqueo (`sales.service.ts` anulación, `lockOpenRegisterForCash`); `PROPUESTO` el texto del error | D-CASH-26, SPEC-SAL-001 |
+| BR-CASH-045 | Al arquear y cerrar se muestra, solo como información, lo cobrado en el turno por medios no efectivo (transferencia, QR) según los `Pago` aprobados; no suma al esperado ni a la diferencia | P05, P07 | Pago (lectura) | API-CASH-10 | V05, V07, V09 | — | `PROPUESTO` | D-CASH-27, D-CASH-12 |
 
 ## 17. Validaciones y excepciones
 
@@ -1880,7 +1886,7 @@ UAT-CASH-001..010 se conservan del v0.1 (Anexo A). Se agregan:
 
 ### 37.2 Decisiones del Owner
 
-El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-02, 03, 04 y 06 primero, y luego las 17 restantes aprobando la recomendación de cada una (con una tercera opción agregada en el chat). Que una decisión esté tomada no significa que esté implementada.
+El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-02, 03, 04 y 06 primero, y luego las 17 restantes aprobando la recomendación de cada una (con una tercera opción agregada en el chat). Que una decisión esté tomada no significa que esté implementada. El 2026-12-17 el Owner decidió D-CASH-22 a D-CASH-27 aprobando la opción recomendada de cada una; surgieron del análisis de la vista y el backend de Caja sobre `d5b905f` y ninguna está implementada.
 
 | ID | Pregunta | Alternativas | Impacto | Recomendación |
 |---|---|---|---|---|
@@ -1905,6 +1911,12 @@ El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-
 | D-CASH-19 | Moneda | A) Solo ARS; B) Varias | B toca todos los montos | **`DECIDIDA` 2026-12-15: A: solo ARS** |
 | D-CASH-20 | Modelos de riesgo sobre personas y retención de intentos | A) No evaluar personas; B) Sí, con revisión | Ética y legal | **`DECIDIDA` 2026-12-15: C: alertas sobre turnos, nunca puntaje sobre personas** |
 | D-CASH-21 | Inicio del día del negocio y alerta de 24 h | A) Medianoche; B) Horario configurable | PI-CASH-02, CTL-03-8 | **`DECIDIDA` 2026-12-15: B: inicio del día configurable por negocio** |
+| D-CASH-22 | ¿Cómo arquea y cierra un negocio con una sola persona? | A) Arqueo sin relevo cuando no hay otra persona con `CASH_OPEN`: cuenta el mismo usuario, sin PIN; diferencia sobre el umbral con motivo obligatorio y marcada en el historial; B) Mantener dos personas y exigir dar de alta a alguien; C) El dueño se autoriza a sí mismo la diferencia | Hoy un negocio de una sola persona no puede cerrar caja | **`DECIDIDA` 2026-12-17: A** (BR-CASH-041) |
+| D-CASH-23 | ¿El pago a proveedor en efectivo sale de la caja? | A) Sí: movimiento `PagoProveedor` desde la caja abierta; con caja cerrada no se paga en efectivo; B) No, solo se registra en Compras | Sin esto el esperado queda inflado; es la parte de caja de D-PROC-07 | **`DECIDIDA` 2026-12-17: A** (BR-CASH-042). El medio tipificado de D-PROC-07 sigue en SPEC-PROC-001 |
+| D-CASH-24 | ¿Quien recibe el turno puede autorizar la diferencia? | A) No (BR-CASH-022); B) Sí, como hoy | Segregación de funciones | **`DECIDIDA` 2026-12-17: A** (BR-CASH-022) |
+| D-CASH-25 | ¿Qué pasa si el monto inicial no coincide con el cierre anterior? | A) Precargar el monto final anterior y pedir motivo si cambia, sin bloquear; B) Bloquear si no coincide; C) Libre, como hoy | Faltantes entre turnos quedan registrados | **`DECIDIDA` 2026-12-17: A** (BR-CASH-043) |
+| D-CASH-26 | ¿Se puede anular una venta en efectivo con la caja cerrada? | A) No para el MVP: `CAJA_CERRADA` con mensaje claro, y corregir SPEC-SAL-001; B) Mandar el reembolso a revisión manual | B es trabajo nuevo (cola de revisión) | **`DECIDIDA` 2026-12-17: A** (BR-CASH-044; SPEC-SAL-001 corregida) |
+| D-CASH-27 | ¿Se muestran los cobros por transferencia y QR al cerrar el turno? | A) Sí, solo informativo, sin sumar al esperado; B) No | Respeta D-CASH-12 (la caja es solo efectivo) | **`DECIDIDA` 2026-12-17: A** (BR-CASH-045) |
 
 ## 38. Matriz de trazabilidad
 
@@ -1982,6 +1994,7 @@ Hay dos archivos BPMN 2.0 con interchange de diagrama (DI), en la carpeta [SSD-C
 **Correspondencia actividad BPMN → actividad PI:**
 - los `id` de las tareas BPMN usan los ids de §28.2 (`CASH_A01`, …) para que el chequeo de conformidad (§28.5) compare uno a uno;
 - los dos archivos se validaron con `bpmn-moddle` (sin advertencias de importación) y tienen una forma DI por cada nodo y cada flujo.
+- v0.4: el TO-BE lleva en `bpmn:documentation` de las tareas afectadas las decisiones D-CASH-22 a D-CASH-27; no cambian nodos ni flujos. El AS-IS describe el código de `c659026b` y ya no coincide con `main` (monto inicial ≥ 0, umbral por negocio, autorización en una transacción); queda para redibujarse.
 
 ## Anexo A — Texto original v0.1 (sin cambios de contenido; títulos bajados dos niveles)
 
