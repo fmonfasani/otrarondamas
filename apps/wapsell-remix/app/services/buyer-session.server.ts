@@ -26,7 +26,9 @@ const sessionOf = (request: Request) => buyerStorage.getSession(request.headers.
 export async function getBuyer(request: Request): Promise<Buyer | null> {
   const session = await sessionOf(request);
   const jwt = session.get('jwt');
-  return jwt ? { jwt, nombre: session.get('nombre') ?? '', email: session.get('email') ?? '' } : null;
+  return jwt
+    ? { jwt, nombre: session.get('nombre') ?? '', email: session.get('email') ?? '' }
+    : null;
 }
 
 export async function buyerSignInCookie(request: Request, login: BuyerLogin) {
@@ -43,14 +45,28 @@ export async function buyerSignOutCookie(request: Request) {
 
 type Result<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
+type CallInit = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; jwt?: string };
+
 /** A call to /auth/comprador…; messages are fit to show the buyer. */
-export async function buyerApi<T>(
+export function buyerApi<T>(path: string, init: CallInit = {}): Promise<Result<T>> {
+  return personCall<T>(`/auth/comprador${path}`, init);
+}
+
+/** SSD-PRF-001 — a call to /red… (Wapsell Red) with the buyer session; same result shape. */
+export function redApi<T>(
   path: string,
-  init: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; jwt?: string } = {},
-): Promise<Result<T>> {
+  init: CallInit = {},
+): Promise<Result<T> & { code?: string }> {
+  return personCall<T>(`/red${path}`, init);
+}
+
+async function personCall<T>(
+  fullPath: string,
+  init: CallInit,
+): Promise<Result<T> & { code?: string }> {
   let response: Response;
   try {
-    response = await fetch(`${getApiBaseUrl()}/auth/comprador${path}`, {
+    response = await fetch(`${getApiBaseUrl()}${fullPath}`, {
       method: init.method ?? 'GET',
       headers: {
         Accept: 'application/json',
@@ -60,12 +76,24 @@ export async function buyerApi<T>(
       body: init.body ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    return { ok: false, status: 503, message: 'No pudimos conectarnos. Probá de nuevo en unos minutos.' };
+    return {
+      ok: false,
+      status: 503,
+      message: 'No pudimos conectarnos. Probá de nuevo en unos minutos.',
+    };
   }
-  const payload = (await response.json().catch(() => ({}))) as T & { message?: string | string[] };
+  const payload = (await response.json().catch(() => ({}))) as T & {
+    message?: string | string[];
+    code?: string;
+  };
   if (response.ok) return { ok: true, data: payload };
   const message = Array.isArray(payload.message) ? payload.message.join(' ') : payload.message;
-  return { ok: false, status: response.status, message: message || 'No pudimos completar la operación.' };
+  return {
+    ok: false,
+    status: response.status,
+    message: message || 'No pudimos completar la operación.',
+    ...(payload.code ? { code: payload.code } : {}),
+  };
 }
 
 /** Step 3b — the ♥ products of the signed-in buyer (empty when nobody is signed in or it fails). */

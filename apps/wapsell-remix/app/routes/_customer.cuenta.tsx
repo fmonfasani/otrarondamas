@@ -205,7 +205,7 @@ export default function BuyerHome() {
       </section>
       <nav className="ws-switch-account" aria-label="Mi perfil">
         <Link to="/carrito">Mi carrito</Link> · <Link to="/favoritos">Mis favoritos</Link> ·{' '}
-        <Link to="/compras">Mis compras</Link>
+        <Link to="/compras">Mis compras</Link> · <Link to="/cuenta/red">Mi perfil en la Red</Link>
       </nav>
       {/* Login por rol: whoever also works in a store enters the panel with the work key. */}
       <p className="ws-switch-account">
