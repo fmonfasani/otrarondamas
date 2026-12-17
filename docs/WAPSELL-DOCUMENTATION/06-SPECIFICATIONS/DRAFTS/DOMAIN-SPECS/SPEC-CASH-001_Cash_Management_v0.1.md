@@ -7,7 +7,7 @@
 |---|---|
 | Identificador | `SSD-CASH-001` (continúa `SPEC-CASH-001`; el archivo conserva su nombre para no romper enlaces, ver D-CASH-16) |
 | Dominio | Cash Management (DOM-14) |
-| Versión | 0.4 — decisiones D-CASH-22 a D-CASH-27 (sobre la v0.2/0.3) |
+| Versión | 0.5 — decisión D-CASH-28, tarjeta en Caja (sobre la v0.4) |
 | Estado | **DRAFT** — pendiente de revisión y aprobación del Owner |
 | Fecha | 2026-12-17 |
 | Base AS-IS | `fmonfasani/otrarondamas` `origin/main` `c659026b` (2026-12-15) |
@@ -27,6 +27,7 @@
 | 0.2 | 2026-12-15 | Evolución a SSD integral: AS-IS verificado, procesos, reglas, datos, API, eventos, frontend vista por vista, Process Intelligence, BPMN AS-IS y TO-BE |
 | 0.3 | 2026-12-15 | El Owner decide las 21 decisiones de §37.2; D-CASH-02, 03, 04 y 06 implementadas en PRs #522–#525, el resto pendiente de implementación. Las demás filas del documento que dicen `PENDIENTE` por esas decisiones se leen según §37.2 |
 | 0.4 | 2026-12-17 | El Owner decide D-CASH-22 a D-CASH-27 (§37.2), surgidas del análisis de la vista y el backend de Caja sobre `d5b905f`: arqueo sin relevo en negocio de una sola persona, pago a proveedor en efectivo como egreso de caja, el entrante no autoriza, continuidad del monto inicial, anulación en efectivo con caja cerrada y resumen informativo de medios no efectivo. Nuevas reglas BR-CASH-041 a 045; BR-CASH-015, 017 y 022 ajustadas. Ninguna está implementada |
+| 0.5 | 2026-12-17 | El Owner decide D-CASH-28 junto con las decisiones de tarjeta de SPEC-PAY-001 (D-PAY-15..20): un cobro con tarjeta en mostrador (`tarjeta_debito`, `tarjeta_credito`) no exige caja abierta, no genera `MovimientoCaja` y se suma a «Cobros no efectivo» del arqueo y el cierre. BR-CASH-045 ajustada. No implementada |
 
 ### 1.2 Archivos de este SSD
 
@@ -465,7 +466,7 @@ Cada regla se vincula con procesos (P), entidades (E), endpoints (API), vistas (
 | BR-CASH-042 | Un pago a proveedor en efectivo exige caja abierta y fuera de arqueo y registra un movimiento `PagoProveedor` (salida) en la misma transacción que el pago, con el mismo bloqueo de la caja (BR-CASH-032) y `referenciaId` al `PagoProveedor`. Con la caja cerrada o en arqueo el pago en efectivo se rechaza con `CAJA_CERRADA`; los demás medios no tocan la caja | P04 | MovimientoCaja, PagoProveedor | — | V03 | — | `PROPUESTO` (hoy `purchases.service.ts` `createPayment` no crea movimiento de caja) | D-CASH-23, BR-PROC-034 |
 | BR-CASH-043 | Al abrir, el monto inicial se precarga con el monto final del último cierre. Si quien abre lo cambia, el motivo es obligatorio (3–200) y queda en la apertura y en la auditoría. No bloquea la apertura | P01 | AperturaCaja | API-CASH-02 | V02, V09 | — | `PROPUESTO` (hoy el monto inicial es libre y no se compara con el cierre anterior) | D-CASH-25 |
 | BR-CASH-044 | Anular una venta con pagos en efectivo exige una caja abierta y fuera de arqueo; el reembolso sale de la sesión abierta en ese momento aunque el pago sea de un turno ya cerrado. Con la caja cerrada o en arqueo responde `CAJA_CERRADA` con el texto «Abrí la caja para devolver el efectivo». No hay cola de revisión para el MVP | P04 | MovimientoCaja | — | — | — | `EXISTENTE` el bloqueo (`sales.service.ts` anulación, `lockOpenRegisterForCash`); `PROPUESTO` el texto del error | D-CASH-26, SPEC-SAL-001 |
-| BR-CASH-045 | Al arquear y cerrar se muestra, solo como información, lo cobrado en el turno por medios no efectivo (transferencia, QR) según los `Pago` aprobados; no suma al esperado ni a la diferencia | P05, P07 | Pago (lectura) | API-CASH-10 | V05, V07, V09 | — | `PROPUESTO` | D-CASH-27, D-CASH-12 |
+| BR-CASH-045 | Al arquear y cerrar se muestra, solo como información, lo cobrado en el turno por medios no efectivo (transferencia, QR y, por D-CASH-28, `tarjeta_debito` y `tarjeta_credito`, cada uno en su fila) según los `Pago` aprobados; no suma al esperado ni a la diferencia | P05, P07 | Pago (lectura) | API-CASH-10 | V05, V07, V09 | — | `PROPUESTO` | D-CASH-27, D-CASH-12 |
 
 ## 17. Validaciones y excepciones
 
@@ -1886,7 +1887,7 @@ UAT-CASH-001..010 se conservan del v0.1 (Anexo A). Se agregan:
 
 ### 37.2 Decisiones del Owner
 
-El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-02, 03, 04 y 06 primero, y luego las 17 restantes aprobando la recomendación de cada una (con una tercera opción agregada en el chat). Que una decisión esté tomada no significa que esté implementada. El 2026-12-17 el Owner decidió D-CASH-22 a D-CASH-27 aprobando la opción recomendada de cada una; surgieron del análisis de la vista y el backend de Caja sobre `d5b905f` y ninguna está implementada.
+El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-02, 03, 04 y 06 primero, y luego las 17 restantes aprobando la recomendación de cada una (con una tercera opción agregada en el chat). Que una decisión esté tomada no significa que esté implementada. El 2026-12-17 el Owner decidió D-CASH-22 a D-CASH-27 aprobando la opción recomendada de cada una; surgieron del análisis de la vista y el backend de Caja sobre `d5b905f` y ninguna está implementada. El mismo día decidió D-CASH-28 (tarjeta en mostrador), junto con D-PAY-15..20 de SPEC-PAY-001; no está implementada.
 
 | ID | Pregunta | Alternativas | Impacto | Recomendación |
 |---|---|---|---|---|
@@ -1917,6 +1918,7 @@ El 2026-12-15 el Owner decidió las 21 decisiones (marcadas `DECIDIDA`): D-CASH-
 | D-CASH-25 | ¿Qué pasa si el monto inicial no coincide con el cierre anterior? | A) Precargar el monto final anterior y pedir motivo si cambia, sin bloquear; B) Bloquear si no coincide; C) Libre, como hoy | Faltantes entre turnos quedan registrados | **`DECIDIDA` 2026-12-17: A** (BR-CASH-043) |
 | D-CASH-26 | ¿Se puede anular una venta en efectivo con la caja cerrada? | A) No para el MVP: `CAJA_CERRADA` con mensaje claro, y corregir SPEC-SAL-001; B) Mandar el reembolso a revisión manual | B es trabajo nuevo (cola de revisión) | **`DECIDIDA` 2026-12-17: A** (BR-CASH-044; SPEC-SAL-001 corregida) |
 | D-CASH-27 | ¿Se muestran los cobros por transferencia y QR al cerrar el turno? | A) Sí, solo informativo, sin sumar al esperado; B) No | Respeta D-CASH-12 (la caja es solo efectivo) | **`DECIDIDA` 2026-12-17: A** (BR-CASH-045) |
+| D-CASH-28 | ¿Qué hace Caja con un cobro con tarjeta en mostrador (SPEC-PAY-001 D-PAY-19)? | A) Nada en el cajón: no exige caja abierta, no genera `MovimientoCaja`, suma débito y crédito por separado en «Cobros no efectivo» y «Ventas del turno» lo cuenta como hoy; B) Movimiento de caja como el efectivo; C) Exigir caja abierta sin movimiento | A respeta ADR-010, INV-CASH-003 y D-CASH-12 (la caja es solo efectivo). Al anular o devolver, la tarjeta no sale de la caja (SPEC-PAY-001 D-PAY-20) | **`DECIDIDA` 2026-12-17: A** (BR-CASH-045; implementación: `NON_CASH_METHODS` en `non-cash-summary.ts`) |
 
 ## 38. Matriz de trazabilidad
 
