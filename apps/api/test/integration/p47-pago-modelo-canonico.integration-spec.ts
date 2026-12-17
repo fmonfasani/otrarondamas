@@ -67,6 +67,11 @@ describe('P47 — Pago: modelo canónico (D-PAY-03)', () => {
     await expect(pay(shopA, 'transferencia', 'OP-555')).resolves.toBeDefined();
   });
 
+  it('accepts debit and credit card payments (D-PAY-15)', async () => {
+    await expect(pay(shopA, 'tarjeta_debito', 'CUP-1')).resolves.toBeDefined();
+    await expect(pay(shopA, 'tarjeta_credito', 'CUP-2')).resolves.toBeDefined();
+  });
+
   it('refuses a method outside the catalog', async () => {
     await expect(pay(shopA, 'cheque', null)).rejects.toThrow(/Pago_medio_catalogo/);
   });
