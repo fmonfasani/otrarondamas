@@ -13,16 +13,27 @@ import { pageNumbers, type Page } from '~/utils/panel-list';
 export const SectionTabsContext = createContext<ReactNode>(null);
 
 /**
- * Page header: eyebrow, title, lead and the main action, then the section's tabs. A route
- * that uses it exports `handle = { pageHeader: true }`, so AppShell does not draw the tabs
- * a second time above it.
+ * Page header: eyebrow, title, lead, the page's contextual selectors (e.g. Local / Caja) and
+ * the main action, then the section's tabs. A route that uses it exports
+ * `handle = { pageHeader: true }`, so AppShell does not draw the tabs a second time above it.
  */
 export function PageHeader({
   eyebrow,
   title,
   lead,
+  selectors,
+  selectorsLabel = 'Contexto de la vista',
   action,
-}: Readonly<{ eyebrow?: string; title: string; lead?: ReactNode; action?: ReactNode }>) {
+}: Readonly<{
+  eyebrow?: string;
+  title: string;
+  lead?: ReactNode;
+  /** Marco estándar: the selectors that set what the page shows, placed before the main action. */
+  selectors?: ReactNode;
+  /** Accessible name of the selectors group. */
+  selectorsLabel?: string;
+  action?: ReactNode;
+}>) {
   const tabs = useContext(SectionTabsContext);
   return (
     <>
@@ -32,7 +43,16 @@ export function PageHeader({
           <h1 className="ws-page__title">{title}</h1>
           {lead ? <p className="ws-page__lead">{lead}</p> : null}
         </div>
-        {action ? <div className="ws-page__actions">{action}</div> : null}
+        {selectors || action ? (
+          <div className="ws-page__actions">
+            {selectors ? (
+              <div className="ws-page__selectors" role="group" aria-label={selectorsLabel}>
+                {selectors}
+              </div>
+            ) : null}
+            {action}
+          </div>
+        ) : null}
       </div>
       {tabs}
     </>
