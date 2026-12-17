@@ -1,3 +1,4 @@
+import { bumpDailyCounter, isPaymentRejection } from './sale-daily-counters';
 import { currentOffers } from '../offers/current-offers';
 import { bestLinePrice } from '../offers/best-price';
 import { sellingPrice } from '../offers/offer-price';
@@ -333,7 +334,24 @@ export class SalesService {
     return !!opening;
   }
 
+  /** POST /ventas. D-SAL-13: a payment refused by a rule counts in today's totals. */
   async create(dto: CreateSaleDto, companyId: string, userId: string, canAdjust = false) {
+    try {
+      return await this.createSale(dto, companyId, userId, canAdjust);
+    } catch (error) {
+      if (dto.pagos?.length && isPaymentRejection(error)) {
+        await bumpDailyCounter(this.prismaFactory, companyId, 'cobrosRechazados');
+      }
+      throw error;
+    }
+  }
+
+  private async createSale(
+    dto: CreateSaleDto,
+    companyId: string,
+    userId: string,
+    canAdjust: boolean,
+  ) {
     // Inc-1: idempotencia
     if (dto.idempotencyKey) {
       const db = this.prismaFactory.forCompany(companyId);
@@ -531,7 +549,14 @@ export class SalesService {
   }
 
   // Inc-2: preliminary quote without creating the sale
+  /** POST /ventas/cotizacion. D-SAL-13: each quote answered counts in today's totals. */
   async quote(dto: QuoteSaleDto, companyId: string) {
+    const quote = await this.quoteSale(dto, companyId);
+    await bumpDailyCounter(this.prismaFactory, companyId, 'cotizaciones');
+    return quote;
+  }
+
+  private async quoteSale(dto: QuoteSaleDto, companyId: string) {
     if (dto.clienteId) {
       const customer = await this.customersService.get(companyId, dto.clienteId);
       if (!customer.activo) throw new NotFoundException('CLIENTE_NO_ENCONTRADO');
@@ -603,7 +628,24 @@ export class SalesService {
     });
   }
 
+  /** POST /ventas/:id/pagos. D-SAL-13: a payment refused by a rule counts in today's totals. */
   async createPayment(
+    saleId: string,
+    dto: CreateSalePaymentDto,
+    companyId: string,
+    userId: string,
+  ) {
+    try {
+      return await this.registerPayment(saleId, dto, companyId, userId);
+    } catch (error) {
+      if (isPaymentRejection(error)) {
+        await bumpDailyCounter(this.prismaFactory, companyId, 'cobrosRechazados');
+      }
+      throw error;
+    }
+  }
+
+  private async registerPayment(
     saleId: string,
     dto: CreateSalePaymentDto,
     companyId: string,

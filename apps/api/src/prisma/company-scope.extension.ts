@@ -137,6 +137,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ValoracionPedido',
   'Venta',
   'VentaItem',
+  // D-SAL-13: daily totals of quotes and rejected payments.
+  'VentaContadorDiario',
   'Pago',
   'Payment',
   'PaymentIntent',
