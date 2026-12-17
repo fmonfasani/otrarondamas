@@ -334,18 +334,47 @@ export function CloseCard({ busy }: Readonly<{ busy: boolean }>) {
 }
 
 /** Opening, with the fixed fund suggested. */
-export function OpenCard({ fondoFijo, busy }: Readonly<{ fondoFijo: string; busy: boolean }>) {
+/**
+ * BR-CASH-043 / D-CASH-25: the amount starts from the last closing; changing it asks for a reason,
+ * without blocking the opening.
+ */
+export function OpenCard({
+  fondoFijo,
+  busy,
+  montoSugerido,
+}: Readonly<{ fondoFijo: string; busy: boolean; montoSugerido?: number | null }>) {
+  const suggested = typeof montoSugerido === 'number' && Number.isFinite(montoSugerido) ? montoSugerido : null;
   return (
     <section className="ws-card" aria-labelledby="open-title">
       <h2 id="open-title" className="ws-card__title">Abrir caja</h2>
+      {suggested === null ? null : (
+        <p className="ws-field__hint">
+          El último cierre dejó {formatMoney(suggested)}. Si abrís con otro monto, escribí el motivo.
+        </p>
+      )}
       <Form method="post" className="ws-form ws-form--inline">
         <input type="hidden" name="intent" value="open" />
+        {suggested === null ? null : <input type="hidden" name="montoSugerido" value={String(suggested)} />}
         <label className="ws-field">
           <span className="ws-field__label">Monto inicial</span>
           <span className="ws-field__control">
-            <input name="montoInicial" inputMode="decimal" required placeholder={String(Number(fondoFijo) || '')} />
+            <input
+              name="montoInicial"
+              inputMode="decimal"
+              required
+              defaultValue={suggested === null ? undefined : String(suggested).replace('.', ',')}
+              placeholder={String(Number(fondoFijo) || '')}
+            />
           </span>
         </label>
+        {suggested === null ? null : (
+          <label className="ws-field">
+            <span className="ws-field__label">Motivo si cambiás el monto</span>
+            <span className="ws-field__control">
+              <input name="motivoMontoInicial" maxLength={200} placeholder="Ej.: retiré cambio para el banco" />
+            </span>
+          </label>
+        )}
         <button className="ws-button ws-button--primary" disabled={busy}>Abrir caja</button>
       </Form>
     </section>

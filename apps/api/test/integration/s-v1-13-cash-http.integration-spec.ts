@@ -42,6 +42,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   const PIN = '1234';
   const PASSWORD = 'S-V1-13-password';
   const OPERATION = 'caja.cierreConDiferencia';
+  // BR-CASH-043 / D-CASH-25: these tests reopen after earlier closings with an amount of their own.
+  const REOPEN = 'Monto de la prueba';
 
   let server: ChildProcess;
   let prisma: PrismaService;
@@ -119,6 +121,9 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     if (auth) req = req.set('Authorization', auth);
     return body ? req.send(body) : req;
   };
+  // BR-CASH-043 / D-CASH-25: reopening after an earlier closing with an amount of its own.
+  const reopen = (auth: string, montoInicial: number) =>
+    call('post', '/caja/apertura', auth, { montoInicial, motivoMontoInicial: REOPEN });
 
   const waitPort = (port: number, attempts = 60) =>
     new Promise<void>((resolve, reject) => {
@@ -732,7 +737,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   it('CH-18b: movimiento concurrente con arqueo queda serializado y reflejado en el efectivo esperado', async () => {
     const auth = bearer(legacyUserA.id, companyB.id, []);
-    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    await reopen(auth, 1000).expect(201);
 
     const [movement, count] = await Promise.all([
       call('post', '/caja/movimientos', auth, {
@@ -757,7 +762,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   it('CH-18c: en arqueo no entran movimientos, se puede volver a arquear y después cerrar', async () => {
     const auth = bearer(legacyUserA.id, companyB.id, []);
-    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    await reopen(auth, 1000).expect(201);
     await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
       pinEntrante: PIN,
@@ -786,7 +791,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   it('CH-19: arqueo con diferencia > 5000 requiere autorización y bloquea el cierre', async () => {
     const auth = bearer(legacyUserA.id, companyB.id);
-    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    await reopen(auth, 1000).expect(201);
 
     const res = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
@@ -1115,7 +1120,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-30: rechazar una diferencia — permiso, quien contó, motivo; después hay que recontar para cerrar', async () => {
     const auth = bearer(legacyUserA.id, companyB.id, []);
     const beforeB = await snapshotCash(companyB.id);
-    await call('post', '/caja/apertura', auth, { montoInicial: 0 }).expect(201); // D-CASH-06
+    await reopen(auth, 0).expect(201); // D-CASH-06
     const counted = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
       pinEntrante: PIN,
@@ -1189,7 +1194,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     });
     expect(audit).not.toBeNull();
 
-    await call('post', '/caja/apertura', auth, { montoInicial: 1000 }).expect(201);
+    await reopen(auth, 1000).expect(201);
     const counted = await call('post', '/caja/arqueo', auth, {
       usuarioEntranteId: legacyUserA2.id,
       pinEntrante: PIN,
@@ -1207,7 +1212,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-32: historial de turnos — CASH_ADJUST ve todos; el vendedor solo los suyos; B no se ve', async () => {
     const owner = bearer(legacyUserA.id, companyB.id, []);
     // A shift of A in which A2 takes no part.
-    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    await reopen(owner, 0).expect(201);
     const all = await call('get', '/caja/turnos', owner).expect(200);
     expect(all.body.length).toBeGreaterThan(1);
     const cashA = await prisma.caja.findUniqueOrThrow({ where: { businessId: companyA.id } });
@@ -1254,7 +1259,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   it('CH-33: revertir un movimiento manual (una vez, con motivo) y contar por billete', async () => {
     const auth = bearer(legacyUserA.id, companyB.id, []);
     const beforeB = await snapshotCash(companyB.id);
-    await call('post', '/caja/apertura', auth, { montoInicial: 21000 }).expect(201);
+    await reopen(auth, 21000).expect(201);
     const gasto = await call('post', '/caja/movimientos', auth, {
       tipo: 'Gasto',
       monto: 300,
@@ -1361,7 +1366,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     }
 
     // A shift open for more than 24 hours raises TURNO_LARGO.
-    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    await reopen(owner, 0).expect(201);
     const opening = await prisma.aperturaCaja.findFirstOrThrow({
       where: { cajaId: cashA.id, fechaCierre: null },
     });
@@ -1383,7 +1388,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const incoming = bearer(legacyUserA2.id, companyA.id, []);
     const beforeB = await snapshotCash(companyB.id);
     await prisma.usuario.update({ where: { id: legacyUserA2.id }, data: { pinCajaHash: null } });
-    await call('post', '/caja/apertura', owner, { montoInicial: 0 }).expect(201);
+    await reopen(owner, 0).expect(201);
     const count = (pin: string) =>
       call('post', '/caja/arqueo', owner, {
         usuarioEntranteId: legacyUserA2.id,
@@ -1509,5 +1514,52 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     });
     expect(await snapshotCash(companyA.id)).toBe(beforeA);
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
+  });
+
+  it('CH-37: apertura precargada (BR-CASH-043) — sugiere el último cierre y pide motivo si cambia', async () => {
+    // CH-36 left company C closed with a final amount of 0.
+    const alone = bearer(legacyUserC.id, companyC.id, []);
+    const beforeA = await snapshotCash(companyA.id);
+    const closed = await call('get', '/caja/estado', alone).expect(200);
+    expect(closed.body.montoSugerido).toBe(0);
+
+    // Same amount as the last closing: no reason asked, none stored.
+    const same = await call('post', '/caja/apertura', alone, { montoInicial: 0 }).expect(201);
+    expect(same.body.motivoMontoInicial).toBeNull();
+    const open = await call('get', '/caja/estado', alone).expect(200);
+    expect(open.body.montoSugerido).toBeNull();
+    await call('post', '/caja/arqueo', alone, { sinRelevo: true, efectivoContado: 0 }).expect(201);
+    await call('post', '/caja/cierre', alone).expect(201);
+
+    // A different amount needs a reason (3 to 200 characters); nothing opens without it.
+    const noReason = await call('post', '/caja/apertura', alone, { montoInicial: 500 }).expect(400);
+    expect(noReason.body.message).toMatch(/no coincide con el último cierre/);
+    await call('post', '/caja/apertura', alone, {
+      montoInicial: 500,
+      motivoMontoInicial: ' ab ',
+    }).expect(400);
+    await call('post', '/caja/apertura', alone, {
+      montoInicial: 500,
+      motivoMontoInicial: 'x'.repeat(201),
+    }).expect(400);
+    const stillClosed = await call('get', '/caja/estado', alone).expect(200);
+    expect(stillClosed.body.caja.estado).toBe('CERRADA');
+
+    const changed = await call('post', '/caja/apertura', alone, {
+      montoInicial: 500,
+      motivoMontoInicial: '  Cambio traído del banco  ',
+    }).expect(201);
+    expect(changed.body.motivoMontoInicial).toBe('Cambio traído del banco');
+    const audit = await prisma.auditLog.findFirst({
+      where: { businessId: companyC.id, accion: 'CAJA_ABIERTA', entidadId: changed.body.id },
+    });
+    expect(audit?.valoresPosteriores).toMatchObject({
+      montoInicial: 500,
+      montoUltimoCierre: 0,
+      motivoMontoInicial: 'Cambio traído del banco',
+    });
+    const detail = await call('get', `/caja/turnos/${changed.body.id}`, alone).expect(200);
+    expect(detail.body.motivoMontoInicial).toBe('Cambio traído del banco');
+    expect(await snapshotCash(companyA.id)).toBe(beforeA);
   });
 });

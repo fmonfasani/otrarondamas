@@ -4,6 +4,7 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import {
   billsFromForm,
+  openingNeedsReason,
   REASON_REQUIRED,
   type CashActionData,
   type CashCountAnswer,
@@ -46,7 +47,20 @@ export async function cashAction({ request }: ActionFunctionArgs) {
       case 'open': {
         const montoInicial = amount(form.get('montoInicial'));
         if (!(montoInicial >= 0)) return data<CashActionData>({ ok: false, message: 'Ingresá el monto inicial (puede ser 0).' }, { status: 400 });
-        await apiRequest(token, '/caja/apertura', { method: 'POST', body: JSON.stringify({ montoInicial }) });
+        // BR-CASH-043 / D-CASH-25: a different amount from the last closing says why.
+        const rawSuggested = String(form.get('montoSugerido') ?? '').trim();
+        const suggested = rawSuggested ? Number(rawSuggested) : null;
+        const motivoMontoInicial = String(form.get('motivoMontoInicial') ?? '').trim();
+        if (openingNeedsReason(suggested, montoInicial) && motivoMontoInicial.length < 3) {
+          return data<CashActionData>(
+            { ok: false, message: 'El monto no coincide con el último cierre: escribí el motivo (al menos 3 caracteres).' },
+            { status: 400 },
+          );
+        }
+        await apiRequest(token, '/caja/apertura', {
+          method: 'POST',
+          body: JSON.stringify({ montoInicial, ...(motivoMontoInicial ? { motivoMontoInicial } : {}) }),
+        });
         return data<CashActionData>({ ok: true, message: 'Caja abierta.' });
       }
       case 'movement': {

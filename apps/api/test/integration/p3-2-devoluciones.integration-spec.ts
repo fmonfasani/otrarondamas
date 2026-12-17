@@ -478,7 +478,8 @@ describe('P3-2 — devoluciones', () => {
     await request(BASE)
       .post('/caja/apertura')
       .set('Authorization', people.owner.auth)
-      .send({ montoInicial: 1000 })
+      // BR-CASH-043 / D-CASH-25: reopens after the closing above with an amount of its own.
+      .send({ montoInicial: 1000, motivoMontoInicial: 'Monto de la prueba' })
       .expect(201);
   });
 

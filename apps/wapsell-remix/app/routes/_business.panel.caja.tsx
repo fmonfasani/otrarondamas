@@ -85,7 +85,7 @@ export default function CashPage() {
       <CashAlerts status={status} />
       <CashResult result={result} />
 
-      {state.key === 'closed' ? <OpenCard fondoFijo={status.caja.fondoFijo} busy={busy} /> : null}
+      {state.key === 'closed' ? <OpenCard fondoFijo={status.caja.fondoFijo} busy={busy} montoSugerido={status.montoSugerido} /> : null}
 
       {opening ? (
         <>

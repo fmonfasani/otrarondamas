@@ -21,6 +21,8 @@ export interface CashStatus {
   alertas?: Array<{ codigo: string; mensaje: string }>;
   /** BR-CASH-045: the open shift's transfer and QR payments, information only (additive field). */
   cobrosNoEfectivo?: NonCashSummaryData | null;
+  /** BR-CASH-043 / D-CASH-25: with the register closed, the last closing's final amount (additive field). */
+  montoSugerido?: number | null;
 }
 
 export interface Movement {
@@ -158,6 +160,15 @@ export function pendingAuthorization(result: { requiereAutorizacion?: boolean; c
  */
 export function countsAlone(candidates: StaffUser[]): boolean {
   return candidates.every((user) => user.puedeAbrirCaja === false);
+}
+
+/**
+ * BR-CASH-043 / D-CASH-25: the opening amount starts from the last closing; a different amount
+ * needs a reason (the API asks the same). False without a previous closing.
+ */
+export function openingNeedsReason(suggested: number | null | undefined, montoInicial: number): boolean {
+  if (suggested === null || suggested === undefined || !Number.isFinite(suggested)) return false;
+  return Math.round(suggested * 100) !== Math.round(montoInicial * 100);
 }
 
 /** The last `limit` movements, newest first (the API lists them oldest first). */
