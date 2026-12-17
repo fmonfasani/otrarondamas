@@ -22,6 +22,8 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
 import { nonCashSummary, nonCashWhere } from './non-cash-summary';
 import { openingReason } from './opening-amount';
+import { businessDayRange } from './shift-filters';
+import { shiftSalesSummary, shiftSalesWhere } from './shift-sales';
 
 // D-CASH-02 (Owner, 2026-12-15): each business sets its own threshold (Caja.umbralDiferencia,
 // 5000 by default, the old fixed reference). Strict '>' as before: a difference equal to the
@@ -144,6 +146,8 @@ export class CashRegisterService {
       cobrosNoEfectivo: opening
         ? await this.nonCashOfShift(companyId, opening.fechaApertura, null)
         : null,
+      // Owner, 2026-12-17: the shift's sales, in-person and online (information only).
+      ventasTurno: opening ? await this.salesOfShift(companyId, opening.fechaApertura, null) : null,
       // BR-CASH-043 / D-CASH-25: with the register closed, the amount the next opening starts from.
       montoSugerido: opening
         ? null
@@ -181,6 +185,15 @@ export class CashRegisterService {
       select: { medio: true, monto: true },
     });
     return nonCashSummary(rows);
+  }
+
+  /** KPI «Ventas del turno»: the sales made while the shift was open (see shift-sales.ts). */
+  private async salesOfShift(companyId: string, from: Date, to: Date | null) {
+    const rows = await this.prismaFactory.forCompany(companyId).venta.findMany({
+      where: shiftSalesWhere(companyId, from, to),
+      select: { canal: true, total: true },
+    });
+    return shiftSalesSummary(rows);
   }
 
   /**
@@ -638,21 +651,30 @@ export class CashRegisterService {
     return db.movimientoCaja.findMany({
       where: { aperturaCajaId: opening.id },
       orderBy: { createdAt: 'asc' },
+      // Who registered each movement, so the panel can filter by person.
+      include: { Usuario: { select: { nombre: true } } },
     });
   }
 
   /**
    * D-CASH-15 (Owner, 2026-12-15): shift history. Whoever holds CASH_ADJUST (Dueño, Admin,
    * Encargado) sees every shift of the business; anyone else only the shifts they opened,
-   * counted, received or closed. Read only, newest first, last 50.
+   * counted, received or closed. Read only, newest first, last 50. `desde` and `hasta` (business
+   * days, AAAA-MM-DD, both optional) keep only the shifts opened in those days.
    */
-  async history(companyId: string, viewer: { usuarioId: string; todo: boolean }) {
+  async history(
+    companyId: string,
+    viewer: { usuarioId: string; todo: boolean },
+    filter: { desde?: string; hasta?: string } = {},
+  ) {
     const cashRegister = await this.getCashRegisterForCompany(companyId);
+    const opened = businessDayRange(filter.desde, filter.hasta, cashRegister.inicioDiaHora);
     const db = this.prismaFactory.forCompany(companyId);
     const me = viewer.usuarioId;
     const shifts = await db.aperturaCaja.findMany({
       where: {
         cajaId: cashRegister.id,
+        ...(opened ? { fechaApertura: opened } : {}),
         ...(viewer.todo ? {} : participantFilter(me)),
       },
       orderBy: { fechaApertura: 'desc' },

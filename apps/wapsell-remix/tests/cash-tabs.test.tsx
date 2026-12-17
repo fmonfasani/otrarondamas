@@ -1,12 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ShiftKpis, ShiftStatusCard, ShiftSummaryCard } from '../app/components/panel/CashParts';
+import { salesNote, ShiftKpis, ShiftStatusCard, ShiftSummaryCard } from '../app/components/panel/CashParts';
 import { loader as summaryLoader } from '../app/routes/_business.panel.caja';
 import { loader as countLoader } from '../app/routes/_business.panel.caja_.arqueo';
 import { loader as closingsLoader } from '../app/routes/_business.panel.caja_.cierres';
 import { loader as movementsLoader } from '../app/routes/_business.panel.caja_.movimientos';
-import { currentShiftOwner, latestMovements, openingNeedsReason, type CashStatus, type ShiftRow } from '../app/utils/cash';
+import {
+  currentShiftOwner,
+  filterMovements,
+  latestMovements,
+  movementFilterOptions,
+  movementFilters,
+  openingNeedsReason,
+  shiftDateFilter,
+  type CashStatus,
+  type Movement,
+  type ShiftRow,
+} from '../app/utils/cash';
 import { ok, runRoute, sessionCookie, stubApi, toResponse } from './helpers/route';
 
 // Caja on the marco estándar: tabs Caja, Movimientos, Arqueo and Cierres, each asking the API
@@ -64,6 +75,25 @@ describe('Caja tab loaders', () => {
   it('Cierres asks only for the shifts', async () => {
     expect((await load(closingsLoader, 'caja/cierres', 'CERRADA')).urls).toEqual(['/caja/estado', '/caja/turnos']);
   });
+
+  it('Cierres sends the business-day range to the shift list', async () => {
+    const { urls, body } = await load(closingsLoader, 'caja/cierres?desde=2026-12-01&hasta=2026-12-17', 'CERRADA');
+    expect(urls).toEqual(['/caja/estado', '/caja/turnos?desde=2026-12-01&hasta=2026-12-17']);
+    expect(body.filter).toMatchObject({ desde: '2026-12-01', hasta: '2026-12-17', error: null });
+  });
+
+  it('Cierres does not ask for the shifts with a bad range and says why', async () => {
+    const { urls, body } = await load(closingsLoader, 'caja/cierres?desde=2026-12-17&hasta=2026-12-01', 'CERRADA');
+    expect(urls).toEqual(['/caja/estado']);
+    expect(body.filter.error).toMatch(/posterior/);
+    expect(body.shifts).toEqual([]);
+  });
+
+  it('Movimientos keeps the filters from the URL and asks for the whole shift', async () => {
+    const { urls, body } = await load(movementsLoader, 'caja/movimientos?tipo=Gasto&usuario=u-2', 'ABIERTA');
+    expect(urls).toEqual(['/caja/estado', '/caja/movimientos']);
+    expect(body.filters).toEqual({ tipo: 'Gasto', usuario: 'u-2' });
+  });
 });
 
 describe('Caja tab parts', () => {
@@ -106,6 +136,58 @@ describe('Caja tab parts', () => {
     expect(openingNeedsReason(0.1 + 0.2, 0.3)).toBe(false);
     expect(openingNeedsReason(1500, 1000)).toBe(true);
     expect(openingNeedsReason(0, 200)).toBe(true);
+  });
+
+  it('shows the shift sales, in-person and online, when the API sends them', () => {
+    const ventas = {
+      cantidad: 3,
+      total: '4000.50',
+      canales: [
+        { canal: 'online', cantidad: 1, total: '2500.50' },
+        { canal: 'presencial', cantidad: 2, total: '1500.00' },
+      ],
+    };
+    const html = renderToStaticMarkup(<ShiftKpis opening={opening} totals={totals} movements={4} ventas={ventas} />);
+    expect(html).toContain('Ventas del turno');
+    expect(html).toMatch(/4\.000,5/);
+    expect(html).toContain('3 ventas: 1 online, 2 presencial');
+    expect(renderToStaticMarkup(<ShiftKpis opening={opening} totals={totals} movements={4} />)).not.toContain('Ventas del turno');
+    expect(salesNote({ cantidad: 0, total: '0.00', canales: [] })).toBe('sin ventas todavía, presencial ni online');
+    expect(salesNote({ cantidad: 1, total: '10.00', canales: [{ canal: 'presencial', cantidad: 1, total: '10.00' }] })).toBe(
+      '1 venta: 1 presencial',
+    );
+  });
+
+  it('filters the movements by type and person, keeping the options of the whole shift', () => {
+    const movement = (id: string, tipo: string, usuarioId: string, nombre: string): Movement => ({
+      id,
+      tipo,
+      monto: '100.00',
+      descripcion: null,
+      createdAt: opening.fechaApertura,
+      usuarioId,
+      Usuario: { nombre },
+    });
+    const all = [movement('m1', 'Venta', 'u-1', 'Ana'), movement('m2', 'Gasto', 'u-2', 'Bruno'), movement('m3', 'Venta', 'u-2', 'Bruno')];
+    expect(movementFilters(new URLSearchParams('tipo=Venta'))).toEqual({ tipo: 'Venta', usuario: '' });
+    expect(filterMovements(all, { tipo: '', usuario: '' })).toHaveLength(3);
+    expect(filterMovements(all, { tipo: 'Venta', usuario: '' }).map((m) => m.id)).toEqual(['m1', 'm3']);
+    expect(filterMovements(all, { tipo: 'Venta', usuario: 'u-2' }).map((m) => m.id)).toEqual(['m3']);
+    const options = movementFilterOptions(all);
+    expect(options.types.map((o) => o.value)).toEqual(['', 'Gasto', 'Venta']);
+    expect(options.people).toEqual([
+      { value: '', label: 'Todas las personas' },
+      { value: 'u-1', label: 'Ana' },
+      { value: 'u-2', label: 'Bruno' },
+    ]);
+  });
+
+  it('checks the Cierres date range before asking the API', () => {
+    expect(shiftDateFilter(new URLSearchParams())).toEqual({ desde: '', hasta: '', query: '', error: null });
+    expect(shiftDateFilter(new URLSearchParams('desde=2026-12-01')).query).toBe('desde=2026-12-01');
+    expect(shiftDateFilter(new URLSearchParams('desde=2026-12-17&hasta=2026-12-17')).error).toBeNull();
+    expect(shiftDateFilter(new URLSearchParams('desde=17-12-2026')).error).toMatch(/AAAA-MM-DD/);
+    expect(shiftDateFilter(new URLSearchParams('desde=2026-12-17&hasta=2026-12-01'))).toMatchObject({ query: '', error: expect.stringMatching(/posterior/) });
   });
 
   it('previews the newest movements first and finds who opened the current shift', () => {

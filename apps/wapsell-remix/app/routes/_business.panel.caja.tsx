@@ -81,7 +81,7 @@ export default function CashPage() {
         action={<span className={`ws-chip ${state.tone} ws-chip--lg`}>{state.label}</span>}
       />
 
-      {opening ? <ShiftKpis opening={opening} totals={totals} movements={movements.length} /> : null}
+      {opening ? <ShiftKpis opening={opening} totals={totals} movements={movements.length} ventas={status.ventasTurno} /> : null}
       <CashAlerts status={status} />
       <CashResult result={result} />
 

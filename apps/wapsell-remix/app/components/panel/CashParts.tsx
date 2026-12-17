@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Form, Link } from 'react-router';
-import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
-import { KpiCards, StatusPill } from '~/components/panel/PageParts';
+import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, ShoppingBag, Wallet } from 'lucide-react';
+import { KpiCards, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import {
   BILL_DENOMINATIONS,
   canReverse,
@@ -11,6 +11,7 @@ import {
   type CashStatus,
   type Movement,
   type ShiftRow,
+  type ShiftSales,
   type StaffUser,
 } from '~/utils/cash';
 import { formatDateTime, formatMoney } from '~/utils/format';
@@ -51,12 +52,23 @@ export function ShiftKpis({
   opening,
   totals,
   movements,
-}: Readonly<{ opening: NonNullable<CashStatus['aperturaVigente']>; totals: { inflow: number; outflow: number }; movements: number }>) {
+  ventas,
+}: Readonly<{
+  opening: NonNullable<CashStatus['aperturaVigente']>;
+  totals: { inflow: number; outflow: number };
+  movements: number;
+  /** Owner, 2026-12-17: the shift's sales, in-person and online (shown when the API sends them). */
+  ventas?: ShiftSales | null;
+}>) {
+  const sales: Kpi[] = ventas
+    ? [{ icon: ShoppingBag, tone: 'blue', value: formatMoney(ventas.total), label: 'Ventas del turno', note: salesNote(ventas) }]
+    : [];
   return (
     <KpiCards
       label="El turno"
       items={[
         { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
+        ...sales,
         { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
         { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros, egresos y devoluciones' },
         { icon: Banknote, tone: 'yellow', value: '—', label: 'Efectivo esperado', note: 'se ve después de contar' },
@@ -64,6 +76,14 @@ export function ShiftKpis({
       ]}
     />
   );
+}
+
+/** «3 ventas: 2 presencial, 1 online»; every payment method, not only cash. */
+export function salesNote(ventas: ShiftSales): string {
+  if (ventas.cantidad === 0) return 'sin ventas todavía, presencial ni online';
+  const count = ventas.cantidad === 1 ? '1 venta' : `${ventas.cantidad} ventas`;
+  const split = ventas.canales.map((canal) => `${canal.cantidad} ${canal.canal}`).join(', ');
+  return split ? `${count}: ${split}` : count;
 }
 
 /** The current shift at a glance: state, when it opened, who opened it and the initial cash (no expected cash). */
@@ -133,9 +153,19 @@ export function MovementsTable({
   all,
   canAct,
   busy,
-}: Readonly<{ movements: ReadonlyArray<Movement>; all: ReadonlyArray<Movement>; canAct: boolean; busy: boolean }>) {
+  showUser = false,
+}: Readonly<{
+  movements: ReadonlyArray<Movement>;
+  all: ReadonlyArray<Movement>;
+  canAct: boolean;
+  busy: boolean;
+  /** Movimientos tab: who registered each movement. */
+  showUser?: boolean;
+}>) {
   if (movements.length === 0) {
-    return (
+    return all.length > 0 ? (
+      <div className="ws-empty"><b>Ningún movimiento coincide con los filtros.</b> Probá con otro tipo o persona.</div>
+    ) : (
       <div className="ws-empty">
         <b>Sin movimientos todavía.</b> Las ventas en efectivo y los movimientos manuales aparecen acá.
       </div>
@@ -149,6 +179,7 @@ export function MovementsTable({
             <th>Hora</th>
             <th>Tipo</th>
             <th>Descripción</th>
+            {showUser ? <th>Registró</th> : null}
             <th className="is-num">Monto</th>
             {canAct ? <th><span className="ws-sr-only">Acciones</span></th> : null}
           </tr>
@@ -163,6 +194,7 @@ export function MovementsTable({
                   <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
                 </td>
                 <td>{movement.descripcion ?? '—'}</td>
+                {showUser ? <td>{movement.Usuario?.nombre ?? '—'}</td> : null}
                 <td className="is-num ws-table__strong">
                   {out ? '−' : '+'}
                   {formatMoney(movement.monto)}
@@ -382,9 +414,16 @@ export function OpenCard({
 }
 
 /** D-CASH-15: the shifts the person may see (the API filters by role), each one linking to its detail. */
-export function ShiftsTable({ shifts }: Readonly<{ shifts: ReadonlyArray<ShiftRow> }>) {
+export function ShiftsTable({
+  shifts,
+  filtered = false,
+}: Readonly<{ shifts: ReadonlyArray<ShiftRow>; filtered?: boolean }>) {
   if (shifts.length === 0) {
-    return <div className="ws-empty"><b>Todavía no hay turnos para mostrar.</b></div>;
+    return filtered ? (
+      <div className="ws-empty"><b>No hay turnos abiertos en esos días.</b> Probá con otras fechas.</div>
+    ) : (
+      <div className="ws-empty"><b>Todavía no hay turnos para mostrar.</b></div>
+    );
   }
   return (
     <div className="ws-table-wrap">

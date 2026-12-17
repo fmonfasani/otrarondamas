@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -30,6 +31,9 @@ import {
   AUTHENTICATED,
   CASH_MANUAL_MOVEMENT,
 } from '../authorization/canonical-permission.decorator';
+
+/** A query value as given once (?desde=… twice comes as an array, which is refused as absent). */
+const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 /**
  * RF-09 (cash register and cash counts). See cash-register.service.ts for
@@ -213,16 +217,21 @@ export class CashRegisterController {
   // the rest only the shifts they took part in.
   @CanonicalPermission('CASH_VIEW')
   @Get('turnos')
-  async history(@CurrentUser() user: AuthenticatedUser) {
+  async history(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('desde') desde?: string,
+    @Query('hasta') hasta?: string,
+  ) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     if (!hasCanonicalPermission(context.role, 'CASH_VIEW')) {
       throw new ForbiddenException('Requiere el permiso CASH_VIEW');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return this.cashRegisterService.history(companyId, {
-      usuarioId: user.id,
-      todo: hasCanonicalPermission(context.role, 'CASH_ADJUST'),
-    });
+    return this.cashRegisterService.history(
+      companyId,
+      { usuarioId: user.id, todo: hasCanonicalPermission(context.role, 'CASH_ADJUST') },
+      { desde: text(desde), hasta: text(hasta) },
+    );
   }
 
   // One shift in detail, with the same visibility rule as GET /caja/turnos.

@@ -1,10 +1,11 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { useActionData, useLoaderData, useNavigation } from 'react-router';
-import { PageHeader } from '~/components/panel/PageParts';
+import { Tag, UserRound } from 'lucide-react';
+import { FilterBar, PageHeader } from '~/components/panel/PageParts';
 import { CashNotice, CashResult, MovementForm, MovementsTable } from '~/components/panel/CashParts';
 import { requireAuth } from '~/services/auth.server';
 import { cashAction, loadCash } from '~/services/cash.server';
-import { cashState, shiftTotals } from '~/utils/cash';
+import { cashState, filterMovements, movementFilterOptions, movementFilters, shiftTotals } from '~/utils/cash';
 import { formatMoney } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Movimientos · Caja · Wapsell' }];
@@ -12,7 +13,8 @@ export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return data(await loadCash(token, { movements: true }));
+  const filters = movementFilters(new URL(request.url).searchParams);
+  return data({ ...(await loadCash(token, { movements: true })), filters });
 }
 
 export async function action(args: ActionFunctionArgs) {
@@ -21,12 +23,15 @@ export async function action(args: ActionFunctionArgs) {
 
 /** Caja · Movimientos: every movement of the current shift, manual movements and reversals (D-CASH-08). */
 export default function CashMovementsPage() {
-  const { status, movements } = useLoaderData<typeof loader>();
+  const { status, movements, filters } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state === 'submitting';
   const state = cashState(status?.caja.estado);
   const open = state.key === 'open';
+  // The net and the reversal checks use the whole shift; the filters only choose the rows shown.
   const totals = shiftTotals(Number(status?.aperturaVigente?.montoInicial ?? 0), movements);
+  const shown = filterMovements(movements, filters);
+  const options = movementFilterOptions(movements);
 
   return (
     <div className="ws-page ws-page--wide">
@@ -50,7 +55,18 @@ export default function CashMovementsPage() {
               <h2 id="movements-title" className="ws-card__title">Movimientos del turno</h2>
               <span className="ws-chip ws-chip--muted">Neto {formatMoney(totals.inflow - totals.outflow)}</span>
             </div>
-            <MovementsTable movements={movements} all={movements} canAct={open} busy={busy} />
+            {movements.length > 0 ? (
+              <FilterBar
+                selects={[
+                  { name: 'tipo', label: 'Tipo', icon: Tag, value: filters.tipo, options: options.types },
+                  { name: 'usuario', label: 'Persona', icon: UserRound, value: filters.usuario, options: options.people },
+                ]}
+              />
+            ) : null}
+            {shown.length < movements.length ? (
+              <p className="ws-field__hint">Mostrando {shown.length} de {movements.length} movimientos.</p>
+            ) : null}
+            <MovementsTable movements={shown} all={movements} canAct={open} busy={busy} showUser />
           </section>
           {open ? (
             <aside className="ws-stack">

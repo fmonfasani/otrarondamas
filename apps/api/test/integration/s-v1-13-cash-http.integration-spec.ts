@@ -411,6 +411,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // OR-B4-041: these operations leave audit entries, which restrict deleting the
     // authorizations they cite (ADR-DAT-020): they go first.
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
+    // CH-38 inserts sales to measure the shift's sales KPI.
+    await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.arqueoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
     await prisma.cierreCaja.deleteMany({ where: { AperturaCaja: { cajaId: { in: cashIds } } } });
     await prisma.movimientoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
@@ -1560,6 +1562,69 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     });
     const detail = await call('get', `/caja/turnos/${changed.body.id}`, alone).expect(200);
     expect(detail.body.motivoMontoInicial).toBe('Cambio traído del banco');
+    expect(await snapshotCash(companyA.id)).toBe(beforeA);
+  });
+
+  it('CH-38: ventas del turno (presenciales y online), filtro de turnos por día y quién hizo cada movimiento', async () => {
+    // CH-37 left company C open.
+    const alone = bearer(legacyUserC.id, companyC.id, []);
+    const beforeA = await snapshotCash(companyA.id);
+    const status = await call('get', '/caja/estado', alone).expect(200);
+    const opening = status.body.aperturaVigente;
+    expect(status.body.ventasTurno).toEqual({ cantidad: 0, total: '0.00', canales: [] });
+
+    // Two sales in the shift count; a voided one and one from before the opening don't.
+    async function sale(canal: string, total: number, extra: object = {}) {
+      return prisma.venta.create({
+        data: { businessId: companyC.id, usuarioId: legacyUserC.id, canal, total, ...extra },
+      });
+    }
+    await sale('presencial', 1500);
+    await sale('online', 2500.5);
+    await sale('presencial', 999, {
+      estado: 'ANULADA',
+      anuladaAt: new Date(),
+      anuladaPorId: legacyUserC.id,
+      motivoAnulacion: 'Venta de prueba anulada',
+    });
+    await sale('presencial', 777, {
+      createdAt: new Date(new Date(opening.fechaApertura).getTime() - 60_000),
+    });
+    const withSales = await call('get', '/caja/estado', alone).expect(200);
+    expect(withSales.body.ventasTurno).toEqual({
+      cantidad: 2,
+      total: '4000.50',
+      canales: [
+        { canal: 'online', cantidad: 1, total: '2500.50' },
+        { canal: 'presencial', cantidad: 1, total: '1500.00' },
+      ],
+    });
+
+    // Each movement says who registered it.
+    await call('post', '/caja/movimientos', alone, {
+      tipo: 'Ingreso',
+      monto: 100,
+      descripcion: 'Cambio para el turno',
+    }).expect(201);
+    const movements = await call('get', '/caja/movimientos', alone).expect(200);
+    expect(movements.body).toHaveLength(1);
+    expect(movements.body[0].Usuario.nombre).toMatch(/^S-V1-13 c /);
+
+    // Shifts by business day: the current one is in its own day and not in the next one.
+    const all = await call('get', '/caja/turnos', alone).expect(200);
+    const current = all.body.find((shift: { id: string }) => shift.id === opening.id);
+    const day: string = current.diaNegocio;
+    const sameDay = await call('get', `/caja/turnos?desde=${day}&hasta=${day}`, alone).expect(200);
+    expect(sameDay.body.map((shift: { id: string }) => shift.id)).toContain(opening.id);
+    const days = sameDay.body.map((shift: { diaNegocio: string }) => shift.diaNegocio);
+    expect(new Set(days)).toEqual(new Set([day]));
+    const next = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const later = await call('get', `/caja/turnos?desde=${next}`, alone).expect(200);
+    expect(later.body).toEqual([]);
+    const until = await call('get', `/caja/turnos?hasta=${day}`, alone).expect(200);
+    expect(until.body.map((shift: { id: string }) => shift.id)).toContain(opening.id);
+    await call('get', '/caja/turnos?desde=17-12-2026', alone).expect(400);
+    await call('get', `/caja/turnos?desde=${next}&hasta=${day}`, alone).expect(400);
     expect(await snapshotCash(companyA.id)).toBe(beforeA);
   });
 });
