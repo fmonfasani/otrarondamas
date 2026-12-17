@@ -6,7 +6,7 @@
 |---|---|
 | Documento | SSD-COL-001 |
 | Versión | 0.1 |
-| Estado | **DRAFT**: las decisiones D-COL están pendientes de aprobación del Owner |
+| Estado | **DRAFT** con decisiones **APROBADAS** (Owner, 2026-12-17): D-COL-01..11 = opción A; D-COL-12 = **B** |
 | Fecha | 2026-12-17 |
 | Módulo | N3 Colaboraciones (`collaborations`) |
 | Se usa en | **Ambos**: el panel del negocio (el comercio) y la App Cliente PWA/Android (el creador) |
@@ -615,6 +615,7 @@ Sobre del evento v1 de SSD-RED-000 §9. Sin datos personales (R-RED-019). Los ID
 | `collaborations.AgreementStarted` | Llega `desde` | `agreementId` | PI |
 | `collaborations.DeliverableSubmitted` / `DeliverableApproved` / `DeliverableChangesRequested` / `DeliverableOverdue` | — | `agreementId, deliverableId, tarde: bool` | REP, PI, Notificaciones |
 | `collaborations.AgreementFulfilled` / `AgreementBreached` / `AgreementCancelled` | Cierre | `agreementId, canceladoPor?, motivoCodigo?` | STL, REP, PI |
+| `collaborations.CampaignListViewed` / `CampaignViewed` / `AgreementViewed` / `DeliverableReviewOpened` (D-COL-12 B) | Al abrir V01, V03, V05/V08 o V06 | `campaignId?, agreementId?, superficie: panel\|app-cliente` | **Solo PI** |
 
 ## 26. Arquitectura frontend
 
@@ -640,7 +641,7 @@ Sobre del evento v1 de SSD-RED-000 §9. Sin datos personales (R-RED-019). Los ID
 - **Tabla:** nombre, fechas, estado (`StatusPill`), acuerdos (n), ventas, neto y acción «Ver».
 - **Vacío:** «Todavía no tenés campañas. Creá una y proponésela a un creador.» + CTA.
 - **Endpoints:** `GET /campaigns`.
-- **Eventos PI:** ninguno; es solo lectura (la vista se mide con analytics de frontend, D-COL-12).
+- **Eventos PI:** `collaborations.CampaignListViewed` (D-COL-12 B).
 - **Responsive:** en pantallas de menos de 768 px la tabla pasa a tarjetas.
 - **Accesibilidad:** la tabla tiene `<caption>` y los KPI usan `aria-label` con su valor.
 - **Criterios de aceptación:** sin permiso de gestión no aparece el botón; los totales coinciden con la suma de las filas.
@@ -797,6 +798,13 @@ sequenceDiagram
 - tasa de incumplimiento y de cancelación por parte;
 - neto atribuido por campaña y por día de ventana.
 
+**Eventos de vista (D-COL-12 B):**
+- Se registran como **actividades del mismo caso**, pero con la marca `activity_type = VIEW`. Así el análisis puede incluirlas (por ejemplo, «cuántas veces abrió la propuesta antes de aceptar») o filtrarlas para el conformance, que solo usa los hechos de negocio.
+- No llevan datos personales (R-RED-019) y van por el outbox, igual que los demás.
+- Para no inflar el volumen, se registra como máximo **una vista por actor, por entidad y por 10 minutos**: se deduplica por `(actor_id, entity_id, ventana)` antes de escribir.
+- No pasan por AuditLog: no son cambios.
+- Una vista nunca bloquea la pantalla: si falla el registro, la vista se muestra igual y se registra la falla.
+
 **Process mining:**
 - se reconstruye el AS-IS desde los eventos y se compara con [`COL-acuerdo.bpmn`](SSD-COL-001-bpmn/COL-acuerdo.bpmn);
 - conformance: aceptaciones sin turno o entregables aprobados sin envío deberían dar 0;
@@ -900,7 +908,9 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 | Publicación borrada después de aprobada | Fuera de alcance: la aprobación es del momento. Se puede denunciar desde REP |
 | PRF, CRE y ATR no están programados | Orden de §9; COL espera |
 
-### 37.2 Decisiones pendientes (`D-COL`, tres opciones y una sugerida)
+### 37.2 Decisiones (APROBADAS 2026-12-17)
+
+El Owner eligió la opción sugerida en D-COL-01..11. En **D-COL-12** eligió **B**: las vistas también se registran como eventos de proceso (ver §28).
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
@@ -915,7 +925,7 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 | D-COL-09 | ¿La conversación se abre al proponer? | A) Sí, una por acuerdo · B) Solo al aceptar · C) Se reutiliza el chat comercio↔creador de CRE | **A** |
 | D-COL-10 | Límites | A) Campaña ≤ 180 días, 30 propuestas por negocio y por hora · B) Sin límites · C) Configurable por plataforma | **A** |
 | D-COL-11 | Cómo ve el creador sus acuerdos con RLS | A) Política OR (negocio **o** persona) en las tablas C · B) Una vista proyectada por persona · C) Solo con el cliente de sistema + allowlist | **A** (mismo patrón que pide RED-000 para las tablas C) |
-| D-COL-12 | Medir el uso de las pantallas | A) Analytics de frontend sin datos personales · B) Eventos de proceso también para vistas · C) No medir | **A** |
+| D-COL-12 | Medir el uso de las pantallas | A) Analytics de frontend sin datos personales · B) Eventos de proceso también para vistas · C) No medir | **B (aprobada por el Owner; la sugerida era A)** |
 
 ## 38. Matriz de trazabilidad
 
