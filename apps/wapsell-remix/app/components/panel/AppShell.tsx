@@ -129,6 +129,8 @@ function allGroups(): NavGroup[] {
       tabs: [
         // D-PAY-11: every role with PAYMENTS_VIEW.
         { to: `${base}/cobros/movimientos`, label: 'Cobros', icon: Receipt, roles: SELLING },
+        // D-PAY-13: refunds to give back by hand or that Mercado Pago could not make (PAYMENTS_REFUND).
+        { to: `${base}/cobros/reembolsos`, label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
         { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
       ],
     },
