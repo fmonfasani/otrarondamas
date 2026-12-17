@@ -411,6 +411,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     // OR-B4-041: these operations leave audit entries, which restrict deleting the
     // authorizations they cite (ADR-DAT-020): they go first.
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
+    // CH-39 inserts a payment for a sale; it restricts deleting that sale.
+    await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
     // CH-38 inserts sales to measure the shift's sales KPI.
     await prisma.venta.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.arqueoCaja.deleteMany({ where: { cajaId: { in: cashIds } } });
@@ -1625,6 +1627,63 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(until.body.map((shift: { id: string }) => shift.id)).toContain(opening.id);
     await call('get', '/caja/turnos?desde=17-12-2026', alone).expect(400);
     await call('get', `/caja/turnos?desde=${next}&hasta=${day}`, alone).expect(400);
+    expect(await snapshotCash(companyA.id)).toBe(beforeA);
+  });
+  it('CH-39: cada movimiento dice su canal y su comprobante de origen', async () => {
+    // CH-37 left company C open; CH-38 registered one manual income in it.
+    const alone = bearer(legacyUserC.id, companyC.id, []);
+    const beforeA = await snapshotCash(companyA.id);
+    const status = await call('get', '/caja/estado', alone).expect(200);
+    const openingId: string = status.body.aperturaVigente.id;
+    const sold = await prisma.venta.create({
+      data: {
+        businessId: companyC.id,
+        usuarioId: legacyUserC.id,
+        canal: 'online',
+        total: 300,
+        numero: 501,
+      },
+    });
+    const payment = await prisma.pago.create({
+      data: { businessId: companyC.id, ventaId: sold.id, monto: 300, medio: 'efectivo' },
+    });
+    // The collection points at the payment, the refund of a voided sale at the sale, and a
+    // supplier payment whose row is gone has no origin to show.
+    const base = {
+      businessId: companyC.id,
+      cajaId: cashC.id,
+      aperturaCajaId: openingId,
+      usuarioId: legacyUserC.id,
+    };
+    await prisma.movimientoCaja.create({
+      data: { ...base, tipo: 'Venta', monto: 300, referenciaId: payment.id },
+    });
+    await prisma.movimientoCaja.create({
+      data: { ...base, tipo: 'Devolucion', monto: -300, referenciaId: sold.id },
+    });
+    await prisma.movimientoCaja.create({
+      data: { ...base, tipo: 'PagoProveedor', monto: -50, referenciaId: 'pago-borrado' },
+    });
+
+    const listed = await call('get', '/caja/movimientos', alone).expect(200);
+    const byType = (rows: { tipo: string; origen: unknown }[], tipo: string) =>
+      rows.find((row) => row.tipo === tipo)?.origen;
+    const fromSale = {
+      canal: 'online',
+      ventaId: sold.id,
+      ventaNumero: 501,
+      devolucionNumero: null,
+      facturaProveedor: null,
+    };
+    expect(listed.body).toHaveLength(4);
+    expect(byType(listed.body, 'Venta')).toEqual(fromSale);
+    expect(byType(listed.body, 'Devolucion')).toEqual(fromSale);
+    expect(byType(listed.body, 'PagoProveedor')).toBeNull();
+    expect(byType(listed.body, 'Ingreso')).toBeNull();
+
+    const detail = await call('get', `/caja/turnos/${openingId}`, alone).expect(200);
+    expect(byType(detail.body.movimientos, 'Venta')).toEqual(fromSale);
+    expect(byType(detail.body.movimientos, 'Ingreso')).toBeNull();
     expect(await snapshotCash(companyA.id)).toBe(beforeA);
   });
 });

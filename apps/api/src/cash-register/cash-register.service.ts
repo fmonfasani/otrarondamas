@@ -22,6 +22,7 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
 import { nonCashSummary, nonCashWhere } from './non-cash-summary';
 import { openingReason } from './opening-amount';
+import { movementOrigins } from './movement-origins';
 import { businessDayRange } from './shift-filters';
 import { shiftSalesSummary, shiftSalesWhere } from './shift-sales';
 
@@ -269,6 +270,7 @@ export class CashRegisterService {
             descripcion: true,
             createdAt: true,
             revierteMovimientoId: true,
+            referenciaId: true,
             Usuario: { select: { nombre: true } },
           },
         },
@@ -293,6 +295,7 @@ export class CashRegisterService {
       },
     });
     if (!shift) throw new NotFoundException('Turno no encontrado');
+    const origins = await this.originsOf(companyId, shift.MovimientoCaja);
     return {
       id: shift.id,
       abiertoPor: shift.Usuario?.nombre ?? null,
@@ -310,6 +313,7 @@ export class CashRegisterService {
       movimientos: shift.MovimientoCaja.map(({ Usuario, ...movement }) => ({
         ...movement,
         cargadoPor: Usuario?.nombre ?? null,
+        origen: origins.get(movement.id) ?? null,
       })),
       cobrosNoEfectivo: await this.nonCashOfShift(
         companyId,
@@ -648,11 +652,46 @@ export class CashRegisterService {
       return [];
     }
     const db = this.prismaFactory.forCompany(companyId);
-    return db.movimientoCaja.findMany({
+    const movements = await db.movimientoCaja.findMany({
       where: { aperturaCajaId: opening.id },
       orderBy: { createdAt: 'asc' },
       // Who registered each movement, so the panel can filter by person.
       include: { Usuario: { select: { nombre: true } } },
+    });
+    const origins = await this.originsOf(companyId, movements);
+    return movements.map((movement) => ({ ...movement, origen: origins.get(movement.id) ?? null }));
+  }
+
+  /** Canal and comprobante of each movement (see movement-origins.ts). Read only. */
+  private originsOf(
+    companyId: string,
+    movements: { id: string; tipo: string; referenciaId: string | null }[],
+  ) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const where = (ids: string[]) => ({ id: { in: ids } });
+    return movementOrigins(movements, {
+      payments: (ids) => {
+        return db.pago.findMany({ where: where(ids), select: { id: true, ventaId: true } });
+      },
+      returns: (ids) => {
+        return db.devolucionCliente.findMany({
+          where: where(ids),
+          select: { id: true, ventaId: true, numeroDevolucion: true },
+        });
+      },
+      supplierPayments: async (ids) => {
+        const rows = await db.pagoProveedor.findMany({
+          where: where(ids),
+          select: { id: true, Compra: { select: { numeroFactura: true } } },
+        });
+        return rows.map((row) => ({ id: row.id, numeroFactura: row.Compra.numeroFactura }));
+      },
+      sales: (ids) => {
+        return db.venta.findMany({
+          where: where(ids),
+          select: { id: true, canal: true, numero: true },
+        });
+      },
     });
   }
 

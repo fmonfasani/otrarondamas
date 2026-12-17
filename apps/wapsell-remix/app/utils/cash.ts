@@ -45,6 +45,39 @@ export interface Movement {
   /** Who registered it (additive fields). */
   usuarioId?: string;
   Usuario?: { nombre: string } | null;
+  /** Where it came from (additive field); null for manual movements. */
+  origen?: MovementOrigin | null;
+}
+
+/**
+ * The origin of a movement, as the API resolves it from its reference: the sale (and its
+ * channel) behind a collection or a refund, the return number, or the supplier's invoice.
+ */
+export interface MovementOrigin {
+  canal: string | null;
+  ventaId: string | null;
+  ventaNumero: number | null;
+  devolucionNumero: number | null;
+  facturaProveedor: string | null;
+}
+
+const CHANNELS: Record<string, string> = { presencial: 'Presencial', online: 'Online' };
+
+/** The sale's channel, or a dash when the movement has none. */
+export function originChannel(origen?: MovementOrigin | null): string {
+  if (!origen?.canal) return '—';
+  return CHANNELS[origen.canal] ?? origen.canal;
+}
+
+/** The document behind the movement ("Venta #12", "Devolución #4 · Venta #13", "Factura A-1"). */
+export function originDocument(origen?: MovementOrigin | null): string | null {
+  if (!origen) return null;
+  if (origen.facturaProveedor) return `Factura ${origen.facturaProveedor}`;
+  let sale: string | null = null;
+  if (origen.ventaId) sale = origen.ventaNumero == null ? 'Venta' : `Venta #${origen.ventaNumero}`;
+  if (origen.devolucionNumero == null) return sale;
+  const refund = `Devolución #${origen.devolucionNumero}`;
+  return sale ? `${refund} · ${sale}` : refund;
 }
 
 /** D-CASH-15: one row of GET /caja/turnos (the API already filters by role). */
