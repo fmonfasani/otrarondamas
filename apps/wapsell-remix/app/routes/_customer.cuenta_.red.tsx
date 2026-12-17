@@ -289,6 +289,11 @@ export default function MiPerfilRed() {
           <p className="ws-switch-account">
             Para activar estas opciones tenés que ser mayor de 18.
           </p>
+          {mine.capacidades.some((c) => c.tipo === 'CREADOR' && c.estado === 'ACTIVA') && (
+            <Link className="ws-button ws-button--primary" to="/cuenta/red/vidriera">
+              Armar mi vidriera de creador
+            </Link>
+          )}
         </section>
       )}
 

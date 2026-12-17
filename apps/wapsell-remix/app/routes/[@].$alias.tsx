@@ -10,7 +10,92 @@ type PublicProfile = {
   zona: { provincia: string | null; localidad: string | null } | null;
   insignias: string[];
   miembroDesde: string;
+  creador: Creador | null;
 };
+
+type Creador = {
+  titular: string;
+  presentacion: string;
+  aceptaPropuestas: boolean;
+  rubros: { id: string; nombre: string }[];
+  redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string }[];
+  servicios: {
+    titulo: string;
+    descripcion: string;
+    formato: string;
+    precioDesde: string | null;
+    plazoDias: number | null;
+  }[];
+  portfolio: { url: string | null; titulo: string; marcaMencionada: string | null }[];
+};
+
+const RED_NOMBRE: Record<string, string> = {
+  INSTAGRAM: 'Instagram',
+  TIKTOK: 'TikTok',
+  YOUTUBE: 'YouTube',
+  FACEBOOK: 'Facebook',
+  X: 'X',
+  OTRA: 'Otra red',
+};
+
+/** SSD-CRE-001 CRE-V02 — the published showcase; links open outside with nofollow (§10). */
+function VidrieraCreador({ c }: Readonly<{ c: Creador }>) {
+  const ext = { target: '_blank', rel: 'noopener noreferrer nofollow' } as const;
+  return (
+    <section aria-labelledby="t-creador">
+      <h2 id="t-creador">{c.titular || 'Creador de contenido'}</h2>
+      {c.rubros.length > 0 && (
+        <p className="ws-switch-account">{c.rubros.map((r) => r.nombre).join(' · ')}</p>
+      )}
+      {c.presentacion && <p>{c.presentacion}</p>}
+      {c.redes.length > 0 && (
+        <ul className="ws-switch-account" aria-label="Redes">
+          {c.redes.map((r) => (
+            <li key={r.url}>
+              <a href={r.url} {...ext}>
+                {RED_NOMBRE[r.red] ?? r.red}
+              </a>
+              {r.seguidoresDeclarados == null
+                ? ''
+                : ` · ${r.seguidoresDeclarados.toLocaleString('es-AR')} seguidores (declarados, ${new Date(r.declaradoAt).toLocaleDateString('es-AR')})`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.servicios.length > 0 && (
+        <ul className="ws-switch-account" aria-label="Servicios">
+          {c.servicios.map((s) => (
+            <li key={s.titulo}>
+              <b>{s.titulo}</b> ·{' '}
+              {s.precioDesde
+                ? `desde $ ${Number(s.precioDesde).toLocaleString('es-AR')}`
+                : 'a convenir'}
+              {s.plazoDias ? ` · ${s.plazoDias} días` : ''}
+              {s.descripcion ? ` — ${s.descripcion}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.portfolio.length > 0 && (
+        <ul className="ws-switch-account" aria-label="Trabajos">
+          {c.portfolio.map((t) => (
+            <li key={`${t.url}-${t.titulo}`}>
+              {t.url ? (
+                <a href={t.url} {...ext}>
+                  {t.titulo || t.url}
+                </a>
+              ) : (
+                t.titulo
+              )}
+              {t.marcaMencionada ? ` · con ${t.marcaMencionada}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!c.aceptaPropuestas && <p className="ws-switch-account">No está tomando propuestas.</p>}
+    </section>
+  );
+}
 
 const INSIGNIAS: Record<string, string> = { CREADOR: 'Creador', CANDIDATO: 'Busca trabajo' };
 
@@ -51,6 +136,7 @@ export default function PerfilPublico() {
       <p className="ws-switch-account">
         {zona && <>{zona} · </>}En Wapsell desde {mes}/{anio}
       </p>
+      {p.creador && <VidrieraCreador c={p.creador} />}
     </AuthShell>
   );
 }
