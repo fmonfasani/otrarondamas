@@ -126,7 +126,11 @@ function allGroups(): NavGroup[] {
       key: 'pagos',
       label: 'Pasarelas de pago',
       icon: Landmark,
-      tabs: [{ to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
+      tabs: [
+        // D-PAY-11: every role with PAYMENTS_VIEW.
+        { to: `${base}/cobros/movimientos`, label: 'Cobros', icon: Receipt, roles: SELLING },
+        { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
+      ],
     },
     {
       key: 'reportes',
