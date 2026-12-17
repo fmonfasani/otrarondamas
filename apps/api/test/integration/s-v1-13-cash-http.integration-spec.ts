@@ -1574,7 +1574,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(status.body.ventasTurno).toEqual({ cantidad: 0, total: '0.00', canales: [] });
 
     // Two sales in the shift count; a voided one and one from before the opening don't.
-    async function sale(canal: string, total: number, extra: object = {}) {
+    function sale(canal: string, total: number, extra: object = {}) {
       return prisma.venta.create({
         data: { businessId: companyC.id, usuarioId: legacyUserC.id, canal, total, ...extra },
       });

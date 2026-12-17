@@ -31,10 +31,11 @@ export async function loadCash(
   // GET /caja/movimientos lists the current shift, open or counted (EN_ARQUEO).
   const hasShift = Boolean(status?.aperturaVigente);
   const open = status?.caja.estado === 'ABIERTA';
+  const shiftsPath = want.shiftsQuery ? `/caja/turnos?${want.shiftsQuery}` : '/caja/turnos';
   const [movements, staff, shifts] = await Promise.all([
     want.movements && hasShift ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve(null),
     want.staff && open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve(null),
-    want.shifts && status ? settle(apiRequest<ShiftRow[]>(token, want.shiftsQuery ? `/caja/turnos?${want.shiftsQuery}` : '/caja/turnos')) : Promise.resolve(null),
+    want.shifts && status ? settle(apiRequest<ShiftRow[]>(token, shiftsPath)) : Promise.resolve(null),
   ]);
   return { status, movements: movements ?? [], staff: staff ?? [], shifts: shifts ?? [] };
 }
