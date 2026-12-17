@@ -1,6 +1,8 @@
 import { CashEvent, cashVariants } from './cash-event-log';
 import { CashProcessService } from './cash-process.service';
 import { OrderEvent } from './order-event-log';
+import { SalesEvent, salesVariants } from './sales-event-log';
+import { SalesProcessService } from './sales-process.service';
 import { OrderIntegrityService, Violation } from './order-integrity.service';
 
 /**
@@ -93,6 +95,52 @@ export function cashEventLogCsv(rows: { businessId: string; log: CashEvent[] }[]
     for (const e of log)
       lines.push(
         [businessId, e.caseId, e.activity, e.at.toISOString(), e.actorId ?? '', e.source].join(','),
+      );
+  return lines.join('\n') + '\n';
+}
+
+/** SSD-SAL-001 / D-SAL-11: the sale process of one Business — sales, events and their variants. */
+export interface SalesReport {
+  ventas: number;
+  eventosVentas: number;
+  variantesVentas: { secuencia: string; ventas: number }[];
+}
+
+export async function salesReport(
+  sales: SalesProcessService,
+  businessId: string,
+): Promise<{ report: SalesReport; log: SalesEvent[] }> {
+  const log = await sales.eventLog(businessId);
+  const variantesVentas = [...salesVariants(log)]
+    .map(([secuencia, ventas]) => ({ secuencia, ventas }))
+    .sort((a, b) => b.ventas - a.ventas || a.secuencia.localeCompare(b.secuencia));
+  return {
+    report: {
+      ventas: new Set(log.map((e) => e.caseId)).size,
+      eventosVentas: log.length,
+      variantesVentas,
+    },
+    log,
+  };
+}
+
+const SALES_CSV_HEADER = 'empresa_id,case_id,activity,detail,timestamp,actor_id,source';
+
+/** The sale event log as CSV, same shape as the others (no amounts, no free text). */
+export function salesEventLogCsv(rows: { businessId: string; log: SalesEvent[] }[]): string {
+  const lines = [SALES_CSV_HEADER];
+  for (const { businessId, log } of rows)
+    for (const e of log)
+      lines.push(
+        [
+          businessId,
+          e.caseId,
+          e.activity,
+          e.detail ?? '',
+          e.at.toISOString(),
+          e.actorId ?? '',
+          e.source,
+        ].join(','),
       );
   return lines.join('\n') + '\n';
 }
