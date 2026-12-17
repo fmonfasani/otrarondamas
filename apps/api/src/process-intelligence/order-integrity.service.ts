@@ -173,7 +173,10 @@ export class OrderIntegrityService {
       }));
   }
 
-  /** INV-7: cash movement references name a sale, a payment or a customer return of this Business. */
+  /**
+   * INV-7: cash movement references name a sale, a payment, a customer return or a supplier
+   * payment of this Business.
+   */
   private async cashReferences(db: Db, companyId: string): Promise<Violation[]> {
     const cash = await db.movimientoCaja.findMany({
       where: { businessId: companyId, referenciaId: { not: null } },
@@ -184,7 +187,7 @@ export class OrderIntegrityService {
     );
     if (!referenced.length) return [];
     const refs = [...new Set(referenced.map((c) => c.ref))];
-    const [sales, payments, returns] = await Promise.all([
+    const [sales, payments, returns, supplierPayments] = await Promise.all([
       db.venta.findMany({
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
@@ -198,14 +201,21 @@ export class OrderIntegrityService {
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
       }),
+      // D-CASH-23: a supplier paid in cash (tipo PagoProveedor) names the supplier payment.
+      db.pagoProveedor.findMany({
+        where: { businessId: companyId, id: { in: refs } },
+        select: { id: true },
+      }),
     ]);
-    const known = new Set([...sales, ...payments, ...returns].map((r) => r.id));
+    const known = new Set(
+      [...sales, ...payments, ...returns, ...supplierPayments].map((r) => r.id),
+    );
     return referenced
       .filter((c) => !known.has(c.ref))
       .map((c) => ({
         invariant: 'INV-7' as const,
         id: c.id,
-        detail: `referencia ${c.ref} no es una venta, un pago ni una devolución del negocio`,
+        detail: `referencia ${c.ref} no es una venta, un pago, una devolución ni un pago a proveedor del negocio`,
       }));
   }
 

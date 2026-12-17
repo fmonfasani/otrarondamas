@@ -38,7 +38,7 @@ export interface ShiftDetail {
   }>;
 }
 
-const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
+const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor']);
 
 /** How a count ended, in words. */
 export function countState(estado: ShiftDetail['arqueos'][number]['estado']) {

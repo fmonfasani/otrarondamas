@@ -27,8 +27,9 @@ function overThreshold(difference: unknown, threshold: unknown): boolean {
   return Math.abs(Number(difference)) > Number(threshold);
 }
 
-// D-CASH-08: only manual movements are reversed here ('Venta', 'DeudaCobro' and 'Devolucion' come
-// from other modules and are corrected there). The reversal is the opposite manual movement.
+// D-CASH-08: only manual movements are reversed here ('Venta', 'DeudaCobro', 'Devolucion' and
+// 'PagoProveedor' come from other modules and are corrected there). The reversal is the opposite
+// manual movement.
 const INFLOW_MANUAL = new Set(['Ingreso']);
 const OUTFLOW_MANUAL = new Set(['Egreso', 'Gasto', 'Retiro']);
 
@@ -668,12 +669,14 @@ export class CashRegisterService {
       const cashSales = sumByType(movements, ['Venta']);
       const debtsCash = sumByType(movements, ['DeudaCobro']); // TODO: no debts module yet, always 0
       // 'Egreso' is a manual cash-out offered in Caja; 'Devolucion' is a cash refund of a
-      // customer return (OR-B4-034).
+      // customer return (OR-B4-034); 'PagoProveedor' is a supplier paid in cash (D-CASH-23,
+      // BR-CASH-015).
       const expensesAndWithdrawals = sumByType(movements, [
         'Gasto',
         'Retiro',
         'Egreso',
         'Devolucion',
+        'PagoProveedor',
       ]);
       const manualIncome = sumByType(movements, ['Ingreso']);
       const expectedCash =
