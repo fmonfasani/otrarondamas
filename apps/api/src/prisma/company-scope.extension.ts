@@ -126,6 +126,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   // Prisma field businessId is the database column "businessId"; "empresaId" was
   // dropped in phase 6b.
   'Cliente',
+  // SSD-CRE-001: creators a business saved (owner type N).
+  'CreatorBookmark',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
   'PedidoItem',
