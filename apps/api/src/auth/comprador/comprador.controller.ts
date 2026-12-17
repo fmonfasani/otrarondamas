@@ -75,6 +75,8 @@ const bearer = (header: string | undefined) => {
  *   GET  /auth/comprador/negocios            businesses on Wapsell (public store data)
  *   POST /auth/comprador/negocio/:slug       enter one store → that store's customer session
  *   POST /auth/comprador/eliminar-cuenta     delete the buyer account (Google Play requirement)
+ *   GET  /auth/comprador/unir                SSD-IAM-002 C3: is there a work account to join?
+ *   POST /auth/comprador/unir/{clave,mail,confirmar}   join it, from the buyer session
  * Buyer sessions are not accepted by the global JWT guard (they carry `typ`): these endpoints
  * are @Public and read the buyer token themselves.
  */
@@ -189,6 +191,40 @@ export class CompradorController {
   @HttpCode(HttpStatus.OK)
   linkWithToken(@CurrentUser() user: AuthenticatedUser, @Body() dto: BuyerVerifyDto) {
     return this.buyers.linkWithToken(user, dto.token);
+  }
+
+  /**
+   * SSD-IAM-002 C3 (D-IAM2-02) — the same joining, started from the buyer session: the buyer
+   * proves the work account with its password, or (Google-only work accounts) a fresh email link.
+   */
+  @Public()
+  @Get('unir')
+  joinStatus(@Headers('authorization') authorization?: string) {
+    return this.buyers.joinStatus(bearer(authorization));
+  }
+
+  @Public()
+  @Post('unir/clave')
+  @HttpCode(HttpStatus.OK)
+  joinWithWorkPassword(
+    @Body() dto: LinkPasswordDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.buyers.joinWithWorkPassword(bearer(authorization), dto.password);
+  }
+
+  @Public()
+  @Post('unir/mail')
+  @HttpCode(HttpStatus.OK)
+  joinByEmail(@Headers('authorization') authorization?: string) {
+    return this.buyers.joinByEmail(bearer(authorization));
+  }
+
+  @Public()
+  @Post('unir/confirmar')
+  @HttpCode(HttpStatus.OK)
+  joinWithToken(@Body() dto: BuyerVerifyDto, @Headers('authorization') authorization?: string) {
+    return this.buyers.joinWithToken(bearer(authorization), dto.token);
   }
 
   @Public()
