@@ -11,6 +11,7 @@ import {
   type Business,
 } from '~/utils/settings';
 import { RETURN_WINDOW_DAYS, canManageReturns, windowDaysFrom } from '~/utils/returns';
+import { canSetDiscountCap, discountCapFrom } from '~/utils/sales';
 import QRCode from 'qrcode';
 import {
   LABEL_COLORS,
@@ -57,7 +58,7 @@ export const handle = { pageHeader: true };
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const [business, returns, user, quick, labels, auto, location, delivery] = await Promise.all([
+  const [business, returns, user, quick, labels, auto, location, delivery, salesSettings] = await Promise.all([
     apiRequest<Business>(token, '/negocio'),
     settle(apiRequest<{ plazoDias: number }>(token, '/devoluciones/ajustes')),
     getCurrentUser(token),
@@ -68,6 +69,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<LocationPanel>(token, '/negocio/ubicacion')),
     // OR-B4-054: delivery and pickup.
     settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')),
+    // D-SAL-06: the manual-discount cap at the counter.
+    settle(apiRequest<{ topeDescuentoManual: number }>(token, '/ventas/configuracion')),
   ]);
   // E6b: the link that opens the store's chat, and its QR (made here, nothing goes out).
   const chatLink = `${new URL(request.url).origin}/tienda/${business.slug}/chat`;
@@ -78,6 +81,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     plazoDias: returns?.plazoDias ?? RETURN_WINDOW_DAYS,
     manageReturns: canManageReturns(role),
     owner: role === 'OWNER',
+    discountCap: salesSettings ? salesSettings.topeDescuentoManual : null,
+    editDiscountCap: canSetDiscountCap(role),
     quickReplies: quick?.items ?? [],
     editQuickReplies: Boolean(quick?.puedeEditar),
     // E6a: Owner and Admin make the customer labels.
@@ -142,6 +147,16 @@ export async function action({ request }: ActionFunctionArgs) {
       await apiRequest(token, '/negocio/envios', { method: 'PUT', body: JSON.stringify(parsed.body) });
       return data({ intent, ok: true, message: deliveryMessage(parsed.body) });
     }
+    if (intent === 'discount-cap') {
+      const cap = discountCapFrom(form.get('topeDescuentoManual'));
+      if (cap === null) return data({ intent, ok: false, message: 'El tope tiene que ser de 0 a 100 %.' }, { status: 400 });
+      await apiRequest(token, '/ventas/configuracion', { method: 'PUT', body: JSON.stringify({ topeDescuentoManual: cap }) });
+      return data({
+        intent,
+        ok: true,
+        message: cap === 0 ? 'Listo: todo descuento manual va a pedir autorización.' : `Listo: se puede descontar hasta ${cap} % sin pedir autorización.`,
+      });
+    }
     if (intent === 'returns') {
       const days = windowDaysFrom(form.get('plazoDias'));
       if (days === null) return data({ intent, ok: false, message: 'El plazo tiene que ser de 1 a 365 días.' }, { status: 400 });
@@ -180,7 +195,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function Ajustes() {
-  const { business, plazoDias, manageReturns, owner, origin, quickReplies, editQuickReplies, labels, editLabels, auto, chatLink, chatQr, location, delivery, mapTiles } =
+  const { business, plazoDias, manageReturns, owner, discountCap, editDiscountCap, origin, quickReplies, editQuickReplies, labels, editLabels, auto, chatLink, chatQr, location, delivery, mapTiles } =
     useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
@@ -288,6 +303,33 @@ export default function Ajustes() {
           )}
         </Form>
       </section>
+
+      {discountCap !== null && (
+        <section className="ws-card" aria-labelledby="discount-cap-title">
+          <h2 id="discount-cap-title" className="ws-card__title">Descuentos en el mostrador</h2>
+          <p className="ws-meta">
+            Hasta este porcentaje de cada línea, el vendedor descuenta solo, escribiendo el motivo. Más arriba lo tiene que autorizar el
+            Dueño, un Administrador o el Encargado. Con 0 % todo descuento pide autorización.
+            {editDiscountCap ? '' : ' Lo cambian el Owner o un Administrador.'}
+          </p>
+          <Form method="post" className="ws-pos__checkout">
+            <input type="hidden" name="intent" value="discount-cap" />
+            <fieldset disabled={!editDiscountCap} className="ws-settings-fields">
+              <label className="ws-field">
+                <span className="ws-field__label">Tope sin autorización</span>
+                <span className="ws-field__control">
+                  <input name="topeDescuentoManual" inputMode="decimal" defaultValue={discountCap || ''} placeholder="0" />
+                  <span aria-hidden="true">%</span>
+                </span>
+              </label>
+            </fieldset>
+            {notice('discount-cap')}
+            {editDiscountCap && (
+              <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar tope</button>
+            )}
+          </Form>
+        </section>
+      )}
 
       {editQuickReplies && (
         <section className="ws-card" aria-labelledby="quick-title">

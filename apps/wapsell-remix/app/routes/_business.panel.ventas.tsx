@@ -7,7 +7,7 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useParams } from 'react-router';
 import { useEffect, useState } from 'react';
-import { CircleDollarSign, Clock, Eye, Minus, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
+import { CircleDollarSign, Clock, Eye, Minus, Percent, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { deltaVsYesterday } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
@@ -19,6 +19,7 @@ import {
   RETURN_STATES,
   PAYMENT_METHODS,
   addLine,
+  lineDiscount,
   counterPrice,
   changeFor,
   parseNumber,
@@ -112,7 +113,16 @@ async function todaySales(token: string, since: string): Promise<SaleRow[]> {
   return rows;
 }
 
-type ActionData = { intent: string; ok: boolean; message?: string; total?: string; lineas?: QuoteLine[] };
+type ActionData = {
+  intent: string;
+  ok: boolean;
+  message?: string;
+  total?: string;
+  lineas?: QuoteLine[];
+  /** D-SAL-06: the business's cap (%) and whether these discounts go over it. */
+  topeDescuento?: string;
+  descuentoSobreTope?: boolean;
+};
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -134,11 +144,19 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     if (intent === 'quote') {
-      const quote = await apiRequest<{ total: string; lineas?: QuoteLine[] }>(token, '/ventas/cotizacion', {
-        method: 'POST',
-        body: JSON.stringify(body),
+      const quote = await apiRequest<{ total: string; lineas?: QuoteLine[]; topeDescuento?: string; descuentoSobreTope?: boolean }>(
+        token,
+        '/ventas/cotizacion',
+        { method: 'POST', body: JSON.stringify(body) },
+      );
+      return data<ActionData>({
+        intent,
+        ok: true,
+        total: quote.total,
+        lineas: quote.lineas,
+        topeDescuento: quote.topeDescuento,
+        descuentoSobreTope: Boolean(quote.descuentoSobreTope),
       });
-      return data<ActionData>({ intent, ok: true, total: quote.total, lineas: quote.lineas });
     }
     if (intent !== 'sell') return data<ActionData>({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
 
@@ -156,16 +174,22 @@ export async function action({ request }: ActionFunctionArgs) {
     if (!payment.ok) return data<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
 
     const saleKey = String(form.get('idempotencyKey') ?? '');
+    // D-SAL-06: over the cap, someone else (Owner, Admin, Encargado) authorizes with their own login.
+    const email = String(form.get('autorizaEmail') ?? '').trim();
+    const password = String(form.get('autorizaClave') ?? '');
+    const autorizacionDescuento = email && password ? { email, password } : undefined;
     // D-SAL-04: the sale and its payment go together; if the charge fails, nothing is recorded
     // and the seller stays on the cart with the reason.
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
-      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos: [paymentBody(payment)] }),
+      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos: [paymentBody(payment)], autorizacionDescuento }),
     });
     return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
     if (error instanceof ApiError) {
-      return data<ActionData>({ intent, ok: false, message: saleErrorMessage(error.message, lines) }, { status: error.status });
+      // A wrong email or password of whoever authorizes answers 401: not the seller's session.
+      const message = error.status === 401 && form.get('autorizaEmail') ? saleErrorMessage('AUTORIZACION_INVALIDA') : saleErrorMessage(error.message, lines);
+      return data<ActionData>({ intent, ok: false, message }, { status: error.status });
     }
     throw error;
   }
@@ -226,6 +250,10 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
   const [clienteId, setClienteId] = useState('');
   const [medio, setMedio] = useState<PaymentMethod>(cashOpen ? 'efectivo' : 'transferencia');
   const [received, setReceived] = useState('');
+  // D-SAL-06: the lines whose discount fields are open.
+  const [discountOpen, setDiscountOpen] = useState<string[]>([]);
+  const updateLine = (key: string, change: Partial<SaleLine>) =>
+    setLines((ls) => ls.map((l) => (saleLineKey(l) === key ? { ...l, ...change } : l)));
   // One key per sale on this screen: a retry after an error cannot create the sale twice,
   // and a successful sale leaves the screen (its detail page).
   const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() ?? '');
@@ -262,6 +290,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
   const total = lines.length && quote.data?.ok && quote.data.total ? Number(quote.data.total) : previewTotal(lines);
   const change = medio === 'efectivo' ? changeFor(total, parseNumber(received)) : null;
   const busy = sell.state !== 'idle';
+  const needsAuthorization = Boolean(quote.data?.ok && quote.data.descuentoSobreTope && lines.some((l) => lineDiscount(l.descuento) > 0));
 
   return (
     <section className="ws-card ws-pos__sale" aria-labelledby="sale-title">
@@ -343,9 +372,49 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
                 </button>
               </span>
               <b className="ws-pos__line-total">{formatMoney(quoted ? quoted.total : Number(line.precio) * line.cantidad)}</b>
+              <button
+                type="button"
+                className="ws-icon-button"
+                aria-label={`Descuento en ${line.nombre}`}
+                aria-expanded={discountOpen.includes(saleLineKey(line))}
+                title="Descuento"
+                onClick={() =>
+                  setDiscountOpen((open) => (open.includes(saleLineKey(line)) ? open.filter((k) => k !== saleLineKey(line)) : [...open, saleLineKey(line)]))
+                }
+              >
+                <Percent size={16} aria-hidden="true" />
+              </button>
               <button type="button" className="ws-icon-button" aria-label={`Quitar ${line.nombre}`} onClick={() => setLines((ls) => ls.filter((l) => saleLineKey(l) !== saleLineKey(line)))}>
                 <Trash2 size={16} aria-hidden="true" />
               </button>
+              {(discountOpen.includes(saleLineKey(line)) || lineDiscount(line.descuento) > 0) && (
+                <span className="ws-pos__discount">
+                  <label className="ws-field">
+                    <span className="ws-field__label">Descuento ($)</span>
+                    <span className="ws-field__control">
+                      <input
+                        inputMode="decimal"
+                        value={line.descuento ?? ''}
+                        onChange={(event) => updateLine(saleLineKey(line), { descuento: event.target.value })}
+                        placeholder="0"
+                        aria-label={`Descuento en pesos de ${line.nombre}`}
+                      />
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Motivo</span>
+                    <span className="ws-field__control">
+                      <input
+                        value={line.motivo ?? ''}
+                        maxLength={200}
+                        onChange={(event) => updateLine(saleLineKey(line), { motivo: event.target.value })}
+                        placeholder="Ej.: caja golpeada"
+                        aria-label={`Motivo del descuento de ${line.nombre}`}
+                      />
+                    </span>
+                  </label>
+                </span>
+              )}
             </li>
             );
           })}
@@ -394,6 +463,27 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
               <input name="referencia" placeholder="N.º de operación" />
             </span>
           </label>
+        )}
+        {needsAuthorization && (
+          <fieldset className="ws-pos__authorize">
+            <legend>Autorización del descuento</legend>
+            <p className="ws-meta">
+              El descuento pasa el tope del negocio ({quote.data?.topeDescuento ?? 0}%). Que lo autorice el Dueño, un Administrador o el
+              Encargado con su email y su clave.
+            </p>
+            <label className="ws-field">
+              <span className="ws-field__label">Email de quien autoriza</span>
+              <span className="ws-field__control">
+                <input name="autorizaEmail" type="email" autoComplete="off" required />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Clave</span>
+              <span className="ws-field__control">
+                <input name="autorizaClave" type="password" autoComplete="off" required />
+              </span>
+            </label>
+          </fieldset>
         )}
         <div className="ws-pos__total">
           <span>Total</span>
