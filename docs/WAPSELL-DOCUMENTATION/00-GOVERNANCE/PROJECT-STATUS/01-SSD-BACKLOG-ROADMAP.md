@@ -14,70 +14,80 @@ Cómo se usa: cada vez que un SPEC pasa al nivel `ssd-modulo`, o cuando se progr
 | **Nivel SSD** | ⬜ `NO_ESCRITO`: no existe · 🟨 `SPEC_BASE`: SPEC v0.1 de ~300 líneas, sin el esqueleto · 🟧 `SSD_COMPACTO`: tiene reglas, datos y decisiones, pero no las 40 secciones, las vistas ni BPMN · 🟩 `SSD_COMPLETO`: aplica `ssd-modulo` entero |
 | **Decisiones** | `PENDIENTES` · `APROBADAS` (fecha) · `—` (todavía no hay SSD) |
 | **Implementación** | Valores del README: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `VERIFIED_BY_TEST`. Lo que existía antes del SSD está en `IMPLEMENTED` (AS-IS) |
+| **Se usa en** | Panel (negocio) · App Cliente (PWA/Android) · Ambos · Plataforma (admin de Wapsell) · Transversal |
 | **Prioridad** | P0: bloquea la cadena de la Red o es crítico en producción · P1: alto · P2: medio · P3: bajo |
+
+## Un solo producto
+
+Wapsell es **un único producto con dos superficies**:
+- el **panel del negocio** (ERP/POS, web);
+- la **App Cliente** (PWA y Android), donde viven el comprador y la Red: perfiles, creadores, social, trabajo.
+
+La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo producto, la misma base, la misma identidad y la misma API. La columna **Origen** dice solo de qué plan salió la fila:
+- *Base*: el SPEC original del ERP;
+- *Red*: el plan maestro Wapsell Red.
+
+La columna **Se usa en** dice dónde lo ve la gente.
 
 ## Resumen (2026-12-17)
 
-| Grupo | Total | 🟩 Completo | 🟧 Compacto | 🟨 Base | ⬜ No escrito |
-|---|---|---|---|---|---|
-| ERP | 21 | 4 | 0 | 17 | 0 |
-| Wapsell Red | 16 | 0 | 6 | 0 | 10 |
-| **Total** | **37** | **4** | **6** | **17** | **10** |
+| Nivel SSD | Módulos |
+|---|---|
+| 🟩 Completo | 4 |
+| 🟧 Compacto | 6 |
+| 🟨 SPEC base | 17 |
+| ⬜ No escrito | 10 |
+| **Total** | **37** |
 
 ## Orden de trabajo sugerido
 
-1. SSD-COL-001 Colaboraciones, que sigue en la cadena de la Red.
-2. ORD-001 Pedidos completo, que absorbe la adenda ORD/SAL de la Red.
-3. IAM-001 Identidad completo, que absorbe IAM-002.
-4. Inventario y Catálogo, intercalados con JOB-001 y SCM-001, que van en paralelo.
+1. SSD-COL-001 Colaboraciones.
+2. Pedidos completo, que absorbe la adenda de captura.
+3. Identidad completo, que absorbe IAM-002.
+4. Inventario y Catálogo, intercalados con Trabajo y Comisiones de vendedores.
 5. Lo demás, por prioridad.
 
-## A. Módulos del ERP
+## Backlog (ordenado por prioridad)
 
-| # | Módulo | Documento actual | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
-|---|---|---|---|---|---|---|---|---|
-| A1 | Caja | SPEC-CASH-001 (+ BPMN) | 🟩 | APROBADAS 2026-12-15 | IN_PROGRESS (D-CASH) | P1 | Terminar D-CASH; D-CASH-13 espera el outbox D2 | #521, #526, #581 |
-| A2 | Ventas | SPEC-SAL-001 (+ BPMN) | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
-| A3 | Pagos | SPEC-PAY-001 (+ BPMN) | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
-| A4 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
-| A5 | Pedidos | SPEC-ORD-001 | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber la adenda ORD/SAL de la Red | — |
-| A6 | Identidad y acceso | SPEC-IAM-001 | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber IAM-002 y las capacidades | — |
-| A7 | Inventario | SPEC-INV-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
-| A8 | Catálogo | SPEC-CAT-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
-| A9 | Mensajería | SPEC-MSG-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
-| A10 | Clientes | SPEC-CUS-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| A11 | Carrito y checkout | SPEC-CHK-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| A12 | Entregas | SPEC-FUL-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| A13 | Process Intelligence | SPEC-PI-001 | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
-| A14 | Organización (equipo y legajo) | SPEC-ORG-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (alta desde postulación, JOB) | — |
-| A15 | Reportes | SPEC-RPT-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
-| A16 | Facturación y fiscal | SPEC-BIL-001 | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
-| A17 | Plataforma (admin) | SPEC-PLT-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
-| A18 | Negocios (tenancy) | SPEC-TEN-001 | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
-| A19 | Integraciones | SPEC-INT-001 | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
-| A20 | Workflow / BPM | SPEC-BPM-001 | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
-| A21 | Contabilidad | SPEC-ACC-001 | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
-
-## B. Wapsell Red
-
-| # | SSD | Módulo | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
-|---|---|---|---|---|---|---|---|---|
-| B1 | SSD-RED-000 | Arquitectura y contrato de eventos | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
-| B2 | SSD-IAM-002 | Identidad única | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 y PR 3 abiertos; PR 4 CHECK pendiente) | P0 | Mergear #585 y #586; luego se absorbe en A6 | #584, #585, #586 |
-| B3 | SSD-PRF-001 | N1 Perfiles de la Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (migración propuesta, espera OK) | P0 | OK de la migración y PR de tablas con RLS por persona | #584 |
-| B4 | SSD-ATR-001 | N4 Atribución | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
-| B5 | Adenda ORD/SAL | Captura en pedidos y ventas | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
-| B6 | SSD-CRE-001 | N2 Creadores | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Completar vistas, BPMN y PI | #584 |
-| B7 | SSD-COL-001 | N3 Colaboraciones | ⬜ | — | NOT_STARTED | **P0** | **Escribir con `ssd-modulo` (siguiente)** | — |
-| B8 | SSD-SCM-001 | N9 Comisiones de vendedores (ERP) | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
-| B9 | SSD-JOB-001 | N8 Trabajo | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
-| B10 | SSD-STL-001 | N5 Liquidaciones de la Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
-| B11 | SSD-SOC-001 | N6 Social | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
-| B12 | Adenda EXP | Descubrimiento en Explorer | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
-| B13 | SSD-REP-001 | N7 Reputación | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
-| B14 | SSD-BST-001 | N10 Impulsa | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
-| B15 | Adenda PI | Event logs de la Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
-| B16 | Adenda OFF/LOY | Cupones de creador y premios | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
+| # | Módulo | Documento | Se usa en | Origen | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| M01 | Pedidos | SPEC-ORD-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber la adenda ORD/SAL de la Red | — |
+| M02 | Identidad y acceso | SPEC-IAM-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber IAM-002 y las capacidades | — |
+| M03 | Arquitectura y contrato de eventos | SSD-RED-000 | Transversal | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
+| M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 y PR 3 abiertos; PR 4 CHECK pendiente) | P0 | Mergear #585 y #586; luego se absorbe en A6 | #584, #585, #586 |
+| M05 | N1 Perfiles de la Red | SSD-PRF-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (migración propuesta, espera OK) | P0 | OK de la migración y PR de tablas con RLS por persona | #584 |
+| M06 | N3 Colaboraciones | SSD-COL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | **P0** | **Escribir con `ssd-modulo` (siguiente)** | — |
+| M07 | Caja | SPEC-CASH-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-15 | IN_PROGRESS (D-CASH) | P1 | Terminar D-CASH; D-CASH-13 espera el outbox D2 | #521, #526, #581 |
+| M08 | Ventas | SPEC-SAL-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
+| M09 | Pagos | SPEC-PAY-001 (+ BPMN) | Ambos | Base | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
+| M10 | Inventario | SPEC-INV-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
+| M11 | Catálogo | SPEC-CAT-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
+| M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
+| M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
+| M14 | N2 Creadores | SSD-CRE-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Completar vistas, BPMN y PI | #584 |
+| M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
+| M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
+| M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
+| M18 | Mensajería | SPEC-MSG-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
+| M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M22 | Process Intelligence | SPEC-PI-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
+| M23 | Organización (equipo y legajo) | SPEC-ORG-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (alta desde postulación, JOB) | — |
+| M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
+| M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
+| M26 | Descubrimiento en Explorer | Adenda EXP | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
+| M27 | Reportes | SPEC-RPT-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
+| M28 | Facturación y fiscal | SPEC-BIL-001 | Panel | Base | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
+| M29 | Plataforma (admin) | SPEC-PLT-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
+| M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
+| M31 | Integraciones | SPEC-INT-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
+| M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
+| M33 | Contabilidad | SPEC-ACC-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
+| M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
+| M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
+| M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
+| M37 | Cupones de creador y premios | Adenda OFF/LOY | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 
 ## Postergados (fuera del backlog por ahora)
 
