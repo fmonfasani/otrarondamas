@@ -744,6 +744,8 @@ model Empresa {
   PedidoWapsell           PedidoWapsell[]
   DevTicket               DevTicket[]
   PropuestaCatalogoBase   PropuestaCatalogoBase[]
+  CreatorBookmark         CreatorBookmark[]
+  CreatorBlock            CreatorBlock[]
 }
 
 model AnalyticsEvent {
@@ -1747,25 +1749,27 @@ model Ubicacion {
 }
 
 model User {
-  id             String           @id @default(uuid())
-  email          String           @unique
+  id             String          @id @default(uuid())
+  email          String          @unique
   nombre         String
   passwordHash   String?
-  googleId       String?          @unique
+  googleId       String?         @unique
   fotoUrl        String?
   /// Profile photo (Owner, 2026-12-11): a stored copy (`perfiles/...`), never Google's link.
   fotoKey        String?
   /// The person chose it (uploaded or removed): a later Google sign-in leaves it alone.
-  fotoPropia     Boolean          @default(false)
+  fotoPropia     Boolean         @default(false)
   /// The Google link the current copy came from, to fetch again only when it changes.
   fotoOrigenUrl  String?
-  usuarioId      String?          @unique
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  usuarioId      String?         @unique
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   Membership     Membership[]
   Reaction       Reaction[]
   Comprador      Comprador?
   NetworkProfile NetworkProfile?
+  CreatorProfile CreatorProfile?
+
   UserCapability UserCapability[]
   AliasHistorial AliasHistorial[]
 }
@@ -3482,4 +3486,125 @@ model AliasHistorial {
   User      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId])
+}
+
+/// SSD-CRE-001 (Wapsell Red, N2) — the creator's showcase: the cover of their portfolio. Owner type
+/// P (person, RLS by `app.user_id`). Businesses only see it published, through a read-only port.
+model CreatorProfile {
+  userId               String                 @id
+  /// 0-80, e.g. «Gastronomía en Rosario».
+  titular              String                 @default("")
+  /// 0-1000.
+  presentacion         String                 @default("")
+  /// BORRADOR | PUBLICADO | OCULTO | SUSPENDIDO.
+  estado               String                 @default("BORRADOR")
+  aceptaPropuestas     Boolean                @default(true)
+  publicadoAt          DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  User                 User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  CreatorSocialLink    CreatorSocialLink[]
+  CreatorService       CreatorService[]
+  CreatorPortfolioItem CreatorPortfolioItem[]
+  CreatorRubro         CreatorRubro[]
+  CreatorBlock         CreatorBlock[]
+  CreatorBookmark      CreatorBookmark[]
+}
+
+/// SSD-CRE-001 — a social network of the creator; followers are declared, never verified (D-CRE-05). Type P.
+model CreatorSocialLink {
+  id                   String         @id @default(uuid())
+  userId               String
+  /// INSTAGRAM | TIKTOK | YOUTUBE | FACEBOOK | X | OTRA.
+  red                  String
+  /// https only (D-CRE-06; the allowed domains are checked by the service).
+  url                  String
+  seguidoresDeclarados Int?
+  declaradoAt          DateTime       @default(now())
+  CreatorProfile       CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@unique([userId, red, url])
+  @@index([userId])
+}
+
+/// SSD-CRE-001 — what the creator offers, with an informative «from $» price (BR-CRE-004). Type P.
+model CreatorService {
+  id             String         @id @default(uuid())
+  userId         String
+  titulo         String
+  descripcion    String         @default("")
+  /// POST | REEL | HISTORIA | VIDEO_LARGO | EVENTO | RESENA | OTRO.
+  formato        String
+  /// ARS; null = «a convenir».
+  precioDesde    Decimal?       @db.Decimal(18, 2)
+  moneda         String         @default("ARS")
+  plazoDias      Int?
+  activo         Boolean        @default(true)
+  orden          Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  CreatorProfile CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+/// SSD-CRE-001 — a past work: a stored photo or an https link. Type P.
+model CreatorPortfolioItem {
+  id              String         @id @default(uuid())
+  userId          String
+  /// FOTO | LINK.
+  tipo            String
+  fotoKey         String?
+  url             String?
+  titulo          String         @default("")
+  marcaMencionada String?
+  orden           Int            @default(0)
+  createdAt       DateTime       @default(now())
+  CreatorProfile  CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+/// SSD-CRE-001 (D-CRE-02 A) — the platform's short list of niches. Global catalog: the app only reads it.
+model Rubro {
+  id           String         @id
+  nombre       String         @unique
+  activo       Boolean        @default(true)
+  orden        Int            @default(0)
+  CreatorRubro CreatorRubro[]
+}
+
+/// SSD-CRE-001 — the creator's niches (up to 3, checked by the service). Type P.
+model CreatorRubro {
+  userId         String
+  rubroId        String
+  CreatorProfile CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  Rubro          Rubro          @relation(fields: [rubroId], references: [id], onDelete: Restrict)
+
+  @@id([userId, rubroId])
+}
+
+/// SSD-CRE-001 — a business saved a creator. Owner type N (business, RLS by `app.business_id`).
+model CreatorBookmark {
+  businessId     String
+  creadorUserId  String
+  createdAt      DateTime       @default(now())
+  Empresa        Empresa        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  CreatorProfile CreatorProfile @relation(fields: [creadorUserId], references: [userId], onDelete: Restrict)
+
+  @@id([businessId, creadorUserId])
+  @@index([creadorUserId])
+}
+
+/// SSD-CRE-001 (D-CRE-07 A) — the creator blocked a business; the business only sees 404. Type P:
+/// the column is `comercioId`, not `businessId`, because the row belongs to the person.
+model CreatorBlock {
+  userId         String
+  comercioId     String
+  createdAt      DateTime       @default(now())
+  CreatorProfile CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  Empresa        Empresa        @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  @@id([userId, comercioId])
+  @@index([comercioId])
 }

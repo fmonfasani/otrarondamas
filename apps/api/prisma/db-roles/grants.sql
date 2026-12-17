@@ -38,3 +38,7 @@ REVOKE UPDATE, DELETE ON "DevEvento" FROM wapsell_system;
 -- F1e base catalogs (Owner 2026-12-11): platform-level, no business column. Inside a business
 -- they are only read (RLS shows only the published ones); Wapsell writes them as wapsell_system.
 REVOKE INSERT, UPDATE, DELETE ON "CatalogoBase", "CatalogoBaseItem" FROM wapsell_app;
+
+-- SSD-CRE-001 niches (D-CRE-02 A): platform catalog. Inside the app it is only read; Wapsell
+-- changes it through migrations or the platform console (wapsell_system).
+REVOKE INSERT, UPDATE, DELETE ON "Rubro" FROM wapsell_app;
