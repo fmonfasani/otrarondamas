@@ -23,6 +23,7 @@ import { lockCashRegister, type CashTx } from './cash-lock';
 import { nonCashSummary, nonCashWhere } from './non-cash-summary';
 import { openingReason } from './opening-amount';
 import { movementOrigins } from './movement-origins';
+import { movementReplay } from './movement-replay';
 import { businessDayRange } from './shift-filters';
 import { shiftSalesSummary, shiftSalesWhere } from './shift-sales';
 
@@ -420,6 +421,14 @@ export class CashRegisterService {
       // Without this lock, a movement could commit after the count snapshot
       // but before EN_ARQUEO becomes visible.
       const { register: lockedCashRegister, opening } = await lockCashRegister(tx, companyId);
+      // BR-CASH-031: a retry returns the movement already recorded with this key, even if the
+      // register moved on since (counted or closed). The Caja lock above serializes two requests
+      // with the same key, so the second one always finds the first.
+      const key = dto.idempotencyKey;
+      if (key) {
+        const replay = await movementReplay(tx, companyId, { ...dto, idempotencyKey: key });
+        if (replay) return replay;
+      }
       if (!opening) {
         throw new BadRequestException(
           'No hay una apertura de caja vigente para registrar movimientos',
@@ -445,6 +454,7 @@ export class CashRegisterService {
           tipo: dto.tipo,
           monto: dto.monto,
           descripcion,
+          idempotencyKey: dto.idempotencyKey ?? null,
         },
       });
       await recordAudit(tx, companyId, userId, {

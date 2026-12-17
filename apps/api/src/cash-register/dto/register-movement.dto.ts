@@ -1,4 +1,12 @@
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Length,
+  MaxLength,
+} from 'class-validator';
 
 // RF-09: 'expenses and withdrawals only by the owner or authorized users'
 // (protected with @RequirePermission('caja.gastos') in the controller, see
@@ -22,4 +30,11 @@ export class RegisterMovementDto {
   @IsString()
   @MaxLength(200)
   descripcion?: string;
+
+  // BR-CASH-031: the same key again (double click, the phone retrying after a lost answer)
+  // returns the first movement instead of recording a second one. Same length as Ventas' key.
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  idempotencyKey?: string;
 }
