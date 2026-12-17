@@ -46,11 +46,21 @@ export class I18nExceptionFilter implements ExceptionFilter {
         ? (exceptionResponse as Record<string, string>).error
         : undefined;
 
+    // A stable machine-readable code, when the exception carries one (e.g. SSD-PRF-001
+    // ALIAS_EN_USO): clients branch on it instead of on the human message.
+    const code =
+      typeof exceptionResponse === 'object' &&
+      exceptionResponse !== null &&
+      typeof (exceptionResponse as Record<string, unknown>).code === 'string'
+        ? (exceptionResponse as Record<string, string>).code
+        : undefined;
+
     // Build localized response without dropping standard exception fields.
     const localizedResponse = {
       statusCode: status,
       message: translatedMessage,
       ...(error ? { error } : {}),
+      ...(code ? { code } : {}),
       timestamp: new Date().toISOString(),
       path: request.url,
     };
