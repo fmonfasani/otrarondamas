@@ -245,14 +245,23 @@ export function MovementsTable({
   );
 }
 
-/** A manual movement (VAL-CASH-05: the description is required in Gasto, Egreso and Retiro). */
-export function MovementForm({ formKey, busy }: Readonly<{ formKey: number; busy: boolean }>) {
+/**
+ * A manual movement (VAL-CASH-05: the description is required in Gasto, Egreso and Retiro).
+ * `idempotencyKey` comes with the page (BR-CASH-031): sending the same form again does not record
+ * the movement twice.
+ */
+export function MovementForm({
+  formKey,
+  idempotencyKey,
+  busy,
+}: Readonly<{ formKey: number; idempotencyKey: string; busy: boolean }>) {
   return (
     <section className="ws-card" aria-labelledby="movement-title">
       <h2 id="movement-title" className="ws-card__title">Registrar movimiento</h2>
       {/* Re-keyed after each new movement so the fields start empty again. */}
       <Form key={formKey} method="post" className="ws-form">
         <input type="hidden" name="intent" value="movement" />
+        <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
         <label className="ws-field">
           <span className="ws-field__label">Tipo</span>
           <span className="ws-field__control">

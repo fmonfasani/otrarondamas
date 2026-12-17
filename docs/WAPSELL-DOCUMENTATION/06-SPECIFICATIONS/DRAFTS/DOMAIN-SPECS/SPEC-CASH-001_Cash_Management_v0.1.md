@@ -456,7 +456,7 @@ Cada regla se vincula con procesos (P), entidades (E), endpoints (API), vistas (
 | BR-CASH-028 | Una sesión cerrada es inmutable; no hay reapertura | P07 | todas | — | V09 | 010 | `EXISTENTE` (no hay endpoint) | D-013 |
 | BR-CASH-029 | Toda operación queda en la auditoría con actor, fecha, valores y motivo | todos | AuditLog | todos | — | 008 | `EXISTENTE` (`CAJA_*`) | OR-B4-041 |
 | BR-CASH-030 | La pantalla muestra el esperado que calcula el servidor (no lo recalcula con otra fórmula) | P05 | — | API-CASH-10 | V01, V03 | 019 | `PROPUESTO` (hoy difiere, R-01) | — |
-| BR-CASH-031 | Todo comando de escritura acepta una clave de idempotencia; repetirlo devuelve el mismo resultado | todos | — | todos | — | 004 | `PROPUESTO` (hoy ninguno de Cash; sí el cobro de Sales) | ADR-006 |
+| BR-CASH-031 | Todo comando de escritura acepta una clave de idempotencia; repetirlo devuelve el mismo resultado | todos | — | todos | — | 004 | `EXISTENTE` para el movimiento manual (Owner, 2026-12-17: `idempotencyKey` en el cuerpo, como el cobro de Sales; el panel la manda en cada formulario y un reintento devuelve el mismo movimiento aunque la caja ya esté en arqueo o cerrada). Abrir, revertir y cerrar ya rechazan la repetición por estado (409) y repetir el arqueo es un recuento sin efecto en el dinero, así que no la necesitan hoy. `PROPUESTO` el encabezado `Idempotency-Key` para el resto | ADR-006 |
 | BR-CASH-032 | Toda escritura que cambia el efectivo toma el mismo bloqueo de la caja | todos | Caja | todos | — | 027 | `EXISTENTE` (`cash-lock.ts`) | RF-09 |
 | BR-CASH-033 | El negocio sale siempre del contexto autenticado (Membership activa), nunca del cliente | todos | — | todos | — | 003 | `EXISTENTE` | INV-SEC-001 |
 | BR-CASH-034 | Una cuenta con legajo PENDIENTE no opera la caja | todos | — | todos | — | 002 | `EXISTENTE` (`ApprovedDossierGuard`) | RF-17 |
@@ -484,7 +484,7 @@ Cada regla se vincula con procesos (P), entidades (E), endpoints (API), vistas (
 | VAL-CASH-08 | Credenciales del autorizador: email válido, contraseña no vacía | — (sin vista) | `@IsEmail`, `@MinLength(1)` | 400 / 403 | `EXISTENTE` |
 | VAL-CASH-09 | `motivo` obligatorio al autorizar, rechazar o revertir | Sí | — | 400 `CASH_REASON_REQUIRED` | `PROPUESTO` (hoy opcional al autorizar) |
 | VAL-CASH-10 | Importes con 2 decimales | Sí | `Decimal(18,2)` en la base | — | `EXISTENTE` (columna); `PROPUESTO` rechazar más de 2 decimales en la API |
-| VAL-CASH-11 | `Idempotency-Key` ≤ 120 caracteres | — | — | 400 | `PROPUESTO` |
+| VAL-CASH-11 | Clave de idempotencia de 8 a 100 caracteres, como la de Sales | — | — | 400 | `EXISTENTE` en `POST /caja/movimientos` (`idempotencyKey` del cuerpo); `PROPUESTO` ≤ 120 en el encabezado |
 
 ### 17.2 Excepciones y recuperación
 
@@ -504,7 +504,7 @@ Hoy los errores devuelven texto en español; los códigos `CASH_*` son `PROPUEST
 | EXC-CASH-10 | Autorizador inválido, sin permiso o él mismo | 401 / 403 | `CASH_AUTHORIZER_INVALID` | Mensajes de `AuthorizationsService` | Otra persona |
 | EXC-CASH-11 | Nuevo arqueo con uno pendiente de autorización | 409 | `CASH_AUTHORIZATION_PENDING` | — | `PROPUESTO` |
 | EXC-CASH-12 | Reversión de movimiento automático, ya revertido o de sesión cerrada | 409 | `CASH_MOVEMENT_NOT_REVERSIBLE` | — | `PROPUESTO` |
-| EXC-CASH-13 | Clave de idempotencia reutilizada con otro contenido | 409 | `CASH_IDEMPOTENCY_CONFLICT` | — | `PROPUESTO` |
+| EXC-CASH-13 | Clave de idempotencia reutilizada con otro contenido | 409 | `CASH_IDEMPOTENCY_CONFLICT` | — | `EXISTENTE` en el movimiento manual con el mensaje «Ese movimiento ya se registró con otros datos. Recargá la página y cargalo de nuevo.» (el módulo devuelve mensajes, no códigos); `PROPUESTO` el código |
 | EXC-CASH-14 | Contención del bloqueo (espera larga) | 503 | `CASH_BUSY` | — (hoy espera sin límite) | Reintentar con la misma clave; `PROPUESTO` `lock_timeout` |
 | EXC-CASH-15 | Falla al publicar evento | — | — | — | El outbox reintenta; la operación ya confirmada no se deshace |
 | EXC-CASH-16 | Sin permiso o legajo pendiente | 403 | `FORBIDDEN` | — | — |
@@ -581,7 +581,7 @@ classDiagram
 |---|---|---|---|
 | `CashRegister` | Sí | Una sesión abierta a la vez (BR-CASH-003) | `EXISTENTE` (`Caja`) |
 | `CashSession` | Sí | BR-CASH-005, 019, 021, 025-028 | `EXISTENTE` (`AperturaCaja`); `status` explícito `PROPUESTO` (derivado, §21) |
-| `CashMovement` | Entidad de la sesión | BR-CASH-008, 012, 013 | `EXISTENTE` (`MovimientoCaja`); `direction`, `reversesId`, `idempotencyKey` `PROPUESTO` |
+| `CashMovement` | Entidad de la sesión | BR-CASH-008, 012, 013 | `EXISTENTE` (`MovimientoCaja`); `idempotencyKey` `EXISTENTE` (DM-CASH-02); `direction`, `reversesId` `PROPUESTO` |
 | `CashCount` | Entidad de la sesión | BR-CASH-015-017, 020 | `EXISTENTE` (`ArqueoCaja`); `incomingConfirmedAt` `PENDIENTE` |
 | `CashAuthorization` | Entidad compartida de plataforma | BR-CASH-022, 023 | `EXISTENTE` (`Autorizacion`, genérica); `decision` `PROPUESTO` |
 | `CashClosing` | Entidad de la sesión | BR-CASH-027 | `EXISTENTE` (`CierreCaja`) |
@@ -603,7 +603,7 @@ Ningún cambio está autorizado. Todos requieren migración aprobada por el Owne
 | ID | Cambio | Tipo | Compatibilidad | Estado |
 |---|---|---|---|---|
 | DM-CASH-01 | `MovimientoCaja.tipo` de texto libre a catálogo cerrado (enum o tabla) | Restricción | Requiere verificar que los datos existentes solo usen los 7 tipos | `PROPUESTO` |
-| DM-CASH-02 | `MovimientoCaja.idempotencyKey` único por `(businessId, idempotencyKey)` | Columna nueva nullable | Aditiva | `PROPUESTO` |
+| DM-CASH-02 | `MovimientoCaja.idempotencyKey` único por `(businessId, idempotencyKey)` | Columna nueva nullable | Aditiva | `EXISTENTE` (migración `20261218030000_caja_movimiento_idempotencia`) |
 | DM-CASH-03 | `MovimientoCaja.revierteId` (FK compuesta a sí misma, única) | Columna nueva nullable | Aditiva | `PENDIENTE` D-CASH-08 |
 | DM-CASH-04 | `MovimientoCaja.origen` (`MANUAL`, `SALES`, `RETURNS`, `AR`) y `referenciaTipo` | Columnas nuevas | Aditiva con relleno de datos | `PROPUESTO` |
 | DM-CASH-05 | `ArqueoCaja.entranteConfirmadoAt` | Columna nueva nullable | Aditiva | `PENDIENTE` D-CASH-05 |
@@ -1729,7 +1729,7 @@ Cash **no** duplica tableros de PI: solo enlaza al módulo PI con el filtro `pro
 | TXN-CASH-05 | Arqueo, detección de diferencia y creación de la autorización pendiente en una sola transacción | `PROPUESTO` (corrige 3-c / R-04) |
 | TXN-CASH-06 | Autorización: validar, registrar y cambiar el estado en una sola transacción | `PROPUESTO` (hoy son 2) |
 | TXN-CASH-07 | Cierre: verifica el último arqueo y la autorización dentro del lock | `EXISTENTE` |
-| TXN-CASH-08 | Idempotencia de movimientos manuales con `Idempotency-Key` | `PROPUESTO` (R-11) |
+| TXN-CASH-08 | Idempotencia de movimientos manuales | `EXISTENTE` con `idempotencyKey` en el cuerpo (BR-CASH-031); `PROPUESTO` el encabezado `Idempotency-Key` (R-11) |
 | TXN-CASH-09 | Evento de dominio escrito en el outbox dentro de la misma transacción | `PROPUESTO` (ADR-013) |
 | TXN-CASH-10 | Un segundo arqueo con una diferencia pendiente de autorizar no reemplaza al anterior | `PROPUESTO` (corrige 3-a / R-02); D-CASH-04 |
 
@@ -1812,7 +1812,7 @@ Cash **no** duplica tableros de PI: solo enlaza al módulo PI con el filtro `pro
 | TST-CASH-06 | Integración | Quien contó no puede autorizar su propia diferencia | BR-CASH-016 |
 | TST-CASH-07 | Integración | Aislamiento A/B en todas las rutas | SEC-CASH-04 |
 | TST-CASH-08 | Integración | Carreras de §30 | TXN-CASH-01..10 |
-| TST-CASH-09 | Integración | Idempotencia de movimientos manuales | R-11 |
+| TST-CASH-09 | Integración | Idempotencia de movimientos manuales (`br-cash-031-movimiento-idempotente`) | R-11 |
 | TST-CASH-10 | Integración | Un evento en el outbox por cada cambio confirmado; ninguno si hay rollback | TXN-CASH-09 |
 | TST-CASH-11 | Contrato | Esquema JSON del sobre de eventos | §25 |
 | TST-CASH-12 | E2E | Ciclo completo abrir → vender → arqueo con diferencia → autorizar → cerrar | UAT-CASH-001..010 |
@@ -1878,7 +1878,7 @@ UAT-CASH-001..010 se conservan del v0.1 (Anexo A). Se agregan:
 | R-08 | Botón «Cerrar» visible con la caja abierta | `_business.panel.caja.tsx` | Confusión; error 4xx | CASH-V01 |
 | R-09 | No hay pantalla para autorizar | Ruta del panel | El flujo de diferencia no se puede completar desde la UI | CASH-V07 |
 | R-10 | INV-7 marcaría las devoluciones (deducido, no reproducido) | `order-integrity` | Falsos positivos | TST-CASH-15 |
-| R-11 | Movimientos manuales sin idempotencia | Controlador | Duplicados por doble envío | TXN-CASH-08 |
+| R-11 | Movimientos manuales sin idempotencia (resuelto el 2026-12-17, BR-CASH-031) | Controlador | Duplicados por doble envío | TXN-CASH-08 |
 | R-12 | `tipo` de texto libre | Schema | Datos sucios | M-03 |
 | R-13 | No hay historial de sesiones | Ruta del panel | Sin consulta del pasado | CASH-V08 |
 | R-14 | `montoInicial` debe ser > 0 | DTO | No se puede abrir sin cambio | D-CASH-06 |

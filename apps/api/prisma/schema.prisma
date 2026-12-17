@@ -1042,6 +1042,9 @@ model MovimientoCaja {
   referenciaId   String?
   /// D-CASH-08 (Owner, 2026-12-15): this movement reverses that one (opposite sign, same amount).
   revierteMovimientoId String?
+  /// BR-CASH-031 / DM-CASH-02: a retried manual movement with the same key returns the first one
+  /// (unique per Business, like Pago's).
+  idempotencyKey String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   AperturaCaja   AperturaCaja? @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1053,6 +1056,7 @@ model MovimientoCaja {
   @@unique([businessId, id])
   /// A movement is reversed at most once.
   @@unique([businessId, revierteMovimientoId])
+  @@unique([businessId, idempotencyKey])
 }
 
 model MovimientoStock {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { useActionData, useLoaderData, useNavigation } from 'react-router';
 import { Tag, UserRound } from 'lucide-react';
@@ -14,7 +15,8 @@ export const handle = { pageHeader: true };
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const filters = movementFilters(new URL(request.url).searchParams);
-  return data({ ...(await loadCash(token, { movements: true })), filters });
+  // BR-CASH-031: one key per form shown, so a retried or double submit records the movement once.
+  return data({ ...(await loadCash(token, { movements: true })), filters, movementKey: randomUUID() });
 }
 
 export async function action(args: ActionFunctionArgs) {
@@ -23,7 +25,7 @@ export async function action(args: ActionFunctionArgs) {
 
 /** Caja · Movimientos: every movement of the current shift, manual movements and reversals (D-CASH-08). */
 export default function CashMovementsPage() {
-  const { status, movements, filters } = useLoaderData<typeof loader>();
+  const { status, movements, filters, movementKey } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state === 'submitting';
   const state = cashState(status?.caja.estado);
@@ -70,7 +72,7 @@ export default function CashMovementsPage() {
           </section>
           {open ? (
             <aside className="ws-stack">
-              <MovementForm formKey={movements.length} busy={busy} />
+              <MovementForm formKey={movements.length} idempotencyKey={movementKey} busy={busy} />
             </aside>
           ) : null}
         </div>
