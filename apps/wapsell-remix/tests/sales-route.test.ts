@@ -33,6 +33,10 @@ describe('sales helpers', () => {
     expect(paymentFrom(formOf([['medio', 'efectivo'], ['recibido', '']]), 4200)).toEqual({ ok: true, medio: 'efectivo', monto: 4200 });
     expect(paymentFrom(formOf([['medio', 'transferencia'], ['referencia', 'OP-1']]), 900)).toEqual({ ok: true, medio: 'transferencia', monto: 900, referencia: 'OP-1' });
     expect(paymentFrom(formOf([['medio', 'cheque']]), 900)).toMatchObject({ ok: false });
+    // D-PAY-07: transfer and QR need the operation number.
+    expect(paymentFrom(formOf([['medio', 'transferencia']]), 900)).toEqual({ ok: false, message: 'Cargá el N.º de operación de la transferencia o el QR.' });
+    expect(paymentFrom(formOf([['medio', 'QR'], ['referencia', '  ab ']]), 900)).toMatchObject({ ok: false });
+    expect(paymentFrom(formOf([['medio', 'QR'], ['referencia', 'x'.repeat(101)]]), 900)).toMatchObject({ ok: false });
   });
 
   it('computes change and parses Argentine amounts', () => {
@@ -113,7 +117,7 @@ describe('sales routes', () => {
     api
       .mockResolvedValueOnce(ok({ total: '2200.00' }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'PAGO_EXCEDE_SALDO' }), { status: 400 }));
-    const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'QR']]);
+    const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'QR'], ['referencia', 'QR-77']]);
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'El pago supera lo que falta cobrar.' });
   });
@@ -122,7 +126,7 @@ describe('sales routes', () => {
     api
       .mockResolvedValueOnce(ok({ total: '2200.00' }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Stock insuficiente para el producto p-1: disponible 1, requerido 2' }), { status: 400 }));
-    const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'transferencia']]);
+    const response = await postTo(salesAction, 'ventas', [['intent', 'sell'], ['items', items], ['medio', 'transferencia'], ['referencia', 'OP-3']]);
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'No hay stock suficiente de Agua mineral 2 L: quedan 1.' });
   });
 

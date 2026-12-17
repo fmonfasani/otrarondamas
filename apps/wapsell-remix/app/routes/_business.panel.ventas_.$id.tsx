@@ -284,9 +284,9 @@ export default function SalePage() {
               </label>
             ) : (
               <label className="ws-field">
-                <span className="ws-field__label">Referencia (opcional)</span>
+                <span className="ws-field__label">N.º de operación</span>
                 <span className="ws-field__control">
-                  <input name="referencia" placeholder="N.º de operación" />
+                  <input name="referencia" placeholder="N.º de operación" required minLength={3} maxLength={100} />
                 </span>
               </label>
             )}
