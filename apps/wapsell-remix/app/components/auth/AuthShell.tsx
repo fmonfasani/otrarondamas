@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BarChart3, MessageSquareText, ShoppingCart } from 'lucide-react';
+import { BarChart3, Bell, MapPin, MessageSquareText, ShoppingCart } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 
 /** Where "¿Necesitas ayuda?" points until a support channel is defined. */
@@ -9,14 +9,16 @@ export const SUPPORT_HREF = '/#ayuda';
  * Which story the dark panel tells. `negocio` is the original Figma panel (chat bubbles);
  * `compra` is the photo panel of the sign-in redesign (Owner, 2026-12-17): a buyer ordering
  * from a nearby store by chat. `gestion` is the photo panel of the sign-up (Owner, 2026-12-17):
- * a laptop with the Wapsell inbox, for the business side.
+ * a laptop with the Wapsell inbox, for the business side. `parque` is the photo panel of the
+ * buyer sign-up (Owner, 2026-12-17): a young woman shopping from her phone in a park.
  */
-export type AuthPanel = 'negocio' | 'compra' | 'gestion';
+export type AuthPanel = 'negocio' | 'compra' | 'gestion' | 'parque';
 
 const PANEL_CLASS: Record<AuthPanel, string> = {
   negocio: 'ws-auth',
   compra: 'ws-auth ws-auth--compra',
   gestion: 'ws-auth ws-auth--compra ws-auth--gestion',
+  parque: 'ws-auth ws-auth--compra ws-auth--parque',
 };
 
 /**
@@ -32,6 +34,7 @@ export function AuthShell({
     <div className={PANEL_CLASS[panel]}>
       {panel === 'compra' && <ShoppingPanel />}
       {panel === 'gestion' && <ManagementPanel />}
+      {panel === 'parque' && <ParkPanel />}
       {panel === 'negocio' && <BusinessPanel />}
 
       <main className="ws-auth__main">
@@ -153,6 +156,44 @@ function ManagementPanel() {
         </p>
         <ul className="ws-brand-benefits">
           {BENEFITS.map(({ Icon, text }) => (
+            <li key={text}>
+              <span className="ws-brand-benefits__icon" aria-hidden="true">
+                <Icon size={26} strokeWidth={1.75} />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
+const BUYER_BENEFITS = [
+  { Icon: ShoppingCart, text: 'Comprá fácilmente en tus negocios' },
+  { Icon: MapPin, text: 'Seguimiento en tiempo real' },
+  { Icon: Bell, text: 'Recibí novedades, pedidos y promos' },
+] as const;
+
+/**
+ * Buyer sign-up redesign (Owner's reference, 2026-12-17): photo of a young woman shopping from
+ * her phone in a park; the story sits on the left, under a dark gradient.
+ */
+function ParkPanel() {
+  return (
+    <aside className="ws-auth__brand ws-brand-photo ws-brand-photo--parque" aria-label="Wapsell">
+      <Logo variant="light" />
+      <div className="ws-brand-story">
+        <p className="ws-brand-photo__kicker">COMPRÁ EN TUS NEGOCIOS FAVORITOS</p>
+        <p className="ws-brand-story__title">
+          Tus compras, más cerca, <span className="ws-brand-story__accent">más libres.</span>
+        </p>
+        <p className="ws-brand-story__lead">
+          Descubrí, elegí y comprá en los negocios de tu barrio, desde donde estés.
+        </p>
+        <span className="ws-brand-story__underline" aria-hidden="true" />
+        <ul className="ws-brand-benefits">
+          {BUYER_BENEFITS.map(({ Icon, text }) => (
             <li key={text}>
               <span className="ws-brand-benefits__icon" aria-hidden="true">
                 <Icon size={26} strokeWidth={1.75} />

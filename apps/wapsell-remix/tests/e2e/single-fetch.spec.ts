@@ -19,7 +19,7 @@ test.describe('Single Fetch', () => {
     expect(new URL(dataRequest.url()).pathname).toBe('/registro.data');
 
     await expect(page).toHaveURL(/\/registro$/);
-    await expect(page.getByRole('heading', { name: /Comprá en tu negocio más cercano/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Creá tu cuenta\s*en Wapsell/i })).toBeVisible();
     await expect(page.locator('input[name="nombre"]')).toBeVisible();
   });
 
