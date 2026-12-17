@@ -341,7 +341,7 @@ Invariantes de v0.1 conservados como BR-PAY-001..007; reglas verificadas y propu
 | BR-PAY-030 | Un cobro con tarjeta no guarda cuotas ni recargo; el monto cobrado es el total de la venta o el saldo. | D-PAY-17 | PROPUESTO | DTO |
 | BR-PAY-031 | `Pago.comision` queda en 0 para tarjeta hasta que exista la conciliación (D-PAY-06). | D-PAY-18 | PROPUESTO | `PaymentRecorder` |
 | BR-PAY-032 | Un cobro con tarjeta no exige caja abierta ni genera `MovimientoCaja`; Caja lo muestra en «Cobros no efectivo». | D-PAY-19, D-CASH-28 | PROPUESTO | `sales.service.ts`, `non-cash-summary.ts` |
-| BR-PAY-033 | Al anular o devolver, un cobro con tarjeta se reintegra en el posnet y se confirma a mano en la bandeja de reembolsos; nunca en efectivo. | D-PAY-20, OR-B4-034 | PROPUESTO | anulación, devoluciones, PAY-V06 |
+| BR-PAY-033 | Al anular o devolver, un cobro con tarjeta se reintegra a mano en el posnet, nunca en efectivo. Al devolver queda como reembolso manual pendiente en la bandeja de reembolsos; al anular, la respuesta de la anulación lo lista como reintegro manual (`reintegrosManuales`) y no pasa por la bandeja, igual que transferencia y QR. | D-PAY-20, OR-B4-034 | PROPUESTO | anulación, devoluciones, PAY-V06 |
 
 ## 17. Validaciones y excepciones
 
@@ -1159,7 +1159,7 @@ El Owner aprobó las 6 opciones recomendadas para cobrar con tarjeta en el mostr
 | D-PAY-17 | A — sin cuotas ni recargo por ahora | Sin campos nuevos; tarjeta no entra en los descuentos por medio de pago (BR-PAY-030) |
 | D-PAY-18 | A — `comision` en 0 hasta la conciliación | Se revisa junto con D-PAY-06 (BR-PAY-031) |
 | D-PAY-19 | A — sin `MovimientoCaja` y sin exigir caja | `NON_CASH_METHODS` suma los dos medios; «Ventas del turno» ya los cuenta (BR-PAY-032, D-CASH-28) |
-| D-PAY-20 | A — reintegro en el posnet, confirmado a mano | Mismo camino que transferencia: reembolso manual pendiente y confirmación en la bandeja; un cobro con tarjeta no se devuelve en efectivo (BR-PAY-033) |
+| D-PAY-20 | A — reintegro en el posnet, confirmado a mano | Mismo camino que transferencia: en una devolución, reembolso manual pendiente y confirmación en la bandeja; en una anulación, reintegro manual listado en la respuesta, sin bandeja (código en `b100a04`). Un cobro con tarjeta no se devuelve en efectivo (BR-PAY-033) |
 
 Migraciones: ninguna. `Pago.medio` es texto y `comision` ya existe.
 
