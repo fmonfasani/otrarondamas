@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BarChart3, MessageSquareText, ShoppingCart } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 
 /** Where "¿Necesitas ayuda?" points until a support channel is defined. */
@@ -7,9 +8,16 @@ export const SUPPORT_HREF = '/#ayuda';
 /**
  * Which story the dark panel tells. `negocio` is the original Figma panel (chat bubbles);
  * `compra` is the photo panel of the sign-in redesign (Owner, 2026-12-17): a buyer ordering
- * from a nearby store by chat.
+ * from a nearby store by chat. `gestion` is the photo panel of the sign-up (Owner, 2026-12-17):
+ * a laptop with the Wapsell inbox, for the business side.
  */
-export type AuthPanel = 'negocio' | 'compra';
+export type AuthPanel = 'negocio' | 'compra' | 'gestion';
+
+const PANEL_CLASS: Record<AuthPanel, string> = {
+  negocio: 'ws-auth',
+  compra: 'ws-auth ws-auth--compra',
+  gestion: 'ws-auth ws-auth--compra ws-auth--gestion',
+};
 
 /**
  * Layout of the auth screens — Figma "Ingresar a Wapsell · Web" (145:13208) and
@@ -21,8 +29,10 @@ export function AuthShell({
   panel = 'negocio',
 }: Readonly<{ children: ReactNode; panel?: AuthPanel }>) {
   return (
-    <div className={panel === 'compra' ? 'ws-auth ws-auth--compra' : 'ws-auth'}>
-      {panel === 'compra' ? <ShoppingPanel /> : <BusinessPanel />}
+    <div className={PANEL_CLASS[panel]}>
+      {panel === 'compra' && <ShoppingPanel />}
+      {panel === 'gestion' && <ManagementPanel />}
+      {panel === 'negocio' && <BusinessPanel />}
 
       <main className="ws-auth__main">
         <div className="ws-auth__mobile-header">
@@ -114,6 +124,43 @@ function ShoppingPanel() {
       <div className="ws-brand-footer">
         <span>© 2026 Wapsell</span>
         <span>Conversar. Conectar. Comprar.</span>
+      </div>
+    </aside>
+  );
+}
+
+const BENEFITS = [
+  { Icon: MessageSquareText, text: 'Conversá y vendé desde un solo lugar' },
+  { Icon: ShoppingCart, text: 'Gestioná pedidos y cobros' },
+  { Icon: BarChart3, text: 'Controlá tu negocio con reportes' },
+] as const;
+
+/**
+ * Sign-up redesign (Owner's reference, 2026-12-17): photo of a laptop with the Wapsell inbox
+ * on a wooden table; the story sits on the dark wall to the right, under a dark gradient.
+ */
+function ManagementPanel() {
+  return (
+    <aside className="ws-auth__brand ws-brand-photo ws-brand-photo--gestion" aria-label="Wapsell">
+      <Logo variant="light" />
+      <p className="ws-brand-photo__kicker">VENTAS, ATENCIÓN Y GESTIÓN</p>
+      <div className="ws-brand-story ws-brand-story--rule">
+        <p className="ws-brand-story__title">
+          Tus clientes de barrio, <span className="ws-brand-story__accent">más cerca.</span>
+        </p>
+        <p className="ws-brand-story__lead">
+          Centralizá tus conversaciones, ventas, pedidos y clientes, con reportes en tiempo real.
+        </p>
+        <ul className="ws-brand-benefits">
+          {BENEFITS.map(({ Icon, text }) => (
+            <li key={text}>
+              <span className="ws-brand-benefits__icon" aria-hidden="true">
+                <Icon size={26} strokeWidth={1.75} />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
       </div>
     </aside>
   );

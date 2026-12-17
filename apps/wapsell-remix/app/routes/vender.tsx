@@ -189,7 +189,7 @@ export default function SellPage() {
 
   if (result && 'created' in result) {
     return (
-      <AuthShell>
+      <AuthShell panel="gestion">
         <div className="ws-intro">
           <p className="ws-intro__eyebrow">NEGOCIO CREADO</p>
           <h1 className="ws-intro__title">Revisá tu email.</h1>
@@ -221,7 +221,7 @@ export default function SellPage() {
         : null;
 
   return (
-    <AuthShell>
+    <AuthShell panel="gestion">
       {step === 1 ? (
         <>
           <div className="ws-intro">
