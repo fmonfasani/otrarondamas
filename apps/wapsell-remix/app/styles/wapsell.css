@@ -460,6 +460,22 @@
   color: var(--action-primary);
 }
 
+/* Buyer sign-up photo panel (Owner's reference, 2026-12-17): the woman sits on the right of
+   the photo, so the gradient darkens the left side, where the story goes. */
+@media (min-width: 1024px) {
+  .ws-auth--parque .ws-auth__brand {
+    gap: clamp(40px, 9vh, 96px);
+    background-image:
+      linear-gradient(90deg, rgba(20, 13, 9, 0.88) 0%, rgba(20, 13, 9, 0.62) 38%, rgba(20, 13, 9, 0.08) 66%, rgba(20, 13, 9, 0) 100%),
+      linear-gradient(0deg, rgba(20, 13, 9, 0.5) 0%, rgba(20, 13, 9, 0) 22%),
+      url('/brand/registro-parque-1100.webp');
+    background-position: 0 0, 0 0, 70% center;
+  }
+}
+.ws-brand-photo--parque .ws-brand-photo__kicker { margin: 0; }
+.ws-brand-photo--parque .ws-brand-story { gap: var(--space-24); }
+.ws-brand-photo--parque .ws-brand-benefits { margin-top: var(--space-8); }
+
 /* ------------------------------------------------------- Form parts */
 
 .ws-intro {

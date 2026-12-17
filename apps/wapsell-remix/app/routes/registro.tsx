@@ -64,7 +64,7 @@ export default function BuyerSignup() {
 
   if (result && 'sent' in result) {
     return (
-      <AuthShell>
+      <AuthShell panel="parque">
         <div className="ws-intro">
           <p className="ws-intro__eyebrow">CUENTA CREADA</p>
           <h1 className="ws-intro__title">Revisá tu email.</h1>
@@ -73,6 +73,7 @@ export default function BuyerSignup() {
             en Spam.
           </p>
         </div>
+        <Steps done />
         {!result.sent.mailEnviado && (
           <p className="ws-alert" role="alert">
             No pudimos enviar el email ahora. Probá registrarte de nuevo en unos minutos.
@@ -89,29 +90,32 @@ export default function BuyerSignup() {
   const error = result && 'error' in result ? String(result.error) : loadError;
 
   return (
-    <AuthShell>
+    <AuthShell panel="parque">
       <div className="ws-intro">
         <p className="ws-intro__eyebrow">WAPSELL</p>
         <h1 className="ws-intro__title">
-          Comprá en tu negocio
+          Creá tu cuenta
           <br />
-          más cercano.
+          en Wapsell.
         </h1>
-        <p className="ws-intro__lead">Una sola cuenta para comprar en todos los negocios de Wapsell.</p>
+        <p className="ws-intro__lead">
+          Comprá en tus negocios favoritos, seguí tus pedidos y recibí todas las novedades.
+        </p>
       </div>
+      <Steps />
 
       {google && (
         <>
           <GoogleButton href="/registro/google" label="Registrarse con Google" />
           <p className="ws-or" aria-hidden="true">
-            o con tu email
+            o completá tus datos
           </p>
         </>
       )}
 
       <Form method="post" className="ws-form">
         <label className="ws-field">
-          <span className="ws-field__label">Tu nombre</span>
+          <span className="ws-field__label">Nombre y apellido</span>
           <span className="ws-field__control">
             <input name="nombre" required minLength={2} autoComplete="name" placeholder="Lucía Pérez" defaultValue={values?.nombre} />
           </span>
@@ -148,5 +152,18 @@ export default function BuyerSignup() {
         ¿Querés vender en Wapsell? <Link to="/vender">Registrá tu negocio →</Link>
       </p>
     </AuthShell>
+  );
+}
+
+/**
+ * Two steps (Owner's reference, 2026-12-17): create the account, then confirm it from the email.
+ * The first bar lights on the form, both once the confirmation email is on its way.
+ */
+function Steps({ done = false }: Readonly<{ done?: boolean }>) {
+  return (
+    <div className="ws-steps" role="img" aria-label={`Paso ${done ? 2 : 1} de 2`}>
+      <span className="ws-steps__bar ws-steps__bar--on" />
+      <span className={`ws-steps__bar${done ? ' ws-steps__bar--on' : ''}`} />
+    </div>
   );
 }
