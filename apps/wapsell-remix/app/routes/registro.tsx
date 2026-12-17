@@ -64,7 +64,7 @@ export default function BuyerSignup() {
 
   if (result && 'sent' in result) {
     return (
-      <AuthShell>
+      <AuthShell panel="gestion">
         <div className="ws-intro">
           <p className="ws-intro__eyebrow">CUENTA CREADA</p>
           <h1 className="ws-intro__title">Revisá tu email.</h1>
@@ -89,7 +89,7 @@ export default function BuyerSignup() {
   const error = result && 'error' in result ? String(result.error) : loadError;
 
   return (
-    <AuthShell>
+    <AuthShell panel="gestion">
       <div className="ws-intro">
         <p className="ws-intro__eyebrow">WAPSELL</p>
         <h1 className="ws-intro__title">
