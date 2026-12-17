@@ -13,13 +13,15 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
+      'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
   });
 
   it('hides from the Admin only the payment account and the brand', () => {
-    expect(sections('ADMIN')).not.toContain('Pasarelas de pago');
+    // D-PAY-13: the Admin handles refunds (PAYMENTS_REFUND), not the Mercado Pago account.
+    expect(labels('ADMIN')).toContain('Reembolsos');
+    expect(labels('ADMIN')).not.toContain('Configuración · Mercado Pago y CUIT');
     expect(labels('ADMIN')).not.toContain('Tu marca'); // BRAND_MANAGE: Owner only
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
@@ -41,7 +43,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(28);
+    expect(labels()).toHaveLength(29); // D-PAY-13 adds Reembolsos
   });
 
   it('links a section to its first screen the role can open', () => {

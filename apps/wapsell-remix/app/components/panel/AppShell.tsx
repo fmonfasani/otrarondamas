@@ -126,7 +126,11 @@ function allGroups(): NavGroup[] {
       key: 'pagos',
       label: 'Pasarelas de pago',
       icon: Landmark,
-      tabs: [{ to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'] }],
+      tabs: [
+        // D-PAY-13: refunds to give back by hand or that Mercado Pago could not make (PAYMENTS_REFUND).
+        { to: `${base}/cobros/reembolsos`, label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
+        { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
+      ],
     },
     {
       key: 'reportes',
