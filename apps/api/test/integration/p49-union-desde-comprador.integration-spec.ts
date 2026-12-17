@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
@@ -16,7 +16,7 @@ import { deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture'
 describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
   const PORT = '3497';
   const BASE = `http://127.0.0.1:${PORT}`;
-  const WORK_PASSWORD = 'clave-de-trabajo-1';
+  const WORK_PASSWORD = randomBytes(9).toString('base64url');
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: number;
@@ -103,7 +103,7 @@ describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
     await request(BASE)
       .post('/auth/comprador/unir/clave')
       .set('Authorization', people.clave.auth)
-      .send({ password: 'mal' })
+      .send({ password: `${WORK_PASSWORD}-mal` })
       .expect(401);
     expect(await joinedTo('clave')).toBeNull();
     // A password-protected work account is never joined by email.
@@ -174,7 +174,7 @@ describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
     await request(BASE)
       .post('/auth/comprador/unir/clave')
       .set('Authorization', people.sinprobar.auth)
-      .send({ password: 'lo-que-sea' })
+      .send({ password: WORK_PASSWORD })
       .expect(409);
     expect(await joinedTo('sinprobar')).toBeNull();
   });
