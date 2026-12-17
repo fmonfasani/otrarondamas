@@ -16,6 +16,16 @@ import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
 import { applyEntryCosts } from '../catalog/product-cost';
 import { isValidCuit, normalizeCuit } from './cuit';
 import { recordAuditMany } from '../auditoria/audit-catalog';
+import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
+
+/**
+ * D-CASH-23: the supplier payment method is still free text (the typed method of D-PROC-07 stays
+ * in SPEC-PROC-001), so cash is the method written «Efectivo», in any case and without spaces
+ * around it.
+ */
+export function isCashMethod(method: string | null | undefined): boolean {
+  return (method ?? '').trim().toLowerCase() === 'efectivo';
+}
 
 /**
  * OR-B4-052: the supplier's CUIT is kept as its 11 digits and its check digit is verified; an empty
@@ -434,6 +444,11 @@ export class PurchasesService {
    * Records a partial or total payment against a Compra and recomputes
    * totalPagado + saldo of the Compra within the same transaction.
    * Paying more than what is owed (current balance) is not allowed.
+   *
+   * D-CASH-23 / BR-CASH-042 (Owner, 2026-12-17): a cash payment leaves the open register as a
+   * 'PagoProveedor' movement in the same transaction, under the same Caja lock as every cash
+   * write (cash-lock.ts), pointing at the payment. With the register closed or counted (EN_ARQUEO)
+   * a cash payment is refused with CAJA_CERRADA; other methods do not touch the register.
    */
   async createPayment(
     companyId: string,
@@ -451,6 +466,10 @@ export class PurchasesService {
 
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
+      // The register is checked first, so a refused cash payment writes nothing.
+      const cash = isCashMethod(dto.medioPago);
+      const register = cash ? await lockOpenRegisterForCash(tx, companyId) : null;
+      if (cash && !register) throw new ConflictException('CAJA_CERRADA');
       const payment = await tx.pagoProveedor.create({
         data: {
           businessId: companyId,
@@ -463,6 +482,22 @@ export class PurchasesService {
           notas: dto.notas,
         } as Prisma.PagoProveedorUncheckedCreateInput,
       });
+
+      if (register) {
+        const invoice = purchase.numeroFactura ? `, factura ${purchase.numeroFactura}` : '';
+        await tx.movimientoCaja.create({
+          data: {
+            businessId: companyId,
+            cajaId: register.cajaId,
+            aperturaCajaId: register.aperturaCajaId,
+            usuarioId: userId,
+            tipo: 'PagoProveedor',
+            monto: new Prisma.Decimal(dto.monto),
+            descripcion: `Pago a ${purchase.Proveedor.nombre}${invoice}`.slice(0, 200),
+            referenciaId: payment.id,
+          },
+        });
+      }
 
       const newTotalPaid = Number(purchase.totalPagado) + dto.monto;
       const newBalance = Number(purchase.total) - newTotalPaid;

@@ -113,8 +113,11 @@ export function billsFromForm(form: { get(name: string): FormDataEntryValue | nu
   const total = lines.reduce((sum, line) => sum + line.denominacion * line.cantidad, 0);
   return { error: false as const, lines, total };
 }
-/** Cash that leaves the drawer; a cash refund (Devolucion) is also an outflow, as the API counts it. */
-const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
+/**
+ * Cash that leaves the drawer; a cash refund (Devolucion) and a supplier paid in cash
+ * (PagoProveedor, D-CASH-23) are also outflows, as the API counts them.
+ */
+const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor']);
 const REASON_REQUIRED = new Set(['Egreso', 'Gasto', 'Retiro']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
