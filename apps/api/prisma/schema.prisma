@@ -740,10 +740,6 @@ model Empresa {
   AnalyticsEvent          AnalyticsEvent[]
   AnalyticsAggregation    AnalyticsAggregation[]
   AnalyticsDashboard      AnalyticsDashboard[]
-  Payment                 Payment[]
-  PaymentIntent           PaymentIntent[]
-  PaymentWebhook          PaymentWebhook[]
-  Refund                  Refund[]
   RolNegocio              RolNegocio[]
   PedidoWapsell           PedidoWapsell[]
   DevTicket               DevTicket[]
@@ -1951,7 +1947,6 @@ model Venta {
   Deuda              Deuda[]
   DevolucionCliente  DevolucionCliente[]
   Pago               Pago[]
-  Payment            Payment[]
   Cliente            Cliente?            @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa             @relation(fields: [businessId], references: [id])
   Usuario            Usuario             @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -2598,96 +2593,9 @@ enum EstadoCampaign {
 }
 
 // P11-1: Payment Gateway Models
-model Payment {
-  id        String  @id @default(cuid())
-  businessId String
-  empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
 
-  ventaId String
-  venta   Venta  @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  monto  Decimal @db.Decimal(18, 2)
-  moneda String  @default("ARS")
 
-  proveedor         String // "STRIPE" | "MERCADOPAGO"
-  providerPaymentId String @unique
-
-  estado String @default("PENDING") // "PENDING" | "COMPLETED" | "FAILED" | "CANCELLED"
-
-  metodo         String? // "CARD" | "BANK_TRANSFER" | "QR" | "WALLET"
-  ultimosDigitos String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  PaymentIntent PaymentIntent[]
-  Refund        Refund[]
-
-  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
-  @@unique([businessId, id])
-  @@index([businessId, estado])
-  @@index([ventaId])
-  @@index([businessId, createdAt])
-}
-
-model PaymentIntent {
-  id        String  @id @default(cuid())
-  businessId String
-  empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  paymentId String
-  payment   Payment @relation(fields: [businessId, paymentId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
-
-  clientSecret     String @unique
-  providerIntentId String @unique
-
-  metadata Json?
-
-  createdAt DateTime @default(now())
-  expiresAt DateTime
-
-  @@index([businessId, expiresAt])
-  @@index([paymentId])
-}
-
-model PaymentWebhook {
-  id        String  @id @default(cuid())
-  businessId String
-  empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
-
-  tipo            String // "payment.success" | "payment.failed" | "refund.completed" | etc
-  providerEventId String @unique
-
-  payload Json
-
-  processed   Boolean   @default(false)
-  processedAt DateTime?
-
-  createdAt DateTime @default(now())
-
-  @@index([businessId, processed])
-  @@index([businessId, createdAt])
-}
-
-model Refund {
-  id        String  @id @default(cuid())
-  businessId String
-  empresa   Empresa @relation(fields: [businessId], references: [id], onDelete: Restrict)
-
-  paymentId String
-  payment   Payment @relation(fields: [businessId, paymentId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  monto Decimal @db.Decimal(18, 2)
-  razon String // "CUSTOMER_REQUEST" | "MISTAKE" | "FRAUD_SUSPECTED" | "OTHER"
-
-  estado           String  @default("PENDING") // "PENDING" | "COMPLETED" | "FAILED"
-  providerRefundId String? @unique
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([businessId, estado])
-  @@index([paymentId])
-}
 
 /// OR-B4-044 — second factor (TOTP app) of a staff account. One row per account that started
 /// enrolling; `confirmedAt` null = not active yet. The secret is encrypted (MFA_SECRET_KEY,
