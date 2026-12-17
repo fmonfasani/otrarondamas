@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Form, Link, useLocation, useMatches } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
 import {
+  ArrowLeftRight,
   BarChart3,
   Bell,
   Bike,
@@ -94,7 +95,18 @@ function allGroups(): NavGroup[] {
         { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
       ],
     },
-    { key: 'caja', label: 'Caja', icon: Calculator, tabs: [{ to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING }] },
+    {
+      key: 'caja',
+      label: 'Caja',
+      icon: Calculator,
+      // Marco estándar: the module's tabs (the turno detail, /caja/turnos/:id, stays under «Caja»).
+      tabs: [
+        { to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING },
+        { to: `${base}/caja/movimientos`, label: 'Movimientos', icon: ArrowLeftRight, roles: SELLING },
+        { to: `${base}/caja/arqueo`, label: 'Arqueo', icon: Calculator, roles: SELLING },
+        { to: `${base}/caja/cierres`, label: 'Cierres', icon: History, roles: SELLING },
+      ],
+    },
     { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
     {
       key: 'inventario',
@@ -129,6 +141,8 @@ function allGroups(): NavGroup[] {
       tabs: [
         // D-PAY-11: every role with PAYMENTS_VIEW.
         { to: `${base}/cobros/movimientos`, label: 'Cobros', icon: Receipt, roles: SELLING },
+        // D-PAY-13: refunds to give back by hand or that Mercado Pago could not make (PAYMENTS_REFUND).
+        { to: `${base}/cobros/reembolsos`, label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
         { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
       ],
     },

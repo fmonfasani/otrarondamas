@@ -17,3 +17,17 @@ describe('OpenCashRegisterDto (D-CASH-06)', () => {
     expect(errorsFor('100')).toBeGreaterThan(0);
   });
 });
+
+describe('OpenCashRegisterDto reason (BR-CASH-043 / D-CASH-25)', () => {
+  const reasonErrors = (motivoMontoInicial: unknown) => {
+    const dto = plainToInstance(OpenCashRegisterDto, { montoInicial: 100, motivoMontoInicial });
+    return validateSync(dto).length;
+  };
+
+  it('takes an optional reason of up to 200 characters', () => {
+    expect(reasonErrors(undefined)).toBe(0);
+    expect(reasonErrors('Cambio para el banco')).toBe(0);
+    expect(reasonErrors('x'.repeat(201))).toBeGreaterThan(0);
+    expect(reasonErrors(42)).toBeGreaterThan(0);
+  });
+});

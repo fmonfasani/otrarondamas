@@ -11,9 +11,9 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes',
       'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Cobros', 'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
+      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
   });
@@ -21,6 +21,8 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('hides from the Admin only the payment account and the brand', () => {
     // D-PAY-11: the Admin sees the payments (PAYMENTS_VIEW), not the Mercado Pago account.
     expect(labels('ADMIN')).toContain('Cobros');
+    // D-PAY-13: the Admin handles refunds (PAYMENTS_REFUND), not the Mercado Pago account.
+    expect(labels('ADMIN')).toContain('Reembolsos');
     expect(labels('ADMIN')).not.toContain('Configuración · Mercado Pago y CUIT');
     expect(labels('ADMIN')).not.toContain('Tu marca'); // BRAND_MANAGE: Owner only
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
@@ -31,7 +33,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
     expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
@@ -43,7 +45,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(29); // D-PAY-11 adds Cobros
+    expect(labels()).toHaveLength(33); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3
   });
 
   it('links a section to its first screen the role can open', () => {
@@ -67,6 +69,11 @@ describe('active section and tab', () => {
     expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Mercadería']);
     expect(at('/panel/inventario/conteo')).toEqual(['Gestión de Inventario', 'Stock']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
+    expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);
+    expect(at('/panel/caja/movimientos')).toEqual(['Caja', 'Movimientos']);
+    expect(at('/panel/caja/arqueo')).toEqual(['Caja', 'Arqueo']);
+    expect(at('/panel/caja/cierres')).toEqual(['Caja', 'Cierres']);
+    expect(at('/panel/caja/turnos/t-1')).toEqual(['Caja', 'Caja']);
   });
 
   it('marks Inicio only on the home page itself', () => {

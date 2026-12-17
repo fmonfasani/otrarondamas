@@ -13,6 +13,8 @@ export interface ShiftDetail {
   id: string;
   abiertoPor: string | null;
   montoInicial: string;
+  /** BR-CASH-043 / D-CASH-25: why the opening amount differs from the last closing. */
+  motivoMontoInicial?: string | null;
   fechaApertura: string;
   fechaCierre: string | null;
   cierre: { montoFinal: string; fecha: string; cerradoPor: string | null } | null;
@@ -84,6 +86,7 @@ export default function CashShift() {
         lead={
           <>
             Abrió {shift.abiertoPor ?? '—'} con {formatMoney(shift.montoInicial)}
+            {shift.motivoMontoInicial ? ` (distinto del cierre anterior: ${shift.motivoMontoInicial})` : ''}
             {shift.cierre
               ? ` · Cerró ${shift.cierre.cerradoPor ?? '—'} el ${formatDateTime(shift.cierre.fecha)} con ${formatMoney(shift.cierre.montoFinal)}`
               : ' · Turno en curso'}

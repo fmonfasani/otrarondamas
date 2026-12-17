@@ -3,6 +3,8 @@ import { CashProcessService } from './cash-process.service';
 import { OrderEvent } from './order-event-log';
 import { SalesEvent, salesVariants } from './sales-event-log';
 import { SalesProcessService } from './sales-process.service';
+import { PaymentsEvent, paymentsVariants } from './payments-event-log';
+import { PaymentsProcessService } from './payments-process.service';
 import { OrderIntegrityService, Violation } from './order-integrity.service';
 
 /**
@@ -143,4 +145,34 @@ export function salesEventLogCsv(rows: { businessId: string; log: SalesEvent[] }
         ].join(','),
       );
   return lines.join('\n') + '\n';
+}
+
+/** SSD-PAY-001 / D-PAY-12: Payments of one Business � cases, events and their variants. */
+export interface PaymentsReport {
+  casosPagos: number;
+  eventosPagos: number;
+  variantesPagos: { secuencia: string; casos: number }[];
+}
+
+export async function paymentsReport(
+  payments: PaymentsProcessService,
+  businessId: string,
+): Promise<{ report: PaymentsReport; log: PaymentsEvent[] }> {
+  const log = await payments.eventLog(businessId);
+  const variantesPagos = [...paymentsVariants(log)]
+    .map(([secuencia, casos]) => ({ secuencia, casos }))
+    .sort((a, b) => b.casos - a.casos || a.secuencia.localeCompare(b.secuencia));
+  return {
+    report: {
+      casosPagos: new Set(log.map((e) => e.caseId)).size,
+      eventosPagos: log.length,
+      variantesPagos,
+    },
+    log,
+  };
+}
+
+/** The Payments event log as CSV, same shape as the sales one (no amounts, no free text). */
+export function paymentsEventLogCsv(rows: { businessId: string; log: PaymentsEvent[] }[]): string {
+  return salesEventLogCsv(rows);
 }
