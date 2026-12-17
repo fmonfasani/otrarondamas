@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { ensureRoleTemplates } from '../authorization/business-roles';
+import { claimStaffUser } from '../auth/person';
 
 export type NewBusiness = {
   nombre: string;
@@ -51,8 +52,11 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
 
   const user =
     (await tx.user.findUnique({ where: { usuarioId: usuario.id } })) ??
-    (await tx.user.create({
-      data: { email: ownerEmail, nombre: input.ownerNombre, usuarioId: usuario.id },
+    // SSD-IAM-002: a buyer who registers a Business keeps their one User.
+    (await claimStaffUser(tx, {
+      email: ownerEmail,
+      nombre: input.ownerNombre,
+      usuarioId: usuario.id,
     }));
 
   const membership =

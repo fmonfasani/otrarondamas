@@ -3,6 +3,7 @@ import {
   ProfilePhotoService,
   photoVersion,
 } from '../../profile-photo/profile-photo.service';
+import { ensureBuyerPerson } from '../person';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -327,6 +328,22 @@ export class CompradorService {
     this.recent.push(now);
   }
 
+  /**
+   * SSD-IAM-002: a buyer whose email is proven (verified link, password sign-in of a verified
+   * account, or Google) gets their one User now, unless that email is already someone's User.
+   * Never blocks the sign-in: if it fails, the buyer enters as before and it is tried next time.
+   */
+  private async signIn(buyer: Buyer & { userId: string | null }) {
+    try {
+      await ensureBuyerPerson(this.prisma, buyer);
+    } catch (error) {
+      this.logger.error(
+        `Buyer person could not be created (comprador ${buyer.id}): ${String(error)}`,
+      );
+    }
+    return this.session(buyer);
+  }
+
   private session(buyer: Buyer) {
     return this.jwt
       .signAsync({ sub: buyer.id, typ: 'comprador' } satisfies BuyerSession, {
@@ -450,7 +467,7 @@ export class CompradorService {
         data: { emailVerificadoAt: record.Comprador.emailVerificadoAt ?? now },
       });
     });
-    return this.session(buyer);
+    return this.signIn(buyer);
   }
 
   /** Email and password of a verified buyer. Same message for every failure. */
@@ -464,7 +481,7 @@ export class CompradorService {
       (await bcrypt.compare(password, buyer.passwordHash));
     if (!buyer || !ok)
       throw new UnauthorizedException('El email o la contraseña no son correctos.');
-    return this.session(buyer);
+    return this.signIn(buyer);
   }
 
   /**
@@ -508,7 +525,7 @@ export class CompradorService {
     if (byGoogle) {
       if (!byGoogle.activo) throw new UnauthorizedException('Cuenta deshabilitada');
       void this.photos.syncFromGoogle(this.photoRows(byGoogle.id), profile.fotoUrl);
-      return this.session(byGoogle);
+      return this.signIn(byGoogle);
     }
     const byEmail = await this.prisma.comprador.findUnique({ where: { email } });
     if (byEmail && !byEmail.activo) throw new UnauthorizedException('Cuenta deshabilitada');
@@ -526,7 +543,7 @@ export class CompradorService {
         });
     // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
     void this.photos.syncFromGoogle(this.photoRows(buyer.id), profile.fotoUrl);
-    return this.session(buyer);
+    return this.signIn(buyer);
   }
 
   /** Businesses on Wapsell, for «comprá en tu negocio más cercano». Only public store data. */
@@ -611,7 +628,7 @@ export class CompradorService {
       throw new BadRequestException('Escribí ELIMINAR para confirmar.');
     const account = await this.prisma.comprador.findUniqueOrThrow({
       where: { id: buyer.id },
-      select: { passwordHash: true },
+      select: { passwordHash: true, userId: true },
     });
     if (
       account.passwordHash &&
@@ -680,6 +697,13 @@ export class CompradorService {
       await tx.compradorDireccion.deleteMany({ where: { compradorId: buyer.id } });
       await tx.compradorFavorito.deleteMany({ where: { compradorId: buyer.id } });
       await tx.comprador.delete({ where: { id: buyer.id } });
+      // SSD-IAM-002 BR-IAM2-009: their person-only User goes too. A User that works in a
+      // Business stays (it is their staff account, with its own deletion rules).
+      if (account.userId) {
+        await tx.user.deleteMany({
+          where: { id: account.userId, usuarioId: null, Membership: { none: {} } },
+        });
+      }
     });
     this.logger.log(`Buyer account deleted (${clientes.length} business customers anonymized)`);
     return { eliminada: true };

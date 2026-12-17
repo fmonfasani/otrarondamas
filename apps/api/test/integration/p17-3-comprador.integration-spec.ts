@@ -66,6 +66,8 @@ describe('P17-3 — comprador universal', () => {
     await deleteMessagingOf(prisma, [businessId]);
     await prisma.cliente.deleteMany({ where: { businessId: businessId } });
     await prisma.comprador.deleteMany({ where: { id: { in: buyers.map((b) => b.id) } } });
+    // SSD-IAM-002: a verified buyer gets a person-only User.
+    await prisma.user.deleteMany({ where: { email: { contains: 'p17-3' }, usuarioId: null } });
     await prisma.auditLog.deleteMany({ where: { businessId: businessId } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarios } } });
     await prisma.userEmpresa.deleteMany({ where: { businessId: businessId } });

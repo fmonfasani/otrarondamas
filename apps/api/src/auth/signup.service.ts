@@ -15,6 +15,7 @@ import { PasswordResetService } from './password-reset.service';
 import { MfaService } from './mfa/mfa.service';
 import type { GoogleProfile } from './google.strategy';
 import { Prisma } from '@prisma/client';
+import { emailHasStaffUser } from './person';
 import { BusinessProfile, PROVINCIAS, RUBROS, normalizeCuit } from './signup-catalog';
 
 const SIGNUP_TICKET_TTL = '30m';
@@ -153,10 +154,8 @@ export class SignupService {
         where: { email: { equals: email, mode: 'insensitive' } },
         select: { id: true },
       }),
-      this.prisma.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
-        select: { id: true },
-      }),
+      // SSD-IAM-002: a buyer's own (person-only) User does not block it; it becomes the Owner's.
+      emailHasStaffUser(this.prisma, email),
     ]);
     if (usuario || user) {
       throw new ConflictException(
