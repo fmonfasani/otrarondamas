@@ -753,11 +753,15 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-pos__results button:hover:not(:disabled) { background: var(--background-default); }
 .ws-pos__results button > span:first-child, .ws-pos__line-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-pos__results small, .ws-pos__line-name small { font-size: 12px; }
-.ws-pos__lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--space-12); padding: var(--space-12) 0; border-bottom: 1px solid var(--border-default); }
+.ws-pos__lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--space-12); padding: var(--space-12) 0; border-bottom: 1px solid var(--border-default); }
 .ws-pos__qty { display: inline-flex; align-items: center; gap: var(--space-8); }
 .ws-pos__qty button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--text-muted); border-radius: 50%; background: var(--surface-card); cursor: pointer; }
 .ws-pos__qty span { min-width: 20px; text-align: center; }
 .ws-pos__line-total { min-width: 90px; text-align: right; }
+/* D-SAL-06: the discount of a line (pesos + reason) under it, and the authorization when over the cap. */
+.ws-pos__discount { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-12); }
+.ws-pos__authorize { display: flex; flex-direction: column; gap: var(--space-12); margin: 0; padding: var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-pos__authorize legend { padding: 0 var(--space-8); font-size: 14px; font-weight: 500; }
 .ws-pos__checkout { display: flex; flex-direction: column; gap: var(--space-16); }
 .ws-pos__methods { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
 .ws-pos__methods legend { margin-bottom: var(--space-8); font-size: 14px; font-weight: 500; }
@@ -768,7 +772,8 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-pos__total b { font-size: 24px; }
 @media (min-width: 1100px) { .ws-pos { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 @media (max-width: 639px) {
-  .ws-pos__lines li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ws-pos__lines li { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .ws-pos__discount { grid-template-columns: minmax(0, 1fr); }
   .ws-pos__line-total { display: none; }
   .ws-table--sales th:nth-child(2), .ws-table--sales td:nth-child(2),
   .ws-table--sales th:nth-child(3), .ws-table--sales td:nth-child(3) { display: none; }

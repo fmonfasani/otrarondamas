@@ -33,6 +33,9 @@ export type SaleLine = {
   presentacionId?: string | null;
   presentacion?: string | null;
   factor?: number;
+  /** D-SAL-06: a manual discount in pesos off the whole line, with its reason. */
+  descuento?: string;
+  motivo?: string;
 };
 
 /** The same product in another presentation is another line. */
@@ -51,8 +54,34 @@ export function canAddOne(lines: SaleLine[], line: SaleLine): boolean {
 /** The JSON items the sale form sends (no prices: the API prices it). */
 export const saleItemsJson = (lines: SaleLine[]) =>
   JSON.stringify(
-    lines.map(({ productoId, nombre, cantidad, presentacionId }) => (presentacionId ? { productoId, nombre, cantidad, presentacionId } : { productoId, nombre, cantidad })),
+    lines.map(({ productoId, nombre, cantidad, presentacionId, descuento, motivo }) => {
+      const discount = lineDiscount(descuento);
+      return {
+        productoId,
+        nombre,
+        cantidad,
+        ...(presentacionId ? { presentacionId } : {}),
+        ...(discount > 0 ? { descuentoItem: discount, motivoDescuento: (motivo ?? '').trim() } : {}),
+      };
+    }),
   );
+
+/** D-SAL-06: the typed discount in pesos ("1.500,5" or "1500.5"), 0 when empty or not a number. */
+export function lineDiscount(value: string | undefined): number {
+  const n = parseArsNumber(value ?? '');
+  return n === null || Number.isNaN(n) || n <= 0 ? 0 : round2(n);
+}
+
+/** D-SAL-06: who may change the manual-discount cap (SALES_ADJUST). The API decides anyway. */
+export const canSetDiscountCap = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+
+/** D-SAL-06: the cap as typed in Ajustes, a percentage from 0 to 100 with up to 2 decimals; null when invalid. */
+export function discountCapFrom(raw: FormDataEntryValue | null): number | null {
+  const text = String(raw ?? '').trim();
+  const n = text === '' ? 0 : parseArsNumber(text);
+  if (n === null || Number.isNaN(n) || n < 0 || n > 100) return null;
+  return round2(n);
+}
 
 export const PAYMENT_METHODS = [
   { value: 'efectivo', label: 'Efectivo' },
@@ -93,7 +122,9 @@ export function parseNumber(value: FormDataEntryValue | null): number | null {
 }
 
 /** The sale lines a form sent (JSON); null when malformed. Quantities may be fractional (kg). */
-export function parseSaleLines(raw: FormDataEntryValue | null): Array<{ productoId: string; cantidad: number; presentacionId?: string }> | null {
+type ParsedLine = { productoId: string; cantidad: number; presentacionId?: string; descuentoItem?: number; motivoDescuento?: string };
+
+export function parseSaleLines(raw: FormDataEntryValue | null): ParsedLine[] | null {
   let value: unknown;
   try {
     value = JSON.parse(String(raw ?? '[]'));
@@ -101,14 +132,21 @@ export function parseSaleLines(raw: FormDataEntryValue | null): Array<{ producto
     return null;
   }
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_LINES) return null;
-  const items: Array<{ productoId: string; cantidad: number; presentacionId?: string }> = [];
+  const items: ParsedLine[] = [];
   for (const entry of value) {
-    const { productoId, cantidad, presentacionId } = (entry ?? {}) as { productoId?: unknown; cantidad?: unknown; presentacionId?: unknown };
+    const { productoId, cantidad, presentacionId, descuentoItem, motivoDescuento } = (entry ?? {}) as Record<string, unknown>;
     if (typeof productoId !== 'string' || !productoId) return null;
     if (typeof cantidad !== 'number' || !Number.isFinite(cantidad) || cantidad <= 0) return null;
     if (presentacionId !== undefined && presentacionId !== null && (typeof presentacionId !== 'string' || !presentacionId)) return null;
-    const item = { productoId, cantidad: Math.round(cantidad * 1000) / 1000 };
-    items.push(typeof presentacionId === 'string' ? { ...item, presentacionId } : item);
+    if (descuentoItem !== undefined && (typeof descuentoItem !== 'number' || !Number.isFinite(descuentoItem) || descuentoItem < 0)) return null;
+    const item: ParsedLine = { productoId, cantidad: Math.round(cantidad * 1000) / 1000 };
+    if (typeof presentacionId === 'string') item.presentacionId = presentacionId;
+    // D-SAL-06: the API asks for the reason and checks the discount against the line and the cap.
+    if (typeof descuentoItem === 'number' && descuentoItem > 0) {
+      item.descuentoItem = round2(descuentoItem);
+      item.motivoDescuento = typeof motivoDescuento === 'string' ? motivoDescuento.trim().slice(0, 200) : '';
+    }
+    items.push(item);
   }
   return items;
 }
@@ -211,6 +249,10 @@ const CODES: Record<string, string> = {
   ANULACION_FUERA_DE_PLAZO: 'Solo se puede anular el mismo día. Para corregirla, registrá una devolución.',
   VENTA_DE_PEDIDO: 'Esta venta viene de un pedido entregado: se corrige con una devolución.',
   VENTA_CON_DEVOLUCION: 'Esta venta ya tiene una devolución: no se puede anular.',
+  MOTIVO_DESCUENTO_REQUERIDO: 'Escribí el motivo de cada descuento (al menos 3 letras).',
+  DESCUENTO_EXCEDE_LINEA: 'El descuento no puede ser mayor que lo que vale la línea.',
+  DESCUENTO_REQUIERE_AUTORIZACION: 'El descuento pasa el tope del negocio: tiene que autorizarlo el Dueño, un Administrador o el Encargado.',
+  AUTORIZACION_INVALIDA: 'El email o la clave de quien autoriza no son correctos.',
   IDEMPOTENCY_KEY_REUSED: 'Ese cobro ya se usó en otra venta. Recargá la página e intentá de nuevo.',
 };
 
