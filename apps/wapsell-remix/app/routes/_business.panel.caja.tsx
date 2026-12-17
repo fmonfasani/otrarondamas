@@ -2,6 +2,7 @@ import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFuncti
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
+import { NonCashSummary, type NonCashSummaryData } from '~/components/panel/NonCashSummary';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
@@ -24,6 +25,8 @@ interface CashStatus {
   arqueoPendiente?: { id: string; diferencia: string } | null;
   /** Alerts about the shifts (never about people, D-CASH-20). Additive field. */
   alertas?: Array<{ codigo: string; mensaje: string }>;
+  /** BR-CASH-045: the open shift's transfer and QR payments, information only (additive field). */
+  cobrosNoEfectivo?: NonCashSummaryData | null;
 }
 interface Movement {
   id: string;
@@ -402,6 +405,10 @@ export default function CashPage() {
           {result.requiereAutorizacion && ' La diferencia supera el límite: hace falta una autorización para cerrar la caja.'}
         </p>
       )}
+
+      {opening && status.cobrosNoEfectivo ? (
+        <NonCashSummary summary={status.cobrosNoEfectivo} titleId="non-cash-title" />
+      ) : null}
 
       {state.key === 'counted' && pendingCountId && (
         <section className="ws-card" aria-labelledby="authorize-title">

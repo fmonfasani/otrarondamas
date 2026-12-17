@@ -20,6 +20,7 @@ import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
+import { nonCashSummary, nonCashWhere } from './non-cash-summary';
 
 // D-CASH-02 (Owner, 2026-12-15): each business sets its own threshold (Caja.umbralDiferencia,
 // 5000 by default, the old fixed reference). Strict '>' as before: a difference equal to the
@@ -139,7 +140,22 @@ export class CashRegisterService {
         ? await this.pendingCashCount(companyId, opening.id, cashRegister.umbralDiferencia)
         : null,
       alertas: await this.alerts(companyId, cashRegister, opening),
+      cobrosNoEfectivo: opening
+        ? await this.nonCashOfShift(companyId, opening.fechaApertura, null)
+        : null,
     };
+  }
+
+  /**
+   * BR-CASH-045 / D-CASH-27: what the shift collected by transfer and QR (approved payments made
+   * while it was open). Information only: the expected cash never includes it (D-CASH-12).
+   */
+  private async nonCashOfShift(companyId: string, from: Date, to: Date | null) {
+    const rows = await this.prismaFactory.forCompany(companyId).pago.findMany({
+      where: nonCashWhere(companyId, from, to),
+      select: { medio: true, monto: true },
+    });
+    return nonCashSummary(rows);
   }
 
   /**
@@ -255,6 +271,11 @@ export class CashRegisterService {
         ...movement,
         cargadoPor: Usuario?.nombre ?? null,
       })),
+      cobrosNoEfectivo: await this.nonCashOfShift(
+        companyId,
+        shift.fechaApertura,
+        shift.fechaCierre,
+      ),
       arqueos: shift.ArqueoCaja.map(
         ({
           Usuario_ArqueoCaja_usuarioIdToUsuario: counter,
