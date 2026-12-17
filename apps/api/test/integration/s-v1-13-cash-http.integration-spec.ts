@@ -347,7 +347,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       select: { id: true },
     });
     cashC = await prisma.caja.create({
-      data: { businessId: companyC.id },
+      data: { businessId: companyC.id, fondoFijo: 10000 },
       select: { id: true },
     });
     cashB = await prisma.caja.create({
