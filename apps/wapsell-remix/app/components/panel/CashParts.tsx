@@ -6,10 +6,13 @@ import {
   BILL_DENOMINATIONS,
   canReverse,
   MOVEMENT_TYPES,
+  originChannel,
+  originDocument,
   OUTFLOWS,
   type CashActionData,
   type CashStatus,
   type Movement,
+  type MovementOrigin,
   type ShiftRow,
   type ShiftSales,
   type StaffUser,
@@ -147,6 +150,14 @@ export function ShiftSummaryCard({
   );
 }
 
+/** The document a movement came from; a sale links to its detail. */
+export function MovementDocument({ origen }: Readonly<{ origen?: MovementOrigin | null }>) {
+  const label = originDocument(origen);
+  if (!label) return <>—</>;
+  if (!origen?.ventaId) return <>{label}</>;
+  return <Link to={`/panel/ventas/${origen.ventaId}`}>{label}</Link>;
+}
+
 /** The shift's movements; with `canAct`, the manual ones can be reversed (D-CASH-08). */
 export function MovementsTable({
   movements,
@@ -159,7 +170,7 @@ export function MovementsTable({
   all: ReadonlyArray<Movement>;
   canAct: boolean;
   busy: boolean;
-  /** Movimientos tab: who registered each movement. */
+  /** Movimientos tab: who registered each movement, its channel and its document. */
   showUser?: boolean;
 }>) {
   if (movements.length === 0) {
@@ -179,6 +190,8 @@ export function MovementsTable({
             <th>Hora</th>
             <th>Tipo</th>
             <th>Descripción</th>
+            {showUser ? <th>Canal</th> : null}
+            {showUser ? <th>Comprobante</th> : null}
             {showUser ? <th>Registró</th> : null}
             <th className="is-num">Monto</th>
             {canAct ? <th><span className="ws-sr-only">Acciones</span></th> : null}
@@ -194,6 +207,12 @@ export function MovementsTable({
                   <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
                 </td>
                 <td>{movement.descripcion ?? '—'}</td>
+                {showUser ? <td>{originChannel(movement.origen)}</td> : null}
+                {showUser ? (
+                  <td>
+                    <MovementDocument origen={movement.origen} />
+                  </td>
+                ) : null}
                 {showUser ? <td>{movement.Usuario?.nombre ?? '—'}</td> : null}
                 <td className="is-num ws-table__strong">
                   {out ? '−' : '+'}

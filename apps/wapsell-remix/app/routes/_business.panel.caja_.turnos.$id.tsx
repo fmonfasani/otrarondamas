@@ -5,6 +5,8 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { NonCashSummary, type NonCashSummaryData } from '~/components/panel/NonCashSummary';
+import { MovementDocument } from '~/components/panel/CashParts';
+import { originChannel, type MovementOrigin } from '~/utils/cash';
 
 export const handle = { pageHeader: true };
 export const meta: MetaFunction = () => [{ title: 'Turno · Caja · Wapsell' }];
@@ -26,6 +28,8 @@ export interface ShiftDetail {
     createdAt: string;
     revierteMovimientoId: string | null;
     cargadoPor: string | null;
+    /** The sale or document it came from (additive field). */
+    origen?: MovementOrigin | null;
   }>;
   arqueos: Array<{
     id: string;
@@ -106,6 +110,8 @@ export default function CashShift() {
                   <th>Hora</th>
                   <th>Tipo</th>
                   <th>Descripción</th>
+                  <th>Canal</th>
+                  <th>Comprobante</th>
                   <th>Cargó</th>
                   <th className="is-num">Monto</th>
                 </tr>
@@ -118,6 +124,8 @@ export default function CashShift() {
                       <td>{formatDateTime(movement.createdAt)}</td>
                       <td><StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill></td>
                       <td>{movement.descripcion ?? '—'}</td>
+                      <td>{originChannel(movement.origen)}</td>
+                      <td><MovementDocument origen={movement.origen} /></td>
                       <td>{movement.cargadoPor ?? '—'}</td>
                       <td className="is-num ws-table__strong">
                         {out ? '−' : '+'}

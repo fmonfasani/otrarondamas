@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { salesNote, ShiftKpis, ShiftStatusCard, ShiftSummaryCard } from '../app/components/panel/CashParts';
+import { MovementsTable, salesNote, ShiftKpis, ShiftStatusCard, ShiftSummaryCard } from '../app/components/panel/CashParts';
 import { loader as summaryLoader } from '../app/routes/_business.panel.caja';
 import { loader as countLoader } from '../app/routes/_business.panel.caja_.arqueo';
 import { loader as closingsLoader } from '../app/routes/_business.panel.caja_.cierres';
@@ -13,6 +13,8 @@ import {
   movementFilterOptions,
   movementFilters,
   openingNeedsReason,
+  originChannel,
+  originDocument,
   shiftDateFilter,
   type CashStatus,
   type Movement,
@@ -180,6 +182,35 @@ describe('Caja tab parts', () => {
       { value: 'u-1', label: 'Ana' },
       { value: 'u-2', label: 'Bruno' },
     ]);
+  });
+
+  it('shows the channel and the document each movement came from', () => {
+    const sale = { canal: 'online', ventaId: 'v-13', ventaNumero: 13, devolucionNumero: null, facturaProveedor: null };
+    expect(originChannel(sale)).toBe('Online');
+    expect(originChannel({ ...sale, canal: 'presencial' })).toBe('Presencial');
+    expect(originChannel(null)).toBe('—');
+    expect(originDocument(sale)).toBe('Venta #13');
+    expect(originDocument({ ...sale, ventaNumero: null })).toBe('Venta');
+    expect(originDocument({ ...sale, devolucionNumero: 4 })).toBe('Devolución #4 · Venta #13');
+    const supplier = { canal: null, ventaId: null, ventaNumero: null, devolucionNumero: null, facturaProveedor: 'A-0001-00000123' };
+    expect(originDocument(supplier)).toBe('Factura A-0001-00000123');
+    expect(originDocument(null)).toBeNull();
+
+    const movements: Movement[] = [
+      { id: 'm1', tipo: 'Venta', monto: '300.00', descripcion: null, createdAt: opening.fechaApertura, origen: sale },
+      { id: 'm2', tipo: 'Gasto', monto: '50.00', descripcion: 'Limpieza', createdAt: opening.fechaApertura, origen: null },
+    ];
+    const render = (showUser: boolean) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <MovementsTable movements={movements} all={movements} canAct={false} busy={false} showUser={showUser} />
+        </MemoryRouter>,
+      );
+    const html = render(true);
+    expect(html).toContain('<th>Canal</th><th>Comprobante</th>');
+    expect(html).toMatch(/href="\/panel\/ventas\/v-13"[^>]*>Venta #13/);
+    expect(html).toContain('<td>Online</td>');
+    expect(render(false)).not.toContain('Comprobante');
   });
 
   it('checks the Cierres date range before asking the API', () => {
