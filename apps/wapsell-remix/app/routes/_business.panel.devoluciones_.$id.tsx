@@ -105,10 +105,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       const parsed = exchangeItemsFrom(form);
       if (!parsed.ok) return data({ ok: false, message: parsed.message }, { status: 400 });
       const medio = String(form.get('medio') ?? '');
+      // D-PAY-16: a card difference needs the terminal's receipt number; transfer or QR, the operation.
+      const referencia = String(form.get('referencia') ?? '').trim();
       const done = await apiRequest<{ ventaNueva: { id: string; numero: number | null; diferencia: string; resto: string; pendiente: string } }>(
         token,
         `/devoluciones/${id}/exchange`,
-        { method: 'PUT', body: JSON.stringify({ items: parsed.items, ...(medio ? { medio } : {}) }) },
+        { method: 'PUT', body: JSON.stringify({ items: parsed.items, ...(medio ? { medio } : {}), ...(referencia ? { referencia } : {}) }) },
       );
       return data({ ok: true, message: exchangeSummary(done.ventaNueva), saleId: done.ventaNueva.id });
     }
@@ -328,6 +330,12 @@ export default function ReturnPage() {
                             <option key={m.value} value={m.value}>{m.label}</option>
                           ))}
                         </select>
+                      </span>
+                    </label>
+                    <label className="ws-field">
+                      <span className="ws-field__label">N.º de operación o de cupón</span>
+                      <span className="ws-field__control">
+                        <input name="referencia" maxLength={100} placeholder="Si paga con transferencia, QR o tarjeta" />
                       </span>
                     </label>
                     <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Hacer el cambio</button>

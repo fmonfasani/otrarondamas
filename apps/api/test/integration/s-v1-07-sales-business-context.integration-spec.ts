@@ -702,6 +702,56 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(1);
   });
 
+  it('SBC-25: card at the counter (D-PAY-15/16/19/20) — no register, no MovimientoCaja, cupón required, never refunded in cash', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    const saleA = await mkSale(companyA.id, usuarioA.id, productA.id);
+    const session = sessionOf(usuarioA.id, companyA.id);
+
+    await setCashOpen(false);
+    try {
+      await expect(
+        payments.create(
+          saleA.id,
+          { medio: 'tarjeta_debito', monto: 5, referencia: ' 1 ' },
+          session,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(0);
+
+      const debit = await payments.create(
+        saleA.id,
+        { medio: 'tarjeta_debito', monto: 5, referencia: '0042' },
+        session,
+      );
+      const credit = await payments.create(
+        saleA.id,
+        { medio: 'tarjeta_credito', monto: 15, referencia: 'C-781' },
+        session,
+      );
+      expect(credit.saldo).toBe('0');
+      expect(debit.pago).toMatchObject({
+        medio: 'tarjeta_debito',
+        estado: 'APROBADO',
+        referencia: '0042',
+      });
+      expect(Number(debit.pago.comision)).toBe(0);
+      expect(debit.pago.vuelto).toBeNull();
+      expect(await cashMovements(debit.pago.id)).toHaveLength(0);
+      expect(await cashMovements(credit.pago.id)).toHaveLength(0);
+
+      // Voiding with the register closed works: the card goes back on the terminal, by hand.
+      const voided = await sales.annul(saleA.id, { motivo: 'Cargada dos veces' }, session);
+      expect(voided.efectivoDevuelto).toBe('0');
+      expect(voided.reintegrosManuales.map((r) => r.medio).sort()).toEqual([
+        'tarjeta_credito',
+        'tarjeta_debito',
+      ]);
+      expect(await prisma.movimientoCaja.count({ where: { referenciaId: saleA.id } })).toBe(0);
+    } finally {
+      await setCashOpen(true);
+    }
+  });
+
   it('SBC-14: Sales.createPayment overpay → 400, annulled sale → 409', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const saleA = await mkSale(companyA.id, usuarioA.id, productA.id);

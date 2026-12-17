@@ -1,11 +1,10 @@
 import { IsIn, IsNumber, IsOptional, IsPositive, IsString, Length } from 'class-validator';
-
-const VALID_METHODS = ['efectivo', 'transferencia', 'QR'] as const;
+import { COUNTER_METHODS, CounterMethod } from '../../payments/payment-methods';
 
 /* eslint-disable indent */
 export class CreateSalePaymentDto {
-  @IsIn(VALID_METHODS)
-  medio: (typeof VALID_METHODS)[number];
+  @IsIn(COUNTER_METHODS)
+  medio: CounterMethod;
 
   @IsNumber()
   @IsPositive()
@@ -18,7 +17,8 @@ export class CreateSalePaymentDto {
   @IsPositive()
   montoRecibido?: number;
 
-  // Transfer / QR: operation number, origin CBU, etc.
+  // Transfer / QR: operation number, origin CBU, etc. Card: the terminal's receipt number (cupón),
+  // required (BR-PAY-029).
   @IsOptional()
   @IsString()
   referencia?: string;

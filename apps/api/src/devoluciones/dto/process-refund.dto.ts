@@ -10,12 +10,13 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { COUNTER_METHODS } from '../../payments/payment-methods';
 
 /* eslint-disable indent */
 
 /** OR-B4-035 rule 7 — how much goes back by one of the methods the sale was paid with. */
 export class RefundSplitDto {
-  @IsIn(['efectivo', 'transferencia', 'QR', 'MERCADOPAGO'])
+  @IsIn([...COUNTER_METHODS, 'MERCADOPAGO'])
   metodo: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })

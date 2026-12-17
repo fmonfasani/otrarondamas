@@ -107,5 +107,7 @@ const METHOD_LABELS: Record<string, string> = {
   transferencia: 'Transferencia',
   QR: 'QR / billetera',
   MERCADOPAGO: 'Mercado Pago',
+  tarjeta_debito: 'Tarjeta de débito',
+  tarjeta_credito: 'Tarjeta de crédito',
 };
 export const methodName = (medio: string) => METHOD_LABELS[medio] ?? medio;

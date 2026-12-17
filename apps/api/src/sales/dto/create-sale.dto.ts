@@ -8,6 +8,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
+import { COUNTER_METHODS, CounterMethod } from '../../payments/payment-methods';
 import { CreateSaleItemDto } from './create-sale-item.dto';
 import { CreateSalePaymentDto } from './create-sale-payment.dto';
 import { DiscountAuthorizationDto } from './discount-authorization.dto';
@@ -27,8 +28,8 @@ export class CreateSaleDto {
 
   /** OR-B4-051 rule 1: the method the whole sale is paid with, which may carry a discount. */
   @IsOptional()
-  @IsIn(['efectivo', 'transferencia', 'QR'])
-  medioPago?: 'efectivo' | 'transferencia' | 'QR';
+  @IsIn(COUNTER_METHODS)
+  medioPago?: CounterMethod;
 
   @IsArray()
   @ArrayMinSize(1)

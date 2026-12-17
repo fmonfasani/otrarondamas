@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as salesAction } from '../app/routes/_business.panel.ventas';
 import { action as saleAction } from '../app/routes/_business.panel.ventas_.$id';
-import { RETURN_STATES, changeFor, pendingReceiptsText, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
+import { RETURN_STATES, changeFor, pendingReceiptsText, parseNumber, parseSaleLines, paymentFrom, referenceLabel, saleErrorMessage, startOfTodayBA, voidableToday } from '../app/utils/sales';
 
 const formOf = (pairs: Array<[string, string]>) => {
   const form = new FormData();
@@ -37,6 +37,17 @@ describe('sales helpers', () => {
     expect(paymentFrom(formOf([['medio', 'transferencia']]), 900)).toEqual({ ok: false, message: 'Cargá el N.º de operación de la transferencia o el QR.' });
     expect(paymentFrom(formOf([['medio', 'QR'], ['referencia', '  ab ']]), 900)).toMatchObject({ ok: false });
     expect(paymentFrom(formOf([['medio', 'QR'], ['referencia', 'x'.repeat(101)]]), 900)).toMatchObject({ ok: false });
+  });
+
+  it('D-PAY-15/16: debit and credit are two methods and need the terminal receipt number', () => {
+    expect(paymentFrom(formOf([['medio', 'tarjeta_debito'], ['referencia', '0042']]), 900)).toEqual({ ok: true, medio: 'tarjeta_debito', monto: 900, referencia: '0042' });
+    expect(paymentFrom(formOf([['medio', 'tarjeta_credito'], ['referencia', 'C-781']]), 900)).toEqual({ ok: true, medio: 'tarjeta_credito', monto: 900, referencia: 'C-781' });
+    expect(paymentFrom(formOf([['medio', 'tarjeta_credito']]), 900)).toEqual({ ok: false, message: 'Cargá el N.º de cupón del posnet.' });
+    // No change and no received amount on a card, even if the form carries one.
+    expect(paymentFrom(formOf([['medio', 'tarjeta_debito'], ['recibido', '1.000'], ['referencia', '0042']]), 900)).toEqual({ ok: true, medio: 'tarjeta_debito', monto: 900, referencia: '0042' });
+    expect(referenceLabel('tarjeta_debito')).toBe('N.º de cupón');
+    expect(referenceLabel('transferencia')).toBe('N.º de operación');
+    expect(saleErrorMessage('CUPON_REQUERIDO')).toBe('Cargá el N.º de cupón del posnet.');
   });
 
   it('computes change and parses Argentine amounts', () => {

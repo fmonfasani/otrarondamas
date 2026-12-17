@@ -10,7 +10,7 @@ import { BrandMark } from '~/components/brand/BrandMark';
 import { panelLogoUrl, type Brand } from '~/utils/marca';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { returnWindow } from '~/utils/returns';
-import { COLLECTION_STATES, RETURN_STATES, PAYMENT_METHODS, canVoidSales, voidableToday, changeFor, parseNumber, paymentBody, paymentFrom, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
+import { COLLECTION_STATES, RETURN_STATES, PAYMENT_METHODS, canVoidSales, voidableToday, changeFor, parseNumber, paymentBody, paymentFrom, referenceLabel, saleErrorMessage, saleNumber, type PaymentMethod } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Venta · Wapsell' }];
 
@@ -290,9 +290,9 @@ export default function SalePage() {
               </label>
             ) : (
               <label className="ws-field">
-                <span className="ws-field__label">N.º de operación</span>
+                <span className="ws-field__label">{referenceLabel(medio)}</span>
                 <span className="ws-field__control">
-                  <input name="referencia" placeholder="N.º de operación" required minLength={3} maxLength={100} />
+                  <input name="referencia" placeholder={referenceLabel(medio)} required minLength={3} maxLength={100} />
                 </span>
               </label>
             )}

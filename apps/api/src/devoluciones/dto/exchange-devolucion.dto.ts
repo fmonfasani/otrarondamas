@@ -6,9 +6,12 @@ import {
   IsNumber,
   IsOptional,
   IsPositive,
+  IsString,
   IsUUID,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { COUNTER_METHODS, CounterMethod } from '../../payments/payment-methods';
 
 /* eslint-disable indent */
 
@@ -33,12 +36,18 @@ export class ExchangeDevolucionDto {
   items: ExchangeItemDto[];
 
   @IsOptional()
-  @IsIn(['efectivo', 'transferencia', 'QR'])
-  medio?: 'efectivo' | 'transferencia' | 'QR';
+  @IsIn(COUNTER_METHODS)
+  medio?: CounterMethod;
 
   /** Cash handed over for the difference (change is computed by the sale). */
   @IsOptional()
   @IsNumber()
   @IsPositive()
   montoRecibido?: number;
+
+  /** Transfer / QR reference, or the card terminal's receipt number (required for a card). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  referencia?: string;
 }

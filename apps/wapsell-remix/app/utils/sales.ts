@@ -87,8 +87,16 @@ export const PAYMENT_METHODS = [
   { value: 'efectivo', label: 'Efectivo' },
   { value: 'transferencia', label: 'Transferencia' },
   { value: 'QR', label: 'QR / billetera' },
+  // D-PAY-15: debit and credit are two methods, charged on the business's own card terminal.
+  { value: 'tarjeta_debito', label: 'Débito' },
+  { value: 'tarjeta_credito', label: 'Crédito' },
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value'];
+
+export const isCardMethod = (medio: string) => medio === 'tarjeta_debito' || medio === 'tarjeta_credito';
+
+/** D-PAY-16: a card payment carries the terminal's receipt number; transfer and QR, the operation number. */
+export const referenceLabel = (medio: string) => (isCardMethod(medio) ? 'N.º de cupón' : 'N.º de operación');
 
 export const COLLECTION_STATES: Record<string, { label: string; tone: string }> = {
   COBRADA: { label: 'Cobrada', tone: 'success' },
@@ -212,9 +220,13 @@ export function paymentFrom(form: FormData, total: number): PaymentInput {
     return { ok: true, medio, monto: total, montoRecibido: round2(received) };
   }
   // D-PAY-07: a transfer or QR payment always carries its operation number, so it can be traced.
+  // D-PAY-16: a card payment, the terminal's receipt number (cupón).
   const referencia = String(form.get('referencia') ?? '').trim();
-  if (referencia.length < 3) return { ok: false, message: 'Cargá el N.º de operación de la transferencia o el QR.' };
-  if (referencia.length > 100) return { ok: false, message: 'El N.º de operación es demasiado largo (máximo 100 caracteres).' };
+  const card = isCardMethod(medio);
+  if (referencia.length < 3) {
+    return { ok: false, message: card ? 'Cargá el N.º de cupón del posnet.' : 'Cargá el N.º de operación de la transferencia o el QR.' };
+  }
+  if (referencia.length > 100) return { ok: false, message: `El ${referenceLabel(medio)} es demasiado largo (máximo 100 caracteres).` };
   return { ok: true, medio, monto: total, referencia };
 }
 
@@ -246,6 +258,7 @@ const CODES: Record<string, string> = {
   MEDIO_PAGO_DEL_DESCUENTO: 'Esta venta tiene el descuento de un medio de pago: cobrala con ese medio.',
   PAGO_EXCEDE_SALDO: 'El pago supera lo que falta cobrar.',
   MONTO_RECIBIDO_INSUFICIENTE: 'Lo que entrega el cliente no alcanza para el total.',
+  CUPON_REQUERIDO: 'Cargá el N.º de cupón del posnet.',
   PRODUCTO_NO_ENCONTRADO: 'Uno de los productos ya no existe.',
   PRODUCTO_INACTIVO: 'Uno de los productos está desactivado.',
   CLIENTE_NO_ENCONTRADO: 'Ese cliente no está disponible.',

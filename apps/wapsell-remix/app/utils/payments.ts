@@ -49,6 +49,8 @@ export const PAYMENT_METHOD_FILTERS = [
   { value: 'efectivo', label: methodName('efectivo') },
   { value: 'transferencia', label: methodName('transferencia') },
   { value: 'QR', label: methodName('QR') },
+  { value: 'tarjeta_debito', label: methodName('tarjeta_debito') },
+  { value: 'tarjeta_credito', label: methodName('tarjeta_credito') },
   { value: 'MERCADOPAGO', label: 'Mercado Pago' },
   { value: 'cambio', label: 'Crédito de una devolución' },
 ];

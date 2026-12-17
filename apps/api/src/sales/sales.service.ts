@@ -26,6 +26,17 @@ import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 import { AuthorizationsService } from '../authorizations/authorizations.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { hasCardCoupon, isCardMethod } from '../payments/payment-methods';
+
+/**
+ * BR-PAY-029 (D-PAY-16): a card payment is recorded by hand with the terminal's receipt number
+ * (cupón). Without it there is nothing to trace the charge to.
+ */
+function assertCardCoupon(payment: { medio: string; referencia?: string }) {
+  if (isCardMethod(payment.medio) && !hasCardCoupon(payment.referencia)) {
+    throw new BadRequestException('CUPON_REQUERIDO');
+  }
+}
 
 /** The calendar day in Argentina, YYYY-MM-DD. */
 const businessDay = (at: Date) =>
@@ -679,6 +690,8 @@ export class SalesService {
       throw new BadRequestException('PAGO_EXCEDE_SALDO');
     }
 
+    assertCardCoupon(dto);
+
     // Inc-3 D-VTA-07/A: efectivo requiere caja abierta
     if (dto.medio === 'efectivo') {
       const open = await this.isCashRegisterOpen(companyId);
@@ -980,6 +993,7 @@ export class SalesService {
       if (discountedMethod && payment.medio !== discountedMethod) {
         throw new ConflictException('MEDIO_PAGO_DEL_DESCUENTO');
       }
+      assertCardCoupon(payment);
       const amount = new Prisma.Decimal(payment.monto);
       if (payment.medio === 'efectivo' && payment.montoRecibido !== undefined) {
         if (new Prisma.Decimal(payment.montoRecibido).lessThan(amount)) {
