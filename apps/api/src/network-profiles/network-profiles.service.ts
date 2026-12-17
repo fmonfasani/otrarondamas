@@ -10,6 +10,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
 import { PublicProfileReader } from './public-profile.reader';
+import { hideShowcaseOnPause } from './creators.service';
 import {
   ADULT_AGE,
   ALIAS_RESERVE_DAYS,
@@ -218,9 +219,14 @@ export class NetworkProfilesService {
 
   /** BR-PRF-010: pausing hides it without losing its data. */
   async pause(userId: string, tipo: CapabilityType) {
-    const { count } = await this.people.forPerson(userId).userCapability.updateMany({
-      where: { userId, tipo, estado: 'ACTIVA' },
-      data: { estado: 'PAUSADA' },
+    const count = await this.people.forPerson(userId).$transaction(async (tx) => {
+      const paused = await tx.userCapability.updateMany({
+        where: { userId, tipo, estado: 'ACTIVA' },
+        data: { estado: 'PAUSADA' },
+      });
+      // SSD-CRE-001 BR-CRE-001: a paused creator's showcase leaves the public at once.
+      if (paused.count === 1 && tipo === 'CREADOR') await hideShowcaseOnPause(tx, userId);
+      return paused.count;
     });
     if (count !== 1) throw new NotFoundException();
     return this.mine(userId);

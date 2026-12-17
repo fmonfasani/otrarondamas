@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class PublicProfileReader {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** §7.2: alias, name, bio, area, active badges, month of joining. Null for anything else. */
+  /** §7.2: alias, name, bio, area, active badges, month of joining (+ the published showcase). */
   async byAlias(alias: string) {
     const profile = await this.prisma.networkProfile.findFirst({
       where: { alias, visibilidad: 'PUBLICO', estado: 'ACTIVO' },
@@ -23,11 +23,62 @@ export class PublicProfileReader {
         zonaLocalidad: true,
         createdAt: true,
         User: {
-          select: { UserCapability: { where: { estado: 'ACTIVA' }, select: { tipo: true } } },
+          select: {
+            UserCapability: { where: { estado: 'ACTIVA' }, select: { tipo: true } },
+            CreatorProfile: {
+              select: {
+                estado: true,
+                titular: true,
+                presentacion: true,
+                aceptaPropuestas: true,
+                CreatorRubro: { select: { Rubro: { select: { id: true, nombre: true } } } },
+                CreatorSocialLink: {
+                  select: { red: true, url: true, seguidoresDeclarados: true, declaradoAt: true },
+                  orderBy: { declaradoAt: 'asc' },
+                },
+                CreatorService: {
+                  where: { activo: true },
+                  select: {
+                    titulo: true,
+                    descripcion: true,
+                    formato: true,
+                    precioDesde: true,
+                    moneda: true,
+                    plazoDias: true,
+                  },
+                  orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+                },
+                CreatorPortfolioItem: {
+                  where: { tipo: 'LINK' },
+                  select: { url: true, titulo: true, marcaMencionada: true },
+                  orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
+                },
+              },
+            },
+          },
         },
       },
     });
     if (!profile) return null;
+    const insignias = profile.User.UserCapability.map((c) => c.tipo);
+    const showcase = profile.User.CreatorProfile;
+    // SSD-CRE-001 BR-CRE-001/010: only a PUBLICADO showcase of an ACTIVA creator. Blocks, ids and
+    // photo keys never leave; followers are shown as declared, with their date (BR-CRE-003).
+    const creador =
+      showcase?.estado === 'PUBLICADO' && insignias.includes('CREADOR')
+        ? {
+            titular: showcase.titular,
+            presentacion: showcase.presentacion,
+            aceptaPropuestas: showcase.aceptaPropuestas,
+            rubros: showcase.CreatorRubro.map((r) => r.Rubro),
+            redes: showcase.CreatorSocialLink,
+            servicios: showcase.CreatorService.map((x) => ({
+              ...x,
+              precioDesde: x.precioDesde?.toFixed(2) ?? null,
+            })),
+            portfolio: showcase.CreatorPortfolioItem,
+          }
+        : null;
     return {
       alias: profile.alias,
       nombreVisible: profile.nombreVisible,
@@ -36,8 +87,9 @@ export class PublicProfileReader {
         profile.zonaProvincia || profile.zonaLocalidad
           ? { provincia: profile.zonaProvincia, localidad: profile.zonaLocalidad }
           : null,
-      insignias: profile.User.UserCapability.map((c) => c.tipo).sort((a, b) => a.localeCompare(b)),
+      insignias: insignias.sort((a, b) => a.localeCompare(b)),
       miembroDesde: profile.createdAt.toISOString().slice(0, 7),
+      creador,
     };
   }
 

@@ -55,12 +55,25 @@ export class I18nExceptionFilter implements ExceptionFilter {
         ? (exceptionResponse as Record<string, string>).code
         : undefined;
 
+    // What is still missing, when a coded error lists it (SSD-CRE-001 VIDRIERA_INCOMPLETA):
+    // only an array of short codes, never free data.
+    const rawFaltan =
+      code && typeof exceptionResponse === 'object' && exceptionResponse !== null
+        ? (exceptionResponse as Record<string, unknown>).faltan
+        : undefined;
+    const faltan =
+      Array.isArray(rawFaltan) &&
+      rawFaltan.every((f) => typeof f === 'string' && /^[A-Z_]{1,40}$/.test(f))
+        ? (rawFaltan as string[])
+        : undefined;
+
     // Build localized response without dropping standard exception fields.
     const localizedResponse = {
       statusCode: status,
       message: translatedMessage,
       ...(error ? { error } : {}),
       ...(code ? { code } : {}),
+      ...(faltan ? { faltan } : {}),
       timestamp: new Date().toISOString(),
       path: request.url,
     };

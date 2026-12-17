@@ -99,6 +99,7 @@ describe('SSD-PRF-001 — perfil de la Red por la API', () => {
     expect(Object.keys(pub.body).sort((a, b) => a.localeCompare(b))).toEqual([
       'alias',
       'bio',
+      'creador',
       'insignias',
       'miembroDesde',
       'nombreVisible',
