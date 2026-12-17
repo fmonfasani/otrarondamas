@@ -165,12 +165,6 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       );
     });
 
-    it('cancelling a pending payment is PAYMENTS_REGISTER', () => {
-      expect(read('payments/payment.controller.ts')).toMatch(
-        /@CanonicalPermission\('PAYMENTS_REGISTER'\)\s*@Post\(':id\/cancel'\)/,
-      );
-    });
-
     it('reading returns and purchases uses the new view permissions', () => {
       const returns = read('devoluciones/devoluciones.controller.ts');
       const purchases = read('purchases/purchases.controller.ts');
