@@ -913,6 +913,18 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-audit-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 14px; }
 .ws-audit-facts dt { font-weight: 600; color: var(--text-secondary); }
 .ws-audit-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Caja (marco estándar): the shift card and the shift summary. Blind count (D-CASH-17): no expected cash here. */
+.ws-cash-shift { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-16); }
+.ws-cash-shift__main { display: grid; gap: var(--space-4); min-width: 0; }
+.ws-cash-shift__figures { display: flex; gap: var(--space-24); margin: 0; }
+.ws-cash-shift__figures dt,
+.ws-cash-summary dt { color: var(--text-secondary); }
+.ws-cash-shift__figures dd { margin: 0; font-weight: 600; color: var(--text-primary); }
+.ws-cash-summary { display: grid; gap: var(--space-8); margin: var(--space-12) 0 0; }
+.ws-cash-summary > div { display: flex; justify-content: space-between; gap: var(--space-12); }
+.ws-cash-summary dd { margin: 0; color: var(--text-primary); }
+.ws-cash-summary__net { padding-top: var(--space-8); border-top: 1px solid var(--border-subtle); font-weight: 600; }
 .ws-table--audit-changes td { overflow-wrap: anywhere; }
 .ws-table--audit .ws-link { display: inline; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 639px) {
