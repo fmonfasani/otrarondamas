@@ -44,8 +44,23 @@ describe('cash route', () => {
 
   it('sends a manual movement and omits an empty description', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'm-1' }));
-    await post({ intent: 'movement', tipo: 'Retiro', monto: '300', descripcion: '  ' });
-    expect((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body).toBe(JSON.stringify({ tipo: 'Retiro', monto: 300 }));
+    await post({ intent: 'movement', tipo: 'Ingreso', monto: '300', descripcion: '  ' });
+    expect((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body).toBe(JSON.stringify({ tipo: 'Ingreso', monto: 300 }));
+  });
+
+  it.each(['Gasto', 'Egreso', 'Retiro'])('asks for a description on %s before calling the API (VAL-CASH-05)', async (tipo) => {
+    const response = await post({ intent: 'movement', tipo, monto: '300', descripcion: ' ab ' });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: expect.stringMatching(/obligatoria/) });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the trimmed description of an outflow', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'm-2' }));
+    await post({ intent: 'movement', tipo: 'Retiro', monto: '300', descripcion: ' Depósito en el banco ' });
+    expect((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body).toBe(
+      JSON.stringify({ tipo: 'Retiro', monto: 300, descripcion: 'Depósito en el banco' }),
+    );
   });
 
   it('shows the API reason when the register cannot be closed', async () => {

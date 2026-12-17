@@ -169,7 +169,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   const allRoutes = (): Array<[Method, string, object | undefined]> => [
     ['get', '/caja/estado', undefined],
     ['post', '/caja/apertura', { montoInicial: 500 }],
-    ['post', '/caja/movimientos', { tipo: 'Gasto', monto: 10 }],
+    ['post', '/caja/movimientos', { tipo: 'Gasto', monto: 10, descripcion: 'Compra de hielo' }],
     ['get', '/caja/movimientos', undefined],
     ['get', '/caja/turno/candidatos', undefined],
     [
@@ -573,6 +573,16 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
     await call('post', '/caja/movimientos', auth, { tipo: 'Otro', monto: 10 }).expect(400);
     await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 0 }).expect(400);
+    // VAL-CASH-05 (D-CASH-24 batch, 2026-12-17): Gasto, Egreso and Retiro need a description.
+    const noReason = await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 10 }).expect(400);
+    expect(noReason.body.message).toMatch(/descripción es obligatoria/);
+    await call('post', '/caja/movimientos', auth, { tipo: 'Retiro', monto: 10, descripcion: '  ab ' }).expect(400);
+    // VAL-CASH-04: at most 200 characters.
+    await call('post', '/caja/movimientos', auth, {
+      tipo: 'Egreso',
+      monto: 10,
+      descripcion: 'x'.repeat(201),
+    }).expect(400);
     expect(await prisma.movimientoCaja.count({ where: { cajaId: cashA.id } })).toBe(0);
 
     const res = await call('post', '/caja/movimientos', auth, {
@@ -882,6 +892,9 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       credentialsOf(legacyUserA),
     ).expect(403);
     expect(counter.body.message).toMatch(/propia operación/);
+    // D-CASH-24: whoever receives the shift cannot authorize the difference of that count.
+    const incoming = await call('patch', path, auth, credentialsOf(legacyUserA2)).expect(403);
+    expect(incoming.body.message).toMatch(/recibe el turno/);
     const otherCompany = await call('patch', path, auth, credentialsOf(authorizerB)).expect(403);
     expect(otherCompany.body.message).toBe('El autorizador debe pertenecer a la misma empresa.');
 
@@ -1087,6 +1100,9 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(noPerm.body.message).toMatch(/permiso requerido/);
     const counter = await call('patch', path, auth, { ...credentialsOf(legacyUserA), ...reason });
     expect(counter.status).toBe(403);
+    // D-CASH-24: nor reject it.
+    const incoming = await call('patch', path, auth, { ...credentialsOf(legacyUserA2), ...reason }).expect(403);
+    expect(incoming.body.message).toMatch(/recibe el turno/);
 
     const rejected = await call('patch', path, auth, {
       ...credentialsOf(authorizerA),
@@ -1206,6 +1222,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const gasto = await call('post', '/caja/movimientos', auth, {
       tipo: 'Gasto',
       monto: 300,
+      descripcion: 'Compra de hielo',
     }).expect(201);
     const path = `/caja/movimientos/${gasto.body.id}/revertir`;
     await call('post', path, auth, { motivo: 'x' }).expect(400);

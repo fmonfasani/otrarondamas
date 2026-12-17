@@ -164,6 +164,24 @@ describe('sales routes', () => {
     expect(saleErrorMessage('ANULACION_FUERA_DE_PLAZO')).toMatch(/devolución/);
   });
 
+  it('asks to open the register when voiding a cash sale with the register closed (D-CASH-26)', async () => {
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'CAJA_CERRADA' }), { status: 409 }));
+    const response = toResponse(await runRoute(saleAction, {
+      request: new Request('http://app.test/panel/ventas/venta-1', {
+        method: 'POST',
+        body: formBody([['intent', 'annul'], ['motivo', 'Cargué mal la cantidad']]),
+        headers: { Cookie: await sessionCookie() },
+      }),
+      params: { lang: 'es', id: 'venta-1' },
+      context: {},
+    }));
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      message: 'La caja está cerrada. Abrí la caja para devolver el efectivo.',
+    });
+  });
+
   it('charges what is left of a sale from its page', async () => {
     api.mockResolvedValueOnce(ok({ id: 'venta-1', saldo: '700.00' })).mockResolvedValueOnce(ok({ saldo: '0' }));
     const response = toResponse(await runRoute(saleAction, {
