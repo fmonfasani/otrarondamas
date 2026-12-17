@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-PRF-001 (el archivo conserva el nombre `_v0.1`, como los demás SSD) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. D-PRF-01..06 **APROBADAS** por el Owner (2026-12-17, opción recomendada). D-PRF-07..12 **PENDIENTES** (§37.2) |
+| Versión | 0.3 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.2 |
+| Estado | **DRAFT**. D-PRF-01..12 **APROBADAS** por el Owner (2026-12-17, opción recomendada; 07..12 en v0.3) (§37.2) |
 | Fecha | 2026-12-17 |
 | Módulo | N1 `network-profiles` (nuevo) |
 | Se usa en | **App Cliente** (PWA, más adelante Android: la persona) y **Plataforma** (consola de Wapsell: moderación). El panel del negocio no cambia |
@@ -23,6 +23,7 @@
 |---|---|---|
 | 0.1 | 2026-12-17 | SSD compacto (17 secciones), decisiones D-PRF-01..06 aprobadas. Base de las tablas de #589 |
 | 0.2 | 2026-12-17 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado tras #589, 7 vistas especificadas una por una, Process Intelligence, diagramas Mermaid, BPMN con DI y 6 decisiones nuevas `D-PRF-07..12`. Todo el contenido de 0.1 se conserva en la sección que le corresponde; las correcciones están marcadas |
+| 0.3 | 2026-12-17 | El Owner aprueba D-PRF-07..12 con la opción sugerida (07 A, 08 B, 09 A, 10 A, 11 A, 12 A). Las secciones que dependían de ellas pasan de `PENDIENTE` a `PROPUESTO` con la opción elegida |
 
 ## 2. Resumen ejecutivo
 
@@ -37,6 +38,7 @@ Dónde está hoy:
   1. `AuditLog` exige `businessId`, y un perfil no pertenece a ningún negocio (D-PRF-07).
   2. Borrar la cuenta hoy borra el `User`, y las tablas del perfil lo impiden con `Restrict` (D-PRF-09).
   3. Con la cerradura por persona, nadie puede ver si un alias lo usa o lo reserva otra persona (D-PRF-08).
+- **Los tres quedaron resueltos** por el Owner el 2026-12-17: tabla `PersonAuditLog` (D-PRF-07 A), `AliasAvailabilityPort` (D-PRF-08 B) y borrado del perfil dentro de la transacción del borrado de cuenta (D-PRF-09 A).
 
 ## 3. Contexto del negocio
 
@@ -86,7 +88,7 @@ KPIs de producto (de v0.1): perfiles creados y publicados por semana; proporció
 | Persona **sin unir** (C3 de SSD-IAM-002) | Nada de esta Red: recibe `409 IDENTIDAD_SIN_UNIR` (BR-IAM2-004) | — |
 | Cualquiera, incluso anónimo | Ver un perfil **público** y solo sus campos públicos | Ninguno |
 | Plataforma | Buscar perfiles, suspender o reactivar un perfil o una capacidad, con motivo | `PLATFORM_MODERATE` (`PROPUESTO`; hoy existen `PLATFORM_BUSINESSES_VIEW`, `PLATFORM_BUSINESSES_MANAGE`, `PLATFORM_SUPPORT_ACCESS` y `PLATFORM_DESIGN_MANAGE`, `apps/api/src/authorization/canonical-permissions.ts:87-92`) |
-| Sistema (borrado de cuenta) | Anonimizar el perfil dentro de la transacción del borrado | Según D-PRF-09 |
+| Sistema (borrado de cuenta) | Borrar el perfil y sus capacidades dentro de la transacción del borrado, dejando el alias reservado | D-PRF-09 A |
 
 ## 7. Contexto del dominio y DDD
 
@@ -123,9 +125,9 @@ flowchart LR
 |---|---|---|
 | IAM-002 | Que la persona del comprador esté unida (`Comprador.userId`, `apps/api/prisma/schema.prisma:2627`) | Campo `EXISTENTE`; el resto de IAM-002 según su SSD |
 | profile-photo | Foto del `User` (`apps/api/src/profile-photo/profile-photo.service.ts:74-108`) | `EXISTENTE` |
-| Process Platform D2 | Outbox para eventos de persona (D-RED-14 A) | `PENDIENTE` de construir; ver D-PRF-10 |
-| Auditoría | Registro de cambios sin negocio | `PENDIENTE` (D-PRF-07) |
-| Borrado de cuenta (`comprador.service.ts`) | Anonimizar antes de borrar el `User` | `PENDIENTE` (D-PRF-09) |
+| Process Platform D2 | Outbox para eventos de persona (D-RED-14 A) | `PENDIENTE` de construir; mientras tanto, sin eventos (D-PRF-10 A) |
+| Auditoría | Registro de cambios sin negocio | `PROPUESTO`: tabla `PersonAuditLog` (D-PRF-07 A) |
+| Borrado de cuenta (`comprador.service.ts`) | Borrar perfil y capacidades antes de borrar el `User` | `PROPUESTO` (D-PRF-09 A) |
 | Tiendas (`Empresa.slug`) | Lista de slugs para reservar alias (D-PRF-04) | Slug `EXISTENTE` |
 
 ## 10. Glosario
@@ -157,10 +159,10 @@ No existe ningún proceso de perfil. Lo que hay hoy, verificado en código:
 | Tests de aislamiento de las tablas: A no lee ni escribe a B; sin persona fijada no se ve nada; el alias es único aunque la otra fila no se vea; `Restrict` impide borrar un `User` con perfil | `apps/api/test/integration/p50-perfiles-red-rls.integration-spec.ts` | EXISTENTE |
 | `wapsell_app` y `wapsell_system` tienen `SELECT/INSERT/UPDATE/DELETE` en todas las tablas | `apps/api/prisma/db-roles/grants.sql:7` | EXISTENTE |
 | No hay servicio, controlador ni pantalla de perfiles | Búsqueda de `NetworkProfile` en `apps/api/src`: solo el comentario de `person-context.ts` | — |
-| `AuditLog.businessId` es obligatorio | `schema.prisma:102-104` | EXISTENTE → conflicto, D-PRF-07 |
-| Borrar la cuenta anonimiza los datos del comprador (`DELETED_CUSTOMER`) y borra su `User` si no trabaja en ningún negocio (BR-IAM2-009) | `apps/api/src/auth/comprador/comprador.service.ts:29` y `:848` (`tx.user.deleteMany`); ruta `cuenta_.eliminar.tsx` | EXISTENTE → conflicto con `Restrict`, D-PRF-09 |
+| `AuditLog.businessId` es obligatorio | `schema.prisma:102-104` | EXISTENTE → conflicto, resuelto por D-PRF-07 A |
+| Borrar la cuenta anonimiza los datos del comprador (`DELETED_CUSTOMER`) y borra su `User` si no trabaja en ningún negocio (BR-IAM2-009) | `apps/api/src/auth/comprador/comprador.service.ts:29` y `:848` (`tx.user.deleteMany`); ruta `cuenta_.eliminar.tsx` | EXISTENTE → conflicto con `Restrict`, resuelto por D-PRF-09 A |
 | Las tiendas tienen dirección pública `Empresa.slug @unique` | `schema.prisma` (`model Empresa`); ruta `_customer.tienda_.$slug.tsx` | EXISTENTE |
-| Lista de provincias en código; Georef solo geocodifica direcciones. **Corrige v0.1 §9.1**, que decía «zona (Georef existente)» | `apps/api/src/auth/signup-catalog.ts:30` (`PROVINCIAS`); `apps/api/src/negocio/georef.service.ts:41` (`find`) | EXISTENTE → D-PRF-12 |
+| Lista de provincias en código; Georef solo geocodifica direcciones. **Corrige v0.1 §9.1**, que decía «zona (Georef existente)» | `apps/api/src/auth/signup-catalog.ts:30` (`PROVINCIAS`); `apps/api/src/negocio/georef.service.ts:41` (`find`) | EXISTENTE → D-PRF-12 A |
 | El avatar del encabezado de la App Cliente lleva a «Mi cuenta» | `_customer.explorar.tsx:87`, `_customer.tiendas.tsx:110` | EXISTENTE |
 | El limitador de uso del API cuenta por actor, no por IP, porque todo llega por el servidor de Remix | `apps/api/src/common/rate-limit/rate-limit.ts:13-21` | EXISTENTE → §33 |
 | `PLATFORM_MODERATE` no existe | `canonical-permissions.ts:87-92` | PROPUESTO |
@@ -202,7 +204,7 @@ El BPMN conceptual del ciclo de vida, con los carriles Persona, Sistema y Plataf
 | PR-PRF-04 | Gestionar capacidades | Activar (18+) · Pausar · Reanudar | PROPUESTO |
 | PR-PRF-05 | Ver perfil público | Resolver alias · Filtrar campos públicos · 404 indistinguible | PROPUESTO |
 | PR-PRF-06 | Moderar | Buscar · Suspender con motivo · Reactivar | PROPUESTO |
-| PR-PRF-07 | Anonimizar al borrar la cuenta | Dentro del borrado de IAM-002 (D-PRF-09) | PENDIENTE |
+| PR-PRF-07 | Anonimizar al borrar la cuenta | Dentro del borrado de IAM-002 (D-PRF-09 A) | PROPUESTO |
 
 ## 14. Casos de uso y escenarios
 
@@ -216,7 +218,7 @@ El BPMN conceptual del ciclo de vida, con los carriles Persona, Sistema y Plataf
 | UC-PRF-06 | Pausar una capacidad | Persona | Se oculta en búsquedas; los datos de CRE y JOB quedan | — |
 | UC-PRF-07 | Ver un perfil | Anónimo | Abre `/@juana.cocina` y ve los campos públicos | Privado, suspendido o inexistente → mismo 404 |
 | UC-PRF-08 | Suspender un perfil | Plataforma | Busca el alias y suspende con motivo; la persona ve el motivo | Reactivar → vuelve a PRIVADO |
-| UC-PRF-09 | Borrar la cuenta | Persona | El perfil queda anonimizado y el alias reservado | Ver D-PRF-09 |
+| UC-PRF-09 | Borrar la cuenta | Persona | El perfil y sus capacidades se borran y el alias queda reservado sin dueño | D-PRF-09 A |
 
 ## 15. Historias de usuario y criterios de aceptación
 
@@ -241,7 +243,7 @@ El BPMN conceptual del ciclo de vida, con los carriles Persona, Sistema y Plataf
 | BR-PRF-005 | Activar una capacidad **no publica** el perfil. Una capacidad activa con perfil privado no aparece en búsquedas | D-RED-04 | PROPUESTO |
 | BR-PRF-006 | Un perfil SUSPENDIDO o una capacidad SUSPENDIDA solo lo reactiva la plataforma. La persona ve el motivo | D-RED-11 | PROPUESTO |
 | BR-PRF-007 | Un perfil privado, suspendido o anonimizado devuelve **404** a terceros, con el mismo cuerpo que uno inexistente | R-RED-005 | PROPUESTO |
-| BR-PRF-008 | Borrar la cuenta deja el perfil sin datos personales: alias reservado y luego liberado, bio, zona y nombre vacíos, capacidades en baja. La forma depende de D-PRF-09 | D-IAM2-04 | PENDIENTE |
+| BR-PRF-008 | Borrar la cuenta borra el perfil y sus capacidades en la misma transacción; el alias queda reservado 90 días en `AliasHistorial` sin `userId` (columna opcional nueva) y después se libera | D-IAM2-04, D-PRF-09 A | PROPUESTO |
 | BR-PRF-009 | El perfil no expone email, teléfono, DNI, dirección, fecha de nacimiento ni `userId`, nunca | R-RED-009 | PROPUESTO |
 | BR-PRF-010 | Pausar una capacidad la oculta en búsquedas sin perder sus datos (los de CRE y JOB) | — | PROPUESTO |
 | BR-PRF-011 | Activar una capacidad exige tener perfil con la fecha de nacimiento cargada, porque la fecha vive en `NetworkProfile` | Modelo de #589 | PROPUESTO (nueva en v0.2) |
@@ -321,7 +323,7 @@ classDiagram
 | `NetworkProfile` | **P** — persona | PK `userId`; `alias` único; CHECKs de formato, largos, `visibilidad` y `estado`; FK a `User` con `Restrict` | EXISTENTE (#589) |
 | `UserCapability` | **P** | Único `(userId, tipo)`; CHECKs de `tipo` y `estado`; FK `Restrict` | EXISTENTE (#589) |
 | `AliasHistorial` | **P** (la plataforma lo lee) | PK `alias`; CHECK de minúsculas; índice por `userId`; FK `Restrict`. Evita que alguien tome un alias recién liberado para hacerse pasar por otro | EXISTENTE (#589) |
-| Auditoría de persona | **P** | Según D-PRF-07 | PENDIENTE |
+| Auditoría de persona | **P** | Tabla `PersonAuditLog` (D-PRF-07 A) | PROPUESTO |
 
 **Foto y nombre:** el perfil **no copia** la foto. Usa la del `User` (servicio existente, D-PRF-05). `nombreVisible` es aparte del `User.nombre`, porque el nombre real puede ser privado.
 
@@ -374,8 +376,8 @@ erDiagram
 | `aliasCambiadoAt` | timestamp | Sí | — | BR-PRF-003 | No |
 | `nombreVisible` | text | No | — | 1-60 | Sí |
 | `bio` | text | No | `''` | Hasta 280 | Sí |
-| `zonaProvincia` | text | Sí | — | Lista `PROVINCIAS` (D-PRF-12) | Sí, si está |
-| `zonaLocalidad` | text | Sí | — | D-PRF-12 | Sí, si está |
+| `zonaProvincia` | text | Sí | — | Lista `PROVINCIAS` (D-PRF-12 A) | Sí, si está |
+| `zonaLocalidad` | text | Sí | — | Texto libre normalizado (D-PRF-12 A) | Sí, si está |
 | `visibilidad` | text | No | `PRIVADO` | BR-PRF-001 | No |
 | `estado` | text | No | `ACTIVO` | §21 | No |
 | `suspensionMotivo` | text | Sí | — | Solo plataforma | No (solo la persona lo ve) |
@@ -423,14 +425,14 @@ stateDiagram-v2
 
 Los estados del diagrama combinan dos columnas: `Privado` y `Publico` son `estado = ACTIVO` con su `visibilidad`; `Suspendido` y `Anonimizado` son valores de `estado`. Reactivar deja la visibilidad en `PRIVADO` para que la persona vuelva a publicar con consentimiento.
 
-| Transición | Actor | Condición | Validaciones | Efectos | Evento | Auditoría (D-PRF-07) |
+| Transición | Actor | Condición | Validaciones | Efectos | Evento | Auditoría (`PersonAuditLog`, D-PRF-07 A) |
 |---|---|---|---|---|---|---|
 | → Privado (crear) | Persona | Identidad unida, sin perfil | BR-PRF-002, 012 | Inserta la fila | `profiles.ProfileCreated` | `RED_PERFIL_CREADO` |
 | Privado → Publico | Persona | `estado = ACTIVO` | Consentimiento, alias y nombre | `visibilidad`, `publicadoAt` | `profiles.ProfilePublished` | `RED_PERFIL_PUBLICADO` |
 | Publico → Privado | Persona | `estado = ACTIVO` | — | `visibilidad` | `profiles.ProfileHidden` | `RED_PERFIL_OCULTADO` |
 | → Suspendido | Plataforma | `PLATFORM_MODERATE` | Motivo de 10 a 500 | `estado`, `suspensionMotivo` | `profiles.ProfileSuspended` | `RED_PERFIL_SUSPENDIDO` |
 | Suspendido → Privado | Plataforma | `PLATFORM_MODERATE` | — | `estado = ACTIVO`, `visibilidad = PRIVADO`, motivo nulo | `profiles.ProfileReinstated` | `RED_PERFIL_REACTIVADO` |
-| → Anonimizado | Sistema (borrado de cuenta) | D-PRF-09 | — | §36 | `profiles.ProfileAnonymized` | `RED_PERFIL_ANONIMIZADO` |
+| → Anonimizado | Sistema (borrado de cuenta) | D-PRF-09 A: el perfil se borra y queda la reserva del alias | — | §36 | `profiles.ProfileAnonymized` | `RED_PERFIL_ANONIMIZADO` |
 
 Cambios respecto de v0.1:
 - La v0.1 emitía `ProfileHidden` con motivo para la suspensión. Esta versión separa `ProfileSuspended`, para que Process Mining distinga un acto de la persona de uno de la plataforma (§28).
@@ -495,7 +497,7 @@ C4Component
     Component(modctrl, "ProfileModerationController", "NestJS", "/plataforma/red/perfiles")
     Component(svc, "NetworkProfilesService", "Reglas BR-PRF", "forPerson(userId)")
     Component(pubport, "PublicProfilePort", "Solo lectura", "Cliente de sistema, solo campos públicos")
-    Component(aliasport, "AliasAvailabilityPort", "Solo lectura", "D-PRF-08")
+    Component(aliasport, "AliasAvailabilityPort", "Solo lectura", "D-PRF-08 B")
     Component(capport, "CapabilityPort", "Solo lectura", "Para CRE y JOB")
   }
   Rel(ctrl, svc, "usa")
@@ -513,7 +515,7 @@ apps/api/src/network-profiles/
   network-profiles.module.ts        # importa PrismaModule y los puertos
   ports/capability.port.ts          # isActive(userId, tipo): CRE y JOB lo leen
   ports/public-profile.port.ts      # byAlias(alias): solo campos de §20.3
-  ports/alias-availability.port.ts  # D-PRF-08
+  ports/alias-availability.port.ts  # D-PRF-08 B
   dto/                              # class-validator; el alias se normaliza antes de validar
   network-profiles.controller.ts    # persona del token; nunca userId del cliente (BR-PRF-013)
   public-profile.controller.ts      # sin sesión, cacheable 60 s
@@ -524,7 +526,7 @@ apps/api/src/process-intelligence/profiles-event-log.ts  # PI (patrón EXISTENTE
 
 - **Resolución de la persona:** staff → `User.id` del token; comprador → `Comprador.userId`, y si es nulo, `409 IDENTIDAD_SIN_UNIR`.
 - **Transacciones:** cada operación que cambia estado corre en una transacción interactiva de `forPerson`, que fija la persona una vez (`person-context.ts:34-53`). Las transacciones por lote las rechaza el cliente (`person-context.ts:40-44`).
-- **Cliente de sistema:** solo `PublicProfilePort`, `AliasAvailabilityPort` (según D-PRF-08) y el servicio de moderación, cada uno agregado a `system-client-allowlist.json` con justificación (R-RED-010). Esa lista «solo se achica» (ADR-DAT-019), así que cada agregado es una excepción que se justifica en su PR.
+- **Cliente de sistema:** solo `PublicProfilePort`, `AliasAvailabilityPort` (D-PRF-08 B) y el servicio de moderación, cada uno agregado a `system-client-allowlist.json` con justificación (R-RED-010). Esa lista «solo se achica» (ADR-DAT-019), así que cada agregado es una excepción que se justifica en su PR.
 - **Chequeo de permiso** explícito en el controlador de moderación, en `shadow` y en `enforce` (patrón de pagos).
 
 ## 24. APIs, DTOs y contratos
@@ -589,7 +591,7 @@ Sobre canónico de SSD-RED-000 §9.1, con `tenant_id = null` y `owner_user_id = 
 
 `entity_type` = `NetworkProfile` o `UserCapability`; `entity_id` = `userId` o `UserCapability.id`; `correlation_id` = `userId` (el caso es el perfil de la persona).
 
-Transporte: D-RED-14 A (outbox de D2 extendido con `ownerUserId`). Como D2 todavía no existe, ver D-PRF-10. Agregar los eventos nuevos al catálogo de RED-000 §9 va en el PR que cambie ese SSD, no en este.
+Transporte: D-RED-14 A (outbox de D2 extendido con `ownerUserId`). Como D2 todavía no existe, PRF se programa sin eventos y los emite cuando llegue D2 (D-PRF-10 A). Agregar los eventos nuevos al catálogo de RED-000 §9 va en el PR que cambie ese SSD, no en este.
 
 ## 26. Arquitectura frontend
 
@@ -716,7 +718,7 @@ stateDiagram-v2
 - **Habilitado o deshabilitado:** Publicar solo si `PRIVADO` y `ACTIVO`; Ocultar solo si `PUBLICO`; Copiar link solo si `PUBLICO`.
 - **Endpoints:** `GET /red/perfil`, `POST /red/perfil/ocultar`.
 - **Eventos de negocio:** `ProfileHidden` al ocultar.
-- **Eventos de PI:** los de negocio; las vistas según D-PRF-11.
+- **Eventos de PI:** los de negocio; las visitas no se registran (D-PRF-11 A).
 - **Responsive y accesibilidad:** una columna en móvil; la pastilla tiene texto, no solo color; el botón principal es el primero en el orden de tabulación después del encabezado.
 - **Criterios de aceptación:** sin perfil muestra el vacío; un perfil suspendido no ofrece Publicar; ocultar pide confirmación y deja la pastilla en Privado.
 
@@ -740,7 +742,7 @@ Flujo de ocultar: toca Ocultar → confirma → `POST /red/perfil/ocultar` → B
 - **Responsive y accesibilidad:** `aria-describedby` del alias hacia su regla; mensaje de disponibilidad en `aria-live="polite"`; el contador de la bio se anuncia al llegar a 260.
 - **Criterios de aceptación:** un alias con mayúsculas se guarda en minúsculas; un alias reservado por otra persona da «no disponible»; el formulario no se envía con errores.
 
-Flujo de guardar: Guardar → validación de formato → `POST /red/perfil` → BR-PRF-002 y 012, reservas y unicidad → insert en la transacción `forPerson` + auditoría + evento (D-PRF-10) → 201 → PRF-V01 con el aviso → `ProfileCreated`.
+Flujo de guardar: Guardar → validación de formato → `POST /red/perfil` → BR-PRF-002 y 012, reservas y unicidad → insert en la transacción `forPerson` + auditoría (evento cuando exista D2, D-PRF-10 A) → 201 → PRF-V01 con el aviso → `ProfileCreated`.
 
 ### PRF-V03 — Publicar perfil (modal en PRF-V01)
 
@@ -783,7 +785,7 @@ Flujo de activar: encender el interruptor → `POST /red/capacidades/CREADOR/act
 - **Datos:** `PublicProfileDto`.
 - **Estados:** carga; 404 amable «Este perfil no existe o no es público», igual para privado, suspendido, anonimizado o inexistente (BR-PRF-007).
 - **Endpoint:** `GET /red/@/:alias` (cacheable 60 s).
-- **Eventos:** ninguno de negocio; las vistas según D-PRF-11.
+- **Eventos:** ninguno de negocio; las visitas no se registran (D-PRF-11 A).
 - **Indexación:** `noindex` mientras D-PRF-11 y las reglas de SOC no digan otra cosa (PROPUESTO).
 - **Accesibilidad:** la foto lleva `alt` con el nombre visible; las insignias tienen texto.
 - **Criterios de aceptación:** la respuesta no trae `fechaNacimiento`, `email` ni `userId`; después de ocultar el perfil, la próxima carga da 404 una vez vencido el cache.
@@ -805,7 +807,7 @@ Flujo de activar: encender el interruptor → `POST /red/capacidades/CREADOR/act
 - **Proceso:** PR-PRF-06.
 - **Actor y permisos:** staff con `PLATFORM_MODERATE`.
 - **Entrada:** «Ver» en PRF-V06.
-- **Layout:** datos públicos del perfil, estado, capacidades con su estado y el historial de auditoría (D-PRF-07); acciones Suspender y Reactivar, cada una con un modal que pide el motivo.
+- **Layout:** datos públicos del perfil, estado, capacidades con su estado y el historial de auditoría (`PersonAuditLog`, D-PRF-07 A); acciones Suspender y Reactivar, cada una con un modal que pide el motivo.
 - **Validaciones:** motivo de 10 a 500 caracteres.
 - **Endpoints:** `POST /plataforma/red/perfiles/:userId/suspender` y `/reactivar`; los de capacidades.
 - **Eventos de negocio:** `ProfileSuspended`, `ProfileReinstated`, `CapabilitySuspended`, `CapabilityReinstated`.
@@ -859,7 +861,7 @@ Distinción: los eventos de dominio de §25 son los hechos; los eventos de proce
 
 ### 28.E Process Mining
 
-- Se reconstruye el AS-IS desde los eventos, o desde la auditoría de persona según D-PRF-10, y se compara con [`PRF-ciclo-perfil.bpmn`](SSD-PRF-001-bpmn/PRF-ciclo-perfil.bpmn).
+- Se reconstruye el AS-IS desde los eventos, o desde la auditoría de persona mientras no exista D2 (D-PRF-10 A), y se compara con [`PRF-ciclo-perfil.bpmn`](SSD-PRF-001-bpmn/PRF-ciclo-perfil.bpmn).
 - **Conformance:** perfiles públicos sin `ProfilePublished` previo, capacidades activas sin perfil y publicaciones de perfiles suspendidos deberían dar 0.
 - **Cuellos de botella:** suspensiones con más de 3 días sin resolver.
 - **Actividades omitidas:** `ProfilePublished` sin consentimiento registrado.
@@ -876,7 +878,7 @@ Distinción: los eventos de dominio de §25 son los hechos; los eventos de proce
 - orden por `entity_id` (R-RED-017);
 - eventos tardíos ordenados por `occurred_at`;
 - retención de 13 meses (D-RED-16 A);
-- reprocesamiento desde el outbox cuando exista (D-PRF-10);
+- reprocesamiento desde el outbox cuando exista (D-PRF-10 A);
 - aislamiento: los eventos de persona solo los leen PI y los consumidores declarados;
 - consistencia: el evento se escribe en la misma transacción que el hecho (R-RED-015);
 - versionado: `event_version` según R-RED-020.
@@ -894,7 +896,7 @@ Distinción: los eventos de dominio de §25 son los hechos; los eventos de proce
 ## 30. Integridad transaccional y concurrencia
 
 - **Alias:** si dos personas piden el mismo alias a la vez, gana la primera escritura por el índice único (EXISTENTE); la segunda recibe `ALIAS_EN_USO`, traduciendo la violación de unicidad. El chequeo previo de disponibilidad es solo una ayuda.
-- **Cambio de alias:** en una transacción: insertar el alias anterior en `AliasHistorial` con `liberaAt` a 90 días, y actualizar `alias` y `aliasCambiadoAt`. Si el alias nuevo tiene una reserva vencida en `AliasHistorial`, esa fila se borra en la misma transacción; como es de otra persona, el cómo depende de D-PRF-08.
+- **Cambio de alias:** en una transacción: insertar el alias anterior en `AliasHistorial` con `liberaAt` a 90 días, y actualizar `alias` y `aliasCambiadoAt`. Si el alias nuevo tiene una reserva vencida en `AliasHistorial`, esa fila se borra en la misma transacción; como es de otra persona, D-PRF-08 B cubre la consulta; cómo se borra esa fila queda **A verificar** en el PR del servicio.
 - **Capacidades:** `upsert` sobre el único `(userId, tipo)`.
 - **Transiciones de estado:** `updateMany` con el estado esperado en el `where` (patrón de COL), para que dos acciones simultáneas no se pisen.
 - **Moderación contra persona:** si la plataforma suspende mientras la persona publica, gana la suspensión: publicar exige `estado = ACTIVO` en el `where`.
@@ -902,7 +904,7 @@ Distinción: los eventos de dominio de §25 son los hechos; los eventos de proce
 ## 31. Auditoría y trazabilidad
 
 - Cada transición de §21 escribe un registro de auditoría con acción `RED_PERFIL_*` o `RED_CAPACIDAD_*` (SSD-RED-000 §14).
-- **Conflicto:** `AuditLog.businessId` es obligatorio (`schema.prisma:102-104`) y un perfil no tiene negocio. Dónde se guarda la auditoría de persona es **D-PRF-07**.
+- **Conflicto:** `AuditLog.businessId` es obligatorio (`schema.prisma:102-104`) y un perfil no tiene negocio. La auditoría de persona va a una tabla nueva `PersonAuditLog`, tipo P (D-PRF-07 A).
 - El detalle no lleva datos personales: valores anteriores y nuevos solo de `visibilidad`, `estado` y `tipo`; el alias solo en `RED_PERFIL_ALIAS_CAMBIADO`, porque es público.
 
 ## 32. Observabilidad y métricas
@@ -934,7 +936,7 @@ KPIs de producto: los de §4. Los logs no juntan nunca el alias con el email.
 |---|---|---|
 | Unit | Normalización y validación del alias; reservados y slugs; regla de 30 días; cálculo de edad | PROPUESTO |
 | Integración RLS | A no lee ni escribe a B; sin persona no se ve nada; alias único aunque la otra fila no se vea; `Restrict` sobre `User` | **EXISTENTE** (`p50-perfiles-red-rls.integration-spec.ts`) |
-| Integración del servicio (DB tipo CI, `shadow` + `enforce`) | CRUD propio; A no edita a B aunque mande el `userId` de B; publicar sin consentimiento → 400; vista pública solo con campos públicos; 404 indistinguible; menor de 18 → 403; suspensión por plataforma; comprador sin unir → 409; borrado de cuenta con perfil (D-PRF-09) | PROPUESTO |
+| Integración del servicio (DB tipo CI, `shadow` + `enforce`) | CRUD propio; A no edita a B aunque mande el `userId` de B; publicar sin consentimiento → 400; vista pública solo con campos públicos; 404 indistinguible; menor de 18 → 403; suspensión por plataforma; comprador sin unir → 409; borrado de cuenta con perfil (D-PRF-09 A) | PROPUESTO |
 | Concurrencia | Dos personas con el mismo alias a la vez: una recibe 201 y la otra `ALIAS_EN_USO` | PROPUESTO |
 | PI | `profiles-event-log` reconstruye un caso; la conformidad da 0 en el caso feliz | PROPUESTO |
 | Frontend (vitest) | PRF-V02 a V05: validaciones, estados y modal de consentimiento | PROPUESTO |
@@ -952,10 +954,10 @@ KPIs de producto: los de §4. Los logs no juntan nunca el alias con el email.
 ## 36. Migración y compatibilidad
 
 - **Hecho (#589):** migración aditiva con las 3 tablas, CHECKs, índices y RLS de persona. Los grants los cubre `grants.sql:7`.
-- **Pendiente según las decisiones:**
-  - D-PRF-07: tabla o columna para la auditoría de persona.
-  - D-PRF-09: el borrado de cuenta hoy borra el `User` (`comprador.service.ts:848`). Con un perfil, la FK `Restrict` hace fallar ese borrado. **El borrado de cuenta tiene que tocar el perfil antes de programar la creación de perfiles.**
-  - D-PRF-08: si se elige la opción A, una función SQL nueva.
+- **Pendiente, según las decisiones aprobadas:**
+  - D-PRF-07 A: migración aditiva con la tabla `PersonAuditLog` (tipo P, RLS por persona).
+  - D-PRF-09 A: el borrado de cuenta hoy borra el `User` (`comprador.service.ts:848`). Con un perfil, la FK `Restrict` hace fallar ese borrado. Hace falta una migración pequeña (`userId` opcional en `AliasHistorial`) y cambiar el borrado de cuenta. **Esto va antes de programar la creación de perfiles.**
+  - D-PRF-08 B: sin migración; se agrega `AliasAvailabilityPort` al allowlist del cliente de sistema.
 - **Backfill:** no hay; nadie tiene perfil hasta que lo crea.
 - **Rollback:** tablas nuevas sin dependencias del ERP; se quitan con una migración nueva. Los endpoints se apagan sacando el módulo.
 
@@ -968,8 +970,8 @@ KPIs de producto: los de §4. Los logs no juntan nunca el alias con el email.
 | Suplantación de un comercio o de otra persona | Reservados, slugs y reserva de 90 días |
 | Menores que declaran una fecha falsa | D-PRF-02 A acepta el riesgo con términos; ARCA para quien cobre honorarios, más adelante |
 | Filtrar datos privados en la vista pública | Puerto con columnas fijas y el test de §34 |
-| Romper el borrado de cuenta con el primer perfil creado | D-PRF-09 antes de programar PR-PRF-01 |
-| Eventos de persona sin transporte | D-PRF-10 |
+| Romper el borrado de cuenta con el primer perfil creado | D-PRF-09 A, programada antes de PR-PRF-01 |
+| Eventos de persona sin transporte | D-PRF-10 A: sin eventos hasta D2; la auditoría de persona alimenta PI |
 
 ### 37.2 Decisiones
 
@@ -984,9 +986,9 @@ Aprobadas (Owner, 2026-12-17, opción recomendada):
 | D-PRF-05 | ¿La foto del perfil es la misma de la cuenta? | A) Sí, una sola foto · B) Foto aparte para la Red | **A** |
 | D-PRF-06 | ¿El perfil muestra la zona? | A) Opcional, provincia y localidad · B) Obligatoria · C) Nunca | **A** |
 
-**Pendientes** (nuevas en v0.2; ninguna está tomada):
+Aprobadas en v0.3 (Owner, 2026-12-17, las seis con la opción sugerida):
 
-| ID | Pregunta | Opciones | Impacto | Sugerida |
+| ID | Pregunta | Opciones | Impacto | Elegida |
 |---|---|---|---|---|
 | D-PRF-07 | ¿Dónde se guarda la auditoría de persona, si `AuditLog.businessId` es obligatorio? | A) Tabla nueva `PersonAuditLog` (tipo P, RLS por persona; la plataforma la lee por su servicio del allowlist) · B) Volver opcional `AuditLog.businessId` y ajustar su RLS · C) Sin auditoría: solo los eventos | A: una tabla más y el ERP no cambia. B: toca la auditoría de todo el ERP y su RLS. C: sin outbox no queda registro | **A** |
 | D-PRF-08 | ¿Cómo se sabe si un alias lo usa o lo reserva otra persona, si el RLS oculta sus filas? | A) Función SQL `SECURITY DEFINER` que devuelve solo verdadero o falso · B) `AliasAvailabilityPort` con el cliente de sistema, en el allowlist · C) Sin chequeo previo: solo el error de unicidad al guardar | A: no suma archivos al allowlist, pero agrega SQL a mantener. B: mismo patrón que `PublicProfilePort`. C: peor experiencia, y no ve las reservas, que no están en `NetworkProfile` | **B** |
@@ -1006,7 +1008,7 @@ Aprobadas (Owner, 2026-12-17, opción recomendada):
 | 18+ | BR-PRF-004, 011 | UserCapability | activar | V04 | CapabilityActivated | Menor de 18 → 403 |
 | O-PRF-04 Capacidades | BR-PRF-005, 010 | UserCapability | `CapabilityPort` | V04 | Capability* | Integración del puerto |
 | Moderación | BR-PRF-006 | ambas | `/plataforma/red/*` | V06, V07 | ProfileSuspended | Permiso y motivo |
-| Borrado | BR-PRF-008 | ambas | borrado de cuenta | — | ProfileAnonymized | Integración D-PRF-09 |
+| Borrado | BR-PRF-008 | ambas | borrado de cuenta | — | ProfileAnonymized | Integración D-PRF-09 A |
 | Aislamiento | D-RED-05, R-RED-006..010 | las 3 tablas | todos | todas | — | **EXISTENTE** p50: A no ve a B |
 
 ## 39. Diagramas de secuencia
@@ -1022,8 +1024,8 @@ sequenceDiagram
   API->>API: persona del token (Comprador.userId)
   API->>DB: BEGIN (forPerson fija app.user_id)
   API->>DB: updateMany NetworkProfile donde estado ACTIVO y visibilidad PRIVADO
-  API->>DB: auditoría RED_PERFIL_PUBLICADO (D-PRF-07)
-  API->>DB: evento ProfilePublished (D-PRF-10)
+  API->>DB: auditoría RED_PERFIL_PUBLICADO (PersonAuditLog, D-PRF-07 A)
+  API->>DB: evento ProfilePublished (cuando exista D2, D-PRF-10 A)
   API->>DB: COMMIT
   API-->>App: 200 ProfileDto
 ```

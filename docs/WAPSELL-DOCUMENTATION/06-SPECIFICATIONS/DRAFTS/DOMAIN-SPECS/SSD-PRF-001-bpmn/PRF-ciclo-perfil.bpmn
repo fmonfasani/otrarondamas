@@ -21,7 +21,7 @@
 <bpmn:task id="t_edad" name="Rechazar: EDAD_INSUFICIENTE"><bpmn:incoming>f13</bpmn:incoming><bpmn:outgoing>f23</bpmn:outgoing></bpmn:task>
 <bpmn:exclusiveGateway id="g_vida" name="¿Qué pasa después?"><bpmn:incoming>f10</bpmn:incoming><bpmn:incoming>f14</bpmn:incoming><bpmn:incoming>f23</bpmn:incoming><bpmn:outgoing>f15</bpmn:outgoing><bpmn:outgoing>f16</bpmn:outgoing><bpmn:outgoing>f18</bpmn:outgoing></bpmn:exclusiveGateway>
 <bpmn:endEvent id="end_ok" name="Perfil en uso"><bpmn:incoming>f15</bpmn:incoming></bpmn:endEvent>
-<bpmn:task id="t_borra" name="Anonimizar perfil y reservar alias (D-PRF-09)"><bpmn:incoming>f16</bpmn:incoming><bpmn:outgoing>f17</bpmn:outgoing></bpmn:task>
+<bpmn:task id="t_borra" name="Borrar perfil y reservar alias (D-PRF-09 A)"><bpmn:incoming>f16</bpmn:incoming><bpmn:outgoing>f17</bpmn:outgoing></bpmn:task>
 <bpmn:endEvent id="end_anon" name="Perfil anonimizado"><bpmn:incoming>f17</bpmn:incoming></bpmn:endEvent>
 <bpmn:task id="t_susp" name="Suspender con motivo"><bpmn:incoming>f18</bpmn:incoming><bpmn:outgoing>f19</bpmn:outgoing></bpmn:task>
 <bpmn:exclusiveGateway id="g_react" name="¿Reactiva?"><bpmn:incoming>f19</bpmn:incoming><bpmn:outgoing>f20</bpmn:outgoing><bpmn:outgoing>f21</bpmn:outgoing></bpmn:exclusiveGateway>
