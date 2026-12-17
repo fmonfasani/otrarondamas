@@ -13,7 +13,30 @@ export type ReportSummary = {
   porCanal: Array<{ canal: string; operaciones: number; vendido: number }>;
   porMedio: Array<{ medio: string; monto: number }>;
   productos: Array<{ productoId: string; nombre: string; cantidad: number; vendido: number }>;
+  /** D-SAL-14: by hour of the day and how the sale process went; never about people. */
+  porHora?: Array<{ hora: number; operaciones: number; vendido: number }>;
+  proceso?: {
+    ventas: number;
+    anuladas: number;
+    descuentosManuales: number;
+    descuentosAutorizados: number;
+    conSaldo: number;
+    conSaldoViejo: number;
+  };
+  alertas?: Array<{ codigo: string; mensaje: string }>;
 };
+
+/** D-SAL-14: the hours with sales, from the first to the last, so the chart skips the night. */
+export function busyHours(hours: ReportSummary['porHora']): NonNullable<ReportSummary['porHora']> {
+  const list = hours ?? [];
+  const used = list.filter((h) => h.operaciones > 0).map((h) => h.hora);
+  if (!used.length) return [];
+  const first = Math.min(...used);
+  const last = Math.max(...used);
+  return list.filter((h) => h.hora >= first && h.hora <= last);
+}
+
+export const hourLabel = (hora: number) => `${String(hora).padStart(2, '0')} h`;
 
 export const PERIODS = [
   { value: 'hoy', label: 'Hoy' },

@@ -3,7 +3,7 @@ import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
-import { PERIODS, barHeights, dayLabel, methodName, periodFrom, variationText, type ReportSummary } from '~/utils/reports';
+import { PERIODS, barHeights, busyHours, dayLabel, hourLabel, methodName, periodFrom, variationText, type ReportSummary } from '~/utils/reports';
 import { CircleDollarSign, Receipt, RotateCcw, TrendingUp } from 'lucide-react';
 import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
@@ -107,6 +107,8 @@ export default function Reportes() {
             )}
           </section>
 
+          {report.proceso && <ProcessCard report={report} />}
+
           <div className="ws-columns ws-columns--even">
             <section className="ws-card" aria-labelledby="channels-title">
               <h2 id="channels-title" className="ws-card__title">Por canal</h2>
@@ -158,6 +160,45 @@ export default function Reportes() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * D-SAL-14: how the sale process went — hours, voids, discounts, balances — and its alerts.
+ * Never by person: the API refuses to group by seller (D-CASH-20).
+ */
+function ProcessCard({ report }: Readonly<{ report: ReportSummary }>) {
+  const p = report.proceso!;
+  const hours = busyHours(report.porHora);
+  return (
+    <section className="ws-card" aria-labelledby="process-title">
+      <h2 id="process-title" className="ws-card__title">Cómo viene el mostrador</h2>
+      <p className="ws-meta">Datos del proceso de venta, nunca de personas.</p>
+      {(report.alertas ?? []).map((a) => (
+        <p key={a.codigo} className="ws-alert">{a.mensaje}</p>
+      ))}
+      <table className="ws-table">
+        <thead><tr><th>Indicador</th><th className="is-num">Cantidad</th></tr></thead>
+        <tbody>
+          <tr><td>Ventas de mostrador</td><td className="is-num">{p.ventas}</td></tr>
+          <tr><td>Anuladas</td><td className="is-num">{p.anuladas}</td></tr>
+          <tr><td>Líneas con descuento manual</td><td className="is-num">{p.descuentosManuales}</td></tr>
+          <tr><td>Descuentos que pidieron autorización</td><td className="is-num">{p.descuentosAutorizados}</td></tr>
+          <tr><td>Ventas con saldo sin cobrar</td><td className="is-num">{p.conSaldo}</td></tr>
+        </tbody>
+      </table>
+      {hours.length > 0 && (
+        <table className="ws-table">
+          <caption className="ws-meta">Por hora</caption>
+          <thead><tr><th>Hora</th><th className="is-num">Operaciones</th><th className="is-num">Vendido</th></tr></thead>
+          <tbody>
+            {hours.map((h) => (
+              <tr key={h.hora}><td>{hourLabel(h.hora)}</td><td className="is-num">{h.operaciones}</td><td className="is-num">{formatMoney(h.vendido)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 

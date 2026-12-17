@@ -229,6 +229,20 @@ describe('P9-3 — reportes', () => {
       anterior: { neto: 10, operaciones: 1, variacion: 800 },
     });
     expect(res.body.porDia).toEqual([{ dia: today, vendido: 100, devoluciones: 10, neto: 90 }]);
+    // D-SAL-14: by hour and how the process went (2 live counter sales and 1 voided), no people.
+    const hours = res.body.porHora as { hora: number; operaciones: number }[];
+    expect(hours).toHaveLength(24);
+    expect(hours.reduce((sum, h) => sum + h.operaciones, 0)).toBe(3);
+    expect(res.body.proceso).toEqual({
+      ventas: 3,
+      anuladas: 1,
+      descuentosManuales: 0,
+      descuentosAutorizados: 0,
+      conSaldo: 0,
+      conSaldoViejo: 0,
+    });
+    expect(res.body.alertas).toEqual([]);
+    expect(JSON.stringify(res.body)).not.toMatch(/usuario|vendedor|cajero/i);
   });
 
   it('a delivered order and the sale it becomes (OR-B4-056) count once, with one payment', async () => {
