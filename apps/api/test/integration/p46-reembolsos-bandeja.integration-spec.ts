@@ -165,8 +165,8 @@ describe('P46 — Bandeja de reembolsos (D-PAY-05, D-PAY-13)', () => {
     await prisma.venta.deleteMany(scope);
     await prisma.membership.deleteMany(scope);
     await prisma.user.deleteMany({ where: { id: { in: users } } });
-    await deleteStoreCompanies(prisma, businesses);
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });
+    await deleteStoreCompanies(prisma, businesses);
     await prisma.$disconnect();
   });
 
