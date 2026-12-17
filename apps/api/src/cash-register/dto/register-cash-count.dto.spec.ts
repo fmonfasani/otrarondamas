@@ -29,6 +29,18 @@ describe('RegisterCashCountDto (D-CASH-11)', () => {
     expect(errorsFor({ efectivoContado: 0, pinEntrante: undefined })).toBeGreaterThan(0);
   });
 
+  it('counts alone without someone receiving it nor a PIN (BR-CASH-041)', () => {
+    const alone = (body: object) =>
+      validateSync(
+        plainToInstance(RegisterCashCountDto, { sinRelevo: true, efectivoContado: 0, ...body }),
+      ).length;
+    expect(alone({})).toBe(0);
+    expect(alone({ motivoSinRelevo: 'Faltante del vuelto' })).toBe(0);
+    expect(alone({ motivoSinRelevo: 'x'.repeat(201) })).toBeGreaterThan(0);
+    expect(alone({ sinRelevo: 'si' })).toBeGreaterThan(0);
+    expect(errorsFor({ efectivoContado: 0, usuarioEntranteId: undefined })).toBeGreaterThan(0);
+  });
+
   it('rejects broken lines: zero or negative bills, fractional quantities', () => {
     expect(
       errorsFor({ efectivoContado: 0, detalleBilletes: [{ denominacion: 0, cantidad: 1 }] }),

@@ -97,6 +97,29 @@ describe('cash route', () => {
     expect(response.status).toBe(400);
     expect(fetch).toHaveBeenCalledTimes(1); // only the session check, never /caja/arqueo
   });
+
+  it('counts alone without someone receiving the shift nor a PIN (BR-CASH-041)', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      ok({ arqueo: { efectivoEsperado: '5850', efectivoContado: '3000', diferencia: '-2850', sinRelevo: true }, requiereAutorizacion: false }),
+    );
+    const response = await post({ intent: 'count', sinRelevo: 'true', efectivoContado: '3000', motivoSinRelevo: ' Faltante del vuelto ' });
+    await expect(response.json()).resolves.toMatchObject({ ok: true, requiereAutorizacion: false });
+    const [url, init] = vi.mocked(fetch).mock.calls[1] as [string, RequestInit];
+    expect(url).toBe('http://api.test/caja/arqueo');
+    expect(init.body).toBe(JSON.stringify({ sinRelevo: true, efectivoContado: 3000, motivoSinRelevo: 'Faltante del vuelto' }));
+  });
+
+  it('leaves out an empty reason of a count done alone', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ arqueo: { diferencia: '0' }, requiereAutorizacion: false }));
+    await post({ intent: 'count', sinRelevo: 'true', efectivoContado: '5850', motivoSinRelevo: ' ' });
+    expect((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body).toBe(JSON.stringify({ sinRelevo: true, efectivoContado: 5850 }));
+  });
+
+  it('asks for a reason of at least 3 characters before calling the API', async () => {
+    const response = await post({ intent: 'count', sinRelevo: 'true', efectivoContado: '3000', motivoSinRelevo: 'ab' });
+    expect(response.status).toBe(400);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('cash register state', () => {

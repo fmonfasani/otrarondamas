@@ -44,7 +44,13 @@ export interface ShiftRow {
   fechaApertura: string;
   fechaCierre: string | null;
   montoFinal: string | null;
-  ultimoArqueo: { efectivoEsperado: string; efectivoContado: string; diferencia: string } | null;
+  ultimoArqueo: {
+    efectivoEsperado: string;
+    efectivoContado: string;
+    diferencia: string;
+    /** BR-CASH-041: the last count was done by one person alone. */
+    sinRelevo?: boolean;
+  } | null;
   movimientos: number;
 }
 interface StaffUser {
@@ -52,6 +58,8 @@ interface StaffUser {
   nombre: string;
   /** D-CASH-05: whether the person already created their cash PIN. */
   tienePin?: boolean;
+  /** BR-CASH-041: whether the person may open the register, so they can relieve whoever counts. */
+  puedeAbrirCaja?: boolean;
 }
 interface CashCount {
   id: string;
@@ -105,8 +113,11 @@ export function billsFromForm(form: { get(name: string): FormDataEntryValue | nu
   const total = lines.reduce((sum, line) => sum + line.denominacion * line.cantidad, 0);
   return { error: false as const, lines, total };
 }
-/** Cash that leaves the drawer; a cash refund (Devolucion) is also an outflow, as the API counts it. */
-const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
+/**
+ * Cash that leaves the drawer; a cash refund (Devolucion) and a supplier paid in cash
+ * (PagoProveedor, D-CASH-23) are also outflows, as the API counts them.
+ */
+const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor']);
 const REASON_REQUIRED = new Set(['Egreso', 'Gasto', 'Retiro']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
@@ -134,6 +145,14 @@ function cashLead(stateKey: string, opening: CashStatus['aperturaVigente']): str
   }
   if (stateKey === 'counted') return 'El arqueo del turno ya está registrado. Falta cerrar la caja.';
   return 'La caja está cerrada. Abrila con el efectivo inicial para empezar a cobrar en efectivo.';
+}
+
+/**
+ * BR-CASH-041 (D-CASH-22): with nobody else in the team who may open the register, whoever counts
+ * does it alone, without someone receiving the shift nor a PIN.
+ */
+export function countsAlone(candidates: StaffUser[]): boolean {
+  return candidates.every((user) => user.puedeAbrirCaja === false);
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -197,6 +216,30 @@ export async function action({ request }: ActionFunctionArgs) {
         const efectivoContado = typed ? amount(typed) : bills.lines.length ? bills.total : Number.NaN;
         if (bills.lines.length && efectivoContado !== bills.total) {
           return data<ActionData>({ ok: false, message: `El detalle por billete suma ${formatMoney(bills.total)} y no coincide con el efectivo contado.` }, { status: 400 });
+        }
+        if (form.get('sinRelevo') === 'true') {
+          if (!(efectivoContado >= 0)) {
+            return data<ActionData>({ ok: false, message: 'Ingresa el efectivo contado.' }, { status: 400 });
+          }
+          const motivoSinRelevo = String(form.get('motivoSinRelevo') ?? '').trim();
+          if (motivoSinRelevo && motivoSinRelevo.length < 3) {
+            return data<ActionData>({ ok: false, message: 'El motivo tiene que tener al menos 3 caracteres.' }, { status: 400 });
+          }
+          const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
+            method: 'POST',
+            body: JSON.stringify({
+              sinRelevo: true,
+              efectivoContado,
+              ...(motivoSinRelevo ? { motivoSinRelevo } : {}),
+              ...(bills.lines.length ? { detalleBilletes: bills.lines } : {}),
+            }),
+          });
+          return data<ActionData>({
+            ok: true,
+            message: 'Arqueo registrado sin relevo. Ya podés cerrar la caja.',
+            count: answer.arqueo,
+            requiereAutorizacion: answer.requiereAutorizacion,
+          });
         }
         const usuarioEntranteId = String(form.get('usuarioEntranteId') ?? '');
         // D-CASH-05: typed by whoever receives the cash.
@@ -317,6 +360,7 @@ export default function CashPage() {
   const opening = status.aperturaVigente;
   const outgoing = opening?.usuarioId;
   const candidates = staff.filter((user) => user.id !== outgoing);
+  const alone = countsAlone(candidates);
   const totals = shiftTotals(Number(opening?.montoInicial ?? 0), movements);
   const total = totals.inflow - totals.outflow;
   const pendingCountId = pendingAuthorization(result) ?? status.arqueoPendiente?.id ?? undefined;
@@ -503,13 +547,16 @@ export default function CashPage() {
 
             <section className="ws-card" aria-labelledby="count-title">
               <h2 id="count-title" className="ws-card__title">Arqueo y cambio de turno</h2>
-              {candidates.length === 0 ? (
-                <p className="ws-page__lead">
-                  El arqueo pasa la caja a otra persona del equipo, y cerrar la caja requiere un arqueo previo. Invita a alguien de tu equipo para poder hacerlo.
-                </p>
-              ) : (
-                <Form method="post" className="ws-form">
-                  <input type="hidden" name="intent" value="count" />
+              <Form method="post" className="ws-form">
+                <input type="hidden" name="intent" value="count" />
+                {alone ? (
+                  <>
+                    <input type="hidden" name="sinRelevo" value="true" />
+                    <p className="ws-page__lead">
+                      No hay otra persona del equipo que pueda recibir la caja, así que contás y cerrás vos. El arqueo queda marcado «sin relevo».
+                    </p>
+                  </>
+                ) : (
                   <label className="ws-field">
                     <span className="ws-field__label">Recibe el turno</span>
                     <span className="ws-field__control">
@@ -522,30 +569,38 @@ export default function CashPage() {
                       </select>
                     </span>
                   </label>
+                )}
+                <label className="ws-field">
+                  <span className="ws-field__label">Efectivo contado</span>
+                  <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" /></span>
+                </label>
+                {alone ? (
                   <label className="ws-field">
-                    <span className="ws-field__label">Efectivo contado</span>
-                    <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" /></span>
+                    <span className="ws-field__label">Motivo de la diferencia</span>
+                    <span className="ws-field__control"><input name="motivoSinRelevo" maxLength={200} /></span>
+                    <span className="ws-field__hint">Obligatorio si la diferencia supera el tope de la caja.</span>
                   </label>
+                ) : (
                   <label className="ws-field">
                     <span className="ws-field__label">PIN de quien recibe (lo escribe esa persona)</span>
                     <span className="ws-field__control">
                       <input name="pinEntrante" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required autoComplete="off" />
                     </span>
                   </label>
-                  <details>
-                    <summary>Contar por billete (opcional)</summary>
-                    <p className="ws-field__hint">Si completás los billetes podés dejar vacío el total: se calcula solo.</p>
-                    {BILL_DENOMINATIONS.map((value) => (
-                      <label key={value} className="ws-field">
-                        <span className="ws-field__label">Billetes de {formatMoney(value)}</span>
-                        <span className="ws-field__control"><input name={`billete_${value}`} inputMode="numeric" /></span>
-                      </label>
-                    ))}
-                  </details>
-                  <p className="ws-field__hint">Contá el efectivo sin mirar el esperado: lo vas a ver después de registrar el arqueo.</p>
-                  <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
-                </Form>
-              )}
+                )}
+                <details>
+                  <summary>Contar por billete (opcional)</summary>
+                  <p className="ws-field__hint">Si completás los billetes podés dejar vacío el total: se calcula solo.</p>
+                  {BILL_DENOMINATIONS.map((value) => (
+                    <label key={value} className="ws-field">
+                      <span className="ws-field__label">Billetes de {formatMoney(value)}</span>
+                      <span className="ws-field__control"><input name={`billete_${value}`} inputMode="numeric" /></span>
+                    </label>
+                  ))}
+                </details>
+                <p className="ws-field__hint">Contá el efectivo sin mirar el esperado: lo vas a ver después de registrar el arqueo.</p>
+                <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
+              </Form>
             </section>
           </aside>
         </div>
@@ -578,7 +633,10 @@ export default function CashPage() {
                     <td>{shift.abiertoPor ?? '—'}</td>
                     <td className="is-num">{formatMoney(shift.montoInicial)}</td>
                     <td className="is-num">{shift.ultimoArqueo ? formatMoney(shift.ultimoArqueo.efectivoContado) : '—'}</td>
-                    <td className="is-num">{shift.ultimoArqueo ? formatMoney(shift.ultimoArqueo.diferencia) : '—'}</td>
+                    <td className="is-num">
+                      {shift.ultimoArqueo ? formatMoney(shift.ultimoArqueo.diferencia) : '—'}
+                      {shift.ultimoArqueo?.sinRelevo ? <> <StatusPill tone="secondary">Sin relevo</StatusPill></> : null}
+                    </td>
                     <td className="is-num">{shift.movimientos}</td>
                   </tr>
                 ))}

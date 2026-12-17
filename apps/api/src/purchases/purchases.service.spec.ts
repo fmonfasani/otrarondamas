@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PurchasesService } from './purchases.service';
+import { isCashMethod, PurchasesService } from './purchases.service';
 
 describe('PurchasesService.receivePurchase', () => {
   const tx = {
@@ -77,5 +77,109 @@ describe('PurchasesService.receivePurchase', () => {
         'user-1',
       ),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('isCashMethod (D-CASH-23)', () => {
+  it('reads «Efectivo» in any case and without spaces around it as cash', () => {
+    expect(isCashMethod('Efectivo')).toBe(true);
+    expect(isCashMethod(' efectivo ')).toBe(true);
+    expect(isCashMethod('EFECTIVO')).toBe(true);
+  });
+
+  it('leaves every other method out of the register', () => {
+    expect(isCashMethod('Transferencia')).toBe(false);
+    expect(isCashMethod('Cheque')).toBe(false);
+    expect(isCashMethod('Efectivo y transferencia')).toBe(false);
+    expect(isCashMethod('')).toBe(false);
+    expect(isCashMethod(undefined)).toBe(false);
+  });
+});
+
+describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
+  const purchase = {
+    id: 'compra-1',
+    proveedorId: 'prov-1',
+    total: new Prisma.Decimal(1000),
+    saldo: new Prisma.Decimal(1000),
+    totalPagado: new Prisma.Decimal(0),
+    numeroFactura: 'A-0001',
+    Proveedor: { nombre: 'Distribuidora Sur' },
+  };
+
+  function setup(register: { estado: string } | null, opening: { id: string } | null) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      caja: {
+        findUnique: jest.fn().mockResolvedValue(register ? { id: 'caja-1', ...register } : null),
+      },
+      aperturaCaja: { findFirst: jest.fn().mockResolvedValue(opening) },
+      pagoProveedor: { create: jest.fn().mockResolvedValue({ id: 'pago-1' }) },
+      movimientoCaja: { create: jest.fn() },
+      compra: { update: jest.fn() },
+    };
+    const db = {
+      compra: { findUnique: jest.fn().mockResolvedValue(purchase) },
+      $transaction: jest.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+    const service = new PurchasesService({ forCompany: () => db } as never);
+    return { tx, service };
+  }
+
+  const dto = (medioPago: string) => ({ monto: 300, medioPago });
+
+  it('records a cash payment as a PagoProveedor outflow of the open register', async () => {
+    const { tx, service } = setup({ estado: 'ABIERTA' }, { id: 'apertura-1' });
+
+    await service.createPayment('company-a', 'compra-1', dto('Efectivo'), 'user-1');
+
+    expect(tx.$queryRaw).toHaveBeenCalled();
+    expect(tx.movimientoCaja.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        businessId: 'company-a',
+        cajaId: 'caja-1',
+        aperturaCajaId: 'apertura-1',
+        usuarioId: 'user-1',
+        tipo: 'PagoProveedor',
+        monto: new Prisma.Decimal(300),
+        descripcion: 'Pago a Distribuidora Sur, factura A-0001',
+        referenciaId: 'pago-1',
+      }),
+    });
+    expect(tx.compra.update).toHaveBeenCalledWith({
+      where: { id: 'compra-1' },
+      data: { totalPagado: 300, saldo: 700 },
+    });
+  });
+
+  it('refuses a cash payment with CAJA_CERRADA when the register is counted and writes nothing', async () => {
+    const { tx, service } = setup({ estado: 'EN_ARQUEO' }, { id: 'apertura-1' });
+
+    await expect(
+      service.createPayment('company-a', 'compra-1', dto('Efectivo'), 'user-1'),
+    ).rejects.toThrow(new ConflictException('CAJA_CERRADA'));
+    expect(tx.pagoProveedor.create).not.toHaveBeenCalled();
+    expect(tx.movimientoCaja.create).not.toHaveBeenCalled();
+    expect(tx.compra.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a cash payment with CAJA_CERRADA when there is no current opening', async () => {
+    const { tx, service } = setup({ estado: 'CERRADA' }, null);
+
+    await expect(
+      service.createPayment('company-a', 'compra-1', dto('efectivo'), 'user-1'),
+    ).rejects.toThrow(new ConflictException('CAJA_CERRADA'));
+    expect(tx.pagoProveedor.create).not.toHaveBeenCalled();
+  });
+
+  it('pays by any other method without touching the register, even when it is closed', async () => {
+    const { tx, service } = setup(null, null);
+
+    await service.createPayment('company-a', 'compra-1', dto('Transferencia'), 'user-1');
+
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(tx.movimientoCaja.create).not.toHaveBeenCalled();
+    expect(tx.pagoProveedor.create).toHaveBeenCalled();
+    expect(tx.compra.update).toHaveBeenCalled();
   });
 });
