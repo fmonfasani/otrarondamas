@@ -13,23 +13,25 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes',
       'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
+      'Cobros', 'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
   });
 
   it('hides from the Admin only the payment account and the brand', () => {
-    expect(sections('ADMIN')).not.toContain('Pasarelas de pago');
+    // D-PAY-11: the Admin sees the payments (PAYMENTS_VIEW), not the Mercado Pago account.
+    expect(labels('ADMIN')).toContain('Cobros');
+    expect(labels('ADMIN')).not.toContain('Configuración · Mercado Pago y CUIT');
     expect(labels('ADMIN')).not.toContain('Tu marca'); // BRAND_MANAGE: Owner only
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
   });
 
-  it('shows the Vendedor selling screens, not purchases, team, prices or payments', () => {
-    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Reportes']);
+  it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
@@ -41,7 +43,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(28);
+    expect(labels()).toHaveLength(29); // D-PAY-11 adds Cobros
   });
 
   it('links a section to its first screen the role can open', () => {
