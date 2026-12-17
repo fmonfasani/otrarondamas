@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -30,6 +31,21 @@ function overThreshold(difference: unknown, threshold: unknown): boolean {
 // from other modules and are corrected there). The reversal is the opposite manual movement.
 const INFLOW_MANUAL = new Set(['Ingreso']);
 const OUTFLOW_MANUAL = new Set(['Egreso', 'Gasto', 'Retiro']);
+
+// VAL-CASH-05: manual movements that take money out need a description.
+const REASON_REQUIRED_TYPES: ReadonlySet<string> = OUTFLOW_MANUAL;
+
+/**
+ * BR-CASH-022 / D-CASH-24 (Owner, 2026-12-17): whoever receives the shift does not decide on the
+ * difference of the count they received (neither authorize nor reject it).
+ */
+export function assertNotIncoming(deciderId: string, incomingUserId: string): void {
+  if (deciderId === incomingUserId) {
+    throw new ForbiddenException(
+      'Quien recibe el turno no puede autorizar ni rechazar la diferencia de ese arqueo.',
+    );
+  }
+}
 
 /** D-CASH-11: total of the optional count by denomination, in cents to avoid float drift. */
 export function billsTotal(lines: ReadonlyArray<{ denominacion: number; cantidad: number }>) {
@@ -329,6 +345,13 @@ export class CashRegisterService {
       if (!lockedCashRegister || lockedCashRegister.estado !== 'ABIERTA') {
         throw new BadRequestException('La caja no está abierta para registrar movimientos');
       }
+      // VAL-CASH-05: money that leaves the register by hand says why.
+      const descripcion = dto.descripcion?.trim() || undefined;
+      if (REASON_REQUIRED_TYPES.has(dto.tipo) && (descripcion?.length ?? 0) < 3) {
+        throw new BadRequestException(
+          'La descripción es obligatoria en Gasto, Egreso y Retiro (al menos 3 caracteres).',
+        );
+      }
 
       const movement = await tx.movimientoCaja.create({
         data: {
@@ -338,7 +361,7 @@ export class CashRegisterService {
           usuarioId: userId,
           tipo: dto.tipo,
           monto: dto.monto,
-          descripcion: dto.descripcion,
+          descripcion,
         },
       });
       await recordAudit(tx, companyId, userId, {
@@ -739,7 +762,7 @@ export class CashRegisterService {
     }
 
     // Credentials first (bcrypt, outside the lock). D-CASH-03: neither the requester nor
-    // whoever counted may authorize this difference.
+    // whoever counted may authorize this difference; D-CASH-24: nor whoever receives the shift.
     const operation = {
       operacion: 'caja.cierreConDiferencia' as const,
       entidadAfectada: 'ArqueoCaja',
@@ -751,6 +774,7 @@ export class CashRegisterService {
       { ...operation, email: dto.email, password: dto.password },
       [requesterId, cashCount.usuarioId],
     );
+    assertNotIncoming(authorizer.id, cashCount.usuarioEntranteId);
 
     // R-04: the Autorizacion, its link to the count and the audit entry commit together,
     // under the Caja lock, so a concurrent authorization or closing cannot interleave.
@@ -806,6 +830,7 @@ export class CashRegisterService {
       { operacion: 'caja.cierreConDiferencia', email: dto.email, password: dto.password },
       [requesterId, cashCount.usuarioId],
     );
+    assertNotIncoming(rejecter.id, cashCount.usuarioEntranteId);
     const motivo = dto.motivo.trim();
 
     return db.$transaction(async (tx) => {
@@ -925,7 +950,7 @@ export class CashRegisterService {
         // authorization'. Without it, this blocks the closing instead of
         // pretending the authorization exists.
         throw new BadRequestException(
-          'El último arqueo tiene una diferencia que supera el umbral y no tiene autorización registrada. No se puede cerrar la caja (D-06 pendiente: mecanismo de autorización no implementado).',
+          'El último arqueo tiene una diferencia que supera el umbral y no tiene autorización registrada. Tiene que autorizarla o rechazarla alguien con permiso que no haya contado ni reciba el turno.',
         );
       }
 

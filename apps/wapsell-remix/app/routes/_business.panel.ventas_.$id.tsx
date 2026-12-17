@@ -90,7 +90,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
     await apiRequest(token, `/ventas/${id}/pagos`, { method: 'POST', body: JSON.stringify(paymentBody(payment, key)) });
     return data({ ok: true, message: 'Pago registrado.' });
   } catch (error) {
-    if (error instanceof ApiError) return data({ ok: false, message: saleErrorMessage(error.message) }, { status: error.status });
+    if (error instanceof ApiError) {
+      // D-CASH-26: a cash sale is voided only with the register open; the refund leaves from it.
+      if (form.get('intent') === 'annul' && error.message === 'CAJA_CERRADA') {
+        return data({ ok: false, message: 'La caja está cerrada. Abrí la caja para devolver el efectivo.' }, { status: error.status });
+      }
+      return data({ ok: false, message: saleErrorMessage(error.message) }, { status: error.status });
+    }
     throw error;
   }
 }

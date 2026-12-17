@@ -107,6 +107,7 @@ export function billsFromForm(form: { get(name: string): FormDataEntryValue | nu
 }
 /** Cash that leaves the drawer; a cash refund (Devolucion) is also an outflow, as the API counts it. */
 const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
+const REASON_REQUIRED = new Set(['Egreso', 'Gasto', 'Retiro']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
 export function shiftTotals(initial: number, movements: ReadonlyArray<{ tipo: string; monto: string }>) {
@@ -175,6 +176,13 @@ export async function action({ request }: ActionFunctionArgs) {
         const tipo = String(form.get('tipo') ?? '');
         const descripcion = String(form.get('descripcion') ?? '').trim();
         if (!(monto > 0)) return data<ActionData>({ ok: false, message: 'Ingresa un monto mayor a cero.' }, { status: 400 });
+        // VAL-CASH-05: the API asks the same; checking here saves the round trip.
+        if (REASON_REQUIRED.has(tipo) && descripcion.length < 3) {
+          return data<ActionData>(
+            { ok: false, message: 'La descripción es obligatoria en Gasto, Egreso y Retiro (al menos 3 caracteres).' },
+            { status: 400 },
+          );
+        }
         await apiRequest(token, '/caja/movimientos', {
           method: 'POST',
           body: JSON.stringify({ tipo, monto, ...(descripcion ? { descripcion } : {}) }),
@@ -486,7 +494,7 @@ export default function CashPage() {
                   <span className="ws-field__control"><input name="monto" inputMode="decimal" required /></span>
                 </label>
                 <label className="ws-field">
-                  <span className="ws-field__label">Descripción (opcional)</span>
+                  <span className="ws-field__label">Descripción (obligatoria en Gasto, Egreso y Retiro)</span>
                   <span className="ws-field__control"><input name="descripcion" maxLength={200} /></span>
                 </label>
                 <button className="ws-button ws-button--primary" disabled={busy}>Registrar</button>

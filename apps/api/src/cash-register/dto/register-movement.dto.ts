@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
 
 // RF-09: 'expenses and withdrawals only by the owner or authorized users'
 // (protected with @RequirePermission('caja.gastos') in the controller, see
@@ -16,7 +16,10 @@ export class RegisterMovementDto {
   @IsPositive()
   monto: number;
 
+  // VAL-CASH-04: at most 200 characters. VAL-CASH-05 (required for Gasto, Egreso and Retiro)
+  // is checked in the service, after the register state, so a closed register still says so.
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   descripcion?: string;
 }
