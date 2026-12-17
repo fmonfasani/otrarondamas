@@ -275,7 +275,7 @@ describe('P9-3 — reportes', () => {
       data: {
         businessId: shop.id,
         pedidoId: delivered.id,
-        medio: 'mercadopago',
+        medio: 'MERCADOPAGO',
         monto: 70,
         estado: 'APROBADO',
       },
@@ -306,7 +306,7 @@ describe('P9-3 — reportes', () => {
 
     const res = await summary(people.deliveredOwner.auth).expect(200);
     expect(res.body).toMatchObject({ vendido: 70, operaciones: 1, neto: 70 });
-    expect(res.body.porMedio).toEqual([{ medio: 'mercadopago', monto: 70 }]);
+    expect(res.body.porMedio).toEqual([{ medio: 'MERCADOPAGO', monto: 70 }]);
     expect(res.body.productos).toEqual([
       { productoId: item.id, nombre: item.nombre, cantidad: 7, vendido: 70 },
     ]);

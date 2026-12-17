@@ -148,7 +148,7 @@ describe('P29 — invariantes del pedido y event log (Process Platform)', () => 
         businessId: company,
         pedidoId: delivered,
         monto: 40,
-        medio: 'mercadopago',
+        medio: 'MERCADOPAGO',
         estado: 'APROBADO',
       },
     });

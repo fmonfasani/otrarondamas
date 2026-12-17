@@ -1115,6 +1115,9 @@ model Pago {
   referencia      String?
   /// A retried payment with the same key returns the first one (unique per Business).
   idempotencyKey  String?
+  /// D-PAY-03: only ARS (CHECK Pago_moneda_ars). Medio is a closed catalog (CHECK Pago_medio_catalogo)
+  /// and a provider reference is unique per Business (partial index Pago_referencia_proveedor_unica).
+  moneda          String            @default("ARS")
   AplicacionPago  AplicacionPago[]
   ReembolsoPedido ReembolsoPedido[]
   CuentaCorriente CuentaCorriente?  @relation(fields: [businessId, deudaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
