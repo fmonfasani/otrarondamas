@@ -57,6 +57,25 @@ async function byId<T extends { id: string }>(
   return new Map((await load(ids)).map((row) => [row.id, row]));
 }
 
+/** The sales behind the movements: voided sales themselves, and those of payments and returns. */
+function saleIdsOf(
+  refunds: string[],
+  payments: Map<string, PaymentRow>,
+  returns: Map<string, ReturnRow>,
+): string[] {
+  // A Devolucion that is not a return points to the voided sale itself.
+  const ids = new Set<string>(refunds.filter((id) => !returns.has(id)));
+  for (const payment of payments.values()) {
+    if (payment.ventaId) ids.add(payment.ventaId);
+  }
+  for (const row of returns.values()) {
+    ids.add(row.ventaId);
+  }
+  return [...ids];
+}
+
+type Resolver = (ref: string) => MovementOrigin | null;
+
 /** Movement id → its origin; movements without one are left out. Four queries at most. */
 export async function movementOrigins(
   movements: MovementRef[],
@@ -68,38 +87,37 @@ export async function movementOrigins(
     byId(refunds, (ids) => lookups.returns(ids)),
     byId(refsOf(movements, 'PagoProveedor'), (ids) => lookups.supplierPayments(ids)),
   ]);
-  // A Devolucion that is not a return points to the voided sale itself.
-  const saleIds = new Set<string>(refunds.filter((id) => !returns.has(id)));
-  for (const payment of payments.values()) {
-    if (payment.ventaId) saleIds.add(payment.ventaId);
-  }
-  for (const row of returns.values()) {
-    saleIds.add(row.ventaId);
-  }
-  const sales = await byId([...saleIds], (ids) => lookups.sales(ids));
+  const sales = await byId(saleIdsOf(refunds, payments, returns), (ids) => lookups.sales(ids));
 
   const fromSale = (ventaId: string | null | undefined): MovementOrigin | null => {
     const sale = ventaId ? sales.get(ventaId) : undefined;
-    return sale
-      ? { ...EMPTY, canal: sale.canal, ventaId: sale.id, ventaNumero: sale.numero }
-      : null;
+    if (!sale) return null;
+    return { ...EMPTY, canal: sale.canal, ventaId: sale.id, ventaNumero: sale.numero };
   };
+  const resolvers = new Map<string, Resolver>([
+    ['Venta', (ref) => fromSale(payments.get(ref)?.ventaId)],
+    [
+      'Devolucion',
+      (ref) => {
+        const row = returns.get(ref);
+        if (!row) return fromSale(ref);
+        const sale = fromSale(row.ventaId);
+        return sale && { ...sale, devolucionNumero: row.numeroDevolucion };
+      },
+    ],
+    [
+      'PagoProveedor',
+      (ref) => {
+        const payment = supplierPayments.get(ref);
+        return payment ? { ...EMPTY, facturaProveedor: payment.numeroFactura } : null;
+      },
+    ],
+  ]);
 
   const origins = new Map<string, MovementOrigin>();
   for (const movement of movements) {
-    const ref = movement.referenciaId;
-    if (!ref) continue;
-    let origin: MovementOrigin | null = null;
-    if (movement.tipo === 'Venta') {
-      origin = fromSale(payments.get(ref)?.ventaId);
-    } else if (movement.tipo === 'Devolucion') {
-      const row = returns.get(ref);
-      const sale = fromSale(row ? row.ventaId : ref);
-      origin = sale && row ? { ...sale, devolucionNumero: row.numeroDevolucion } : sale;
-    } else if (movement.tipo === 'PagoProveedor') {
-      const payment = supplierPayments.get(ref);
-      origin = payment ? { ...EMPTY, facturaProveedor: payment.numeroFactura } : null;
-    }
+    const resolve = resolvers.get(movement.tipo);
+    const origin = movement.referenciaId && resolve ? resolve(movement.referenciaId) : null;
     if (origin) origins.set(movement.id, origin);
   }
   return origins;
