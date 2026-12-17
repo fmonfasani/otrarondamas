@@ -98,7 +98,7 @@ export const clientAction = guardedClientAction<typeof action>();
 
 export default function LoginPage() {
   return (
-    <AuthShell>
+    <AuthShell panel="compra">
       <LoginForm />
     </AuthShell>
   );
