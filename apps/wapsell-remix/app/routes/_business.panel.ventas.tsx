@@ -18,6 +18,7 @@ import {
   pendingReceiptsText,
   RETURN_STATES,
   PAYMENT_METHODS,
+  referenceLabel,
   addLine,
   lineDiscount,
   counterPrice,
@@ -458,9 +459,9 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
           </label>
         ) : (
           <label className="ws-field">
-            <span className="ws-field__label">N.º de operación</span>
+            <span className="ws-field__label">{referenceLabel(medio)}</span>
             <span className="ws-field__control">
-              <input name="referencia" placeholder="N.º de operación" required minLength={3} maxLength={100} />
+              <input name="referencia" placeholder={referenceLabel(medio)} required minLength={3} maxLength={100} />
             </span>
           </label>
         )}

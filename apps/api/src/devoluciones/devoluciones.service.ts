@@ -18,6 +18,7 @@ import {
 } from './dto';
 import { ReturnNotifierService } from './return-notifier.service';
 import { SalesService } from '../sales/sales.service';
+import { methodLabel } from '../payments/payment-methods';
 
 /**
  * OR-B4-034: a sale can be returned up to 10 days after it was made. OR-B4-035 rule 4: each
@@ -682,7 +683,7 @@ export class DevolucionesService {
             : 'Devuelto en efectivo desde la caja';
         } else {
           estado = 'PENDIENTE_MANUAL';
-          resultado = `Devolver${partial ? ' en parte' : ''} por ${method ?? 'el medio original'} fuera de Wapsell`;
+          resultado = `Devolver${partial ? ' en parte' : ''} por ${method ? methodLabel(method) : 'el medio original'} fuera de Wapsell`;
         }
         await tx.reembolso.create({
           data: {
@@ -781,10 +782,11 @@ export class DevolucionesService {
     }
     for (const [metodo, monto] of splits) {
       const paid = paidBy.get(metodo);
-      if (paid === undefined) throw new BadRequestException(`La venta no se pagó con ${metodo}.`);
+      if (paid === undefined)
+        throw new BadRequestException(`La venta no se pagó con ${methodLabel(metodo)}.`);
       if (monto > paid) {
         throw new BadRequestException(
-          `Con ${metodo} se pagaron ${money(paid)}: no se puede devolver más.`,
+          `Con ${methodLabel(metodo)} se pagaron ${money(paid)}: no se puede devolver más.`,
         );
       }
     }
@@ -795,7 +797,7 @@ export class DevolucionesService {
     const cash = splits.get('efectivo') ?? 0;
     const manual = [...splits].filter(([metodo]) => metodo !== 'efectivo');
     const detail = [...splits]
-      .map(([metodo, monto]) => `${money(monto)} por ${metodo}`)
+      .map(([metodo, monto]) => `${money(monto)} por ${methodLabel(metodo)}`)
       .join(' + ');
     const estado: 'EXITO' | 'PENDIENTE_MANUAL' = manual.length > 0 ? 'PENDIENTE_MANUAL' : 'EXITO';
     const notes = dto.notes?.trim();
@@ -957,7 +959,7 @@ export class DevolucionesService {
           resultado += ` · se devolvieron ${money(leftover)} en efectivo`;
         } else if (leftover > 0) {
           estado = 'PENDIENTE_MANUAL';
-          resultado += ` · devolver ${money(leftover)} por ${method ?? 'el medio original'} fuera de Wapsell`;
+          resultado += ` · devolver ${money(leftover)} por ${method ? methodLabel(method) : 'el medio original'} fuera de Wapsell`;
         } else if (difference > 0) {
           resultado += ` · el cliente paga ${money(difference)} de diferencia`;
         }
@@ -1006,7 +1008,12 @@ export class DevolucionesService {
       try {
         await this.sales.createPayment(
           sale.id,
-          { medio: dto.medio, monto: difference, montoRecibido: dto.montoRecibido },
+          {
+            medio: dto.medio,
+            monto: difference,
+            montoRecibido: dto.montoRecibido,
+            referencia: dto.referencia,
+          },
           companyId,
           userId,
         );
@@ -1042,7 +1049,7 @@ export class DevolucionesService {
     if (method === 'efectivo') {
       return `Tu devolución #${numero} terminó: te devolvimos ${money(amount)} en efectivo.`;
     }
-    return `Tu devolución #${numero} terminó: te devolvemos ${money(amount)} por ${method ?? 'el medio con que pagaste'}.`;
+    return `Tu devolución #${numero} terminó: te devolvemos ${money(amount)} por ${method ? methodLabel(method) : 'el medio con que pagaste'}.`;
   }
 
   /**

@@ -116,7 +116,7 @@ export default function PaymentsList() {
                   <th>Fecha</th>
                   <th>Medio</th>
                   <th>De qué es</th>
-                  <th>N.º de operación</th>
+                  <th>N.º de operación o cupón</th>
                   <th>Estado</th>
                   <th className="is-num">Monto</th>
                   <th className="is-actions">Detalle</th>

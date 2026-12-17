@@ -51,7 +51,7 @@ export default function PaymentDetailPage() {
           <dd>{formatDateTime(payment.createdAt)}</dd>
           <dt>De qué es</dt>
           <dd>{origin.to ? <Link to={origin.to}>{origin.label}</Link> : origin.label}</dd>
-          <dt>N.º de operación</dt>
+          <dt>N.º de operación o cupón</dt>
           <dd>{payment.referencia ?? '—'}</dd>
           {payment.montoRecibido && (
             <>

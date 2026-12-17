@@ -223,7 +223,7 @@ export function paidByMethod(payments: Array<{ medio: string; monto: string; est
 
 export const methodLabel = (metodo: string) => METHOD_LABELS[metodo] ?? metodo;
 
-const METHOD_LABELS: Record<string, string> = { efectivo: 'efectivo', transferencia: 'transferencia', QR: 'QR / billetera', MERCADOPAGO: 'Mercado Pago', cambio: 'cambio' };
+const METHOD_LABELS: Record<string, string> = { efectivo: 'efectivo', transferencia: 'transferencia', QR: 'QR / billetera', MERCADOPAGO: 'Mercado Pago', cambio: 'cambio', tarjeta_debito: 'tarjeta de débito', tarjeta_credito: 'tarjeta de crédito' };
 
 /** How the refund will be (before) or was (after) made, in words. */
 export function refundDescription(r: Pick<CustomerReturn, 'reembolso' | 'montoReembolsable'>, method: string | null) {

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
+import { COUNTER_METHODS } from '../payment-methods';
 
 export const PAYMENT_STATES = [
   'PENDIENTE',
@@ -26,7 +27,7 @@ export class ListPaymentsDto {
   hasta?: string;
 
   @IsOptional()
-  @IsIn(['efectivo', 'transferencia', 'QR', 'MERCADOPAGO', 'cambio'])
+  @IsIn([...COUNTER_METHODS, 'MERCADOPAGO', 'cambio'])
   medio?: string;
 
   @IsOptional()
