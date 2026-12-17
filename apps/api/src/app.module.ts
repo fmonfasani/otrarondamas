@@ -43,7 +43,6 @@ import { PerformanceModule } from './performance/performance.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { OrderEventsModule } from './orders/order-events.service';
 import { ExplorerModule } from './explorer/explorer.module';
-// import { RefundQueueModule } from './refunds/refund-queue.module'; // DEFERRED
 // import { SMSNotificationsModule } from './sms-notifications/sms-notifications.module'; // DEFERRED
 // import { NotificationsModule } from './notifications/notifications.module'; // DEFERRED
 // import { SearchModule } from './search/search.module'; // TODO: Fix schema issues
@@ -95,8 +94,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     ReportsModule,
     AuditoriaModule,
     NegocioModule,
-    // P3-3: Refund Queue & Async Execution
-    // RefundQueueModule, // DEFERRED: schema mismatch - post-MVP
     // P4-3: Audit Log Reporting API
     AuditModule,
     // P8-2: Email Notifications Module
