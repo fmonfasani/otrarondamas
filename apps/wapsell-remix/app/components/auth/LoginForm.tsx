@@ -43,7 +43,9 @@ export function LoginForm() {
           <br />
           Wapsell.
         </h1>
-        <p className="ws-intro__lead">Para comprar en tus negocios favoritos o atender el tuyo.</p>
+        <p className="ws-intro__lead">
+          Para comprar en tus negocios favoritos o <strong>atender el tuyo.</strong>
+        </p>
       </div>
 
       {loaded?.google && (
