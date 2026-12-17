@@ -200,6 +200,8 @@ export function changeFor(total: number, received: number | null): number | null
 
 const CODES: Record<string, string> = {
   CAJA_CERRADA: 'La caja está cerrada. Abrila en Caja para cobrar en efectivo.',
+  // D-SAL-05: until Cuenta corriente, what is left owed needs a known customer.
+  VENTA_CON_SALDO_REQUIERE_CLIENTE: 'Para dejar saldo pendiente elegí el cliente; si es consumidor final, cobrá el total.',
   MEDIO_PAGO_DEL_DESCUENTO: 'Esta venta tiene el descuento de un medio de pago: cobrala con ese medio.',
   PAGO_EXCEDE_SALDO: 'El pago supera lo que falta cobrar.',
   MONTO_RECIBIDO_INSUFICIENTE: 'Lo que entrega el cliente no alcanza para el total.',

@@ -84,14 +84,25 @@ describe('P3-2 — devoluciones', () => {
     medio: 'efectivo' | 'transferencia',
     cantidad: number,
   ) {
+    const items = [{ productoId: product.id, cantidad }];
+    if (!clienteId) {
+      // D-SAL-05: consumidor final pays the whole sale with it (nothing may be left owed).
+      const quote = await request(BASE)
+        .post('/ventas/cotizacion')
+        .set('Authorization', people.owner.auth)
+        .send({ canal: 'presencial', items })
+        .expect(200);
+      const created = await request(BASE)
+        .post('/ventas')
+        .set('Authorization', people.owner.auth)
+        .send({ canal: 'presencial', items, pagos: [{ medio, monto: Number(quote.body.total) }] })
+        .expect(201);
+      return { id: created.body.id as string, itemId: created.body.VentaItem[0].id as string };
+    }
     const created = await request(BASE)
       .post('/ventas')
       .set('Authorization', people.owner.auth)
-      .send({
-        canal: 'presencial',
-        items: [{ productoId: product.id, cantidad }],
-        ...(clienteId ? { clienteId } : {}),
-      })
+      .send({ canal: 'presencial', items, clienteId })
       .expect(201);
     await request(BASE)
       .post(`/ventas/${created.body.id}/pagos`)
