@@ -6,6 +6,7 @@ import { DesignSystemModule } from './design-system/design-system.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { I18nModule } from './i18n/i18n.module';
 import { AuthModule } from './auth/auth.module';
+import { NetworkProfilesModule } from './network-profiles/network-profiles.module';
 import { BusinessModule } from './business/business.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
@@ -61,6 +62,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     // P13-1: Internationalization (i18n) - Multi-language support
     I18nModule,
     AuthModule,
+    NetworkProfilesModule,
     CatalogModule,
     BaseCatalogProposalsModule,
     OffersModule,

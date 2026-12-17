@@ -24,6 +24,7 @@ import { AuthCustomerService, CLAIM_UNCONFIRMED } from '../auth.customer.service
 import { DEFAULT_WEB_APP_URL } from '../password-reset.service';
 import type { GoogleProfile } from '../google.strategy';
 import { Prisma } from '@prisma/client';
+import { anonymizeNetworkPerson } from '../../network-profiles/network-profiles.service';
 
 /** The name a business sees on the orders of a customer who deleted their account. */
 export const DELETED_CUSTOMER = 'Cliente eliminado';
@@ -500,6 +501,25 @@ export class CompradorService {
       }));
   }
 
+  /**
+   * SSD-PRF-001 — the person (`User.id`) behind a buyer session, for the person-level modules of
+   * Wapsell Red. A buyer not yet joined to their person gets 409 IDENTIDAD_SIN_UNIR (SSD-IAM-002).
+   */
+  async personOf(token: string): Promise<string> {
+    const session = await this.fromSession(token);
+    const buyer = await this.prisma.comprador.findUniqueOrThrow({
+      where: { id: session.id },
+      select: { userId: true },
+    });
+    if (!buyer.userId) {
+      throw new ConflictException({
+        code: 'IDENTIDAD_SIN_UNIR',
+        message: 'Confirmá que esta cuenta es tuya para usar tu perfil.',
+      });
+    }
+    return buyer.userId;
+  }
+
   /** The active buyer behind a buyer session token, or 401. */
   async fromSession(token: string): Promise<Buyer> {
     let payload: BuyerSession;
@@ -845,9 +865,26 @@ export class CompradorService {
       // SSD-IAM-002 BR-IAM2-009: their person-only User goes too. A User that works in a
       // Business stays (it is their staff account, with its own deletion rules).
       if (account.userId) {
-        await tx.user.deleteMany({
-          where: { id: account.userId, usuarioId: null, Membership: { none: {} } },
-        });
+        // SSD-PRF-001 BR-PRF-008: the network profile is anonymized, never deleted (its alias is
+        // reserved 90 days). A person-only User with a profile stays as an empty, anonymous anchor.
+        const hadProfile = await anonymizeNetworkPerson(tx, account.userId, now);
+        const personOnly = { id: account.userId, usuarioId: null, Membership: { none: {} } };
+        if (hadProfile) {
+          await tx.user.updateMany({
+            where: personOnly,
+            data: {
+              email: `borrado+${account.userId}@wapsell.invalid`,
+              nombre: DELETED_CUSTOMER,
+              passwordHash: null,
+              googleId: null,
+              fotoUrl: null,
+              fotoKey: null,
+              fotoOrigenUrl: null,
+            },
+          });
+        } else {
+          await tx.user.deleteMany({ where: personOnly });
+        }
       }
     });
     this.logger.log(`Buyer account deleted (${clientes.length} business customers anonymized)`);
