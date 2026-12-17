@@ -127,4 +127,32 @@ describe('Invitation activation (real PostgreSQL)', () => {
     expect(await bcrypt.compare('secreto-456', cliente.passwordHash as string)).toBe(true);
     expect(cliente.esMayorista).toBe(true);
   });
+
+  it('SSD-IAM-002: a buyer who joins the team keeps their one User (no second User)', async () => {
+    const email = `buyer-staff-${tag}@example.test`;
+    const person = await prisma.user.create({ data: { email, nombre: 'Compradora' } });
+    const buyer = await prisma.comprador.create({
+      data: { email, nombre: 'Compradora', emailVerificadoAt: new Date(), userId: person.id },
+    });
+    const invitation = await createInvitation(email);
+    try {
+      await expect(
+        service.activate({
+          token: invitation.token,
+          nombre: 'Compradora',
+          password: 'secreto-789',
+        }),
+      ).resolves.toEqual({ session: 'staff' });
+      const users = await prisma.user.findMany({
+        where: { email },
+        select: { id: true, usuarioId: true, Membership: { select: { businessId: true } } },
+      });
+      expect(users).toHaveLength(1);
+      expect(users[0].id).toBe(person.id);
+      expect(users[0].usuarioId).not.toBeNull();
+      expect(users[0].Membership).toEqual([{ businessId: empresaId }]);
+    } finally {
+      await prisma.comprador.delete({ where: { id: buyer.id } });
+    }
+  });
 });

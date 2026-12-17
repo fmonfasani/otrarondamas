@@ -16,6 +16,7 @@ import { AuthCustomerService } from '../auth/auth.customer.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { ActivateInvitationDto } from './dto/activate-invitation.dto';
 import { CreateWholesaleInvitationDto } from './dto/create-wholesale-invitation.dto';
+import { claimStaffUser } from '../auth/person';
 import { ActivateWholesaleInvitationDto } from './dto/activate-wholesale-invitation.dto';
 
 // The invitation stops being valid after 7 days — an old or leaked link
@@ -260,8 +261,11 @@ export class InvitationsService {
         },
         include: { UsuarioPermiso: { include: { Permiso: true } }, Empresa: true },
       });
-      const canonicalUser = await tx.user.create({
-        data: { email: invitation.email, nombre: dto.nombre, usuarioId: usuario.id },
+      // SSD-IAM-002: a buyer who joins a team keeps their one User.
+      const canonicalUser = await claimStaffUser(tx, {
+        email: invitation.email,
+        nombre: dto.nombre,
+        usuarioId: usuario.id,
       });
       await tx.membership.create({
         data: {

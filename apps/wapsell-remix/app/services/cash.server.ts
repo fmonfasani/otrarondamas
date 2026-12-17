@@ -71,6 +71,7 @@ export async function cashAction({ request }: ActionFunctionArgs) {
         const monto = amount(form.get('monto'));
         const tipo = String(form.get('tipo') ?? '');
         const descripcion = String(form.get('descripcion') ?? '').trim();
+        const idempotencyKey = String(form.get('idempotencyKey') ?? '');
         if (!(monto > 0)) return data<CashActionData>({ ok: false, message: 'Ingresa un monto mayor a cero.' }, { status: 400 });
         // VAL-CASH-05: the API asks the same; checking here saves the round trip.
         if (REASON_REQUIRED.has(tipo) && descripcion.length < 3) {
@@ -81,7 +82,13 @@ export async function cashAction({ request }: ActionFunctionArgs) {
         }
         await apiRequest(token, '/caja/movimientos', {
           method: 'POST',
-          body: JSON.stringify({ tipo, monto, ...(descripcion ? { descripcion } : {}) }),
+          // BR-CASH-031: the same key again returns the movement already recorded.
+          body: JSON.stringify({
+            tipo,
+            monto,
+            ...(descripcion ? { descripcion } : {}),
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          }),
         });
         return data<CashActionData>({ ok: true, message: 'Movimiento registrado.' });
       }

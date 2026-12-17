@@ -5,7 +5,7 @@
 |---|---|
 | Identificador | `SPEC-SAL-001` (evolución SSD: `SSD-SAL-001`; el renombre del archivo se hace al aprobar el documento, D-SAL-01=B) |
 | Dominio | Sales (Ventas) |
-| Versión | 0.3 (SSD integral, decisiones tomadas) — sucede a 0.2 |
+| Versión | 0.4 — cobro con tarjeta en mostrador (sobre 0.3 SSD integral, decisiones tomadas) |
 | Estado | **DRAFT con decisiones DECIDIDAS** (2026-12-15) — implementación incremental autorizada por el Owner |
 | Fecha | 2026-12-15 |
 | Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 + Owner Rulings (OR-B2-015, OR-B4-034, OR-B4-049, OR-B4-051, OR-B4-056) |
@@ -23,6 +23,7 @@
 | 0.1 | 2026-12-14 | SPEC de dominio inicial (16 secciones conceptuales). Contenido válido conservado en esta versión. |
 | 0.2 | 2026-12-15 | Evolución a SSD integral: AS-IS verificado en código, TO-BE, frontend vista por vista, Process Intelligence, diagramas Mermaid y BPMN (`SSD-SAL-001-bpmn/`), 14 decisiones pendientes `D-SAL-NN`. |
 | 0.3 | 2026-12-15 | El Owner aprueba las 14 opciones recomendadas de §37.2 (D-SAL-01..14 DECIDIDAS) y autoriza empezar la implementación. |
+| 0.4 | 2026-12-17 | Se incorporan las decisiones de tarjeta del Owner (SPEC-PAY-001 D-PAY-15..20, SPEC-CASH-001 D-CASH-28): medios `tarjeta_debito` y `tarjeta_credito` en el cobro de mostrador, cupón obligatorio, sin caja, reintegro en el posnet al anular. Solo especificación: nada implementado. |
 
 Estado de aprobación: DRAFT. Las 14 decisiones `D-SAL-NN` están DECIDIDAS por el Owner el 2026-12-15 (ver §37.2); lo marcado PROPUESTO sigue sin implementar hasta su PR. Las reglas que citan un Owner Ruling o ADR valen por ese ruling.
 
@@ -239,7 +240,7 @@ Igual que hoy (`POST /ventas/:id/pagos`), más evento `SalesSaleCollected` cuand
 
 ### 12.4 PR-SAL-05 TO-BE — Anulación (PROPUESTO, D-SAL-02)
 
-Actor con `SALES_CANCEL` (y, según decisión, solo dentro del día de negocio). Motivo obligatorio (3–200). En una transacción: venta `CONFIRMADA`, sin devoluciones → estado `ANULADA`, `anuladaAt`, `anuladaPorId`, `motivoAnulacion` → reingreso de stock por las mismas líneas (movimiento `Anulación venta`, mismo costo) → por cada pago aprobado: reembolso en el mismo medio (efectivo: movimiento de caja de salida con la caja abierta en ese momento, aunque el pago sea de un turno ya cerrado; con la caja cerrada o en arqueo responde `CAJA_CERRADA` «Abrí la caja para devolver el efectivo» y no anula, D-CASH-26 / BR-CASH-044; no hay cola de revisión en el MVP) → auditoría `VENTA_ANULADA` → evento `SalesSaleVoided`. Si hay comprobante fiscal emitido, se pide nota de crédito a Billing (D-SAL-08).
+Actor con `SALES_CANCEL` (y, según decisión, solo dentro del día de negocio). Motivo obligatorio (3–200). En una transacción: venta `CONFIRMADA`, sin devoluciones → estado `ANULADA`, `anuladaAt`, `anuladaPorId`, `motivoAnulacion` → reingreso de stock por las mismas líneas (movimiento `Anulación venta`, mismo costo) → por cada pago aprobado: reembolso en el mismo medio (efectivo: movimiento de caja de salida con la caja abierta en ese momento, aunque el pago sea de un turno ya cerrado; con la caja cerrada o en arqueo responde `CAJA_CERRADA` «Abrí la caja para devolver el efectivo» y no anula, D-CASH-26 / BR-CASH-044; no hay cola de revisión en el MVP; tarjeta: reintegro manual que el negocio hace en el posnet, como transferencia, nunca en efectivo; la anulación lo lista en `reintegrosManuales` de su respuesta y no pasa por la bandeja de reembolsos, que solo recibe devoluciones, D-PAY-20) → auditoría `VENTA_ANULADA` → evento `SalesSaleVoided`. Si hay comprobante fiscal emitido, se pide nota de crédito a Billing (D-SAL-08).
 
 ### 12.5 PR-SAL-06 TO-BE — Devolución (efecto en Ventas)
 
@@ -301,7 +302,7 @@ Escenarios de excepción clave: producto inactivo (422), stock insuficiente (409
 
 **HU-SAL-04** — Como dueño quiero anular una venta mal cargada sin borrarla (PROPUESTO).
 - CA-1: exige motivo; queda ANULADA con quién, cuándo y por qué.
-- CA-2: el stock vuelve y la plata cobrada se devuelve por el mismo medio.
+- CA-2: el stock vuelve y la plata cobrada se devuelve por el mismo medio (una tarjeta se reintegra en el posnet, nunca en efectivo; D-PAY-20).
 - CA-3: una venta con devoluciones procesadas no se anula (se devuelve el resto).
 
 **HU-SAL-05** — Como dueño quiero buscar ventas por número, fecha, cliente, vendedor y estado de cobro.
@@ -340,6 +341,7 @@ Escenarios de excepción clave: producto inactivo (422), stock insuficiente (409
 | BR-SAL-025 | Toda operación valida negocio, actor, permiso y legajo aprobado en el servidor. | v0.1 §5.2, RF-17 | EXISTENTE | guards |
 | BR-SAL-026 | Los eventos se publican solo tras confirmar la transacción (outbox). | v0.1 §6 | PROPUESTO | §25 |
 | BR-SAL-027 | La auditoría guarda actor, acción, objeto, negocio, motivo y valores. | v0.1 §9 | EXISTENTE parcial | §31 |
+| BR-SAL-028 | Una venta de mostrador se puede cobrar con `tarjeta_debito` o `tarjeta_credito`: sin caja abierta, sin vuelto, sin cuotas ni recargo y con número de cupón obligatorio. Al anular, ese cobro no se devuelve en efectivo. | SPEC-PAY-001 D-PAY-15..20, SPEC-CASH-001 D-CASH-28 | PROPUESTO | DTOs, `createPayment`, anulación |
 
 ## 17. Validaciones y excepciones
 
@@ -661,6 +663,7 @@ C4Component
 TO-BE: `pagos?: CreateSalePaymentDto[]` (sin `idempotencyKey` propia: derivada `<clave>-<n>`); `aCuentaCorriente?: boolean` (D-SAL-05).
 
 **`CreateSalePaymentDto`** (EXISTENTE): `medio` ∈ {efectivo, transferencia, QR}; `monto` > 0; `montoRecibido?` > 0 (efectivo); `referencia?`; `idempotencyKey?` 8..100.
+TO-BE (D-PAY-15/16): `medio` suma `tarjeta_debito` y `tarjeta_credito` (también en `medioPago?` de `CreateSaleDto` y en `QuoteSaleDto`); con tarjeta, `referencia` es el número de cupón y es obligatoria.
 
 **`ListSalesDto`** (EXISTENTE): `desde?`, `hasta?` ISO; `estadoCobro?` ∈ {PENDIENTE, PARCIAL, COBRADA}; `usuarioId?`; `clienteId?`; `numero?` ≥1; `page?`; `pageSize?` ≤ 50.
 
@@ -776,7 +779,7 @@ flowchart TD
 
 ### 27.5 SAL-V03 — Cobrar saldo
 
-Tarjeta dentro de SAL-V02. Campos: medio, monto (default saldo), recibido (efectivo), referencia (transferencia/QR). Validaciones front: monto > 0 y ≤ saldo; recibido ≥ monto. Acción `pay` → `POST /ventas/:id/pagos` con `idempotencyKey` → `{pago, saldo}` → recarga del detalle. Errores: `CAJA_CERRADA`, `PAGO_EXCEDE_SALDO`, `MEDIO_PAGO_DEL_DESCUENTO`, `MONTO_RECIBIDO_INSUFICIENTE`. Si la venta tiene `medioPagoDescuento`, el selector se fija en ese medio (PROPUESTO; hoy lo rechaza el servidor). CA: cobrar el saldo completo pasa el estado a COBRADA y oculta la tarjeta. Eventos: `SalesPaymentRegistered`, `SalesSaleCollected`.
+Tarjeta dentro de SAL-V02. Campos: medio, monto (default saldo), recibido (efectivo), referencia (transferencia/QR; para débito y crédito es el número de cupón del posnet y es obligatorio, D-PAY-16, PROPUESTO). Validaciones front: monto > 0 y ≤ saldo; recibido ≥ monto. Acción `pay` → `POST /ventas/:id/pagos` con `idempotencyKey` → `{pago, saldo}` → recarga del detalle. Errores: `CAJA_CERRADA`, `PAGO_EXCEDE_SALDO`, `MEDIO_PAGO_DEL_DESCUENTO`, `MONTO_RECIBIDO_INSUFICIENTE`. Si la venta tiene `medioPagoDescuento`, el selector se fija en ese medio (PROPUESTO; hoy lo rechaza el servidor). CA: cobrar el saldo completo pasa el estado a COBRADA y oculta la tarjeta. Eventos: `SalesPaymentRegistered`, `SalesSaleCollected`.
 
 ### 27.6 SAL-V04 — Historial de ventas
 
