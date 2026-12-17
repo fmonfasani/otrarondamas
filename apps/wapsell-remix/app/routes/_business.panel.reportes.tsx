@@ -175,9 +175,10 @@ function ProcessCard({ report }: Readonly<{ report: ReportSummary }>) {
       <h2 id="process-title" className="ws-card__title">Cómo viene el mostrador</h2>
       <p className="ws-meta">Datos del proceso de venta, nunca de personas.</p>
       {(report.alertas ?? []).map((a) => (
-        <p key={a.codigo} className="ws-alert" role="status">{a.mensaje}</p>
+        <p key={a.codigo} className="ws-alert">{a.mensaje}</p>
       ))}
       <table className="ws-table">
+        <thead><tr><th>Indicador</th><th className="is-num">Cantidad</th></tr></thead>
         <tbody>
           <tr><td>Ventas de mostrador</td><td className="is-num">{p.ventas}</td></tr>
           <tr><td>Anuladas</td><td className="is-num">{p.anuladas}</td></tr>
