@@ -369,6 +369,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     await deleteUsuarioPermissionsForCompanies(prisma, companies);
     // D-SAL-06: the discount authorizations point at the Owner who granted them.
     await prisma.autorizacion.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.ventaContadorDiario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
     await prisma.$disconnect();
@@ -1421,6 +1422,51 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     }
     expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
     expect(await batchQuantity(batchA.id)).toBe(10);
+  });
+
+  // D-SAL-13 (SSD-SAL-001 §37.3, A): quotes and rejected payment attempts leave daily totals per
+  // business — only counts, nothing about people — and each business sees only its own.
+  it('SV7-H-18g: cotizaciones y cobros rechazados suman en el contador del día del negocio', async () => {
+    const productA = await mkProduct(companyA.id, hierA);
+    await mkBatch(companyA.id, productA.id, 10);
+    const auth = bearer(legacyUserA.id, companyA.id);
+    const counter = () =>
+      prisma.ventaContadorDiario.findMany({
+        where: { businessId: { in: [companyA.id, companyB.id] } },
+      });
+    const before = await counter();
+    const of = (rows: typeof before, id: string) =>
+      rows.find((r) => r.businessId === id) ?? { cotizaciones: 0, cobrosRechazados: 0 };
+
+    await request(BASE)
+      .post('/ventas/cotizacion')
+      .set('Authorization', auth)
+      .send({ canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] })
+      .expect(200);
+    await request(BASE)
+      .post('/ventas')
+      .set('Authorization', auth)
+      .send({
+        canal: 'presencial',
+        items: [{ productoId: productA.id, cantidad: 1 }],
+        pagos: [{ medio: 'transferencia', monto: 11 }],
+      })
+      .expect(400);
+
+    const after = await counter();
+    expect(of(after, companyA.id).cotizaciones).toBe(of(before, companyA.id).cotizaciones + 1);
+    expect(of(after, companyA.id).cobrosRechazados).toBe(
+      of(before, companyA.id).cobrosRechazados + 1,
+    );
+    expect(of(after, companyB.id)).toMatchObject({
+      cotizaciones: of(before, companyB.id).cotizaciones,
+      cobrosRechazados: of(before, companyB.id).cobrosRechazados,
+    });
+    expect(Object.keys(after[0] ?? {}).sort((x, y) => x.localeCompare(y))).toEqual(
+      ['businessId', 'cobrosRechazados', 'cotizaciones', 'dia', 'updatedAt'].sort((x, y) =>
+        x.localeCompare(y),
+      ),
+    );
   });
 
   it('SV7-H-18d: POST /ventas con pagos que superan el total → 400 PAGO_EXCEDE_SALDO y nada persiste', async () => {

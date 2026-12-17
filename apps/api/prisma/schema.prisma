@@ -721,6 +721,7 @@ model Empresa {
   Usuario                 Usuario[]
   UserEmpresa             UserEmpresa[]
   Venta                   Venta[]
+  VentaContadorDiario     VentaContadorDiario[]
   PhoneNumber             PhoneNumber[]
   SMSAlert                SMSAlert[]
   NotificationPreference  NotificationPreference[]
@@ -3492,4 +3493,18 @@ enum EstadoPropuestaCatalogo {
   PENDIENTE
   APROBADA
   RECHAZADA
+}
+
+/// D-SAL-13 (SSD-SAL-001 §37.3, C then A): daily totals of the sale process that leave no row of
+/// their own — quotes and rejected payment attempts — per business and Argentina day. Only counts:
+/// no person, no amounts, no product.
+model VentaContadorDiario {
+  businessId       String
+  dia              DateTime @db.Date
+  cotizaciones     Int      @default(0)
+  cobrosRechazados Int      @default(0)
+  updatedAt        DateTime @updatedAt
+  Empresa          Empresa  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([businessId, dia])
 }
