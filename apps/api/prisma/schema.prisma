@@ -60,7 +60,7 @@ model ArqueoCaja {
   autorizacionId                                String?
   fechaArqueo                                   DateTime      @default(now())
   /// D-CASH-11 (Owner, 2026-12-15): optional count by denomination, [{ denominacion, cantidad }].
-  detalleBilletes   Json?
+  detalleBilletes                               Json?
   createdAt                                     DateTime      @default(now())
   updatedAt                                     DateTime      @updatedAt
   usuarioEntranteId                             String
@@ -141,21 +141,21 @@ model Autorizacion {
 }
 
 model Caja {
-  id             String           @id @default(uuid())
-  businessId     String           @unique
-  nombre         String           @default("Caja Principal")
-  fondoFijo      Decimal          @db.Decimal(18, 2)
-  estado         EstadoCaja       @default(CERRADA)
+  id               String           @id @default(uuid())
+  businessId       String           @unique
+  nombre           String           @default("Caja Principal")
+  fondoFijo        Decimal          @db.Decimal(18, 2)
+  estado           EstadoCaja       @default(CERRADA)
   /// D-CASH-02 (Owner, 2026-12-15): a count whose difference is above this amount needs an authorization.
-  umbralDiferencia Decimal        @default(5000) @db.Decimal(18, 2)
+  umbralDiferencia Decimal          @default(5000) @db.Decimal(18, 2)
   /// D-CASH-21 (Owner, 2026-12-15): hour (0-23, Argentina) at which the business day starts.
-  inicioDiaHora Int @default(0)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  AperturaCaja   AperturaCaja[]
-  ArqueoCaja     ArqueoCaja[]
-  Empresa        Empresa          @relation(fields: [businessId], references: [id])
-  MovimientoCaja MovimientoCaja[]
+  inicioDiaHora    Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  AperturaCaja     AperturaCaja[]
+  ArqueoCaja       ArqueoCaja[]
+  Empresa          Empresa          @relation(fields: [businessId], references: [id])
+  MovimientoCaja   MovimientoCaja[]
 
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
   @@unique([businessId, id])
@@ -480,16 +480,16 @@ model ConversationReadState {
 }
 
 model CuentaCorriente {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   businessId String
-  clienteId String
-  saldo     Decimal  @default(0) @db.Decimal(18, 2)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Cliente   Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Empresa   Empresa  @relation(fields: [businessId], references: [id])
-  Deuda     Deuda[]
-  Pago      Pago[]
+  clienteId  String
+  saldo      Decimal  @default(0) @db.Decimal(18, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Cliente    Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa    Empresa  @relation(fields: [businessId], references: [id])
+  Deuda      Deuda[]
+  Pago       Pago[]
 
   @@unique([businessId, clienteId])
   /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
@@ -747,18 +747,18 @@ model Empresa {
 }
 
 model AnalyticsEvent {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   businessId String
-  userId    String?
-  eventType String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
-  eventName String // e.g., 'checkout_started', 'product_viewed'
-  category  String? // e.g., 'sales', 'inventory', 'users'
-  timestamp DateTime @default(now())
-  metadata  Json? // {productId, quantity, value, customerId, orderId, errorMessage, duration, ...}
-  sessionId String? // For session-based tracking
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Empresa   Empresa  @relation(fields: [businessId], references: [id])
+  userId     String?
+  eventType  String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
+  eventName  String // e.g., 'checkout_started', 'product_viewed'
+  category   String? // e.g., 'sales', 'inventory', 'users'
+  timestamp  DateTime @default(now())
+  metadata   Json? // {productId, quantity, value, customerId, orderId, errorMessage, duration, ...}
+  sessionId  String? // For session-based tracking
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Empresa    Empresa  @relation(fields: [businessId], references: [id])
 
   @@index([businessId, eventType, timestamp])
   @@index([businessId, userId, timestamp])
@@ -1031,27 +1031,27 @@ model MessagingReadPreference {
 }
 
 model MovimientoCaja {
-  id             String        @id @default(uuid())
-  businessId     String
-  cajaId         String
-  aperturaCajaId String?
-  usuarioId      String
-  tipo           String
-  monto          Decimal       @db.Decimal(18, 2)
-  descripcion    String?
-  referenciaId   String?
+  id                   String          @id @default(uuid())
+  businessId           String
+  cajaId               String
+  aperturaCajaId       String?
+  usuarioId            String
+  tipo                 String
+  monto                Decimal         @db.Decimal(18, 2)
+  descripcion          String?
+  referenciaId         String?
   /// D-CASH-08 (Owner, 2026-12-15): this movement reverses that one (opposite sign, same amount).
   revierteMovimientoId String?
   /// BR-CASH-031 / DM-CASH-02: a retried manual movement with the same key returns the first one
   /// (unique per Business, like Pago's).
-  idempotencyKey String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  AperturaCaja   AperturaCaja? @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Caja           Caja          @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario        Usuario       @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Revierte       MovimientoCaja? @relation("MovimientoCaja_reversion", fields: [businessId, revierteMovimientoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  RevertidoPor   MovimientoCaja? @relation("MovimientoCaja_reversion")
+  idempotencyKey       String?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  AperturaCaja         AperturaCaja?   @relation(fields: [businessId, aperturaCajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja                 Caja            @relation(fields: [businessId, cajaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario              Usuario         @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Revierte             MovimientoCaja? @relation("MovimientoCaja_reversion", fields: [businessId, revierteMovimientoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  RevertidoPor         MovimientoCaja? @relation("MovimientoCaja_reversion")
 
   @@unique([businessId, id])
   /// A movement is reversed at most once.
@@ -1221,16 +1221,16 @@ model Pedido {
 /// Fase 5 (OR-B4-054) — where the courier was while carrying an order, every few seconds, so the
 /// customer sees the path done. Deleted after 30 days.
 model PosicionRepartidor {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   businessId String
-  pedidoId  String
-  usuarioId String
-  lat       Float
-  lng       Float
-  createdAt DateTime @default(now())
-  Empresa   Empresa  @relation(fields: [businessId], references: [id])
-  Pedido    Pedido   @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  pedidoId   String
+  usuarioId  String
+  lat        Float
+  lng        Float
+  createdAt  DateTime @default(now())
+  Empresa    Empresa  @relation(fields: [businessId], references: [id])
+  Pedido     Pedido   @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario    Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
   @@index([businessId, pedidoId, createdAt])
@@ -1732,39 +1732,42 @@ model Tipo {
 /// Deleting a whole business deletes its locations (OR-B4-050, the only exception to ADR-DAT-020
 /// D3); a location that still holds lots cannot be deleted.
 model Ubicacion {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   businessId String
-  nombre    String
-  principal Boolean  @default(false)
-  activo    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Empresa   Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  Lote      Lote[]
+  nombre     String
+  principal  Boolean  @default(false)
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Empresa    Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Lote       Lote[]
 
   @@unique([businessId, id])
   @@unique([businessId, nombre])
 }
 
 model User {
-  id            String       @id @default(uuid())
-  email         String       @unique
-  nombre        String
-  passwordHash  String?
-  googleId      String?      @unique
-  fotoUrl       String?
+  id             String           @id @default(uuid())
+  email          String           @unique
+  nombre         String
+  passwordHash   String?
+  googleId       String?          @unique
+  fotoUrl        String?
   /// Profile photo (Owner, 2026-12-11): a stored copy (`perfiles/...`), never Google's link.
-  fotoKey       String?
+  fotoKey        String?
   /// The person chose it (uploaded or removed): a later Google sign-in leaves it alone.
-  fotoPropia    Boolean      @default(false)
+  fotoPropia     Boolean          @default(false)
   /// The Google link the current copy came from, to fetch again only when it changes.
-  fotoOrigenUrl String?
-  usuarioId     String?      @unique
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  Membership    Membership[]
-  Reaction      Reaction[]
-  Comprador     Comprador?
+  fotoOrigenUrl  String?
+  usuarioId      String?          @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  Membership     Membership[]
+  Reaction       Reaction[]
+  Comprador      Comprador?
+  NetworkProfile NetworkProfile?
+  UserCapability UserCapability[]
+  AliasHistorial AliasHistorial[]
 }
 
 model Usuario {
@@ -1825,8 +1828,8 @@ model Usuario {
 
 /// Notification Preferences - User notification settings and delivery preferences
 model NotificationPreference {
-  id        String @id @default(uuid())
-  usuarioId String
+  id         String @id @default(uuid())
+  usuarioId  String
   businessId String
 
   /// Channel settings
@@ -1861,16 +1864,16 @@ model NotificationPreference {
 
 /// Notification Digest - Batched notifications sent at scheduled intervals
 model NotificationDigest {
-  id        String       @id @default(uuid())
-  usuarioId String
+  id         String       @id @default(uuid())
+  usuarioId  String
   businessId String
-  period    DigestPeriod
-  startDate DateTime
-  endDate   DateTime
-  summary   Json /// { orders: 5, messages: 12, inventory: 3 }
-  content   String /// HTML digest content
-  sentAt    DateTime?
-  openedAt  DateTime?
+  period     DigestPeriod
+  startDate  DateTime
+  endDate    DateTime
+  summary    Json /// { orders: 5, messages: 12, inventory: 3 }
+  content    String /// HTML digest content
+  sentAt     DateTime?
+  openedAt   DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1883,12 +1886,12 @@ model NotificationDigest {
 }
 
 model UserEmpresa {
-  id        String   @id @default(uuid())
-  usuarioId String
+  id         String   @id @default(uuid())
+  usuarioId  String
   businessId String
-  role      String   @default("owner") // owner, admin, user, editor
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role       String   @default("owner") // owner, admin, user, editor
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   Usuario Usuario @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa Empresa @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -1913,14 +1916,14 @@ model PasswordResetToken {
 }
 
 model UsuarioPermiso {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   businessId String
-  usuarioId String
-  permisoId String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  Permiso   Permiso  @relation(fields: [permisoId], references: [id])
-  Usuario   Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  usuarioId  String
+  permisoId  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Permiso    Permiso  @relation(fields: [permisoId], references: [id])
+  Usuario    Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([usuarioId, permisoId])
 }
@@ -2601,9 +2604,6 @@ enum EstadoCampaign {
 
 // P11-1: Payment Gateway Models
 
-
-
-
 /// OR-B4-044 — second factor (TOTP app) of a staff account. One row per account that started
 /// enrolling; `confirmedAt` null = not active yet. The secret is encrypted (MFA_SECRET_KEY,
 /// AES-256-GCM); recovery codes are stored as SHA-256 hashes; `lastStep` stops a code from being
@@ -2817,10 +2817,10 @@ model RolNegocio {
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
 model RolNegocioPermiso {
   businessId String
-  rolId     String
-  permiso   String
-  createdAt DateTime   @default(now())
-  Rol       RolNegocio @relation(fields: [businessId, rolId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  rolId      String
+  permiso    String
+  createdAt  DateTime   @default(now())
+  Rol        RolNegocio @relation(fields: [businessId, rolId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([rolId, permiso])
   @@index([businessId])
@@ -3429,4 +3429,57 @@ model VentaContadorDiario {
   Empresa          Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([businessId, dia])
+}
+
+/// SSD-PRF-001 (Wapsell Red, N1) — the person's network profile. Owner type P (person): row-level
+/// security by `app.user_id`. Born PRIVADO; never exposes email, phone or birth date (BR-PRF-009).
+model NetworkProfile {
+  userId           String    @id
+  /// 3-30 of [a-z0-9._], lowercase, unique on the platform (BR-PRF-002, CHECK in the migration).
+  alias            String    @unique
+  aliasCambiadoAt  DateTime?
+  nombreVisible    String
+  bio              String    @default("")
+  zonaProvincia    String?
+  zonaLocalidad    String?
+  /// PRIVADO | PUBLICO (D-RED-04: private by default).
+  visibilidad      String    @default("PRIVADO")
+  /// ACTIVO | SUSPENDIDO | ANONIMIZADO.
+  estado           String    @default("ACTIVO")
+  suspensionMotivo String?
+  /// Declared birth date for the 18+ rule (D-PRF-02 A). Never public.
+  fechaNacimiento  DateTime? @db.Date
+  publicadoAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  User             User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+/// SSD-PRF-001 — a capability the person turned on (CREADOR, CANDIDATO). Owner type P.
+model UserCapability {
+  id         String   @id @default(uuid())
+  userId     String
+  /// CREADOR | CANDIDATO.
+  tipo       String
+  /// ACTIVA | PAUSADA | SUSPENDIDA.
+  estado     String   @default("ACTIVA")
+  /// Set by the platform only (suspensions).
+  motivo     String?
+  activadaAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  User       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, tipo])
+}
+
+/// SSD-PRF-001 (D-PRF-03) — an alias left behind stays reserved for its person for 90 days, so
+/// nobody takes it right away to pass as them. Owner type P.
+model AliasHistorial {
+  alias     String   @id
+  userId    String
+  liberaAt  DateTime
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
 }
