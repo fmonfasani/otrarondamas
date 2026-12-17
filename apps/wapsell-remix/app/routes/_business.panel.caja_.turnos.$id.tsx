@@ -35,13 +35,17 @@ export interface ShiftDetail {
     contadoPor: string | null;
     recibio: string | null;
     estado: 'AUTORIZADO' | 'RECHAZADO' | 'SIN_DECISION';
+    /** BR-CASH-041: counted and closed by one person, with nobody else able to receive the register. */
+    sinRelevo?: boolean;
+    motivoSinRelevo?: string | null;
   }>;
 }
 
 const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion']);
 
 /** How a count ended, in words. */
-export function countState(estado: ShiftDetail['arqueos'][number]['estado']) {
+export function countState(estado: ShiftDetail['arqueos'][number]['estado'], sinRelevo = false) {
+  if (sinRelevo) return { tone: 'secondary' as const, label: 'Sin relevo' };
   if (estado === 'AUTORIZADO') return { tone: 'success' as const, label: 'Diferencia autorizada' };
   if (estado === 'RECHAZADO') return { tone: 'danger' as const, label: 'Diferencia rechazada' };
   return { tone: 'muted' as const, label: 'Sin autorización' };
@@ -142,7 +146,7 @@ export default function CashShift() {
               </thead>
               <tbody>
                 {shift.arqueos.map((count) => {
-                  const state = countState(count.estado);
+                  const state = countState(count.estado, count.sinRelevo);
                   return (
                     <tr key={count.id}>
                       <td>{formatDateTime(count.fechaArqueo)}</td>
@@ -154,6 +158,7 @@ export default function CashShift() {
                       <td>
                         <StatusPill tone={state.tone}>{state.label}</StatusPill>
                         {count.motivoRechazo ? ` ${count.motivoRechazo}` : ''}
+                        {count.motivoSinRelevo ? ` ${count.motivoSinRelevo}` : ''}
                       </td>
                     </tr>
                   );

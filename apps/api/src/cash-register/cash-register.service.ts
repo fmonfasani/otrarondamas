@@ -18,6 +18,7 @@ import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { ReverseMovementDto } from './dto/reverse-movement.dto';
 import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
 
 // D-CASH-02 (Owner, 2026-12-15): each business sets its own threshold (Caja.umbralDiferencia,
@@ -227,6 +228,8 @@ export class CashRegisterService {
             autorizacionId: true,
             rechazadoAt: true,
             motivoRechazo: true,
+            sinRelevo: true,
+            motivoSinRelevo: true,
             Usuario_ArqueoCaja_usuarioIdToUsuario: { select: { nombre: true } },
             Usuario_ArqueoCaja_usuarioEntranteIdToUsuario: { select: { nombre: true } },
           },
@@ -286,9 +289,11 @@ export class CashRegisterService {
         autorizacionId: true,
         rechazadoAt: true,
         fechaArqueo: true,
+        sinRelevo: true,
       },
     });
-    if (!last || last.autorizacionId || last.rechazadoAt) return null;
+    // D-CASH-22: a count without relief carries its reason instead of a third person's decision.
+    if (!last || last.autorizacionId || last.rechazadoAt || last.sinRelevo) return null;
     if (!overThreshold(last.diferencia, threshold)) return null;
     return {
       id: last.id,
@@ -537,15 +542,29 @@ export class CashRegisterService {
     const db = this.prismaFactory.forCompany(companyId);
     const people = await db.usuario.findMany({
       where: { activo: true, id: { not: outgoingUserId } },
-      select: { id: true, nombre: true, pinCajaHash: true },
+      select: { id: true, nombre: true, pinCajaHash: true, rol: true },
       orderBy: { nombre: 'asc' },
     });
     // D-CASH-05: the hash never leaves the service; the panel only needs to know it exists.
+    // D-CASH-22: puedeAbrirCaja tells the panel whether a count without relief applies.
     return people.map((person) => ({
       id: person.id,
       nombre: person.nombre,
       tienePin: Boolean(person.pinCajaHash),
+      puedeAbrirCaja: hasCanonicalPermission(person.rol, 'CASH_OPEN'),
     }));
+  }
+
+  /**
+   * BR-CASH-041 / D-CASH-22: whether someone else in the business could receive the register,
+   * meaning an active person, other than whoever counts, whose role holds CASH_OPEN.
+   */
+  private async hasRelief(companyId: string, userId: string): Promise<boolean> {
+    const others = await this.prismaFactory.forCompany(companyId).usuario.findMany({
+      where: { activo: true, id: { not: userId } },
+      select: { rol: true },
+    });
+    return others.some((person) => hasCanonicalPermission(person.rol, 'CASH_OPEN'));
   }
 
   async listMovements(companyId: string) {
@@ -594,6 +613,7 @@ export class CashRegisterService {
             diferencia: true,
             autorizacionId: true,
             rechazadoAt: true,
+            sinRelevo: true,
           },
         },
         _count: { select: { MovimientoCaja: true } },
@@ -614,7 +634,21 @@ export class CashRegisterService {
   }
 
   async countCash(dto: RegisterCashCountDto, companyId: string, outgoingUserId: string) {
-    if (dto.usuarioEntranteId === outgoingUserId) {
+    // D-CASH-22 / BR-CASH-041 (Owner, 2026-12-17): count without relief.
+    const alone = dto.sinRelevo === true;
+    const motivoSinRelevo = dto.motivoSinRelevo?.trim() || undefined;
+    if (alone && (dto.usuarioEntranteId || dto.pinEntrante)) {
+      throw new BadRequestException('Un arqueo sin relevo no lleva quien recibe ni PIN.');
+    }
+    if (!alone && motivoSinRelevo) {
+      throw new BadRequestException(
+        'El motivo sin relevo solo corresponde a un arqueo sin relevo.',
+      );
+    }
+    if (motivoSinRelevo && motivoSinRelevo.length < 3) {
+      throw new BadRequestException('El motivo tiene que tener al menos 3 caracteres.');
+    }
+    if (!alone && dto.usuarioEntranteId === outgoingUserId) {
       // RF-09: 'confirmed by outgoing and incoming seller' — two different
       // people. A user cannot self-confirm the cash count (same principle that
       // D-06 applies to Autorizacion: no agent/user authorizes themselves).
@@ -628,13 +662,35 @@ export class CashRegisterService {
 
     await this.getCashRegisterForCompany(companyId);
     const db = this.prismaFactory.forCompany(companyId);
-    // Verify that the incoming user exists and belongs to the same company
-    // (Usuario is indeed covered by companyScopeExtension).
-    const incomingUser = await db.usuario.findUnique({ where: { id: dto.usuarioEntranteId } });
-    if (!incomingUser) {
-      throw new NotFoundException('Usuario entrante no encontrado');
+    let receiver: { id: string; nombre: string };
+    if (alone) {
+      // With someone else able to receive the register, the two-person count stays (BR-CASH-017).
+      if (await this.hasRelief(companyId, outgoingUserId)) {
+        throw new BadRequestException(
+          'Hay otra persona del equipo que puede recibir la caja: el arqueo lo confirma quien recibe, con su PIN.',
+        );
+      }
+      const counter = await db.usuario.findUnique({
+        where: { id: outgoingUserId },
+        select: { id: true, nombre: true },
+      });
+      if (!counter) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
+      receiver = counter;
+    } else {
+      if (!dto.usuarioEntranteId) {
+        throw new BadRequestException('Elegí quién recibe el turno.');
+      }
+      // Verify that the incoming user exists and belongs to the same company
+      // (Usuario is indeed covered by companyScopeExtension).
+      const incomingUser = await db.usuario.findUnique({ where: { id: dto.usuarioEntranteId } });
+      if (!incomingUser) {
+        throw new NotFoundException('Usuario entrante no encontrado');
+      }
+      await this.checkIncomingPin(companyId, incomingUser, dto.pinEntrante ?? '');
+      receiver = incomingUser;
     }
-    await this.checkIncomingPin(companyId, incomingUser, dto.pinEntrante);
 
     return db.$transaction(async (tx) => {
       // The same row lock is taken by every cash write (cash-lock.ts). Whichever
@@ -650,6 +706,7 @@ export class CashRegisterService {
         previous &&
         !previous.autorizacionId &&
         !previous.rechazadoAt &&
+        !previous.sinRelevo &&
         overThreshold(previous.diferencia, lockedCashRegister.umbralDiferencia)
       ) {
         throw new ConflictException(
@@ -689,7 +746,14 @@ export class CashRegisterService {
       // (blocked) instead of inventing an automatic authorization: that would
       // explicitly violate D-06 ('no agent or automatic process can authorize
       // itself').
-      const requiresAuthorization = overThreshold(difference, lockedCashRegister.umbralDiferencia);
+      const over = overThreshold(difference, lockedCashRegister.umbralDiferencia);
+      // BR-CASH-041: without relief nobody else can decide; the reason takes the decision's place.
+      if (alone && over && !motivoSinRelevo) {
+        throw new BadRequestException(
+          'La diferencia supera el tope de la caja: escribí el motivo para registrar el arqueo sin relevo.',
+        );
+      }
+      const requiresAuthorization = over && !alone;
 
       const cashCount = await tx.arqueoCaja.create({
         data: {
@@ -697,7 +761,9 @@ export class CashRegisterService {
           cajaId: lockedCashRegister.id,
           aperturaCajaId: opening.id,
           usuarioId: outgoingUserId,
-          usuarioEntranteId: dto.usuarioEntranteId,
+          usuarioEntranteId: receiver.id,
+          sinRelevo: alone,
+          ...(motivoSinRelevo ? { motivoSinRelevo } : {}),
           fondoFijoContado: opening.montoInicial,
           efectivoVentasContado: cashSales,
           efectivoDeudasContado: debtsCash,
@@ -724,7 +790,8 @@ export class CashRegisterService {
         entidad: 'ArqueoCaja',
         entidadId: cashCount.id,
         despues: {
-          persona: incomingUser.nombre,
+          persona: receiver.nombre,
+          ...(alone ? { sinRelevo: true, motivoSinRelevo: motivoSinRelevo ?? null } : {}),
           efectivoEsperado: expectedCash,
           efectivoContado: dto.efectivoContado,
           diferencia: difference,
@@ -759,6 +826,9 @@ export class CashRegisterService {
     }
     if (cashCount.autorizacionId) {
       throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
+    }
+    if (cashCount.sinRelevo) {
+      throw new BadRequestException('Este arqueo es sin relevo: no necesita autorización.');
     }
 
     // Credentials first (bcrypt, outside the lock). D-CASH-03: neither the requester nor
@@ -824,6 +894,9 @@ export class CashRegisterService {
     });
     if (!cashCount) {
       throw new NotFoundException('Arqueo no encontrado');
+    }
+    if (cashCount.sinRelevo) {
+      throw new BadRequestException('Este arqueo es sin relevo: no necesita autorización.');
     }
     const rejecter = await this.authorizationsService.verifyAuthorizer(
       companyId,
@@ -910,6 +983,9 @@ export class CashRegisterService {
     if (!current || current.autorizacionId) {
       throw new BadRequestException('Este arqueo ya tiene una autorización registrada.');
     }
+    if (current.sinRelevo) {
+      throw new BadRequestException('Este arqueo es sin relevo: no necesita autorización.');
+    }
     if (current.rechazadoAt) {
       throw new BadRequestException('Este arqueo ya fue rechazado.');
     }
@@ -944,7 +1020,9 @@ export class CashRegisterService {
       }
       if (
         overThreshold(lastCashCount.diferencia, register?.umbralDiferencia) &&
-        !lastCashCount.autorizacionId
+        !lastCashCount.autorizacionId &&
+        // D-CASH-22: a count without relief over the threshold already carries its reason.
+        !lastCashCount.sinRelevo
       ) {
         // INV-08: 'a closing with a difference above the threshold requires
         // authorization'. Without it, this blocks the closing instead of

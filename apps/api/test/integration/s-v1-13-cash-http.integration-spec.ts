@@ -50,8 +50,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
   let companyA: { id: string };
   let companyB: { id: string };
+  // BR-CASH-041: a business where the person who counts works alone.
+  let companyC: { id: string };
   let cashA: { id: string };
   let cashB: { id: string };
+  let cashC: { id: string };
+  let legacyUserC: { id: string; email: string };
 
   // legacy Usuario rows
   let legacyUserA: { id: string; email: string };
@@ -235,6 +239,15 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       select: { id: true },
     });
 
+    companyC = await prisma.empresa.create({
+      data: {
+        nombre: `S-V1-13 C ${suffix}`,
+        slug: `s-v1-13-cash-http-c-${suffix}`,
+        configuracion: {},
+      },
+      select: { id: true },
+    });
+
     const mkLegacyUser = (companyId: string, tag: string, rol: 'OWNER' | 'VENDEDOR' = 'OWNER') =>
       prisma.usuario.create({
         data: {
@@ -260,6 +273,7 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     legacySuspended = await mkLegacyUser(companyA.id, 'susp');
     legacyUnlinked = await mkLegacyUser(companyA.id, 'sinuser'); // no canonical User
     legacyMulti = await mkLegacyUser(companyA.id, 'multi');
+    legacyUserC = await mkLegacyUser(companyC.id, 'c');
     await seedUsuarioPermissions(
       prisma,
       [
@@ -275,11 +289,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
         legacySuspended.id,
         legacyUnlinked.id,
         legacyMulti.id,
+        legacyUserC.id,
       ],
       [PERM],
     );
     await prisma.usuario.updateMany({
-      where: { businessId: { in: [companyA.id, companyB.id] } },
+      where: { businessId: { in: [companyA.id, companyB.id, companyC.id] } },
       data: { pinCajaHash: await bcrypt.hash(PIN, 4) },
     });
 
@@ -301,7 +316,9 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     const userMulti = await mkUser(legacyMulti.id, 'multi');
     // The incoming user of A also asks for an authorization in CH-22 (D-CASH-03).
     const userA2 = await mkUser(legacyUserA2.id, 'a2');
+    const userC = await mkUser(legacyUserC.id, 'c');
     userIds = [
+      userC.id,
       userA.id,
       userB.id,
       userDivergent.id,
@@ -322,10 +339,15 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     await mkMembership(userMulti.id, companyA.id, 'ACTIVE');
     await mkMembership(userMulti.id, companyB.id, 'ACTIVE');
     await mkMembership(userA2.id, companyA.id, 'ACTIVE');
+    await mkMembership(userC.id, companyC.id, 'ACTIVE');
     // userNoMembership: deliberately no Membership; legacyUnlinked: no canonical User.
 
     cashA = await prisma.caja.create({
       data: { businessId: companyA.id, fondoFijo: 1000 },
+      select: { id: true },
+    });
+    cashC = await prisma.caja.create({
+      data: { businessId: companyC.id },
       select: { id: true },
     });
     cashB = await prisma.caja.create({
@@ -379,8 +401,8 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
   }, 120000);
 
   afterAll(async () => {
-    const companies = [companyA.id, companyB.id];
-    const cashIds = [cashA.id, cashB.id];
+    const companies = [companyA.id, companyB.id, companyC.id];
+    const cashIds = [cashA.id, cashB.id, cashC.id];
     // OR-B4-041: these operations leave audit entries, which restrict deleting the
     // authorizations they cite (ADR-DAT-020): they go first.
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
@@ -833,9 +855,13 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       expect(Object.keys(user).sort((a, b) => a.localeCompare(b))).toEqual([
         'id',
         'nombre',
+        'puedeAbrirCaja',
         'tienePin',
       ]); // never the PIN hash (D-CASH-05)
     }
+    // BR-CASH-041: an OWNER may open the register, so they can relieve whoever counts.
+    const a2 = res.body.find((u: { id: string }) => u.id === legacyUserA2.id);
+    expect(a2.puedeAbrirCaja).toBe(true);
   });
 
   it('CH-21: aislamiento de mutación — A y B no se modifican entre sí (arqueo ajeno por id)', async () => {
@@ -1367,7 +1393,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
 
     const candidates = await call('get', '/caja/turno/candidatos', owner).expect(200);
     const a2 = candidates.body.find((person: { id: string }) => person.id === legacyUserA2.id);
-    expect(a2).toEqual({ id: legacyUserA2.id, nombre: expect.any(String), tienePin: false });
+    expect(a2).toEqual({
+      id: legacyUserA2.id,
+      nombre: expect.any(String),
+      tienePin: false,
+      puedeAbrirCaja: true,
+    });
     const noPin = await count('1234').expect(400);
     expect(noPin.body.message).toMatch(/todavía no creó su PIN/);
 
@@ -1410,6 +1441,73 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       where: { id: legacyUserA2.id },
       data: { pinCajaHash: await bcrypt.hash(PIN, 4) },
     });
+    expect(await snapshotCash(companyB.id)).toBe(beforeB);
+  });
+
+  it('CH-36: arqueo sin relevo (BR-CASH-041) — solo sin otra persona habilitada, motivo si supera el tope, cierra sin autorización', async () => {
+    // With someone else able to open the register, the two-person count stays (BR-CASH-017).
+    const withRelief = await call('post', '/caja/arqueo', bearer(legacyUserA.id, companyA.id, []), {
+      sinRelevo: true,
+      efectivoContado: 0,
+    }).expect(400);
+    expect(withRelief.body.message).toMatch(/otra persona del equipo/);
+
+    const alone = bearer(legacyUserC.id, companyC.id, []);
+    const beforeA = await snapshotCash(companyA.id);
+    const beforeB = await snapshotCash(companyB.id);
+    const mixed = await call('post', '/caja/arqueo', alone, {
+      sinRelevo: true,
+      efectivoContado: 0,
+      usuarioEntranteId: legacyUserC.id,
+      pinEntrante: PIN,
+    }).expect(400);
+    expect(mixed.body.message).toMatch(/no lleva quien recibe ni PIN/);
+    const stray = await call('post', '/caja/arqueo', alone, {
+      usuarioEntranteId: randomUUID(),
+      pinEntrante: PIN,
+      efectivoContado: 0,
+      motivoSinRelevo: 'Sin relevo',
+    }).expect(400);
+    expect(stray.body.message).toMatch(/solo corresponde a un arqueo sin relevo/);
+
+    await call('post', '/caja/apertura', alone, { montoInicial: 10000 }).expect(201);
+    const candidates = await call('get', '/caja/turno/candidatos', alone).expect(200);
+    expect(candidates.body).toEqual([]);
+
+    // Difference −10000 is over the 5000 threshold: the reason is required (3 to 200 characters).
+    const count = (body: object) =>
+      call('post', '/caja/arqueo', alone, { sinRelevo: true, efectivoContado: 0, ...body });
+    const noReason = await count({}).expect(400);
+    expect(noReason.body.message).toMatch(/escribí el motivo/);
+    await count({ motivoSinRelevo: 'ab' }).expect(400);
+    await count({ motivoSinRelevo: 'x'.repeat(201) }).expect(400);
+    const res = await count({ motivoSinRelevo: '  Faltante del vuelto  ' }).expect(201);
+    expect(res.body.requiereAutorizacion).toBe(false);
+    expect(res.body.arqueo.sinRelevo).toBe(true);
+    expect(res.body.arqueo.motivoSinRelevo).toBe('Faltante del vuelto');
+    expect(res.body.arqueo.usuarioId).toBe(legacyUserC.id);
+    expect(res.body.arqueo.usuarioEntranteId).toBe(legacyUserC.id);
+    expect(Number(res.body.arqueo.diferencia)).toBe(-10000);
+
+    const status = await call('get', '/caja/estado', alone).expect(200);
+    expect(status.body.arqueoPendiente).toBeNull();
+    const decision = await call('patch', `/caja/arqueo/${res.body.arqueo.id}/autorizar`, alone, {
+      ...credentialsOf(legacyUserC),
+      motivo: 'S-V1-13 sin relevo',
+    }).expect(400);
+    expect(decision.body.message).toMatch(/sin relevo/);
+
+    const closing = await call('post', '/caja/cierre', alone).expect(201);
+    expect(Number(closing.body.montoFinal)).toBe(0);
+    const shifts = await call('get', '/caja/turnos', alone).expect(200);
+    expect(shifts.body[0].ultimoArqueo.sinRelevo).toBe(true);
+    const detail = await call('get', `/caja/turnos/${shifts.body[0].id}`, alone).expect(200);
+    expect(detail.body.arqueos[0]).toMatchObject({
+      sinRelevo: true,
+      motivoSinRelevo: 'Faltante del vuelto',
+      estado: 'SIN_DECISION',
+    });
+    expect(await snapshotCash(companyA.id)).toBe(beforeA);
     expect(await snapshotCash(companyB.id)).toBe(beforeB);
   });
 });

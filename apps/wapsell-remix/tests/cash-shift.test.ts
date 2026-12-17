@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countState } from '../app/routes/_business.panel.caja_.turnos.$id';
-import { billsFromForm, canReverse, pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
+import { billsFromForm, canReverse, countsAlone, pendingAuthorization, shiftTotals } from '../app/routes/_business.panel.caja';
 
 describe('Caja cards', () => {
   it('adds what came in and what went out, and the cash the drawer should hold', () => {
@@ -80,5 +80,17 @@ describe('Caja: shift detail', () => {
     expect(countState('AUTORIZADO')).toEqual({ tone: 'success', label: 'Diferencia autorizada' });
     expect(countState('RECHAZADO')).toEqual({ tone: 'danger', label: 'Diferencia rechazada' });
     expect(countState('SIN_DECISION').label).toBe('Sin autorización');
+  });
+
+  it('marks a count done alone (BR-CASH-041)', () => {
+    expect(countState('SIN_DECISION', true)).toEqual({ tone: 'secondary', label: 'Sin relevo' });
+  });
+});
+
+describe('Caja: counting alone (BR-CASH-041)', () => {
+  it('counts alone only when nobody else may open the register', () => {
+    expect(countsAlone([])).toBe(true);
+    expect(countsAlone([{ id: 'u-2', nombre: 'Ana', puedeAbrirCaja: false }])).toBe(true);
+    expect(countsAlone([{ id: 'u-2', nombre: 'Ana', puedeAbrirCaja: false }, { id: 'u-3', nombre: 'Leo', puedeAbrirCaja: true }])).toBe(false);
   });
 });
