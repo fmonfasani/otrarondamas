@@ -234,6 +234,7 @@ Rollback:
 | D-IAM2-03 | ¿Qué pasa con los C3 que nunca confirman? | A) Siguen comprando sin Red, indefinidamente · B) Plazo y aviso por email · C) Unión forzada | **A** (C es inseguro) |
 | D-IAM2-04 | Al borrar la cuenta, ¿qué pasa con el perfil de la Red? | A) Se anonimiza junto con el comprador · B) Queda el perfil · C) Se borra todo | **A** (coherente con PR #416 y Play Store) |
 | D-IAM2-05 | ¿Medir en prod con la consulta de §10.1 (solo lectura)? | A) Sí, antes del PR 2 · B) No medir | **A** |
+| D-IAM2-06 | Alta de negocio e invitaciones con un comprador que ya tiene `User` | **A) Reutilizar el `User` de solo-persona** · B) Crear el `User` del comprador recién al usar la Red · C) No consolidar | **A** (aprobada 2026-12-17) |
 
 ## 14. Riesgos
 
@@ -244,7 +245,14 @@ Rollback:
 | Backfill parcial | Idempotente, en seco primero, auditado |
 | Conflicto con las sesiones de otra sesión de trabajo en auth | Coordinar: `auth/` es zona sensible; PRs chicos desde `origin/main` |
 
-## 15. Trazabilidad
+## 15. Hallazgos al implementar (2026-12-17, PR #585)
+
+1. **El registro no puede responder «ya tenés cuenta».** El registro del comprador da la misma respuesta exista o no el email, para no revelar qué emails usa cada persona (`comprador.service.ts`, `register`). Por eso `409 CUENTA_EXISTENTE` (§6, BR-IAM2-001) **no se implementa**. El `User` se crea cuando el email queda probado: al verificar el link, al iniciar sesión con una cuenta verificada o al entrar con Google.
+2. **El alta de negocio y las invitaciones creaban siempre un `User` nuevo.** Con compradores que ya tienen `User`, abrir un negocio daba «ya hay una cuenta con ese email» (`signup.service.ts`, `assertFree`) y aceptar una invitación chocaba por email duplicado (`invitations.service.ts`). Decisión del Owner (2026-12-17, **D-IAM2-06 = A**): esos flujos y el alta desde plataforma **reutilizan el `User` de solo-persona** (sin `usuarioId` ni `Membership`). Un email que ya es de personal sigue sin poder registrar otro negocio.
+3. **Unión al iniciar sesión.** Los compradores verificados de antes reciben su `User` la próxima vez que entran, siempre que nadie tenga ya ese email. Esto reemplaza al backfill del PR 2.
+4. El personal inicia sesión por `Usuario`, nunca por `User`: un `User` de solo-persona no da acceso al panel.
+
+## 16. Trazabilidad
 
 | Regla | Origen | Test |
 |---|---|---|
