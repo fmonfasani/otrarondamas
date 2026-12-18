@@ -6,6 +6,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   Optional,
@@ -51,6 +53,18 @@ import * as path from 'node:path';
  * (OWNER_READ_ONLY mode below): staff whose role holds MESSAGING_MANAGE in the approved
  * matrix — Owner and Admin (OR-B4-027) — and that have a canonical User.
  */
+/** SSD-CRE-001 D-CRE-03 B: who a participant is — team member, store customer or creator. */
+export function participantKind(p: {
+  customerId: string | null;
+  externalUserId?: string | null;
+}): 'STAFF' | 'CUSTOMER' | 'CREATOR' {
+  if (p.externalUserId) return 'CREATOR';
+  return p.customerId ? 'CUSTOMER' : 'STAFF';
+}
+
+/** D-CRE-04 A: new creators a business may contact in 24 hours. */
+export const CREATOR_CONTACTS_PER_DAY = 20;
+
 export function canReadAllConversations(context: BusinessContext): boolean {
   return hasCanonicalPermission(context.role, 'MESSAGING_MANAGE') && context.userId !== null;
 }
@@ -437,6 +451,94 @@ export class MessagingService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+  }
+
+  /**
+   * SSD-CRE-001 §7 (D-CRE-03 B) — «Contactar»: the business's one chat with a creator (a person
+   * of the Red). Reuses it when it exists; otherwise opens a DIRECT chat with the team member
+   * and the creator, associated CREATOR = the creator's User id (unique per business in the DB).
+   * At most 20 new creators a day per business (D-CRE-04 A). Whether the creator is visible to
+   * this business and takes proposals is checked by the caller (CreatorDiscoveryService).
+   */
+  async openCreatorConversation(
+    auth: AuthenticatedUser,
+    creatorUserId: string,
+    now = new Date(),
+  ): Promise<{ conversationId: string; nueva: boolean }> {
+    const context = await this.resolveContext(auth);
+    if (!context.userId)
+      throw new ForbiddenException('Solo el equipo del negocio contacta creadores.');
+    const existing = () =>
+      this.prisma.conversationAssociation.findFirst({
+        where: {
+          businessId: context.businessId,
+          entityType: MessagingAssociationType.CREATOR,
+          entityId: creatorUserId,
+          active: true,
+          Conversation: { deletedAt: null },
+        },
+        select: { conversationId: true },
+      });
+    const found = await existing();
+    if (found) return { conversationId: found.conversationId, nueva: false };
+    const recent = await this.prisma.conversationAssociation.count({
+      where: {
+        businessId: context.businessId,
+        entityType: MessagingAssociationType.CREATOR,
+        createdAt: { gte: new Date(now.getTime() - 86_400_000) },
+      },
+    });
+    if (recent >= CREATOR_CONTACTS_PER_DAY) {
+      throw new HttpException(
+        {
+          code: 'LIMITE_CONTACTOS',
+          message: `Podés contactar hasta ${CREATOR_CONTACTS_PER_DAY} creadores nuevos por día.`,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const conversation = await tx.conversation.create({
+            data: { businessId: context.businessId, type: MessagingConversationType.DIRECT },
+            select: { id: true },
+          });
+          await tx.conversationParticipant.createMany({
+            data: [
+              {
+                conversationId: conversation.id,
+                businessId: context.businessId,
+                userId: context.userId,
+                isAdmin: true,
+              },
+              {
+                conversationId: conversation.id,
+                businessId: context.businessId,
+                externalUserId: creatorUserId,
+              },
+            ],
+          });
+          await tx.conversationAssociation.create({
+            data: {
+              conversationId: conversation.id,
+              businessId: context.businessId,
+              entityType: MessagingAssociationType.CREATOR,
+              entityId: creatorUserId,
+              changedBy: context.userId,
+              reason: 'Contacto desde la Red de creadores',
+            },
+          });
+          return { conversationId: conversation.id, nueva: true };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      // Two «Contactar» at once: the unique index keeps one chat; answer with it.
+      const again = await existing();
+      if (again) return { conversationId: again.conversationId, nueva: false };
+      throw error;
+    }
   }
 
   async createTextMessage(
@@ -2446,11 +2548,25 @@ export class MessagingService {
         id: string;
         userId: string | null;
         customerId: string | null;
+        externalUserId?: string | null;
         isAdmin: boolean;
         joinedAt: Date;
       }>;
     },
   >(conversations: T[], context: BusinessContext) {
+    // SSD-CRE-001 D-CRE-03 B: creators (persons of the Red) are named by their public profile.
+    const externalIds = [
+      ...new Set(
+        conversations.flatMap((c) => c.ConversationParticipant.map((p) => p.externalUserId)),
+      ),
+    ].filter((id): id is string => Boolean(id));
+    const externalProfiles = externalIds.length
+      ? await this.prisma.networkProfile.findMany({
+          where: { userId: { in: externalIds } },
+          select: { userId: true, alias: true, nombreVisible: true },
+        })
+      : [];
+    const externals = new Map(externalProfiles.map((p) => [p.userId, p]));
     const userIds = [
       ...new Set(conversations.flatMap((c) => c.ConversationParticipant.map((p) => p.userId))),
     ].filter((id): id is string => Boolean(id));
@@ -2493,6 +2609,7 @@ export class MessagingService {
               createdAt: true,
               authorUserId: true,
               authorCustomerId: true,
+              authorExternalUserId: true,
             },
           }),
         ),
@@ -2534,10 +2651,14 @@ export class MessagingService {
           id: p.id,
           userId: p.userId,
           customerId: p.customerId,
-          kind: p.customerId ? ('CUSTOMER' as const) : ('STAFF' as const),
-          name: p.customerId
-            ? (customerNames.get(p.customerId) ?? 'Cliente')
-            : (staff.get(p.userId ?? '')?.name ?? 'Equipo'),
+          externalUserId: p.externalUserId ?? null,
+          kind: participantKind(p),
+          name: p.externalUserId
+            ? (externals.get(p.externalUserId)?.nombreVisible ?? 'Creador')
+            : p.customerId
+              ? (customerNames.get(p.customerId) ?? 'Cliente')
+              : (staff.get(p.userId ?? '')?.name ?? 'Equipo'),
+          alias: p.externalUserId ? (externals.get(p.externalUserId)?.alias ?? null) : null,
           role: p.userId ? (staff.get(p.userId)?.role ?? null) : null,
           isAdmin: p.isAdmin,
           isViewer: p === viewer,
@@ -2969,6 +3090,10 @@ export class MessagingService {
           select: { id: true },
         }));
         break;
+      case MessagingAssociationType.CREATOR:
+        // SSD-CRE-001: only «Contactar» creates it (openCreatorConversation), never by hand.
+        exists = false;
+        break;
     }
     if (!exists) {
       throw new NotFoundException('La entidad comercial no existe dentro de este Business');
@@ -3016,6 +3141,13 @@ export class MessagingService {
           select: { estado: true },
         });
         return row ? `Compra · ${row.estado}` : 'Compra no disponible';
+      }
+      case MessagingAssociationType.CREATOR: {
+        const row = await db.networkProfile.findUnique({
+          where: { userId: entityId },
+          select: { alias: true },
+        });
+        return row ? `Creador · @${row.alias}` : 'Creador no disponible';
       }
     }
     return 'Entidad comercial no disponible';

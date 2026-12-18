@@ -137,11 +137,16 @@ export class CreatorDirectoryReader {
 
   /** The creator behind an alias, only when this business may see them; null otherwise. */
   async visibleCreator(businessId: string, alias: string) {
-    const found = await this.prisma.creatorProfile.findFirst({
-      where: { AND: [this.visibleTo(businessId), { User: { NetworkProfile: { is: { alias } } } }] },
-      select: { userId: true },
-    });
+    const found = await this.visible(businessId, alias);
     return found?.userId ?? null;
+  }
+
+  /** The visible creator and whether they take proposals (BR-CRE-008); null otherwise. */
+  async visible(businessId: string, alias: string) {
+    return this.prisma.creatorProfile.findFirst({
+      where: { AND: [this.visibleTo(businessId), { User: { NetworkProfile: { is: { alias } } } }] },
+      select: { userId: true, aceptaPropuestas: true },
+    });
   }
 
   /** Whose alias it is, whatever its state: only to let a business drop its own favorite. */
