@@ -1577,9 +1577,13 @@ model Reaction {
   Message    Message  @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   User       User?    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   Cliente    Cliente? @relation(fields: [customerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: reacted by a person of the Red. Exactly one of userId / customerId / externalUserId (CHECK).
+  externalUserId String?
+  ExternalUser   User?   @relation("ReactionExternal", fields: [externalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([messageId, userId])
   @@unique([messageId, customerId])
+  @@unique([messageId, externalUserId])
   @@index([userId, messageId])
   @@index([businessId, messageId])
 }
@@ -1802,6 +1806,7 @@ model User {
   MessagingStars          MessageStar[]             @relation("StarExternal")
   MessagingPreferences    ConversationPreference[]  @relation("PreferenceExternal")
   MessagingPollVotes      PollVote[]                @relation("PollVoteExternal")
+  MessagingReactions      Reaction[]                @relation("ReactionExternal")
 }
 
 model Usuario {

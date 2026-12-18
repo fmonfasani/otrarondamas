@@ -79,6 +79,7 @@ describe('SSD-CRE-001 — la persona de la Red en el chat (base de datos)', () =
     const where = { businessId: { in: [cafe, pizzeria] } };
     await system.scheduledMessage.deleteMany({ where });
     await system.messageStar.deleteMany({ where });
+    await system.reaction.deleteMany({ where });
     await system.messageReadReceipt.deleteMany({ where });
     await system.conversationPreference.deleteMany({ where });
     await system.message.deleteMany({ where });
@@ -170,6 +171,31 @@ describe('SSD-CRE-001 — la persona de la Red en el chat (base de datos)', () =
       system.conversationPreference.create({
         data: { conversationId: conversation, businessId: cafe },
       }),
+    );
+  });
+
+  it('a reaction takes the person of the Red: one per message, exactly one owner', async () => {
+    await system.reaction.create({
+      data: { messageId: message, businessId: cafe, externalUserId: creator, emoji: '👍' },
+    });
+    await rejects(
+      system.reaction.create({
+        data: { messageId: message, businessId: cafe, externalUserId: creator, emoji: '❤️' },
+      }),
+    );
+    await rejects(
+      system.reaction.create({
+        data: {
+          messageId: message,
+          businessId: cafe,
+          externalUserId: creator,
+          userId: staffUser,
+          emoji: '🔥',
+        },
+      }),
+    );
+    await rejects(
+      system.reaction.create({ data: { messageId: message, businessId: cafe, emoji: '😮' } }),
     );
   });
 
