@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { MessagingService } from '../messaging/messaging.service';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import {
@@ -21,6 +23,7 @@ export class CreatorDiscoveryService {
     private readonly directory: CreatorDirectoryReader,
     private readonly profiles: PublicProfileReader,
     private readonly companies: CompanyScopedPrismaService,
+    private readonly messaging: MessagingService,
   ) {}
 
   private async favoriteIds(businessId: string): Promise<Set<string>> {
@@ -64,6 +67,23 @@ export class CreatorDiscoveryService {
     ]);
     if (!profile?.creador) throw new NotFoundException('Este creador no existe o no está visible.');
     return { ...profile, favorito: favorites.has(userId) };
+  }
+
+  /**
+   * §7 «Contactar» (D-CRE-03 B): opens or reuses the business's chat with the creator. A blocked,
+   * hidden or missing creator is the same 404 (D-CRE-07); one not taking proposals is 409
+   * (BR-CRE-008); more than 20 new creators a day is 429 (D-CRE-04, in MessagingService).
+   */
+  async contact(user: AuthenticatedUser, businessId: string, rawAlias: string) {
+    const creator = await this.directory.visible(businessId, normalizeAlias(rawAlias));
+    if (!creator) throw new NotFoundException('Este creador no existe o no está visible.');
+    if (!creator.aceptaPropuestas) {
+      throw new ConflictException({
+        code: 'NO_ACEPTA_PROPUESTAS',
+        message: 'Este creador no está tomando propuestas por ahora.',
+      });
+    }
+    return this.messaging.openCreatorConversation(user, creator.userId);
   }
 
   async addFavorite(businessId: string, rawAlias: string) {

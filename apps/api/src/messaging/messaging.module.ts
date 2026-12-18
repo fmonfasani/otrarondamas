@@ -57,5 +57,7 @@ import { MessagingInboxController } from './messaging-inbox.controller';
     MessagingInboxService,
     ScheduledMessagesSender,
   ],
+  // SSD-CRE-001: «Contactar» (network-profiles) opens the business's chat with a creator.
+  exports: [MessagingService],
 })
 export class MessagingModule {}

@@ -35,6 +35,8 @@ export interface SerializableMessage {
   content: string | null;
   authorUserId: string | null;
   authorCustomerId: string | null;
+  /** SSD-CRE-001 D-CRE-03 B: written by a person of the Red (a creator). */
+  authorExternalUserId?: string | null;
   replyToMessageId: string | null;
   createdAt: Date | string;
   editedAt?: Date | string | null;
@@ -162,6 +164,7 @@ export interface MessageWire {
   content: string | null;
   authorUserId: string | null;
   authorCustomerId: string | null;
+  authorExternalUserId: string | null;
   replyToMessageId: string | null;
   createdAt: string;
   editedAt: string | null;
@@ -269,6 +272,7 @@ export function toMessageWire(message: SerializableMessage): MessageWire {
     content: message.content,
     authorUserId: message.authorUserId,
     authorCustomerId: message.authorCustomerId,
+    authorExternalUserId: message.authorExternalUserId ?? null,
     replyToMessageId: message.replyToMessageId,
     createdAt: toIso(message.createdAt) as string,
     editedAt: toIso(message.editedAt),

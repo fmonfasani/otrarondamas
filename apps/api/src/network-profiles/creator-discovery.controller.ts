@@ -26,6 +26,7 @@ const text = (raw: string | undefined, max = 80) => raw?.trim().slice(0, max) ||
  *   GET    /red/creadores?rubro&provincia&localidad&red&q&favoritos&page   CREATORS_VIEW
  *   GET    /red/creadores/:alias                                           CREATORS_VIEW
  *   POST   /red/creadores/:alias/favorito · DELETE                          CREATORS_MANAGE
+ *   POST   /red/creadores/:alias/contactar                                 CREATORS_MANAGE
  */
 @ApiTags('red-creadores-panel')
 @ApiBearerAuth()
@@ -72,6 +73,14 @@ export class CreatorDiscoveryController {
   @Get(':alias')
   async showcase(@CurrentUser() user: AuthenticatedUser, @Param('alias') alias: string) {
     return this.discovery.showcase(await this.businessOf(user), alias);
+  }
+
+  /** §7: opens or reuses the chat with the creator → { conversationId, nueva }. */
+  @CanonicalPermission('CREATORS_MANAGE')
+  @Post(':alias/contactar')
+  @HttpCode(HttpStatus.OK)
+  async contact(@CurrentUser() user: AuthenticatedUser, @Param('alias') alias: string) {
+    return this.discovery.contact(user, await this.businessOf(user), alias);
   }
 
   @CanonicalPermission('CREATORS_MANAGE')
