@@ -205,13 +205,13 @@ const MESSAGES_PAGE_MAX = 100;
 
 /** E4 — like WhatsApp: a message can be edited for 15 minutes and deleted for everyone for 2 days. */
 /** E5 — a voice note's length as the recorder measured it, kept within sane bounds. */
-function voiceSeconds(value: number | undefined): number | null {
+export function voiceSeconds(value: number | undefined): number | null {
   if (value === undefined || !Number.isFinite(value) || value <= 0) return null;
   return Math.min(Math.round(value), 3600);
 }
 
 /** E5 — what to say when a file is over the limit of its kind. */
-function tooBigMessage(kind: { mimeType: string; type: string }) {
+export function tooBigMessage(kind: { mimeType: string; type: string }) {
   if (kind.mimeType.startsWith('video/')) return 'El video puede pesar hasta 64 MB.';
   if (kind.type === 'VOICE') return 'La nota de voz es demasiado larga.';
   return 'El archivo puede pesar hasta 10 MB.';
@@ -266,20 +266,38 @@ export function groupReactions(
 /** Composer stage 2 — polls: at most 10 options; what a screen sees (counts, never who voted). */
 const POLL_MAX_OPTIONS = 10;
 
-function pollView(
+export function pollView(
   poll: {
     id: string;
     messageId: string;
     question: string;
     multiple: boolean;
     Options: { id: string; text: string }[];
-    Votes: { optionId: string; voterUserId: string | null; voterCustomerId: string | null }[];
+    Votes: {
+      optionId: string;
+      voterUserId: string | null;
+      voterCustomerId: string | null;
+      voterExternalUserId?: string | null;
+    }[];
   },
-  viewer: { userId: string | null; customerId: string | null },
+  viewer: { userId: string | null; customerId: string | null; externalUserId?: string | null },
 ) {
-  const mine = (v: { voterUserId: string | null; voterCustomerId: string | null }) =>
-    viewer.userId ? v.voterUserId === viewer.userId : v.voterCustomerId === viewer.customerId;
-  const voters = new Set(poll.Votes.map((v) => v.voterUserId ?? `c:${v.voterCustomerId}`));
+  const mine = (v: (typeof poll.Votes)[number]) => {
+    if (viewer.externalUserId) return v.voterExternalUserId === viewer.externalUserId;
+    return viewer.userId
+      ? v.voterUserId === viewer.userId
+      : v.voterCustomerId === viewer.customerId;
+  };
+  // SSD-CRE-001: a creator who voted counts as one more voter (never mixed with a customer).
+  const voters = new Set(
+    poll.Votes.map((v) =>
+      v.voterUserId
+        ? `u:${v.voterUserId}`
+        : v.voterExternalUserId
+          ? `x:${v.voterExternalUserId}`
+          : `c:${v.voterCustomerId}`,
+    ),
+  );
   return {
     id: poll.id,
     messageId: poll.messageId,
@@ -1599,7 +1617,14 @@ export class MessagingService {
         question: true,
         multiple: true,
         Options: { orderBy: { position: 'asc' }, select: { id: true, text: true } },
-        Votes: { select: { optionId: true, voterUserId: true, voterCustomerId: true } },
+        Votes: {
+          select: {
+            optionId: true,
+            voterUserId: true,
+            voterCustomerId: true,
+            voterExternalUserId: true,
+          },
+        },
       },
     });
     return polls.map((poll) => pollView(poll, context));
