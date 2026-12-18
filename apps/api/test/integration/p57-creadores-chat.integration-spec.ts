@@ -381,4 +381,44 @@ describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
       .attach('archivo', Buffer.from('MZ not a photo'), 'virus.exe')
       .expect(400);
   });
+
+  it('reacts to a message; the business sees the creator among the reactions', async () => {
+    const page = (await asPerson('juana').get(`/red/chats/${chatId}/mensajes`).expect(200)).body;
+    const first = page.mensajes[0].id;
+    await asPerson('juana')
+      .put(`/red/chats/${chatId}/mensajes/${first}/reaccion`)
+      .send({ emoji: '👍' })
+      .expect(200);
+    await asPerson('juana')
+      .put(`/red/chats/${chatId}/mensajes/${first}/reaccion`)
+      .send({ emoji: '❤️' })
+      .expect(200);
+    const mine = (await asPerson('juana').get(`/red/chats/${chatId}/mensajes`).expect(200)).body;
+    expect(mine.mensajes[0].reacciones).toEqual([{ emoji: '❤️', cantidad: 1, mia: true }]);
+    const res = await request(BASE)
+      .get(`/messaging/conversations/${chatId}/messages`)
+      .set('Authorization', auth.owner)
+      .expect(200);
+    const list = Array.isArray(res.body) ? res.body : res.body.messages;
+    const seen = list.find((m: { id: string }) => m.id === first);
+    expect(seen.reacciones).toEqual([
+      expect.objectContaining({
+        emoji: '❤️',
+        cantidad: 1,
+        mia: false,
+        autores: [expect.objectContaining({ externalUserId: creators.juana, userId: null })],
+      }),
+    ]);
+    await asPerson('juana')
+      .put(`/red/chats/${chatId}/mensajes/${first}/reaccion`)
+      .send({ emoji: 'hola' })
+      .expect(400);
+    await asPerson('ocupada')
+      .put(`/red/chats/${chatId}/mensajes/${first}/reaccion`)
+      .send({ emoji: '👍' })
+      .expect(404);
+    await asPerson('juana').del(`/red/chats/${chatId}/mensajes/${first}/reaccion`).expect(200);
+    const gone = (await asPerson('juana').get(`/red/chats/${chatId}/mensajes`).expect(200)).body;
+    expect(gone.mensajes[0].reacciones).toEqual([]);
+  });
 });

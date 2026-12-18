@@ -76,7 +76,12 @@ export interface ReactionGroup {
   emoji: string;
   cantidad: number;
   mia: boolean;
-  autores: Array<{ userId: string | null; customerId: string | null }>;
+  autores: Array<{
+    userId: string | null;
+    customerId: string | null;
+    /** SSD-CRE-001: a person of the Red (creator). */
+    externalUserId?: string | null;
+  }>;
 }
 
 export interface SerializableAttachment {

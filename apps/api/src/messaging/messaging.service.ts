@@ -244,17 +244,28 @@ function quotedKind(message: { Attachment: Array<{ mimeType: string }> }): Reply
 
 /** E4 — the reactions of a message grouped by emoji, most used first. */
 export function groupReactions(
-  reactions: Array<{ emoji: string; userId: string | null; customerId: string | null }>,
-  viewer: { userId: string | null; customerId: string | null },
+  reactions: Array<{
+    emoji: string;
+    userId: string | null;
+    customerId: string | null;
+    externalUserId?: string | null;
+  }>,
+  viewer: { userId: string | null; customerId: string | null; externalUserId?: string | null },
 ): ReactionGroup[] {
   const groups = new Map<string, ReactionGroup>();
   for (const r of reactions) {
     const group = groups.get(r.emoji) ?? { emoji: r.emoji, cantidad: 0, mia: false, autores: [] };
     group.cantidad += 1;
-    group.autores.push({ userId: r.userId, customerId: r.customerId });
+    // The creator's key only when a creator reacted: the team's and customers' shape is unchanged.
+    group.autores.push({
+      userId: r.userId,
+      customerId: r.customerId,
+      ...(r.externalUserId ? { externalUserId: r.externalUserId } : {}),
+    });
     if (
-      (viewer.userId !== null && r.userId === viewer.userId) ||
-      (viewer.customerId !== null && r.customerId === viewer.customerId)
+      (viewer.userId != null && r.userId === viewer.userId) ||
+      (viewer.customerId != null && r.customerId === viewer.customerId) ||
+      (viewer.externalUserId != null && r.externalUserId === viewer.externalUserId)
     ) {
       group.mia = true;
     }
@@ -734,7 +745,12 @@ export class MessagingService {
       replyToMessageId: string | null;
       content: string | null;
       Attachment: unknown[];
-      Reaction: Array<{ emoji: string; userId: string | null; customerId: string | null }>;
+      Reaction: Array<{
+        emoji: string;
+        userId: string | null;
+        customerId: string | null;
+        externalUserId?: string | null;
+      }>;
       MessageStar?: unknown[];
     },
   >(messages: T[], context: BusinessContext, joinedAt?: Date) {

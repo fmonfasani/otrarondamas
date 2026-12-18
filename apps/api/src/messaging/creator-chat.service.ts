@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   ServiceUnavailableException,
   NotFoundException,
@@ -12,7 +13,13 @@ import * as path from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { cleanFileName, isServableChatFile, sniffChatFile } from './chat-files';
 import { toMessageWire } from './message-serializer';
-import { pollView, tooBigMessage, voiceSeconds } from './messaging.service';
+import {
+  groupReactions,
+  isReactionEmoji,
+  pollView,
+  tooBigMessage,
+  voiceSeconds,
+} from './messaging.service';
 
 export const CREATOR_CHAT_PAGE = 50;
 /** Pinned chats on top of the creator's list, like the team's inbox. */
@@ -166,6 +173,9 @@ export class CreatorChatService {
         include: {
           Attachment: { where: { deletedAt: null } },
           MessageStar: { where: { externalUserId: userId }, select: { id: true } },
+          Reaction: {
+            select: { emoji: true, userId: true, customerId: true, externalUserId: true },
+          },
         },
       }),
     ]);
@@ -182,6 +192,12 @@ export class CreatorChatService {
           mio: m.authorExternalUserId === userId,
           autor: m.authorExternalUserId === userId ? 'YO' : 'NEGOCIO',
           destacado: m.MessageStar.length > 0,
+          // Counts and «mine» only: who else reacted stays inside the business.
+          reacciones: groupReactions(m.Reaction, {
+            userId: null,
+            customerId: null,
+            externalUserId: userId,
+          }).map(({ emoji, cantidad, mia }) => ({ emoji, cantidad, mia })),
         };
       }),
     };
@@ -577,5 +593,29 @@ export class CreatorChatService {
       filename: attachment.filename,
       mimeType: attachment.mimeType,
     };
+  }
+
+  /**
+   * E4 — reacts to a message (or takes the reaction back with null): one per person and message,
+   * another emoji replaces it; never on a system notice.
+   */
+  async react(userId: string, conversationId: string, messageId: string, emoji: string | null) {
+    const p = await this.participation(userId, conversationId);
+    const message = await this.visibleMessage(p, messageId);
+    if (message.type === 'SYSTEM')
+      throw new ForbiddenException('Los avisos automáticos no llevan reacciones');
+    if (emoji === null) {
+      await this.prisma.reaction.deleteMany({
+        where: { messageId, businessId: p.businessId, externalUserId: userId },
+      });
+    } else {
+      if (!isReactionEmoji(emoji)) throw new BadRequestException('Elegí un emoji');
+      await this.prisma.reaction.upsert({
+        where: { messageId_externalUserId: { messageId, externalUserId: userId } },
+        create: { messageId, businessId: p.businessId, emoji, externalUserId: userId },
+        update: { emoji, createdAt: new Date() },
+      });
+    }
+    return { id: messageId, conversationId };
   }
 }
