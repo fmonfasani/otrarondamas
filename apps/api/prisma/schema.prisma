@@ -399,6 +399,10 @@ model ConversationParticipant {
   Cliente               Cliente?               @relation(fields: [customerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Membership            Membership?            @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
   ConversationReadState ConversationReadState?
+  /// SSD-CRE-001 D-CRE-03 (Owner 2026-12-17, option B): a person of the Wapsell Red (a creator)
+  /// in a business's chat. Exactly one of userId / customerId / externalUserId (CHECK).
+  externalUserId        String?
+  ExternalUser          User?                  @relation("ParticipantExternal", fields: [externalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   /// E2: lets ConversationReadState carry the business in its reference (ADR-DAT-020).
   @@unique([id, businessId])
@@ -406,6 +410,7 @@ model ConversationParticipant {
   @@index([businessId, userId])
   @@index([conversationId, joinedAt])
   @@index([conversationId, leftAt])
+  @@index([externalUserId])
 }
 
 /// E6 — how one team member keeps a chat in their own inbox, like WhatsApp: pinned on top,
@@ -415,15 +420,20 @@ model ConversationPreference {
   id             String       @id @default(uuid())
   businessId     String
   conversationId String
-  userId         String
+  /// Null for a person of the Red (externalUserId).
+  userId         String?
   pinnedAt       DateTime?
   archivedAt     DateTime?
   mutedUntil     DateTime?
   updatedAt      DateTime     @updatedAt
   Conversation   Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Membership     Membership   @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership     Membership?  @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: mute / pin / archive of a person of the Red. Exactly one of userId / externalUserId (CHECK).
+  externalUserId String?
+  ExternalUser   User?        @relation("PreferenceExternal", fields: [externalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([conversationId, userId])
+  @@unique([conversationId, externalUserId])
   @@index([businessId, userId])
 }
 
@@ -956,58 +966,66 @@ model Membership {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Message {
-  id                 String               @id @default(uuid())
-  conversationId     String
-  businessId         String
-  authorUserId       String?
-  authorCustomerId   String?
-  sequence           BigInt
-  clientMessageId    String
-  type               MessagingMessageType
-  content            String?
-  createdAt          DateTime             @default(now())
-  deliveredAt        DateTime?
-  readAt             DateTime?
-  editedAt           DateTime?
-  deletedAt          DateTime?
-  deletedByUserId    String?
-  replyToMessageId   String?
+  id                   String               @id @default(uuid())
+  conversationId       String
+  businessId           String
+  authorUserId         String?
+  authorCustomerId     String?
+  sequence             BigInt
+  clientMessageId      String
+  type                 MessagingMessageType
+  content              String?
+  createdAt            DateTime             @default(now())
+  deliveredAt          DateTime?
+  readAt               DateTime?
+  editedAt             DateTime?
+  deletedAt            DateTime?
+  deletedByUserId      String?
+  replyToMessageId     String?
   /// E4: sent with «Reenviar» from another chat (the bubble says «Reenviado»).
-  forwarded          Boolean              @default(false)
+  forwarded            Boolean              @default(false)
   /// E6b: the greeting or the away message the store sends by itself («Mensaje automático»).
-  automatic          Boolean              @default(false)
-  Attachment         Attachment[]
-  Cliente            Cliente?             @relation(fields: [authorCustomerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Membership         Membership?          @relation(fields: [authorUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Conversation       Conversation         @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  MessageReadReceipt MessageReadReceipt[]
-  Reaction           Reaction[]
-  MessageStar        MessageStar[]
-  Poll               Poll?
+  automatic            Boolean              @default(false)
+  Attachment           Attachment[]
+  Cliente              Cliente?             @relation(fields: [authorCustomerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership           Membership?          @relation(fields: [authorUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Conversation         Conversation         @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  MessageReadReceipt   MessageReadReceipt[]
+  Reaction             Reaction[]
+  MessageStar          MessageStar[]
+  Poll                 Poll?
+  /// SSD-CRE-001: written by a person of the Red (CHECK: at most one author column).
+  authorExternalUserId String?
+  ExternalAuthor       User?                @relation("MessageExternalAuthor", fields: [authorExternalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([conversationId, clientMessageId, authorCustomerId])
   @@unique([conversationId, clientMessageId, authorUserId])
   @@unique([conversationId, sequence])
   @@unique([id, businessId])
+  @@unique([conversationId, clientMessageId, authorExternalUserId])
   @@index([businessId, conversationId, createdAt])
   @@index([conversationId, deletedAt])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model MessageReadReceipt {
-  id         String      @id @default(uuid())
-  messageId  String
-  businessId String
-  userId     String?
-  customerId String?
-  readAt     DateTime    @default(now())
-  Empresa    Empresa     @relation(fields: [businessId], references: [id])
-  Cliente    Cliente?    @relation(fields: [customerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Message    Message     @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Membership Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  id             String      @id @default(uuid())
+  messageId      String
+  businessId     String
+  userId         String?
+  customerId     String?
+  readAt         DateTime    @default(now())
+  Empresa        Empresa     @relation(fields: [businessId], references: [id])
+  Cliente        Cliente?    @relation(fields: [customerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Message        Message     @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership     Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: read by a person of the Red.
+  externalUserId String?
+  ExternalUser   User?       @relation("ReceiptExternal", fields: [externalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([messageId, customerId])
   @@unique([messageId, userId])
+  @@unique([messageId, externalUserId])
   @@index([businessId, customerId])
   @@index([businessId, messageId])
   @@index([businessId, userId])
@@ -1568,15 +1586,20 @@ model Reaction {
 
 /// E4 — a message a team member starred (⭐): personal, only they see it in «Destacados».
 model MessageStar {
-  id         String     @id @default(uuid())
-  messageId  String
-  businessId String
-  userId     String
-  createdAt  DateTime   @default(now())
-  Message    Message    @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Membership Membership @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  id             String      @id @default(uuid())
+  messageId      String
+  businessId     String
+  /// Null when a person of the Red starred it (externalUserId).
+  userId         String?
+  createdAt      DateTime    @default(now())
+  Message        Message     @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership     Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: starred by a person of the Red. Exactly one of userId / externalUserId (CHECK).
+  externalUserId String?
+  ExternalUser   User?       @relation("StarExternal", fields: [externalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([messageId, userId])
+  @@unique([messageId, externalUserId])
   @@index([businessId, userId, createdAt])
 }
 
@@ -1770,8 +1793,15 @@ model User {
   NetworkProfile NetworkProfile?
   CreatorProfile CreatorProfile?
 
-  UserCapability UserCapability[]
-  AliasHistorial AliasHistorial[]
+  UserCapability          UserCapability[]
+  AliasHistorial          AliasHistorial[]
+  /// SSD-CRE-001 D-CRE-03 B: the person in businesses' chats as a person of the Red.
+  MessagingParticipations ConversationParticipant[] @relation("ParticipantExternal")
+  MessagingMessages       Message[]                 @relation("MessageExternalAuthor")
+  MessagingReceipts       MessageReadReceipt[]      @relation("ReceiptExternal")
+  MessagingStars          MessageStar[]             @relation("StarExternal")
+  MessagingPreferences    ConversationPreference[]  @relation("PreferenceExternal")
+  MessagingPollVotes      PollVote[]                @relation("PollVoteExternal")
 }
 
 model Usuario {
@@ -2188,6 +2218,8 @@ enum MessagingAssociationType {
   SALE
   PRODUCT
   PURCHASE
+  /// SSD-CRE-001 D-CRE-03: the chat of a business with a creator (entityId = the creator's User id).
+  CREATOR
 }
 
 enum MessagingConversationType {
@@ -2234,18 +2266,22 @@ model PollOption {
 
 /// A vote: the option, and the team member (User id) or the store customer who chose it.
 model PollVote {
-  id              String     @id @default(uuid())
-  businessId      String
-  pollId          String
-  optionId        String
-  voterUserId     String?
-  voterCustomerId String?
-  createdAt       DateTime   @default(now())
-  Poll            Poll       @relation(fields: [pollId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Option          PollOption @relation(fields: [optionId, pollId, businessId], references: [id, pollId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  id                  String     @id @default(uuid())
+  businessId          String
+  pollId              String
+  optionId            String
+  voterUserId         String?
+  voterCustomerId     String?
+  createdAt           DateTime   @default(now())
+  Poll                Poll       @relation(fields: [pollId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Option              PollOption @relation(fields: [optionId, pollId, businessId], references: [id, pollId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: voted by a person of the Red (CHECK: exactly one voter).
+  voterExternalUserId String?
+  ExternalVoter       User?      @relation("PollVoteExternal", fields: [voterExternalUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([optionId, voterUserId])
   @@unique([optionId, voterCustomerId])
+  @@unique([optionId, voterExternalUserId])
   @@index([pollId])
 }
 
@@ -2255,21 +2291,23 @@ model PollVote {
 /// CANCELADO, FALLIDO. Sending uses a fixed retry key, so a restart never sends it twice.
 /// Its conversation cannot be deleted while it exists (ADR-DAT-020: restricted, like Message).
 model ScheduledMessage {
-  id               String       @id @default(uuid())
-  businessId       String
-  conversationId   String
+  id                   String       @id @default(uuid())
+  businessId           String
+  conversationId       String
   /// The team member (legacy Usuario id) or the store customer who wrote it; exactly one is set.
-  authorUsuarioId  String?
-  authorCustomerId String?
-  content          String
-  sendAt           DateTime
-  estado           String       @default("PENDIENTE")
-  messageId        String?
-  error            String?
-  claimedAt        DateTime?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
-  Conversation     Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  authorUsuarioId      String?
+  authorCustomerId     String?
+  content              String
+  sendAt               DateTime
+  estado               String       @default("PENDIENTE")
+  messageId            String?
+  error                String?
+  claimedAt            DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  Conversation         Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  /// SSD-CRE-001: scheduled by a person of the Red (CHECK: exactly one author).
+  authorExternalUserId String?
 
   @@unique([id, businessId])
   @@index([estado, sendAt])
