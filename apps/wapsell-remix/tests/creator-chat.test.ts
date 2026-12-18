@@ -112,6 +112,19 @@ describe('SSD-CRE-001 PR 4 — la conversación habla con /red/chats', () => {
     });
   });
 
+  it('reacts with an emoji and takes it back with an empty one', async () => {
+    const chat = '/chats/11111111-1111-4111-8111-111111111111';
+    const msg = '33333333-3333-4333-8333-333333333333';
+    expect((await act({ intent: 'reaccionar', messageId: msg, emoji: '❤️' }))[0]).toMatchObject({
+      path: `${chat}/mensajes/${msg}/reaccion`,
+      init: { method: 'PUT', body: { emoji: '❤️' } },
+    });
+    expect((await act({ intent: 'reaccionar', messageId: msg, emoji: '' }))[0]).toMatchObject({
+      path: `${chat}/mensajes/${msg}/reaccion`,
+      init: { method: 'DELETE' },
+    });
+  });
+
   it('never calls the API for an empty text or a message id that is not a UUID', async () => {
     expect(await act({ intent: 'enviar', content: '   ' })).toEqual([]);
     expect(await act({ intent: 'destacar', messageId: '../../otra', on: 'si' })).toEqual([]);

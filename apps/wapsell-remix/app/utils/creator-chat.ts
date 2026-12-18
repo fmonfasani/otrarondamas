@@ -26,6 +26,8 @@ export type CreatorMessage = {
   mio: boolean;
   autor: 'YO' | 'NEGOCIO';
   destacado?: boolean;
+  /** Counts and «mine» only: who else reacted stays inside the business. */
+  reacciones?: { emoji: string; cantidad: number; mia: boolean }[];
   aviso?: boolean;
   adjuntos?: CreatorAttachment[];
 };
