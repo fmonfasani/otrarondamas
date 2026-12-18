@@ -1,14 +1,15 @@
 import {
   data,
+  redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
-import { Eye, Heart, MapPin, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
+import { Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
-import { apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Page } from '~/utils/panel-list';
 import type { loader as businessLoader } from './_business';
 
@@ -135,8 +136,20 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const alias = String(form.get('alias') ?? '').trim();
-  const save = form.get('intent') === 'guardar';
+  const intent = form.get('intent');
+  const save = intent === 'guardar';
   if (!alias) return data<ActionData>({ ok: false, message: 'Elegí un creador.' }, { status: 400 });
+  if (intent === 'contactar') {
+    // §7: opens the chat with the creator (or the one already open) and goes to Mensajes.
+    try {
+      const chat = await apiRequest<{ conversationId: string }>(token, `/red/creadores/${encodeURIComponent(alias)}/contactar`, { method: 'POST' });
+      return redirect(`/panel/mensajes?c=${encodeURIComponent(chat.conversationId)}`);
+    } catch (error) {
+      if (error instanceof Response) throw error;
+      const message = error instanceof ApiError ? error.message : 'No pudimos abrir el chat. Probá de nuevo.';
+      return data<ActionData>({ ok: false, message }, { status: error instanceof ApiError ? error.status : 500 });
+    }
+  }
   const done = await settle(
     apiRequest(token, `/red/creadores/${encodeURIComponent(alias)}/favorito`, { method: save ? 'POST' : 'DELETE' }),
   );
@@ -144,6 +157,20 @@ export async function action({ request }: ActionFunctionArgs) {
     return data<ActionData>({ ok: false, message: 'No pudimos guardar el cambio. Puede que tu rol no lo permita.' }, { status: 400 });
   }
   return data<ActionData>({ ok: true, message: save ? 'Lo guardamos en favoritos.' : 'Lo quitamos de favoritos.' });
+}
+
+/** §7 — «Contactar»: opens (or reuses) the business's chat with the creator. */
+export function ContactButton({ alias, accepts, busy }: Readonly<{ alias: string; accepts: boolean; busy: boolean }>) {
+  return (
+    <Form method="post" className="ws-inline-form">
+      <input type="hidden" name="alias" value={alias} />
+      <input type="hidden" name="intent" value="contactar" />
+      <button className="ws-button ws-button--auto ws-button--primary" disabled={busy || !accepts} title={accepts ? undefined : 'No está tomando propuestas por ahora'}>
+        <MessageCircle size={16} aria-hidden="true" />
+        Contactar
+      </button>
+    </Form>
+  );
 }
 
 function FavoriteButton({ alias, favorito, busy }: Readonly<{ alias: string; favorito: boolean; busy: boolean }>) {
@@ -325,7 +352,12 @@ export default function CreadoresPage() {
                 </ul>
               </div>
             )}
-            {canManage && <FavoriteButton alias={s.alias} favorito={s.favorito} busy={busy} />}
+            {canManage && (
+              <div className="ws-context__group">
+                <ContactButton alias={s.alias} accepts={s.creador.aceptaPropuestas} busy={busy} />
+                <FavoriteButton alias={s.alias} favorito={s.favorito} busy={busy} />
+              </div>
+            )}
           </aside>
         )}
       </div>
