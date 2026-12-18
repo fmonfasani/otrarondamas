@@ -294,6 +294,11 @@ export default function MiPerfilRed() {
               Armar mi vidriera de creador
             </Link>
           )}
+          {mine.capacidades.some((c) => c.tipo === 'CREADOR') && (
+            <Link className="ws-button" to="/cuenta/red/chats">
+              Mis chats con negocios
+            </Link>
+          )}
         </section>
       )}
 
