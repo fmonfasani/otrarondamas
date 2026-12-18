@@ -270,6 +270,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
         conversationId: true,
         authorUserId: true,
         authorCustomerId: true,
+        authorExternalUserId: true,
         type: true,
         content: true,
         deletedAt: true,
@@ -411,7 +412,16 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     businessId: string;
     authorUserId: string | null;
     authorCustomerId: string | null;
+    authorExternalUserId?: string | null;
   }) {
+    // SSD-CRE-001: a creator is named by their public profile.
+    if (message.authorExternalUserId) {
+      const profile = await this.prisma.networkProfile.findUnique({
+        where: { userId: message.authorExternalUserId },
+        select: { nombreVisible: true },
+      });
+      return profile?.nombreVisible ?? 'Un creador';
+    }
     if (message.authorCustomerId) {
       const customer = await this.prisma.cliente.findFirst({
         where: { id: message.authorCustomerId, businessId: message.businessId },

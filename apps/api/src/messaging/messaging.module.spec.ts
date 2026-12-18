@@ -12,6 +12,17 @@ await jest.unstable_mockModule('../authorizations/authorizations.module', () => 
   AuthorizationsModule: class AuthorizationsModuleMock {},
 }));
 
+// SSD-CRE-001: the creator's chat reads the buyer session with CompradorService, which lives in
+// the whole AuthModule (Google OAuth config). Same reason: a stand-in that exports only that.
+const { Module } = await import('@nestjs/common');
+const { CompradorService } = await import('../auth/comprador/comprador.service');
+class AuthModuleMock {}
+Module({
+  providers: [{ provide: CompradorService, useValue: { personOf: jest.fn() } }],
+  exports: [CompradorService],
+})(AuthModuleMock);
+await jest.unstable_mockModule('../auth/auth.module', () => ({ AuthModule: AuthModuleMock }));
+
 await jest.unstable_mockModule('./messaging.gateway', () => ({
   MessagingGateway: class MessagingGatewayMock {},
 }));

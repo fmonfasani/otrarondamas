@@ -2,6 +2,9 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 import { Module } from '@nestjs/common';
 import { MercadoPagoModule } from '../payments/mercadopago/mercadopago.module';
 import { AuthJwtModule } from '../auth/auth-jwt.module';
+import { AuthModule } from '../auth/auth.module';
+import { CreatorChatController } from './creator-chat.controller';
+import { CreatorChatService } from './creator-chat.service';
 import { BusinessContextModule } from '../business-context/business-context.module';
 import { MembershipRevocationModule } from '../membership/membership-revocation.module';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -36,6 +39,8 @@ import { MessagingInboxController } from './messaging-inbox.controller';
 @Module({
   imports: [
     AuthJwtModule,
+    // SSD-CRE-001: CompradorService turns the buyer session into its person.
+    AuthModule,
     ProfilePhotoModule,
     BusinessContextModule,
     MembershipRevocationModule,
@@ -49,13 +54,20 @@ import { MessagingInboxController } from './messaging-inbox.controller';
     // OR-B4-055: the chat's order is paid with Mercado Pago before it exists.
     MercadoPagoModule,
   ],
-  controllers: [MessagingController, CustomerChatController, MessagingInboxController],
+  controllers: [
+    MessagingController,
+    CustomerChatController,
+    MessagingInboxController,
+    // SSD-CRE-001 §7: the creator's side of the chats (App Cliente, buyer session).
+    CreatorChatController,
+  ],
   providers: [
     MessagingService,
     MessagingGateway,
     MessagingAlertsService,
     MessagingInboxService,
     ScheduledMessagesSender,
+    CreatorChatService,
   ],
   // SSD-CRE-001: «Contactar» (network-profiles) opens the business's chat with a creator.
   exports: [MessagingService],
