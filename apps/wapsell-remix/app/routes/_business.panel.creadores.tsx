@@ -1,0 +1,334 @@
+import {
+  data,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
+import { Eye, Heart, MapPin, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
+import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { requireAuth } from '~/services/auth.server';
+import { apiRequest, settle } from '~/services/api.server';
+import type { Page } from '~/utils/panel-list';
+import type { loader as businessLoader } from './_business';
+
+export const meta: MetaFunction = () => [{ title: 'Creadores · Wapsell' }];
+export const handle = { pageHeader: true };
+
+const PAGE_SIZE = 20;
+
+/** D-CRE-02 A: the platform's niches (seeded by migration 20261218050000_creadores_red). */
+export const RUBROS = [
+  ['gastronomia', 'Gastronomía'],
+  ['moda', 'Moda'],
+  ['belleza', 'Belleza'],
+  ['hogar', 'Hogar'],
+  ['tecnologia', 'Tecnología'],
+  ['mascotas', 'Mascotas'],
+  ['deportes', 'Deportes'],
+  ['infantil', 'Infantil'],
+  ['salud', 'Salud'],
+  ['autos', 'Autos'],
+  ['viajes', 'Viajes'],
+  ['arte', 'Arte'],
+  ['educacion', 'Educación'],
+  ['humor', 'Humor'],
+  ['barrio', 'Local / barrio'],
+] as const;
+
+export const REDES: Record<string, string> = {
+  INSTAGRAM: 'Instagram',
+  TIKTOK: 'TikTok',
+  YOUTUBE: 'YouTube',
+  FACEBOOK: 'Facebook',
+  X: 'X',
+  OTRA: 'Otra red',
+};
+
+type Zona = { provincia: string | null; localidad: string | null } | null;
+export interface CreatorRow {
+  alias: string;
+  nombreVisible: string;
+  zona: Zona;
+  titular: string;
+  aceptaPropuestas: boolean;
+  rubros: { id: string; nombre: string }[];
+  redes: { red: string; seguidoresDeclarados: number | null }[];
+  precios: { desde: string; hasta: string } | null;
+  favorito: boolean;
+}
+interface SearchResult {
+  total: number;
+  pagina: number;
+  porPagina: number;
+  creadores: CreatorRow[];
+}
+interface Showcase {
+  alias: string;
+  nombreVisible: string;
+  bio: string;
+  zona: Zona;
+  favorito: boolean;
+  creador: {
+    titular: string;
+    presentacion: string;
+    aceptaPropuestas: boolean;
+    rubros: { id: string; nombre: string }[];
+    redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string }[];
+    servicios: { titulo: string; descripcion: string; formato: string; precioDesde: string | null; plazoDias: number | null }[];
+    portfolio: { url: string | null; titulo: string; marcaMencionada: string | null }[];
+  };
+}
+
+const pesos = (value: string) => `$ ${Number(value).toLocaleString('es-AR', { maximumFractionDigits: 0 })}`;
+const zonaText = (z: Zona) => [z?.localidad, z?.provincia].filter(Boolean).join(', ');
+const seguidores = (n: number | null) => (n == null ? '' : ` · ${n.toLocaleString('es-AR')}`);
+
+/** The panel's page shape, from the API's total (the API pages by 20). */
+export function pageOf<T>(rows: T[], total: number, page: number): Page<T> {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  return { rows, page, pages, total, from, to: total === 0 ? 0 : Math.min(total, from + rows.length - 1) };
+}
+
+/** The API query for the list, from the page URL (the Favoritos tab only lists favorites). */
+export function searchQuery(url: URL, onlyFavorites: boolean): string {
+  const query = new URLSearchParams();
+  for (const name of ['q', 'rubro', 'provincia', 'red']) {
+    const value = url.searchParams.get(name)?.trim();
+    if (value) query.set(name, value);
+  }
+  const page = Number(url.searchParams.get('pagina'));
+  if (Number.isInteger(page) && page > 1) query.set('page', String(page));
+  if (onlyFavorites) query.set('favoritos', '1');
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+/**
+ * SSD-CRE-001 CRE-V01/V02 — the business finds creators of the Wapsell Red (list + showcase) and
+ * keeps its favorites (tab Favoritos, same screen). CREATORS_VIEW to see, CREATORS_MANAGE to save.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const url = new URL(request.url);
+  const onlyFavorites = url.pathname.endsWith('/favoritos');
+  const selected = url.searchParams.get('c');
+  const [result, favorites, showcase] = await Promise.all([
+    settle(apiRequest<SearchResult>(token, `/red/creadores${searchQuery(url, onlyFavorites)}`)),
+    settle(apiRequest<SearchResult>(token, '/red/creadores?favoritos=1')),
+    selected ? settle(apiRequest<Showcase>(token, `/red/creadores/${encodeURIComponent(selected)}`)) : null,
+  ]);
+  return data({
+    onlyFavorites,
+    failed: result === null,
+    page: pageOf(result?.creadores ?? [], result?.total ?? 0, result?.pagina ?? 1),
+    favoritesTotal: favorites?.total ?? 0,
+    selected,
+    showcase,
+  });
+}
+
+type ActionData = { ok: boolean; message: string };
+
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const alias = String(form.get('alias') ?? '').trim();
+  const save = form.get('intent') === 'guardar';
+  if (!alias) return data<ActionData>({ ok: false, message: 'Elegí un creador.' }, { status: 400 });
+  const done = await settle(
+    apiRequest(token, `/red/creadores/${encodeURIComponent(alias)}/favorito`, { method: save ? 'POST' : 'DELETE' }),
+  );
+  if (done === null) {
+    return data<ActionData>({ ok: false, message: 'No pudimos guardar el cambio. Puede que tu rol no lo permita.' }, { status: 400 });
+  }
+  return data<ActionData>({ ok: true, message: save ? 'Lo guardamos en favoritos.' : 'Lo quitamos de favoritos.' });
+}
+
+function FavoriteButton({ alias, favorito, busy }: Readonly<{ alias: string; favorito: boolean; busy: boolean }>) {
+  return (
+    <Form method="post" className="ws-inline-form">
+      <input type="hidden" name="alias" value={alias} />
+      <input type="hidden" name="intent" value={favorito ? 'quitar' : 'guardar'} />
+      <button className={`ws-button ws-button--auto ${favorito ? 'ws-button--outline' : 'ws-button--primary'}`} disabled={busy}>
+        <Heart size={16} aria-hidden="true" fill={favorito ? 'currentColor' : 'none'} />
+        {favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+      </button>
+    </Form>
+  );
+}
+
+export default function CreadoresPage() {
+  const d = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const busy = useNavigation().state !== 'idle';
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
+  const canManage = ['OWNER', 'ADMIN'].includes(layout?.user.rol ?? '');
+  const withSelected = (alias: string | null) => {
+    const next = new URLSearchParams(params);
+    if (alias) next.set('c', alias);
+    else next.delete('c');
+    const text = next.toString();
+    return text ? `${pathname}?${text}` : pathname;
+  };
+  const rows = d.page.rows;
+  const s = d.showcase;
+
+  return (
+    <div className="ws-page ws-page--wide">
+      <PageHeader
+        eyebrow="Red"
+        title={d.onlyFavorites ? 'Creadores favoritos' : 'Creadores'}
+        lead="Encontrá creadores de contenido de la Red de Wapsell para promocionar tu negocio."
+      />
+      <KpiCards
+        label="Resumen de creadores"
+        items={[
+          { icon: Users, tone: 'blue', value: d.page.total, label: d.onlyFavorites ? 'Favoritos' : 'Creadores encontrados' },
+          { icon: Heart, tone: 'orange', value: d.favoritesTotal, label: 'Guardados en favoritos', to: '/panel/creadores/favoritos' },
+          { icon: Sparkles, tone: 'green', value: rows.filter((r) => r.aceptaPropuestas).length, label: 'Toman propuestas', note: '(en esta página)' },
+          { icon: Tag, tone: 'neutral', value: rows.filter((r) => r.precios).length, label: 'Con precio publicado', note: '(en esta página)' },
+        ]}
+      />
+
+      <div aria-live="polite">
+        {result && !result.ok && <p className="ws-alert" role="alert">{result.message}</p>}
+        {result?.ok && <output className="ws-success-note">{result.message}</output>}
+      </div>
+
+      <div className={`ws-catalog ws-catalog--two${s ? ' has-editor' : ''}`}>
+        <section className="ws-card ws-card--table" aria-label="Creadores">
+          <FilterBar
+            search={{ placeholder: 'Buscar por nombre, @alias o titular', value: params.get('q') ?? '' }}
+            selects={[
+              { name: 'rubro', label: 'Rubro', icon: Tag, value: params.get('rubro') ?? '', options: [{ value: '', label: 'Todos los rubros' }, ...RUBROS.map(([value, label]) => ({ value, label }))] },
+              { name: 'red', label: 'Red', icon: Share2, value: params.get('red') ?? '', options: [{ value: '', label: 'Todas las redes' }, ...Object.entries(REDES).map(([value, label]) => ({ value, label }))] },
+            ]}
+          />
+          {d.failed ? (
+            <p className="ws-alert" role="alert">No pudimos cargar los creadores. Puede que tu rol no tenga acceso.</p>
+          ) : rows.length === 0 ? (
+            <div className="ws-empty">
+              <p>{d.onlyFavorites ? 'Todavía no guardaste creadores.' : 'No encontramos creadores con esos filtros.'}</p>
+            </div>
+          ) : (
+            <div className="ws-table-wrap">
+              <table className="ws-table ws-table--list">
+                <thead>
+                  <tr>
+                    <th scope="col">Creador</th>
+                    <th scope="col">Rubros</th>
+                    <th scope="col">Zona</th>
+                    <th scope="col">Redes (seguidores declarados)</th>
+                    <th scope="col" className="is-num">Precios</th>
+                    <th scope="col"><span className="ws-sr-only">Acciones</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <tr key={c.alias} className={d.selected === c.alias ? 'is-selected' : undefined}>
+                      <td>
+                        <b>{c.nombreVisible}</b> {c.favorito && <Heart size={14} aria-label="Favorito" fill="currentColor" />}
+                        <br />
+                        <small>@{c.alias} · {c.titular}</small>
+                        {!c.aceptaPropuestas && (
+                          <>
+                            {' '}
+                            <StatusPill tone="muted">No toma propuestas</StatusPill>
+                          </>
+                        )}
+                      </td>
+                      <td>{c.rubros.map((r) => r.nombre).join(', ')}</td>
+                      <td>{zonaText(c.zona) || '—'}</td>
+                      <td>{c.redes.map((r) => `${REDES[r.red] ?? r.red}${seguidores(r.seguidoresDeclarados)}`).join(' · ')}</td>
+                      <td className="is-num">
+                        {c.precios ? (c.precios.desde === c.precios.hasta ? pesos(c.precios.desde) : `${pesos(c.precios.desde)} – ${pesos(c.precios.hasta)}`) : 'A convenir'}
+                      </td>
+                      <td>
+                        <Link className="ws-icon-link" to={withSelected(c.alias)} aria-label={`Ver la vidriera de ${c.nombreVisible}`} title="Ver vidriera">
+                          <Eye size={18} aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Pagination page={d.page} noun={d.page.total === 1 ? 'creador' : 'creadores'} />
+        </section>
+
+        {d.selected && !s && (
+          <aside className="ws-card ws-catalog__editor">
+            <p className="ws-alert" role="alert">Este creador no existe o ya no está visible.</p>
+            <Link className="ws-button ws-button--outline ws-button--auto" to={withSelected(null)}>Cerrar</Link>
+          </aside>
+        )}
+        {s && (
+          <aside className="ws-card ws-catalog__editor" aria-labelledby="creator-title">
+            <div className="ws-card__head">
+              <h2 id="creator-title" className="ws-card__title">{s.nombreVisible}</h2>
+              <Link className="ws-icon-button" to={withSelected(null)} aria-label="Cerrar">
+                <X size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <p className="ws-meta">
+              @{s.alias} · {s.creador.titular}
+              {zonaText(s.zona) && (
+                <>
+                  {' · '}
+                  <MapPin size={14} aria-hidden="true" /> {zonaText(s.zona)}
+                </>
+              )}
+            </p>
+            <p className="ws-meta">{s.creador.rubros.map((r) => r.nombre).join(' · ')}</p>
+            {s.creador.presentacion && <p>{s.creador.presentacion}</p>}
+            {!s.creador.aceptaPropuestas && <p className="ws-alert">No está tomando propuestas por ahora.</p>}
+
+            <div className="ws-context__group">
+              <h3>Redes</h3>
+              <ul className="ws-batches">
+                {s.creador.redes.map((r) => (
+                  <li key={r.url}>
+                    <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">{REDES[r.red] ?? r.red}</a>
+                    {r.seguidoresDeclarados != null && ` · ${r.seguidoresDeclarados.toLocaleString('es-AR')} seguidores declarados (${new Date(r.declaradoAt).toLocaleDateString('es-AR')})`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="ws-context__group">
+              <h3>Servicios</h3>
+              <ul className="ws-batches">
+                {s.creador.servicios.map((x) => (
+                  <li key={x.titulo}>
+                    <b>{x.titulo}</b> · {x.precioDesde ? `desde ${pesos(x.precioDesde)}` : 'a convenir'}
+                    {x.plazoDias ? ` · ${x.plazoDias} días` : ''}
+                    {x.descripcion ? ` — ${x.descripcion}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p className="ws-page__lead">Los precios son orientativos; el real se acuerda con el creador.</p>
+            </div>
+            {s.creador.portfolio.length > 0 && (
+              <div className="ws-context__group">
+                <h3>Trabajos</h3>
+                <ul className="ws-batches">
+                  {s.creador.portfolio.map((t) => (
+                    <li key={`${t.url}-${t.titulo}`}>
+                      {t.url ? <a href={t.url} target="_blank" rel="noopener noreferrer nofollow">{t.titulo || t.url}</a> : t.titulo}
+                      {t.marcaMencionada ? ` · con ${t.marcaMencionada}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {canManage && <FavoriteButton alias={s.alias} favorito={s.favorito} busy={busy} />}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

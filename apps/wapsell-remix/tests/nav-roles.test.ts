@@ -7,13 +7,13 @@ const sections = (role?: string) => navGroups('es', role).map((group) => group.l
 describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Owner every section, in the Owner-approved order, with Ajustes at the bottom', () => {
     expect(sections('OWNER')).toEqual([
-      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes', 'Ajustes',
+      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes', 'Ajustes',
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes',
       'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
+      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
   });
@@ -31,9 +31,9 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
-    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Reportes']);
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
@@ -45,7 +45,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(33); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3
+    expect(labels()).toHaveLength(35); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos
   });
 
   it('links a section to its first screen the role can open', () => {

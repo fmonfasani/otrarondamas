@@ -38,6 +38,8 @@ import {
   Warehouse,
   ShieldCheck,
   LifeBuoy,
+  Heart,
+  Sparkles,
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
@@ -144,6 +146,16 @@ function allGroups(): NavGroup[] {
         // D-PAY-13: refunds to give back by hand or that Mercado Pago could not make (PAYMENTS_REFUND).
         { to: `${base}/cobros/reembolsos`, label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
         { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
+      ],
+    },
+    {
+      // SSD-CRE-001 §9: the Wapsell Red, seen from the business (CREATORS_VIEW: Owner, Admin, Vendedor).
+      key: 'red',
+      label: 'Red',
+      icon: Sparkles,
+      tabs: [
+        { to: `${base}/creadores`, label: 'Creadores', icon: Sparkles, roles: SELLING, end: true },
+        { to: `${base}/creadores/favoritos`, label: 'Favoritos', icon: Heart, roles: SELLING },
       ],
     },
     {
