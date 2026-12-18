@@ -23,3 +23,13 @@
 .wch-badge { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--action-primary); color: var(--on-action-primary); font-size: 12px; font-weight: 700; }
 .wch-order { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--tone-green-bg); color: var(--text-primary); font-size: 12px; font-weight: 600; }
 .wch-none { color: var(--text-secondary); text-align: center; }
+
+/* SSD-CRE-001 PR 4 — the creator's chats in the App (Red › Chats con negocios). */
+.wcr-initial { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; background: var(--background-subtle); color: var(--text-primary); font-size: 20px; font-weight: 700; }
+.wcr-screen { height: calc(100dvh - 180px); min-height: 420px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 12px; }
+.wcr-media { display: block; max-width: 100%; margin-bottom: 4px; }
+.wcr-media img, video.wcr-media { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; }
+.wcr-file { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--action-primary); overflow-wrap: anywhere; }
+.wcr-star { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.wcr-star[aria-pressed="true"] { color: var(--tone-yellow-fg); }
+.wcr-screen .chat-head__action select { border: 0; background: none; color: inherit; font: inherit; }
