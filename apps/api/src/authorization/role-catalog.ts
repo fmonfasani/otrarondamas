@@ -81,6 +81,9 @@ DELIVERIES_OWN | ESCRIBIR | Llevar los pedidos que le asignan
 COURIER_PAYOUTS | MODIFICAR | Pagar a los repartidores
 # tienda | Tienda y marca
 BRAND_MANAGE | MODIFICAR | Cambiar logo, colores y datos de la tienda
+# creadores | Red de creadores
+CREATORS_VIEW | LEER | Buscar creadores y ver sus vidrieras
+CREATORS_MANAGE | MODIFICAR | Guardar creadores en favoritos
 # reportes | Reportes y auditoría
 REPORTS_VIEW | LEER | Ver reportes
 AUDIT_VIEW_OWN | LEER | Ver lo que hizo uno mismo

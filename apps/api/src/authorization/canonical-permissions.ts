@@ -58,6 +58,10 @@ export const PERMISSIONS = [
   'DELIVERIES_OWN',
   // Fase 5 (OR-B4-054 #10): pay each courier the fees of their deliveries.
   'COURIER_PAYOUTS',
+  // SSD-CRE-001 §8.2 (Owner 2026-12-17): find creators of the Wapsell Red and see their
+  // showcases; save them as favorites (and, later, contact them).
+  'CREATORS_VIEW',
+  'CREATORS_MANAGE',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -139,6 +143,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'MESSAGING_USE',
     'AUDIT_VIEW_OWN',
     'DELIVERIES_OWN', // a seller may carry an order too
+    'CREATORS_VIEW', // SSD-CRE-001 §8.2
   ],
   GESTOR_DE_STOCK: [
     'CATALOG_VIEW',
