@@ -10,8 +10,12 @@ export interface Participant {
   id: string;
   userId: string | null;
   customerId: string | null;
-  kind: 'STAFF' | 'CUSTOMER';
+  /** SSD-CRE-001: a person of the Red (creator) the business contacted. */
+  externalUserId?: string | null;
+  kind: 'STAFF' | 'CUSTOMER' | 'CREATOR';
   name: string;
+  /** SSD-CRE-001: the creator's public alias (wapsell.com/@/alias). */
+  alias?: string | null;
   role: string | null;
   isAdmin: boolean;
   isViewer: boolean;
@@ -29,6 +33,8 @@ export interface MessagePreview {
   createdAt: string;
   authorUserId: string | null;
   authorCustomerId: string | null;
+  /** SSD-CRE-001: written by the creator. */
+  authorExternalUserId?: string | null;
 }
 
 export interface Conversation {
@@ -389,10 +395,17 @@ export function customerOf(conversation: Conversation): Participant | undefined 
   return conversation.participants.find((p) => p.kind === 'CUSTOMER');
 }
 
+/** SSD-CRE-001: the creator of a chat the business opened from Red › Creadores. */
+export function creatorOf(conversation: Conversation): Participant | undefined {
+  return conversation.participants.find((p) => p.kind === 'CREATOR');
+}
+
 /** Inbox title: the customer if there is one, otherwise the other people by first name. */
 export function conversationTitle(conversation: Conversation): string {
   const customer = customerOf(conversation);
   if (customer) return customer.name;
+  const creator = creatorOf(conversation);
+  if (creator) return creator.name;
   const rest = others(conversation);
   if (rest.length === 0) return 'Solo vos';
   if (rest.length === 1) return rest[0].name;
@@ -406,13 +419,22 @@ export function conversationSubtitle(conversation: Conversation): string {
     const team = staff.map((p) => (p.isViewer ? 'vos' : p.name.split(/\s+/)[0]));
     return `Cliente · Con ${team.join(', ') || 'nadie del equipo'}`;
   }
+  const creator = creatorOf(conversation);
+  if (creator) {
+    const team = staff.map((p) => (p.isViewer ? 'vos' : p.name.split(/\s+/)[0]));
+    return `Creador${creator.alias ? ` · @${creator.alias}` : ''} · Con ${team.join(', ') || 'nadie del equipo'}`;
+  }
   return conversation.type === 'GROUP' ? `Equipo · ${conversation.participants.length} personas` : 'Equipo · Directo';
 }
 
 export function authorOf(conversation: Conversation, message: MessagePreview): Participant | undefined {
-  return conversation.participants.find((p) =>
-    message.authorCustomerId ? p.customerId === message.authorCustomerId : p.userId === message.authorUserId,
-  );
+  if (message.authorExternalUserId) {
+    return conversation.participants.find((p) => p.externalUserId === message.authorExternalUserId);
+  }
+  if (message.authorCustomerId) return conversation.participants.find((p) => p.customerId === message.authorCustomerId);
+  // A message without author (automatic) belongs to nobody: never match a customer or creator row.
+  if (!message.authorUserId) return undefined;
+  return conversation.participants.find((p) => p.userId === message.authorUserId);
 }
 
 /**
@@ -422,6 +444,8 @@ export function authorOf(conversation: Conversation, message: MessagePreview): P
 export function isOwnSide(conversation: Conversation, message: MessagePreview): boolean {
   const author = authorOf(conversation, message);
   if (author?.isViewer) return true;
+  // The same with a creator: the business answers on the right, the creator on the left.
+  if (creatorOf(conversation)) return !message.authorExternalUserId;
   return Boolean(customerOf(conversation)) && !message.authorCustomerId;
 }
 

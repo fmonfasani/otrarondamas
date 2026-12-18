@@ -41,6 +41,7 @@ import {
   conversationSubtitle,
   conversationPhoto,
   conversationTitle,
+  creatorOf,
   customerOf,
   participantPhoto,
   groupByDay,
@@ -820,13 +821,14 @@ function Thread({
   const pollOf = useMemo(() => new Map(polls.map((p) => [p.messageId, p])), [polls]);
   // E4: a deleted message stays in place as «Se eliminó este mensaje».
   const visibleMessages = allMessages;
-  const nameOf = (who: { userId?: string | null; customerId?: string | null; authorUserId?: string | null; authorCustomerId?: string | null }) => {
+  const nameOf = (who: { userId?: string | null; customerId?: string | null; externalUserId?: string | null; authorUserId?: string | null; authorCustomerId?: string | null; authorExternalUserId?: string | null }) => {
     const author = authorOf(conversation, {
       id: '',
       content: null,
       createdAt: '',
       authorUserId: who.authorUserId ?? who.userId ?? null,
       authorCustomerId: who.authorCustomerId ?? who.customerId ?? null,
+      authorExternalUserId: who.authorExternalUserId ?? who.externalUserId ?? null,
     });
     if (author?.isViewer) return 'Vos';
     return author?.name ?? 'Ex participante';
@@ -941,7 +943,7 @@ function Thread({
         ) : null}
         {groupByDay(visibleMessages).map((group) => {
           // A3: runs of the same author; a notice or the order card breaks them.
-          const runs = bubbleRuns(group.items, (m) => (m.aviso ? null : (m.authorUserId ?? m.authorCustomerId ?? null)));
+          const runs = bubbleRuns(group.items, (m) => (m.aviso ? null : (m.authorUserId ?? m.authorCustomerId ?? m.authorExternalUserId ?? null)));
           return (
           <div key={group.key} className="chat-day-group">
             <DayDivider label={group.label} />
@@ -1836,6 +1838,7 @@ function ContextPanel({
   canEditCart: boolean;
 }) {
   const customerParticipant = customerOf(conversation);
+  const creatorParticipant = customerParticipant ? undefined : creatorOf(conversation);
   const staff = conversation.participants.filter((p) => p.kind === 'STAFF');
   const change = useFetcher<ActionData>();
   const mine = new Set((conversation.etiquetas ?? []).map((l) => l.id));
@@ -1931,11 +1934,28 @@ function ContextPanel({
           ) : null}
           <div className="ws-divider" />
         </>
+      ) : creatorParticipant ? (
+        <>
+          <h2>Creador de la Red</h2>
+          <span className="ws-conv__avatar ws-conv__avatar--lg" aria-hidden="true">
+            {creatorParticipant.name.charAt(0).toUpperCase()}
+          </span>
+          <div className="ws-context__customer">
+            <b>{creatorParticipant.name}</b>
+            {creatorParticipant.alias ? <span>@{creatorParticipant.alias}</span> : null}
+          </div>
+          {creatorParticipant.alias ? (
+            <div className="ws-context__group">
+              <Link to={`/panel/creadores?c=${encodeURIComponent(creatorParticipant.alias)}`}>Ver su vidriera</Link>
+            </div>
+          ) : null}
+          <div className="ws-divider" />
+        </>
       ) : (
         <h2>Participantes</h2>
       )}
       <div className="ws-context__group">
-        <span>{customerParticipant ? 'EQUIPO EN LA CONVERSACIÓN' : `${staff.length} PERSONAS`}</span>
+        <span>{customerParticipant || creatorParticipant ? 'EQUIPO EN LA CONVERSACIÓN' : `${staff.length} PERSONAS`}</span>
         <ul className="ws-context__people">
           {staff.map((p) => (
             <li key={p.id}>
