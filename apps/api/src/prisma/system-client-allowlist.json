@@ -49,6 +49,7 @@
     "messaging/messaging-alerts.service.ts",
     "messaging/messaging.service.ts",
     "negocio/negocio.service.ts",
+    "network-profiles/creator-directory.reader.ts",
     "network-profiles/public-profile.reader.ts",
     "notifications/notification-analytics.service.ts",
     "notifications/notification-digest.service.ts",

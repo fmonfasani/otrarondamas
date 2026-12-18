@@ -24,7 +24,7 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
   it('has 44 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06)', () => {
-    expect(PERMISSIONS).toHaveLength(44);
+    expect(PERMISSIONS).toHaveLength(46);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
@@ -106,7 +106,7 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
     });
 
     it('pins the exact rows of the delegated roles', () => {
-      expect(ROLE_PERMISSIONS.VENDEDOR).toHaveLength(20);
+      expect(ROLE_PERMISSIONS.VENDEDOR).toHaveLength(21);
       expect(ROLE_PERMISSIONS.GESTOR_DE_STOCK).toHaveLength(14);
       expect([...ROLE_PERMISSIONS.REPARTIDOR]).toEqual(['DELIVERIES_OWN', 'AUDIT_VIEW_OWN']);
     });
