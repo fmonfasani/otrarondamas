@@ -91,7 +91,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M31 | Integraciones | SPEC-INT-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
 | M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
-| M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ACC-01..09 | NOT_STARTED | P3 | Decidir empezar por exportaciones para el contador (D-ACC-01) y la cuenta corriente sin código (D-ACC-04) | — |
+| M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ACC-01..09 | NOT_STARTED | P3 | Decidir empezar por exportaciones para el contador (D-ACC-01) y la cuenta corriente sin código (D-ACC-04) | #629 |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
