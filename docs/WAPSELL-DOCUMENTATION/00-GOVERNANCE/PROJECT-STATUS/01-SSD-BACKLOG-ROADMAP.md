@@ -80,7 +80,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| M22 | Process Intelligence | SPEC-PI-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-PI-01..09 | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Decidir el control programado (D-PI-01) y cómo entran los logs de la Red (D-PI-09, adenda PI) | — |
+| M22 | Process Intelligence | SPEC-PI-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-PI-01..09 | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Decidir el control programado (D-PI-01) y cómo entran los logs de la Red (D-PI-09, adenda PI) | #623 |
 | M23 | Organización (equipo y legajo) | SPEC-ORG-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (alta desde postulación, JOB) | — |
 | M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
 | M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
