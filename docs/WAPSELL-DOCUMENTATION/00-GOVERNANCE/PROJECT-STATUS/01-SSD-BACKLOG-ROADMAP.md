@@ -87,7 +87,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M26 | Descubrimiento en Explorer | Adenda EXP | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M27 | Reportes | SPEC-RPT-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M28 | Facturación y fiscal | SPEC-BIL-001 | Panel | Base | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
-| M29 | Plataforma (admin) | SPEC-PLT-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
+| M29 | Plataforma (admin) | SPEC-PLT-001 (SSD v0.2, + BPMN) | Plataforma | Base | 🟩 | PENDIENTES (9): D-PLT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir MFA para entrar a la plataforma (D-PLT-01) | — |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M31 | Integraciones | SPEC-INT-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
 | M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
