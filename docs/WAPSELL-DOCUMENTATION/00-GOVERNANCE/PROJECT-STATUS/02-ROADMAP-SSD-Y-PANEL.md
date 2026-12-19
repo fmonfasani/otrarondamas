@@ -146,7 +146,7 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 
 ### Ola 0 — Decisiones (APROBADAS por el Owner el 2026-12-18 con la recomendada; ver Decision Register §17)
 
-> **Estado 2026-12-18:** D-UI-01..03 implementadas en el **PR #607** (`.ws-workspace` + `Workspace`, header 68 px, 768 en el contenedor). D-UI-04/05 quedaron como reglas en la skill `panel-layout` (§8 L16, §9). Corrección del relevamiento: en escritorio el header ya medía 72 px; el gap de 64 px era solo en celular y tablet.
+> **Estado 2026-12-18:** D-UI-01..03 quedaron **preparadas** en la rama `feat/panel-ola0-base` (`.ws-workspace` + `Workspace`, header 68 px, 768 en el contenedor). El PR #607 se **cerró a pedido del Owner**: la Ola 0 espera a que termine Compras y se reabre desde esa rama. D-UI-04/05 son reglas de la skill `panel-layout`. Corrección del relevamiento: en escritorio el header ya medía 72 px; el gap de 64 px era solo en celular y tablet.
 
 | ID | Pregunta | A | B | C | Recomendación |
 |---|---|---|---|---|---|
