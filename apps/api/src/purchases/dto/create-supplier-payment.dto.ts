@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, Length, Min } from 'class-validator';
 
 export class CreateSupplierPaymentDto {
   @IsNumber()
@@ -16,4 +16,10 @@ export class CreateSupplierPaymentDto {
   @IsString()
   @IsOptional()
   notas?: string;
+
+  // D-PROC-13: the same key again (double click, retry) returns the first payment.
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  idempotencyKey?: string;
 }

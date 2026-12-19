@@ -6,7 +6,7 @@
 | Identificador | `SPEC-PROC-001` (evolución SSD: `SSD-PROC-001`; el renombre del archivo se hace al aprobar el documento, D-PROC-01) |
 | Dominio | Procurement (Compras): proveedores, catálogos por proveedor, órdenes de compra, recepción, documentos y pagos a proveedor, devoluciones |
 | Versión | 0.2 (SSD integral) — sucede a 0.1 |
-| Estado | **DRAFT** — 22 decisiones `D-PROC-NN` PENDIENTES de elección del Owner (§37.2) |
+| Estado | **DRAFT** — las 22 decisiones `D-PROC-NN` **APROBADAS** por el Owner el 2026-12-19 con la alternativa recomendada (§37.2); implementación por pasos (§37.3) |
 | Fecha | 2026-12-16 |
 | Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 + ADR-002, ADR-003, ADR-004, OR-B4-017; referencias de código a OR-B4-046, OR-B4-052, ADR-DAT-009 |
 | Pedido del Owner | 2026-12-16: «hay que hacer un nuevo módulo compras, que dentro de compras tiene proveedores, catálogos por proveedores y demás», antes de Inventario y con salida a producción el 2027-01-01 |
@@ -23,6 +23,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC de dominio inicial (16 secciones conceptuales + modelo lógico). El contenido válido se conserva en esta versión (§19.3, §21, Anexo A). |
 | 0.2 | 2026-12-16 | Evolución a SSD integral con el skill `ssd-modulo`: AS-IS verificado en código, TO-BE del **módulo Compras** pedido por el Owner (proveedores, catálogos por proveedor, órdenes, recepción, facturas, pagos y devoluciones), 14 vistas, Process Intelligence, diagramas Mermaid y BPMN (`SSD-PROC-001-bpmn/`), 22 decisiones `D-PROC-NN`. |
+| 0.3 | 2026-12-19 | El Owner aprueba las 22 decisiones con la alternativa recomendada («acepto las tres sugerencias», 2026-12-19 00:46 UTC). §37.2 pasa a APROBADA; §37.3 registra el avance. D-PROC-07: la salida de caja ya la implementó D-CASH-23 (#567). |
 
 Estado de aprobación: DRAFT. Ninguna decisión `D-PROC-NN` está tomada. Las reglas que citan un ADR u Owner Ruling valen por ese documento; las demás son propuesta.
 
@@ -1431,48 +1432,51 @@ UAT-PROC-001..010 conservan el sentido de v0.1 §12; 011..016 son nuevos.
 | R-PROC-06 | Desacoplar Compras de Inventory rompe la recepción | Baja | Alto | D-PROC-19=A: mismo comportamiento, solo mover la escritura a un servicio de Inventory, con las suites actuales en verde |
 | R-PROC-07 | Playwright sin CI: la UI nueva queda sin red de seguridad | Media | Medio | Job de Playwright en CI para Compras |
 
-### 37.2 Decisiones (PENDIENTES de elección del Owner)
+### 37.2 Decisiones (APROBADAS por el Owner el 2026-12-19, alternativa recomendada)
 
 | ID | Pregunta | Alternativas | Impacto | Recomendación | ¿Para el 1/1? | Estado |
 |---|---|---|---|---|---|---|
-| D-PROC-01 | ¿Renombrar el archivo a `SSD-PROC-001_…`? | A) Ahora · B) Al aprobar · C) Nunca | Enlaces | **B** (igual que D-CASH-16 y D-SAL-01) | — | PENDIENTE |
-| D-PROC-02 | ¿Cómo es el «nuevo módulo Compras» en el panel? | A) Módulo con rutas propias: Órdenes, Proveedores (con su catálogo), Catálogos, Recepciones, Facturas y pagos, Devoluciones, Sugerencia, A pagar · B) Seguir con una pantalla con más pestañas · C) Proveedores como módulo aparte de Compras | Frontend | **A** (es lo que pediste: proveedores y catálogos dentro de Compras) | Sí | PENDIENTE |
-| D-PROC-03 | ¿Cómo se numera la orden? | A) Trigger en la base al emitir + UNIQUE por negocio (como `Pedido` y `Venta`, D-SAL-03) · B) UNIQUE + reintento en el servicio · C) Sin número | Migración aditiva | **A** | Sí | PENDIENTE |
-| D-PROC-04 | ¿Cuándo nace la deuda con el proveedor? | A) Al recibir, por lo recibido × costo de la línea; la factura ajusta · B) Al emitir, por el total pedido · C) Solo al cargar la factura | Saldo, backfill | **A** (lo que llegó es lo que se debe; arregla H-01 sin depender de cargar facturas) | **Sí, primero** | PENDIENTE |
-| D-PROC-05 | ¿Cómo se registra la factura del proveedor? | A) Documento del proveedor (factura, remito, NC, ND) ligado a una o varias órdenes, con ajuste y motivo · B) Solo número y fecha en la orden (columnas que ya existen) · C) No registrarla | Tablas nuevas | **A** | Sí | PENDIENTE |
-| D-PROC-06 | ¿El pago es por orden o a la cuenta del proveedor? | A) A la cuenta del proveedor, imputado a órdenes por vencimiento · B) Por orden (como hoy, arreglado) · C) Ambos | Modelo de pagos | **B para el 1/1 y A después** | B sí, A no | PENDIENTE |
-| D-PROC-07 | ¿Un pago en efectivo sale de la caja? | A) Sí: exige caja abierta y crea el egreso `PagoProveedor` en la misma transacción; medio tipificado · B) No (como hoy) · C) Preguntar en cada pago si sale de la caja | Cash, SSD-CASH-001 | **A** | Sí | PENDIENTE (la parte de caja quedó `DECIDIDA` el 2026-12-17 en D-CASH-23 / BR-CASH-042; falta el medio tipificado) |
-| D-PROC-08 | ¿La devolución baja la deuda? | A) Sí, al costo de la línea, y se espera la NC que ajusta la diferencia · B) No hasta cargar la NC · C) No (como hoy) | Saldo | **A** (coherente con D-PROC-04=A) | Sí | PENDIENTE |
-| D-PROC-09 | ¿Cancelar, editar y cerrar órdenes? | A) Editar borrador; cancelar borrador o emitida sin recepciones; cerrar con faltante la parcial; todo con motivo · B) Solo cancelar borradores · C) Nada | Enum + 2 valores | **A** | Sí | PENDIENTE |
-| D-PROC-10 | ¿Aprobación de compras y permisos separados? | A) Sin aprobación; `PURCHASES_MANAGE` alcanza · B) Aprobación por encima de un monto por negocio + `PURCHASES_RECEIVE` y `PURCHASES_PAY` · C) Siempre aprobación | Catálogo de permisos | **A para el 1/1**, B después (v0.1 proponía aprobación: H-19) | A sí | PENDIENTE |
-| D-PROC-11 | ¿Cómo se carga la lista de precios del proveedor? | A) Importar CSV/XLSX con mapeo, emparejamiento (código conocido, GTIN, nombre sugerido) y revisión antes de aplicar · B) Solo a mano (como hoy) · C) Integración automática con proveedores | Tablas nuevas | **A** | Sí (CSV/XLSX) | PENDIENTE |
-| D-PROC-12 | ¿Comparar proveedores? | A) Vista por producto con costo por unidad base y antigüedad de lista, y aviso en la sugerencia · B) Solo el habitual (como hoy) · C) Elegir solo el más barato en la sugerencia | Lectura | **A** (la decisión la toma una persona) | Sí | PENDIENTE |
-| D-PROC-13 | ¿Idempotencia y concurrencia de recepción y pago? | A) `idempotencyKey` por negocio + bloqueo de la orden y validación dentro de la transacción · B) Solo mover la validación adentro · C) Dejar como está | Migración aditiva | **A** (mismo patrón que `Pago`, D-SAL-12) | Sí | PENDIENTE |
-| D-PROC-14 | ¿Importes en Decimal? | A) `Prisma.Decimal` en total, saldo, pagos y sugerencia · B) Redondear a 2 al final · C) Dejar | Código | **A** | Sí | PENDIENTE |
-| D-PROC-15 | ¿Baja de proveedores y CUIT único? | A) `activo` (baja lógica con motivo) + CUIT único por negocio · B) Borrar si no tiene compras · C) Nada | Migración aditiva | **A** | Sí | PENDIENTE |
-| D-PROC-16 | ¿Eventos para PI? | A) Outbox de D2 · B) Backfill desde tablas hasta que exista D2 · C) Ambos | Arquitectura | **C** (igual que D-SAL-11; nada del motor BPMN) | B sí | PENDIENTE |
-| D-PROC-17 | ¿Qué se audita? | A) Todas las escrituras del §31 · B) Solo plata (pagos, devoluciones) · C) Como hoy | `AuditLog` | **A** | Sí | PENDIENTE |
-| D-PROC-18 | ¿Qué hacemos con OR-B4-052 y OR-B4-046 citados en código y ausentes en docs? | A) Registrarlos en el Decision Register con lo que el código implementa, para tu aprobación · B) Quitar las citas del código · C) Dejar | Documental | **A** | Sí (doc) | PENDIENTE |
-| D-PROC-19 | ¿Dónde vive la recepción (ADR-002 pide un dominio Receiving)? | A) Sigue en Compras; la escritura de lotes y movimientos pasa a un servicio de Inventory; se registra el desvío de ADR-002 · B) Crear el dominio Receiving ya · C) Dejar la escritura directa | Límite de dominios | **A** | Parcial (registrar el desvío sí; mover la escritura después de Inventario) | PENDIENTE |
-| D-PROC-20 | ¿Vencimientos de pago? | A) Vencimiento = fecha del documento (o de la recepción) + plazo del proveedor; vista «A pagar» y aviso en el resumen de la mañana · B) Solo mostrar la fecha · C) Nada | Lectura | **A** | Sí | PENDIENTE |
-| D-PROC-21 | ¿Claves de `ProductoProveedor`? | A) Agregar `[businessId, id]` y `[businessId, productoId, proveedorId]` (patrón del resto) · B) Dejar como está · C) Rehacer la tabla | Índices | **A** | No (después del 1/1) | PENDIENTE |
-| D-PROC-22 | ¿Moneda? | A) Solo pesos para el 1/1 · B) Multi-moneda con cotización · C) Pesos y dólares sin conversión | Modelo | **A** | Sí | PENDIENTE |
+| D-PROC-01 | ¿Renombrar el archivo a `SSD-PROC-001_…`? | A) Ahora · B) Al aprobar · C) Nunca | Enlaces | **B** (igual que D-CASH-16 y D-SAL-01) | — | **APROBADA** 2026-12-19 |
+| D-PROC-02 | ¿Cómo es el «nuevo módulo Compras» en el panel? | A) Módulo con rutas propias: Órdenes, Proveedores (con su catálogo), Catálogos, Recepciones, Facturas y pagos, Devoluciones, Sugerencia, A pagar · B) Seguir con una pantalla con más pestañas · C) Proveedores como módulo aparte de Compras | Frontend | **A** (es lo que pediste: proveedores y catálogos dentro de Compras) | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-03 | ¿Cómo se numera la orden? | A) Trigger en la base al emitir + UNIQUE por negocio (como `Pedido` y `Venta`, D-SAL-03) · B) UNIQUE + reintento en el servicio · C) Sin número | Migración aditiva | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-04 | ¿Cuándo nace la deuda con el proveedor? | A) Al recibir, por lo recibido × costo de la línea; la factura ajusta · B) Al emitir, por el total pedido · C) Solo al cargar la factura | Saldo, backfill | **A** (lo que llegó es lo que se debe; arregla H-01 sin depender de cargar facturas) | **Sí, primero** | **APROBADA** 2026-12-19 |
+| D-PROC-05 | ¿Cómo se registra la factura del proveedor? | A) Documento del proveedor (factura, remito, NC, ND) ligado a una o varias órdenes, con ajuste y motivo · B) Solo número y fecha en la orden (columnas que ya existen) · C) No registrarla | Tablas nuevas | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-06 | ¿El pago es por orden o a la cuenta del proveedor? | A) A la cuenta del proveedor, imputado a órdenes por vencimiento · B) Por orden (como hoy, arreglado) · C) Ambos | Modelo de pagos | **B para el 1/1 y A después** | B sí, A no | **APROBADA** 2026-12-19 |
+| D-PROC-07 | ¿Un pago en efectivo sale de la caja? | A) Sí: exige caja abierta y crea el egreso `PagoProveedor` en la misma transacción; medio tipificado · B) No (como hoy) · C) Preguntar en cada pago si sale de la caja | Cash, SSD-CASH-001 | **A** | Sí | **APROBADA** 2026-12-19 (la salida de caja ya está en D-CASH-23 / BR-CASH-042, #567; falta el medio tipificado) |
+| D-PROC-08 | ¿La devolución baja la deuda? | A) Sí, al costo de la línea, y se espera la NC que ajusta la diferencia · B) No hasta cargar la NC · C) No (como hoy) | Saldo | **A** (coherente con D-PROC-04=A) | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-09 | ¿Cancelar, editar y cerrar órdenes? | A) Editar borrador; cancelar borrador o emitida sin recepciones; cerrar con faltante la parcial; todo con motivo · B) Solo cancelar borradores · C) Nada | Enum + 2 valores | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-10 | ¿Aprobación de compras y permisos separados? | A) Sin aprobación; `PURCHASES_MANAGE` alcanza · B) Aprobación por encima de un monto por negocio + `PURCHASES_RECEIVE` y `PURCHASES_PAY` · C) Siempre aprobación | Catálogo de permisos | **A para el 1/1**, B después (v0.1 proponía aprobación: H-19) | A sí | **APROBADA** 2026-12-19 |
+| D-PROC-11 | ¿Cómo se carga la lista de precios del proveedor? | A) Importar CSV/XLSX con mapeo, emparejamiento (código conocido, GTIN, nombre sugerido) y revisión antes de aplicar · B) Solo a mano (como hoy) · C) Integración automática con proveedores | Tablas nuevas | **A** | Sí (CSV/XLSX) | **APROBADA** 2026-12-19 |
+| D-PROC-12 | ¿Comparar proveedores? | A) Vista por producto con costo por unidad base y antigüedad de lista, y aviso en la sugerencia · B) Solo el habitual (como hoy) · C) Elegir solo el más barato en la sugerencia | Lectura | **A** (la decisión la toma una persona) | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-13 | ¿Idempotencia y concurrencia de recepción y pago? | A) `idempotencyKey` por negocio + bloqueo de la orden y validación dentro de la transacción · B) Solo mover la validación adentro · C) Dejar como está | Migración aditiva | **A** (mismo patrón que `Pago`, D-SAL-12) | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-14 | ¿Importes en Decimal? | A) `Prisma.Decimal` en total, saldo, pagos y sugerencia · B) Redondear a 2 al final · C) Dejar | Código | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-15 | ¿Baja de proveedores y CUIT único? | A) `activo` (baja lógica con motivo) + CUIT único por negocio · B) Borrar si no tiene compras · C) Nada | Migración aditiva | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-16 | ¿Eventos para PI? | A) Outbox de D2 · B) Backfill desde tablas hasta que exista D2 · C) Ambos | Arquitectura | **C** (igual que D-SAL-11; nada del motor BPMN) | B sí | **APROBADA** 2026-12-19 |
+| D-PROC-17 | ¿Qué se audita? | A) Todas las escrituras del §31 · B) Solo plata (pagos, devoluciones) · C) Como hoy | `AuditLog` | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-18 | ¿Qué hacemos con OR-B4-052 y OR-B4-046 citados en código y ausentes en docs? | A) Registrarlos en el Decision Register con lo que el código implementa, para tu aprobación · B) Quitar las citas del código · C) Dejar | Documental | **A** | Sí (doc) | **APROBADA** 2026-12-19 |
+| D-PROC-19 | ¿Dónde vive la recepción (ADR-002 pide un dominio Receiving)? | A) Sigue en Compras; la escritura de lotes y movimientos pasa a un servicio de Inventory; se registra el desvío de ADR-002 · B) Crear el dominio Receiving ya · C) Dejar la escritura directa | Límite de dominios | **A** | Parcial (registrar el desvío sí; mover la escritura después de Inventario) | **APROBADA** 2026-12-19 |
+| D-PROC-20 | ¿Vencimientos de pago? | A) Vencimiento = fecha del documento (o de la recepción) + plazo del proveedor; vista «A pagar» y aviso en el resumen de la mañana · B) Solo mostrar la fecha · C) Nada | Lectura | **A** | Sí | **APROBADA** 2026-12-19 |
+| D-PROC-21 | ¿Claves de `ProductoProveedor`? | A) Agregar `[businessId, id]` y `[businessId, productoId, proveedorId]` (patrón del resto) · B) Dejar como está · C) Rehacer la tabla | Índices | **A** | No (después del 1/1) | **APROBADA** 2026-12-19 |
+| D-PROC-22 | ¿Moneda? | A) Solo pesos para el 1/1 · B) Multi-moneda con cotización · C) Pesos y dólares sin conversión | Modelo | **A** | Sí | **APROBADA** 2026-12-19 |
 
-### 37.3 Orden de implementación propuesto (si se aprueban las recomendadas)
+### 37.3 Orden de implementación (aprobado 2026-12-19) y avance
 
 Ventas cierra el 17/12 desde la sesión de la PC del Owner. Compras va del 18 al 23/12, antes de Inventario. Un PR por paso, con pruebas, en borrador para que el Owner lo mergee (mergear despliega a producción).
 
-| Paso | Decisiones | Qué entrega | Fecha objetivo |
-|---|---|---|---|
-| 1 | D-PROC-04, 13, 14 | Pagar funciona (saldo por lo recibido + backfill), Decimal, recepción y pago idempotentes y sin carrera; test que hoy falla | 18/12 |
-| 2 | D-PROC-03, 09 | Número de OC, editar, cancelar, cerrar con faltante | 19/12 |
-| 3 | D-PROC-07, 08 | Pago en efectivo desde la caja, medio tipificado; devolución baja el saldo | 19/12 |
-| 4 | D-PROC-15, 17, 18 | Baja de proveedor, CUIT único, auditoría, rulings registrados | 20/12 |
-| 5 | D-PROC-02 | Módulo Compras con rutas: V01–V07, V10, V12, V13 | 21/12 |
-| 6 | D-PROC-05, 20 | Factura del proveedor, vencimientos, V11 y V14 | 22/12 |
-| 7 | D-PROC-11, 12 | Importar lista y comparar: V08, V09 | 23/12 |
-| 8 | — | Playwright del flujo de compra en CI; D-PROC-16=B backfill de eventos | 23/12 |
-| Después del 1/1 | D-PROC-06=A, D-PROC-10=B, D-PROC-16=A, D-PROC-19 (mover escritura), D-PROC-21 | Cuenta del proveedor, aprobación, outbox, desacople, índices | enero |
+El Owner aprobó el 2026-12-19 a las 00:46 UTC, un día después de la fecha prevista para el paso 1, así que las fechas corren un día y el cierre sigue el 23/12.
+
+| Paso | Decisiones | Qué entrega | Fecha objetivo | Estado |
+|---|---|---|---|---|
+| 1 | D-PROC-04, 13, 14 | Pagar funciona: la deuda nace al recibir (lo recibido × costo de la línea), importes en Decimal, recepción y pago con clave de idempotencia y bloqueo de la compra; test de integración que en `main` falla | 19/12 | PR en revisión |
+| 1b | D-PROC-04 (backfill) | Recalcular `saldo` de las compras existentes. Migración que cambia datos: va en su propio PR, con la consulta previa de solo lectura y el backup del día que corre el Owner (§36) | 19–20/12 | PENDIENTE |
+| 2 | D-PROC-03, 09 | Número de OC, editar, cancelar, cerrar con faltante | 20/12 | PENDIENTE |
+| 3 | D-PROC-07, 08 | Medio de pago tipificado (la salida de caja ya está en D-CASH-23, #567); devolución baja el saldo | 20/12 | PENDIENTE |
+| 4 | D-PROC-15, 17, 18 | Baja de proveedor, CUIT único, auditoría, rulings registrados | 21/12 | PENDIENTE |
+| 5 | D-PROC-02 | Módulo Compras con rutas: V01–V07, V10, V12, V13 | 22/12 | PENDIENTE |
+| 6 | D-PROC-05, 20 | Factura del proveedor, vencimientos, V11 y V14 | 22/12 | PENDIENTE |
+| 7 | D-PROC-11, 12 | Importar lista y comparar: V08, V09 | 23/12 | PENDIENTE |
+| 8 | — | Playwright del flujo de compra en CI; D-PROC-16=B backfill de eventos | 23/12 | PENDIENTE |
+| Después del 1/1 | D-PROC-06=A, D-PROC-10=B, D-PROC-16=A, D-PROC-19 (mover escritura), D-PROC-21 | Cuenta del proveedor, aprobación, outbox, desacople, índices | enero | — |
 
 ## 38. Matriz de trazabilidad
 
