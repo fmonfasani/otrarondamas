@@ -76,7 +76,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
-| M18 | Mensajería | SPEC-MSG-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
+| M18 | Mensajería | SPEC-MSG-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-MSG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-MSG-01..09; primero la marca «resuelta» (D-MSG-01) y la retención (D-MSG-05). Pantalla exenta de la plantilla (D-UI-04 A) | — |
 | M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
