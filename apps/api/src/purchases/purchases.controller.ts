@@ -19,6 +19,8 @@ import { PurchasesService } from './purchases.service';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { UpdatePurchaseDto } from './dto/update-purchase.dto';
+import { PurchaseReasonDto } from './dto/purchase-reason.dto';
 import { ReceivePurchaseDto } from './dto/receive-purchase.dto';
 import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
@@ -106,6 +108,56 @@ export class PurchasesController {
   @HttpCode(HttpStatus.OK)
   async issuePurchase(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.purchasesService.issuePurchase(await this.resolveCompanyIdFromContext(user), id);
+  }
+
+  /** D-PROC-09 / BR-PROC-016: corrects a draft; `items` replaces every line. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Patch('compras/:id')
+  async updatePurchase(
+    @Param('id') id: string,
+    @Body() dto: UpdatePurchaseDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.purchasesService.updatePurchase(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto,
+    );
+  }
+
+  /** D-PROC-09 / BR-PROC-017: a draft or an issued order with nothing received. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/:id/cancelar')
+  @HttpCode(HttpStatus.OK)
+  async cancelPurchase(
+    @Param('id') id: string,
+    @Body() dto: PurchaseReasonDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.purchasesService.cancelPurchase(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto.motivo,
+    );
+  }
+
+  /** D-PROC-09 / BR-PROC-018: a partly received order whose rest is no longer expected. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/:id/cerrar')
+  @HttpCode(HttpStatus.OK)
+  async closePurchase(
+    @Param('id') id: string,
+    @Body() dto: PurchaseReasonDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.purchasesService.closePurchase(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto.motivo,
+    );
   }
 
   @RequirePermission('compras.gestionar')

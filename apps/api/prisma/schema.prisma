@@ -312,6 +312,12 @@ model Compra {
   numeroFactura          String?
   saldo                  Decimal               @default(0) @db.Decimal(18, 2)
   totalPagado            Decimal               @default(0) @db.Decimal(18, 2)
+  /// D-PROC-03: order number per business, assigned by the database when the order is issued.
+  numero                 Int?
+  /// D-PROC-09: why the order was cancelled or closed with goods missing (3..200 characters).
+  motivoCierre           String?
+  canceladaAt            DateTime?
+  cerradaAt              DateTime?
   Empresa                Empresa               @relation(fields: [businessId], references: [id])
   Proveedor              Proveedor             @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario                Usuario               @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -321,6 +327,7 @@ model Compra {
   RecepcionCompra        RecepcionCompra[]
 
   @@unique([businessId, id])
+  @@unique([businessId, numero])
 }
 
 model CompraItem {
@@ -2082,6 +2089,8 @@ enum EstadoCompra {
   EMITIDA
   RECEPCION_PARCIAL
   RECIBIDA
+  CANCELADA
+  CERRADA
 }
 
 enum EstadoLegajo {

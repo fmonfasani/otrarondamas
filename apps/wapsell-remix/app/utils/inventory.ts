@@ -212,7 +212,11 @@ export interface PurchaseItem {
 }
 export interface Purchase {
   id: string;
-  estado: 'BORRADOR' | 'EMITIDA' | 'RECEPCION_PARCIAL' | 'RECIBIDA';
+  estado: 'BORRADOR' | 'EMITIDA' | 'RECEPCION_PARCIAL' | 'RECIBIDA' | 'CANCELADA' | 'CERRADA';
+  /** D-PROC-03: order number per business, assigned when issued (null while a draft). */
+  numero?: number | null;
+  /** D-PROC-09: why it was cancelled or closed with goods missing. */
+  motivoCierre?: string | null;
   total: string;
   fechaOrden: string;
   fechaRecepcionEsperada: string | null;
@@ -236,7 +240,26 @@ export const PURCHASE_STATES: Record<Purchase['estado'], { label: string; tone: 
   EMITIDA: { label: 'Emitida', tone: 'secondary' },
   RECEPCION_PARCIAL: { label: 'Recibida en parte', tone: 'warning' },
   RECIBIDA: { label: 'Recibida', tone: 'success' },
+  CANCELADA: { label: 'Cancelada', tone: 'muted' },
+  CERRADA: { label: 'Cerrada con faltante', tone: 'warning' },
 };
+
+/** D-PROC-03: «OC 12» once issued; a draft has no number yet. */
+export function purchaseNumberLabel(purchase: Pick<Purchase, 'numero'>): string {
+  return purchase.numero ? `OC ${purchase.numero}` : 'Borrador';
+}
+
+/**
+ * D-PROC-09: what can still be done with an order. A draft or an issued order with nothing
+ * received can be cancelled; a partly received one can be closed with goods missing.
+ */
+export function purchaseActions(purchase: Pick<Purchase, 'estado' | 'RecepcionCompra'>) {
+  const received = (purchase.RecepcionCompra?.length ?? 0) > 0;
+  return {
+    cancel: purchase.estado === 'BORRADOR' || (purchase.estado === 'EMITIDA' && !received),
+    close: purchase.estado === 'RECEPCION_PARCIAL',
+  };
+}
 
 export const ADJUSTMENT_REASONS = ['Conteo físico', 'Rotura', 'Vencimiento', 'Robo o pérdida', 'Consumo interno', 'Otro'];
 

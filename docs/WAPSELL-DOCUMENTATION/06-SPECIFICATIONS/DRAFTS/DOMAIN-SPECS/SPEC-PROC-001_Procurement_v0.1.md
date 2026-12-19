@@ -1467,9 +1467,9 @@ El Owner aprobó el 2026-12-19 a las 00:46 UTC, un día después de la fecha pre
 
 | Paso | Decisiones | Qué entrega | Fecha objetivo | Estado |
 |---|---|---|---|---|
-| 1 | D-PROC-04, 13, 14 | Pagar funciona: la deuda nace al recibir (lo recibido × costo de la línea), importes en Decimal, recepción y pago con clave de idempotencia y bloqueo de la compra; test de integración que en `main` falla | 19/12 | PR en revisión |
+| 1 | D-PROC-04, 13, 14 | Pagar funciona: la deuda nace al recibir (lo recibido × costo de la línea), importes en Decimal, recepción y pago con clave de idempotencia y bloqueo de la compra; test de integración que en `main` falla | 19/12 | Mergeado (#609) |
 | 1b | D-PROC-04 (backfill) | Recalcular `saldo` de las compras existentes. Migración que cambia datos: va en su propio PR, con la consulta previa de solo lectura y el backup del día que corre el Owner (§36) | 19–20/12 | PENDIENTE |
-| 2 | D-PROC-03, 09 | Número de OC, editar, cancelar, cerrar con faltante | 20/12 | PENDIENTE |
+| 2 | D-PROC-03, 09 | Número de OC (trigger `Compra_numerar` al emitir, las ya emitidas numeradas por antigüedad), editar borrador, cancelar (borrador o emitida sin recepciones) y cerrar con faltante, con motivo; estados `CANCELADA` y `CERRADA` | 19/12 | PR en revisión |
 | 3 | D-PROC-07, 08 | Medio de pago tipificado (la salida de caja ya está en D-CASH-23, #567); devolución baja el saldo | 20/12 | PENDIENTE |
 | 4 | D-PROC-15, 17, 18 | Baja de proveedor, CUIT único, auditoría, rulings registrados | 21/12 | PENDIENTE |
 | 5 | D-PROC-02 | Módulo Compras con rutas: V01–V07, V10, V12, V13 | 22/12 | PENDIENTE |
