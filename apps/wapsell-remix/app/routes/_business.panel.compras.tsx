@@ -25,6 +25,8 @@ import type { Presentation, Product } from '~/utils/catalog';
 import {
   IVA_CONDITIONS,
   PURCHASE_STATES,
+  purchaseActions,
+  purchaseNumberLabel,
   formatCuit,
   inventoryAbilities,
   paymentTerms,
@@ -187,6 +189,20 @@ export async function action({ request }: ActionFunctionArgs) {
       });
       return data<ActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
+    // D-PROC-09: cancel (draft, or issued with nothing received) or close with goods missing.
+    if (intent === 'cancel' || intent === 'close') {
+      const motivo = text('motivo');
+      if (motivo.length < 3) return fail('Escribí el motivo (al menos 3 letras).');
+      const path = intent === 'cancel' ? 'cancelar' : 'cerrar';
+      await apiRequest(token, `/compras/${encodeURIComponent(text('compraId'))}/${path}`, {
+        method: 'POST',
+        body: JSON.stringify({ motivo }),
+      });
+      return data<ActionData>({
+        ok: true,
+        message: intent === 'cancel' ? 'Compra cancelada.' : 'Compra cerrada con faltante. Lo recibido sigue a pagar.',
+      });
+    }
     return fail('Acción desconocida.');
   } catch (error) {
     if (error instanceof ApiError) return fail(error.message, error.status);
@@ -337,7 +353,7 @@ export default function PurchasesPage() {
                         <tr key={purchase.id} className={purchase.id === data.selectedId ? 'is-selected' : undefined}>
                           <td>
                             <Link className="ws-catalog__name" to={`${base}?c=${purchase.id}`}>{purchase.Proveedor.nombre}</Link>
-                            <small className="ws-catalog__brand">{purchase.CompraItem.length} {purchase.CompraItem.length === 1 ? 'producto' : 'productos'}</small>
+                            <small className="ws-catalog__brand">{purchaseNumberLabel(purchase)} · {purchase.CompraItem.length} {purchase.CompraItem.length === 1 ? 'producto' : 'productos'}</small>
                           </td>
                           <td>{formatDateTime(purchase.fechaOrden)}</td>
                           <td className="is-num">{formatMoney(purchase.total)}</td>
@@ -354,7 +370,7 @@ export default function PurchasesPage() {
           {data.selected && (
             <aside className="ws-card ws-catalog__editor ws-catalog__editor--wide" aria-labelledby="purchase-title">
               <div className="ws-card__head">
-                <h2 id="purchase-title" className="ws-card__title">Compra a {data.selected.Proveedor.nombre}</h2>
+                <h2 id="purchase-title" className="ws-card__title">{data.selected.numero ? `${purchaseNumberLabel(data.selected)} · ` : ''}Compra a {data.selected.Proveedor.nombre}</h2>
                 <Link className="ws-icon-button" to={base} aria-label="Cerrar"><X size={18} aria-hidden="true" /></Link>
               </div>
               <p className="ws-meta">
@@ -425,7 +441,28 @@ export default function PurchasesPage() {
                 <ItemsTable purchase={data.selected} productName={productName} />
               ))}
 
-              {data.selected.estado === 'RECIBIDA' && <ItemsTable purchase={data.selected} productName={productName} />}
+              {(data.selected.estado === 'RECIBIDA' || data.selected.estado === 'CANCELADA' || data.selected.estado === 'CERRADA') && (
+                <ItemsTable purchase={data.selected} productName={productName} />
+              )}
+              {data.selected.motivoCierre && (
+                <p className="ws-meta"><span>Motivo: {data.selected.motivoCierre}</span></p>
+              )}
+
+              {can.purchases && (purchaseActions(data.selected).cancel || purchaseActions(data.selected).close) && (
+                <Form method="post" className="ws-form" key={`${data.selected.id}-${data.selected.estado}`}>
+                  <input type="hidden" name="intent" value={purchaseActions(data.selected).cancel ? 'cancel' : 'close'} />
+                  <input type="hidden" name="compraId" value={data.selected.id} />
+                  <label className="ws-field">
+                    <span className="ws-field__label">
+                      {purchaseActions(data.selected).cancel ? 'Motivo para cancelar' : 'Motivo para cerrar con faltante'}
+                    </span>
+                    <span className="ws-field__control"><input name="motivo" minLength={3} maxLength={200} required /></span>
+                  </label>
+                  <button className="ws-button ws-button--outline" disabled={busy}>
+                    {purchaseActions(data.selected).cancel ? 'Cancelar compra' : 'Cerrar con faltante'}
+                  </button>
+                </Form>
+              )}
             </aside>
           )}
         </div>

@@ -10,6 +10,7 @@ import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.serv
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { ReceivePurchaseDto } from './dto/receive-purchase.dto';
 import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
@@ -184,6 +185,32 @@ export class PurchasesService {
       throw new NotFoundException('Proveedor no encontrado');
     }
 
+    const { items, total } = await this.resolveLines(db, dto.items);
+
+    const data: Prisma.CompraUncheckedCreateInput = {
+      businessId: companyId,
+      proveedorId: dto.proveedorId,
+      usuarioId: userId,
+      estado: 'BORRADOR',
+      total,
+      fechaRecepcionEsperada: dto.fechaRecepcionEsperada,
+      CompraItem: {
+        create: items,
+      },
+    };
+    return db.compra.create({ data, include: { CompraItem: true } });
+  }
+
+  /**
+   * Validates the lines of an order against the business's products and presentations and
+   * returns them in base units, with the order total in Decimal (D-PROC-14). Shared by create
+   * and by editing a draft (D-PROC-09).
+   */
+  private async resolveLines(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    lines: CreatePurchaseDto['items'],
+  ) {
+    const dto = { items: lines };
     const productIds = [...new Set(dto.items.map((i) => i.productoId))];
     const products = await db.producto.findMany({ where: { id: { in: productIds } } });
     const existingProductIds = new Set(products.map((p) => p.id));
@@ -234,18 +261,7 @@ export class PurchasesService {
       };
     });
 
-    const data: Prisma.CompraUncheckedCreateInput = {
-      businessId: companyId,
-      proveedorId: dto.proveedorId,
-      usuarioId: userId,
-      estado: 'BORRADOR',
-      total,
-      fechaRecepcionEsperada: dto.fechaRecepcionEsperada,
-      CompraItem: {
-        create: items,
-      },
-    };
-    return db.compra.create({ data, include: { CompraItem: true } });
+    return { items, total };
   }
 
   /**
@@ -263,7 +279,112 @@ export class PurchasesService {
       );
     }
     const db = this.prismaFactory.forCompany(companyId);
-    return db.compra.update({ where: { id }, data: { estado: 'EMITIDA' } });
+    // D-PROC-03: the database numbers the order in this same update (trigger Compra_numerar).
+    // Conditional on BORRADOR, so two clicks at once issue it once.
+    const { count } = await db.compra.updateMany({
+      where: { id, estado: 'BORRADOR' },
+      data: { estado: 'EMITIDA' },
+    });
+    if (count === 0) {
+      throw new BadRequestException('Solo se puede emitir una compra en estado BORRADOR');
+    }
+    return db.compra.findUniqueOrThrow({ where: { id } });
+  }
+
+  /**
+   * D-PROC-09 / BR-PROC-016: corrects a draft (supplier, expected date, lines). `items`, when
+   * sent, replaces every line. Only a BORRADOR is edited, checked under the order's lock.
+   */
+  async updatePurchase(companyId: string, id: string, dto: UpdatePurchaseDto) {
+    await this.getPurchase(companyId, id);
+    const db = this.prismaFactory.forCompany(companyId);
+    if (dto.proveedorId) {
+      const supplier = await db.proveedor.findUnique({ where: { id: dto.proveedorId } });
+      if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+    }
+    const lines = dto.items ? await this.resolveLines(db, dto.items) : null;
+    return db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${id} FOR UPDATE`;
+      const current = await tx.compra.findUniqueOrThrow({
+        where: { id },
+        select: { estado: true },
+      });
+      if (current.estado !== 'BORRADOR') {
+        throw new BadRequestException(
+          `Solo se puede editar una compra en estado BORRADOR (actual: ${current.estado})`,
+        );
+      }
+      if (lines) {
+        await tx.compraItem.deleteMany({ where: { compraId: id } });
+        await tx.compraItem.createMany({
+          data: lines.items.map((item) => ({ ...item, businessId: companyId, compraId: id })),
+        });
+      }
+      return tx.compra.update({
+        where: { id },
+        data: {
+          ...(dto.proveedorId ? { proveedorId: dto.proveedorId } : {}),
+          ...(dto.fechaRecepcionEsperada !== undefined
+            ? { fechaRecepcionEsperada: dto.fechaRecepcionEsperada }
+            : {}),
+          ...(lines ? { total: lines.total } : {}),
+        },
+        include: { CompraItem: true },
+      });
+    });
+  }
+
+  /**
+   * D-PROC-09 / BR-PROC-017: a draft, or an issued order with nothing received, is cancelled
+   * with a reason. It keeps its number (if it had one) and can no longer be received or paid.
+   */
+  async cancelPurchase(companyId: string, id: string, motivo: string) {
+    await this.getPurchase(companyId, id);
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${id} FOR UPDATE`;
+      const current = await tx.compra.findUniqueOrThrow({
+        where: { id },
+        select: { estado: true, _count: { select: { RecepcionCompra: true } } },
+      });
+      const cancellable =
+        current.estado === 'BORRADOR' ||
+        (current.estado === 'EMITIDA' && current._count.RecepcionCompra === 0);
+      if (!cancellable) {
+        throw new BadRequestException(
+          `Solo se cancela un borrador o una compra emitida sin recepciones (actual: ${current.estado})`,
+        );
+      }
+      return tx.compra.update({
+        where: { id },
+        data: { estado: 'CANCELADA', motivoCierre: motivo.trim(), canceladaAt: new Date() },
+      });
+    });
+  }
+
+  /**
+   * D-PROC-09 / BR-PROC-018: a partly received order is closed with a reason when the rest is no
+   * longer expected. The saldo stays what was received (D-PROC-04); nothing else changes.
+   */
+  async closePurchase(companyId: string, id: string, motivo: string) {
+    await this.getPurchase(companyId, id);
+    const db = this.prismaFactory.forCompany(companyId);
+    return db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${id} FOR UPDATE`;
+      const current = await tx.compra.findUniqueOrThrow({
+        where: { id },
+        select: { estado: true },
+      });
+      if (current.estado !== 'RECEPCION_PARCIAL') {
+        throw new BadRequestException(
+          `Solo se cierra con faltante una compra recibida en parte (actual: ${current.estado})`,
+        );
+      }
+      return tx.compra.update({
+        where: { id },
+        data: { estado: 'CERRADA', motivoCierre: motivo.trim(), cerradaAt: new Date() },
+      });
+    });
   }
 
   /**
