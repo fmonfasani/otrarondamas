@@ -59,7 +59,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 
 | # | Módulo | Documento | Se usa en | Origen | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
 |---|---|---|---|---|---|---|---|---|---|---|
-| M01 | Pedidos | SPEC-ORD-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-ORD-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-ORD-01..07; después, auditoría de creación (D-ORD-03) | — |
+| M01 | Pedidos | SPEC-ORD-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-ORD-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-ORD-01..07; después, auditoría de creación (D-ORD-03) | #614 |
 | M02 | Identidad y acceso | SPEC-IAM-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber IAM-002 y las capacidades | — |
 | M03 | Arquitectura y contrato de eventos | SSD-RED-000 | Transversal | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
 | M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008) | P0 | Volver a medir C2/C3/C4 en prod (solo lectura) antes del PR 4; luego se absorbe en IAM-001 | #584, #585, #586 |
