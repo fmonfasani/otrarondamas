@@ -77,7 +77,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
 | M18 | Mensajería | SPEC-MSG-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
-| M19 | Clientes | SPEC-CUS-001 (SSD v0.2, + BPMN; absorbe Fidelización) | Panel | Base | 🟩 | PENDIENTES (9): D-CUS-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-CUS-01..09; primero los datos del receptor para facturar (D-CUS-03) y la baja de clientes (D-CUS-01) | — |
+| M19 | Clientes | SPEC-CUS-001 (SSD v0.2, + BPMN; absorbe Fidelización) | Panel | Base | 🟩 | PENDIENTES (9): D-CUS-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-CUS-01..09; primero los datos del receptor para facturar (D-CUS-03) y la baja de clientes (D-CUS-01) | #620 |
 | M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M22 | Process Intelligence | SPEC-PI-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
