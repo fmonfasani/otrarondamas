@@ -20,7 +20,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (Business, BusinessProfile, BusinessSetting, BusinessDomain) y ciclo PENDING → ACTIVE → SUSPENDED → CLOSED |
-| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida, `configuracion` en JSON con seis claves, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
 
 ## 2. Resumen ejecutivo
 
@@ -68,7 +68,7 @@ Wapsell es multi-negocio desde la base: cada almacén ve solo lo suyo. El Owner 
 
 ## 7. Contexto del dominio y DDD
 
-Agregado **Negocio** (`Empresa`): identidad (nombre, slug, CUIT), banderas (`interno`), pausa de pedidos y ajustes como objetos de valor guardados en `configuracion` (`negocio`, `tienda`, `precios`, `ubicacion`, `envios`, `marca`). El `businessId` es la llave de aislamiento de todo el producto.
+Agregado **Negocio** (`Empresa`): identidad (nombre, slug, CUIT), banderas (`interno`), pausa de pedidos y ajustes como objetos de valor guardados en `configuracion`. Este dominio escribe `negocio`, `tienda`, `precios`, `ubicacion`, `envios` y `marca`; otros dominios escriben ahí también: `mercadoPago` (tokens cifrados, INT), `ventas` (tope de descuento, SAL), `devoluciones` (plazo), `respuestasRapidas` y `mensajesAutomaticos` (MSG). El `businessId` es la llave de aislamiento de todo el producto.
 
 ## 8. Bounded Context y Context Map
 
@@ -254,7 +254,7 @@ erDiagram
 | `nombre` | texto único | 2 a 120 caracteres al editar | EXISTENTE |
 | `slug` | texto único | Dirección de la tienda | EXISTENTE |
 | `handle` | texto único opcional | Solo lo lee el middleware sin rutas | DEPRECADO propuesto (D-TEN-06) |
-| `configuracion` | JSON | Seis claves; sin esquema | EXISTENTE (D-TEN-04) |
+| `configuracion` | JSON | Claves de varios dominios; sin esquema | EXISTENTE (D-TEN-04) |
 | `interno` | booleano | ADR-IDN-014 | EXISTENTE |
 | `pedidosPausadosHasta` | fecha | Pausa de pedidos online | EXISTENTE |
 | `estado` | enum | `ACTIVO`, `SUSPENDIDO`, `CERRADO` | PROPUESTO |
@@ -578,7 +578,7 @@ Acciones auditadas: `NEGOCIO_REGISTRADO`, `NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`,
 | ID | Riesgo | Mitigación |
 |---|---|---|
 | R-TEN-01 | No hay forma de frenar un negocio que abusa | D-TEN-01 |
-| R-TEN-02 | `configuracion` crece sin control y se rompe al leer | D-TEN-04 |
+| R-TEN-02 | `configuracion` lo escriben varios dominios (negocio, ventas, devoluciones, mensajería, Mercado Pago) leyendo y reescribiendo el JSON entero: un guardado puede pisar la clave de otro dominio | D-TEN-04 |
 | R-TEN-03 | Dos identificadores públicos (`slug`, `handle`) confunden | D-TEN-06 |
 | R-TEN-04 | El límite de 20 altas por hora vive en memoria: se reinicia con el proceso y no se comparte entre réplicas | Llevarlo a la base o a Redis cuando haya más de una réplica |
 
