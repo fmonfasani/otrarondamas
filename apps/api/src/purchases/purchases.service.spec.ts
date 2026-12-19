@@ -4,7 +4,18 @@ import { isCashMethod, PurchasesService } from './purchases.service';
 
 describe('PurchasesService.receivePurchase', () => {
   const tx = {
-    recepcionCompra: { create: jest.fn() },
+    // D-PROC-13: the purchase is locked and read again inside the transaction.
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    compra: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        estado: 'EMITIDA',
+        CompraItem: [{ id: 'item-1', cantidadPedida: 10, cantidadRecibida: 0 }],
+      }),
+      update: jest.fn(),
+    },
+    compraItem: { update: jest.fn(), findMany: jest.fn() },
+    movimientoStock: { create: jest.fn() },
+    recepcionCompra: { create: jest.fn(), findFirst: jest.fn(), findUniqueOrThrow: jest.fn() },
     // OR-B4-046 stage C1: the reception reads the product's cost and its stock first.
     producto: {
       findMany: jest.fn().mockResolvedValue([
@@ -107,16 +118,26 @@ describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
     Proveedor: { nombre: 'Distribuidora Sur' },
   };
 
-  function setup(register: { estado: string } | null, opening: { id: string } | null) {
+  function setup(
+    register: { estado: string } | null,
+    opening: { id: string } | null,
+    current: { saldo: Prisma.Decimal; totalPagado: Prisma.Decimal } = {
+      saldo: new Prisma.Decimal(1000),
+      totalPagado: new Prisma.Decimal(0),
+    },
+  ) {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       caja: {
         findUnique: jest.fn().mockResolvedValue(register ? { id: 'caja-1', ...register } : null),
       },
       aperturaCaja: { findFirst: jest.fn().mockResolvedValue(opening) },
-      pagoProveedor: { create: jest.fn().mockResolvedValue({ id: 'pago-1' }) },
+      pagoProveedor: {
+        create: jest.fn().mockResolvedValue({ id: 'pago-1' }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       movimientoCaja: { create: jest.fn() },
-      compra: { update: jest.fn() },
+      compra: { update: jest.fn(), findUniqueOrThrow: jest.fn().mockResolvedValue(current) },
     };
     const db = {
       compra: { findUnique: jest.fn().mockResolvedValue(purchase) },
@@ -146,9 +167,10 @@ describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
         referenciaId: 'pago-1',
       }),
     });
+    // D-PROC-14: the saldo is computed in Decimal from the value read under the lock.
     expect(tx.compra.update).toHaveBeenCalledWith({
       where: { id: 'compra-1' },
-      data: { totalPagado: 300, saldo: 700 },
+      data: { totalPagado: new Prisma.Decimal(300), saldo: new Prisma.Decimal(700) },
     });
   });
 
@@ -177,9 +199,109 @@ describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
 
     await service.createPayment('company-a', 'compra-1', dto('Transferencia'), 'user-1');
 
-    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    // Only the purchase is locked (D-PROC-13); the register is not read.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.caja.findUnique).not.toHaveBeenCalled();
     expect(tx.movimientoCaja.create).not.toHaveBeenCalled();
     expect(tx.pagoProveedor.create).toHaveBeenCalled();
     expect(tx.compra.update).toHaveBeenCalled();
+  });
+});
+
+describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
+  const purchase = {
+    id: 'compra-1',
+    proveedorId: 'prov-1',
+    total: new Prisma.Decimal(1000),
+    saldo: new Prisma.Decimal(0),
+    totalPagado: new Prisma.Decimal(0),
+    numeroFactura: null,
+    Proveedor: { nombre: 'Distribuidora Sur' },
+  };
+
+  function setup(current: { saldo: string; totalPagado: string }, stored: object | null = null) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      caja: { findUnique: jest.fn() },
+      aperturaCaja: { findFirst: jest.fn() },
+      pagoProveedor: {
+        create: jest.fn().mockResolvedValue({ id: 'pago-1' }),
+        findFirst: jest.fn().mockResolvedValue(stored),
+      },
+      movimientoCaja: { create: jest.fn() },
+      compra: {
+        update: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          saldo: new Prisma.Decimal(current.saldo),
+          totalPagado: new Prisma.Decimal(current.totalPagado),
+        }),
+      },
+    };
+    const db = {
+      compra: { findUnique: jest.fn().mockResolvedValue(purchase) },
+      $transaction: jest.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+    return { tx, service: new PurchasesService({ forCompany: () => db } as never) };
+  }
+
+  it('refuses any payment while nothing was received (saldo 0) and writes nothing', async () => {
+    const { tx, service } = setup({ saldo: '0', totalPagado: '0' });
+
+    await expect(
+      service.createPayment(
+        'company-a',
+        'compra-1',
+        { monto: 1, medioPago: 'Transferencia' },
+        'user-1',
+      ),
+    ).rejects.toThrow('supera el saldo pendiente ($0.00)');
+    expect(tx.pagoProveedor.create).not.toHaveBeenCalled();
+    expect(tx.compra.update).not.toHaveBeenCalled();
+  });
+
+  it('pays exactly the saldo without floating-point leftovers', async () => {
+    const { tx, service } = setup({ saldo: '0.30', totalPagado: '0.00' });
+
+    await service.createPayment(
+      'company-a',
+      'compra-1',
+      { monto: 0.1 + 0.2, medioPago: 'Transferencia' },
+      'user-1',
+    );
+
+    expect(tx.compra.update).toHaveBeenCalledWith({
+      where: { id: 'compra-1' },
+      data: { totalPagado: new Prisma.Decimal('0.30'), saldo: new Prisma.Decimal(0) },
+    });
+  });
+
+  it('returns the first payment when the same key comes again', async () => {
+    const first = { id: 'pago-0', compraId: 'compra-1', idempotencyKey: 'clave-0001' };
+    const { tx, service } = setup({ saldo: '500', totalPagado: '500' }, first);
+
+    const result = await service.createPayment(
+      'company-a',
+      'compra-1',
+      { monto: 500, medioPago: 'Transferencia', idempotencyKey: 'clave-0001' },
+      'user-1',
+    );
+
+    expect(result).toBe(first);
+    expect(tx.pagoProveedor.create).not.toHaveBeenCalled();
+    expect(tx.compra.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a key already used by another purchase with 409', async () => {
+    const other = { id: 'pago-9', compraId: 'compra-9', idempotencyKey: 'clave-0001' };
+    const { service } = setup({ saldo: '500', totalPagado: '0' }, other);
+
+    await expect(
+      service.createPayment(
+        'company-a',
+        'compra-1',
+        { monto: 100, medioPago: 'Transferencia', idempotencyKey: 'clave-0001' },
+        'user-1',
+      ),
+    ).rejects.toThrow(new ConflictException('IDEMPOTENCY_KEY_REUSED'));
   });
 });

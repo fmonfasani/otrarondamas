@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { useEffect, useState } from 'react';
 import {
   data,
@@ -93,6 +94,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     supplierId,
     supplierProducts: supplierProducts ?? [],
     suggestion: suggestion ?? [],
+    // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
+    receiptKey: randomUUID(),
     products: (products ?? []).map((p) => ({
       id: p.id,
       nombre: p.nombre,
@@ -176,7 +179,11 @@ export async function action({ request }: ActionFunctionArgs) {
       if (!parsed.ok) return fail(parsed.message);
       const reception = await apiRequest<{ preciosARevisar?: number }>(token, `/compras/${encodeURIComponent(text('compraId'))}/recepciones`, {
         method: 'POST',
-        body: JSON.stringify({ items: parsed.items, ...(text('observaciones') ? { observaciones: text('observaciones') } : {}) }),
+        body: JSON.stringify({
+          items: parsed.items,
+          ...(text('observaciones') ? { observaciones: text('observaciones') } : {}),
+          ...(text('idempotencyKey') ? { idempotencyKey: text('idempotencyKey') } : {}),
+        }),
       });
       return data<ActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
@@ -372,6 +379,7 @@ export default function PurchasesPage() {
                 <Form method="post" className="ws-form" key={data.selected.RecepcionCompra?.length ?? 0}>
                   <input type="hidden" name="intent" value="receive" />
                   <input type="hidden" name="compraId" value={data.selected.id} />
+                  <input type="hidden" name="idempotencyKey" value={data.receiptKey} />
                   <h3 className="ws-card__title">Recibir mercadería</h3>
                   <div className="ws-receipt">
                     {data.selected.CompraItem.map((item) => {
