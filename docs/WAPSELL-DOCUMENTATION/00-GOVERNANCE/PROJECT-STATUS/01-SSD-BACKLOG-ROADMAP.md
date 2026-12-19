@@ -69,7 +69,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M08 | Ventas | SPEC-SAL-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
 | M09 | Pagos | SPEC-PAY-001 (+ BPMN) | Ambos | Base | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
 | M10 | Inventario | SPEC-INV-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
-| M11 | Catálogo | SPEC-CAT-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
+| M11 | Catálogo | SPEC-CAT-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-CAT-01..09 | IMPLEMENTED (AS-IS) | P1 | El Owner resuelve D-CAT-01..09; primero la alícuota de IVA (D-CAT-01, la pide Billing). Después, normalizar las 12 pantallas de Mercadería (D-CAT-07) | — |
 | M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
 | M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
 | M14 | N2 Creadores | SSD-CRE-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Completar vistas, BPMN y PI | #584 |
