@@ -70,7 +70,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M09 | Pagos | SPEC-PAY-001 (+ BPMN) | Ambos | Base | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
 | M10 | Inventario | SPEC-INV-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
 | M11 | Catálogo | SPEC-CAT-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
-| M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟩 | PENDIENTES (4) | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Aprobar D-ATR-08..11 (D-ATR-01..07 aprobadas 2026-12-17); programar tras D2 | #584, — |
+| M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟩 | PENDIENTES (4) | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Aprobar D-ATR-08..11 (D-ATR-01..07 aprobadas 2026-12-17); programar tras D2 | #584, #630 |
 | M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
 | M14 | N2 Creadores | SSD-CRE-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Completar vistas, BPMN y PI | #584 |
 | M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
