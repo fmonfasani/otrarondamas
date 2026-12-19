@@ -39,6 +39,7 @@ import { toMessageWire } from './message-serializer';
 import { CHAT_UPLOAD_MAX_BYTES } from './chat-files';
 import { ChatFileDto } from './dto/chat-file.dto';
 import { PollVoteDto } from './dto/poll.dto';
+import { ReactionDto } from './dto/message-operations.dto';
 import { sendChatFile } from './send-chat-file';
 
 export class CreatorMessageDto {
@@ -73,6 +74,7 @@ const bearer = (header: string | undefined) => {
  *   GET  /red/chats/destacados
  *   PUT|DELETE /red/chats/:id/mensajes/:messageId/destacado
  *   PUT  /red/chats/:id/preferencias      { fijado?, archivado?, silenciadoHasta? }
+ *   PUT|DELETE /red/chats/:id/mensajes/:messageId/reaccion   { emoji }
  *   GET  /red/chats/:id/encuestas
  *   PUT  /red/chats/:id/encuestas/:pollId/voto   { optionIds }
  *   POST /red/chats/:id/adjuntos          (multipart «archivo»)
@@ -267,5 +269,34 @@ export class CreatorChatController {
   ) {
     const userId = await this.person(authorization);
     sendChatFile(res, await this.chats.attachmentFile(userId, id, attachmentId));
+  }
+
+  @Public()
+  @RateLimit(LIMITS.react)
+  @Put(':id/mensajes/:messageId/reaccion')
+  async react(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @Body() dto: ReactionDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.reaction(await this.person(authorization), id, messageId, dto.emoji);
+  }
+
+  @Public()
+  @RateLimit(LIMITS.react)
+  @Delete(':id/mensajes/:messageId/reaccion')
+  async unreact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.reaction(await this.person(authorization), id, messageId, null);
+  }
+
+  private async reaction(userId: string, id: string, messageId: string, emoji: string | null) {
+    const changed = await this.chats.react(userId, id, messageId, emoji);
+    this.publishQuietly(() => this.gateway.publishMessageReaction(changed));
+    return { id: changed.id };
   }
 }

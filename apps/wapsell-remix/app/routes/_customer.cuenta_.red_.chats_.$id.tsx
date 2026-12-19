@@ -4,6 +4,8 @@ import { Link, useFetcher, useLoaderData } from 'react-router';
 import { Archive, ArrowLeft, BellOff, Bell, Paperclip, Pin, SendHorizontal, Star } from 'lucide-react';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
+import { ReactionChips } from '~/components/chat/MessageActions';
+import { QUICK_REACTIONS } from '~/utils/messaging';
 import { useLiveSource, useLiveUpdates, useTabVisible } from '~/hooks/useLiveUpdates';
 import { inboxTime } from '~/utils/chat-inbox';
 import {
@@ -85,6 +87,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     result = await redApi(`${base}/leido`, { method: 'POST', jwt });
   } else if (intent === 'destacar' && UUID.test(messageId)) {
     result = await redApi(`${base}/mensajes/${messageId}/destacado`, { method: form.get('on') === 'si' ? 'PUT' : 'DELETE', jwt });
+  } else if (intent === 'reaccionar' && UUID.test(messageId)) {
+    const emoji = text('emoji');
+    result = emoji
+      ? await redApi(`${base}/mensajes/${messageId}/reaccion`, { method: 'PUT', jwt, body: { emoji } })
+      : await redApi(`${base}/mensajes/${messageId}/reaccion`, { method: 'DELETE', jwt });
   } else if (intent === 'votar' && UUID.test(text('pollId'))) {
     result = await redApi(`${base}/encuestas/${text('pollId')}/voto`, { method: 'PUT', jwt, body: { optionIds: form.getAll('optionIds').map(String) } });
   } else if (intent === 'fijar' || intent === 'archivar') {
@@ -161,6 +168,7 @@ export default function CreatorChat() {
   const error = [send.data, act.data].find((r) => r && !r.ok)?.message ?? (upload.data && !upload.data.ok ? upload.data.message : null);
   const muted = mutedLabel(prefs.silenciadoHasta);
   const name = negocio?.nombre ?? 'Negocio';
+  const react = (messageId: string, emoji: string | null) => act.submit({ intent: 'reaccionar', messageId, emoji: emoji ?? '' }, { method: 'post' });
   const toggle = (intent: string, on: boolean, extra: Record<string, string> = {}) => act.submit({ intent, on: on ? 'si' : 'no', ...extra }, { method: 'post' });
 
   return (
@@ -226,8 +234,17 @@ export default function CreatorChat() {
                   ) : m.content ? (
                     <p className="chat-bubble__text">{m.content}</p>
                   ) : null}
+                  <ReactionChips reactions={m.reacciones ?? []} onPick={(emoji) => react(m.id, emoji)} />
                   <div className="chat-bubble__foot">
                     <span className="chat-meta">
+                      <select className="wcr-react" aria-label="Reaccionar" value="" onChange={(e) => e.target.value && react(m.id, e.target.value)}>
+                        <option value="">☺</option>
+                        {QUICK_REACTIONS.map((emoji) => (
+                          <option key={emoji} value={emoji}>
+                            {emoji}
+                          </option>
+                        ))}
+                      </select>
                       <button type="button" className="wcr-star" aria-pressed={!!m.destacado} aria-label={m.destacado ? 'Quitar de destacados' : 'Destacar mensaje'} onClick={() => toggle('destacar', !m.destacado, { messageId: m.id })}>
                         <Star size={12} fill={m.destacado ? 'currentColor' : 'none'} aria-hidden="true" />
                       </button>

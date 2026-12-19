@@ -33,3 +33,4 @@
 .wcr-star { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .wcr-star[aria-pressed="true"] { color: var(--tone-yellow-fg); }
 .wcr-screen .chat-head__action select { border: 0; background: none; color: inherit; font: inherit; }
+.wcr-react { width: 22px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; appearance: none; text-align: center; }
