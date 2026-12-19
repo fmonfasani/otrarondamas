@@ -1,5 +1,12 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  Length,
+  ValidateNested,
+} from 'class-validator';
 import { ReceivePurchaseItemDto } from './receive-purchase-item.dto';
 
 /* eslint-disable indent */
@@ -13,4 +20,10 @@ export class ReceivePurchaseDto {
   @IsOptional()
   @IsString()
   observaciones?: string;
+
+  // D-PROC-13: the same key again (double click, retry) returns the first receipt.
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  idempotencyKey?: string;
 }

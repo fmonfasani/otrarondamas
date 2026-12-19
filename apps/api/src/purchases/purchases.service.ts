@@ -193,10 +193,13 @@ export class PurchasesService {
       }
     }
 
-    const total = dto.items.reduce(
-      (acc, item) => acc + item.cantidadPedida * item.costoUnitario,
-      0,
-    );
+    // D-PROC-14: money in Decimal, never JS floats (0.1 + 0.2 is not 0.3).
+    const total = dto.items
+      .reduce(
+        (acc, item) => acc.plus(new Prisma.Decimal(item.cantidadPedida).times(item.costoUnitario)),
+        new Prisma.Decimal(0),
+      )
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
     // Mercadería F1c: an item bought by presentation (10 cajas x12 at $X each) is kept in base
     // units (120 at $X/12), so receiving, stock and costs keep working in base units.
@@ -283,6 +286,12 @@ export class PurchasesService {
    * All inside a single $transaction — a receipt that is partial in number
    * of items must never leave the stock and the purchase status out of sync
    * with each other.
+   *
+   * D-PROC-04 (Owner, 2026-12-19): the debt with the supplier is born here. Each receipt adds
+   * what arrived at the line's cost to Compra.saldo, so what was received is what is owed.
+   * D-PROC-13: the purchase is locked (FOR UPDATE) and the pending quantity is checked again
+   * under the lock, so two receipts at once can never exceed what was ordered; a request with
+   * the key of an earlier receipt of this purchase returns that receipt instead of a second one.
    */
   async receivePurchase(
     companyId: string,
@@ -329,11 +338,42 @@ export class PurchasesService {
     }
     try {
       return await db.$transaction(async (tx) => {
+        // One receipt at a time per purchase: status and pending quantities are read again under
+        // this lock, so the checks above are only a quick answer and these are the ones that count.
+        await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${purchaseId} FOR UPDATE`;
+        if (dto.idempotencyKey) {
+          const replay = await this.receptionReplay(tx, purchaseId, dto.idempotencyKey);
+          if (replay) return replay;
+        }
+        const current = await tx.compra.findUniqueOrThrow({
+          where: { id: purchaseId },
+          select: {
+            estado: true,
+            CompraItem: { select: { id: true, cantidadPedida: true, cantidadRecibida: true } },
+          },
+        });
+        if (current.estado !== 'EMITIDA' && current.estado !== 'RECEPCION_PARCIAL') {
+          throw new BadRequestException(
+            `No se puede recibir mercadería de una compra en estado ${current.estado}`,
+          );
+        }
+        const currentById = new Map(current.CompraItem.map((item) => [item.id, item]));
+        for (const receipt of dto.items) {
+          const item = currentById.get(receipt.compraItemId)!;
+          const pending = new Prisma.Decimal(item.cantidadPedida).minus(item.cantidadRecibida);
+          if (new Prisma.Decimal(receipt.cantidadRecibida).greaterThan(pending)) {
+            throw new BadRequestException(
+              `El item ${receipt.compraItemId} tiene ${pending.toString()} unidades pendientes, no se pueden recibir ${receipt.cantidadRecibida}`,
+            );
+          }
+        }
+
         const receptionPayload: Prisma.RecepcionCompraUncheckedCreateInput = {
           businessId: companyId,
           compraId: purchaseId,
           usuarioId: userId,
           observaciones: dto.observaciones,
+          idempotencyKey: dto.idempotencyKey ?? null,
         };
         const reception = await tx.recepcionCompra.create({ data: receptionPayload });
 
@@ -396,8 +436,19 @@ export class PurchasesService {
           });
         }
 
+        // D-PROC-04: what arrived, at the line's cost, is now owed to the supplier.
+        const received = dto.items
+          .reduce((acc, receipt) => {
+            const item = itemsById.get(receipt.compraItemId)!;
+            return acc.plus(new Prisma.Decimal(receipt.cantidadRecibida).times(item.costoUnitario));
+          }, new Prisma.Decimal(0))
+          .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+
         const newStatus = await this.calculateStatusAfterReception(tx, purchaseId);
-        await tx.compra.update({ where: { id: purchaseId }, data: { estado: newStatus } });
+        await tx.compra.update({
+          where: { id: purchaseId },
+          data: { estado: newStatus, saldo: { increment: received } },
+        });
 
         const saved = await tx.recepcionCompra.findUniqueOrThrow({
           where: { id: reception.id },
@@ -410,6 +461,11 @@ export class PurchasesService {
         return { ...saved, preciosARevisar };
       });
     } catch (error) {
+      // Two requests with the same key at once: the unique index lets one win; return it.
+      if (dto.idempotencyKey && isUniqueOn(error, 'idempotencyKey')) {
+        const replay = await this.receptionReplay(db, purchaseId, dto.idempotencyKey);
+        if (replay) return replay;
+      }
       // Lote is unique per (product, numeroLote, company): reusing a batch number for the
       // same product is a user error, not a server failure.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -419,6 +475,17 @@ export class PurchasesService {
       }
       throw error;
     }
+  }
+
+  /** The receipt already recorded with this key for this purchase, or null (D-PROC-13). */
+  private async receptionReplay(db: PurchaseReader, purchaseId: string, key: string) {
+    const existing = await db.recepcionCompra.findFirst({
+      where: { idempotencyKey: key },
+      include: { MovimientoStock: true },
+    });
+    if (!existing) return null;
+    if (existing.compraId !== purchaseId) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
+    return { ...existing, preciosARevisar: 0 };
   }
 
   private async calculateStatusAfterReception(tx: CompanyScopedTx, purchaseId: string) {
@@ -445,6 +512,11 @@ export class PurchasesService {
    * totalPagado + saldo of the Compra within the same transaction.
    * Paying more than what is owed (current balance) is not allowed.
    *
+   * D-PROC-04/13/14 (Owner, 2026-12-19): saldo is what was received and not yet paid, so a
+   * purchase with nothing received has nothing to pay. The purchase is locked and its saldo read
+   * again under the lock, in Decimal, so two payments at once can never add up to more than the
+   * debt; a request with the key of an earlier payment of this purchase returns that payment.
+   *
    * D-CASH-23 / BR-CASH-042 (Owner, 2026-12-17): a cash payment leaves the open register as a
    * 'PagoProveedor' movement in the same transaction, under the same Caja lock as every cash
    * write (cash-lock.ts), pointing at the payment. With the register closed or counted (EN_ARQUEO)
@@ -457,57 +529,88 @@ export class PurchasesService {
     userId: string,
   ) {
     const purchase = await this.getPurchase(companyId, purchaseId);
-    const currentBalance = Number(purchase.saldo ?? purchase.total);
-    if (dto.monto > currentBalance + 0.001) {
-      throw new BadRequestException(
-        `El monto ($${dto.monto}) supera el saldo pendiente ($${currentBalance.toFixed(2)})`,
-      );
-    }
+    const amount = new Prisma.Decimal(dto.monto).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
     const db = this.prismaFactory.forCompany(companyId);
-    return db.$transaction(async (tx) => {
-      // The register is checked first, so a refused cash payment writes nothing.
-      const cash = isCashMethod(dto.medioPago);
-      const register = cash ? await lockOpenRegisterForCash(tx, companyId) : null;
-      if (cash && !register) throw new ConflictException('CAJA_CERRADA');
-      const payment = await tx.pagoProveedor.create({
-        data: {
-          businessId: companyId,
-          compraId: purchaseId,
-          proveedorId: purchase.proveedorId,
-          usuarioId: userId,
-          monto: dto.monto,
-          medioPago: dto.medioPago,
-          referencia: dto.referencia,
-          notas: dto.notas,
-        } as Prisma.PagoProveedorUncheckedCreateInput,
-      });
+    try {
+      return await db.$transaction(async (tx) => {
+        // One payment at a time per purchase: the saldo is read again under this lock.
+        await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${purchaseId} FOR UPDATE`;
+        if (dto.idempotencyKey) {
+          const replay = await this.paymentReplay(tx, purchaseId, dto.idempotencyKey);
+          if (replay) return replay;
+        }
+        const current = await tx.compra.findUniqueOrThrow({
+          where: { id: purchaseId },
+          select: { saldo: true, totalPagado: true },
+        });
+        const balance = new Prisma.Decimal(current.saldo);
+        if (amount.greaterThan(balance)) {
+          throw new BadRequestException(
+            `El monto ($${amount.toFixed(2)}) supera el saldo pendiente ($${balance.toFixed(2)})`,
+          );
+        }
 
-      if (register) {
-        const invoice = purchase.numeroFactura ? `, factura ${purchase.numeroFactura}` : '';
-        await tx.movimientoCaja.create({
+        // The register is checked first, so a refused cash payment writes nothing.
+        const cash = isCashMethod(dto.medioPago);
+        const register = cash ? await lockOpenRegisterForCash(tx, companyId) : null;
+        if (cash && !register) throw new ConflictException('CAJA_CERRADA');
+        const payment = await tx.pagoProveedor.create({
           data: {
             businessId: companyId,
-            cajaId: register.cajaId,
-            aperturaCajaId: register.aperturaCajaId,
+            compraId: purchaseId,
+            proveedorId: purchase.proveedorId,
             usuarioId: userId,
-            tipo: 'PagoProveedor',
-            monto: new Prisma.Decimal(dto.monto),
-            descripcion: `Pago a ${purchase.Proveedor.nombre}${invoice}`.slice(0, 200),
-            referenciaId: payment.id,
+            monto: amount,
+            medioPago: dto.medioPago,
+            referencia: dto.referencia,
+            notas: dto.notas,
+            idempotencyKey: dto.idempotencyKey ?? null,
+          } as Prisma.PagoProveedorUncheckedCreateInput,
+        });
+
+        if (register) {
+          const invoice = purchase.numeroFactura ? `, factura ${purchase.numeroFactura}` : '';
+          await tx.movimientoCaja.create({
+            data: {
+              businessId: companyId,
+              cajaId: register.cajaId,
+              aperturaCajaId: register.aperturaCajaId,
+              usuarioId: userId,
+              tipo: 'PagoProveedor',
+              monto: amount,
+              descripcion: `Pago a ${purchase.Proveedor.nombre}${invoice}`.slice(0, 200),
+              referenciaId: payment.id,
+            },
+          });
+        }
+
+        await tx.compra.update({
+          where: { id: purchaseId },
+          data: {
+            totalPagado: new Prisma.Decimal(current.totalPagado).plus(amount),
+            saldo: balance.minus(amount),
           },
         });
-      }
 
-      const newTotalPaid = Number(purchase.totalPagado) + dto.monto;
-      const newBalance = Number(purchase.total) - newTotalPaid;
-      await tx.compra.update({
-        where: { id: purchaseId },
-        data: { totalPagado: newTotalPaid, saldo: Math.max(0, newBalance) },
+        return payment;
       });
+    } catch (error) {
+      // Two requests with the same key at once: the unique index lets one win; return it.
+      if (dto.idempotencyKey && isUniqueOn(error, 'idempotencyKey')) {
+        const replay = await this.paymentReplay(db, purchaseId, dto.idempotencyKey);
+        if (replay) return replay;
+      }
+      throw error;
+    }
+  }
 
-      return payment;
-    });
+  /** The payment already recorded with this key for this purchase, or null (D-PROC-13). */
+  private async paymentReplay(db: PurchaseReader, purchaseId: string, key: string) {
+    const existing = await db.pagoProveedor.findFirst({ where: { idempotencyKey: key } });
+    if (!existing) return null;
+    if (existing.compraId !== purchaseId) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
+    return existing;
   }
 
   // --- Devoluciones a proveedor ------------------------------------
@@ -701,4 +804,16 @@ function receptionLotNumber(reception: { id: string; fecha?: Date | null; create
     .slice(0, 10)
     .replace(/-/g, '');
   return `REC-${day}-${reception.id.slice(0, 6).toUpperCase()}`;
+}
+
+/** Reads that work both on the scoped client and inside its transaction. */
+type PurchaseReader = Pick<CompanyScopedTx, 'recepcionCompra' | 'pagoProveedor'>;
+
+/** A unique-index violation (P2002) on the given column. */
+function isUniqueOn(error: unknown, column: string): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = (error.meta as { target?: unknown } | undefined)?.target;
+  return Array.isArray(target) ? target.includes(column) : String(target ?? '').includes(column);
 }

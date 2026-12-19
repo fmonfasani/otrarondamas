@@ -1162,12 +1162,16 @@ model PagoProveedor {
   referencia  String?
   fecha       DateTime  @default(now())
   notas       String?
+  /// D-PROC-13 (Owner, 2026-12-19): a retried payment returns the first one.
+  idempotencyKey String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   Compra      Compra    @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa     Empresa   @relation(fields: [businessId], references: [id])
   Proveedor   Proveedor @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario     Usuario   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, idempotencyKey])
 }
 
 model Pedido {
@@ -1614,6 +1618,8 @@ model RecepcionCompra {
   usuarioId       String
   fechaRecepcion  DateTime          @default(now())
   observaciones   String?
+  /// D-PROC-13 (Owner, 2026-12-19): a retried receipt returns the first one.
+  idempotencyKey  String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   MovimientoStock MovimientoStock[]
@@ -1622,6 +1628,7 @@ model RecepcionCompra {
   Usuario         Usuario           @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
 }
 
 model ReglaFidelizacion {
