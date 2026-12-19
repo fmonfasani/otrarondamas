@@ -13,7 +13,7 @@
 | Dominio | Cart & Checkout |
 | Se usa en | **App Cliente** (tienda) y, desde el chat, el carrito que arma el negocio |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
-| Depende de | CAT (precio y presentaciones), INV (disponible), CUS (cliente), IAM (sesión del cliente y comprador), PAY (Mercado Pago), ORD (pedido), MSG (carrito del chat), negocio (horario, envío) |
+| Depende de | CAT (precio y presentaciones), INV (disponible), CUS (cliente), IAM (sesión del cliente y comprador), PAY (Mercado Pago), ORD (pedido), MSG (carrito del chat), negocio (pedidos pausados, CUIT, envío) |
 | AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
 | BPMN | [`SSD-CHK-001-bpmn/`](SSD-CHK-001-bpmn/) |
 
@@ -58,7 +58,7 @@ El comercio chico no quiere pedidos fantasma: OR-B4-055 decidió que todo pedido
 - carritos por cliente y negocio (`EXISTENTE`), cantidades (`EXISTENTE`, con las reglas de unidad de CAT);
 - cotización (`EXISTENTE`: precio por unidad para el cliente, OR-B4-053);
 - promociones (`EXISTENTE` vía `best-price.ts`; cupones `no existen`, D-CHK-07);
-- validaciones (`EXISTENTE`: publicado, activo, disponible, presentación, horario, envío);
+- validaciones (`EXISTENTE`: publicado, activo, disponible, presentación, pedidos pausados, CUIT, envío);
 - snapshot (`EXISTENTE`: `CheckoutPedido.lineas`);
 - idempotency key (`EXISTENTE` al cerrar el pago; `no existe` al abrir el checkout: D-CHK-03);
 - expiración (`EXISTENTE`: checkout de 30 minutos; carrito sin vencimiento, D-CHK-01).
@@ -102,12 +102,12 @@ flowchart LR
   PAY["Pagos (PAY)<br/>Mercado Pago"]
   ORD["Pedidos (ORD)"]
   MSG["Mensajería (MSG)<br/>carrito del chat"]
-  NEG["Negocio<br/>horario, envío"]
+  NEG["Negocio<br/>pausa, CUIT, envío"]
   CAT -->|"precio"| CHK
   INV -->|"disponible"| CHK
   CUS -->|"nivel y mayorista"| CHK
   IAM -->|"cliente y direcciones"| CHK
-  NEG -->|"horario, radio, tarifa"| CHK
+  NEG -->|"pausa, CUIT, radio, tarifa"| CHK
   CHK -->|"preferencia"| PAY
   PAY -->|"pago aprobado"| CHK
   CHK -->|"crea pedido RECIBIDO"| ORD
@@ -153,7 +153,7 @@ flowchart LR
 
 **P-CHK-03 Elegir envío o retiro.** `GET /:slug/tienda/envio`: retiro si el negocio lo ofrece; envío si la dirección cae dentro del radio (hasta 50 km), con la tarifa calculada por el servidor. Direcciones guardadas del comprador: `mis-direcciones` (hasta 10).
 
-**P-CHK-04 Abrir el checkout.** `POST /:slug/tienda/mis-pedidos` (`CUSTOMER_POLICY`): rechaza si el negocio no toma pedidos online o está fuera de horario («…Probá de nuevo después de las HH:MM»); precia las líneas en el servidor (publicado, disponible, presentación); congela líneas, total, envío, dirección y observaciones en `CheckoutPedido` `PENDIENTE` con `venceAt` = ahora + 30 min. Nada llega al negocio todavía.
+**P-CHK-04 Abrir el checkout.** `POST /:slug/tienda/mis-pedidos` (`CUSTOMER_POLICY`): rechaza si el negocio no toma pedidos online por no validar el CUIT a tiempo (OR-B4-058) o si pausó los pedidos hasta una hora (`pedidosPausadosHasta`, «…Probá de nuevo después de las HH:MM»). No hay control de horario de atención: `horario` es texto libre del negocio; precia las líneas en el servidor (publicado, disponible, presentación); congela líneas, total, envío, dirección y observaciones en `CheckoutPedido` `PENDIENTE` con `venceAt` = ahora + 30 min. Nada llega al negocio todavía.
 
 **P-CHK-05 Pagar.** Mercado Pago con la preferencia del checkout (productos y envío), solo para el cliente que lo abrió y mientras espera. Volver al pago: `POST mis-checkouts/:id/pagar`; desde el link del chat: `/tienda/:slug/pagar/:checkoutId`.
 
@@ -201,7 +201,7 @@ flowchart LR
 | ID | Caso | Principal | Alternativos |
 |---|---|---|---|
 | UC-CHK-01 | Agregar al carrito | Ítem con cantidad | Sin stock → 400; presentación inactiva → 404 |
-| UC-CHK-02 | Cerrar y pagar | Pedido RECIBIDO | Fuera de horario → 409 con la hora; tienda sin pedidos online → 409 |
+| UC-CHK-02 | Cerrar y pagar | Pedido RECIBIDO | Pedidos pausados → 409 con la hora; CUIT sin validar a tiempo → 409 |
 | UC-CHK-03 | Pedir con envío | Tarifa del servidor | Fuera del radio → no se ofrece envío |
 | UC-CHK-04 | Pagar a los 40 minutos | Igual crea el pedido | — (el cliente pagó) |
 | UC-CHK-05 | Doble toque en «Pagar» | — | Hoy crea dos checkouts; uno vence (D-CHK-03) |
@@ -232,7 +232,7 @@ flowchart LR
 | BR-CHK-009 | Un pago aprobado crea el pedido una sola vez, aunque el checkout haya vencido | `closeCheckout`, `pedidoId` único | EXISTENTE |
 | BR-CHK-010 | El envío lo calcula el servidor: retiro ofrecido, o envío dentro del radio | OR-B4-054 fase 2b | EXISTENTE |
 | BR-CHK-011 | Tarifa: $ 2.500 + $ 500 por km o fracción en línea recta; el negocio puede subirla, nunca bajarla; radio hasta 50 km | `negocio/envio.ts` | EXISTENTE |
-| BR-CHK-012 | Sin horario o sin pedidos online, no se abre el checkout | `store.service.ts:395-425` | EXISTENTE |
+| BR-CHK-012 | Con los pedidos pausados o sin pedidos online por el CUIT, no se abre el checkout | `store.service.ts:395-425` | EXISTENTE |
 | BR-CHK-013 | Hasta 10 direcciones por comprador, en su cuenta universal | `MAX_ADDRESSES` | EXISTENTE |
 | BR-CHK-014 | El seguimiento por id no expone datos de otros clientes ni campos internos | `tracking` | EXISTENTE |
 | BR-CHK-015 | Reintentos sin duplicar (v0.1 inv. 4) | Al cerrar, sí; al abrir, no | EXISTENTE parcial (D-CHK-03) |
@@ -247,7 +247,7 @@ flowchart LR
 | 400 | Sin stock al agregar | «Stock insuficiente. Disponible: N» |
 | 403 | Carrito de otro cliente | «El carrito no pertenece a este cliente» |
 | 409 | Tienda sin pedidos online | «Este negocio no está tomando pedidos online por ahora. Podés escribirle por el chat.» |
-| 409 | Fuera de horario | «El negocio no está tomando pedidos ahora. Probá de nuevo después de las HH:MM.» |
+| 409 | Pedidos pausados | «El negocio no está tomando pedidos ahora. Probá de nuevo después de las HH:MM.» |
 | 400 | Producto no disponible al abrir | «Producto … no disponible» · «La presentación pedida de «…» no está disponible» |
 | 400 | Stock insuficiente al abrir | «Stock insuficiente para …: disponible N, solicitado M» |
 | 410 | Pedido sin cuenta | «Para pedir, entrá con tu cuenta y pagá el pedido con Mercado Pago.» |
@@ -519,7 +519,7 @@ flowchart LR
   A["Carrito"] --> B{"¿Sesión?"}
   B -- No --> C["Ingresar o registrarse"] --> A
   B -- Sí --> D["Retiro o envío"]
-  D --> E{"¿Tienda abierta y con pedidos online?"}
+  D --> E{"¿Toma pedidos (sin pausa y con CUIT a tiempo)?"}
   E -- No --> F["Aviso con la hora"]
   E -- Sí --> G["Checkout congelado 30 min"]
   G --> H["Mercado Pago"]
@@ -562,7 +562,7 @@ stateDiagram-v2
   Navegando --> CarritoVacio
   Navegando --> CarritoConItems
   CarritoConItems --> Cerrando: cerrar
-  Cerrando --> TiendaCerrada: fuera de horario
+  Cerrando --> TiendaCerrada: pedidos pausados o CUIT vencido
   Cerrando --> EsperandoPago: checkout abierto
   EsperandoPago --> Pagado
   EsperandoPago --> Vencido: 30 min
@@ -613,7 +613,7 @@ Procesos PI: `CHK.COMPRA` (caso: checkout; de abierto a pagado o vencido) y `CHK
 
 - Conversión: carritos → checkouts → pagados.
 - Vencidos por canal (web o chat) y por tipo de entrega.
-- Rechazos por horario y por stock.
+- Rechazos por pausa, por CUIT y por stock.
 - Pagos que llegan después de vencer.
 
 ### 28.D Data Mining
@@ -691,7 +691,7 @@ UAT-CHK-001..010 de v0.1 se conservan. Nuevos:
 - UAT-CHK-011: un checkout sin pagar no aparece en los pedidos del negocio.
 - UAT-CHK-012: un pago aprobado después de los 30 minutos crea el pedido.
 - UAT-CHK-013: la tarifa de envío que manda el cliente se ignora.
-- UAT-CHK-014: fuera de horario no se abre el checkout y se informa la hora.
+- UAT-CHK-014: con los pedidos pausados no se abre el checkout y se informa la hora.
 
 ## 36. Migración y compatibilidad
 
@@ -756,7 +756,7 @@ sequenceDiagram
   participant O as Pedidos
   C->>A: Cerrar carrito con envío
   A->>S: POST mis-pedidos
-  S->>S: horario, precio del servidor, disponible, tarifa
+  S->>S: pausa y CUIT, precio del servidor, disponible, tarifa
   S-->>A: checkout PENDIENTE, vence en 30 min
   A->>M: preferencia del checkout
   M->>MP: preferencia con X-Idempotency-Key

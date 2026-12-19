@@ -51,12 +51,12 @@
       <bpmn:incoming>F_6</bpmn:incoming>
       <bpmn:outgoing>F_7</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="g_hor" name="¿Tienda abierta y con pedidos online?">
+    <bpmn:exclusiveGateway id="g_hor" name="¿Toma pedidos (sin pausa y con CUIT a tiempo)?">
       <bpmn:incoming>F_7</bpmn:incoming>
       <bpmn:outgoing>F_8</bpmn:outgoing>
       <bpmn:outgoing>F_9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:endEvent id="e_cer" name="Aviso con la hora">
+    <bpmn:endEvent id="e_cer" name="Aviso: pausado o sin pedidos online">
       <bpmn:incoming>F_8</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:serviceTask id="t_cong" name="Checkout PENDIENTE: precios congelados, vence en 30 min">
