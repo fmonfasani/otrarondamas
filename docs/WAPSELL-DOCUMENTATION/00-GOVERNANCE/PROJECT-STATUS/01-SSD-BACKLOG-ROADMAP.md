@@ -60,7 +60,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | # | Módulo | Documento | Se usa en | Origen | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
 |---|---|---|---|---|---|---|---|---|---|---|
 | M01 | Pedidos | SPEC-ORD-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber la adenda ORD/SAL de la Red | — |
-| M02 | Identidad y acceso | SPEC-IAM-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-IAM-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-IAM-01..07; primero el límite de intentos del login (D-IAM-01) | — |
+| M02 | Identidad y acceso | SPEC-IAM-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-IAM-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-IAM-01..07; primero el límite de intentos del login (D-IAM-01) | #616 |
 | M03 | Arquitectura y contrato de eventos | SSD-RED-000 | Transversal | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
 | M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008) | P0 | Volver a medir C2/C3/C4 en prod (solo lectura) antes del PR 4 (D-IAM-04). Contenido ya absorbido en SSD-IAM-001 | #584, #585, #586 |
 | M05 | N1 Perfiles de la Red | SSD-PRF-001 (+ BPMN) | App Cliente | Red | 🟩 | APROBADAS 2026-12-17 (01-07 A, 08 B, 09-12 A) | IN_PROGRESS (tablas + RLS por persona en #589) | P0 | Programar el servicio, empezando por el borrado de cuenta con perfil (D-PRF-09 A) y la tabla `PersonAuditLog` (D-PRF-07 A) | #584, #589, #593 |
