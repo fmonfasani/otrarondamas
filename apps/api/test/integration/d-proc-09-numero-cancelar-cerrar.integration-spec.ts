@@ -207,7 +207,7 @@ describe('D-PROC-09 — número de orden, editar, cancelar y cerrar', () => {
       .expect(400);
     // What was received is still owed and can be paid.
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 600, medioPago: 'Transferencia' })
+      .send({ monto: 600, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(201);
   });
 

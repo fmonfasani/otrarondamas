@@ -111,7 +111,7 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
     expect(row.total.toString()).toBe('10000');
     expect(row.saldo.toString()).toBe('0');
     const refused = await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 1, medioPago: 'Transferencia' })
+      .send({ monto: 1, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(400);
     expect(refused.body.message).toContain('supera el saldo pendiente ($0.00)');
     expect(await prisma.pagoProveedor.count({ where: { compraId: order.id } })).toBe(0);
@@ -125,14 +125,14 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
     expect((await purchaseRow(order.id)).saldo.toString()).toBe('4000');
 
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 2500, medioPago: 'Transferencia' })
+      .send({ monto: 2500, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(201);
     let row = await purchaseRow(order.id);
     expect(row.saldo.toString()).toBe('1500');
     expect(row.totalPagado.toString()).toBe('2500');
 
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 1500.01, medioPago: 'Transferencia' })
+      .send({ monto: 1500.01, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(400);
 
     await api('post', `/compras/${order.id}/recepciones`)
@@ -143,7 +143,7 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
     expect(row.saldo.toString()).toBe('7500');
 
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 7500, medioPago: 'Cheque' })
+      .send({ monto: 7500, medioPago: 'Cheque', referencia: 'CH-1' })
       .expect(201);
     row = await purchaseRow(order.id);
     expect(row.saldo.toString()).toBe('0');
@@ -157,10 +157,10 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
       .expect(201);
     expect((await purchaseRow(order.id)).saldo.toString()).toBe('0.3');
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 0.1, medioPago: 'Transferencia' })
+      .send({ monto: 0.1, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(201);
     await api('post', `/compras/${order.id}/pagos`)
-      .send({ monto: 0.2, medioPago: 'Transferencia' })
+      .send({ monto: 0.2, medioPago: 'Transferencia', referencia: 'OP-1' })
       .expect(201);
     expect((await purchaseRow(order.id)).saldo.toString()).toBe('0');
   });
@@ -181,7 +181,12 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
     let row = await purchaseRow(order.id);
     expect(row.saldo.toString()).toBe('500');
 
-    const payment = { monto: 200, medioPago: 'Transferencia', idempotencyKey: `pay-${suffix}` };
+    const payment = {
+      monto: 200,
+      medioPago: 'Transferencia',
+      referencia: 'OP-1',
+      idempotencyKey: `pay-${suffix}`,
+    };
     const paid = await api('post', `/compras/${order.id}/pagos`).send(payment).expect(201);
     const repaid = await api('post', `/compras/${order.id}/pagos`).send(payment).expect(201);
     expect(repaid.body.id).toBe(paid.body.id);
@@ -218,7 +223,11 @@ describe('D-PROC-04 — saldo con el proveedor, pagos e idempotencia', () => {
       .expect(201);
     const results = await Promise.all(
       [1, 2].map(() =>
-        api('post', `/compras/${order.id}/pagos`).send({ monto: 700, medioPago: 'Transferencia' }),
+        api('post', `/compras/${order.id}/pagos`).send({
+          monto: 700,
+          medioPago: 'Transferencia',
+          referencia: 'OP-1',
+        }),
       ),
     );
     expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([201, 400]);

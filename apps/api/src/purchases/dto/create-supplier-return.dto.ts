@@ -4,7 +4,9 @@ import {
   IsArray,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
+  Length,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -37,4 +39,10 @@ export class CreateSupplierReturnDto {
   @ValidateNested({ each: true })
   @Type(() => CreateReturnItemDto)
   items: CreateReturnItemDto[];
+
+  // D-PROC-13: the same key again (double click, retry) returns the first return.
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  idempotencyKey?: string;
 }

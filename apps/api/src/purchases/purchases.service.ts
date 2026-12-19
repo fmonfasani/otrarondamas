@@ -12,7 +12,10 @@ import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { ReceivePurchaseDto } from './dto/receive-purchase.dto';
-import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
+import {
+  CreateSupplierPaymentDto,
+  type SupplierPaymentMethod,
+} from './dto/create-supplier-payment.dto';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
 import { applyEntryCosts } from '../catalog/product-cost';
 import { isValidCuit, normalizeCuit } from './cuit';
@@ -26,6 +29,38 @@ import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
  */
 export function isCashMethod(method: string | null | undefined): boolean {
   return (method ?? '').trim().toLowerCase() === 'efectivo';
+}
+
+/** Labels kept in PagoProveedor.medioPago when the client sends only `medio`. */
+const METHOD_LABEL: Record<SupplierPaymentMethod, string> = {
+  EFECTIVO: 'Efectivo',
+  TRANSFERENCIA: 'Transferencia',
+  CHEQUE: 'Cheque',
+  OTRO: 'Otro',
+};
+
+/**
+ * D-PROC-07 / BR-PROC-033: the payment method as one of four values. `medio` wins; without it the
+ * old free text (`medioPago`) is read the same way the migration filled existing payments.
+ * Returns null when neither was sent.
+ */
+export function supplierPaymentMethod(dto: {
+  medio?: SupplierPaymentMethod;
+  medioPago?: string;
+}): { medio: SupplierPaymentMethod; texto: string } | null {
+  if (dto.medio)
+    return { medio: dto.medio, texto: dto.medioPago?.trim() || METHOD_LABEL[dto.medio] };
+  const text = dto.medioPago?.trim();
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  const medio: SupplierPaymentMethod = isCashMethod(text)
+    ? 'EFECTIVO'
+    : lower === 'transferencia'
+      ? 'TRANSFERENCIA'
+      : lower === 'cheque'
+        ? 'CHEQUE'
+        : 'OTRO';
+  return { medio, texto: text };
 }
 
 /**
@@ -651,6 +686,19 @@ export class PurchasesService {
   ) {
     const purchase = await this.getPurchase(companyId, purchaseId);
     const amount = new Prisma.Decimal(dto.monto).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    // D-PROC-07 / BR-PROC-033: one of four methods; a cheque or a transfer carries its number.
+    const method = supplierPaymentMethod(dto);
+    if (!method) throw new BadRequestException('Indicá el medio de pago.');
+    if (
+      (method.medio === 'CHEQUE' || method.medio === 'TRANSFERENCIA') &&
+      !dto.referencia?.trim()
+    ) {
+      throw new BadRequestException(
+        method.medio === 'CHEQUE'
+          ? 'Indicá el número de cheque.'
+          : 'Indicá el número de operación de la transferencia.',
+      );
+    }
 
     const db = this.prismaFactory.forCompany(companyId);
     try {
@@ -673,7 +721,7 @@ export class PurchasesService {
         }
 
         // The register is checked first, so a refused cash payment writes nothing.
-        const cash = isCashMethod(dto.medioPago);
+        const cash = method.medio === 'EFECTIVO';
         const register = cash ? await lockOpenRegisterForCash(tx, companyId) : null;
         if (cash && !register) throw new ConflictException('CAJA_CERRADA');
         const payment = await tx.pagoProveedor.create({
@@ -683,8 +731,9 @@ export class PurchasesService {
             proveedorId: purchase.proveedorId,
             usuarioId: userId,
             monto: amount,
-            medioPago: dto.medioPago,
-            referencia: dto.referencia,
+            medioPago: method.texto,
+            medio: method.medio,
+            referencia: dto.referencia?.trim() || undefined,
             notas: dto.notas,
             idempotencyKey: dto.idempotencyKey ?? null,
           } as Prisma.PagoProveedorUncheckedCreateInput,
@@ -754,9 +803,10 @@ export class PurchasesService {
    *   product, and stock before writing.
    * - Atomically generates a Salida/Devolucion movement and reduces the lot.
 
-   * It does not reduce the Compra total (the debt stays the same — the
-   * return is negotiated with the supplier as a credit note or discount on
-   * a future purchase, outside the system for now).
+   * D-PROC-08 (Owner, 2026-12-19): the return lowers the order's saldo by what was returned at
+   * the purchase line's cost (never below 0; any excess is a credit with the supplier, settled by
+   * the credit note in step 6). The amount is kept on the return. D-PROC-13: the order is locked
+   * and a retried request with the same key returns the first return.
    */
   async createReturn(
     companyId: string,
@@ -767,151 +817,206 @@ export class PurchasesService {
     const purchase = await this.getPurchase(companyId, purchaseId);
     const db = this.prismaFactory.forCompany(companyId);
 
-    return db.$transaction(async (tx) => {
-      // Resolve a lot only from receipt movements linked to this purchase.
-      // If that evidence is missing, fail closed and require the operator to
-      // supply a loteId explicitly instead of silently selecting unrelated stock.
-      const reservedByLot = new Map<string, number>();
-      const resolvedItems: Array<CreateSupplierReturnDto['items'][number] & { loteId: string }> =
-        [];
+    try {
+      return await db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${purchaseId} FOR UPDATE`;
+        if (dto.idempotencyKey) {
+          const replay = await this.returnReplay(tx, purchaseId, dto.idempotencyKey);
+          if (replay) return replay;
+        }
+        // Resolve a lot only from receipt movements linked to this purchase.
+        // If that evidence is missing, fail closed and require the operator to
+        // supply a loteId explicitly instead of silently selecting unrelated stock.
+        const reservedByLot = new Map<string, number>();
+        const resolvedItems: Array<CreateSupplierReturnDto['items'][number] & { loteId: string }> =
+          [];
 
-      const purchasedProductIds = new Set(
-        purchase.CompraItem.map((purchaseItem) => purchaseItem.productoId),
-      );
+        const purchasedProductIds = new Set(
+          purchase.CompraItem.map((purchaseItem) => purchaseItem.productoId),
+        );
 
-      for (const item of dto.items) {
-        if (!purchasedProductIds.has(item.productoId)) {
-          throw new BadRequestException(
-            `El producto ${item.productoId} no pertenece a la compra ${purchaseId}.`,
+        for (const item of dto.items) {
+          if (!purchasedProductIds.has(item.productoId)) {
+            throw new BadRequestException(
+              `El producto ${item.productoId} no pertenece a la compra ${purchaseId}.`,
+            );
+          }
+
+          let selectedLot: { id: string; cantidad: Prisma.Decimal } | null = null;
+
+          if (item.loteId) {
+            // Explicit loteId is the manual-correction path. Validate ownership,
+            // product relation and available stock inside the same transaction.
+            selectedLot = await tx.lote.findFirst({
+              where: {
+                id: item.loteId,
+                businessId: companyId,
+                productoId: item.productoId,
+              },
+              select: { id: true, cantidad: true },
+            });
+            if (!selectedLot) {
+              throw new BadRequestException(
+                `El lote indicado no pertenece a este negocio/producto (${item.productoId}); corregí el lote manualmente.`,
+              );
+            }
+          } else {
+            const receiptMovements = await tx.movimientoStock.findMany({
+              where: {
+                businessId: companyId,
+                productoId: item.productoId,
+                tipoMovimiento: 'Entrada',
+                motivo: 'Compra',
+                referenciaId: purchaseId,
+                loteId: { not: null },
+              },
+              select: { loteId: true },
+            });
+            const candidateIds = [
+              ...new Set(
+                receiptMovements
+                  .map((movement) => movement.loteId)
+                  .filter((lotId): lotId is string => lotId !== null),
+              ),
+            ];
+
+            const candidates = candidateIds.length
+              ? await tx.lote.findMany({
+                  where: {
+                    id: { in: candidateIds },
+                    businessId: companyId,
+                    productoId: item.productoId,
+                  },
+                  // Lots with a date first, expiring first; lots without one in arrival order.
+                  orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+                  select: { id: true, cantidad: true },
+                })
+              : [];
+
+            selectedLot =
+              candidates.find(
+                (lot) => Number(lot.cantidad) - (reservedByLot.get(lot.id) ?? 0) >= item.cantidad,
+              ) ?? null;
+
+            if (!selectedLot) {
+              throw new BadRequestException(
+                `No se encontró un lote de esta compra con stock suficiente para el producto ${item.productoId}; seleccioná o corregí manualmente el loteId y reintentá.`,
+              );
+            }
+          }
+
+          const available = Number(selectedLot.cantidad) - (reservedByLot.get(selectedLot.id) ?? 0);
+          if (available < item.cantidad) {
+            throw new BadRequestException(
+              `Stock insuficiente en el lote ${selectedLot.id}; corregí manualmente el lote o la cantidad.`,
+            );
+          }
+
+          reservedByLot.set(
+            selectedLot.id,
+            (reservedByLot.get(selectedLot.id) ?? 0) + item.cantidad,
           );
+          resolvedItems.push({ ...item, loteId: selectedLot.id });
         }
 
-        let selectedLot: { id: string; cantidad: Prisma.Decimal } | null = null;
+        // D-PROC-08: valued at the purchase line's cost, not at a cost the client sends.
+        const lineCost = new Map<string, Prisma.Decimal>();
+        for (const line of purchase.CompraItem) {
+          if (!lineCost.has(line.productoId)) {
+            lineCost.set(line.productoId, new Prisma.Decimal(line.costoUnitario));
+          }
+        }
+        const returnedValue = resolvedItems
+          .reduce(
+            (acc, item) =>
+              acc.plus(new Prisma.Decimal(item.cantidad).times(lineCost.get(item.productoId)!)),
+            new Prisma.Decimal(0),
+          )
+          .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
-        if (item.loteId) {
-          // Explicit loteId is the manual-correction path. Validate ownership,
-          // product relation and available stock inside the same transaction.
-          selectedLot = await tx.lote.findFirst({
+        const returnRecord = await tx.devolucionProveedor.create({
+          data: {
+            businessId: companyId,
+            compraId: purchaseId,
+            proveedorId: purchase.proveedorId,
+            usuarioId: userId,
+            motivo: dto.motivo,
+            importe: returnedValue,
+            idempotencyKey: dto.idempotencyKey ?? null,
+            DevolucionProveedorItem: {
+              create: resolvedItems.map((item) => ({
+                productoId: item.productoId,
+                loteId: item.loteId,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+              })),
+            },
+          } as Prisma.DevolucionProveedorUncheckedCreateInput,
+          include: { DevolucionProveedorItem: true },
+        });
+
+        for (const item of resolvedItems) {
+          const deduction = await tx.lote.updateMany({
             where: {
               id: item.loteId,
               businessId: companyId,
               productoId: item.productoId,
+              cantidad: { gte: item.cantidad },
             },
-            select: { id: true, cantidad: true },
+            data: { cantidad: { decrement: item.cantidad } },
           });
-          if (!selectedLot) {
+          if (deduction.count !== 1) {
             throw new BadRequestException(
-              `El lote indicado no pertenece a este negocio/producto (${item.productoId}); corregí el lote manualmente.`,
+              `Stock insuficiente o lote inválido para el producto ${item.productoId}; corregí manualmente el lote o la cantidad.`,
             );
           }
-        } else {
-          const receiptMovements = await tx.movimientoStock.findMany({
-            where: {
+
+          await tx.movimientoStock.create({
+            data: {
               businessId: companyId,
               productoId: item.productoId,
-              tipoMovimiento: 'Entrada',
-              motivo: 'Compra',
-              referenciaId: purchaseId,
-              loteId: { not: null },
-            },
-            select: { loteId: true },
-          });
-          const candidateIds = [
-            ...new Set(
-              receiptMovements
-                .map((movement) => movement.loteId)
-                .filter((lotId): lotId is string => lotId !== null),
-            ),
-          ];
-
-          const candidates = candidateIds.length
-            ? await tx.lote.findMany({
-                where: {
-                  id: { in: candidateIds },
-                  businessId: companyId,
-                  productoId: item.productoId,
-                },
-                // Lots with a date first, expiring first; lots without one in arrival order.
-                orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
-                select: { id: true, cantidad: true },
-              })
-            : [];
-
-          selectedLot =
-            candidates.find(
-              (lot) => Number(lot.cantidad) - (reservedByLot.get(lot.id) ?? 0) >= item.cantidad,
-            ) ?? null;
-
-          if (!selectedLot) {
-            throw new BadRequestException(
-              `No se encontró un lote de esta compra con stock suficiente para el producto ${item.productoId}; seleccioná o corregí manualmente el loteId y reintentá.`,
-            );
-          }
-        }
-
-        const available = Number(selectedLot.cantidad) - (reservedByLot.get(selectedLot.id) ?? 0);
-        if (available < item.cantidad) {
-          throw new BadRequestException(
-            `Stock insuficiente en el lote ${selectedLot.id}; corregí manualmente el lote o la cantidad.`,
-          );
-        }
-
-        reservedByLot.set(selectedLot.id, (reservedByLot.get(selectedLot.id) ?? 0) + item.cantidad);
-        resolvedItems.push({ ...item, loteId: selectedLot.id });
-      }
-
-      const returnRecord = await tx.devolucionProveedor.create({
-        data: {
-          businessId: companyId,
-          compraId: purchaseId,
-          proveedorId: purchase.proveedorId,
-          usuarioId: userId,
-          motivo: dto.motivo,
-          DevolucionProveedorItem: {
-            create: resolvedItems.map((item) => ({
-              productoId: item.productoId,
               loteId: item.loteId,
+              tipoMovimiento: 'Salida',
               cantidad: item.cantidad,
+              motivo: 'Devolucion',
+              referenciaId: returnRecord.id,
+              usuarioId: userId,
               costoUnitario: item.costoUnitario,
-            })),
-          },
-        } as Prisma.DevolucionProveedorUncheckedCreateInput,
-        include: { DevolucionProveedorItem: true },
-      });
-
-      for (const item of resolvedItems) {
-        const deduction = await tx.lote.updateMany({
-          where: {
-            id: item.loteId,
-            businessId: companyId,
-            productoId: item.productoId,
-            cantidad: { gte: item.cantidad },
-          },
-          data: { cantidad: { decrement: item.cantidad } },
-        });
-        if (deduction.count !== 1) {
-          throw new BadRequestException(
-            `Stock insuficiente o lote inválido para el producto ${item.productoId}; corregí manualmente el lote o la cantidad.`,
-          );
+            },
+          });
         }
 
-        await tx.movimientoStock.create({
-          data: {
-            businessId: companyId,
-            productoId: item.productoId,
-            loteId: item.loteId,
-            tipoMovimiento: 'Salida',
-            cantidad: item.cantidad,
-            motivo: 'Devolucion',
-            referenciaId: returnRecord.id,
-            usuarioId: userId,
-            costoUnitario: item.costoUnitario,
-          },
+        const current = await tx.compra.findUniqueOrThrow({
+          where: { id: purchaseId },
+          select: { saldo: true },
         });
-      }
+        const balance = new Prisma.Decimal(current.saldo);
+        await tx.compra.update({
+          where: { id: purchaseId },
+          data: { saldo: Prisma.Decimal.max(0, balance.minus(returnedValue)) },
+        });
 
-      return returnRecord;
+        return returnRecord;
+      });
+    } catch (error) {
+      // Two requests with the same key at once: the unique index lets one win; return it.
+      if (dto.idempotencyKey && isUniqueOn(error, 'idempotencyKey')) {
+        const replay = await this.returnReplay(db, purchaseId, dto.idempotencyKey);
+        if (replay) return replay;
+      }
+      throw error;
+    }
+  }
+
+  /** The return already recorded with this key for this purchase, or null (D-PROC-13). */
+  private async returnReplay(db: PurchaseReader, purchaseId: string, key: string) {
+    const existing = await db.devolucionProveedor.findFirst({
+      where: { idempotencyKey: key },
+      include: { DevolucionProveedorItem: true },
     });
+    if (!existing) return null;
+    if (existing.compraId !== purchaseId) throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
+    return existing;
   }
 }
 
@@ -928,7 +1033,10 @@ function receptionLotNumber(reception: { id: string; fecha?: Date | null; create
 }
 
 /** Reads that work both on the scoped client and inside its transaction. */
-type PurchaseReader = Pick<CompanyScopedTx, 'recepcionCompra' | 'pagoProveedor'>;
+type PurchaseReader = Pick<
+  CompanyScopedTx,
+  'recepcionCompra' | 'pagoProveedor' | 'devolucionProveedor'
+>;
 
 /** A unique-index violation (P2002) on the given column. */
 function isUniqueOn(error: unknown, column: string): boolean {

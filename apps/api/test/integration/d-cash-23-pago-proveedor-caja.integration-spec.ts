@@ -55,7 +55,8 @@ describe('D-CASH-23 — pago a proveedor en efectivo desde la caja', () => {
     request(BASE)
       .post(`/compras/${purchase.id}/pagos`)
       .set('Authorization', people.owner.auth)
-      .send({ monto, medioPago });
+      // BR-PROC-033 (D-PROC-07): a cheque or a transfer carries its number.
+      .send({ monto, medioPago, referencia: 'REF-1' });
 
   const balance = async () =>
     Number((await prisma.compra.findUniqueOrThrow({ where: { id: purchase.id } })).saldo);

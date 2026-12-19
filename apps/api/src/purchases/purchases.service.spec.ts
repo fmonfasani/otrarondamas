@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { isCashMethod, PurchasesService } from './purchases.service';
+import { isCashMethod, PurchasesService, supplierPaymentMethod } from './purchases.service';
 
 describe('PurchasesService.receivePurchase', () => {
   const tx = {
@@ -147,7 +147,7 @@ describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
     return { tx, service };
   }
 
-  const dto = (medioPago: string) => ({ monto: 300, medioPago });
+  const dto = (medioPago: string) => ({ monto: 300, medioPago, referencia: 'OP-1' });
 
   it('records a cash payment as a PagoProveedor outflow of the open register', async () => {
     const { tx, service } = setup({ estado: 'ABIERTA' }, { id: 'apertura-1' });
@@ -251,7 +251,7 @@ describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
       service.createPayment(
         'company-a',
         'compra-1',
-        { monto: 1, medioPago: 'Transferencia' },
+        { monto: 1, medioPago: 'Transferencia', referencia: 'OP-1' },
         'user-1',
       ),
     ).rejects.toThrow('supera el saldo pendiente ($0.00)');
@@ -265,7 +265,7 @@ describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
     await service.createPayment(
       'company-a',
       'compra-1',
-      { monto: 0.1 + 0.2, medioPago: 'Transferencia' },
+      { monto: 0.1 + 0.2, medioPago: 'Transferencia', referencia: 'OP-1' },
       'user-1',
     );
 
@@ -282,7 +282,7 @@ describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
     const result = await service.createPayment(
       'company-a',
       'compra-1',
-      { monto: 500, medioPago: 'Transferencia', idempotencyKey: 'clave-0001' },
+      { monto: 500, medioPago: 'Transferencia', referencia: 'OP-1', idempotencyKey: 'clave-0001' },
       'user-1',
     );
 
@@ -299,9 +299,38 @@ describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
       service.createPayment(
         'company-a',
         'compra-1',
-        { monto: 100, medioPago: 'Transferencia', idempotencyKey: 'clave-0001' },
+        {
+          monto: 100,
+          medioPago: 'Transferencia',
+          referencia: 'OP-1',
+          idempotencyKey: 'clave-0001',
+        },
         'user-1',
       ),
     ).rejects.toThrow(new ConflictException('IDEMPOTENCY_KEY_REUSED'));
+  });
+});
+
+describe('supplierPaymentMethod (D-PROC-07 / BR-PROC-033)', () => {
+  it('takes the typed method and keeps its label as text', () => {
+    expect(supplierPaymentMethod({ medio: 'CHEQUE' })).toEqual({
+      medio: 'CHEQUE',
+      texto: 'Cheque',
+    });
+  });
+
+  it('reads the old free text the same way the migration did', () => {
+    expect(supplierPaymentMethod({ medioPago: ' efectivo ' })?.medio).toBe('EFECTIVO');
+    expect(supplierPaymentMethod({ medioPago: 'Transferencia' })?.medio).toBe('TRANSFERENCIA');
+    expect(supplierPaymentMethod({ medioPago: 'CHEQUE' })?.medio).toBe('CHEQUE');
+    expect(supplierPaymentMethod({ medioPago: 'Mercado Pago' })).toEqual({
+      medio: 'OTRO',
+      texto: 'Mercado Pago',
+    });
+  });
+
+  it('answers null when no method was sent', () => {
+    expect(supplierPaymentMethod({})).toBeNull();
+    expect(supplierPaymentMethod({ medioPago: '  ' })).toBeNull();
   });
 });
