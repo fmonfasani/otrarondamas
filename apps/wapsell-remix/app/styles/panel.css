@@ -13,7 +13,7 @@
   font-family: var(--font-sans);
   /* Panel frame (marco estándar de las vistas del panel): toolbar height and side menu widths.
      Everything that sits under the toolbar reads --panel-toolbar-h. */
-  --panel-toolbar-h: 64px;
+  --panel-toolbar-h: 68px; /* D-UI-02: 68 px on phone and tablet; 72 px from 1024 px (below) */
   --panel-rail-w: 248px;
   --panel-rail-closed-w: 64px;
   --nav-active-bg: color-mix(in srgb, var(--action-primary) 22%, var(--surface-card));
@@ -361,6 +361,16 @@
 .ws-panel .ws-success-note { margin: 0; }
 @media (min-width: 1024px) {
   .ws-columns { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
+}
+
+/* Marco estándar (D-UI-01, D-UI-03 C): list + detail in 7/5 columns from 1280 px. Below, the detail
+   stacks under the list; 768 px only changes the gap (16 px tablet, 12 px phone). Without a detail
+   (nothing selected) the list takes the whole width. Each module adopts it when it is normalized. */
+.ws-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); align-items: start; }
+@media (min-width: 768px) { .ws-workspace { gap: var(--space-16); } }
+@media (min-width: 1280px) {
+  .ws-workspace:has(> .ws-workspace__detail) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .ws-workspace__detail { position: sticky; top: calc(var(--panel-toolbar-h) + var(--space-16)); max-height: calc(100vh - var(--panel-toolbar-h) - 32px); overflow-y: auto; }
 }
 
 .ws-field__control select {

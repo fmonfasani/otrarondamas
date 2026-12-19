@@ -118,6 +118,31 @@ export function MetricCard({ kpi }: Readonly<{ kpi: Kpi }>) {
   );
 }
 
+/**
+ * Marco estándar ⑤ (D-UI-01): the list and its detail in 7/5 columns from 1280 px, the detail
+ * stacked under the list below that. With no detail (nothing selected) the list takes the whole
+ * width. Both parts are cards with an accessible name.
+ */
+export function Workspace({
+  list,
+  listLabel,
+  detail,
+  detailLabel,
+}: Readonly<{ list: ReactNode; listLabel: string; detail?: ReactNode; detailLabel?: string }>) {
+  return (
+    <div className="ws-workspace">
+      <section className="ws-card ws-workspace__list" aria-label={listLabel}>
+        {list}
+      </section>
+      {detail ? (
+        <aside className="ws-card ws-workspace__detail" aria-label={detailLabel ?? 'Detalle'}>
+          {detail}
+        </aside>
+      ) : null}
+    </div>
+  );
+}
+
 /** A row of MetricCards with an accessible name. */
 export function KpiCards({ items, label }: Readonly<{ items: Kpi[]; label: string }>) {
   return (
