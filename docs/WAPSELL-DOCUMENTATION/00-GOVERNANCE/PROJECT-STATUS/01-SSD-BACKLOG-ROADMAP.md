@@ -89,7 +89,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M28 | Facturación y fiscal | SPEC-BIL-001 | Panel | Base | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
 | M29 | Plataforma (admin) | SPEC-PLT-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
-| M31 | Integraciones | SPEC-INT-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
+| M31 | Integraciones | SPEC-INT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-INT-01..09 | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Decidir guardar los avisos de Mercado Pago (D-INT-04) y el worker común (D-INT-03) | — |
 | M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
 | M33 | Contabilidad | SPEC-ACC-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
