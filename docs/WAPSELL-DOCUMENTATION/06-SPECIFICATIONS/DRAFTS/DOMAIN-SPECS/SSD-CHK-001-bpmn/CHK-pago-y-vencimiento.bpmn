@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_CHK_Pago" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_CHK_Pago"><bpmn:participant id="Part_Proc_CHK_Pago" name="CHK · Pago, pedido y vencimiento" processRef="Proc_CHK_Pago"/></bpmn:collaboration>
+  <bpmn:process id="Proc_CHK_Pago" name="CHK · Pago, pedido y vencimiento" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_CHK_Pago">
+      <bpmn:lane id="L_C" name="Cliente">
+        <bpmn:flowNodeRef>t_pay</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ven</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_pref</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_ap</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_ven</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ven</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ped</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_M" name="Mercado Pago">
+        <bpmn:flowNodeRef>t_mp</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Checkout PENDIENTE">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="t_pref" name="Preferencia del checkout">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_pay" name="Pagar">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_mp" name="Aprobar o rechazar">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_ap" name="¿Aprobado?">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="g_ven" name="¿Pasaron 30 min?">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_ven" name="VENCIDO (barrido cada minuto)">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_ped" name="Pedido RECIBIDO una sola vez (aunque haya vencido)">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ok" name="El negocio tiene 3 min para aceptar">
+      <bpmn:incoming>F_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="e_ven" name="Ya no se ofrece el pago">
+      <bpmn:incoming>F_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_pref"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_pref" targetRef="t_pay"/>
+    <bpmn:sequenceFlow id="F_2" sourceRef="t_pay" targetRef="t_mp"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_mp" targetRef="g_ap"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_ap" targetRef="t_ped"/>
+    <bpmn:sequenceFlow id="F_5" name="No" sourceRef="g_ap" targetRef="g_ven"/>
+    <bpmn:sequenceFlow id="F_6" name="No" sourceRef="g_ven" targetRef="t_pay"/>
+    <bpmn:sequenceFlow id="F_7" name="Sí" sourceRef="g_ven" targetRef="t_ven"/>
+    <bpmn:sequenceFlow id="F_8" sourceRef="t_ven" targetRef="e_ven"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_ped" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_CHK_Pago"><bpmndi:BPMNPlane id="Plane_Proc_CHK_Pago" bpmnElement="Collab_Proc_CHK_Pago">
+    <bpmndi:BPMNShape id="Part_Proc_CHK_Pago_di" bpmnElement="Part_Proc_CHK_Pago" isHorizontal="true"><dc:Bounds x="0" y="0" width="1640" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="0" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_M_di" bpmnElement="L_M" isHorizontal="true"><dc:Bounds x="30" y="360" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="252" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pref_di" bpmnElement="t_pref"><dc:Bounds x="250" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pay_di" bpmnElement="t_pay"><dc:Bounds x="420" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_mp_di" bpmnElement="t_mp"><dc:Bounds x="590" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_ap_di" bpmnElement="g_ap" isMarkerVisible="true"><dc:Bounds x="795" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_ven_di" bpmnElement="g_ven" isMarkerVisible="true"><dc:Bounds x="965" y="293" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ven_di" bpmnElement="t_ven"><dc:Bounds x="1100" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ped_di" bpmnElement="t_ped"><dc:Bounds x="930" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="1312" y="204" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ven_di" bpmnElement="e_ven"><dc:Bounds x="1482" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="270"/><di:waypoint x="250" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="270"/><di:waypoint x="395" y="270"/><di:waypoint x="395" y="90"/><di:waypoint x="420" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="540" y="90"/><di:waypoint x="565" y="90"/><di:waypoint x="565" y="450"/><di:waypoint x="590" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="710" y="450"/><di:waypoint x="752" y="450"/><di:waypoint x="752" y="270"/><di:waypoint x="795" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="845" y="270"/><di:waypoint x="888" y="270"/><di:waypoint x="888" y="222"/><di:waypoint x="930" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="845" y="270"/><di:waypoint x="905" y="270"/><di:waypoint x="905" y="318"/><di:waypoint x="965" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="990" y="293"/><di:waypoint x="990" y="30"/><di:waypoint x="480" y="30"/><di:waypoint x="480" y="55"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1015" y="318"/><di:waypoint x="1100" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1220" y="318"/><di:waypoint x="1351" y="318"/><di:waypoint x="1351" y="90"/><di:waypoint x="1482" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1050" y="222"/><di:waypoint x="1312" y="222"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -78,7 +78,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
 | M18 | Mensajería | SPEC-MSG-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
 | M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M20 | Carrito y checkout | SPEC-CHK-001 (SSD v0.2, + BPMN) | App Cliente | Base | 🟩 | PENDIENTES (9): D-CHK-01..09 | IMPLEMENTED (AS-IS) | P2 | Decidir checkout sin duplicados (D-CHK-03) y "Tu carrito" (D-CHK-02) | — |
 | M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M22 | Process Intelligence | SPEC-PI-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
 | M23 | Organización (equipo y legajo) | SPEC-ORG-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (alta desde postulación, JOB) | — |
