@@ -1,340 +1,726 @@
-# WAPSELL — SPEC-PI-001
-## Process Intelligence
+# SSD-PI-001 — Process Intelligence: del registro de cada proceso al hallazgo explicable
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-PI-001` |
+| Documento | SSD-PI-001. El archivo conserva el nombre `SPEC-PI-001_Process_Intelligence_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-PI-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-013 (contrato de evento de proceso), ADR-014 (capacidades compartidas; el runtime no ejecuta operaciones críticas solo), D3 de Process Platform (se construye en `otrarondamas`, 2026-12-08), D-SAL-11 **C** (2026-12-15: outbox de D2 y, mientras tanto, reconstrucción desde tablas), D-CASH-20 **C** (2026-12-15: alertas sobre turnos, nunca puntajes sobre personas). Siguen abiertas fuera de este SSD: D1 (enmienda de schema) y D2 (motor BPMN y su outbox) |
+| Fecha | 2026-12-19 |
 | Dominio | Process Intelligence |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Plataforma** (hoy, un comando de solo lectura) y, propuesto, **Panel** del negocio (D-PI-02) |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | ORD (pedidos y su auditoría), SAL (ventas), PAY (pagos, checkouts, reembolsos), CASH (turnos), INV (lotes y movimientos), devoluciones, Audit (`AuditLog`), RLS por negocio; futuro: outbox de D2 (BPM) |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-PI-001-bpmn/`](SSD-PI-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (ProcessEvent, ProcessCase, ProcessMetric, BottleneckFinding, Recommendation) |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (cuatro event logs reconstruidos desde tablas, invariantes INV-1, 2, 3, 4 y 7, comando de control de solo lectura, CSV para herramientas de Process Mining), 4 vistas propuestas, Mermaid, 2 BPMN y decisiones `D-PI-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Capturar eventos de proceso normalizados y producir métricas, diagnóstico y recomendaciones explicables.
+Process Intelligence responde tres preguntas: **qué pasó de verdad en cada proceso**, **dónde el sistema se aparta de sus propias reglas** y **qué conviene mirar o cambiar**.
 
-## 2. Alcance funcional
+Analogía: es la caja negra del avión más el mecánico que la lee. Hoy existe la caja negra, armada con lo que el ERP ya escribe, y un control que avisa si algo no cierra. El mecánico que sugiere arreglos todavía no.
 
-**Incluye:** Cycle time, throughput, frecuencia, transiciones, retrabajo, fallas, SLA, predicción y drift.
+Dónde está hoy (verificado en `26c3d9f`):
+- **Cuatro event logs reconstruidos, sin tablas nuevas** (`src/process-intelligence/`): pedido (Order to Cash, desde `Pedido.createdAt` y `AuditLog`), turno de caja, venta y pagos (pago, checkout de la tienda y reembolso).
+- **Cinco invariantes** verificadas en solo lectura (`OrderIntegrityService`): INV-1, INV-2, INV-3, INV-4 e INV-7. Las INV-5 e INV-6 no aplican porque la cuenta corriente no tiene código (hallazgo I-08 de la auditoría de Fase 0).
+- **Un comando de control** (`process-check.cli.ts`) que recorre todos los negocios, imprime un JSON por negocio con casos, eventos, variantes y violaciones, puede escribir los logs en CSV y termina con código 1 si alguna invariante falla. No tiene script en `package.json` ni corre en CI: se ejecuta a mano sobre la build.
+- **Sin pantallas, sin API y sin módulo Nest:** ninguna clase de PI está registrada en un módulo; solo la usan el comando y las pruebas.
+- **Sin modelos predictivos:** la auditoría del 2026-12-07 contó 4 negocios, 7 pedidos y 2 ventas en producción; Markov, ML y HMM no tienen datos (A2.4).
+- **Huecos:** la creación del pedido no deja auditoría (I-06); los intentos rechazados de caja y de pagos no se guardan; `AuditLog` no tiene `correlationId`; no hay outbox (D2 sin aprobar); el módulo `kafka/` existe pero nadie lo importa.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+El dueño de un comercio chico no quiere tableros con fórmulas: quiere saber si su operación cierra (lo cobrado coincide con lo vendido, el stock con lo entregado) y dónde se le traba el día. Por eso ADR-013 ordena primero datos de evento confiables y recién después minería de procesos, Markov y ML. El Owner pidió en 2026-12 la «Process & ERP Intelligence Platform» y el motor BPMN para corregir procesos; PI es la parte que observa y explica, el motor (SPEC-BPM-001, D2) es la parte que orquesta.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Ingerir evento; validar esquema; correlacionar caso; calcular tiempos/transiciones; detectar desvíos; recomendar acción.
+| Problema | Objetivo |
+|---|---|
+| Nadie se entera si un pedido entregado quedó sin venta o un lote no cuadra | Control de integridad que corra solo y avise (D-PI-01) |
+| Los logs se reconstruyen desde tablas pensadas para otra cosa | Leer eventos del outbox cuando exista, con el mismo formato (D-PI-03) |
+| El negocio no ve nada de esto | Una vista descriptiva honesta, con el tamaño de la muestra a la vista (D-PI-02) |
+| Hay poco volumen para predecir | Umbral explícito antes de cualquier modelo (D-PI-05) |
+| Riesgo de juzgar personas con datos de proceso | Hallazgos sobre procesos, nunca puntajes sobre personas (BR-PI-008) |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Process Intelligence es owner de modelos analíticos y hallazgos; los dominios fuente son owners de sus eventos de negocio y estados.
+**Incluye:**
+- Event logs por proceso (caso, actividad, hora, actor, origen) y su exportación CSV (EXISTENTE).
+- Invariantes de integridad entre dominios en solo lectura (EXISTENTE).
+- Variantes por proceso y conteo de transiciones (EXISTENTE).
+- Tiempos de ciclo, retrabajo y desvíos (PROPUESTO).
+- Hallazgos y recomendaciones con aprobación humana (PROPUESTO, D-PI-06).
+- Catálogo de procesos observados, incluidos los de la Red (PROPUESTO, D-PI-09).
 
-**Entidades conceptuales:** ProcessEvent, EventSchema, ProcessCase, ProcessMetric, BottleneckFinding, Recommendation.
+**Excluye:**
+- Orquestar procesos o mover estados: es del motor BPM (SPEC-BPM-001, D2).
+- Escribir en tablas de otros dominios: PI nunca escribe datos de negocio.
+- Analítica de producto (`AnalyticsEvent`, `src/analytics/`): es de Reportes; hoy su módulo no está importado en ningún otro módulo (§37.1).
+- Inventario de procesos de Gestión de Desarrollo (`DevProceso`, Plataforma → Desarrollo → Procesos): describe procesos para planificar, no los mide.
+- Puntajes o rankings de personas (D-CASH-20).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Qué hace | Permiso hoy | Estado |
+|---|---|---|---|
+| Owner de la plataforma | Corre el control y lee el JSON y los CSV | Acceso al servidor y a la base (no hay permiso de aplicación) | EXISTENTE |
+| Dueño o administrador del negocio | Ve sus procesos y hallazgos | `REPORTS_VIEW` (existe en el catálogo canónico) | PROPUESTO (D-PI-02, D-PI-07) |
+| Quien aprueba una recomendación | Acepta o descarta | `RECOMMENDATION_APPROVE` (propuesto en v0.1, no existe) | PENDIENTE (D-PI-07) |
+| Dominios emisores | Escriben sus hechos | — | EXISTENTE (tablas) / PROPUESTO (outbox) |
+| Herramienta externa de Process Mining | Importa el CSV | — | EXISTENTE (formato) |
 
-1. Primero calidad del evento común; luego process mining/Markov/ML. No ejecutar acciones críticas automáticamente; recomendación con aprobación humana.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+## 7. Contexto del dominio y DDD
 
-## 6. Procesos y estados
+PI es un dominio **de lectura**: su lenguaje es caso, actividad, variante, transición, invariante y hallazgo. No tiene agregados transaccionales propios hoy; sus «entidades» son proyecciones calculadas al vuelo. Si en el futuro guarda algo (métricas materializadas, hallazgos, recomendaciones), será dueño solo de eso (D-PI-04).
 
-**Estados / ciclo de vida conceptual:** RECEIVED → VALIDATED → CORRELATED → ANALYZED (o RECEIVED → REJECTED si el esquema es inválido); recommendation PROPOSED → APPROVED/REJECTED.
+## 8. Bounded Context y Context Map
 
-**Eventos de dominio candidatos:** PROCESS_EVENT_ACCEPTED, PROCESS_CASE_CORRELATED, BOTTLENECK_DETECTED, RECOMMENDATION_CREATED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+```mermaid
+flowchart LR
+  ORD["Pedidos (ORD)"] -- "Pedido + AuditLog" --> PI["Process Intelligence"]
+  SAL["Ventas (SAL)"] -- "Venta, Pago, Devolución" --> PI
+  PAY["Pagos (PAY)"] -- "Pago, CheckoutPedido, Reembolso" --> PI
+  CASH["Caja (CASH)"] -- "Apertura, Movimiento, Arqueo, Cierre" --> PI
+  INV["Inventario (INV)"] -- "Lote, MovimientoStock" --> PI
+  BPM["Motor BPM (D2)"] -. "ProcessOutbox (PROPUESTO)" .-> PI
+  PI -. "hallazgos (PROPUESTO)" .-> RPT["Reportes"]
+  PI -. "recomendaciones con aprobación (PROPUESTO)" .-> OWN["Dueño del negocio"]
+```
 
-## 7. Datos y relaciones
+Relación: PI es **conformista** con cada dominio fuente (lee sus tablas tal como están) hasta que exista el outbox; ahí pasa a **consumidor de un contrato publicado** (ADR-013).
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+## 9. Dependencias con otros dominios
 
-## 8. Contratos e integraciones
+| Dominio | Qué lee PI | Cómo | Estado |
+|---|---|---|---|
+| ORD | `Pedido` (id, estado, `createdAt`), `PedidoItem`, `AuditLog` de `Pedido` | Cliente con RLS por negocio | EXISTENTE |
+| SAL | `Venta`, `Pago` aprobados y cancelados, `DevolucionCliente` | ídem | EXISTENTE |
+| PAY | `Pago`, `CheckoutPedido`, `ReembolsoPedido`, `Reembolso` | ídem | EXISTENTE |
+| CASH | `Caja.umbralDiferencia`, `AperturaCaja`, `MovimientoCaja`, `ArqueoCaja` con autorización o rechazo, `CierreCaja` | ídem | EXISTENTE |
+| INV | `Lote`, `MovimientoStock` | ídem | EXISTENTE |
+| Proveedores | `PagoProveedor` (INV-7, D-CASH-23) | ídem | EXISTENTE |
+| BPM | `ProcessOutbox` | Contrato de evento | PROPUESTO (D2) |
+| Red | Event logs de cada módulo (RED-000 §14) | Mismo patrón | PROPUESTO (D-PI-09) |
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+## 10. Glosario
 
-## 9. Seguridad, permisos y auditoría
+| Término | Significado |
+|---|---|
+| Caso | Una ejecución de un proceso: un pedido, un turno de caja, una venta, un pago |
+| Actividad | Un paso registrado del caso (por ejemplo, `CONFIRMADO` o `CASH-A08 Arqueo`) |
+| Event log | Lista de (caso, actividad, hora, actor, origen) que leen las herramientas de Process Mining |
+| Variante | La secuencia de actividades de un caso; casos con la misma secuencia comparten variante |
+| Transición | Par actividad anterior → actividad siguiente; su conteo es la base de una matriz de Markov |
+| Invariante | Regla que siempre debe cumplirse entre datos de dominios distintos (INV-1…7) |
+| Hallazgo | Un desvío detectado y explicado (PROPUESTO) |
+| Nota | Fila de auditoría del pedido sin estado nuevo: explica el paso, no es una transición |
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): REPORTS_VIEW. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): PROCESS_INTELLIGENCE_VIEW, PROCESS_ANALYZE, RECOMMENDATION_APPROVE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+## 11. Procesos AS-IS
 
-## 10. Excepciones y recuperación
+| ID | Proceso observado | Caso | Fuentes | Archivo | Estado |
+|---|---|---|---|---|---|
+| PR-01 | Order to Cash (pedido online) | `Pedido.id` | `Pedido.createdAt` abre el caso con `RECIBIDO`; cada fila de `AuditLog` con `valoresPosteriores.estado` es una transición | `order-event-log.ts` | EXISTENTE (PR #408) |
+| PR-03 | Turno de caja | `AperturaCaja.id` | Apertura, movimientos (también los automáticos de ventas y devoluciones), arqueos con autorización o rechazo, cierre | `cash-event-log.ts` | EXISTENTE |
+| PR-SAL-01 | Venta | `Venta.id` | Venta reconocida o anulada, pagos, «cobrada» cuando los pagos aprobados cubren total + envío, devoluciones | `sales-event-log.ts` | EXISTENTE |
+| PR-PAY-01, 03, 04, 05, 06 | Pagos | `Pago.id`, `CheckoutPedido.id`, `ReembolsoPedido.id` o `Reembolso.id` | Registro, notificación, aprobación, falla, reasignación a la venta, cancelación, reembolso; checkout creado y vencido; reembolso pedido, hecho o fallido | `payments-event-log.ts` | EXISTENTE |
+| PR-02 | Devolución → reembolso | — | Partes en ventas (`SalesSaleReturned`) y en pagos (reembolso) | — | Parcial |
+| — | Compras | `Compra.id` | — | — | Sin log (A2.3: insuficiente, no verificado) |
+| P-PI-01 | Control de integridad | Una corrida | Todos los anteriores más las invariantes | `process-check.cli.ts`, `order-integrity.service.ts`, `process-report.ts` | EXISTENTE |
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+Flujo del control (P-PI-01, EXISTENTE):
+1. El Owner compila y corre el comando, con o sin `--log`, `--cash-log`, `--sales-log`, `--payments-log`.
+2. El comando lista los negocios y, por cada uno, abre el cliente con RLS de ese negocio.
+3. Arma los cuatro logs, cuenta casos, eventos y variantes, y verifica las invariantes.
+4. Imprime un JSON por negocio; si pidió CSV, los escribe.
+5. Termina con código 1 si hubo alguna violación, 2 si falló, 0 si todo cerró.
 
-## 11. Reportes e indicadores
+## 12. Procesos TO-BE
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+| ID | Proceso | Cambio | Decisión |
+|---|---|---|---|
+| P-PI-01 | Control de integridad | Corre solo, de solo lectura, y avisa al Owner si falla | D-PI-01 |
+| P-PI-02 | Del evento al log | Lee el `ProcessOutbox` de D2 cuando exista; mientras tanto sigue reconstruyendo | D-PI-03 |
+| P-PI-03 | Del log al hallazgo | Tiempos de ciclo, retrabajo, variantes raras y desvíos contra el BPMN del proceso | D-PI-04, D-PI-05 |
+| P-PI-04 | Del hallazgo a la recomendación | Propuesta explicada; una persona la acepta o la descarta; nunca se ejecuta sola | D-PI-06 |
+| P-PI-05 | Alta de un proceso nuevo | Cada módulo agrega su event log y su bandera al comando (patrón de RED-000 §14) | D-PI-09 |
 
-## 12. Criterios de aceptación (UAT)
+## 13. Catálogo de procesos y subprocesos
 
-- UAT-PI-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-PI-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-PI-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-PI-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-PI-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-PI-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-PI-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-PI-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-PI-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-PI-010: las operaciones compensatorias conservan el historial original.
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-PI-01 | Control de integridad | El Owner (hoy) o un horario (D-PI-01) | JSON por negocio, CSV opcionales, código de salida | EXISTENTE |
+| P-PI-01.1 | Armar el log de pedidos | P-PI-01 | `OrderEvent[]` | EXISTENTE |
+| P-PI-01.2 | Armar el log de caja | P-PI-01 | `CashEvent[]` y variantes | EXISTENTE |
+| P-PI-01.3 | Armar el log de ventas | P-PI-01 | `SalesEvent[]` y variantes | EXISTENTE |
+| P-PI-01.4 | Armar el log de pagos | P-PI-01 | `PaymentsEvent[]` y variantes | EXISTENTE |
+| P-PI-01.5 | Verificar invariantes | P-PI-01 | `Violation[]` | EXISTENTE |
+| P-PI-02 | Consumir el outbox | Evento nuevo | Log incremental | PROPUESTO |
+| P-PI-03 | Calcular métricas | Horario | Métricas por proceso y ventana | PROPUESTO |
+| P-PI-04 | Proponer recomendación | Hallazgo | Recomendación pendiente de aprobación | PROPUESTO |
 
-## 13. Decisiones relacionadas y pendientes
+## 14. Casos de uso y escenarios
 
-**Decisiones aprobadas aplicables:** ADR-013, ADR-014.
+| ID | Caso | Actor | Escenario principal | Alternativos |
+|---|---|---|---|---|
+| CU-PI-01 | Verificar que la operación cierra | Owner | Corre el control; todo da 0 | Una invariante falla: el JSON trae `detalle` con el id y la explicación |
+| CU-PI-02 | Exportar a una herramienta de Process Mining | Owner | Pide `--log`; importa el CSV (caso, actividad, hora) | Proceso sin casos: CSV solo con encabezado |
+| CU-PI-03 | Ver cómo corren mis pedidos | Dueño | Ve variantes y tiempos con la cantidad de casos | Pocos casos: aviso de muestra chica (PROPUESTO) |
+| CU-PI-04 | Atender un hallazgo | Dueño | Lee la explicación y acepta o descarta la recomendación | Sin permiso: no la ve (PROPUESTO) |
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+## 15. Historias de usuario y criterios de aceptación
 
-## 14. Trazabilidad
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-PI-01 | Como Owner quiero saber cada semana si algún negocio rompe una invariante, sin tener que acordarme de correr nada | Dado un control programado, cuando una invariante falla, recibo un aviso con el negocio y la invariante, sin datos personales (D-PI-01) |
+| HU-PI-02 | Como Owner quiero el log de pedidos en CSV para abrirlo en una herramienta de Process Mining | El CSV tiene `empresa_id,case_id,activity,from_state,timestamp,actor_id,source` y ningún monto ni texto libre (EXISTENTE) |
+| HU-PI-03 | Como dueño quiero ver por dónde pasan mis pedidos y cuánto tardan | Veo variantes y tiempos con el número de casos al lado; con menos de N casos dice que es una muestra chica (D-PI-02) |
+| HU-PI-04 | Como dueño quiero que me sugieran mejoras, pero decidir yo | Ninguna recomendación cambia nada hasta que la acepto (D-PI-06) |
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PI-001, INV-EVT-001, INV-EVT-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-013, ADR-014.
+## 16. Reglas de negocio
 
-## 15. Gate de aprobación e implementación
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-PI-001 | PI solo lee: ninguna consulta del control escribe en la base | `process-check.cli.ts:10`, `order-integrity.service.ts:8` | EXISTENTE |
+| BR-PI-002 | Cada negocio se lee con el cliente con RLS de ese negocio | `CompanyScopedPrismaService.forCompany` en los cuatro servicios | EXISTENTE |
+| BR-PI-003 | Los logs y los CSV no llevan montos ni texto libre (un motivo de cancelación puede tener datos personales) | `process-report.ts:11-14`, `:93`, `:131`, `:175` | EXISTENTE |
+| BR-PI-004 | Una fila de auditoría del pedido sin estado nuevo es una nota del paso actual, no una transición | `order-event-log.ts:5-7` | EXISTENTE |
+| BR-PI-005 | Todo caso de pedido empieza en `RECIBIDO` con la hora de `Pedido.createdAt` | `order-event-log.ts` (`buildOrderEventLog`) | EXISTENTE |
+| BR-PI-006 | El control termina con código 1 si cualquier negocio tiene una violación | `process-check.cli.ts` | EXISTENTE |
+| BR-PI-007 | «Venta cobrada» es el momento en que los pagos aprobados cubren total + envío | `sales-event-log.ts:7` | EXISTENTE |
+| BR-PI-008 | Los hallazgos son sobre procesos o turnos, nunca puntajes sobre personas | D-CASH-20 C | EXISTENTE (decisión) |
+| BR-PI-009 | Ninguna recomendación se ejecuta sin aprobación humana | ADR-014, SPEC-PI-001 v0.1 regla 1 | PROPUESTO |
+| BR-PI-010 | Toda métrica muestra su fórmula, su ventana y el número de casos | SPEC-PI-001 v0.1 §11 | PROPUESTO |
+| BR-PI-011 | No se usan Markov, ML ni HMM por debajo del umbral de volumen | A2.4, A2.5 #4 | PROPUESTO (D-PI-05) |
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+### Invariantes que verifica el control (EXISTENTE, `order-integrity.service.ts`)
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+| ID | Regla |
+|---|---|
+| INV-1 | Un pedido `ENTREGADO` tiene exactamente una venta; ningún otro pedido tiene venta |
+| INV-2 | Los pagos `APROBADO` de una venta no superan total + envío, y todo pago aprobado de un pedido entregado está en la venta de ese pedido |
+| INV-3 | Lo que un pedido tiene afuera del negocio (salidas menos regresos) es igual a sus ítems en `EN_CAMINO` y `ENTREGADO`, y cero en los demás estados |
+| INV-4 | Un lote tiene sus entradas menos sus salidas de `MovimientoStock` |
+| INV-7 | Toda referencia de un movimiento de caja nombra una venta, un pago, una devolución de cliente o un pago a proveedor del mismo negocio |
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+## 17. Validaciones y excepciones
 
-### 16.1 ERD conceptual
+| Situación | Qué pasa hoy | Estado |
+|---|---|---|
+| Un negocio sin caja | El log de caja sale vacío | EXISTENTE |
+| Auditoría de un pedido que ya no está en la lista | Se ignora | EXISTENTE |
+| Arqueo con diferencia | «Diferencia detectada» usa el umbral que el negocio tiene hoy, no el que tenía ese día | EXISTENTE (límite documentado) |
+| Intento rechazado de caja o de pago a mano | No se guarda en ninguna parte: no aparece en el log | EXISTENTE (límite, D-PI-08) |
+| Hora de un pago del proveedor de pagos aprobado, cancelado o reembolsado | Es la última actualización de la fila, no el momento exacto | EXISTENTE (límite) |
+| Error de conexión | Código de salida 2 | EXISTENTE |
+| Evento fuera de orden o repetido (outbox) | Deduplicar por id de evento y ordenar por hora del hecho | PROPUESTO |
+
+## 18. Modelo de dominio y agregados
+
+```mermaid
+classDiagram
+  class OrderEvent {
+    caseId
+    activity
+    from
+    at
+    actorId
+    source
+    motivo
+  }
+  class CashEvent {
+    caseId
+    activity
+    at
+    actorId
+    source
+  }
+  class SalesEvent {
+    caseId
+    activity
+    detail
+    at
+    actorId
+    source
+  }
+  class PaymentsEvent {
+    caseId
+    activity
+    detail
+    at
+    actorId
+    source
+  }
+  class Violation {
+    invariant
+    id
+    detail
+  }
+  class BusinessReport {
+    businessId
+    pedidos
+    eventos
+    violaciones
+    detalle
+  }
+  BusinessReport "1" --> "*" Violation
+  BusinessReport ..> OrderEvent : cuenta
+```
+
+Las clases de arriba son tipos de TypeScript, **no tablas** (EXISTENTE). Los agregados de v0.1 (`ProcessCase`, `ProcessVariant`, `ProcessMetric`, `AnomalyFinding`, `Recommendation`) quedan PENDIENTES de D-PI-04.
+
+## 19. Modelo de datos conceptual y lógico
+
+- **Hoy:** PI no tiene tablas. Todo se calcula al leer.
+- **Fuente principal del log de pedidos:** `AuditLog` (`businessId`, `usuarioId`, `accion`, `entidadAfectada`, `entidadId`, `valoresAnteriores` y `valoresPosteriores` en JSON, `motivo`, `createdAt`). No tiene `correlationId` ni `causationId` y su retención no está definida (A2.3).
+- **Propuesto:** leer el `ProcessOutbox` de D2 con el sobre de ADR-013 (negocio, entidad, proceso, tipo de evento, estado anterior y nuevo, actor, hora, correlación, versión del proceso y resultado).
+- **Pendiente:** si se materializan métricas, hallazgos y recomendaciones (D-PI-04).
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    EVENTSCHEMA ||--o{ PROCESSEVENT : valida
-    PROCESSCASE ||--|{ PROCESSEVENT : agrupa
-    PROCESSCASE ||--o{ PROCESSMETRIC : mide
-    PROCESSMETRIC ||--o{ BOTTLENECKFINDING : detecta
-    BOTTLENECKFINDING ||--o{ RECOMMENDATION : propone
-    %% ProcessEvent usa el envelope común de ADR-013 y referencia la instancia BPM y el agregado fuente por ID.
+  PEDIDO ||--o{ AUDIT_LOG : "entidadId"
+  PEDIDO ||--o| VENTA : "pedidoId"
+  VENTA ||--o{ PAGO : "ventaId"
+  APERTURA_CAJA ||--o{ MOVIMIENTO_CAJA : "aperturaCajaId"
+  APERTURA_CAJA ||--o{ ARQUEO_CAJA : "aperturaCajaId"
+  APERTURA_CAJA ||--o| CIERRE_CAJA : "cierre"
+  LOTE ||--o{ MOVIMIENTO_STOCK : "loteId"
+  EMPRESA ||--o{ PROCESS_OUTBOX : "PROPUESTO D2"
 ```
 
-### 16.2 Flujo funcional principal
+| Fuente | Campo que usa PI | Para qué | Estado |
+|---|---|---|---|
+| `Pedido` | `id`, `createdAt`, `estado` | Caso, inicio, INV-1 y 3 | EXISTENTE |
+| `AuditLog` | `entidadId`, `accion`, `usuarioId`, `createdAt`, `valoresAnteriores.estado`, `valoresPosteriores.estado`, `motivo` | Transiciones y notas | EXISTENTE |
+| `Venta` | `id`, `total`, `costoEnvio`, `pedidoId`, `anuladaAt` | Caso de venta, INV-1 y 2 | EXISTENTE |
+| `Pago` | `id`, `estado`, `monto`, `ventaId`, `pedidoId`, `medio` | Caso de pago, INV-2 | EXISTENTE |
+| `CheckoutPedido` | `id`, `estado`, `createdAt`, `venceAt` | Checkout creado y vencido | EXISTENTE |
+| `AperturaCaja`, `CierreCaja`, `MovimientoCaja`, `ArqueoCaja` | ids, usuarios, horas, `tipo`, `diferencia`, autorización o rechazo | Caso de turno | EXISTENTE |
+| `MovimientoStock`, `Lote` | `referenciaId`, `loteId`, `tipoMovimiento`, `cantidad` | INV-3 y 4 | EXISTENTE |
+| `MovimientoCaja.referenciaId` | texto sin clave foránea (I-01) | INV-7 | EXISTENTE |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Ingerir evento]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[validar esquema]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+Los montos se leen para verificar invariantes, pero **no salen** en los logs ni en los CSV (BR-PI-003).
 
-### 16.3 Secuencia entre actor, dominio y dependencias
+## 21. Estados y transiciones
 
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Process Intelligence Domain
-    participant X as Dominios emisores
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Corrida del control (EXISTENTE)
 
 ```mermaid
 stateDiagram-v2
-    state "Evento" as EV {
-      [*] --> RECEIVED
-      RECEIVED --> VALIDATED
-      RECEIVED --> REJECTED : esquema inválido
-      VALIDATED --> CORRELATED
-      CORRELATED --> ANALYZED
-      ANALYZED --> [*]
-    }
-    state "Recomendación" as REC {
-      [*] --> PROPOSED
-      PROPOSED --> APPROVED
-      PROPOSED --> R_REJECTED
-      APPROVED --> [*]
-      R_REJECTED --> [*]
-    }
+  [*] --> Leyendo
+  Leyendo --> SinViolaciones: todo cierra
+  Leyendo --> ConViolaciones: alguna invariante falla
+  Leyendo --> Error: falla de conexión
+  SinViolaciones --> [*]: código 0
+  ConViolaciones --> [*]: código 1
+  Error --> [*]: código 2
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Recomendación (PROPUESTO, D-PI-06)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Propuesta
+  Propuesta --> Aceptada: una persona la acepta
+  Propuesta --> Descartada: una persona la descarta
+  Propuesta --> Vencida: los datos cambiaron
+  Aceptada --> [*]
+  Descartada --> [*]
+  Vencida --> [*]
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Process Intelligence — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Process Intelligence", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Dominios emisores", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Process Intelligence — contexto
+  Person(owner, "Owner de la plataforma")
+  Person(duenio, "Dueño del negocio", "PROPUESTO")
+  System(sys, "Wapsell", "ERP y App Cliente")
+  System_Ext(pm, "Herramienta de Process Mining", "Importa CSV")
+  Rel(owner, sys, "Corre el control")
+  Rel(sys, pm, "CSV de logs")
+  Rel(duenio, sys, "Ve procesos y hallazgos")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Process Intelligence — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Process Intelligence domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Process Intelligence — contenedores
+  Container(cli, "Comando de control", "Node, sobre la build", "process-check.cli.ts")
+  Container(api, "API", "NestJS", "Dominios que escriben")
+  ContainerDb(db, "PostgreSQL", "Prisma + RLS", "Tablas de los dominios y AuditLog")
+  Container(outbox, "ProcessOutbox", "Tabla", "PROPUESTO (D2)")
+  Rel(api, db, "Escribe")
+  Rel(cli, db, "Lee por negocio")
+  Rel(api, outbox, "Hechos confirmados (PROPUESTO)")
+  Rel(cli, outbox, "Lee (PROPUESTO)")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Las entidades y atributos siguientes son una propuesta de diseño lógico. No son schema físico ni evidencia de implementación. Los datos de otros dominios se consumen mediante referencias/eventos, respetando su ownership.
-
-### 17.1 ERD con campos y claves
 ```mermaid
-erDiagram
-PROCESS_EVENT ||--o{ EVENT_ATTRIBUTE : has
-PROCESS_CASE ||--o{ PROCESS_EVENT : consists_of
-PROCESS_VARIANT ||--o{ PROCESS_CASE : classifies
-PROCESS_METRIC }o--|| PROCESS_CASE : measures
-PROCESS_CASE ||--o{ ANOMALY_FINDING : may_have
-    PROCESS_EVENT {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(140) process_instance_ref
-        VARCHAR(80) entity_type
-        VARCHAR(140) entity_id
-        VARCHAR(100) event_type
-        TIMESTAMP occurred_at
-    }
-    EVENT_ATTRIBUTE {
-        UUID id PK
-        UUID event_id FK
-        VARCHAR(100) attribute_key
-        VARCHAR(24) value_type
-        TEXT value_text
-    }
-    PROCESS_CASE {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(140) case_key
-        VARCHAR(100) process_key
-        TIMESTAMP started_at
-        TIMESTAMP ended_at
-        VARCHAR(40) outcome
-    }
-    PROCESS_VARIANT {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(100) process_key
-        VARCHAR(128) variant_hash
-        JSONB activity_sequence
-        BIGINT sample_count
-    }
-    PROCESS_METRIC {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(100) process_key
-        VARCHAR(100) metric_key
-        DECIMAL(20,6) value
-        TIMESTAMP window_start
-        TIMESTAMP window_end
-    }
-    ANOMALY_FINDING {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(140) case_ref
-        VARCHAR(60) finding_type
-        VARCHAR(20) severity
-        TIMESTAMP detected_at
-    }
+C4Component
+  title Process Intelligence — componentes
+  Container_Boundary(pi, "src/process-intelligence") {
+    Component(cli, "process-check.cli", "Comando", "Recorre negocios")
+    Component(oi, "OrderIntegrityService", "Servicio", "INV-1, 2, 3, 4, 7 y log de pedidos")
+    Component(cp, "CashProcessService", "Servicio", "Log de caja")
+    Component(sp, "SalesProcessService", "Servicio", "Log de ventas")
+    Component(pp, "PaymentsProcessService", "Servicio", "Log de pagos")
+    Component(rep, "process-report", "Funciones", "JSON y CSV")
+  }
+  Rel(cli, oi, "")
+  Rel(cli, cp, "")
+  Rel(cli, sp, "")
+  Rel(cli, pp, "")
+  Rel(cli, rep, "")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Descripción / regla |
+| Componente | Archivo | Estado |
+|---|---|---|
+| Comando de control | `process-intelligence/process-check.cli.ts` (94 líneas) | EXISTENTE, sin script en `package.json` ni CI |
+| Invariantes y log de pedidos | `order-integrity.service.ts` (243), `order-event-log.ts` (97) | EXISTENTE |
+| Log de caja | `cash-process.service.ts`, `cash-event-log.ts` | EXISTENTE |
+| Log de ventas | `sales-process.service.ts`, `sales-event-log.ts` | EXISTENTE |
+| Log de pagos | `payments-process.service.ts`, `payments-event-log.ts` | EXISTENTE |
+| Informe y CSV | `process-report.ts` | EXISTENTE |
+| Módulo Nest | — | No existe: las clases tienen `@Injectable` pero ningún módulo las registra |
+| `kafka/` | `kafka.module.ts`, `kafka.service.ts` | EXISTENTE sin uso (nadie lo importa) |
+| Consumidor del outbox | — | PROPUESTO (D-PI-03) |
+
+## 24. APIs, DTOs y contratos
+
+### 24.1 EXISTENTE
+
+No hay endpoints. El contrato hoy es la salida del comando:
+- **JSON por negocio:** `businessId`, `pedidos`, `eventos`, `violaciones` (conteo por invariante), `detalle` (`invariant`, `id`, `detail`), `turnosCaja`, `eventosCaja`, `variantesCaja`, `ventas`, `eventosVentas`, `variantesVentas`, `casosPagos`, `eventosPagos`, `variantesPagos`.
+- **CSV de pedidos:** `empresa_id,case_id,activity,from_state,timestamp,actor_id,source`.
+- **CSV de caja:** `empresa_id,case_id,activity,timestamp,actor_id,source`.
+- **CSV de ventas y de pagos:** `empresa_id,case_id,activity,detail,timestamp,actor_id,source`.
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Para qué | Permiso | Decisión |
 |---|---|---|---|---|
-| `PROCESS_EVENT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_EVENT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
-| `PROCESS_EVENT` | `process_instance_ref` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
-| `PROCESS_EVENT` | `entity_type` | `VARCHAR(80)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_EVENT` | `entity_id` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
-| `PROCESS_EVENT` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_EVENT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
-| `EVENT_ATTRIBUTE` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `EVENT_ATTRIBUTE` | `event_id` | `UUID` | FK | Referencia estable; puede ser externa al dominio y no implica FK física. |
-| `EVENT_ATTRIBUTE` | `attribute_key` | `VARCHAR(100)` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
-| `EVENT_ATTRIBUTE` | `value_type` | `VARCHAR(24)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `EVENT_ATTRIBUTE` | `value_text` | `TEXT` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_CASE` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_CASE` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
-| `PROCESS_CASE` | `case_key` | `VARCHAR(140)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_CASE` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_CASE` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
-| `PROCESS_CASE` | `ended_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
-| `PROCESS_CASE` | `outcome` | `VARCHAR(40)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_VARIANT` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_VARIANT` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
-| `PROCESS_VARIANT` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_VARIANT` | `variant_hash` | `VARCHAR(128)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_VARIANT` | `activity_sequence` | `JSONB` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_VARIANT` | `sample_count` | `BIGINT` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_METRIC` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_METRIC` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
-| `PROCESS_METRIC` | `process_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_METRIC` | `metric_key` | `VARCHAR(100)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_METRIC` | `value` | `DECIMAL(20,6)` | — | Valor numérico con unidad, moneda o semántica explícita. |
-| `PROCESS_METRIC` | `window_start` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `PROCESS_METRIC` | `window_end` | `TIMESTAMP` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `ANOMALY_FINDING` | `id` | `UUID` | PK | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `ANOMALY_FINDING` | `business_id` | `UUID` | FK | Identificador del tenant/negocio; validar autorización y alcance. |
-| `ANOMALY_FINDING` | `case_ref` | `VARCHAR(140)` | — | Referencia estable; puede ser externa al dominio y no implica FK física. |
-| `ANOMALY_FINDING` | `finding_type` | `VARCHAR(60)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `ANOMALY_FINDING` | `severity` | `VARCHAR(20)` | — | Atributo del agregado; definir obligatoriedad, normalización y retención. |
-| `ANOMALY_FINDING` | `detected_at` | `TIMESTAMP` | — | Timestamp UTC; conservar zona de negocio para presentación y análisis. |
+| GET | `/platform/process-check` | Último resultado del control | Plataforma | D-PI-01 |
+| GET | `/process-intelligence/procesos` | Procesos del negocio con casos, variantes y tiempos | `REPORTS_VIEW` | D-PI-02, D-PI-07 |
+| GET | `/process-intelligence/procesos/:clave` | Detalle: variantes, transiciones, casos lentos | `REPORTS_VIEW` | ídem |
+| POST | `/process-intelligence/recomendaciones/:id/decision` | Aceptar o descartar | Por decidir | D-PI-06, D-PI-07 |
 
-### 17.3 Integridad y consulta
+## 25. Eventos de dominio e integración
 
-- Aplicar aislamiento por business_id en consultas, comandos, exportaciones y agregaciones.
-- Definir índices por tenant + claves de negocio + períodos temporales; particionamiento solo mediante decisión técnica posterior.
-- Valores monetarios requieren moneda, precisión, redondeo y conciliación explícitos.
-- Eventos de Process Intelligence deben ser append-only, correlacionables, versionados y deduplicables; preservar event time y ingestion time.
-- Métricas deben registrar definición, ventana, unidad, fuente, versión de cálculo y tratamiento de datos incompletos.
-- La información personal o financiera debe minimizarse y enmascararse en vistas analíticas cuando no sea necesaria.
-- No convertir proyecciones analíticas en fuente de verdad transaccional.
+PI **consume**; hoy no publica nada.
+
+| Evento | Productor | Estado |
+|---|---|---|
+| Transiciones del pedido (`PEDIDO_ESTADO`, `PEDIDO_ASIGNADO`, `CANCELAR_ORDEN`; `ENTREGA_NO_REALIZADA` como nota) | ORD, vía `AuditLog` | EXISTENTE |
+| `SalesSaleRecognized`, `SalesPaymentRegistered`, `SalesSaleCollected`, `SalesSaleReturned`, `SalesSaleVoided` | Reconstruidos por PI | EXISTENTE (nombres de SSD-SAL-001 §25) |
+| `PaymentsCheckoutCreated` … `PaymentsRefundFailed` (12) | Reconstruidos por PI | EXISTENTE (D-PAY-12) |
+| `CASH-A01` … `CASH-A13` (12 actividades; las que no tienen fuente, como CASH-A15, no aparecen) | Reconstruidos por PI | EXISTENTE (SSD-CASH-001 §28.2) |
+| Sobre común de ADR-013 por `ProcessOutbox` | Cada dominio | PROPUESTO (D2, D-PI-03) |
+| `BottleneckDetected`, `RecommendationCreated` | PI | PROPUESTO (D-PI-04, D-PI-06) |
+
+## 26. Arquitectura frontend
+
+No hay pantallas de PI (EXISTENTE: ninguna ruta). Las vistas de §27 son PROPUESTAS y siguen `panel-layout` v1.1 (encabezado, tabs, KPIs, filtros, listado con detalle 7/5 y paginación). Pantallas vecinas que no son PI: Plataforma → Salud, Rendimiento, Auditoría y Desarrollo → Procesos (inventario de `DevProceso`).
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Panel["Panel del negocio (PROPUESTO)"]
+    V01["PI-V01 Procesos"]
+    V02["PI-V02 Detalle del proceso"]
+    V03["PI-V03 Hallazgos y recomendaciones"]
+  end
+  subgraph Plat["Plataforma (PROPUESTO)"]
+    V04["PI-V04 Control de integridad"]
+  end
+  V01 --> V02
+  V02 --> V03
+  V01 --> V03
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["Reportes"] --> B["PI-V01 Procesos"]
+  B --> C{"¿Hay casos suficientes?"}
+  C -- No --> D["Muestra chica: solo conteos"]
+  C -- Sí --> E["PI-V02 Variantes y tiempos"]
+  E --> F["PI-V03 Hallazgo"]
+  F --> G{"¿Acepta?"}
+  G -- Sí --> H["Aceptada, sin cambios automáticos"]
+  G -- No --> I["Descartada"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Entender por qué los pedidos tardan
+  section Mirar
+    Abre Procesos: 4: Dueño
+    Ve la variante más común: 4: Dueño
+  section Entender
+    Ve que muchos esperan en CONFIRMADO: 3: Dueño
+  section Decidir
+    Acepta la sugerencia de revisar el horario: 4: Dueño
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["PI-V01 Procesos"]
+    K["KPIs: casos, variantes, tiempo medio"] --> L["Lista de procesos"]
+  end
+  subgraph V02["PI-V02 Detalle"]
+    VA["Variantes"] --> TR["Transiciones"]
+  end
+  L -- "GET /process-intelligence/procesos" --> API["API"]
+  L --> VA
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Cargando
+  Cargando --> SinDatos: ningún caso
+  Cargando --> MuestraChica: pocos casos
+  Cargando --> ConDatos
+  Cargando --> SinPermiso
+  MuestraChica --> ConDatos: llegan más casos
+```
+
+### PI-V01 — Procesos (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | Panel → Reportes → Procesos |
+| KPIs | Casos del período, variantes, tiempo medio de ciclo, casos con desvío |
+| Listado | Un renglón por proceso (pedido, venta, pagos, caja) con su número de casos |
+| Permiso | `REPORTS_VIEW` (D-PI-07) |
+
+### PI-V02 — Detalle del proceso (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Variantes ordenadas por frecuencia, transiciones con conteo, casos más lentos |
+| Regla | Cada número muestra cuántos casos lo sostienen (BR-PI-010) |
+
+### PI-V03 — Hallazgos y recomendaciones (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Hallazgo explicado, evidencia (casos), recomendación |
+| Acciones | Aceptar, descartar (D-PI-06) |
+| Regla | Nada sobre personas (BR-PI-008) |
+
+### PI-V04 — Control de integridad (PROPUESTO, Plataforma)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Última corrida, negocios con violaciones y por qué invariante |
+| Datos | Solo ids, invariantes y conteos (BR-PI-003) |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Este módulo **es** PI. Captura hoy: cuatro logs reconstruidos (§11). Captura propuesta: el `ProcessOutbox` de D2 y los logs de cada módulo nuevo (D-PI-09).
+
+### 28.B Contrato canónico
+
+Sobre de ADR-013: `tenant_id` (negocio), `entity`, `process_key`, `event_type`, `from_state`, `to_state`, `actor_id`, `occurred_at`, `correlation_id`, `process_version`, `result`. Los logs actuales ya tienen caso, actividad, hora, actor y origen; les falta correlación y versión del proceso.
+
+### 28.C Análisis
+
+- Frecuencias y tiempos por actividad: viables hoy como demostración, con el n a la vista.
+- Matriz de transiciones: el conteo existe (`transitionCounts`); estimar probabilidades necesita unas 30 transiciones por estado de origen (A2.4).
+- Variantes: ya calculadas para caja, ventas y pagos.
+
+### 28.D Data Mining
+
+Ninguno hoy (sin volumen). Criterio para empezar: D-PI-05. Candidatos: demora de aceptación del pedido, vencimiento del checkout, riesgo de diferencia de caja por turno (nunca por persona).
+
+### 28.E Process Mining
+
+Conformidad contra los BPMN de cada SSD (por ejemplo, ningún pedido online sin checkout pagado, SSD-CHK-001). Exportación CSV ya compatible con herramientas externas.
+
+### 28.F Visualización
+
+Vistas PI-V01..V04 (§27); mientras no existan, JSON y CSV del comando.
+
+### 28.G Gobierno de datos
+
+Sin montos ni texto libre en logs (BR-PI-003). Retención de eventos: 5 años como `AuditLog` (OR-B4-041, citado en SSD-CASH-001); intentos rechazados: 13 meses (pendiente en SSD-CASH-001). Minimizar datos personales; los ids de actor se muestran solo a quien ya puede verlos.
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- Cada negocio se lee con su cliente con RLS (`forCompany`); un negocio nunca ve datos de otro (EXISTENTE).
+- La lista de negocios del comando sale del cliente del sistema (`prisma.empresa.findMany`, solo ids).
+- El comando no tiene autenticación propia: lo corre quien tiene acceso al servidor (EXISTENTE). Ver D-PI-01.
+- Las vistas propuestas usan `REPORTS_VIEW` en el panel y el rol de plataforma en PI-V04 (D-PI-07).
+
+## 30. Integridad transaccional y concurrencia
+
+- El control lee sin transacción: si el negocio opera mientras corre, una violación puede ser un falso positivo de un instante (EXISTENTE; mitigación: correrlo en horario sin uso o repetir antes de avisar).
+- Las invariantes que el dominio sí garantiza en su transacción (estado del pedido con compare-and-set, stock, venta y auditoría juntos) están en `orders.service.ts` (A2.2).
+- Con outbox: el evento se escribe en la misma transacción que el cambio y PI deduplica (PROPUESTO).
+
+## 31. Auditoría y trazabilidad
+
+`AuditLog` es la fuente del log de pedidos. Límites: sin `correlationId`, esquema JSON libre, retención sin definir; la creación del pedido no deja fila (I-06), por eso el inicio sale de `Pedido.createdAt`. La corrida del control no se audita a sí misma (PROPUESTO: guardar fecha, duración y conteos, D-PI-01).
+
+## 32. Observabilidad y métricas
+
+| Métrica | Definición | Estado |
+|---|---|---|
+| `pi.check.violations` | Violaciones por invariante y negocio en la última corrida | PROPUESTO (hoy solo en el JSON) |
+| `pi.check.duration` | Duración de la corrida | PROPUESTO |
+| `pi.outbox.lag` | Atraso entre el hecho y su lectura | PROPUESTO (RED-000 NFR-RED-05) |
+| Casos y eventos por proceso | Conteo del JSON | EXISTENTE |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-PI-01 | El control no escribe | 0 escrituras (EXISTENTE) |
+| NFR-PI-02 | El control no frena la operación | Correr fuera de horario pico; lecturas por negocio |
+| NFR-PI-03 | Privacidad | Sin montos ni texto libre en logs y CSV |
+| NFR-PI-04 | Honestidad estadística | Toda métrica con su n |
+| NFR-PI-05 | Atraso del log con outbox | p95 menor a 5 minutos (PROPUESTO) |
+
+## 34. Testing y estrategia QA
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| `order-event-log.spec.ts` (4 casos) | Transiciones y notas del pedido | EXISTENTE |
+| `cash-event-log.spec.ts` (6) | Log de caja y variantes | EXISTENTE |
+| `sales-event-log.spec.ts` (5) | Log de ventas, «cobrada» | EXISTENTE |
+| `payments-event-log.spec.ts` (7) | Pagos, checkouts, reembolsos | EXISTENTE |
+| `test/integration/p29-invariantes-pedido.integration-spec.ts` (5) | Invariantes y log sobre base real | EXISTENTE |
+| `d-cash-23-pago-proveedor-caja`, `p3-2-devoluciones` (integración) | INV-7 con pago a proveedor y devoluciones | EXISTENTE |
+| Comando completo contra una base de prueba | Código de salida y CSV | PROPUESTO |
+| Consumidor del outbox | Deduplicación y orden | PROPUESTO |
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-PI-01 | Con datos sanos, el control termina en 0 para todos los negocios |
+| UAT-PI-02 | Con un pedido entregado sin venta, el control termina en 1 y nombra INV-1 y el pedido |
+| UAT-PI-03 | El CSV de pedidos abre en una herramienta de Process Mining con caso, actividad y hora |
+| UAT-PI-04 | Ningún CSV tiene montos, nombres ni motivos |
+| UAT-PI-05 | Un negocio nunca ve casos de otro en las vistas propuestas |
+| UAT-PI-06 | Una recomendación no cambia nada hasta que alguien la acepta |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| Control programado (D-PI-01) | No | El comando sigue igual |
+| Leer el outbox (D-PI-03) | La de D2 | Convivir: comparar log reconstruido y log del outbox durante dos semanas (modo sombra, RED-000 §16) |
+| Materializar métricas o hallazgos (D-PI-04 B o C) | Sí | Aditiva |
+| Auditoría de la creación del pedido (D-PI-08 A) | No (escribe `AuditLog`) | El log deja de depender de `createdAt` para el inicio |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-PI-01 | Nadie corre el control y una violación pasa meses sin verse | D-PI-01 |
+| R-PI-02 | Conclusiones con 7 pedidos | BR-PI-010, BR-PI-011, D-PI-05 |
+| R-PI-03 | Un cambio en cómo un dominio escribe su auditoría rompe el log sin aviso | Pruebas de los logs (§34); outbox (D-PI-03) |
+| R-PI-04 | Uso de datos de proceso para juzgar personas | BR-PI-008 |
+| R-PI-05 | `AnalyticsModule` (`src/analytics/`) no lo importa ningún módulo y `src/kafka/` no se usa: código que parece activo y no lo está | Decidirlo en Reportes (SPEC-RPT-001) y en RED-000; fuera de este SSD |
+| R-PI-06 | Falsos positivos por leer sin transacción mientras el negocio opera | Repetir antes de avisar (§30) |
+
+### 37.2 Decisiones
+
+Heredadas: ADR-013, ADR-014, D3 (2026-12-08), D-SAL-11 C, D-CASH-20 C.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-PI-01 | ¿Cómo corre el control de integridad? | Tarea programada en el servidor, semanal y de solo lectura, que guarda el JSON y avisa al Owner si termina en 1 | Endpoint de Plataforma que lo corre a pedido | Como hoy, a mano | **A** |
+| D-PI-02 | ¿Qué ve el dueño del negocio? | Nada en el panel hasta que haya volumen; primero PI-V04 en Plataforma | PI-V01..V03 ahora, con aviso de muestra chica | Solo PI-V01 con conteos | **A** (con 7 pedidos en producción, según la auditoría del 2026-12-07, no hay qué mostrar) |
+| D-PI-03 | ¿De dónde salen los eventos? | Seguir reconstruyendo desde tablas y pasar al `ProcessOutbox` cuando D2 exista, con dos semanas en paralelo | Tabla de eventos propia de PI | Kafka | **A** (como D-SAL-11 C) |
+| D-PI-04 | ¿Se crean las entidades de v0.1 (caso, variante, métrica, hallazgo)? | No: calcular al vuelo hasta que el volumen lo pida | Materializar solo métricas diarias | Crear las tablas de v0.1 | **A** |
+| D-PI-05 | ¿Cuándo se habilitan Markov, ML o HMM? | Con 500 pedidos cerrados en 3 meses o más, por proceso (A2.5 #4) | 200 casos por negocio | Sin umbral | **A** |
+| D-PI-06 | ¿Cómo son las recomendaciones? | Solo sugerencias explicadas; una persona acepta o descarta; nada se ejecuta solo y nada es sobre personas | Acciones automáticas de bajo riesgo | Sin recomendaciones | **A** |
+| D-PI-07 | ¿Qué permisos usa PI? | `REPORTS_VIEW` para ver; el rol de plataforma para PI-V04; el permiso de aprobar se define cuando existan recomendaciones | Los tres permisos nuevos de v0.1 ahora | Solo el dueño | **A** |
+| D-PI-08 | ¿Qué huecos del log se cierran? | La auditoría de la creación del pedido (I-06, cambio en ORD); los intentos rechazados y la hora aproximada quedan como límite documentado | Cerrar todos | Ninguno | **A** |
+| D-PI-09 | ¿Cómo entran los procesos de la Red (adenda PI, M36)? | En este SSD: cada módulo agrega su log y su bandera al comando, y se suma al catálogo de §13 | Una adenda aparte | Esperar al outbox | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Componente | Vista | Test |
+|---|---|---|---|---|---|
+| BR-PI-001, 002 | A2.2, A2.5 | P-PI-01 | Los cuatro servicios | PI-V04 | `p29-invariantes-pedido` |
+| BR-PI-003 | `process-report.ts` | P-PI-01 | `process-report` | PI-V04 | specs de los logs |
+| BR-PI-004, 005 | I-07, A2.3 | P-PI-01.1 | `order-event-log` | PI-V02 | `order-event-log.spec` |
+| BR-PI-007 | SSD-SAL-001 | P-PI-01.3 | `sales-event-log` | PI-V02 | `sales-event-log.spec` |
+| INV-1, 2, 3, 4, 7 | A2.2, Adenda 3 | P-PI-01.5 | `OrderIntegrityService` | PI-V04 | `p29`, `d-cash-23`, `p3-2` |
+| BR-PI-008, 009 | D-CASH-20, ADR-014 | P-PI-04 | — | PI-V03 | PROPUESTO |
+| BR-PI-010, 011 | A2.4 | P-PI-03 | — | PI-V01, V02 | PROPUESTO |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Control de integridad (EXISTENTE)
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant C as process-check.cli
+  participant DB as PostgreSQL
+  participant S as Servicios de PI
+  O->>C: correr con --log y otras banderas
+  C->>DB: lista de negocios (solo ids)
+  loop por negocio
+    C->>S: logs e invariantes con RLS del negocio
+    S->>DB: lecturas
+    S-->>C: eventos, variantes y violaciones
+  end
+  C-->>O: JSON por negocio y CSV
+  C-->>O: código 0, 1 o 2
+```
+
+### 39.2 Del evento a la recomendación (PROPUESTO)
+
+```mermaid
+sequenceDiagram
+  participant D as Dominio
+  participant X as ProcessOutbox
+  participant P as Process Intelligence
+  actor U as Dueño
+  D->>X: hecho confirmado en la misma transacción
+  P->>X: lee y deduplica
+  P->>P: métricas y desvíos
+  P-->>U: hallazgo con recomendación
+  U->>P: acepta o descarta
+  Note over P,U: nada cambia en el negocio sin esa decisión
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-PI-001-bpmn/PI-control-de-integridad.bpmn`](SSD-PI-001-bpmn/PI-control-de-integridad.bpmn) | P-PI-01: control de solo lectura por negocio | Owner, Sistema | AS-IS |
+| [`SSD-PI-001-bpmn/PI-del-evento-al-hallazgo.bpmn`](SSD-PI-001-bpmn/PI-del-evento-al-hallazgo.bpmn) | P-PI-02 a 04: outbox, métricas, hallazgo y decisión humana | Dominio, Process Intelligence, Dueño | TO-BE conceptual |
