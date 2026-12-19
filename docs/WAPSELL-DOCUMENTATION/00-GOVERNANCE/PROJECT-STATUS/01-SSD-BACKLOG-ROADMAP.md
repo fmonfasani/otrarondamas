@@ -72,7 +72,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M11 | Catálogo | SPEC-CAT-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
 | M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
 | M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
-| M14 | N2 Creadores | SSD-CRE-001 (+ BPMN) | Ambos | Red | 🟩 | PENDIENTES (6): D-CRE-08..13 (01-07 APROBADAS 2026-12-17) | IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606) | P1 | El Owner resuelve D-CRE-08..13; después, auditoría y eventos (D-CRE-09) | #584, #595–#606 |
+| M14 | N2 Creadores | SSD-CRE-001 (+ BPMN) | Ambos | Red | 🟩 | PENDIENTES (6): D-CRE-08..13 (01-07 APROBADAS 2026-12-17) | IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606) | P1 | El Owner resuelve D-CRE-08..13; después, auditoría y eventos (D-CRE-09) | #584, #595–#606, #613 |
 | M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
