@@ -633,6 +633,10 @@ model DevolucionProveedor {
   proveedorId             String
   usuarioId               String
   motivo                  String
+  /// D-PROC-08: what was returned at the purchase line's cost; the order's saldo went down by it.
+  importe                 Decimal?                  @db.Decimal(18, 2)
+  /// D-PROC-13: a retried return returns the first one.
+  idempotencyKey          String?
   fecha                   DateTime                  @default(now())
   createdAt               DateTime                  @default(now())
   updatedAt               DateTime                  @updatedAt
@@ -643,6 +647,7 @@ model DevolucionProveedor {
   DevolucionProveedorItem DevolucionProveedorItem[]
 
   @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
 }
 
 model DevolucionProveedorItem {
@@ -1166,6 +1171,8 @@ model PagoProveedor {
   usuarioId   String
   monto       Decimal   @db.Decimal(18, 2)
   medioPago   String
+  /// D-PROC-07 (Owner, 2026-12-19): the method as one of four values; medioPago keeps the text.
+  medio       MedioPagoProveedor?
   referencia  String?
   fecha       DateTime  @default(now())
   notas       String?
@@ -2082,6 +2089,14 @@ enum EstadoCaja {
   CERRADA
   ABIERTA
   EN_ARQUEO
+}
+
+/// D-PROC-07 (SSD-PROC-001 BR-PROC-033): how a supplier was paid.
+enum MedioPagoProveedor {
+  EFECTIVO
+  TRANSFERENCIA
+  CHEQUE
+  OTRO
 }
 
 enum EstadoCompra {
