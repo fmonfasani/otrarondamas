@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_ATR_Captura" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_ATR_Captura"><bpmn:participant id="Part_Proc_ATR_Captura" name="ATR · De la captura a la atribución (TO-BE)" processRef="Proc_ATR_Captura"/></bpmn:collaboration>
+  <bpmn:process id="Proc_ATR_Captura" name="ATR · De la captura a la atribución (TO-BE)" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_ATR_Captura">
+      <bpmn:lane id="L_B" name="Comprador">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_can</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_link</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_C" name="Comercio">
+        <bpmn:flowNodeRef>t_most</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema">
+        <bpmn:flowNodeRef>g_val1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_capc</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_pago</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_entr</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_val2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_capv</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_sin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_cap</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_sin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_self</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_rej</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_rec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_rec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_rej</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Empieza la compra">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="g_can" name="¿Dónde compra?">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_link" name="Abre la tienda con el link o escribe el código">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="t_most" name="Vendedor escribe el código">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_val1" name="¿Código activo de este negocio?">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_capc" name="Captura CHECKOUT en la TX del checkout">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_pago" name="Pago aprobado: pedido y captura PEDIDO en la misma TX">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_entr" name="Entrega: venta desde el pedido">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_val2" name="¿Código activo de este negocio?">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_capv" name="Venta y captura VENTA en la misma TX">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_sin" name="Operación sin captura (aviso si fue en mostrador)">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_cap" name="¿La venta tiene captura?">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:incoming>F_13</bpmn:incoming>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+      <bpmn:outgoing>F_15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_sin" name="Venta sin atribución">
+      <bpmn:incoming>F_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="g_self" name="¿Comprador es el creador?">
+      <bpmn:incoming>F_15</bpmn:incoming>
+      <bpmn:outgoing>F_16</bpmn:outgoing>
+      <bpmn:outgoing>F_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_rej" name="Registra rechazo en PI">
+      <bpmn:incoming>F_16</bpmn:incoming>
+      <bpmn:outgoing>F_19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_rec" name="AttributionRecord por productos sin envío">
+      <bpmn:incoming>F_17</bpmn:incoming>
+      <bpmn:outgoing>F_18</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_rec" name="Atribuida">
+      <bpmn:incoming>F_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="e_rej" name="No atribuida">
+      <bpmn:incoming>F_19</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="g_can"/>
+    <bpmn:sequenceFlow id="F_1" name="Online" sourceRef="g_can" targetRef="t_link"/>
+    <bpmn:sequenceFlow id="F_2" name="Mostrador" sourceRef="g_can" targetRef="t_most"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_link" targetRef="g_val1"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_val1" targetRef="t_capc"/>
+    <bpmn:sequenceFlow id="F_5" name="No" sourceRef="g_val1" targetRef="t_sin"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_capc" targetRef="t_pago"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_pago" targetRef="t_entr"/>
+    <bpmn:sequenceFlow id="F_8" sourceRef="t_entr" targetRef="g_cap"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_most" targetRef="g_val2"/>
+    <bpmn:sequenceFlow id="F_10" name="Sí" sourceRef="g_val2" targetRef="t_capv"/>
+    <bpmn:sequenceFlow id="F_11" name="No" sourceRef="g_val2" targetRef="t_sin"/>
+    <bpmn:sequenceFlow id="F_12" sourceRef="t_capv" targetRef="g_cap"/>
+    <bpmn:sequenceFlow id="F_13" sourceRef="t_sin" targetRef="g_cap"/>
+    <bpmn:sequenceFlow id="F_14" name="No" sourceRef="g_cap" targetRef="e_sin"/>
+    <bpmn:sequenceFlow id="F_15" name="Sí" sourceRef="g_cap" targetRef="g_self"/>
+    <bpmn:sequenceFlow id="F_16" name="Sí" sourceRef="g_self" targetRef="t_rej"/>
+    <bpmn:sequenceFlow id="F_17" name="No" sourceRef="g_self" targetRef="t_rec"/>
+    <bpmn:sequenceFlow id="F_18" sourceRef="t_rec" targetRef="e_rec"/>
+    <bpmn:sequenceFlow id="F_19" sourceRef="t_rej" targetRef="e_rej"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_ATR_Captura"><bpmndi:BPMNPlane id="Plane_Proc_ATR_Captura" bpmnElement="Collab_Proc_ATR_Captura">
+    <bpmndi:BPMNShape id="Part_Proc_ATR_Captura_di" bpmnElement="Part_Proc_ATR_Captura" isHorizontal="true"><dc:Bounds x="0" y="0" width="1980" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_B_di" bpmnElement="L_B" isHorizontal="true"><dc:Bounds x="30" y="0" width="1950" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="180" width="1950" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="360" width="1950" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_can_di" bpmnElement="g_can" isMarkerVisible="true"><dc:Bounds x="285" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_link_di" bpmnElement="t_link"><dc:Bounds x="420" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_most_di" bpmnElement="t_most"><dc:Bounds x="420" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_val1_di" bpmnElement="g_val1" isMarkerVisible="true"><dc:Bounds x="625" y="377" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_capc_di" bpmnElement="t_capc"><dc:Bounds x="760" y="367" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pago_di" bpmnElement="t_pago"><dc:Bounds x="930" y="367" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_entr_di" bpmnElement="t_entr"><dc:Bounds x="1100" y="367" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_val2_di" bpmnElement="g_val2" isMarkerVisible="true"><dc:Bounds x="625" y="473" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_capv_di" bpmnElement="t_capv"><dc:Bounds x="760" y="463" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_sin_di" bpmnElement="t_sin"><dc:Bounds x="930" y="463" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_cap_di" bpmnElement="g_cap" isMarkerVisible="true"><dc:Bounds x="1305" y="425" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_sin_di" bpmnElement="e_sin"><dc:Bounds x="1482" y="480" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_self_di" bpmnElement="g_self" isMarkerVisible="true"><dc:Bounds x="1475" y="377" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_rej_di" bpmnElement="t_rej"><dc:Bounds x="1610" y="463" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_rec_di" bpmnElement="t_rec"><dc:Bounds x="1610" y="367" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_rec_di" bpmnElement="e_rec"><dc:Bounds x="1822" y="384" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_rej_di" bpmnElement="e_rej"><dc:Bounds x="1822" y="480" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="285" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="335" y="90"/><di:waypoint x="378" y="90"/><di:waypoint x="378" y="42"/><di:waypoint x="420" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="335" y="90"/><di:waypoint x="378" y="90"/><di:waypoint x="378" y="318"/><di:waypoint x="420" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="540" y="42"/><di:waypoint x="582" y="42"/><di:waypoint x="582" y="402"/><di:waypoint x="625" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="675" y="402"/><di:waypoint x="760" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="675" y="402"/><di:waypoint x="802" y="402"/><di:waypoint x="802" y="498"/><di:waypoint x="930" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="402"/><di:waypoint x="930" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1050" y="402"/><di:waypoint x="1100" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1220" y="402"/><di:waypoint x="1262" y="402"/><di:waypoint x="1262" y="450"/><di:waypoint x="1305" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="540" y="318"/><di:waypoint x="582" y="318"/><di:waypoint x="582" y="498"/><di:waypoint x="625" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="675" y="498"/><di:waypoint x="760" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="675" y="498"/><di:waypoint x="930" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="880" y="498"/><di:waypoint x="1092" y="498"/><di:waypoint x="1092" y="450"/><di:waypoint x="1305" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13"><di:waypoint x="1050" y="498"/><di:waypoint x="1178" y="498"/><di:waypoint x="1178" y="450"/><di:waypoint x="1305" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14"><di:waypoint x="1355" y="450"/><di:waypoint x="1418" y="450"/><di:waypoint x="1418" y="498"/><di:waypoint x="1482" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15"><di:waypoint x="1355" y="450"/><di:waypoint x="1415" y="450"/><di:waypoint x="1415" y="402"/><di:waypoint x="1475" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_16_di" bpmnElement="F_16"><di:waypoint x="1525" y="402"/><di:waypoint x="1568" y="402"/><di:waypoint x="1568" y="498"/><di:waypoint x="1610" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_17_di" bpmnElement="F_17"><di:waypoint x="1525" y="402"/><di:waypoint x="1610" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_18_di" bpmnElement="F_18"><di:waypoint x="1730" y="402"/><di:waypoint x="1822" y="402"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_19_di" bpmnElement="F_19"><di:waypoint x="1730" y="498"/><di:waypoint x="1822" y="498"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
