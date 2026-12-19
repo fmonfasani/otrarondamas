@@ -85,7 +85,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
 | M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M26 | Descubrimiento en Explorer | Adenda EXP | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
-| M27 | Reportes | SPEC-RPT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-RPT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir qué se hace con `/audit-logs` (D-RPT-02) y con el código no montado (D-RPT-01) | — |
+| M27 | Reportes | SPEC-RPT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-RPT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir qué se hace con `/audit-logs` (D-RPT-02) y con el código no montado (D-RPT-01) | #624 |
 | M28 | Facturación y fiscal | SPEC-BIL-001 | Panel | Base | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
 | M29 | Plataforma (admin) | SPEC-PLT-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
