@@ -29,15 +29,19 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-17, actualizado tras SSD-PRF-001 v0.3)
+## Resumen (2026-12-19, contando los PRs de documentación #613 a #630)
 
-| Nivel SSD | Módulos |
-|---|---|
-| 🟩 Completo | 6 |
-| 🟧 Compacto | 5 |
-| 🟨 SPEC base | 17 |
-| ⬜ No escrito | 9 |
-| **Total** | **37** |
+Los conteos suponen mergeados los PRs #613 a #630, que pasan 18 módulos al esqueleto `ssd-modulo` (cada uno cambia solo su fila). Mientras no se mergeen, la tabla de abajo muestra el nivel anterior en esas filas.
+
+| Nivel SSD | Módulos | Antes (2026-12-17) |
+|---|---|---|
+| 🟩 Completo | 24 | 6 |
+| 🟧 Compacto | 3 (M03 RED-000, M04 IAM-002, M13 adenda ORD/SAL) | 5 |
+| 🟨 SPEC base | 1 (M32 Workflow / BPM) | 17 |
+| ⬜ No escrito | 9 | 9 |
+| **Total** | **37** | **37** |
+
+Quedan fuera a propósito: M32 Workflow / BPM espera el visto bueno del Owner (no tocar el motor BPMN, 2026-12-15); M03 es transversal y no lleva vistas; M04 y M13 se absorben en Identidad (M02) y Pedidos (M01). Los 9 ⬜ son documentos nuevos por escribir, no actualizaciones.
 
 | Prioridad | Módulos |
 |---|---|
