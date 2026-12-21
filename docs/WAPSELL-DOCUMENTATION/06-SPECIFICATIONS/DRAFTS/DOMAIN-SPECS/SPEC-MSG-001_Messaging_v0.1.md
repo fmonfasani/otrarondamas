@@ -1,338 +1,940 @@
-# WAPSELL — SPEC-MSG-001
-## Messaging
+# SSD-MSG-001 — Mensajería: chats del negocio con clientes, equipo y creadores
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-MSG-001` |
+| Documento | SSD-MSG-001. El archivo conserva el nombre `SPEC-MSG-001_Messaging_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-MSG-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-013, ADR-014, OR-B4-018, OR-B4-027, OR-B4-031, OR-B4-037, las etapas E1 a E6 y «Composer» del Owner (2026-11-26 y 2026-12-10) que cita el código, D-CRE-03 y D-CRE-04 (chat con creadores) y D-UI-04 A (Mensajería exenta de la plantilla, aprobada el 2026-12-18) |
+| Fecha | 2026-12-19 |
 | Dominio | Messaging |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Ambos**: Mensajes en el panel y chat de la tienda en la App Cliente; el chat con creadores (Red) usa el mismo motor |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | IAM, CUS (cliente), ORD, SAL, CAT, CRE, Notificaciones (ADR-014), Auditoría |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-MSG-001-bpmn/`](SSD-MSG-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (conversaciones directas y grupales, cuatro modos de acceso, tiempo real por Socket.IO y SSE, bandeja, asignación, etiquetas, asociaciones, carrito y pedido desde el chat, encuestas, programados, automáticos, avisos push y por e-mail), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-MSG-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Administrar conversaciones, participantes, mensajes, inbox, asignación y referencias comerciales.
+Mensajería responde tres preguntas: **quién habla con quién**, **qué se dijo** y **qué venta sale de esa charla**.
 
-## 2. Alcance funcional
+Analogía: es el WhatsApp Business del negocio, pero adentro de Wapsell. El cliente escribe desde la tienda, el equipo contesta desde el panel, y en la misma charla se puede mandar un producto, armar el carrito y crear el pedido.
 
-**Incluye:** Realtime, historial, inbox, búsqueda, adjuntos, notas internas, etiquetas, asignación, handoff y contexto comercial.
+Dónde está hoy (verificado en `26c3d9f`):
+- **Conversaciones** `DIRECT` (dos personas) o `GROUP` (hasta 50), con participantes del equipo, clientes o creadores de la Red (`externalUserId`).
+- **Cuatro modos de acceso** documentados en el servicio: participante (lee y escribe), Owner o Admin con `MESSAGING_MANAGE` (lee todo, no escribe si no participa), ajeno (nada) y otro negocio (404).
+- **Tiempo real:** Socket.IO en `/messaging`; la PWA lo recibe por SSE a través del servidor Remix (`realtime.server.ts`).
+- **Como WhatsApp:** editar hasta 15 minutos, borrar para todos hasta 2 días, reenviar a 5 chats, reacciones de un emoji, destacados, confirmaciones de lectura (que cada uno puede apagar), fijar hasta 3 chats, archivar y silenciar.
+- **Equipo:** asignar un chat a una persona, etiquetas de cliente (hasta 30), respuestas rápidas, saludo y mensaje de ausencia con horario.
+- **Venta en el chat:** asociar cliente, pedido, venta, producto, compra o creador; tarjeta de producto; carrito y pedido desde la conversación.
+- **Composer:** fotos, PDF, documentos, notas de voz y videos (con su límite), vista previa de links con protección contra direcciones internas, encuestas y mensajes programados.
+- **Avisos:** push a quien no tiene Wapsell abierto y un e-mail si el mensaje sigue sin leer después de 10 minutos.
+- **Huecos:** no hay estados de conversación (resuelta, esperando), ni notas internas; no hay eventos de dominio fuera del tiempo real; tres archivos `.bak` versionados; la pantalla Mensajes tiene 2.201 líneas en un solo archivo.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+En Argentina el comercio chico vende por WhatsApp. Wapsell propone que esa charla pase dentro del sistema, donde el producto, el stock, el precio y el pedido ya están, y donde el equipo puede repartirse los chats.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Abrir conversación; enviar/recibir; asignar; transferir; handoff; resolver/reabrir; adjuntar; vincular referencia.
+| ID | Objetivo | Medida |
+|---|---|---|
+| O-MSG-01 | Que nadie lea un chat ajeno | 0 accesos fuera de los cuatro modos (integración `messaging-participation`) |
+| O-MSG-02 | Que un mensaje no se duplique al reintentar | Único por `clientMessageId` y autor |
+| O-MSG-03 | Que el cliente no espere sin respuesta | Tiempo hasta la primera respuesta (PI) |
+| O-MSG-04 | Que una charla termine en venta sin salir del chat | Pedidos creados desde la conversación |
+| O-MSG-05 | Que el servidor nunca visite direcciones internas | Vista previa y push solo a direcciones públicas permitidas |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Messaging es owner de conversaciones, mensajes, participantes, notas internas y etiquetas de conversación; Notifications (capacidad compartida, ADR-014) es owner de las notificaciones salientes; los dominios de negocio son owners de sus registros comerciales.
+**Incluye (v0.1 con su estado):**
+- tiempo real (`EXISTENTE`), historial paginado (`EXISTENTE`, 50 por página, hasta 100), bandeja (`EXISTENTE`), búsqueda (`EXISTENTE`, hasta 30 resultados), adjuntos (`EXISTENTE`);
+- notas internas (`no existe`, D-MSG-02);
+- etiquetas (`EXISTENTE`, sobre el cliente, no sobre la conversación: D-MSG-07);
+- asignación (`EXISTENTE`);
+- handoff (`no existe` como proceso; la asignación cumple ese rol);
+- contexto comercial (`EXISTENTE`: asociaciones, carrito, pedido, tarjetas);
+- automáticos, encuestas, programados, reacciones, destacados, reenvío, confirmaciones de lectura, avisos push y por e-mail (`EXISTENTE`, no estaban en v0.1).
 
-**Entidades conceptuales:** Conversation, Message, Participant, Assignment, Attachment, InternalNote, ConversationTag, ConversationEvent.
+**Excluye:**
+- el envío de notificaciones fuera del chat como capacidad compartida (ADR-014), salvo los avisos de mensajes nuevos;
+- el perfil del creador y su vidriera (PRF, CRE), aunque su chat usa este motor (`/red/chats`, D-CRE-03);
+- canales externos (WhatsApp, Instagram), que irían por Integraciones (INT).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Identidad en el chat | Qué hace |
+|---|---|---|
+| OWNER, ADMIN | `userId` | Todo lo de `MESSAGING_USE`; leen todos los chats; asignan, etiquetas, automáticos y respuestas rápidas |
+| VENDEDOR, GESTOR_DE_STOCK | `userId` | Chats donde participan |
+| REPARTIDOR | — | Sin mensajería |
+| Cliente de la tienda | `customerId` | Su chat con el negocio, por la tienda |
+| Creador de la Red | `externalUserId` | Su chat con el negocio, desde la App (`/red/chats`) |
+| Sistema | `type = SYSTEM` | Avisos de pedido y devolución; automáticos (`automatic = true`) |
 
-1. La conversación es interfaz de interacción, no fuente de verdad de pedido, pago, stock o venta. Assistant Runtime no es dueño de mensajes de dominio.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+| Permiso | Para qué | Quién (matriz AUTH-04) |
+|---|---|---|
+| `MESSAGING_USE` | Usar el chat, notas de v0.1 incluidas | OWNER, ADMIN, VENDEDOR, GESTOR_DE_STOCK |
+| `MESSAGING_MANAGE` | Leer todos los chats, asignar, etiquetas, automáticos, respuestas rápidas (OR-B4-027) | OWNER, ADMIN |
+| `MESSAGING_USE` + `SALES_CREATE` | Armar el carrito desde el chat | — |
+| `MESSAGING_USE` + `ORDERS_MANAGE` | Crear el pedido desde el chat | — |
+| `CUSTOMER_POLICY` | Endpoints del cliente en la tienda | Cliente con sesión de la tienda |
 
-## 6. Procesos y estados
+## 7. Contexto del dominio y DDD
 
-**Estados / ciclo de vida conceptual:** NEW → OPEN → ASSIGNED/WAITING → RESOLVED → CLOSED/ARCHIVED; transporte de mensaje separado.
+Subdominio **central** para la venta conversacional. Lenguaje: chat, conversación, participante, mensaje, adjunto, tarjeta, asociación, asignado, etiqueta, fijado, archivado, silenciado, leído, automático, programado, encuesta.
 
-**Eventos de dominio candidatos:** MESSAGE_PERSISTED, MESSAGE_DELIVERED, CONVERSATION_ASSIGNED, HANDOFF_REQUESTED, CONVERSATION_RESOLVED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+v0.1 decía que Mensajería es dueña de conversaciones, mensajes, participantes, notas y etiquetas, y que «los dominios de negocio son owners de sus registros comerciales». El AS-IS cumple lo segundo: la asociación guarda solo tipo e id de la entidad, y el pedido o la venta se crean por los servicios de ORD y SAL.
 
-## 7. Datos y relaciones
+## 8. Bounded Context y Context Map
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+```mermaid
+flowchart LR
+  MSG["Mensajería (MSG)<br/>Conversation, Message, Participant, asociaciones, bandeja"]
+  RT["Tiempo real<br/>Socket.IO /messaging + SSE"]
+  IAM["IAM"]
+  CUS["Clientes (CUS)"]
+  ORD["Pedidos (ORD)"]
+  SAL["Ventas (SAL)"]
+  CAT["Catálogo (CAT)"]
+  CRE["Creadores (CRE)"]
+  NOTI["Avisos push y e-mail"]
+  AUD["Auditoría"]
+  IAM -->|"quién y con qué permiso"| MSG
+  CUS -->|"customerId, etiquetas"| MSG
+  MSG -->|"crear pedido, carrito"| ORD
+  MSG -->|"carrito"| SAL
+  CAT -->|"tarjeta de producto"| MSG
+  CRE -->|"chat con creador"| MSG
+  ORD -->|"avisos SYSTEM"| MSG
+  MSG --> RT
+  MSG --> NOTI
+```
 
-## 8. Contratos e integraciones
+| Relación | Tipo | Estado |
+|---|---|---|
+| MSG → ORD, SAL | La conversación llama a sus servicios; guarda la asociación | EXISTENTE |
+| ORD, devoluciones → MSG | Mensajes `SYSTEM` del negocio (`customer-notice.service.ts`) | EXISTENTE |
+| CRE → MSG | `/red/chats` con `externalUserId` y asociación `CREATOR` | EXISTENTE |
+| MSG → Tiempo real | `MessagingGateway` publica creado, editado, borrado, reacción, leído, escribiendo, presencia, bandeja | EXISTENTE |
+| MSG → Avisos | `MessagingAlertsService` (push VAPID y e-mail) | EXISTENTE |
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+## 9. Dependencias con otros dominios
 
-## 9. Seguridad, permisos y auditoría
+| Dominio | Qué | Estado |
+|---|---|---|
+| IAM | Usuario, membresía, permisos; el chat se desconecta al suspender (`MembershipStatusChanged`) | EXISTENTE |
+| CUS | `Cliente`, `CustomerLabel` | EXISTENTE |
+| ORD, SAL | Pedido y carrito desde el chat | EXISTENTE |
+| CAT | Tarjeta de producto | EXISTENTE |
+| CRE | Chat con creadores, tope de contactos | EXISTENTE |
+| Almacenamiento | Adjuntos | EXISTENTE |
+| Web push | Claves VAPID; sin ellas el push queda apagado | EXISTENTE |
+| Correo | Aviso de no leídos | EXISTENTE |
+| Process Platform D2 | Outbox | PENDIENTE (D-MSG-03) |
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): MESSAGING_USE (incluye notas internas), MESSAGING_MANAGE (leer todas las conversaciones y administrarlas, OR-B4-027). Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+## 10. Glosario
 
-## 10. Excepciones y recuperación
+| Término | Significado |
+|---|---|
+| Conversación | Chat `DIRECT` (dos) o `GROUP` (hasta 50) |
+| Participante | Persona del equipo, cliente o creador dentro de un chat |
+| Asociación | Vínculo del chat con un cliente, pedido, venta, producto, compra o creador |
+| Asignado | La persona del equipo a cargo del chat |
+| Etiqueta | Marca de color sobre un cliente, visible en la bandeja |
+| Fijado, archivado, silenciado | Preferencias de cada persona sobre un chat |
+| Automático | Saludo o mensaje de ausencia, marcado «Mensaje automático» |
+| Programado | Mensaje que sale solo a la hora elegida |
+| Confirmación de lectura | Quién leyó y cuándo; cada uno puede apagarla |
+| `clientMessageId` | Id que pone quien envía para que un reintento no duplique |
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+## 11. Procesos AS-IS
 
-## 11. Reportes e indicadores
+**P-MSG-01 Abrir una conversación.** `POST /messaging/conversations` (`MESSAGING_USE`): `DIRECT` exige exactamente otro participante; `GROUP` hasta 50. El cliente abre la suya escribiendo en la tienda (`POST /:businessSlug/tienda/chat/mensajes`). Un negocio contacta hasta 20 creadores nuevos por día (D-CRE-04 A).
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+**P-MSG-02 Enviar un mensaje.** `POST /messaging/conversations/:id/messages` con `clientMessageId` (único por conversación y autor) y `sequence` creciente. Solo un participante activo escribe. Tipos `TEXT`, `IMAGE`, `FILE`, `VOICE`, `SYSTEM`. Se publica en tiempo real, se actualiza la bandeja de los participantes y se disparan los avisos.
 
-## 12. Criterios de aceptación (UAT)
+**P-MSG-03 Adjuntar.** `POST :id/attachments` (cliente: `POST adjuntos`): fotos y PDF (OR-B4-037), documentos Word y Excel, notas de voz (16 MB) y videos (64 MB); otros archivos hasta 10 MB; el formato se lee de los primeros bytes (`chat-files.ts`).
 
-- UAT-MSG-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-MSG-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-MSG-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-MSG-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-MSG-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-MSG-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-MSG-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-MSG-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-MSG-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-MSG-010: las operaciones compensatorias conservan el historial original.
+**P-MSG-04 Vista previa de links.** El servidor visita la página solo si es una dirección pública, resuelta y usada en la misma conexión, puertos 80 y 443, sin usuario y contraseña, hasta 3 redirecciones revisadas, 4 segundos y 1 MB, sin compresión y solo HTML (`link-preview.ts`).
 
-## 13. Decisiones relacionadas y pendientes
+**P-MSG-05 Editar, borrar, reaccionar, destacar, reenviar.** Editar hasta 15 minutos; borrar para todos hasta 2 días; una reacción por persona y mensaje, un solo emoji; destacar; reenviar a hasta 5 chats (`messaging.service.ts:220-223`).
 
-**Decisiones aprobadas aplicables:** ADR-013, ADR-014; OR-B4-018, OR-B4-031.
+**P-MSG-06 Leer.** `POST :id/messages/:messageId/read`; `ConversationReadState` guarda hasta dónde leyó cada participante; `MessageReadReceipt` dice quién leyó cada mensaje; cada persona puede apagar sus confirmaciones (`read-receipts/preferences`).
 
-**Fuentes de referencia (no son decisiones aprobadas):** SRC-MSG-001 (`WAPSELL_SPEC-MSG-001`, Draft; documento fuente anterior, no este SPEC-MSG-001).
+**P-MSG-07 Bandeja.** `GET /messaging/conversations`, `unread`, `starred`, `search`, `contacts`. Fijar (hasta 3), archivar y silenciar por persona (`/messaging/conversations/:id/fijado | archivado | silencio`).
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+**P-MSG-08 Asignar y etiquetar.** `PUT /messaging/conversations/:id/asignado` y `DELETE` (`MESSAGING_MANAGE`), lista del equipo (`GET /messaging/equipo`). Etiquetas: crear, renombrar, borrar (`MESSAGING_MANAGE`, hasta 30) y ponerlas o sacarlas a un cliente (`MESSAGING_USE`).
 
-## 14. Trazabilidad
+**P-MSG-09 Venta en el chat.** Asociaciones con historial (`:id/associations`, `history`); tarjeta de producto (`POST :id/products`); carrito del cliente (`GET :id/cart`, `PUT :id/cart/items` con `SALES_CREATE`); crear pedido (`POST :id/orders` con `ORDERS_MANAGE`). El cliente también manda productos desde la tienda (`POST productos`).
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-MSG-001, INV-MSG-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-013, ADR-014; OR-B4-018, OR-B4-031. Fuentes de referencia: SRC-MSG-001 (`WAPSELL_SPEC-MSG-001`, Draft; documento fuente anterior, no este SPEC-MSG-001).
+**P-MSG-10 Encuestas.** Solo el equipo crea (hasta 10 opciones, simple o múltiple); todos votan; se muestran conteos, nunca quién votó; un creador cuenta como un votante más.
 
-## 15. Gate de aprobación e implementación
+**P-MSG-11 Programados.** `POST :id/scheduled`: hasta 2.000 caracteres, hasta 90 días adelante, hasta 50 pendientes; cada 20 segundos salen los vencidos, revisando de nuevo a su autor (`scheduled-messages.sender.ts`). El cliente también programa (`programados`).
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+**P-MSG-12 Automáticos y respuestas rápidas.** En `Empresa.configuracion`: saludo con el primer mensaje del cliente o si vuelve después de 14 días; mensaje de ausencia fuera de horario, como mucho cada 12 horas por cliente; hasta 2 turnos por día, hora de Argentina; empiezan apagados (Owner, 2026-11-26). Respuestas rápidas: `GET` y `PUT /messaging/conversations/quick-replies`.
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+**P-MSG-13 Avisos.** Push (claves VAPID) a quien no tiene una pantalla abierta, solo a servicios de push conocidos; e-mail si un mensaje del cliente sigue sin leer 10 minutos (`MESSAGE_ALERT_AFTER_MS`), uno por tanda; al cliente también. Nadie recibe avisos de un chat donde no está.
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+**P-MSG-14 Participantes de un grupo.** Sumar, quitar y hacer administrador (`:id/participants`, `:id/admin/:participantId`); borrar la conversación (`DELETE :id`, borrado lógico con `deletedAt`).
 
-### 16.1 ERD conceptual
+**P-MSG-15 Tiempo real.** Socket.IO `/messaging` con salas por conversación, por negocio y por persona; eventos de mensaje, escribiendo, presencia, bandeja y pedidos. La PWA lo recibe por SSE en `_business.panel.mensajes_.eventos` y `_customer.tienda_.$slug_.chat_.eventos`.
+
+## 12. Procesos TO-BE
+
+| Proceso | Cambio | Estado |
+|---|---|---|
+| Conversación | Estados (abierta, esperando, resuelta) | PENDIENTE (D-MSG-01) |
+| Mensajes | Notas internas | PENDIENTE (D-MSG-02) |
+| Todos | Eventos de dominio por outbox | PENDIENTE (D-MSG-03) |
+| Código | Quitar los `.bak` | PENDIENTE (D-MSG-04) |
+| Datos | Retención de mensajes y adjuntos | PENDIENTE (D-MSG-05) |
+| Configuración | Automáticos y respuestas rápidas fuera del JSON | PENDIENTE (D-MSG-06) |
+| Etiquetas | Dueño: MSG o CUS | PENDIENTE (D-MSG-07) |
+| Pantalla | Partir `mensajes.tsx` | PENDIENTE (D-MSG-08) |
+| Lectura | Columnas `Message.readAt` y `deliveredAt` sin escritura | PENDIENTE (D-MSG-09) |
+
+## 13. Catálogo de procesos y subprocesos
+
+| ID | Proceso | Actor | BPMN |
+|---|---|---|---|
+| P-MSG-01 | Abrir conversación | Equipo, cliente | `MSG-conversacion-a-pedido.bpmn` |
+| P-MSG-02 | Enviar | Participante | `MSG-conversacion-a-pedido.bpmn` |
+| P-MSG-03 | Adjuntar | Participante | — |
+| P-MSG-04 | Vista previa | Sistema | — |
+| P-MSG-05 | Editar, borrar, reaccionar | Participante | — |
+| P-MSG-06 | Leer | Participante | — |
+| P-MSG-07 | Bandeja | Equipo | — |
+| P-MSG-08 | Asignar y etiquetar | MESSAGING_MANAGE | `MSG-avisos-y-asignacion.bpmn` |
+| P-MSG-09 | Venta en el chat | Equipo con SALES_CREATE u ORDERS_MANAGE | `MSG-conversacion-a-pedido.bpmn` |
+| P-MSG-10 | Encuestas | Equipo crea, todos votan | — |
+| P-MSG-11 | Programados | Participante, sistema | — |
+| P-MSG-12 | Automáticos | Sistema | `MSG-avisos-y-asignacion.bpmn` |
+| P-MSG-13 | Avisos | Sistema | `MSG-avisos-y-asignacion.bpmn` |
+| P-MSG-14 | Grupos | Administrador del grupo | — |
+| P-MSG-15 | Tiempo real | Sistema | — |
+
+## 14. Casos de uso y escenarios
+
+| ID | Caso | Principal | Alternativos |
+|---|---|---|---|
+| UC-MSG-01 | El cliente pregunta por un producto | Llega a la bandeja y avisa | Fuera de horario → mensaje de ausencia (cada 12 h) |
+| UC-MSG-02 | El vendedor contesta con la tarjeta | Tarjeta con precio | — |
+| UC-MSG-03 | Armar el pedido en el chat | Carrito y pedido | Sin `ORDERS_MANAGE` → 403 |
+| UC-MSG-04 | Reintento por mala señal | Un solo mensaje | Mismo `clientMessageId` → no duplica |
+| UC-MSG-05 | Editar un mensaje | Dentro de 15 min | Después → rechazado |
+| UC-MSG-06 | El Owner revisa un chat ajeno | Lee | Intenta escribir sin participar → 403 |
+| UC-MSG-07 | Asignar el chat a Ana | Ana lo ve como suyo | Sin `MESSAGING_MANAGE` → 403 |
+| UC-MSG-08 | Mandar un link | Vista previa | Dirección interna → sin vista previa |
+| UC-MSG-09 | Programar un recordatorio | Sale a la hora | Más de 90 días o 50 pendientes → 400 |
+| UC-MSG-10 | Mensaje sin leer 10 minutos | E-mail al equipo | Tiene Wapsell abierto → no hay e-mail |
+
+## 15. Historias de usuario y criterios de aceptación
+
+| ID | Historia | Criterios |
+|---|---|---|
+| HU-MSG-01 | Como cliente quiero hablar con el negocio sin salir de la tienda | Dado que escribo, cuando el negocio contesta, entonces lo veo al instante o me llega un aviso |
+| HU-MSG-02 | Como vendedor quiero cerrar la venta en el chat | Dado un cliente interesado, cuando armo el carrito y creo el pedido, entonces queda asociado al chat |
+| HU-MSG-03 | Como dueño quiero repartir los chats | Dado un chat nuevo, cuando lo asigno a Ana, entonces queda a su cargo |
+| HU-MSG-04 | Como dueño quiero responder aunque esté cerrado | Dado el horario cargado, cuando escriben de noche, entonces sale el mensaje de ausencia |
+| HU-MSG-05 | Como cliente quiero que nadie del negocio lea mis chats sin estar en ellos, salvo el dueño | Dado un vendedor que no participa, entonces no ve mi chat |
+
+## 16. Reglas de negocio
+
+| ID | Regla | Evidencia | Estado |
+|---|---|---|---|
+| BR-MSG-001 | Mensajería es dueña de conversaciones, mensajes y participantes; los registros comerciales siguen siendo de su dominio (v0.1 inv. 1) | Asociación por tipo e id; pedido creado por ORD | EXISTENTE |
+| BR-MSG-002 | Toda operación valida negocio, actor y permiso (v0.1 inv. 2) | Cuatro modos de acceso (`messaging.service.ts`, comentario de cabecera) | EXISTENTE |
+| BR-MSG-003 | Solo un participante activo escribe | `assertActiveParticipant` | EXISTENTE |
+| BR-MSG-004 | `MESSAGING_MANAGE` lee todos los chats del negocio pero no escribe si no participa | `canReadAllConversations` | EXISTENTE |
+| BR-MSG-005 | Otro negocio recibe 404, no 403 | Filtro por `businessId` | EXISTENTE |
+| BR-MSG-006 | Un reintento no duplica (v0.1 inv. 4) | Únicos por `clientMessageId` y autor; `sequence` único por conversación | EXISTENTE |
+| BR-MSG-007 | `DIRECT` = exactamente otro participante; `GROUP` hasta 50 | `messaging.service.ts:405-419` | EXISTENTE |
+| BR-MSG-008 | Editar hasta 15 minutos; borrar para todos hasta 2 días | `EDIT_WINDOW_MS`, `DELETE_WINDOW_MS` | EXISTENTE |
+| BR-MSG-009 | Reenviar a hasta 5 chats | `FORWARD_MAX_CHATS` | EXISTENTE |
+| BR-MSG-010 | Una reacción por persona y mensaje, un solo emoji | `Reaction` único; validación | EXISTENTE |
+| BR-MSG-011 | Formato del adjunto leído de los bytes; video 64 MB, voz 16 MB, resto 10 MB | `chat-files.ts` | EXISTENTE |
+| BR-MSG-012 | La vista previa solo visita direcciones públicas con límites | `link-preview.ts` (Owner, 2026-11-26) | EXISTENTE |
+| BR-MSG-013 | El push solo se envía a servicios de push conocidos | `PUSH_SERVICE_HOSTS` | EXISTENTE |
+| BR-MSG-014 | Nadie recibe avisos de un chat donde no está | `messaging-alerts.service.ts` | EXISTENTE |
+| BR-MSG-015 | E-mail si un mensaje del cliente sigue sin leer 10 minutos y la persona no tiene pantalla abierta; uno por tanda | `MESSAGE_ALERT_AFTER_MS` | EXISTENTE |
+| BR-MSG-016 | Fijar hasta 3 chats | `MAX_PINNED` | EXISTENTE |
+| BR-MSG-017 | Hasta 30 etiquetas por negocio, nombre único | `MAX_LABELS`, `@@unique([businessId, nombre])` | EXISTENTE |
+| BR-MSG-018 | Saludo con el primer mensaje o tras 14 días; ausencia fuera de horario, cada 12 horas como mucho; hasta 2 turnos por día; empiezan apagados | `auto-replies.ts` | EXISTENTE |
+| BR-MSG-019 | Encuesta: solo el equipo crea, hasta 10 opciones, se ven conteos y nunca quién votó | `messaging.service.ts:270-278` | EXISTENTE |
+| BR-MSG-020 | Programado: hasta 2.000 caracteres, 90 días adelante, 50 pendientes; sale si su autor todavía puede | `messaging.service.ts:328-330`, sender | EXISTENTE |
+| BR-MSG-021 | Un negocio contacta hasta 20 creadores nuevos por día | `CREATOR_CONTACTS_PER_DAY` (D-CRE-04 A) | EXISTENTE |
+| BR-MSG-022 | Carrito desde el chat exige `SALES_CREATE`; pedido, `ORDERS_MANAGE` | `@CanonicalPermission` | EXISTENTE |
+| BR-MSG-023 | Una entidad se asocia una sola vez a una conversación | «La entidad ya está asociada a esta conversación» | EXISTENTE |
+| BR-MSG-024 | Al suspender a alguien, su chat en vivo se desconecta | `MembershipStatusChanged` (IAM) | EXISTENTE |
+
+## 17. Validaciones y excepciones
+
+| HTTP | Cuándo | Mensaje |
+|---|---|---|
+| 409 | Conversación sin participantes | «La conversación requiere participantes» |
+| 409 | `DIRECT` mal formada | «Una conversación DIRECT requiere exactamente otro participante» |
+| 409 | Grupo de más de 50 | «Una conversación GROUP no puede superar 50 participantes» |
+| 403 | Escribir sin participar | Desde `assertActiveParticipant` |
+| 404 | Conversación de otro negocio | Sin revelar que existe |
+| 400 | Archivo sobre el límite o de formato no permitido | Mensaje por tipo (`chat-files.ts`) |
+| 400 | Edición fuera de 15 minutos o borrado fuera de 2 días | Mensajes de `messaging.service.ts` (A verificar el texto) |
+| 400 | Reacción que no es un emoji | Ídem |
+| 409 | Entidad ya asociada | «La entidad ya está asociada a esta conversación» |
+| 400 | Programado fuera de límites | Ídem |
+| 400 | Cuarto chat fijado | Ídem |
+| 429 o 400 | Contactar más de 20 creadores en el día | Ídem (D-CRE-04) |
+| 403 | Carrito sin `SALES_CREATE` o pedido sin `ORDERS_MANAGE` | Motor de autorización |
+| 401 | Cliente sin sesión en el chat de la tienda | «Ingresá a tu cuenta» (ruta de eventos) |
+
+## 18. Modelo de dominio y agregados
+
+```mermaid
+classDiagram
+  class Conversation {
+    <<Aggregate Root>>
+    +type
+    +assignedUserId
+    +deletedAt
+    +asignar()
+    +borrar()
+  }
+  class ConversationParticipant {
+    +userId
+    +customerId
+    +externalUserId
+    +isAdmin
+    +leftAt
+    +removedAt
+  }
+  class Message {
+    +sequence
+    +clientMessageId
+    +type
+    +content
+    +editedAt
+    +deletedAt
+    +replyToMessageId
+    +forwarded
+    +automatic
+    +editar()
+    +borrar()
+  }
+  class ConversationAssociation {
+    +entityType
+    +entityId
+    +active
+    +reason
+  }
+  class Poll {
+    +question
+    +multiple
+  }
+  class ScheduledMessage {
+    +content
+    +sendAt
+    +estado
+  }
+  class ConversationPreference {
+    +pinnedAt
+    +archivedAt
+    +mutedUntil
+  }
+  class ConversationReadState {
+    +lastDeliveredAt
+    +lastReadAt
+    +lastAlertedAt
+  }
+  Conversation "1" --> "*" ConversationParticipant
+  Conversation "1" --> "*" Message
+  Conversation "1" --> "*" ConversationAssociation
+  Conversation "1" --> "*" ScheduledMessage
+  Message "1" --> "0..1" Poll
+  Message "1" --> "*" Reaction
+  Message "1" --> "*" MessageReadReceipt
+  ConversationParticipant "1" --> "0..1" ConversationReadState
+  Conversation "1" --> "*" ConversationPreference
+```
+
+## 19. Modelo de datos conceptual y lógico
+
+| Tabla | Dueño | RLS | Estado |
+|---|---|---|---|
+| `Conversation`, `ConversationParticipant`, `Message` | MSG | Por negocio | EXISTENTE |
+| `ConversationAssociation` | MSG | Por negocio | EXISTENTE |
+| `ConversationPreference`, `ConversationReadState` | MSG | Por negocio | EXISTENTE |
+| `MessageReadReceipt`, `Reaction`, `MessageStar` | MSG | Por negocio | EXISTENTE |
+| `Poll`, `PollOption`, `PollVote` | MSG | Por negocio | EXISTENTE |
+| `ScheduledMessage` | MSG | Por negocio | EXISTENTE |
+| `PushSubscription` | MSG (avisos) | Por negocio | EXISTENTE |
+| `MessagingReadPreference` | MSG | Por negocio | EXISTENTE |
+| `CustomerLabel`, `CustomerLabelAssignment` | MSG hoy (D-MSG-07) | Por negocio | EXISTENTE |
+| Automáticos y respuestas rápidas | MSG, dentro de `Empresa.configuracion` | — | EXISTENTE (D-MSG-06) |
+
+**Equivalencias con v0.1:** `Conversation` = `Conversation`; `Message` = `Message`; `Participant` = `ConversationParticipant`; `Assignment` = `Conversation.assignedUserId` y `assignedAt` (sin historial propio); `Attachment` = mensaje `IMAGE`, `FILE` o `VOICE` con su archivo; `InternalNote` = no existe (D-MSG-02); `ConversationTag` = `CustomerLabel` sobre el cliente (D-MSG-07); `ConversationEvent` = eventos de tiempo real, sin persistir (D-MSG-03).
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    CONVERSATION ||--|{ PARTICIPANT : participa
-    CONVERSATION ||--o{ MESSAGE : contiene
-    MESSAGE ||--o{ ATTACHMENT : adjunta
-    CONVERSATION ||--o{ ASSIGNMENT : asigna
-    CONVERSATION ||--o{ INTERNALNOTE : anota
-    CONVERSATION }o--o{ CONVERSATIONTAG : etiqueta
-    CONVERSATION ||--o{ CONVERSATIONEVENT : registra
-    %% Referencias comerciales (Customer, Order, Cart) por ID; asociarlas no transfiere ownership (INV-MSG-001).
+  Conversation ||--o{ ConversationParticipant : "participantes"
+  Conversation ||--o{ Message : "mensajes"
+  Conversation ||--o{ ConversationAssociation : "contexto"
+  Conversation ||--o{ ConversationPreference : "por persona"
+  Conversation ||--o{ ScheduledMessage : "programados"
+  ConversationParticipant ||--o| ConversationReadState : "leído hasta"
+  Message ||--o{ Reaction : "reacciones"
+  Message ||--o{ MessageReadReceipt : "leído por"
+  Message ||--o{ MessageStar : "destacado por"
+  Message ||--o| Poll : "encuesta"
+  Poll ||--o{ PollOption : "opciones"
+  PollOption ||--o{ PollVote : "votos"
+  CustomerLabel ||--o{ CustomerLabelAssignment : "clientes"
+  Conversation {
+    string id PK
+    string businessId
+    string type "DIRECT o GROUP"
+    string assignedUserId
+    datetime deletedAt
+  }
+  Message {
+    string id PK
+    string conversationId
+    bigint sequence "único por conversación"
+    string clientMessageId "único por autor"
+    string type "TEXT IMAGE FILE VOICE SYSTEM"
+    string content
+    datetime editedAt
+    datetime deletedAt
+    boolean automatic
+  }
+  ConversationAssociation {
+    string entityType "CUSTOMER ORDER SALE PRODUCT PURCHASE CREATOR"
+    string entityId
+    boolean active
+    string reason
+  }
 ```
 
-### 16.2 Flujo funcional principal
+| Campo | Tabla | Regla | Estado |
+|---|---|---|---|
+| `type` | Conversation | `DIRECT` o `GROUP` | EXISTENTE |
+| `assignedUserId` | Conversation | Solo `MESSAGING_MANAGE` lo cambia | EXISTENTE |
+| `sequence` | Message | Único por conversación; ordena | EXISTENTE |
+| `clientMessageId` | Message | Único por conversación y autor | EXISTENTE |
+| `readAt`, `deliveredAt` | Message | Se devuelven pero no encontré dónde se escriben | EXISTENTE (D-MSG-09) |
+| `externalUserId` | Participante y afines | Creador de la Red | EXISTENTE |
+| `estado` | ScheduledMessage | Texto, `PENDIENTE` por defecto | EXISTENTE |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Abrir conversación]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[enviar/recibir]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Messaging Domain
-    participant X as Customers / Orders
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Conversación (AS-IS)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NEW
-    NEW --> OPEN
-    OPEN --> ASSIGNED
-    OPEN --> WAITING
-    ASSIGNED --> WAITING
-    WAITING --> ASSIGNED
-    ASSIGNED --> RESOLVED
-    WAITING --> RESOLVED
-    RESOLVED --> OPEN : reabrir
-    RESOLVED --> CLOSED
-    CLOSED --> ARCHIVED
-    ARCHIVED --> [*]
+  [*] --> SinAsignar: primer mensaje o alta
+  SinAsignar --> Asignada: asignar (MESSAGING_MANAGE)
+  Asignada --> SinAsignar: quitar asignación
+  Asignada --> Asignada: reasignar
+  SinAsignar --> Borrada: borrar (deletedAt)
+  Asignada --> Borrada: borrar
 ```
 
-### 16.5 C4 — Contexto del dominio
+Fijar, archivar y silenciar son preferencias de cada persona, no estados de la conversación. v0.1 proponía `NEW → OPEN → ASSIGNED/WAITING → RESOLVED → CLOSED/ARCHIVED` (D-MSG-01).
+
+### 21.2 Mensaje
+
+```mermaid
+stateDiagram-v2
+  [*] --> Enviado
+  Enviado --> Leido: confirmación de lectura
+  Enviado --> Editado: dentro de 15 min
+  Editado --> Leido
+  Enviado --> Borrado: dentro de 2 días
+  Editado --> Borrado
+  Leido --> Borrado: dentro de 2 días
+```
+
+### 21.3 Programado
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDIENTE
+  PENDIENTE --> Enviado: llega sendAt y el autor puede
+  PENDIENTE --> Error: el autor ya no puede o falla
+  PENDIENTE --> Cancelado: el autor lo borra
+```
+
+(A verificar los nombres exactos de los estados finales: la columna es texto.)
+
+| Transición | Actor | Efecto | Evento (PROPUESTO) |
+|---|---|---|---|
+| Mensaje enviado | Participante | Tiempo real, bandeja, avisos | `MessagePersisted` |
+| Leído | Participante | Confirmación y estado | `MessageRead` |
+| Asignar | MESSAGING_MANAGE | Persona a cargo | `ConversationAssigned` |
+| Pedido desde el chat | ORDERS_MANAGE | Pedido y asociación | `ConversationOrderCreated` |
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Messaging — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Messaging", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Customers / Orders", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Mensajería — contexto
+  Person(cliente, "Cliente de la tienda")
+  Person(equipo, "Equipo del negocio")
+  Person(creador, "Creador de la Red")
+  System(sys, "Wapsell", "Panel, App Cliente y API")
+  System_Ext(push, "Servicios de push", "Navegadores")
+  System_Ext(mail, "Correo", "Avisos de no leídos")
+  System_Ext(web, "Sitios públicos", "Vista previa de links")
+  Rel(cliente, sys, "Chatea con el negocio")
+  Rel(equipo, sys, "Contesta, asigna, vende")
+  Rel(creador, sys, "Chatea con el negocio")
+  Rel(sys, push, "Web push VAPID")
+  Rel(sys, mail, "E-mail")
+  Rel(sys, web, "Visita con límites")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Messaging — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Messaging domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Mensajería — contenedores
+  Container(panel, "Panel PWA", "Remix", "Mensajes")
+  Container(app, "App Cliente", "Remix", "Chat de la tienda y chats de la Red")
+  Container(remix, "Servidor Remix", "Node", "SSE por persona (realtime.server)")
+  Container(api, "API", "NestJS", "messaging: HTTP y Socket.IO /messaging")
+  ContainerDb(db, "PostgreSQL", "Prisma + RLS", "Conversation, Message y afines")
+  Container(files, "Archivos", "Storage", "Adjuntos")
+  Rel(panel, remix, "SSE")
+  Rel(app, remix, "SSE")
+  Rel(remix, api, "Socket.IO")
+  Rel(panel, api, "HTTP")
+  Rel(api, db, "SQL por negocio")
+  Rel(api, files, "Adjuntos")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Este modelo amplía el ERD anterior con atributos, tipos y claves lógicas. Es una propuesta TO-BE, no una representación del schema Prisma ni una autorización de persistencia. Las referencias externas se mantienen por contrato y tenant scope.
-
-### 17.1 ERD detallado
 ```mermaid
-erDiagram
-CONVERSATION ||--o{ CONVERSATION_PARTICIPANT : includes
-CONVERSATION ||--o{ MESSAGE : contains
-CONVERSATION_PARTICIPANT ||--o{ MESSAGE : sends
-MESSAGE ||--o{ MESSAGE_ATTACHMENT : attaches
-MESSAGE ||--o{ MESSAGE_RECEIPT : receives
-CONVERSATION ||--o{ CONVERSATION_ASSIGNMENT : assignment_history
-    CONVERSATION {
-        UUID id PK
-        UUID business_id FK
-        UUID customer_ref
-        VARCHAR(30) channel
-        VARCHAR(24) status
-        UUID assigned_membership_id
-        TIMESTAMP last_message_at
-    }
-    CONVERSATION_PARTICIPANT {
-        UUID id PK
-        UUID conversation_id FK
-        VARCHAR(24) participant_type
-        UUID participant_ref
-        TIMESTAMP joined_at
-        TIMESTAMP left_at
-    }
-    MESSAGE {
-        UUID id PK
-        UUID conversation_id FK
-        UUID sender_participant_id FK
-        BIGINT sequence_no
-        VARCHAR(24) message_type
-        TEXT body
-        TIMESTAMP created_at
-    }
-    MESSAGE_ATTACHMENT {
-        UUID id PK
-        UUID message_id FK
-        VARCHAR(500) storage_ref
-        VARCHAR(120) mime_type
-        BIGINT size_bytes
-    }
-    MESSAGE_RECEIPT {
-        UUID id PK
-        UUID message_id FK
-        UUID participant_id FK
-        VARCHAR(20) receipt_type
-        TIMESTAMP occurred_at
-    }
-    CONVERSATION_ASSIGNMENT {
-        UUID id PK
-        UUID conversation_id FK
-        UUID assigned_to
-        UUID assigned_by
-        VARCHAR(255) reason
-        TIMESTAMP assigned_at
-    }
+C4Component
+  title Mensajería — componentes
+  Container_Boundary(api, "API") {
+    Component(mc, "MessagingController", "/messaging/conversations", "Chats, mensajes, adjuntos, asociaciones, carrito, pedido, encuestas, programados")
+    Component(ic, "MessagingInboxController y InboxService", "/messaging", "Fijar, archivar, silenciar, asignar, etiquetas, automáticos")
+    Component(cc, "CustomerChatController", "/:slug/tienda/chat", "Chat del cliente")
+    Component(rc, "CreatorChatController", "/red/chats", "Chat del creador")
+    Component(ms, "MessagingService", "Servicio", "Reglas y cuatro modos de acceso")
+    Component(gw, "MessagingGateway", "Socket.IO", "Salas, presencia, publicación")
+    Component(al, "MessagingAlertsService", "Servicio", "Push y e-mail")
+    Component(sc, "ScheduledMessagesSender", "Reloj de 20 s", "Programados")
+    Component(lp, "link-preview.ts", "Función", "Vista previa segura")
+  }
+  Rel(mc, ms, "")
+  Rel(cc, ms, "")
+  Rel(rc, ms, "")
+  Rel(ms, gw, "publica")
+  Rel(ms, al, "avisa")
+  Rel(sc, ms, "envía vencidos")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Descripción y regla |
-|---|---|---|---|---|
-| `CONVERSATION` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION` | `business_id` | `UUID` | FK | Tenant propietario; obligatorio en agregados multi-tenant. |
-| `CONVERSATION` | `customer_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `CONVERSATION` | `channel` | `VARCHAR(30)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION` | `status` | `VARCHAR(24)` | — | Enum con transiciones válidas definidas por el ciclo de vida. |
-| `CONVERSATION` | `assigned_membership_id` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `CONVERSATION` | `last_message_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `CONVERSATION_PARTICIPANT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_PARTICIPANT` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `CONVERSATION_PARTICIPANT` | `participant_type` | `VARCHAR(24)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_PARTICIPANT` | `participant_ref` | `UUID` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `CONVERSATION_PARTICIPANT` | `joined_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `CONVERSATION_PARTICIPANT` | `left_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `MESSAGE` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `MESSAGE` | `sender_participant_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `MESSAGE` | `sequence_no` | `BIGINT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE` | `message_type` | `VARCHAR(24)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE` | `body` | `TEXT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE` | `created_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `MESSAGE_ATTACHMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE_ATTACHMENT` | `message_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `MESSAGE_ATTACHMENT` | `storage_ref` | `VARCHAR(500)` | — | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `MESSAGE_ATTACHMENT` | `mime_type` | `VARCHAR(120)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE_ATTACHMENT` | `size_bytes` | `BIGINT` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE_RECEIPT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE_RECEIPT` | `message_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `MESSAGE_RECEIPT` | `participant_id` | `UUID` | FK | Referencia estable; validar pertenencia y autorización sin asumir FK cross-domain. |
-| `MESSAGE_RECEIPT` | `receipt_type` | `VARCHAR(20)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `MESSAGE_RECEIPT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `CONVERSATION_ASSIGNMENT` | `id` | `UUID` | PK | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_ASSIGNMENT` | `conversation_id` | `UUID` | FK | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
-| `CONVERSATION_ASSIGNMENT` | `assigned_to` | `UUID` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_ASSIGNMENT` | `assigned_by` | `UUID` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_ASSIGNMENT` | `reason` | `VARCHAR(255)` | — | Atributo del agregado; validar formato, longitud, obligatoriedad y política de retención. |
-| `CONVERSATION_ASSIGNMENT` | `assigned_at` | `TIMESTAMP` | — | Timestamp UTC para ordenamiento, auditoría y reconstrucción temporal. |
+| Componente | Archivo | Estado |
+|---|---|---|
+| `MessagingController` | `messaging/messaging.controller.ts` | EXISTENTE |
+| `MessagingInboxController`, `InboxService` | `messaging/messaging-inbox.controller.ts`, `inbox.service.ts` | EXISTENTE |
+| `CustomerChatController` | `messaging/customer-chat.controller.ts` | EXISTENTE |
+| `CreatorChatController`, `CreatorChatService` | `messaging/creator-chat.*` | EXISTENTE (SSD-CRE-001) |
+| `MessagingService` | `messaging/messaging.service.ts` | EXISTENTE |
+| `MessagingGateway` | `messaging/messaging.gateway.ts` (namespace `/messaging`) | EXISTENTE |
+| `MessagingAlertsService` | `messaging/messaging-alerts.service.ts` | EXISTENTE |
+| `ScheduledMessagesSender` | `messaging/scheduled-messages.sender.ts` | EXISTENTE |
+| Reglas puras | `auto-replies.ts`, `chat-files.ts`, `link-preview.ts`, `labels.ts`, `message-serializer.ts`, `send-chat-file.ts` | EXISTENTE |
+| Copias de respaldo | `messaging.gateway.ts.20261018-141915.bak`, `messaging.gateway.transport.spec.ts.20261018-141915.bak` y `test/integration/messaging-participation.integration-spec.ts.bak-i6-20261018-232152`, versionados | DEPRECADO (D-MSG-04) |
+| Eventos de dominio | — | PROPUESTO (D-MSG-03) |
 
-### 17.3 Restricciones e índices candidatos
+## 24. APIs, DTOs y contratos
 
-- Aislamiento tenant en cada consulta y comando; claves e índices deben incluir tenant cuando corresponda.
-- Índices candidatos: (business_id, status, created_at), claves de agregado, secuencia de mensajes y referencias de origen.
-- Aplicar restricciones de unicidad para número de pedido, secuencia de mensaje y deduplicación dentro del ámbito correcto.
-- Para inventario, distinguir stock físico, reservado y disponible; no permitir actualizaciones silenciosas de saldo sin movimiento auditable.
-- Para mensajería, preservar orden estable, idempotencia, recibos y autorización por participante; adjuntos mediante referencias a storage.
-- Para pedidos, snapshots inmutables después de confirmación y cambios mediante historial/ajustes explícitos.
-- Los nombres y tipos físicos definitivos requieren diseño técnico y aprobación independiente.
+### 24.1 Equipo — EXISTENTE (`/messaging/conversations`, `MESSAGING_USE` salvo nota)
+
+| Grupo | Rutas |
+|---|---|
+| Bandeja | `GET /`, `GET unread`, `GET starred`, `GET search`, `GET contacts`, `GET :id` |
+| Alta | `POST /` |
+| Mensajes | `POST :id/messages`, `GET :id/messages`, `PATCH :id/messages/:messageId`, `DELETE :id/messages/:messageId`, `POST :id/messages/:messageId/forward` |
+| Lectura | `POST :id/messages/:messageId/read`, `GET :id/messages/:messageId/read-receipts`, `GET`/`PATCH read-receipts/preferences` |
+| Reacciones y destacados | `PUT`/`DELETE :id/messages/:messageId/reaction`, `PUT`/`DELETE :id/messages/:messageId/star` |
+| Escribiendo | `POST :id/typing` |
+| Adjuntos | `POST :id/attachments`, `GET attachments/:attachmentId`, `GET participants/:participantId/photo` |
+| Comercio | `GET :id/associations`, `GET :id/associations/history`, `POST :id/associations`, `DELETE :id/associations/:associationId`, `POST :id/products`, `GET :id/cart`, `PUT :id/cart/items` (+ SALES_CREATE), `POST :id/orders` (+ ORDERS_MANAGE) |
+| Encuestas | `GET`/`POST :id/polls`, `PUT :id/polls/:pollId/vote` |
+| Programados | `GET`/`POST :id/scheduled`, `DELETE :id/scheduled/:scheduledId` |
+| Grupo | `POST :id/participants`, `DELETE :id/participants/:participantId`, `POST :id/admin/:participantId`, `DELETE :id` |
+| Push | `GET push`, `POST`/`DELETE push/subscriptions` |
+| Respuestas rápidas | `GET quick-replies`, `PUT quick-replies` (MESSAGING_MANAGE) |
+
+### 24.2 Bandeja del equipo — EXISTENTE (`/messaging`)
+
+| Ruta | Permiso |
+|---|---|
+| `GET automaticos` / `PUT automaticos` | USE / MANAGE |
+| `PUT`/`DELETE conversations/:id/fijado`, `archivado`, `silencio` | USE |
+| `PUT`/`DELETE conversations/:id/asignado`, `GET equipo` | MANAGE |
+| `GET etiquetas` / `POST`, `PATCH`, `DELETE etiquetas/:labelId` | USE / MANAGE |
+| `PUT`/`DELETE clientes/:customerId/etiquetas/:labelId` | USE |
+
+### 24.3 Cliente — EXISTENTE (`/:businessSlug/tienda/chat`, `CUSTOMER_POLICY`)
+
+`GET /`, `POST leido`, `POST mensajes`, `PATCH mensajes/:messageId`, `DELETE mensajes/:messageId`, `PUT`/`DELETE mensajes/:messageId/reaccion`, `POST productos`, `GET encuestas`, `PUT encuestas/:pollId/voto`, `GET`/`POST programados`, `DELETE programados/:scheduledId`, `POST escribiendo`, `POST adjuntos`, `GET adjuntos/:attachmentId`, `GET`/`POST`/`DELETE avisos`.
+
+### 24.4 Tiempo real — EXISTENTE
+
+Socket.IO `/messaging`: `conversation.join`; eventos `presence.changed`, `inbox.changed`, `conversation.typing`, `orders.changed` y los de mensaje (creado, editado, borrado, cambiado, reacción, leído) que publica `MessagingGateway`. La PWA los recibe por SSE (`realtime.server.ts`).
+
+## 25. Eventos de dominio e integración
+
+AS-IS: solo eventos de tiempo real (no persistidos) y `MembershipStatusChanged` en memoria. v0.1 proponía MESSAGE_PERSISTED, MESSAGE_DELIVERED, CONVERSATION_ASSIGNED, HANDOFF_REQUESTED y CONVERSATION_RESOLVED.
+
+| Evento (PROPUESTO) | Origen v0.1 | Payload (sin contenido del mensaje) |
+|---|---|---|
+| `MessagePersisted` | MESSAGE_PERSISTED | conversationId, messageId, tipo de autor, tipo de mensaje, automático sí o no |
+| `MessageRead` | MESSAGE_DELIVERED | conversationId, messageId, tipo de lector |
+| `ConversationAssigned` / `Unassigned` | CONVERSATION_ASSIGNED | conversationId, usuario |
+| `ConversationOrderCreated` | — | conversationId, pedidoId |
+| `ConversationAssociated` | — | conversationId, entityType |
+| `MessageAlertSent` | — | canal (push, e-mail), tipo de destinatario |
+| `ConversationResolved` | CONVERSATION_RESOLVED | Solo si D-MSG-01 B |
+
+## 26. Arquitectura frontend
+
+| Ruta | Para qué | Estado |
+|---|---|---|
+| `_business.panel.mensajes.tsx` (2.201 líneas) | Bandeja y conversación | EXISTENTE; exenta de la plantilla (D-UI-04 A) |
+| `_business.panel.mensajes_.adjuntar`, `adjunto.$id`, `anteriores`, `avisos`, `escribiendo`, `eventos`, `foto.$participanteId`, `no-leidos`, `productos` | Recursos de la pantalla | EXISTENTE |
+| `_customer.tienda_.$slug_.chat.tsx` (1.144 líneas) | Chat del cliente | EXISTENTE |
+| `_customer.tienda_.$slug_.chat_.adjuntar`, `adjunto.$id`, `avisos`, `escribiendo`, `eventos`, `leido` | Recursos del chat del cliente | EXISTENTE |
+| `_customer.chats.tsx` | Lista de chats del cliente en la App | EXISTENTE |
+| `_customer.cuenta_.red_.chats*` | Chats del creador | EXISTENTE (SSD-CRE-001) |
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Panel["Panel"]
+    V01["MSG-V01 Mensajes: bandeja y conversación"]
+    V02["MSG-V02 Ajustes del chat: automáticos, respuestas rápidas, etiquetas"]
+  end
+  subgraph App["App Cliente"]
+    V03["MSG-V03 Chat con la tienda"]
+    V04["MSG-V04 Mis chats"]
+  end
+  V04 --> V03
+  V01 --> V02
+  V03 -. "mensaje" .-> V01
+  V01 -. "respuesta" .-> V03
+```
+
+### 27.2 Flujo de navegación (de la pregunta al pedido)
+
+```mermaid
+flowchart LR
+  A["Cliente escribe en la tienda"] --> B{"¿En horario?"}
+  B -- No --> C["Mensaje de ausencia"]
+  B -- Sí --> D["Bandeja del equipo"]
+  C --> D
+  D --> E["Vendedor manda la tarjeta del producto"]
+  E --> F["Arma el carrito"]
+  F --> G["Crea el pedido"]
+  G --> H["Aviso SYSTEM al cliente"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Una venta por chat
+  section Cliente
+    Pregunta si hay stock: 3: Cliente
+  section Vendedor
+    Recibe el aviso: 4: Vendedor
+    Manda la tarjeta: 5: Vendedor
+    Arma el pedido: 4: Vendedor
+  section Cliente
+    Ve «Confirmamos tu pedido»: 5: Cliente
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["MSG-V01 Mensajes"]
+    L["Lista: fijados, sin leer, etiquetas, asignado"] --> C["Conversación"]
+    C --> K["Composer: texto, adjunto, voz, encuesta, programado, producto"]
+    C --> X["Panel de contexto: cliente, carrito, pedidos"]
+  end
+  K -- "Enviar" --> PM["POST :id/messages"]
+  X -- "Crear pedido" --> PO["POST :id/orders"]
+  L -- "Asignar" --> PA["PUT conversations/:id/asignado"]
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Cargando
+  Cargando --> SinChats
+  Cargando --> Bandeja
+  Bandeja --> Conversacion: elegir chat
+  Conversacion --> SoloLectura: Owner sin participar
+  Conversacion --> Enviando: enviar
+  Enviando --> Conversacion: ok
+  Enviando --> Reintento: sin conexión
+  Reintento --> Enviando: mismo clientMessageId
+  Conversacion --> Desconectado: membresía suspendida
+```
+
+### MSG-V01 — Mensajes (panel)
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/mensajes` |
+| Contenido | Bandeja a la izquierda, conversación a la derecha, contexto comercial |
+| Acciones | Todo P-MSG-02 a P-MSG-11 y P-MSG-14 |
+| Tiempo real | SSE `mensajes/eventos` |
+| Marco | Exenta (D-UI-04 A): header y menú comunes; adentro, chats a la izquierda y conversación a la derecha |
+| Permisos | MESSAGING_USE; asignar y etiquetas con MESSAGING_MANAGE |
+
+### MSG-V02 — Ajustes del chat
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Saludo y ausencia con horario, respuestas rápidas, etiquetas |
+| Permiso | MESSAGING_MANAGE |
+| Ubicación | Dentro de MSG-V01 (A verificar si tiene ruta propia) |
+
+### MSG-V03 — Chat con la tienda (App)
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/tienda/:slug/chat` |
+| Contenido | Conversación con el negocio, productos, encuestas, programados, avisos push |
+| Sesión | Cliente de la tienda; sin sesión, «Ingresá a tu cuenta» |
+
+### MSG-V04 — Mis chats (App)
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/chats` |
+| Contenido | Los chats del comprador con todas las tiendas: búsqueda, pestañas Todos, Pedidos y No leídos, último mensaje, no leídos y pedido en curso (P04-V02, Owner 2026-12-10); cada fila abre el chat de esa tienda |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Procesos PI: `MSG.ATENCION` (caso: conversación; del primer mensaje del cliente a la primera respuesta humana y al cierre por inactividad), `MSG.VENTA` (caso: conversación con pedido; del primer mensaje al pedido creado) y `MSG.AVISO` (caso: tanda de no leídos; de recibido a leído o a e-mail).
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio; `process_instance_id` según §28.A; `actor_id` = usuarioId, customerId o externalUserId; `correlation_id` = conversationId; `result` = `OK`, `SIN_RESPUESTA`, `PEDIDO`; `source` = `api.messaging`. **Nunca el contenido de los mensajes.**
+
+### 28.C Análisis
+
+- Tiempo hasta la primera respuesta, por persona asignada y por horario.
+- Chats sin respuesta y chats que terminan en pedido.
+- Eficacia de los automáticos (respuesta humana después de la ausencia).
+- Avisos por e-mail enviados frente a leídos antes.
+
+### 28.D Data Mining
+
+Clasificar intención de la charla (consulta, pedido, reclamo) a partir de metadatos y asociaciones, nunca leyendo el contenido sin una decisión expresa (privacidad, como D-CASH-20).
+
+### 28.E Process Mining
+
+Discovery de atención y venta; conformidad: un mensaje de un no participante no debería existir; un pedido desde el chat sin asociación no debería existir.
+
+### 28.F Visualización
+
+El panel no muestra analítica de atención. Va en Reportes y en PI.
+
+### 28.G Gobierno de datos
+
+Sin contenido en los eventos; retención según D-MSG-05; outbox en la misma transacción que el mensaje.
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- Cuatro modos de acceso verificados por `messaging-participation.integration-spec.ts`; otro negocio recibe 404.
+- Clientes rechazados en los endpoints del equipo (SEC-01); endpoints del cliente con `CUSTOMER_POLICY`.
+- Adjuntos: formato por bytes; límites por tipo.
+- Vista previa de links contra SSRF: dirección pública resuelta y usada en la misma conexión, puertos 80 y 443, redirecciones revisadas, límites de tiempo y tamaño, sin compresión.
+- Push solo a servicios conocidos (`PUSH_SERVICE_HOSTS`).
+- Avisos solo a participantes.
+- Al suspender una membresía, el socket se desconecta.
+
+## 30. Integridad transaccional y concurrencia
+
+| Caso | Protección |
+|---|---|
+| Reintento de envío | Únicos por `clientMessageId` y autor |
+| Orden de mensajes | `sequence` único por conversación |
+| Dos votos de la misma persona | Únicos por opción y votante; la encuesta simple deja uno (servicio) |
+| Programado tomado dos veces | `claimedAt` y estado (A verificar el bloqueo) |
+| Asociación repetida | 409 |
+
+## 31. Auditoría y trazabilidad
+
+No encontré llamadas a `recordAudit` en `messaging/`. El historial de asociaciones (`changedBy`, `reason`, `active`) es la única traza de cambios de contexto. Asignaciones y etiquetas no se auditan (D-MSG-03 lo cubre con eventos). Los mensajes borrados quedan con `deletedAt` y `deletedByUserId`.
+
+## 32. Observabilidad y métricas
+
+| Métrica | Umbral |
+|---|---|
+| `msg_first_response_seconds` (histograma) | — |
+| `msg_unanswered_conversations` (gauge) | Alerta si crece |
+| `msg_alert_emails_total` | — |
+| `msg_push_failures_total` | Alerta por pico |
+| `msg_scheduled_errors_total` | Alerta ante cualquiera |
+| `msg_socket_connections` (gauge) | — |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Estado |
+|---|---|---|
+| RNF-MSG-01 | Mensaje visible en el otro extremo p95 < 1 s | A verificar |
+| RNF-MSG-02 | Página de 50 mensajes p95 < 300 ms | A verificar |
+| RNF-MSG-03 | Reconexión sin perder mensajes | EXISTENTE (`anteriores`, `sequence`) — A verificar |
+| RNF-MSG-04 | Accesibilidad AA del chat | A verificar |
+
+## 34. Testing y estrategia QA
+
+| Suite | Cubre | Estado |
+|---|---|---|
+| `messaging-participation`, `p2-messaging-authorization` | Cuatro modos y permisos | EXISTENTE |
+| `messaging-http`, `messaging-send-cycle` | HTTP y envío | EXISTENTE |
+| `messaging-alerts` | Avisos | EXISTENTE |
+| `p13-1-chat-comercio`, `s-v1-store-04-customer-chat`, `s-v1-store-05-conversation-order` | Chat del cliente y pedido | EXISTENTE |
+| `p13-3-archivos-chat` | Adjuntos | EXISTENTE |
+| `p32-encuestas-chat` | Encuestas | EXISTENTE |
+| `p57-creadores-chat` | Chat del creador | EXISTENTE |
+| Unitarios: `auto-replies`, `chat-files`, `chat-documents`, `link-preview`, `message-serializer`, `reactions`, `messaging.gateway*`, `messaging.service`, `messaging-alerts.service` | Reglas | EXISTENTE |
+
+## 35. Criterios UAT
+
+UAT-MSG-001..010 de v0.1 se conservan. Nuevos:
+
+- UAT-MSG-011: un vendedor que no participa no ve el chat; el Owner lo lee pero no puede escribir.
+- UAT-MSG-012: el mismo mensaje reenviado por mala señal aparece una sola vez.
+- UAT-MSG-013: un link a una dirección interna no muestra vista previa ni hace que el servidor la visite.
+- UAT-MSG-014: fuera de horario el cliente recibe el mensaje de ausencia una vez cada 12 horas como mucho.
+- UAT-MSG-015: un pedido creado desde el chat queda asociado a la conversación y el cliente recibe el aviso.
+
+## 36. Migración y compatibilidad
+
+| Incremento | Migración | Nota |
+|---|---|---|
+| Estados de conversación (D-MSG-01 B) | Sí | — |
+| Notas internas (D-MSG-02 A) | Sí (tipo de mensaje) | — |
+| Outbox (D-MSG-03) | Sí (tabla de D2) | — |
+| Quitar los `.bak` (D-MSG-04) | No | PR de limpieza |
+| Retención (D-MSG-05) | Proceso de borrado | Con revisión legal |
+| Automáticos en tablas (D-MSG-06 A) | Sí | — |
+| Etiquetas a CUS (D-MSG-07 B) | No (cambio de dueño) | — |
+| `Message.readAt`, `deliveredAt` (D-MSG-09 A) | Sí | Después de verificar que nadie las escribe |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-MSG-01 | Sin estado «resuelta», la bandeja crece y no se mide la atención | D-MSG-01 |
+| R-MSG-02 | Mensajes y adjuntos guardados sin plazo | D-MSG-05 |
+| R-MSG-03 | Archivos `.bak` versionados confunden y pueden quedar desactualizados | D-MSG-04 |
+| R-MSG-04 | `mensajes.tsx` de 2.201 líneas es difícil de cambiar sin romper | D-MSG-08 |
+| R-MSG-05 | Asignar y etiquetar no deja auditoría | D-MSG-03 |
+| R-MSG-06 | Tres formas de registrar lectura | D-MSG-09 |
+
+### 37.2 Decisiones
+
+Heredadas: ADR-013, ADR-014; OR-B4-018, 027, 031, 037; etapas E1 a E6 y Composer del Owner (2026-11-26, 2026-12-10); D-CRE-03, D-CRE-04; D-UI-04 A.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-MSG-01 | ¿La conversación tiene estados? | No: asignación y archivo por persona, como hoy; la atención se mide con eventos | Estados `ABIERTA`, `ESPERANDO`, `RESUELTA` con reapertura automática al escribir el cliente | Solo una marca «resuelta» por conversación | **C** (da la medida de atención sin un ciclo de vida completo) |
+| D-MSG-02 | ¿Notas internas, como pedía v0.1? | Mensaje de tipo nota visible solo para el equipo | No por ahora | Notas en la ficha del cliente (CUS), no en el chat | **B** (no hay pedido del Owner; volver a evaluar con equipos de más de dos personas) |
+| D-MSG-03 | ¿Cómo llegan los hechos del chat a PI? | Eventos de §25 por el outbox de D2, sin contenido | Solo tiempo real, como hoy | Auditoría de asignación y etiquetas y nada más | **A** |
+| D-MSG-04 | ¿Qué hacemos con los tres archivos `.bak` versionados de mensajería? | Quitarlos en un PR de limpieza (junto con los cuatro `.bak` de `apps/api/src/admin/`, fuera de este módulo) | Dejarlos | Moverlos a `docs/` | **A** |
+| D-MSG-05 | ¿Cuánto tiempo se guardan mensajes y adjuntos? | Mientras el negocio esté activo; borrado lógico; adjuntos borrados N días después del borrado del mensaje; con revisión legal | Para siempre | Plazo fijo (por ejemplo 2 años) | **A** |
+| D-MSG-06 | ¿Automáticos y respuestas rápidas siguen en `Empresa.configuracion`? | Sí, como hoy | Tablas propias con historial | Tablas propias solo para respuestas rápidas | **A** (no hay necesidad de historial hoy) |
+| D-MSG-07 | ¿De quién son las etiquetas de cliente? | De Mensajería, como hoy (las usa la bandeja) | De Clientes (CUS), y Mensajería las lee | Compartidas | **B** (etiquetan al cliente, no a la conversación; se resuelve en SSD-CUS-001) |
+| D-MSG-08 | ¿Partimos `mensajes.tsx`? | Sí: bandeja, conversación, composer y contexto como componentes, sin cambiar el comportamiento | No | Solo el composer | **A** |
+| D-MSG-09 | ¿Qué hacemos con `Message.readAt` y `deliveredAt`, que no encontré escritas? | Verificar y, si nadie las escribe, retirarlas (la lectura queda en `ConversationReadState` y `MessageReadReceipt`) | Empezar a escribirlas | Dejarlas | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-MSG-002..005 | v0.1 inv. 2, OR-B4-027 | Todos | Todos | MSG-V01 | `messaging-participation` |
+| BR-MSG-006 | v0.1 inv. 4 | P-MSG-02 | `POST :id/messages` | MSG-V01, V03 | `messaging-send-cycle` |
+| BR-MSG-011 | OR-B4-037, E5 | P-MSG-03 | `POST :id/attachments` | MSG-V01, V03 | `p13-3-archivos-chat` |
+| BR-MSG-012 | E5 | P-MSG-04 | interno | — | `link-preview.spec` |
+| BR-MSG-014, 015 | E3 | P-MSG-13 | — | — | `messaging-alerts` |
+| BR-MSG-018 | E6b | P-MSG-12 | `/messaging/automaticos` | MSG-V02 | `auto-replies.spec` |
+| BR-MSG-019 | Composer 2 | P-MSG-10 | `:id/polls` | MSG-V01, V03 | `p32-encuestas-chat` |
+| BR-MSG-022 | — | P-MSG-09 | `:id/cart/items`, `:id/orders` | MSG-V01 | `s-v1-store-05-conversation-order` |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Enviar un mensaje con aviso
+
+```mermaid
+sequenceDiagram
+  actor C as Cliente
+  participant T as Chat de la tienda
+  participant A as API (CustomerChatController)
+  participant S as MessagingService
+  participant G as MessagingGateway
+  participant R as Servidor Remix (SSE)
+  participant N as MessagingAlertsService
+  C->>T: escribe
+  T->>A: POST mensajes con clientMessageId
+  A->>S: participante activo y no duplicado
+  S->>S: guarda con sequence
+  S->>G: publishMessageCreated
+  G->>R: Socket.IO
+  R-->>T: SSE al equipo con la pantalla abierta
+  S->>N: avisar a participantes sin pantalla
+  N-->>N: push ahora y e-mail si sigue sin leer a los 10 min
+```
+
+### 39.2 Pedido desde el chat
+
+```mermaid
+sequenceDiagram
+  actor V as Vendedor
+  participant M as Mensajes
+  participant S as MessagingService
+  participant O as OrdersService
+  participant DB as PostgreSQL
+  V->>M: Crear pedido con el carrito
+  M->>S: POST :id/orders (MESSAGING_USE + ORDERS_MANAGE)
+  S->>O: crear pedido del cliente del chat
+  O->>DB: pedido y reserva
+  S->>DB: asociación ORDER activa
+  O-->>M: pedido creado
+  O->>S: aviso SYSTEM al cliente
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-MSG-001-bpmn/MSG-conversacion-a-pedido.bpmn`](SSD-MSG-001-bpmn/MSG-conversacion-a-pedido.bpmn) | P-MSG-01, 02 y 09: del mensaje del cliente al pedido | Cliente, Sistema, Equipo | Conceptual |
+| [`SSD-MSG-001-bpmn/MSG-avisos-y-asignacion.bpmn`](SSD-MSG-001-bpmn/MSG-avisos-y-asignacion.bpmn) | P-MSG-08, 12 y 13: automáticos, avisos y asignación | Sistema, Owner o Admin, Equipo | Conceptual |
