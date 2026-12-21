@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_IAM_Login" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_IAM_Login"><bpmn:participant id="Part_Proc_IAM_Login" name="IAM · Login del personal con MFA" processRef="Proc_IAM_Login"/></bpmn:collaboration>
+  <bpmn:process id="Proc_IAM_Login" name="IAM · Login del personal con MFA" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_IAM_Login">
+      <bpmn:lane id="L_P" name="Personal">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cred</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_activ</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cod</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_neg</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>g_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_401</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_req</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_act</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_rec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_cod</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_lock</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_jwt</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Quiere entrar al panel">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_cred" name="Escribir email y contraseña (o Google)">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_ok" name="¿Credenciales válidas?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_401" name="401 Credenciales inválidas">
+      <bpmn:incoming>F_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="g_req" name="¿Requiere MFA por rol o plataforma?">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="g_act" name="¿MFA activo?">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_activ" name="Activar MFA y guardar códigos">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_rec" name="¿Dispositivo recordado?">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_cod" name="Escribir el código">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_cod" name="¿Código válido?">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_lock" name="Bloqueo 15 min a los 5 errores">
+      <bpmn:incoming>F_13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_jwt" name="Emitir JWT de 8 horas">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_neg" name="Elegir negocio activo">
+      <bpmn:incoming>F_14</bpmn:incoming>
+      <bpmn:outgoing>F_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e_ok" name="Dentro del panel">
+      <bpmn:incoming>F_15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_cred"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_cred" targetRef="g_ok"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_ok" targetRef="e_401"/>
+    <bpmn:sequenceFlow id="F_3" name="Sí" sourceRef="g_ok" targetRef="g_req"/>
+    <bpmn:sequenceFlow id="F_4" name="No" sourceRef="g_req" targetRef="t_jwt"/>
+    <bpmn:sequenceFlow id="F_5" name="Sí" sourceRef="g_req" targetRef="g_act"/>
+    <bpmn:sequenceFlow id="F_6" name="No" sourceRef="g_act" targetRef="t_activ"/>
+    <bpmn:sequenceFlow id="F_7" name="Sí" sourceRef="g_act" targetRef="g_rec"/>
+    <bpmn:sequenceFlow id="F_8" sourceRef="t_activ" targetRef="t_jwt"/>
+    <bpmn:sequenceFlow id="F_9" name="Sí" sourceRef="g_rec" targetRef="t_jwt"/>
+    <bpmn:sequenceFlow id="F_10" name="No" sourceRef="g_rec" targetRef="t_cod"/>
+    <bpmn:sequenceFlow id="F_11" sourceRef="t_cod" targetRef="g_cod"/>
+    <bpmn:sequenceFlow id="F_12" name="Sí" sourceRef="g_cod" targetRef="t_jwt"/>
+    <bpmn:sequenceFlow id="F_13" name="No, 5 veces" sourceRef="g_cod" targetRef="e_lock"/>
+    <bpmn:sequenceFlow id="F_14" sourceRef="t_jwt" targetRef="t_neg"/>
+    <bpmn:sequenceFlow id="F_15" sourceRef="t_neg" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_IAM_Login"><bpmndi:BPMNPlane id="Plane_Proc_IAM_Login" bpmnElement="Collab_Proc_IAM_Login">
+    <bpmndi:BPMNShape id="Part_Proc_IAM_Login_di" bpmnElement="Part_Proc_IAM_Login" isHorizontal="true"><dc:Bounds x="0" y="0" width="1980" height="360"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_P_di" bpmnElement="L_P" isHorizontal="true"><dc:Bounds x="30" y="0" width="1950" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1950" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cred_di" bpmnElement="t_cred"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_ok_di" bpmnElement="g_ok" isMarkerVisible="true"><dc:Bounds x="455" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_401_di" bpmnElement="e_401"><dc:Bounds x="632" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_req_di" bpmnElement="g_req" isMarkerVisible="true"><dc:Bounds x="625" y="197" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_act_di" bpmnElement="g_act" isMarkerVisible="true"><dc:Bounds x="795" y="197" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_activ_di" bpmnElement="t_activ"><dc:Bounds x="930" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_rec_di" bpmnElement="g_rec" isMarkerVisible="true"><dc:Bounds x="965" y="293" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cod_di" bpmnElement="t_cod"><dc:Bounds x="1100" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_cod_di" bpmnElement="g_cod" isMarkerVisible="true"><dc:Bounds x="1305" y="293" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_lock_di" bpmnElement="e_lock"><dc:Bounds x="1482" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_jwt_di" bpmnElement="t_jwt"><dc:Bounds x="1440" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_neg_di" bpmnElement="t_neg"><dc:Bounds x="1610" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="1822" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="412" y="90"/><di:waypoint x="412" y="270"/><di:waypoint x="455" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="270"/><di:waypoint x="568" y="270"/><di:waypoint x="568" y="318"/><di:waypoint x="632" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="505" y="270"/><di:waypoint x="565" y="270"/><di:waypoint x="565" y="222"/><di:waypoint x="625" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="675" y="222"/><di:waypoint x="1440" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="675" y="222"/><di:waypoint x="795" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="845" y="222"/><di:waypoint x="888" y="222"/><di:waypoint x="888" y="42"/><di:waypoint x="930" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="845" y="222"/><di:waypoint x="905" y="222"/><di:waypoint x="905" y="318"/><di:waypoint x="965" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1050" y="42"/><di:waypoint x="1245" y="42"/><di:waypoint x="1245" y="222"/><di:waypoint x="1440" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1015" y="318"/><di:waypoint x="1228" y="318"/><di:waypoint x="1228" y="222"/><di:waypoint x="1440" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1015" y="318"/><di:waypoint x="1058" y="318"/><di:waypoint x="1058" y="138"/><di:waypoint x="1100" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1220" y="138"/><di:waypoint x="1262" y="138"/><di:waypoint x="1262" y="318"/><di:waypoint x="1305" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1355" y="318"/><di:waypoint x="1398" y="318"/><di:waypoint x="1398" y="222"/><di:waypoint x="1440" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13"><di:waypoint x="1355" y="318"/><di:waypoint x="1482" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14"><di:waypoint x="1560" y="222"/><di:waypoint x="1585" y="222"/><di:waypoint x="1585" y="90"/><di:waypoint x="1610" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15"><di:waypoint x="1730" y="90"/><di:waypoint x="1822" y="90"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
