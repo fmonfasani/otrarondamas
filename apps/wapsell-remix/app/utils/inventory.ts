@@ -235,6 +235,14 @@ export function inventoryAbilities(role: string) {
   };
 }
 
+/** SSD-INV-001 D-INV-06: how many days ahead the expiry alert looks, 1 to 90, as the business chooses. */
+export function noticeDaysFrom(form: FormData): { ok: true; dias: number } | { ok: false; message: string } {
+  const raw = form.get('diasAvisoVencimiento');
+  const dias = typeof raw === 'string' && raw.trim() !== '' ? Number(raw.trim()) : Number.NaN;
+  if (!Number.isInteger(dias) || dias < 1 || dias > 90) return { ok: false, message: 'Los días de aviso van de 1 a 90, en números enteros.' };
+  return { ok: true, dias };
+}
+
 export const PURCHASE_STATES: Record<Purchase['estado'], { label: string; tone: string }> = {
   BORRADOR: { label: 'Borrador', tone: 'muted' },
   EMITIDA: { label: 'Emitida', tone: 'secondary' },

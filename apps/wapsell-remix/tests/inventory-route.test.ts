@@ -7,6 +7,7 @@ import {
   daysUntil,
   expiryLabel,
   inventoryAbilities,
+  noticeDaysFrom,
   pendingOf,
   purchaseItemsFrom,
   receiptItemsFrom,
@@ -84,6 +85,15 @@ describe('inventory helpers', () => {
   });
 });
 
+describe('days of notice before a lot expires (D-INV-06)', () => {
+  it('takes whole days from 1 to 90', () => {
+    expect(noticeDaysFrom(formOf([['diasAvisoVencimiento', '15']]))).toEqual({ ok: true, dias: 15 });
+    for (const wrong of ['0', '91', '2,5', '', 'abc']) {
+      expect(noticeDaysFrom(formOf([['diasAvisoVencimiento', wrong]]))).toMatchObject({ ok: false });
+    }
+  });
+});
+
 describe('inventory and purchases routes', () => {
   let api: ReturnType<typeof stubApi>;
   const post = (handler: typeof inventoryAction | typeof purchasesAction, path: string, pairs: Array<[string, string]>) => postTo(handler, path, pairs);
@@ -108,6 +118,16 @@ describe('inventory and purchases routes', () => {
     api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'El ajuste dejaría el lote con cantidad negativa' }), { status: 400 }));
     const response = await post(inventoryAction, 'inventario', [['intent', 'adjust'], ['loteId', 'lote-1'], ['direccion', 'salida'], ['cantidad', '99'], ['motivo', 'Rotura']]);
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: expect.stringContaining('negativa') });
+  });
+
+  it('saves the business’s days of notice before a lot expires (D-INV-06)', async () => {
+    api.mockResolvedValueOnce(ok({ diasAvisoVencimiento: 15 }));
+    const response = await post(inventoryAction, 'inventario', [['intent', 'expiryNotice'], ['diasAvisoVencimiento', '15']]);
+    await expect(response.json()).resolves.toEqual({ ok: true, message: 'Te avisamos de los lotes que vencen en los próximos 15 días.' });
+    expect(api.mock.calls[0]).toEqual([
+      'http://api.test/inventario/configuracion',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ diasAvisoVencimiento: 15 }) }),
+    ]);
   });
 
   it('sets the low-stock threshold through the product', async () => {
