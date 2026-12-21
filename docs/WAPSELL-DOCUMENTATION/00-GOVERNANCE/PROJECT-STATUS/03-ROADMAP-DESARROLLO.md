@@ -1,6 +1,6 @@
 # Roadmap de desarrollo de los SSD actualizados: Caja, Ventas y Mercadería
 
-**Estado:** DRAFT. Propuesta para el Owner; no aprueba ninguna decisión.
+**Estado:** DRAFT. El Owner eligió arrancar por Catálogo y aprobó la opción A de D-DEV-01..03, D-CAT-01..09 y D-INV-01..09 («Catálogo, apruebo las A», 2026-12-21 05:06 UTC).
 **Fecha:** 2026-12-21 · **Base medida:** `origin/main` @ `05a2c23`
 **Complementa a:** [01-SSD-BACKLOG-ROADMAP.md](01-SSD-BACKLOG-ROADMAP.md) (estado de los 37 módulos) y [02-ROADMAP-SSD-Y-PANEL.md](02-ROADMAP-SSD-Y-PANEL.md) (olas de especificación y marco del panel, #608). Este documento ordena la **programación** de los SSD ya escritos, empezando por Caja, Ventas o Mercadería (Catálogo + Inventario).
 **Fuera de alcance:** el motor BPMN (en pausa desde 2026-12-15) y los pasos 4 a 8 de Compras, que siguen en la tarea «Llevar Wapsell a producción el 1 de enero».
@@ -94,11 +94,11 @@ Cada paso es un PR chico, en borrador, con pruebas; el Owner mergea. Un cambio d
 
 ### Ola 1: del 21/12 al 1/1, en paralelo con Compras y sin migraciones
 
-Requiere que el Owner apruebe primero D-CAT-01..09 y D-INV-01..09 (sugeridas: todas A).
+D-CAT-01..09 y D-INV-01..09 quedaron aprobadas el 2026-12-21 con la opción A.
 
 | Orden | Paso | Decisión | Toca | Migración |
 |---|---|---|---|---|
-| 1.0 | Aprobar las 18 decisiones de Mercadería | D-CAT-01..09, D-INV-01..09 | Docs | No |
+| 1.0 | Registrar las 18 decisiones aprobadas en los SSD | D-CAT-01..09, D-INV-01..09 | Docs | No |
 | 1.1 | Registrar en `docs/` las decisiones «F1» y «F1e» que el código cita como «Owner 2026-12-11» | SPEC-CAT-001 §1 | Docs | No |
 | 1.2 | Ajuste manual con decimales según `quantities.ts` (3 para kilo, litro y metro; enteros para el resto) | D-INV-05 | DTO y servicio de Inventario | No (la columna ya es `Decimal`) |
 | 1.3 | Días de aviso de vencimiento por negocio, 7 por defecto | D-INV-06 | Inventario y Ajustes | Probablemente no, en `Empresa.configuracion` (JSON). A verificar |
@@ -131,7 +131,7 @@ Requiere que el Owner apruebe primero D-CAT-01..09 y D-INV-01..09 (sugeridas: to
 
 ---
 
-## 5. Decisiones propuestas (PENDIENTES)
+## 5. Decisiones (APROBADAS por el Owner el 2026-12-21, opción A)
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
@@ -143,5 +143,4 @@ Requiere que el Owner apruebe primero D-CAT-01..09 y D-INV-01..09 (sugeridas: to
 
 ## 6. Próximo paso sugerido
 
-1. El Owner resuelve D-DEV-01..03 y las 18 decisiones de Mercadería (D-CAT-01..09, D-INV-01..09).
-2. Con eso aprobado, la Ola 1 arranca por 1.2 (ajuste con decimales), que es chico, no migra y no toca Compras.
+Las 21 decisiones están aprobadas. Como el Owner eligió Catálogo, la Ola 1 arranca por 1.4 (historial de precios por producto) y sigue con 1.2, 1.3 y 1.5. Ninguno migra ni toca Compras.
