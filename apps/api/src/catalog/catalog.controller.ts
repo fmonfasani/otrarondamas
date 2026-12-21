@@ -42,6 +42,8 @@ import {
   CanonicalPermission,
   PRODUCT_UPDATE,
 } from '../authorization/canonical-permission.decorator';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { PRICE_HISTORY_READ, priceHistory } from './price-history';
 
 /**
  * Product CRUD on RF-03 + the hierarchical catalog categorization model
@@ -143,6 +145,33 @@ export class CatalogController {
       throw new NotFoundException('Producto no encontrado');
     }
     return product;
+  }
+
+  /**
+   * SSD-CAT-001 D-CAT-04 A: the price history of a product, read from the audit trail (no table
+   * of its own). Whoever sees the catalog sees its prices; who made each change follows the audit
+   * rule (OR-B4-041): every name with AUDIT_VIEW_ALL, otherwise only one's own.
+   */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get(':id/historial-precios')
+  async getPriceHistory(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await db.producto.findUnique({ where: { id }, select: { id: true } });
+    if (!product) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+    const rows = await db.auditLog.findMany({
+      where: { entidadAfectada: 'Producto', entidadId: id },
+      include: { Usuario: { select: { id: true, nombre: true } } },
+      orderBy: { fechaHora: 'desc' },
+      take: PRICE_HISTORY_READ,
+    });
+    return priceHistory(rows, {
+      usuarioId: user.id,
+      todo: hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL'),
+    });
   }
 
   @RequirePermission('productos.gestionar')
