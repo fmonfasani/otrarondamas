@@ -1,297 +1,614 @@
-# WAPSELL — SPEC-PLT-001
-## Platform Administration
+# SSD-PLT-001 — Plataforma: la administración de Wapsell sobre todos los negocios
 
-**Versión:** 0.1 · **Estado:** DRAFT — dirección TO-BE aprobada, pendiente de revisión/baseline · **Fecha:** 2026-12-14
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
 
-> Define el objetivo del dominio, no evidencia de implementación. No autoriza código, schema, migraciones, contratos productivos, merges ni despliegues. Los nombres son conceptuales hasta reconciliar con AS-IS.
+## 1. Identificación, versión y estado
 
-## 1. Propósito
-Administrar la plataforma SaaS: tenants, planes, suscripciones, límites, provisioning, soporte y operaciones globales.
+| Campo | Valor |
+|---|---|
+| Documento | SSD-PLT-001. El archivo conserva el nombre `SPEC-PLT-001_Platform_Administration_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-PLT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-020, OR-B4-038 (primera etapa: solo lectura y agregados), OR-B4-039 (alta de negocios desde la plataforma), OR-B4-040 (salud, actividad, uso de funciones y auditoría de plataforma), OR-B4-042 (alta solo con MFA), OR-B4-060 C3 (Pedidos a Wapsell, Owner 2026-12-03), ADR-IDN-014 (negocio interno) |
+| Fecha | 2026-12-19 |
+| Dominio | Platform Administration |
+| Se usa en | **Plataforma** (`/:lang/platform-admin/*`, 28 rutas) y, del lado del negocio, Pedidos a Wapsell |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | TEN (negocios), IAM (identidad, MFA, roles), auditoría, ORD (pedidos para métricas), sistema de diseño, Gestión de Desarrollo |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-PLT-001-bpmn/`](SSD-PLT-001-bpmn/) |
 
-## 2. Alcance y capacidades
-PlatformAccount, Plan, Subscription, Entitlement, UsageMeter, ProvisioningJob y SupportAccessGrant. Incluye ciclo de vida de tenants, asignación de planes, cuotas, aprovisionamiento y soporte operacional. Excluye la administración de datos comerciales internos de cada tenant.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 16 secciones cortas: planes, suscripciones, entitlements, provisioning y acceso de soporte |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (acceso por lista de emails, métricas y salud, alta con MFA, roles diseñados por negocio, sistema de diseño, Pedidos a Wapsell, Gestión de Desarrollo; no hay planes ni suscripciones), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-PLT-01..09` |
 
-## 3. Procesos principales
-Solicitar a Business/Tenancy el alta de un Business; asignar plan; provisionar recursos; medir uso; aplicar límites; solicitar suspensión/reactivación a Business/Tenancy; conceder soporte temporal; finalizar tenant conforme a retención.
+## 2. Resumen ejecutivo
 
-## 4. Actores
-Platform Operator, Platform Administrator, Security/Support approver y procesos automatizados de provisioning/billing. La persona que solicita soporte no debe aprobar su propia elevación de acceso.
+Plataforma responde tres preguntas del equipo de Wapsell: **cómo están los negocios**, **qué necesitan de nosotros** y **cómo se crea o se ajusta un negocio** sin meterse en sus datos.
 
-## 5. Ownership y límites
-Platform Administration es owner de planes, suscripciones SaaS, entitlements, provisioning y grants de soporte. Business/Tenancy (SPEC-TEN-001) es owner del Business, de su ciclo de vida (PENDING → ACTIVE → SUSPENDED → CLOSED) y de su perfil; Platform lo modifica solo por comando. Identity & Access es owner de identidades y memberships. Integrations es owner de conectores externos. Candidato (DECISION REQUIRED): el comprobante de la suscripción SaaS lo emite Billing (SPEC-BIL-001) con el Business interno de Wapsell como emisor.
+Analogía: es la administración del edificio. Ve qué departamentos tienen problemas, recibe los pedidos de los inquilinos y da de alta departamentos nuevos, pero no entra a leer la correspondencia de nadie.
 
-## 6. Reglas e invariantes
-1. No existe acceso cross-tenant implícito para personal de plataforma.
-2. Todo acceso de soporte debe tener motivo, alcance, aprobador, actor, inicio y expiración.
-3. Planes y entitlements se aplican server-side; ocultar UI no es control de acceso.
-4. Suspender tenant bloquea operaciones según política, sin borrar historial.
-5. Provisioning es idempotente y reanudable.
-6. Cambios de plan preservan historial y fecha efectiva.
-7. Los límites deben ser observables y no truncar transacciones confirmadas.
+Dónde está hoy (verificado en `26c3d9f`):
+- **Acceso:** `PlatformAdminGuard` deja pasar solo a usuarios internos cuyo email está en `PLATFORM_ADMIN_EMAILS`; sin lista, nadie entra. No depende de roles de negocio. La MFA se exige solo para crear negocios.
+- **Métricas y salud** (OR-B4-038, OR-B4-040): inicio con totales, salud de negocios por gravedad, actividad por mes, uso de funciones, rendimiento por ruta y auditoría de lo que hizo el equipo de Wapsell. Solo agregados, nunca datos personales de los clientes de los negocios.
+- **Negocios:** lista, detalle (deja `PLATFORM_VIEW` en la auditoría del negocio), alta con MFA (`PLATFORM_CREATE`) y diseño de roles por negocio (`PLATFORM_ROL_DISENADO`, `PLATFORM_ROL_BAJA`).
+- **Pedidos a Wapsell** (OR-B4-060 C3): el Owner pide un cambio de rol, un rol nuevo u otra cosa; la plataforma lo atiende (`ABIERTO`, `EN_CURSO`, `RESUELTO`, `RECHAZADO`).
+- **Sistema de diseño:** registro de tokens, versiones, borrador, validación de contraste, publicación y restauración (`DesignTokenVersion`).
+- **Gestión de Desarrollo:** tickets, proyectos, procesos, releases, roadmap, arquitectura y evolución de Wapsell, en 20 tablas `Dev*` sin RLS a las que el rol de la App no tiene acceso.
+- **No existen** planes, suscripciones, límites de uso, aprovisionamiento ni acceso de soporte a los datos de un negocio.
 
-## 7. Estados y eventos
-ProvisioningJob: PENDING → RUNNING → COMPLETED/FAILED (reanudable). El estado del Business (tenant) no es de este dominio: lo gobierna SPEC-TEN-001 y Platform solo lo solicita por comando. Suscripción: PENDING → ACTIVE → PAST_DUE/SUSPENDED → CANCELLED/EXPIRED. Eventos: TENANT_PROVISIONED, PLAN_ASSIGNED, SUBSCRIPTION_INVOICE_DUE (consumido por Billing), ENTITLEMENT_CHANGED, USAGE_LIMIT_REACHED, SUPPORT_ACCESS_GRANTED, SUPPORT_ACCESS_REVOKED.
+## 3. Contexto del negocio
 
-## 8. Datos y relaciones
-Entidades conceptuales: PlatformAccount, Plan, Subscription, Entitlement, UsageMeter, ProvisioningJob y SupportAccessGrant. Definir después cardinalidades, cuotas, vigencias, retención, moneda y relación con facturación SaaS.
+Wapsell es un equipo chico que administra pocos negocios (4 en producción según la auditoría del 2026-12-07). Necesita ver quién está trabado, crear negocios a mano para clientes asistidos y responder pedidos, sin la tentación de mirar datos de clientes ajenos. El cobro del servicio todavía no existe.
 
-## 9. Contratos e integraciones
-Contratos con Business/Tenancy (comandos de alta, suspensión y reactivación), Identity, Billing (SPEC-BIL-001, comprobante de la suscripción), Payments (cobro de la suscripción) e Integrations. Provisioning debe admitir retries e idempotency key. No se fijan endpoints ni payloads definitivos en esta versión.
+## 4. Problema y objetivos
 
-## 10. Seguridad, permisos y auditoría
-Permisos de plataforma aprobados ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md) §3, OR-B4-020): PLATFORM_BUSINESSES_VIEW, PLATFORM_BUSINESSES_MANAGE (alta, suspensión y configuración de un Business), PLATFORM_SUPPORT_ACCESS. Permiso nuevo propuesto, que requiere alta en ese catálogo (OR-B4-007): PLAN_MANAGE. PLATFORM_ADMIN, TENANT_PROVISION y SUPPORT_ACCESS_APPROVE de la versión anterior se reemplazan por los aprobados. MFA para operaciones privilegiadas; separación de funciones; secretos fuera de logs; auditoría inmutable de cambios de plan, suspensión y soporte.
+| Problema | Objetivo |
+|---|---|
+| Entrar a la plataforma no pide MFA | MFA para todo el acceso (D-PLT-01) |
+| No se puede suspender un negocio | Comando a TEN desde el detalle del negocio (D-PLT-06, D-TEN-01) |
+| No hay planes ni cobro del servicio | Plan único hasta que haya precios (D-PLT-03) |
+| Soporte no puede ver lo que ve el Owner | Decidir si se abre acceso temporal (D-PLT-04) |
+| Gestión de Desarrollo mezclada con la administración | Ubicarla como submódulo con su spec (D-PLT-05) |
 
-## 11. Excepciones y recuperación
-Provisioning parcial, límites alcanzados durante operación, pago de suscripción fallido, tenant suspendido con trabajos pendientes, acceso de soporte expirado y fallas de proveedor. Definir compensación y recuperación sin duplicar tenants ni entitlements.
+## 5. Alcance funcional y exclusiones
 
-## 12. Reportes e indicadores
-Tenants activos/suspendidos, uso por plan, consumo de cuotas, fallas de provisioning, duración de soporte elevado, suscripciones vencidas y costo por tenant. Definir fórmula, ventana, frescura y retención.
+**Incluye:** acceso del equipo de Wapsell; métricas, salud, actividad, adopción, rendimiento y auditoría de plataforma; alta y detalle de negocios; diseño de roles por negocio; Pedidos a Wapsell; sistema de diseño; Gestión de Desarrollo (como submódulo); planes y suscripciones (PROPUESTO).
 
-## 13. Criterios UAT
-- UAT-PLT-001: provisionar tenant genera un tenant único ante reintentos.
-- UAT-PLT-002: aplicar plan habilita solo entitlements contratados.
-- UAT-PLT-003: superar cuota aplica política y registra evento.
-- UAT-PLT-004: suspender tenant bloquea acciones configuradas sin borrar datos.
-- UAT-PLT-005: soporte requiere aprobación, alcance y expiración.
-- UAT-PLT-006: acceso expirado queda denegado.
-- UAT-PLT-007: operador plataforma no puede consultar datos de tenant sin grant.
-- UAT-PLT-008: cambio de plan conserva historial y vigencia.
-- UAT-PLT-009: fallo de provisioning se reanuda sin duplicación.
-- UAT-PLT-010: toda acción privilegiada queda auditada.
+**Excluye:** el negocio y sus ajustes (SPEC-TEN-001); identidades y membresías (SPEC-IAM-001); datos comerciales de cada negocio; la factura de la suscripción la emite Billing con el CUIT de Wapsell (SPEC-BIL-001).
 
-## 14. Decisiones relacionadas y OPEN
-Aplicables: ADR-001, ADR-014 y ADR-015; OR-B4-020. OPEN: catálogo de planes, límites por métrica, precio y periodicidad de la suscripción SaaS (su comprobante lo emite Billing), grace periods, política de suspensión, retención/borrado, soporte break-glass, residencia de datos, objetivos de disponibilidad y proceso de baja.
+## 6. Actores, roles y permisos
 
-## 15. Trazabilidad y aprobación
-Plan Maestro v1.0 (fuente externa, no versionada en este repositorio); Decision Register [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md); [mapa de dominios](../../00-ARQUITECTURA-DOCUMENTAL/02-DOMAIN-MAP/WAPSELL-DOMAIN-MAP.md), [matriz de ownership](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md) y AS-IS de plataforma/tenancy. Invariantes aplicables: INV-SEC-001, INV-SEC-004 ([matriz](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md)). Mantener como DRAFT hasta revisión funcional, cierre de OPEN y aprobación explícita. Implementación requiere análisis de impacto, contratos, seguridad, tests y autorización específica.
+| Actor | Qué hace | Control | Estado |
+|---|---|---|---|
+| Administrador de Wapsell | Lee métricas y negocios; atiende pedidos; diseño; desarrollo | Email en `PLATFORM_ADMIN_EMAILS` (`PLATFORM_BUSINESSES_VIEW`) | EXISTENTE |
+| Administrador con MFA | Crea negocios | Guard + MFA (`PLATFORM_BUSINESSES_MANAGE`) | EXISTENTE |
+| Owner de un negocio | Hace Pedidos a Wapsell | `USERS_MANAGE` y el servicio verifica que sea Owner | EXISTENTE |
+| Soporte | Ve datos de un negocio con permiso temporal | — | PROPUESTO (D-PLT-04) |
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+## 7. Contexto del dominio y DDD
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+Plataforma no es dueña de los negocios: los crea y los consulta a través de TEN e IAM. Es dueña de los **Pedidos a Wapsell**, del **sistema de diseño** publicado y, como submódulo, de la **Gestión de Desarrollo**. Sus métricas son proyecciones de lectura sobre todos los negocios.
 
-### 16.1 ERD conceptual
+## 8. Bounded Context y Context Map
+
+```mermaid
+flowchart LR
+  PLT["Plataforma"] -- "alta (createBusinessWithOwner)" --> TEN["Negocios"]
+  PLT -- "roles diseñados" --> IAM["IAM"]
+  PLT -- "lee agregados" --> ALL["Pedidos, ventas, clientes de todos"]
+  PLT -- "PLATFORM_* en su auditoría" --> AUD["Auditoría del negocio"]
+  OWN["Owner"] -- "Pedido a Wapsell" --> PLT
+  PLT -- "tokens publicados" --> UI["Panel, App y plataforma"]
+  PLT --- DEV["Gestión de Desarrollo"]
+  PLT -. "suspender (PROPUESTO)" .-> TEN
+  PLT -. "suscripción a facturar (PROPUESTO)" .-> BIL["Facturación"]
+```
+
+## 9. Dependencias con otros dominios
+
+| Dominio | Relación | Estado |
+|---|---|---|
+| TEN | Alta y detalle de negocios | EXISTENTE |
+| IAM | MFA del administrador; roles diseñados por negocio | EXISTENTE |
+| Auditoría | Escribe `PLATFORM_*` en la auditoría de cada negocio; lee las propias | EXISTENTE |
+| ORD, SAL, CUS | Conteos para métricas y salud | EXISTENTE |
+| BIL, PAY | Factura y cobro de la suscripción | PROPUESTO |
+
+## 10. Glosario
+
+| Término | Significado |
+|---|---|
+| Plataforma | La administración de Wapsell sobre todos los negocios |
+| Salud | Lista de negocios que necesitan atención, por gravedad (OR-B4-040) |
+| Adopción | Qué funciones usa cada negocio |
+| Pedido a Wapsell | Lo que un Owner le pide al equipo (cambio de rol, rol nuevo, otro) |
+| Rol diseñado | Rol a medida que la plataforma arma para un negocio |
+| Gestión de Desarrollo | Herramienta interna de Wapsell para su propia evolución |
+
+## 11. Procesos AS-IS
+
+| ID | Proceso | Pasos | Estado |
+|---|---|---|---|
+| P-PLT-01 | Mirar la plataforma | Entrar → inicio con totales → salud, actividad, uso, rendimiento | EXISTENTE |
+| P-PLT-02 | Ver un negocio | Lista → detalle → queda `PLATFORM_VIEW` en la auditoría del negocio | EXISTENTE |
+| P-PLT-03 | Crear un negocio | Estado de alta → con MFA → `POST businesses` → `PLATFORM_CREATE` | EXISTENTE |
+| P-PLT-04 | Diseñar un rol | Detalle del negocio → roles → diseñar o dar de baja | EXISTENTE |
+| P-PLT-05 | Atender un Pedido a Wapsell | El Owner pide → la plataforma lo ve → `EN_CURSO` → `RESUELTO` o `RECHAZADO` con respuesta → `PLATFORM_PEDIDO_ATENDIDO` | EXISTENTE |
+| P-PLT-06 | Publicar el diseño | Cargar borrador → validar contraste → publicar → restaurar una versión | EXISTENTE |
+| P-PLT-07 | Gestión de Desarrollo | Tickets, proyectos, procesos, releases, roadmap, arquitectura, evolución | EXISTENTE (spec propia) |
+
+## 12. Procesos TO-BE
+
+| ID | Proceso | Cambio | Decisión |
+|---|---|---|---|
+| P-PLT-08 | Suspender o reactivar | Desde el detalle, con motivo, comando a TEN | D-PLT-06 |
+| P-PLT-09 | Asignar plan | Plan único gratis hasta tener precios | D-PLT-03 |
+| P-PLT-10 | Acceso de soporte | Motivo, alcance, aprobación del Owner, expiración | D-PLT-04 |
+
+## 13. Catálogo de procesos y subprocesos
+
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-PLT-01 | Métricas y salud | Administrador | Agregados | EXISTENTE |
+| P-PLT-02 | Ver negocio | Administrador | Detalle y auditoría | EXISTENTE |
+| P-PLT-03 | Alta | Administrador con MFA | Negocio | EXISTENTE |
+| P-PLT-04 | Roles | Administrador | Rol del negocio | EXISTENTE |
+| P-PLT-05 | Pedidos a Wapsell | Owner | Respuesta | EXISTENTE |
+| P-PLT-06 | Diseño | Administrador | Tokens publicados | EXISTENTE |
+| P-PLT-07 | Desarrollo | Equipo | Tickets y releases | EXISTENTE |
+| P-PLT-08..10 | Suspender, plan, soporte | — | — | PROPUESTO |
+
+## 14. Casos de uso y escenarios
+
+| ID | Caso | Actor | Principal | Alternativos |
+|---|---|---|---|---|
+| CU-PLT-01 | Ver qué negocio necesita ayuda | Administrador | Salud ordenada por gravedad | Sin alertas |
+| CU-PLT-02 | Dar de alta un cliente asistido | Administrador | Alta con MFA | Sin MFA: 423 |
+| CU-PLT-03 | Pedir un rol nuevo | Owner | Pedido a Wapsell | Ya hay uno abierto (A verificar) |
+| CU-PLT-04 | Cambiar el color de la marca de Wapsell | Administrador | Borrador, contraste, publicar | Contraste insuficiente: no publica |
+| CU-PLT-05 | Entrar sin estar en la lista | Cualquiera | 403 | — |
+
+## 15. Historias de usuario y criterios de aceptación
+
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-PLT-01 | Como Wapsell quiero ver qué negocios están trabados sin ver datos de sus clientes | Solo agregados (EXISTENTE) |
+| HU-PLT-02 | Como Owner quiero saber cuándo Wapsell entró a mi negocio | `PLATFORM_VIEW` en mi auditoría, tema «Wapsell» (EXISTENTE) |
+| HU-PLT-03 | Como Wapsell quiero que entrar a la plataforma pida MFA | D-PLT-01 |
+| HU-PLT-04 | Como Wapsell quiero suspender un negocio con motivo | D-PLT-06 |
+
+## 16. Reglas de negocio
+
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-PLT-001 | El acceso a la plataforma no depende de roles de negocio: lista de emails internos; sin lista, nadie entra | `platform-admin.guard.ts` | EXISTENTE |
+| BR-PLT-002 | Crear negocios requiere MFA del administrador | OR-B4-042 | EXISTENTE |
+| BR-PLT-003 | La plataforma ve agregados, nunca datos personales de los clientes de un negocio | OR-B4-038, OR-B4-040 | EXISTENTE |
+| BR-PLT-004 | Cada vez que Wapsell abre, crea o cambia algo de un negocio queda en la auditoría de ese negocio | `PLATFORM_*` en el catálogo | EXISTENTE |
+| BR-PLT-005 | El negocio interno de Wapsell queda fuera de métricas y del directorio | ADR-IDN-014 | EXISTENTE |
+| BR-PLT-006 | Solo el Owner hace Pedidos a Wapsell | OR-B4-060 C3 | EXISTENTE |
+| BR-PLT-007 | Las tablas de Gestión de Desarrollo son de plataforma: sin RLS y sin acceso del rol de la App | comentario del schema, `db-roles/grants.sql` | EXISTENTE |
+| BR-PLT-008 | Un cliente ve su pedido de desarrollo solo como su Pedido a Wapsell (D-GD-2) | schema | EXISTENTE |
+| BR-PLT-009 | No hay acceso de soporte a datos de un negocio sin motivo, alcance, aprobación y expiración | v0.1 regla 2 | PROPUESTO |
+
+## 17. Validaciones y excepciones
+
+| Situación | Respuesta | Estado |
+|---|---|---|
+| Usuario no interno o sin email | 403 «Se requiere una identidad interna de Wapsell» | EXISTENTE |
+| Email fuera de la lista | 403 | EXISTENTE |
+| Alta sin MFA | 423 con el motivo | EXISTENTE |
+| No Owner hace un Pedido a Wapsell | Rechazo del servicio | EXISTENTE |
+| Diseño con contraste insuficiente | No se valida el borrador | EXISTENTE (`design-contrast.ts`) |
+
+## 18. Modelo de dominio y agregados
+
+```mermaid
+classDiagram
+  class PedidoWapsell {
+    tipo
+    asunto
+    detalle
+    estado
+    respuesta
+    atendidoPor
+  }
+  class DesignTokenVersion {
+    numero
+    tokens
+    publicadaAt
+  }
+  class DevTicket {
+    tipo
+    estado
+  }
+  class Plan {
+    nombre
+    limites
+  }
+  class Suscripcion {
+    estado
+    desde
+  }
+  DevTicket "0..1" --> "0..1" PedidoWapsell : de un cliente
+  Plan "1" --> "*" Suscripcion : PROPUESTO
+```
+
+`Plan` y `Suscripcion` son PROPUESTOS; el resto EXISTENTE.
+
+## 19. Modelo de datos conceptual y lógico
+
+- **EXISTENTE:** `PedidoWapsell` (con `businessId`), `DesignTokenVersion`, 20 tablas `Dev*` de Gestión de Desarrollo (sin `businessId`), y los `PLATFORM_*` en `AuditLog`.
+- **PROPUESTO:** `Plan`, `Suscripcion`, `AccesoSoporte` (D-PLT-03, D-PLT-04). `Entitlement`, `UsageMeter` y `ProvisioningJob` de v0.1 quedan sin uso mientras haya un solo plan.
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    PLATFORMACCOUNT ||--o{ SUBSCRIPTION : contrata
-    PLAN ||--o{ SUBSCRIPTION : define
-    PLAN ||--|{ ENTITLEMENT : habilita
-    SUBSCRIPTION ||--o{ USAGEMETER : mide
-    PLATFORMACCOUNT ||--o{ PROVISIONINGJOB : provisiona
-    PLATFORMACCOUNT ||--o{ SUPPORTACCESSGRANT : soporte
-    %% PlatformAccount referencia el Business (SPEC-TEN-001) por businessId; no duplica su ciclo de vida.
+  EMPRESA ||--o{ PEDIDO_WAPSELL : pide
+  PEDIDO_WAPSELL |o--o| DEV_TICKET : genera
+  DEV_PROYECTO ||--o{ DEV_PROYECTO_PROCESO : abarca
+  DEV_PROCESO ||--o{ DEV_PROCESO_VERSION : versiona
+  DEV_RELEASE ||--o{ DEV_RELEASE_TICKET : incluye
 ```
 
-### 16.2 Flujo funcional principal
+| Entidad | Campo | Regla | Estado |
+|---|---|---|---|
+| `PedidoWapsell` | `tipo` | `CAMBIO_ROL`, `ROL_NUEVO`, `OTRO` (texto) | EXISTENTE |
+| `PedidoWapsell` | `estado` | `ABIERTO`, `EN_CURSO`, `RESUELTO`, `RECHAZADO` (texto) | EXISTENTE |
+| `PedidoWapsell` | `atendidoPor` | id y nombre como texto: no son del negocio | EXISTENTE |
+| `DesignTokenVersion` | versión publicada | Se puede restaurar | EXISTENTE |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Solicitar alta de Business a Tenancy]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[Asignar plan y entitlements]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Platform Administration Domain
-    participant X as Business / IAM / Integrations
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Pedido a Wapsell (EXISTENTE)
 
 ```mermaid
 stateDiagram-v2
-    state "Suscripción" as SUB {
-      [*] --> PENDING
-      PENDING --> ACTIVE
-      ACTIVE --> PAST_DUE
-      PAST_DUE --> ACTIVE : pago regularizado
-      PAST_DUE --> SUSPENDED
-      SUSPENDED --> ACTIVE : reactivar
-      ACTIVE --> CANCELLED
-      SUSPENDED --> CANCELLED
-      ACTIVE --> EXPIRED
-      CANCELLED --> [*]
-      EXPIRED --> [*]
-    }
-    state "ProvisioningJob" as PJ {
-      [*] --> P_PENDING
-      P_PENDING --> RUNNING
-      RUNNING --> COMPLETED
-      RUNNING --> FAILED
-      FAILED --> RUNNING : reanudar
-    }
+  [*] --> ABIERTO: el Owner pide
+  ABIERTO --> EN_CURSO: Wapsell lo toma
+  EN_CURSO --> RESUELTO
+  EN_CURSO --> RECHAZADO
+  ABIERTO --> RECHAZADO
+  RESUELTO --> [*]
+  RECHAZADO --> [*]
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Suscripción (PROPUESTO, D-PLT-03)
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVA: plan asignado
+  ACTIVA --> EN_MORA: no pagó
+  EN_MORA --> ACTIVA: pagó
+  EN_MORA --> CANCELADA: vence el plazo
+  ACTIVA --> CANCELADA: el Owner da de baja
+  CANCELADA --> [*]
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Platform Administration — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Platform Administration", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Business / IAM / Integrations", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Plataforma — contexto
+  Person(admin, "Equipo de Wapsell")
+  Person(owner, "Owner de un negocio")
+  System(sys, "Wapsell", "Plataforma, panel y API")
+  Rel(admin, sys, "Administra")
+  Rel(owner, sys, "Pedidos a Wapsell")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Platform Administration — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Platform Administration domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Plataforma — contenedores
+  Container(web, "Plataforma", "Remix", "28 rutas platform-admin")
+  Container(api, "API", "NestJS", "platform-admin, pedidos-wapsell, design-system")
+  ContainerDb(db, "PostgreSQL", "Prisma", "Todos los negocios, Dev*, DesignTokenVersion")
+  Rel(web, api, "Bearer de usuario interno")
+  Rel(api, db, "Cliente del sistema")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Entidades, atributos y tipos propuestos para diseño lógico. No representan schema físico ni implementación existente. El dominio administra únicamente sus agregados; los datos transaccionales fuente pertenecen a sus dominios propietarios.
-
-### 17.1 ERD detallado con campos
 ```mermaid
-erDiagram
-PLATFORM_ACCOUNT ||--o{ SUBSCRIPTION : subscribes
-SUBSCRIPTION ||--o{ BILLING_INVOICE : invoices
-PLATFORM_ACCOUNT ||--o{ USAGE_METER : measures
-PLATFORM_ACCOUNT ||--o{ PLATFORM_SETTING : configures
-PLATFORM_ACCOUNT ||--o{ ADMIN_AUDIT_LOG : audits
-    PLATFORM_ACCOUNT {
-        UUID id PK
-        UUID owner_user_ref
-        VARCHAR(60) plan_code
-        VARCHAR(24) status
-        TIMESTAMP created_at
-    }
-    SUBSCRIPTION {
-        UUID id PK
-        UUID platform_account_id FK
-        VARCHAR(60) plan_code
-        VARCHAR(24) status
-        TIMESTAMP starts_at
-        TIMESTAMP ends_at
-    }
-    USAGE_METER {
-        UUID id PK
-        UUID platform_account_id FK
-        VARCHAR(80) metric_key
-        TIMESTAMP period_start
-        TIMESTAMP period_end
-        DECIMAL(20,6) quantity
-    }
-    BILLING_INVOICE {
-        UUID id PK
-        UUID subscription_id FK
-        VARCHAR(60) invoice_number
-        CHAR(3) currency
-        DECIMAL(19,4) total
-        VARCHAR(24) status
-    }
-    PLATFORM_SETTING {
-        UUID id PK
-        VARCHAR(30) scope
-        VARCHAR(120) scope_ref
-        VARCHAR(100) key
-        JSONB value
-    }
-    ADMIN_AUDIT_LOG {
-        UUID id PK
-        UUID actor_ref
-        VARCHAR(100) action
-        VARCHAR(80) resource_type
-        VARCHAR(140) resource_ref
-        TIMESTAMP occurred_at
-    }
+C4Component
+  title Plataforma — componentes
+  Container_Boundary(api, "API") {
+    Component(g, "PlatformAdminGuard", "Guard", "Lista de emails")
+    Component(c, "PlatformAdminController", "/platform-admin", "Métricas, negocios, diseño, pedidos")
+    Component(i, "PlatformInsightsService", "Servicio", "Salud, actividad, adopción, auditoría")
+    Component(r, "BusinessRolesDesignService", "Servicio", "Roles por negocio")
+    Component(d, "Gestión de Desarrollo", "Controladores en desarrollo/", "Tickets a releases")
+    Component(p, "PedidosWapsellController", "/pedidos-wapsell", "Lado del Owner")
+  }
+  Rel(c, g, "")
+  Rel(c, i, "")
+  Rel(c, r, "")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Definición / regla |
-|---|---|---|---|---|
-| `PLATFORM_ACCOUNT` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `PLATFORM_ACCOUNT` | `owner_user_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `PLATFORM_ACCOUNT` | `plan_code` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `PLATFORM_ACCOUNT` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
-| `PLATFORM_ACCOUNT` | `created_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `SUBSCRIPTION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `SUBSCRIPTION` | `platform_account_id` | `UUID` | FK | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `SUBSCRIPTION` | `plan_code` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `SUBSCRIPTION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
-| `SUBSCRIPTION` | `starts_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `SUBSCRIPTION` | `ends_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `USAGE_METER` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `USAGE_METER` | `platform_account_id` | `UUID` | FK | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `USAGE_METER` | `metric_key` | `VARCHAR(80)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `USAGE_METER` | `period_start` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `USAGE_METER` | `period_end` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `USAGE_METER` | `quantity` | `DECIMAL(20,6)` | — | Valor numérico con unidad/moneda y precisión explícita. |
-| `BILLING_INVOICE` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `BILLING_INVOICE` | `subscription_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
-| `BILLING_INVOICE` | `invoice_number` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `BILLING_INVOICE` | `currency` | `CHAR(3)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `BILLING_INVOICE` | `total` | `DECIMAL(19,4)` | — | Valor numérico con unidad/moneda y precisión explícita. |
-| `BILLING_INVOICE` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
-| `PLATFORM_SETTING` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `PLATFORM_SETTING` | `scope` | `VARCHAR(30)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `PLATFORM_SETTING` | `scope_ref` | `VARCHAR(120)` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `PLATFORM_SETTING` | `key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `PLATFORM_SETTING` | `value` | `JSONB` | — | Valor numérico con unidad/moneda y precisión explícita. |
-| `ADMIN_AUDIT_LOG` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ADMIN_AUDIT_LOG` | `actor_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `ADMIN_AUDIT_LOG` | `action` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ADMIN_AUDIT_LOG` | `resource_type` | `VARCHAR(80)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ADMIN_AUDIT_LOG` | `resource_ref` | `VARCHAR(140)` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `ADMIN_AUDIT_LOG` | `occurred_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
+| Componente | Archivo | Estado |
+|---|---|---|
+| Guard | `platform-admin/platform-admin.guard.ts` | EXISTENTE |
+| Controlador y servicio | `platform-admin.controller.ts`, `platform-admin.service.ts` | EXISTENTE |
+| Métricas | `platform-insights.service.ts` | EXISTENTE |
+| Alta | `create-business.ts`, `business-creation-gate.ts` | EXISTENTE |
+| Roles por negocio | `business-roles-design.service.ts` | EXISTENTE |
+| Gestión de Desarrollo | `platform-admin/development/*` (6 controladores bajo `/platform-admin/desarrollo`) | EXISTENTE |
+| Pedidos a Wapsell | `pedidos-wapsell/*` | EXISTENTE |
+| Sistema de diseño | `design-system/*` | EXISTENTE |
+| Planes y suscripciones | — | PROPUESTO |
 
-### 17.3 Integridad, seguridad y rendimiento
+## 24. APIs, DTOs y contratos
 
-- Las definiciones de métricas y reportes deben versionarse; un resultado histórico debe identificar la versión aplicada.
-- Consultas y snapshots deben respetar tenant, rol, permisos de campo y políticas de datos sensibles.
-- Índices candidatos: tenant + report key/status, run timestamps, metric key + período y referencias de dashboard.
-- Los snapshots analíticos deben registrar fuente, ventana temporal, unidad y frescura; no son registros transaccionales.
-- Los importes y métricas numéricas deben conservar unidad/moneda y precisión; evitar agregaciones de monedas distintas sin conversión explícita.
-- Configuración de plataforma y settings requieren scope explícito (global, tenant, negocio) y precedencia definida.
-- Auditoría de administración debe ser append-only y proteger secretos y datos personales.
+### 24.1 EXISTENTE (todo con `PlatformAdminGuard`)
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/platform-admin/overview`, `/performance`, `/health`, `/activity`, `/adoption`, `/audit` | Métricas, salud, actividad, uso, rendimiento y auditoría de plataforma |
+| GET | `/platform-admin/businesses`, `/businesses/:id`, `/businesses/creation-status` | Negocios |
+| POST | `/platform-admin/businesses` | Alta (MFA) |
+| GET, PUT, POST, DELETE | `/platform-admin/design-system/*` | Registro, versiones, borrador, validar, publicar, restaurar |
+| GET, PATCH | `/platform-admin/pedidos`, `/pedidos/:id` | Atender Pedidos a Wapsell |
+| varios | `/platform-admin/desarrollo/*` | Gestión de Desarrollo |
+| GET, POST | `/pedidos-wapsell` | Lado del Owner (`USERS_MANAGE`) |
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Decisión |
+|---|---|---|
+| POST | `/platform-admin/businesses/:id/suspender`, `/reactivar` | D-PLT-06 |
+| GET, PUT | `/platform-admin/businesses/:id/plan` | D-PLT-03 |
+| POST | `/platform-admin/businesses/:id/acceso-soporte` | D-PLT-04 |
+
+## 25. Eventos de dominio e integración
+
+Hoy, auditoría: `PLATFORM_VIEW`, `PLATFORM_CREATE`, `PLATFORM_ROL_DISENADO`, `PLATFORM_ROL_BAJA`, `PLATFORM_PEDIDO_ATENDIDO`, `PEDIDO_WAPSELL_CREADO`. La publicación del diseño no aparece en el catálogo (A verificar si se audita). PROPUESTO: `PlanAssigned`, `SubscriptionInvoiceDue` (lo consume Billing), `SupportAccessGranted`, `BusinessSuspensionRequested`.
+
+## 26. Arquitectura frontend
+
+28 rutas `_platform.$lang.platform-admin.*`: inicio, actividad, auditoría, catálogos base y propuestas, desarrollo (14 rutas), diseño, negocios (lista, detalle, roles, nuevo), pedidos, rendimiento, salud y uso. Siguen el marco `panel-layout` en distinto grado (A verificar pantalla por pantalla).
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Plat["Plataforma"]
+    V01["PLT-V01 Inicio y salud"]
+    V02["PLT-V02 Negocios"]
+    V03["PLT-V03 Pedidos a Wapsell"]
+    V04["PLT-V04 Diseño"]
+    DEV["Gestión de Desarrollo (spec propia)"]
+  end
+  V01 --> V02
+  V02 --> V03
+  V01 --> V04
+  V01 --> DEV
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["Entrar"] --> B{"¿Email en la lista?"}
+  B -- No --> C["403"]
+  B -- Sí --> D["PLT-V01 Inicio"]
+  D --> E["Salud"] --> F["PLT-V02 Detalle del negocio"]
+  F --> G["Roles"]
+  F --> H["Pedidos del negocio"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Mañana del equipo de Wapsell
+  section Mirar
+    Abre Salud y ve dos negocios trabados: 4: Wapsell
+  section Ayudar
+    Responde un Pedido a Wapsell: 4: Wapsell
+    Diseña un rol a medida: 3: Wapsell
+  section Crecer
+    Da de alta un cliente asistido con MFA: 4: Wapsell
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V02["PLT-V02 Negocios"]
+    L["Lista"] --> D["Detalle"] --> R["Roles"]
+  end
+  D -- "GET /platform-admin/businesses/:id" --> API["API"]
+  API -- "PLATFORM_VIEW" --> AUD["Auditoría del negocio"]
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Verificando
+  Verificando --> SinAcceso: fuera de la lista
+  Verificando --> Viendo
+  Viendo --> CreandoNegocio: con MFA
+  Viendo --> AltaBloqueada: sin MFA
+```
+
+### PLT-V01 — Inicio y salud
+
+| Atributo | Especificación |
+|---|---|
+| KPIs | Negocios (y nuevos en 30 días), personas en equipos, clientes, pedidos |
+| Bloques | Salud por gravedad, actividad por mes, uso de funciones, rendimiento |
+
+### PLT-V02 — Negocios
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Lista, detalle con métricas del negocio, roles, alta |
+| Regla | Abrir el detalle deja `PLATFORM_VIEW` |
+
+### PLT-V03 — Pedidos a Wapsell
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Pedidos de todos los negocios con estado |
+| Acciones | Tomar, resolver, rechazar con respuesta |
+
+### PLT-V04 — Diseño
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Tokens, borrador, contraste, versiones |
+| Acciones | Validar, publicar, restaurar |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Procesos PI: `PLT.PEDIDO_WAPSELL` (caso: pedido; de abierto a resuelto) y `PLT.ALTA_ASISTIDA`.
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio que pide; `actor_id` = administrador; `result` = `RESUELTO`, `RECHAZADO`; `source` = `api.platform-admin`.
+
+### 28.C Análisis
+
+- Tiempo de respuesta a Pedidos a Wapsell.
+- Negocios que entran y salen de la lista de salud.
+
+### 28.D Data Mining
+
+Ninguno.
+
+### 28.E Process Mining
+
+Conformidad: ningún acceso de Wapsell a un negocio sin su `PLATFORM_VIEW`.
+
+### 28.F Visualización
+
+PLT-V01.
+
+### 28.G Gobierno de datos
+
+Solo agregados; el negocio interno fuera de métricas.
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- La plataforma usa el cliente del sistema (cruza negocios a propósito, ADR-DAT-019).
+- Acceso por lista de emails, sin MFA salvo para crear (D-PLT-01).
+- Las tablas `Dev*` no las ve el rol de la App (`db-roles/grants.sql`).
+- Toda lectura del detalle de un negocio queda en su auditoría.
+
+## 30. Integridad transaccional y concurrencia
+
+- El alta es una transacción idempotente (SSD-TEN-001).
+- Diseño: una sola versión publicada; publicar y restaurar crean versión (A verificar si es transaccional).
+- Pedidos a Wapsell: el estado es texto sin control de transiciones en la base (A verificar en el servicio).
+
+## 31. Auditoría y trazabilidad
+
+`PLATFORM_*` en la auditoría de cada negocio (tema «Wapsell»); la auditoría de plataforma (`/platform-admin/audit`) lista las acciones que empiezan con `PLATFORM_`. Gestión de Desarrollo tiene su propia actividad (`DevTicketActividad`, `DevEvento`).
+
+## 32. Observabilidad y métricas
+
+| Métrica | Estado |
+|---|---|
+| Rendimiento por ruta | EXISTENTE (`/platform-admin/performance`) |
+| Salud de negocios | EXISTENTE |
+| Accesos de Wapsell a negocios | EXISTENTE (auditoría) |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-PLT-01 | Acceso | Cerrado si falta la lista (EXISTENTE) |
+| NFR-PLT-02 | Privacidad | Sin datos personales de clientes de los negocios |
+| NFR-PLT-03 | MFA | Para todo el acceso (PROPUESTO) |
+
+## 34. Testing y estrategia QA
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| `business-roles-design.service.spec.ts`, `design-load-draft.spec.ts` | Roles y diseño | EXISTENTE |
+| `design-system/*.spec.ts` | Contraste, borrador, presets, registro | EXISTENTE |
+| `development/*.spec.ts` | Estados de tickets, evolución, arquitectura, seguimiento | EXISTENTE |
+| Guard con y sin lista | — | A verificar |
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-PLT-01 | Un usuario fuera de la lista recibe 403 en toda la plataforma |
+| UAT-PLT-02 | Abrir el detalle de un negocio queda en su auditoría |
+| UAT-PLT-03 | Sin MFA no se crea un negocio |
+| UAT-PLT-04 | Un Vendedor no puede hacer un Pedido a Wapsell |
+| UAT-PLT-05 | Ninguna métrica muestra nombres o contactos de clientes |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| MFA para todo (D-PLT-01) | No | Los administradores activan MFA antes |
+| Plan y suscripción (D-PLT-03) | Sí, aditiva | Todos en el plan único |
+| Acceso de soporte (D-PLT-04) | Sí, aditiva | Sin efecto si no se usa |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-PLT-01 | Una cuenta de administrador robada ve todos los negocios | D-PLT-01 |
+| R-PLT-02 | La lista de emails vive en una variable de entorno: cambiarla requiere redeploy | D-PLT-02 |
+| R-PLT-03 | Gestión de Desarrollo crece dentro de Plataforma sin spec en `docs/` | D-PLT-05 |
+| R-PLT-04 | No hay cobro del servicio | D-PLT-03 |
+
+### 37.2 Decisiones
+
+Heredadas: OR-B4-020, 038, 039, 040, 042, 060 C3; ADR-IDN-014.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-PLT-01 | ¿Entrar a la plataforma pide MFA? | Sí, para todo `/platform-admin` | Solo para escribir | Como hoy (solo para crear negocios) | **A** |
+| D-PLT-02 | ¿Cómo se da acceso al equipo? | Como hoy, lista de emails, mientras el equipo sea chico | Roles de plataforma en la base (lectura, soporte, administración) | — | **A** |
+| D-PLT-03 | ¿Planes y suscripciones? | Un plan único gratis hasta tener precios; las tablas se crean cuando se cobre | Modelarlos ya | — | **A** |
+| D-PLT-04 | ¿Soporte puede ver datos de un negocio? | No, como hoy, hasta que haga falta; si se abre, con motivo, alcance, aprobación del Owner y expiración | Abrir acceso temporal ya | — | **A** |
+| D-PLT-05 | ¿Dónde vive Gestión de Desarrollo? | Submódulo de Plataforma con su propia spec en `docs/` | Dominio aparte en el backlog | — | **A** |
+| D-PLT-06 | ¿Cómo se suspende un negocio? | Desde el detalle, con motivo y auditoría, como comando a TEN (D-TEN-01) | No se suspende | — | **A** |
+| D-PLT-07 | ¿Métricas al vuelo o guardadas? | Al vuelo, como hoy, mientras haya pocos negocios | Fotos diarias | — | **A** |
+| D-PLT-08 | ¿Quién factura la suscripción? | Billing con el CUIT de Wapsell desde el negocio interno | Un proveedor externo | — | **A** |
+| D-PLT-09 | ¿Se audita la publicación del diseño? | Sí, con una acción `PLATFORM_DISENO_PUBLICADO` en la auditoría de plataforma | No | — | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-PLT-001 | OR-B4-020, 038 | Todos | `/platform-admin/*` | Todas | A verificar |
+| BR-PLT-002 | OR-B4-042 | P-PLT-03 | `POST businesses` | PLT-V02 | `business-creation-gate` (A verificar) |
+| BR-PLT-003, 005 | OR-B4-040, ADR-IDN-014 | P-PLT-01 | `/health`, `/activity`, `/adoption` | PLT-V01 | A verificar |
+| BR-PLT-004 | catálogo `PLATFORM_*` | P-PLT-02, 04, 05 | varios | PLT-V02, V03 | `p15-1-auditoria` (A verificar) |
+| BR-PLT-006 | OR-B4-060 C3 | P-PLT-05 | `/pedidos-wapsell` | PLT-V03 | A verificar |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Ver un negocio
+
+```mermaid
+sequenceDiagram
+  actor W as Administrador
+  participant G as PlatformAdminGuard
+  participant C as PlatformAdminController
+  participant DB as PostgreSQL
+  W->>G: GET /platform-admin/businesses/:id
+  G->>G: email en la lista
+  G->>C: pasa
+  C->>DB: agregados del negocio
+  C->>DB: PLATFORM_VIEW en su auditoría
+  C-->>W: detalle
+```
+
+### 39.2 Pedido a Wapsell
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant P as PedidosWapsellService
+  actor W as Administrador
+  O->>P: pedir un rol nuevo
+  P->>P: verifica que sea Owner
+  P-->>W: aparece ABIERTO en la plataforma
+  W->>P: EN_CURSO y después RESUELTO con respuesta
+  P-->>O: ve la respuesta
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-PLT-001-bpmn/PLT-pedido-a-wapsell.bpmn`](SSD-PLT-001-bpmn/PLT-pedido-a-wapsell.bpmn) | P-PLT-05: Pedido a Wapsell | Owner, Sistema, Wapsell | AS-IS |
+| [`SSD-PLT-001-bpmn/PLT-acceso-y-alta.bpmn`](SSD-PLT-001-bpmn/PLT-acceso-y-alta.bpmn) | P-PLT-02 y 03: acceso, detalle y alta | Wapsell, Sistema | AS-IS |
