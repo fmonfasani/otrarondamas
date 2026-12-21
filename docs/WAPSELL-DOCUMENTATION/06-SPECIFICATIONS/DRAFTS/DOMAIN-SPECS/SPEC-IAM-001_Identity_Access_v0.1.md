@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-IAM-001. El archivo conserva el nombre `SPEC-IAM-001_Identity_Access_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-IAM-01..07 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-006, 008, 024..027, 033, 060 (etapas aprobadas), AUTH-04, D-RED-03 y D-IAM2-01..06 |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-IAM-01..07 **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida: todas A (§37.2); ninguna implementada todavía. Heredadas como aprobadas: OR-B4-006, 008, 024..027, 033, 060 (etapas aprobadas), AUTH-04, D-RED-03 y D-IAM2-01..06 |
 | Fecha | 2026-12-19 |
 | Dominio | Identity & Access |
 | Se usa en | **Ambos** y **Plataforma**: login del personal, alta de negocio, MFA, invitaciones, equipo y roles en el panel; cuenta del comprador en la App Cliente; roles por negocio en la consola |
@@ -22,6 +22,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (cuatro identidades, sesiones, MFA, equipo, motor de autorización), 9 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-IAM-01..07`. Absorbe SSD-IAM-002 |
+| 0.3 | 2026-12-21 | El Owner aprueba D-IAM-01..07 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC): todas A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía |
 
 ## 2. Resumen ejecutivo
 
@@ -177,13 +178,13 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-IAM-02 | Límite de intentos por cuenta e IP | PENDIENTE (D-IAM-01) |
-| P-IAM-02 | Login del personal por `User` | PENDIENTE (D-IAM-02) |
-| P-IAM-10 | Retirar o mantener la cuenta por tienda | PENDIENTE (D-IAM-03) |
-| IAM-002 PR 4 | CHECK `activo = false OR userId IS NOT NULL` en `Comprador` | PENDIENTE (D-IAM-04) |
-| Todos | Eventos por outbox | PENDIENTE (D-IAM-05) |
-| Roles | Retirar ASISTENTE_LOCAL y PROVEEDOR del enumerado | PENDIENTE (D-IAM-06) |
-| Autorización | Retirar `UsuarioPermiso`, `RoleTemplate` y `CapabilityGrant` heredados | PENDIENTE (D-IAM-07) |
+| P-IAM-02 | Límite de intentos por cuenta e IP | PROPUESTO (D-IAM-01 A, aprobada 2026-12-21) |
+| P-IAM-02 | Login del personal por `User` | PROPUESTO (D-IAM-02 A, aprobada 2026-12-21) |
+| P-IAM-10 | Retirar o mantener la cuenta por tienda | PROPUESTO (D-IAM-03 A, aprobada 2026-12-21) |
+| IAM-002 PR 4 | CHECK `activo = false OR userId IS NOT NULL` en `Comprador` | PROPUESTO (D-IAM-04 A, aprobada 2026-12-21) |
+| Todos | Eventos por outbox | PROPUESTO (D-IAM-05 A, aprobada 2026-12-21) |
+| Roles | Retirar ASISTENTE_LOCAL y PROVEEDOR del enumerado | PROPUESTO (D-IAM-06 A, aprobada 2026-12-21) |
+| Autorización | Retirar `UsuarioPermiso`, `RoleTemplate` y `CapabilityGrant` heredados | PROPUESTO (D-IAM-07 A, aprobada 2026-12-21) |
 | Sesiones | «Cerrar todas mis sesiones» | PROPUESTO |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -253,9 +254,9 @@ flowchart LR
 | BR-IAM-019 | El registro del comprador no revela si el email existe | `comprador.service.ts` (`register`) | EXISTENTE |
 | BR-IAM-020 | Unión: 5 intentos cada 15 minutos; link de 30 minutos y un solo uso | `comprador.service.ts` | EXISTENTE |
 | BR-IAM-021 | Borrar la cuenta del comprador anonimiza, solo con pedidos cerrados (PR #416, D-IAM2-04) | `comprador.service.ts` (`DELETED_CUSTOMER`) | EXISTENTE |
-| BR-IAM-022 | `Comprador.userId` obligatorio para activos, por CHECK y no por NOT NULL (BR-IAM2-008) | — | PENDIENTE (D-IAM-04) |
+| BR-IAM-022 | `Comprador.userId` obligatorio para activos, por CHECK y no por NOT NULL (BR-IAM2-008) | — | PROPUESTO (D-IAM-04 A, aprobada 2026-12-21) |
 | BR-IAM-023 | Cuenta por tienda: 5 altas y 8 ingresos cada 5 minutos por cuenta | `LIMITS.signUp`, `LIMITS.signIn` | EXISTENTE |
-| BR-IAM-024 | Login del personal con límite de intentos | — | PENDIENTE (D-IAM-01) |
+| BR-IAM-024 | Login del personal con límite de intentos | — | PROPUESTO (D-IAM-01 A, aprobada 2026-12-21) |
 | BR-IAM-025 | ASISTENTE_LOCAL es alias de VENDEDOR hasta el 2026-12-31; las invitaciones nuevas crean VENDEDOR | `ASISTENTE_LOCAL_ALIAS_DEADLINE` | EXISTENTE (después: D-IAM-06) |
 
 ## 17. Validaciones y excepciones
@@ -907,7 +908,7 @@ UAT-IAM-001..010 de v0.1 se conservan (flujo principal, sin permiso, otro negoci
 
 Heredadas: OR-B4-006, 008, 024..027, 033, 060; AUTH-04; D-RED-03; D-IAM2-01..06 (IAM-002 §13, sin cambios).
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
