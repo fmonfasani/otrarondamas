@@ -1386,6 +1386,13 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-presentations__actions { display: inline-flex; gap: var(--space-4); margin-left: auto; }
 .ws-presentations__off { opacity: 0.6; }
 
+/* SSD-CAT-001 D-CAT-04 — a product's price history in the editor, read from the audit trail */
+.ws-price-history { display: grid; gap: var(--space-8); margin-top: var(--space-16); }
+.ws-price-history h3 { margin: 0; }
+.ws-price-history__hint, .ws-price-history__meta { color: var(--text-secondary); margin: 0; }
+.ws-price-history__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-12); }
+.ws-price-history__list > li { display: grid; gap: var(--space-4); }
+
 /* F1d — a product's presentations under it in the counter search */
 .ws-pos__results .ws-pos__presentation { padding-left: var(--space-32); background: var(--background-default); }
 .ws-pos__results .ws-pos__presentation b { font-weight: 600; }

@@ -21,6 +21,8 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { ProductPhotos } from '~/components/panel/ProductPhotos';
 import { ProductPresentations } from '~/components/panel/ProductPresentations';
+import { PriceHistory } from '~/components/panel/PriceHistory';
+import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
   DESCRIPTION_MAX,
@@ -64,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const review = url.searchParams.get('precio') === 'revisar';
   const selectedId = url.searchParams.get('p');
 
-  const [products, hierarchy, selected, photos, presentations, baseUpdates] = await Promise.all([
+  const [products, hierarchy, selected, photos, presentations, baseUpdates, priceHistory] = await Promise.all([
     settle(apiRequest<Product[]>(token, `/catalogo/productos${query ? `?search=${encodeURIComponent(query)}` : ''}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
     selectedId ? settle(apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}`)) : null,
@@ -74,6 +76,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId ? settle(apiRequest<Presentation[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/presentaciones`)) : null,
     // F1e E4: copied base products with an update waiting.
     settle(apiRequest<unknown[]>(token, '/catalogo/base/actualizaciones')),
+    // SSD-CAT-001 D-CAT-04: its price history, read from the audit trail.
+    selectedId ? settle(apiRequest<PriceHistoryLine[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/historial-precios`)) : null,
   ]);
 
   const filtered = (products ?? []).filter((p) => matchesFilters(p, { category, status, store, review }));
@@ -97,6 +101,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     photos: photos ?? [],
     presentations: presentations ?? [],
     baseUpdates: baseUpdates?.length ?? 0,
+    priceHistory,
   });
 }
 
@@ -577,6 +582,7 @@ export default function MercaderiaPage() {
                     canEdit={can.editProducts}
                     canPrice={can.changePrices}
                   />
+                  <PriceHistory key={`hist-${editing.id}`} lines={data.priceHistory} />
                   {can.editProducts && (
                     <Link
                       className="ws-button ws-button--outline ws-button--auto"
