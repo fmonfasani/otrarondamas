@@ -18,6 +18,10 @@ REVOKE ALL ON "Comprador", "CompradorToken", "CompradorFavorito", "CompradorDire
 REVOKE UPDATE ON "AuditLog" FROM wapsell_app, wapsell_system;
 REVOKE DELETE ON "AuditLog" FROM wapsell_app;
 
+-- SSD-INV-QR-001: the reads of an inventory session are its history; inside a business they are
+-- only appended and read. A correction is a new read, never an edit.
+REVOKE UPDATE, DELETE ON "LecturaInventario" FROM wapsell_app;
+
 -- Global catalogs: read-only inside a business; they change through migrations.
 REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapability" FROM wapsell_app;
 

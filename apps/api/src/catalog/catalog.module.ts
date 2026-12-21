@@ -14,6 +14,9 @@ import { CatalogImportController } from './import/catalog-import.controller';
 import { CatalogImportService } from './import/catalog-import.service';
 import { PresentationsController } from './presentations.controller';
 import { PresentationsService } from './presentations.service';
+import { ProductIdentificationController } from './product-identification.controller';
+import { ProductIdentificationService } from './product-identification.service';
+import { LabelPrintService } from './label-print.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
 
@@ -29,6 +32,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     CatalogPricesController,
     CatalogImportController,
     PresentationsController,
+    ProductIdentificationController,
     BaseCatalogAdminController,
     BaseCatalogController,
   ],
@@ -42,6 +46,10 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     BaseCatalogAdoptService,
     BaseCatalogUpdatesService,
     PlatformAdminGuard,
+    ProductIdentificationService,
+    LabelPrintService,
   ],
+  // SSD-INV-QR-001: the store resolves the public QR URL with it.
+  exports: [ProductIdentificationService],
 })
 export class CatalogModule {}

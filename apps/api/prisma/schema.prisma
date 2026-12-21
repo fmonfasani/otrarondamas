@@ -768,6 +768,13 @@ model Empresa {
   PropuestaCatalogoBase   PropuestaCatalogoBase[]
   CreatorBookmark         CreatorBookmark[]
   CreatorBlock            CreatorBlock[]
+  /// SSD-INV-QR-001: product identification, label printing and inventory by scanning.
+  IdentificadorProducto   IdentificadorProducto[]
+  TrabajoImpresion        TrabajoImpresion[]
+  TrabajoImpresionItem    TrabajoImpresionItem[]
+  SesionInventario        SesionInventario[]
+  ConteoInventario        ConteoInventario[]
+  LecturaInventario       LecturaInventario[]
 }
 
 model AnalyticsEvent {
@@ -1350,6 +1357,8 @@ model Presentacion {
   VentaItem         VentaItem[]
   CompraItem        CompraItem[]
   ProductoProveedor ProductoProveedor[]
+  /// SSD-INV-QR-001: reads of its barcode in an inventory session (they count its factor).
+  LecturaInventario LecturaInventario[]
 
   @@unique([productoId, nombre])
   @@unique([businessId, id])
@@ -1415,6 +1424,11 @@ model Producto {
 
   Favoritos             CompradorFavorito[]
   PropuestaCatalogoBase PropuestaCatalogoBase[]
+  /// SSD-INV-QR-001: its Wapsell QR and extra codes, the labels printed, and inventory counts.
+  IdentificadorProducto IdentificadorProducto[]
+  TrabajoImpresionItem  TrabajoImpresionItem[]
+  ConteoInventario      ConteoInventario[]
+  LecturaInventario     LecturaInventario[]
 
   @@unique([businessId, codigoInterno])
   @@unique([businessId, id])
@@ -1559,24 +1573,26 @@ model ProductoProveedor {
 }
 
 model Proveedor {
-  id                  String                @id @default(uuid())
-  businessId          String
-  nombre              String
-  email               String?
-  telefono            String?
-  direccion           String?
+  id                    String                  @id @default(uuid())
+  businessId            String
+  nombre                String
+  email                 String?
+  telefono              String?
+  direccion             String?
   /// OR-B4-052 (stage D1): the supplier's tax and commercial data.
-  cuit                String?
-  condicionIva        CondicionIva?
+  cuit                  String?
+  condicionIva          CondicionIva?
   /// Days to pay: 0 is cash, 30 is «30 días».
-  plazoPagoDias       Int?
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-  Compra              Compra[]
-  DevolucionProveedor DevolucionProveedor[]
-  PagoProveedor       PagoProveedor[]
-  ProductoProveedor   ProductoProveedor[]
-  Empresa             Empresa               @relation(fields: [businessId], references: [id])
+  plazoPagoDias         Int?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  Compra                Compra[]
+  DevolucionProveedor   DevolucionProveedor[]
+  PagoProveedor         PagoProveedor[]
+  ProductoProveedor     ProductoProveedor[]
+  /// SSD-INV-QR-001: supplier codes kept as product identifiers.
+  IdentificadorProducto IdentificadorProducto[]
+  Empresa               Empresa                 @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, nombre])
   @@unique([businessId, id])
@@ -1782,15 +1798,17 @@ model Tipo {
 /// Deleting a whole business deletes its locations (OR-B4-050, the only exception to ADR-DAT-020
 /// D3); a location that still holds lots cannot be deleted.
 model Ubicacion {
-  id         String   @id @default(uuid())
-  businessId String
-  nombre     String
-  principal  Boolean  @default(false)
-  activo     Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  Empresa    Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  Lote       Lote[]
+  id               String             @id @default(uuid())
+  businessId       String
+  nombre           String
+  principal        Boolean            @default(false)
+  activo           Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  Empresa          Empresa            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Lote             Lote[]
+  /// SSD-INV-QR-001: inventory sessions counted here (D-INV-03 A: only the main one for now).
+  SesionInventario SesionInventario[]
 
   @@unique([businessId, id])
   @@unique([businessId, nombre])
@@ -1882,6 +1900,10 @@ model Usuario {
   NotificationPreference                           NotificationPreference[]
   NotificationDigest                               NotificationDigest[]
   EmailPreference                                  EmailPreference?         @relation("EmailPreference_usuario")
+  /// SSD-INV-QR-001: who created a print job, opened an inventory session or read a code.
+  TrabajoImpresion                                 TrabajoImpresion[]
+  SesionInventario                                 SesionInventario[]
+  LecturaInventario                                LecturaInventario[]
 
   @@unique([businessId, id])
 }
@@ -3681,4 +3703,225 @@ model CreatorBlock {
 
   @@id([userId, comercioId])
   @@index([comercioId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// SSD-INV-QR-001 — identificación QR, etiquetas e inventario por escaneo. Extends the catalog and
+// inventory domains: no new product, location or stock-movement tables. Stock still lives in
+// Lote and changes only through MovimientoStock, written by StockEntriesService when a session
+// is approved (the same path as the physical count, OR-B4-046 D8).
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/// SSD-INV-QR-001 §4: what kind of code identifies a product.
+enum TipoIdentificador {
+  /// The Wapsell QR: an opaque token, unique across Wapsell (partial index), never reused.
+  QR_WAPSELL
+  EAN13
+  EAN8
+  UPC
+  GTIN14
+  /// A supplier's own code (kept with its supplier when known).
+  PROVEEDOR
+  /// Any other code the business uses (an old system's code, a shelf code).
+  OTRO
+}
+
+/// SSD-INV-QR-001 §4.3 rule 3: where an identifier came from.
+enum OrigenIdentificador {
+  WAPSELL
+  FABRICANTE
+  PROVEEDOR
+  NEGOCIO
+}
+
+/// SSD-INV-QR-001 §4: the identifiers of a product beyond Producto.codigoInterno,
+/// Producto.codigoBarras and Presentacion.codigoBarras, which stay where they are and are read by
+/// the same resolver. A product has at most one active Wapsell QR (partial unique index); a value,
+/// active or not, is never given to another product of the business (rule 5).
+model IdentificadorProducto {
+  id                   String                 @id @default(uuid())
+  businessId           String
+  productoId           String
+  tipo                 TipoIdentificador
+  /// Normalized: the token for QR_WAPSELL, digits for a GTIN, upper case for the rest.
+  valor                String
+  origen               OrigenIdentificador
+  proveedorId          String?
+  activo               Boolean                @default(true)
+  desactivadoAt        DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  Empresa              Empresa                @relation(fields: [businessId], references: [id])
+  Producto             Producto               @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Proveedor            Proveedor?             @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  TrabajoImpresionItem TrabajoImpresionItem[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, tipo, valor])
+  @@index([businessId, productoId])
+}
+
+/// SSD-INV-QR-001 §12.1: CREADO → ENVIADO (sent to the printer) → ACEPTADO (the print agent took
+/// it) → COMPLETADO (only when the device confirms it). FALLIDO can be retried.
+enum EstadoImpresion {
+  CREADO
+  ENVIADO
+  ACEPTADO
+  COMPLETADO
+  FALLIDO
+}
+
+/// SSD-INV-QR-001 §8: a batch of labels for a thermal printer. Printing never creates another QR:
+/// each line points at the product's QR, created once if it had none.
+model TrabajoImpresion {
+  id                   String                 @id @default(uuid())
+  businessId           String
+  estado               EstadoImpresion        @default(CREADO)
+  /// Paper width in millimetres: 58 or 80.
+  anchoPapel           Int
+  /// How it was sent: NAVEGADOR (the browser's print dialog) for now.
+  medio                String                 @default("NAVEGADOR")
+  impresora            String?
+  totalEtiquetas       Int
+  /// Labels the device confirmed, when it can tell (§8.4).
+  etiquetasConfirmadas Int?
+  intentos             Int                    @default(0)
+  error                String?
+  /// The client's key for this job: a retried request returns the same job.
+  claveIdempotencia    String
+  creadoPorId          String
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  Empresa              Empresa                @relation(fields: [businessId], references: [id])
+  CreadoPor            Usuario                @relation(fields: [businessId, creadoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Items                TrabajoImpresionItem[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, claveIdempotencia])
+  @@index([businessId, createdAt])
+}
+
+/// SSD-INV-QR-001 §9: one product of a print job and how many copies of its label.
+model TrabajoImpresionItem {
+  id              String                @id @default(uuid())
+  businessId      String
+  trabajoId       String
+  productoId      String
+  identificadorId String
+  copias          Int
+  Empresa         Empresa               @relation(fields: [businessId], references: [id])
+  Trabajo         TrabajoImpresion      @relation(fields: [businessId, trabajoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto        Producto              @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Identificador   IdentificadorProducto @relation(fields: [businessId, identificadorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([trabajoId, productoId])
+}
+
+/// SSD-INV-QR-001 §12.2: ABIERTA (counting) → CERRADA (count finished, theoretical stock taken) →
+/// APROBADA (the differences became stock movements). CERRADA can go back to ABIERTA to recount;
+/// ABIERTA or CERRADA can be ANULADA. APROBADA and ANULADA are final.
+enum EstadoSesionInventario {
+  ABIERTA
+  CERRADA
+  APROBADA
+  ANULADA
+}
+
+/// SSD-INV-QR-001 §7: an inventory session. Counting never changes the stock; approving it does,
+/// once, through the physical count (StockEntriesService), which refuses it if the stock changed
+/// since the session was closed.
+model SesionInventario {
+  id               String                 @id @default(uuid())
+  businessId       String
+  /// D-INV-03 A: the business's main location for now.
+  ubicacionId      String
+  estado           EstadoSesionInventario @default(ABIERTA)
+  nota             String?
+  creadaPorId      String
+  cerradaPorId     String?
+  cerradaAt        DateTime?
+  aprobadaPorId    String?
+  aprobadaAt       DateTime?
+  anuladaPorId     String?
+  anuladaAt        DateTime?
+  /// The referenciaId of the stock movements its approval wrote.
+  referenciaAjuste String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  Empresa          Empresa                @relation(fields: [businessId], references: [id])
+  Ubicacion        Ubicacion              @relation(fields: [businessId, ubicacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  CreadaPor        Usuario                @relation(fields: [businessId, creadaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Conteos          ConteoInventario[]
+  Lecturas         LecturaInventario[]
+
+  @@unique([businessId, id])
+  @@index([businessId, estado])
+  @@index([businessId, createdAt])
+}
+
+/// SSD-INV-QR-001 §9: what a session counted of a product, in base units. The theoretical stock is
+/// taken when the session closes.
+model ConteoInventario {
+  id              String              @id @default(uuid())
+  businessId      String
+  sesionId        String
+  productoId      String
+  cantidadContada Decimal             @db.Decimal(18, 4)
+  cantidadTeorica    Decimal?            @db.Decimal(18, 4)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  Empresa         Empresa             @relation(fields: [businessId], references: [id])
+  Sesion          SesionInventario    @relation(fields: [businessId, sesionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto        Producto            @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Lecturas        LecturaInventario[]
+
+  @@unique([businessId, id])
+  @@unique([sesionId, productoId])
+}
+
+/// SSD-INV-QR-001 §7.1: how a read or a correction reached a count.
+enum TipoLecturaInventario {
+  ESCANEO
+  MANUAL
+  CORRECCION
+}
+
+/// SSD-INV-QR-001 §16: where a read came from.
+enum FuenteLectura {
+  CAMARA
+  LECTOR
+  TECLADO
+}
+
+/// SSD-INV-QR-001 §9: every read and correction of a session, never changed (the history of each
+/// count). The client's key makes a retried read count once.
+model LecturaInventario {
+  id                 String                @id @default(uuid())
+  businessId         String
+  sesionId           String
+  conteoId           String
+  productoId         String
+  presentacionId     String?
+  tipo               TipoLecturaInventario
+  fuente             FuenteLectura
+  /// What was read, as normalized by the resolver (null for a correction typed on the count).
+  codigoLeido        String?
+  tipoIdentificador  TipoIdentificador?
+  /// What the read added to the count, in base units (negative for a correction that lowers it).
+  cantidad           Decimal               @db.Decimal(18, 4)
+  cantidadResultante Decimal               @db.Decimal(18, 4)
+  motivo             String?
+  dispositivoId      String?
+  claveIdempotencia  String
+  usuarioId          String
+  createdAt          DateTime              @default(now())
+  Empresa            Empresa               @relation(fields: [businessId], references: [id])
+  Sesion             SesionInventario      @relation(fields: [businessId, sesionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Conteo             ConteoInventario      @relation(fields: [businessId, conteoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto           Producto              @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Presentacion       Presentacion?         @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario            Usuario               @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, claveIdempotencia])
+  @@index([sesionId, createdAt])
 }

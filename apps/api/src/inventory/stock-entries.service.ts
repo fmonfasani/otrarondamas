@@ -326,170 +326,176 @@ export class StockEntriesService {
    */
   async count(companyId: string, dto: StockCountDto, userId: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    const countId = randomUUID();
-    const note = dto.nota?.trim();
-    const reason = note ? `${COUNT_REASON}: ${note}` : COUNT_REASON;
     try {
-      return await db.$transaction(
-        async (tx) => {
-          const products = await this.productsOf(
-            tx,
-            dto.items.map((i) => i.productoId),
-          );
-          const lots: LotRow[] = await tx.lote.findMany({
-            where: { productoId: { in: [...products.keys()] } },
-            select: {
-              id: true,
-              productoId: true,
-              numeroLote: true,
-              vencimiento: true,
-              cantidad: true,
-              createdAt: true,
-            },
-          });
-          const lines = this.linesOf(dto.items, products, lots);
-          const changed = lines.filter(
-            (line) =>
-              !line.current
-                .toDecimalPlaces(4)
-                .equals(new Prisma.Decimal(line.item.cantidadSistema).toDecimalPlaces(4)),
-          );
-          if (changed.length > 0) {
-            const names = changed.map((l) => `«${l.product.nombre}» (ahora ${qty(l.current)})`);
-            throw new ConflictException(
-              `El stock cambió mientras contabas: ${namesOf(names)}. Actualizá la planilla y volvé a contar esos productos.`,
-            );
-          }
-
-          const now = new Date();
-          const found = new Map<string, number>();
-          const audit: AuditEntry[] = [];
-          const differences: Array<{
-            productoId: string;
-            nombre: string;
-            lote: string | null;
-            sistema: number;
-            contado: number;
-            diferencia: number;
-          }> = [];
-          for (const line of lines) {
-            const { item, product } = line;
-            const counted = new Prisma.Decimal(item.cantidadContada);
-            const difference = counted.minus(line.current);
-            if (difference.isZero()) continue;
-            let lotLabel: string | null = line.lot?.numeroLote ?? null;
-
-            if (line.lot) {
-              const lot = line.lot;
-              const set = await tx.lote.updateMany({
-                where: { id: lot.id, businessId: companyId, cantidad: line.current },
-                data: { cantidad: counted },
-              });
-              if (set.count !== 1) {
-                throw new ConflictException(
-                  `El stock de «${product.nombre}» cambió mientras contabas. Actualizá la planilla y volvé a contar.`,
-                );
-              }
-              const expired =
-                difference.isNegative() && lot.vencimiento !== null && lot.vencimiento <= now;
-              await this.movement(tx, companyId, userId, product, lot.id, difference, reason, {
-                referenceId: countId,
-                expired,
-              });
-            } else if (item.vencimiento) {
-              const row = (found.get(product.id) ?? 0) + 1;
-              found.set(product.id, row);
-              const lot = await tx.lote.create({
-                data: {
-                  businessId: companyId,
-                  productoId: product.id,
-                  numeroLote: item.numeroLote?.trim() || lotName('CONTEO', countId, row, now),
-                  vencimiento: new Date(item.vencimiento),
-                  cantidad: counted,
-                },
-              });
-              lotLabel = lot.numeroLote;
-              await this.movement(tx, companyId, userId, product, lot.id, difference, reason, {
-                referenceId: countId,
-              });
-            } else if (difference.isNegative()) {
-              // What is missing leaves like a sale would: the oldest first (FIFO).
-              await this.inventory.deductStock(
-                tx,
-                companyId,
-                product.id,
-                difference.abs().toNumber(),
-                reason,
-                countId,
-                userId,
-              );
-            } else {
-              // What appeared goes to the newest lot; a product without lots gets its first one.
-              const newest = lots
-                .filter((l) => l.productoId === product.id)
-                .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-              let lotId: string;
-              if (newest) {
-                const added = await tx.lote.updateMany({
-                  where: { id: newest.id, businessId: companyId },
-                  data: { cantidad: { increment: difference } },
-                });
-                if (added.count !== 1) {
-                  throw new ConflictException(
-                    `El stock de «${product.nombre}» cambió mientras contabas. Actualizá la planilla y volvé a contar.`,
-                  );
-                }
-                lotId = newest.id;
-              } else {
-                const lot = await tx.lote.create({
-                  data: {
-                    businessId: companyId,
-                    productoId: product.id,
-                    numeroLote: lotName('CONTEO', countId, 1, now),
-                    vencimiento: null,
-                    cantidad: difference,
-                  },
-                });
-                lotId = lot.id;
-              }
-              await this.movement(tx, companyId, userId, product, lotId, difference, reason, {
-                referenceId: countId,
-              });
-            }
-
-            const lotPart = lotLabel ? { lote: lotLabel } : {};
-            audit.push({
-              accion: 'STOCK_CONTEO',
-              entidad: 'Producto',
-              entidadId: product.id,
-              antes: { nombre: product.nombre, ...lotPart, cantidad: qty(line.current) },
-              despues: { nombre: product.nombre, ...lotPart, cantidad: qty(counted) },
-              motivo: reason,
-            });
-            differences.push({
-              productoId: product.id,
-              nombre: product.nombre,
-              lote: lotLabel,
-              sistema: qty(line.current),
-              contado: qty(counted),
-              diferencia: qty(difference),
-            });
-          }
-          if (audit.length > 0) {
-            await recordAuditMany(tx, companyId, userId, audit);
-          }
-          return {
-            referenciaId: countId,
-            contados: lines.length,
-            ajustados: differences.length,
-            diferencias: differences,
-          };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+      return await db.$transaction((tx) => this.countIn(tx, companyId, dto, userId), {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
     } catch (error) {
       rethrowAsConflict(error);
     }
+  }
+
+  /**
+   * The count itself, inside the caller's transaction (which must be SERIALIZABLE). SSD-INV-QR-001:
+   * approving an inventory session applies its counts through here, in the same transaction that
+   * marks the session approved, so a session never adjusts the stock twice.
+   */
+  async countIn(tx: CompanyScopedTx, companyId: string, dto: StockCountDto, userId: string) {
+    const countId = randomUUID();
+    const note = dto.nota?.trim();
+    const reason = note ? `${COUNT_REASON}: ${note}` : COUNT_REASON;
+    const products = await this.productsOf(
+      tx,
+      dto.items.map((i) => i.productoId),
+    );
+    const lots: LotRow[] = await tx.lote.findMany({
+      where: { productoId: { in: [...products.keys()] } },
+      select: {
+        id: true,
+        productoId: true,
+        numeroLote: true,
+        vencimiento: true,
+        cantidad: true,
+        createdAt: true,
+      },
+    });
+    const lines = this.linesOf(dto.items, products, lots);
+    const changed = lines.filter(
+      (line) =>
+        !line.current
+          .toDecimalPlaces(4)
+          .equals(new Prisma.Decimal(line.item.cantidadSistema).toDecimalPlaces(4)),
+    );
+    if (changed.length > 0) {
+      const names = changed.map((l) => `«${l.product.nombre}» (ahora ${qty(l.current)})`);
+      throw new ConflictException(
+        `El stock cambió mientras contabas: ${namesOf(names)}. Actualizá la planilla y volvé a contar esos productos.`,
+      );
+    }
+
+    const now = new Date();
+    const found = new Map<string, number>();
+    const audit: AuditEntry[] = [];
+    const differences: Array<{
+      productoId: string;
+      nombre: string;
+      lote: string | null;
+      sistema: number;
+      contado: number;
+      diferencia: number;
+    }> = [];
+    for (const line of lines) {
+      const { item, product } = line;
+      const counted = new Prisma.Decimal(item.cantidadContada);
+      const difference = counted.minus(line.current);
+      if (difference.isZero()) continue;
+      let lotLabel: string | null = line.lot?.numeroLote ?? null;
+
+      if (line.lot) {
+        const lot = line.lot;
+        const set = await tx.lote.updateMany({
+          where: { id: lot.id, businessId: companyId, cantidad: line.current },
+          data: { cantidad: counted },
+        });
+        if (set.count !== 1) {
+          throw new ConflictException(
+            `El stock de «${product.nombre}» cambió mientras contabas. Actualizá la planilla y volvé a contar.`,
+          );
+        }
+        const expired =
+          difference.isNegative() && lot.vencimiento !== null && lot.vencimiento <= now;
+        await this.movement(tx, companyId, userId, product, lot.id, difference, reason, {
+          referenceId: countId,
+          expired,
+        });
+      } else if (item.vencimiento) {
+        const row = (found.get(product.id) ?? 0) + 1;
+        found.set(product.id, row);
+        const lot = await tx.lote.create({
+          data: {
+            businessId: companyId,
+            productoId: product.id,
+            numeroLote: item.numeroLote?.trim() || lotName('CONTEO', countId, row, now),
+            vencimiento: new Date(item.vencimiento),
+            cantidad: counted,
+          },
+        });
+        lotLabel = lot.numeroLote;
+        await this.movement(tx, companyId, userId, product, lot.id, difference, reason, {
+          referenceId: countId,
+        });
+      } else if (difference.isNegative()) {
+        // What is missing leaves like a sale would: the oldest first (FIFO).
+        await this.inventory.deductStock(
+          tx,
+          companyId,
+          product.id,
+          difference.abs().toNumber(),
+          reason,
+          countId,
+          userId,
+        );
+      } else {
+        // What appeared goes to the newest lot; a product without lots gets its first one.
+        const newest = lots
+          .filter((l) => l.productoId === product.id)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+        let lotId: string;
+        if (newest) {
+          const added = await tx.lote.updateMany({
+            where: { id: newest.id, businessId: companyId },
+            data: { cantidad: { increment: difference } },
+          });
+          if (added.count !== 1) {
+            throw new ConflictException(
+              `El stock de «${product.nombre}» cambió mientras contabas. Actualizá la planilla y volvé a contar.`,
+            );
+          }
+          lotId = newest.id;
+        } else {
+          const lot = await tx.lote.create({
+            data: {
+              businessId: companyId,
+              productoId: product.id,
+              numeroLote: lotName('CONTEO', countId, 1, now),
+              vencimiento: null,
+              cantidad: difference,
+            },
+          });
+          lotId = lot.id;
+        }
+        await this.movement(tx, companyId, userId, product, lotId, difference, reason, {
+          referenceId: countId,
+        });
+      }
+
+      const lotPart = lotLabel ? { lote: lotLabel } : {};
+      audit.push({
+        accion: 'STOCK_CONTEO',
+        entidad: 'Producto',
+        entidadId: product.id,
+        antes: { nombre: product.nombre, ...lotPart, cantidad: qty(line.current) },
+        despues: { nombre: product.nombre, ...lotPart, cantidad: qty(counted) },
+        motivo: reason,
+      });
+      differences.push({
+        productoId: product.id,
+        nombre: product.nombre,
+        lote: lotLabel,
+        sistema: qty(line.current),
+        contado: qty(counted),
+        diferencia: qty(difference),
+      });
+    }
+    if (audit.length > 0) {
+      await recordAuditMany(tx, companyId, userId, audit);
+    }
+    return {
+      referenciaId: countId,
+      contados: lines.length,
+      ajustados: differences.length,
+      diferencias: differences,
+    };
   }
 
   /** Each counted row with what it counts (a lot, a found lot or the whole product) and its stock now. */

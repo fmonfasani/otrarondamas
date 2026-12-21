@@ -38,6 +38,7 @@ import {
   requirePhotoDir,
   sendPhoto,
 } from '../catalog/product-photos.service';
+import { ProductIdentificationService } from '../catalog/product-identification.service';
 import { photoPath } from '../catalog/product-photos';
 import { brandOf, publicBrand } from '../negocio/marca';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
@@ -71,6 +72,7 @@ export class PublicStoreController {
     private readonly checkout: MercadoPagoCheckoutService,
     private readonly returns: DevolucionesService,
     private readonly addresses: AddressesService,
+    private readonly identification: ProductIdentificationService,
   ) {}
 
   private async companyId(businessSlug: string): Promise<string> {
@@ -227,6 +229,18 @@ export class PublicStoreController {
     @Param('productoId') productId: string,
   ) {
     return this.storeCatalog.product(await this.companyId(businessSlug), productId);
+  }
+
+  /**
+   * GET /:slug/tienda/qr/:token — SSD-INV-QR-001 §4.2: where the QR of a product label leads.
+   * Only an active, published product of this store answers with its id; anything else answers
+   * «no disponible», without saying why (§13: the QR shows no private data).
+   */
+  @Public()
+  @Get('qr/:token')
+  async qr(@Param('businessSlug') businessSlug: string, @Param('token') token: string) {
+    if (!/^[0-9A-Za-z]{1,16}$/.test(token)) return { disponible: false };
+    return this.identification.publicTarget(await this.companyId(businessSlug), token);
   }
 
   @Public()

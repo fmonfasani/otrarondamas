@@ -1407,3 +1407,48 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-base-catalogs__picker, .ws-base-catalogs__group { display: grid; gap: var(--space-8); }
 .ws-base-catalogs__picker { gap: var(--space-16); margin-bottom: var(--space-16); }
 .ws-base-catalogs__group h2 { margin: 0; }
+
+/* ---------------------------------------------- Marco estándar v1.1 §3.2: listado + detalle 7/5.
+   One shared class (panel-layout §5); a screen without a detail panel uses the full width. */
+.ws-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); align-items: start; }
+.ws-workspace > * { min-width: 0; }
+@media (min-width: 1280px) {
+  .ws-workspace { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+
+/* ---------------------------------------------- SSD-INV-QR-001: etiquetas e inventario por escaneo */
+.ws-ident__codes { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.ws-ident__code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.ws-ident__qr { display: flex; align-items: center; gap: var(--space-16); flex-wrap: wrap; }
+.ws-ident__qr img { width: 140px; height: 140px; border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-card); }
+.ws-ident__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-ident__actions .ws-button { width: auto; }
+.ws-copies { width: 72px; min-height: 36px; padding: 0 var(--space-8); border: 1px solid var(--text-muted); border-radius: var(--radius-control); text-align: right; font-family: var(--font-sans); }
+
+.ws-scan { display: flex; flex-direction: column; gap: var(--space-12); }
+.ws-scan__row { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: flex-end; }
+.ws-scan__row .ws-field { flex: 1 1 220px; width: auto; }
+.ws-scan__row .ws-field--qty { flex: 0 1 120px; }
+.ws-scan__row .ws-button { width: auto; }
+.ws-scan__last { padding: var(--space-12) var(--space-16); border-radius: var(--radius-control); background: var(--background-subtle); font-weight: 600; }
+.ws-scan__video { width: 100%; max-width: 420px; aspect-ratio: 4 / 3; border-radius: var(--radius-control); background: var(--text-primary); object-fit: cover; }
+.ws-table tr.is-changed td { background: var(--badge-warning-bg); }
+
+/* Labels for a thermal printer (§8.2): one label after another on a continuous roll, with a cut line.
+   The sheet is as wide as the paper; the browser's print dialog sends it to the ticketera. */
+.ws-labels { display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--surface-card); }
+.ws-label {
+  display: flex; flex-direction: column; align-items: center; gap: 1.5mm;
+  width: var(--label-width, 58mm); padding: 3mm 2mm; border-bottom: 1px dashed var(--text-primary);
+  color: var(--text-primary); font-family: var(--font-sans); text-align: center; break-inside: avoid;
+}
+.ws-label__brand { font-size: 8pt; font-weight: 700; letter-spacing: 1px; }
+.ws-label__name { font-size: 10pt; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.ws-label__sku, .ws-label__code { font-size: 8pt; font-family: var(--font-mono, ui-monospace, monospace); }
+.ws-label__qr { width: var(--label-qr, 30mm); height: var(--label-qr, 30mm); image-rendering: pixelated; }
+@media print {
+  @page { margin: 0; }
+  .ws-print-area .ws-labels { position: absolute; inset: 0 auto auto 0; visibility: visible; }
+  .ws-print-area .ws-labels * { visibility: visible; }
+  .ws-print-area .ws-label { border-bottom-color: black; color: black; }
+}

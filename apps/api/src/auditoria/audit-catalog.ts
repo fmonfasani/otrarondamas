@@ -49,6 +49,16 @@ export type AuditAction =
   | 'STOCK_AJUSTE'
   | 'STOCK_CARGA_INICIAL'
   | 'STOCK_CONTEO'
+  // SSD-INV-QR-001: product identification, labels and inventory by scanning.
+  | 'PRODUCTO_QR_GENERADO'
+  | 'PRODUCTO_IDENTIFICADOR_AGREGADO'
+  | 'PRODUCTO_IDENTIFICADOR_DESACTIVADO'
+  | 'ETIQUETAS_IMPRESION'
+  | 'INVENTARIO_SESION_INICIADA'
+  | 'INVENTARIO_SESION_CERRADA'
+  | 'INVENTARIO_SESION_REABIERTA'
+  | 'INVENTARIO_SESION_APROBADA'
+  | 'INVENTARIO_SESION_ANULADA'
   | 'PEDIDO_ESTADO'
   | 'PEDIDOS_PAUSADOS'
   | 'PEDIDOS_REANUDADOS'
@@ -119,6 +129,18 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   STOCK_AJUSTE: { tema: 'stock', nombre: 'Ajustó el stock' },
   STOCK_CARGA_INICIAL: { tema: 'stock', nombre: 'Cargó el stock inicial' },
   STOCK_CONTEO: { tema: 'stock', nombre: 'Registró un conteo físico' },
+  PRODUCTO_QR_GENERADO: { tema: 'stock', nombre: 'Generó el QR de un producto' },
+  PRODUCTO_IDENTIFICADOR_AGREGADO: { tema: 'stock', nombre: 'Asoció un código a un producto' },
+  PRODUCTO_IDENTIFICADOR_DESACTIVADO: {
+    tema: 'stock',
+    nombre: 'Desactivó un código de un producto',
+  },
+  ETIQUETAS_IMPRESION: { tema: 'stock', nombre: 'Preparó etiquetas para imprimir' },
+  INVENTARIO_SESION_INICIADA: { tema: 'stock', nombre: 'Empezó un inventario por escaneo' },
+  INVENTARIO_SESION_CERRADA: { tema: 'stock', nombre: 'Terminó de contar un inventario' },
+  INVENTARIO_SESION_REABIERTA: { tema: 'stock', nombre: 'Volvió a contar un inventario' },
+  INVENTARIO_SESION_APROBADA: { tema: 'stock', nombre: 'Aprobó los ajustes de un inventario' },
+  INVENTARIO_SESION_ANULADA: { tema: 'stock', nombre: 'Anuló un inventario' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },
