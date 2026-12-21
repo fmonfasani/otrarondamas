@@ -317,6 +317,7 @@ export default function InventoryPage() {
                 <summary>Ajustar stock</summary>
                 <Form method="post" className="ws-form" key={data.movements.length}>
                   <input type="hidden" name="intent" value="adjust" />
+                  <input type="hidden" name="unidadBase" value={selected?.unidadBase ?? ''} />
                   <label className="ws-field">
                     <span className="ws-field__label">Lote</span>
                     <span className="ws-field__control">
@@ -339,7 +340,7 @@ export default function InventoryPage() {
                     </label>
                     <label className="ws-field">
                       <span className="ws-field__label">Cantidad</span>
-                      <span className="ws-field__control"><input name="cantidad" inputMode="numeric" required /></span>
+                      <span className="ws-field__control"><input name="cantidad" inputMode="decimal" required /></span>
                     </label>
                   </div>
                   <label className="ws-field">
