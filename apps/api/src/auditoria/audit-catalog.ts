@@ -80,6 +80,7 @@ export type AuditAction =
   | 'AUDITORIA_EXPORTADA'
   | 'VENTA_ANULADA'
   | 'VENTAS_TOPE_DESCUENTO'
+  | 'INVENTARIO_AVISO_VENCIMIENTO'
   | 'MFA_ACTIVADO'
   | 'MFA_DESACTIVADO'
   | 'MFA_RESETEADO'
@@ -148,6 +149,10 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   AUDITORIA_EXPORTADA: { tema: 'otros', nombre: 'Descargó la auditoría' },
   VENTA_ANULADA: { tema: 'ventas', nombre: 'Anuló una venta' },
   VENTAS_TOPE_DESCUENTO: { tema: 'ventas', nombre: 'Cambió el tope de descuento manual' },
+  INVENTARIO_AVISO_VENCIMIENTO: {
+    tema: 'stock',
+    nombre: 'Cambió con cuántos días de anticipación avisa los vencimientos',
+  },
   MFA_ACTIVADO: { tema: 'accesos', nombre: 'Activó la verificación en dos pasos' },
   MFA_DESACTIVADO: { tema: 'accesos', nombre: 'Desactivó la verificación en dos pasos' },
   MFA_RESETEADO: { tema: 'accesos', nombre: 'Reseteó la verificación en dos pasos de alguien' },
