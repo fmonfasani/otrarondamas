@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_RED_Evento" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_RED_Evento"><bpmn:participant id="Part_Proc_RED_Evento" name="RED · Evento del ERP a la Red por el outbox (TO-BE)" processRef="Proc_RED_Evento"/></bpmn:collaboration>
+  <bpmn:process id="Proc_RED_Evento" name="RED · Evento del ERP a la Red por el outbox (TO-BE)" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_RED_Evento">
+      <bpmn:lane id="L_E" name="ERP (ventas y pedidos)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_tx</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_resp</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_O" name="Outbox y worker">
+        <bpmn:flowNodeRef>t_take</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_send</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_rein</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_fall</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_R" name="Módulo de la Red">
+        <bpmn:flowNodeRef>g_dup</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_dup</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_apl</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Hecho del ERP (venta cerrada, pedido pagado)">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="t_tx" name="Escribe el hecho y el evento en la misma transacción">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_resp" name="Responde al usuario sin esperar a la Red">
+      <bpmn:incoming>F_1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_take" name="Worker toma el evento pendiente (SKIP LOCKED)">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_send" name="Entrega a cada suscriptor">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_dup" name="¿event_id ya procesado?">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_dup" name="Lo ignora">
+      <bpmn:incoming>F_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_apl" name="Aplica la regla del módulo y guarda el event_id">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_ok" name="¿Salió bien?">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_ent" name="Evento ENTREGADO">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ent" name="Entregado">
+      <bpmn:incoming>F_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="g_rein" name="¿Quedan reintentos?">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_fall" name="FALLIDO, reproceso manual">
+      <bpmn:incoming>F_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_tx"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_tx" targetRef="e_resp"/>
+    <bpmn:sequenceFlow id="F_2" name="después del commit" sourceRef="t_tx" targetRef="t_take"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_take" targetRef="t_send"/>
+    <bpmn:sequenceFlow id="F_4" sourceRef="t_send" targetRef="g_dup"/>
+    <bpmn:sequenceFlow id="F_5" name="Sí" sourceRef="g_dup" targetRef="e_dup"/>
+    <bpmn:sequenceFlow id="F_6" name="No" sourceRef="g_dup" targetRef="t_apl"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_apl" targetRef="g_ok"/>
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_ok" targetRef="t_ent"/>
+    <bpmn:sequenceFlow id="F_9" name="No" sourceRef="g_ok" targetRef="g_rein"/>
+    <bpmn:sequenceFlow id="F_10" sourceRef="t_ent" targetRef="e_ent"/>
+    <bpmn:sequenceFlow id="F_11" name="Sí" sourceRef="g_rein" targetRef="t_take"/>
+    <bpmn:sequenceFlow id="F_12" name="No" sourceRef="g_rein" targetRef="e_fall"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_RED_Evento"><bpmndi:BPMNPlane id="Plane_Proc_RED_Evento" bpmnElement="Collab_Proc_RED_Evento">
+    <bpmndi:BPMNShape id="Part_Proc_RED_Evento_di" bpmnElement="Part_Proc_RED_Evento" isHorizontal="true"><dc:Bounds x="0" y="0" width="1640" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_E_di" bpmnElement="L_E" isHorizontal="true"><dc:Bounds x="30" y="0" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_O_di" bpmnElement="L_O" isHorizontal="true"><dc:Bounds x="30" y="180" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_R_di" bpmnElement="L_R" isHorizontal="true"><dc:Bounds x="30" y="360" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_tx_di" bpmnElement="t_tx"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_resp_di" bpmnElement="e_resp"><dc:Bounds x="462" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_take_di" bpmnElement="t_take"><dc:Bounds x="420" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_send_di" bpmnElement="t_send"><dc:Bounds x="590" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_dup_di" bpmnElement="g_dup" isMarkerVisible="true"><dc:Bounds x="795" y="425" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_dup_di" bpmnElement="e_dup"><dc:Bounds x="972" y="336" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_apl_di" bpmnElement="t_apl"><dc:Bounds x="930" y="463" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_ok_di" bpmnElement="g_ok" isMarkerVisible="true"><dc:Bounds x="1135" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ent_di" bpmnElement="t_ent"><dc:Bounds x="1270" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ent_di" bpmnElement="e_ent"><dc:Bounds x="1482" y="204" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_rein_di" bpmnElement="g_rein" isMarkerVisible="true"><dc:Bounds x="1305" y="341" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_fall_di" bpmnElement="e_fall"><dc:Bounds x="1482" y="348" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="462" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="370" y="90"/><di:waypoint x="395" y="90"/><di:waypoint x="395" y="270"/><di:waypoint x="420" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="540" y="270"/><di:waypoint x="590" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="710" y="270"/><di:waypoint x="752" y="270"/><di:waypoint x="752" y="450"/><di:waypoint x="795" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="845" y="450"/><di:waypoint x="908" y="450"/><di:waypoint x="908" y="354"/><di:waypoint x="972" y="354"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="845" y="450"/><di:waypoint x="888" y="450"/><di:waypoint x="888" y="498"/><di:waypoint x="930" y="498"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1050" y="498"/><di:waypoint x="1092" y="498"/><di:waypoint x="1092" y="270"/><di:waypoint x="1135" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1185" y="270"/><di:waypoint x="1228" y="270"/><di:waypoint x="1228" y="222"/><di:waypoint x="1270" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1185" y="270"/><di:waypoint x="1245" y="270"/><di:waypoint x="1245" y="366"/><di:waypoint x="1305" y="366"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1390" y="222"/><di:waypoint x="1482" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1330" y="341"/><di:waypoint x="1330" y="210"/><di:waypoint x="480" y="210"/><di:waypoint x="480" y="235"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1355" y="366"/><di:waypoint x="1482" y="366"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
