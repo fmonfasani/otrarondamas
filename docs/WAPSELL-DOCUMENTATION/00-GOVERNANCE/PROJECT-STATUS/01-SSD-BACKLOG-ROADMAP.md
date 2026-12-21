@@ -29,19 +29,24 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-20, contando los PRs de documentación #613 a #630 y #632)
+## Resumen (2026-12-21, contando los PRs de documentación #633 a #643)
 
-Los conteos suponen mergeados los PRs #613 a #630 y #632, que pasan 19 módulos al esqueleto `ssd-modulo` (cada uno cambia solo su fila). Mientras no se mergeen, la tabla de abajo muestra el nivel anterior en esas filas.
+Los conteos suponen mergeados los PRs #633 a #643 (cada uno cambia solo su fila). Mientras no se mergeen, la tabla de abajo muestra el nivel anterior en esas filas.
 
-| Nivel SSD | Módulos | Antes (2026-12-17) |
+| Nivel SSD | Módulos | Antes (2026-12-20) |
 |---|---|---|
-| 🟩 Completo | 25 | 6 |
-| 🟧 Compacto | 3 (M03 RED-000, M04 IAM-002, M13 adenda ORD/SAL) | 5 |
-| 🟨 SPEC base | 0 | 17 |
-| ⬜ No escrito | 9 | 9 |
+| 🟩 Completo | 34 | 25 |
+| ↪ Absorbido (PROPUESTO en #635) | 3 (M04 IAM-002 en M02, M13 adenda ORD/SAL en M01/M12, M36 adenda PI en M22) | — |
+| 🟧 Compacto | 0 | 3 |
+| 🟨 SPEC base | 0 | 0 |
+| ⬜ No escrito | 0 | 9 |
 | **Total** | **37** | **37** |
 
-Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se absorben en Identidad (M02) y Pedidos (M01). Los 9 ⬜ son documentos nuevos por escribir, no actualizaciones.
+Qué falta para cerrar el circuito de documentación:
+- **El Owner decide** si M04, M13 y M36 quedan absorbidos (sugerido) o se completan como documentos propios (#635).
+- La fila M19 vuelve a 🟩 con #633 (se había perdido al unir ramas).
+- Tres partes del producto que **existen y no tienen SPEC**: Explorar (D-EXP-06 en SSD-EXP-RED-001), Ofertas y Fidelización (D-OFL-07 en SSD-OFF-LOY-RED-001). Si se aprueban, suman filas nuevas.
+- Los documentos nuevos de M15, M16, M24, M25, M35 y M37 describen módulos **sin código AS-IS**: son TO-BE. M26 y M34 tienen una parte que existe (Explorar, valoraciones de pedidos) y otra TO-BE. Cada uno lo dice en su §1 y §11.
 
 | Prioridad | Módulos |
 |---|---|
