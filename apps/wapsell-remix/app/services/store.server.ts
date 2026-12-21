@@ -84,6 +84,10 @@ export async function fetchSuggestions(slug: string, q: string): Promise<Suggest
 export const fetchStoreProduct = (slug: string, productoId: string) =>
   publicGet<StoreProductDetail>(storePath(slug, `/productos/${encodeURIComponent(productoId)}`));
 
+/** SSD-INV-QR-001 §4.2: where the QR of a product label leads (only an active, published product). */
+export const fetchStoreQr = (slug: string, token: string) =>
+  publicGet<{ disponible: boolean; productoId?: string }>(storePath(slug, `/qr/${encodeURIComponent(token)}`));
+
 /** The signed-in customer's cart (created if missing). */
 export const loadServerCart = (jwt: string) => apiRequest<ServerCart>(jwt, '/cart', { method: 'POST' });
 

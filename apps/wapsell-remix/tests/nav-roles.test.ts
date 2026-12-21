@@ -12,7 +12,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes',
-      'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Mercadería', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
@@ -40,12 +40,12 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(35); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos
+    expect(labels()).toHaveLength(37); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
   });
 
   it('links a section to its first screen the role can open', () => {

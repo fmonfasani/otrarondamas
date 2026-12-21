@@ -114,6 +114,13 @@ export const MODELS_WITH_BUSINESS_ID = [
   'MovimientoStock',
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
+  // SSD-INV-QR-001: product identifiers, label print jobs and inventory sessions by scanning.
+  'IdentificadorProducto',
+  'TrabajoImpresion',
+  'TrabajoImpresionItem',
+  'SesionInventario',
+  'ConteoInventario',
+  'LecturaInventario',
   // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
   // database column "businessId"; "empresaId" was dropped in phase 6b.
   'Caja',

@@ -4,6 +4,7 @@ import { StoreService } from './store.service';
 import { AddressesService } from './addresses.service';
 import { StoreCatalogService } from './store-catalog.service';
 import { ProductPhotosService } from '../catalog/product-photos.service';
+import { ProductIdentificationService } from '../catalog/product-identification.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
@@ -29,7 +30,14 @@ import { CustomerNoticesModule } from '../customer-notices/customer-notices.modu
     CustomerNoticesModule,
   ],
   controllers: [PublicStoreController],
-  providers: [StoreService, StoreCatalogService, ProductPhotosService, AddressesService],
+  providers: [
+    StoreService,
+    StoreCatalogService,
+    ProductPhotosService,
+    AddressesService,
+    // SSD-INV-QR-001: where the public QR URL of a label leads.
+    ProductIdentificationService,
+  ],
   exports: [StoreService, StoreCatalogService],
 })
 export class StoreModule {}
