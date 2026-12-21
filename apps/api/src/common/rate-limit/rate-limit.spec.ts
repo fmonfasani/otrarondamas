@@ -38,4 +38,11 @@ describe('rate limit', () => {
       rateLimitKey(rule, { params: { businessSlug: 'otra' }, body: { email: 'ana@mail.com' } }),
     ).not.toBe(a);
   });
+
+  it('counts the staff sign-in per e-mail, with no store in the address', () => {
+    const rule = { name: 'staff-sign-in', limit: 8, windowMs: 300_000, by: 'account' as const };
+    const a = rateLimitKey(rule, { body: { email: 'Ana@Mail.com' }, ip: '10.0.0.2' });
+    expect(a).toBe(rateLimitKey(rule, { body: { email: ' ana@mail.com' }, ip: '10.0.0.9' }));
+    expect(rateLimitKey(rule, { body: { email: 'beto@mail.com' }, ip: '10.0.0.2' })).not.toBe(a);
+  });
 });

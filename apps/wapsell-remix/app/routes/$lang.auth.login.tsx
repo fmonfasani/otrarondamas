@@ -14,6 +14,7 @@ import {
   getSession,
   isMfaStep,
   loginWithNestJS,
+  TooManyAttempts,
   safeRedirectPath,
 } from '~/services/auth.server';
 import { deviceFrom } from '~/services/mfa.server';
@@ -76,6 +77,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
       headers: { 'Set-Cookie': await commitApiSession(request, result, remember) },
     });
   } catch (error) {
+    // D-IAM-01: too many attempts on this account; no second try as a buyer, it would count too.
+    if (error instanceof TooManyAttempts) {
+      return data({ error: error.message, email }, { status: 429 });
+    }
     if (error instanceof Response) {
       return data(
         { error: 'No pudimos conectarnos. Intenta de nuevo en unos minutos.', email },

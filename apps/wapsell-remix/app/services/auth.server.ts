@@ -95,6 +95,17 @@ export function sessionFrom(data: Record<string, unknown>): ApiSession {
   };
 }
 
+/** D-IAM-01: the API refused the sign-in for too many attempts on this account. */
+export class TooManyAttempts extends Error {}
+
+/** The API's own words ("Esperá N segundos…"), or a general one if it sent none. */
+async function waitMessage(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+  return typeof body?.message === 'string'
+    ? body.message
+    : 'Hiciste muchos intentos. Esperá unos minutos y probá de nuevo.';
+}
+
 /**
  * POST /auth/login. Returns the session, or the second-factor step (OR-B4-044). `device` is the
  * «remember this device» token from an earlier verification, if this browser has one.
@@ -115,6 +126,7 @@ export async function loginWithNestJS(
     if (error instanceof Response) throw error;
     throw new Response('Authentication service is unavailable.', { status: 503 });
   }
+  if (response.status === 429) throw new TooManyAttempts(await waitMessage(response));
   if (!response.ok) throw new Error('Invalid credentials');
   const data = await response.json();
   if ((data?.mfa === 'verificar' || data?.mfa === 'activar') && typeof data.ticket === 'string') {
