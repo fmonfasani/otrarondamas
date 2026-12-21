@@ -102,7 +102,7 @@ Qué falta para cerrar el circuito de documentación:
 | M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟩 | PENDIENTES (8): D-BPM-01..08 (D1 y D2 sin aprobar) | NOT_STARTED (motor en pausa desde 2026-12-15) | P3 | Aprobar D-BPM-01..08; el motor espera D2, D1 y la fase 2 de `businessId` | #632 |
 | M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ACC-01..09 | NOT_STARTED | P3 | Decidir empezar por exportaciones para el contador (D-ACC-01) y la cuenta corriente sin código (D-ACC-04) | #629 |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
-| M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
+| M35 | N10 Impulsa | SSD-BST-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (8): D-BST-01..08 (hereda D-RED-13 A y D-RED-02 A) | NOT_STARTED (sin código AS-IS; depende de ATR y STL, sin construir) | P3 | El Owner resuelve D-BST-01..08; consulta legal de las bases (D-BST-05) antes de la Etapa 5 | #642 |
 | M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
 | M37 | Cupones de creador y premios | Adenda OFF/LOY | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 
