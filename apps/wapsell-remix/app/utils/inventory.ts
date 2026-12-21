@@ -415,7 +415,8 @@ export function quantityProblem(unit: string | null | undefined, value: number):
  */
 export function adjustmentFrom(form: FormData): { ok: true; cantidad: number; motivo: string } | { ok: false; message: string } {
   const qty = parseArsNumber(form.get('cantidad')) ?? Number.NaN;
-  const problem = quantityProblem(String(form.get('unidadBase') ?? ''), qty);
+  const unit = form.get('unidadBase');
+  const problem = quantityProblem(typeof unit === 'string' ? unit : '', qty);
   if (problem) return { ok: false, message: problem };
   const reason = String(form.get('motivo') ?? '').trim();
   const detail = String(form.get('detalle') ?? '').trim();

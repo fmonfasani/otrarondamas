@@ -50,8 +50,9 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
     ).id;
   }
 
+  /** The lot's quantity as the database keeps it (a Decimal), compared as text: no float rounding. */
   const lotQuantity = async (id: string) =>
-    Number((await prisma.lote.findUniqueOrThrow({ where: { id } })).cantidad);
+    (await prisma.lote.findUniqueOrThrow({ where: { id } })).cantidad.toFixed(3);
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -92,9 +93,9 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
       { loteId: cheese, cantidad: -0.35, motivo: 'Merma de corte' },
       user,
     );
-    expect(Number(movement.cantidad)).toBe(0.35);
+    expect(movement.cantidad.toFixed(3)).toBe('0.350');
     expect(movement.tipoMovimiento).toBe('Salida');
-    expect(await lotQuantity(cheese)).toBe(1.65);
+    expect(await lotQuantity(cheese)).toBe('1.650');
     const [entry] = await prisma.auditLog.findMany({
       where: { businessId: company, accion: 'STOCK_AJUSTE' },
     });
@@ -112,7 +113,7 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
       { loteId: cheese, cantidad: 0.2, motivo: 'Conteo físico' },
       user,
     );
-    expect(await lotQuantity(cheese)).toBe(1.95);
+    expect(await lotQuantity(cheese)).toBe('1.950');
   });
 
   it('more than 3 decimals is refused and the lot does not change', async () => {
@@ -123,7 +124,7 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
         user,
       ),
     ).rejects.toThrow('Se aceptan hasta 3 decimales');
-    expect(await lotQuantity(cheese)).toBe(1.95);
+    expect(await lotQuantity(cheese)).toBe('1.950');
   });
 
   it('a product sold by the unit stays whole', async () => {
@@ -134,12 +135,12 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
         user,
       ),
     ).rejects.toThrow('Esta unidad se cuenta en números enteros.');
-    expect(await lotQuantity(soda)).toBe(10);
+    expect(await lotQuantity(soda)).toBe('10.000');
     await inventory.registerAdjustment(
       company,
       { loteId: soda, cantidad: -2, motivo: 'Rotura' },
       user,
     );
-    expect(await lotQuantity(soda)).toBe(8);
+    expect(await lotQuantity(soda)).toBe('8.000');
   });
 });
