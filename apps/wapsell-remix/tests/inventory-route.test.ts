@@ -27,7 +27,7 @@ describe('inventory helpers', () => {
     expect(inventoryAbilities('VENDEDOR')).toEqual({ adjust: false, setMinimum: false, purchases: false });
   });
 
-  it('turns direction + quantity + reason into a signed integer adjustment', () => {
+  it('turns direction + quantity + reason into a signed adjustment that follows the unit', () => {
     expect(adjustmentFrom(formOf([['direccion', 'salida'], ['cantidad', '3'], ['motivo', 'Rotura'], ['detalle', '']]))).toEqual({
       ok: true,
       cantidad: -3,
@@ -38,7 +38,18 @@ describe('inventory helpers', () => {
       cantidad: 2,
       motivo: 'Conteo físico: góndola',
     });
-    expect(adjustmentFrom(formOf([['cantidad', '1,5'], ['motivo', 'Rotura']]))).toMatchObject({ ok: false });
+    // D-INV-05: a product by the unit stays whole; one by the kilo takes up to 3 decimals.
+    expect(adjustmentFrom(formOf([['unidadBase', 'UNIDAD'], ['cantidad', '1,5'], ['motivo', 'Rotura']]))).toEqual({
+      ok: false,
+      message: 'Esta unidad se cuenta en números enteros.',
+    });
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['direccion', 'salida'], ['cantidad', '0,350'], ['motivo', 'Merma']]))).toEqual({
+      ok: true,
+      cantidad: -0.35,
+      motivo: 'Merma',
+    });
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0,0005'], ['motivo', 'Merma']]))).toMatchObject({ ok: false });
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0'], ['motivo', 'Merma']]))).toMatchObject({ ok: false });
     expect(adjustmentFrom(formOf([['cantidad', '1'], ['motivo', 'Otro'], ['detalle', '']]))).toMatchObject({ ok: false });
   });
 

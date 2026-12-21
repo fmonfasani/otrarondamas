@@ -404,10 +404,28 @@ export function receiptItemsFrom(form: FormData):
   return { ok: true, items };
 }
 
-/** Signed integer adjustment from direction + quantity; the API only takes integers ≠ 0. */
+/** Units weighed or measured: up to 3 decimals (grams, millilitres, millimetres); the rest are whole (F1, D8). */
+const MEASURED_UNITS = new Set(['KILOGRAMO', 'LITRO', 'METRO']);
+
+/** Why a quantity does not fit the product's unit, in words; null when it does (mirrors the API's quantities.ts). */
+export function quantityProblem(unit: string | null | undefined, value: number): string | null {
+  if (!Number.isFinite(value) || value <= 0) return 'La cantidad tiene que ser mayor a cero.';
+  if (unit && MEASURED_UNITS.has(unit)) {
+    const decimals = value.toString().split('.')[1]?.length ?? 0;
+    return decimals > 3 ? 'Se aceptan hasta 3 decimales (gramos, mililitros o milímetros).' : null;
+  }
+  return Number.isInteger(value) ? null : 'Esta unidad se cuenta en números enteros.';
+}
+
+/**
+ * Signed adjustment from direction + quantity. SSD-INV-001 D-INV-05 A: it follows the product's
+ * unit, so a product sold by the kilo takes up to 3 decimals ("0,350") and any other stays whole.
+ */
 export function adjustmentFrom(form: FormData): { ok: true; cantidad: number; motivo: string } | { ok: false; message: string } {
-  const qty = Number(String(form.get('cantidad') ?? '').trim());
-  if (!Number.isInteger(qty) || qty <= 0) return { ok: false, message: 'La cantidad tiene que ser un número entero mayor a cero.' };
+  const qty = parseArsNumber(form.get('cantidad')) ?? Number.NaN;
+  const unit = form.get('unidadBase');
+  const problem = quantityProblem(typeof unit === 'string' ? unit : '', qty);
+  if (problem) return { ok: false, message: problem };
   const reason = String(form.get('motivo') ?? '').trim();
   const detail = String(form.get('detalle') ?? '').trim();
   const motivo = reason === 'Otro' ? detail : detail ? `${reason}: ${detail}` : reason;

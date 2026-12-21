@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { valuationCost } from '../catalog/product-cost';
+import { quantityProblem } from '../catalog/quantities';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { reservedByProduct } from './reservations';
 import { RegisterAdjustmentDto } from './dto/register-adjustment.dto';
@@ -283,10 +284,20 @@ export class InventoryService {
 
     const batch = await db.lote.findUnique({
       where: { id: dto.loteId },
-      include: { Producto: { select: { nombre: true, costo: true, costoPromedio: true } } },
+      include: {
+        Producto: {
+          select: { nombre: true, costo: true, costoPromedio: true, unidadBase: true },
+        },
+      },
     });
     if (!batch) {
       throw new NotFoundException('Lote no encontrado');
+    }
+    // SSD-INV-001 D-INV-05 A: the adjustment follows the product's unit, like a count or a
+    // presentation does (quantities.ts): up to 3 decimals for kilo, litre and metre.
+    const problem = quantityProblem(batch.Producto.unidadBase, Math.abs(dto.cantidad));
+    if (problem) {
+      throw new BadRequestException(problem);
     }
 
     return db.$transaction(async (tx) => {
@@ -327,7 +338,8 @@ export class InventoryService {
         despues: {
           nombre: batch.Producto.nombre,
           lote: batch.numeroLote,
-          cantidad: Number(batch.cantidad) + dto.cantidad,
+          // Rounded to the column's 4 decimals: 0.1 + 0.2 must read 0.3 in the trail.
+          cantidad: Number(new Prisma.Decimal(batch.cantidad).plus(dto.cantidad).toFixed(4)),
         },
         motivo: dto.motivo,
       });
