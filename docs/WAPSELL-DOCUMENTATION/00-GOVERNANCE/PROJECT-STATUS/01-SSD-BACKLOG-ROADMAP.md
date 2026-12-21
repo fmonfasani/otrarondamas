@@ -81,7 +81,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
 | M18 | Mensajería | SPEC-MSG-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-MSG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-MSG-01..09; primero la marca «resuelta» (D-MSG-01) y la retención (D-MSG-05). Pantalla exenta de la plantilla (D-UI-04 A) | #619 |
-| M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M19 | Clientes | SPEC-CUS-001 (SSD v0.2, + BPMN; absorbe Fidelización) | Panel | Base | 🟩 | PENDIENTES (9): D-CUS-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-CUS-01..09; primero los datos del receptor para facturar (D-CUS-03) y la baja de clientes (D-CUS-01) | #620 |
 | M20 | Carrito y checkout | SPEC-CHK-001 (SSD v0.2, + BPMN) | App Cliente | Base | 🟩 | PENDIENTES (9): D-CHK-01..09 | IMPLEMENTED (AS-IS) | P2 | Decidir checkout sin duplicados (D-CHK-03) y "Tu carrito" (D-CHK-02) | #622 |
 | M21 | Entregas | SPEC-FUL-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (6): D-FUL-01..06 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-FUL-01..06 | #615 |
 | M22 | Process Intelligence | SPEC-PI-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-PI-01..09 | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Decidir el control programado (D-PI-01) y cómo entran los logs de la Red (D-PI-09, adenda PI) | #623 |
