@@ -90,7 +90,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M29 | Plataforma (admin) | SPEC-PLT-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M31 | Integraciones | SPEC-INT-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Aplicar `ssd-modulo` | — |
-| M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
+| M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟩 | PENDIENTES (8): D-BPM-01..08 (D1 y D2 sin aprobar) | NOT_STARTED (motor en pausa desde 2026-12-15) | P3 | Aprobar D-BPM-01..08; el motor espera D2, D1 y la fase 2 de `businessId` | — |
 | M33 | Contabilidad | SPEC-ACC-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |

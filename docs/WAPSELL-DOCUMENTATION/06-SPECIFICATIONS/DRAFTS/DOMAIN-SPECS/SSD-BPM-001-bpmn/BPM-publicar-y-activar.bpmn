@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_BPM_Publicar" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_BPM_Publicar"><bpmn:participant id="Part_Proc_BPM_Publicar" name="BPM · Publicar y activar un proceso (TO-BE)" processRef="Proc_BPM_Publicar"/></bpmn:collaboration>
+  <bpmn:process id="Proc_BPM_Publicar" name="BPM · Publicar y activar un proceso (TO-BE)" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_BPM_Publicar">
+      <bpmn:lane id="L_A" name="Admin de plataforma">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_pub</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_sh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_corr</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_on</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_on</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema">
+        <bpmn:flowNodeRef>g_perf</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_err</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_err</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ver</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cmp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_desv</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Versión TO-BE lista">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_pub" name="Pide publicar">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_perf" name="¿Dentro del perfil?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_err" name="Devuelve los errores">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_err" name="No publicada">
+      <bpmn:incoming>F_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_ver" name="Crea la versión publicada con hash">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_sh" name="Activa en SHADOW para un piloto">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_cmp" name="Compara cada pedido con el BPMN">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_desv" name="¿Hay desvíos?">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_corr" name="Corrige el ERP o el BPMN">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="t_on" name="Pasa a ON">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e_on" name="Proceso orquestado">
+      <bpmn:incoming>F_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_pub"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_pub" targetRef="g_perf"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_perf" targetRef="t_err"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_err" targetRef="e_err"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_perf" targetRef="t_ver"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_ver" targetRef="t_sh"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_sh" targetRef="t_cmp"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_cmp" targetRef="g_desv"/>
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_desv" targetRef="t_corr"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_corr" targetRef="t_cmp"/>
+    <bpmn:sequenceFlow id="F_10" name="No" sourceRef="g_desv" targetRef="t_on"/>
+    <bpmn:sequenceFlow id="F_11" sourceRef="t_on" targetRef="e_on"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_BPM_Publicar"><bpmndi:BPMNPlane id="Plane_Proc_BPM_Publicar" bpmnElement="Collab_Proc_BPM_Publicar">
+    <bpmndi:BPMNShape id="Part_Proc_BPM_Publicar_di" bpmnElement="Part_Proc_BPM_Publicar" isHorizontal="true"><dc:Bounds x="0" y="0" width="1640" height="360"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_A_di" bpmnElement="L_A" isHorizontal="true"><dc:Bounds x="30" y="0" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pub_di" bpmnElement="t_pub"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_perf_di" bpmnElement="g_perf" isMarkerVisible="true"><dc:Bounds x="455" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_err_di" bpmnElement="t_err"><dc:Bounds x="590" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_err_di" bpmnElement="e_err"><dc:Bounds x="802" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ver_di" bpmnElement="t_ver"><dc:Bounds x="590" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_sh_di" bpmnElement="t_sh"><dc:Bounds x="760" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cmp_di" bpmnElement="t_cmp"><dc:Bounds x="930" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_desv_di" bpmnElement="g_desv" isMarkerVisible="true"><dc:Bounds x="1135" y="197" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_corr_di" bpmnElement="t_corr"><dc:Bounds x="1270" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_on_di" bpmnElement="t_on"><dc:Bounds x="1270" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_on_di" bpmnElement="e_on"><dc:Bounds x="1482" y="24" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="412" y="90"/><di:waypoint x="412" y="270"/><di:waypoint x="455" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="270"/><di:waypoint x="548" y="270"/><di:waypoint x="548" y="318"/><di:waypoint x="590" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="710" y="318"/><di:waypoint x="802" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="505" y="270"/><di:waypoint x="548" y="270"/><di:waypoint x="548" y="222"/><di:waypoint x="590" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="710" y="222"/><di:waypoint x="735" y="222"/><di:waypoint x="735" y="42"/><di:waypoint x="760" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="42"/><di:waypoint x="905" y="42"/><di:waypoint x="905" y="222"/><di:waypoint x="930" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1050" y="222"/><di:waypoint x="1135" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1185" y="222"/><di:waypoint x="1228" y="222"/><di:waypoint x="1228" y="138"/><di:waypoint x="1270" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1330" y="103"/><di:waypoint x="1330" y="78"/><di:waypoint x="990" y="78"/><di:waypoint x="990" y="187"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1185" y="222"/><di:waypoint x="1228" y="222"/><di:waypoint x="1228" y="42"/><di:waypoint x="1270" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1390" y="42"/><di:waypoint x="1482" y="42"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
