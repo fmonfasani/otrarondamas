@@ -1,339 +1,850 @@
-# WAPSELL — SPEC-FUL-001
-## Fulfillment
+# SSD-FUL-001 — Entregas: retiro en el local y envío con repartidor
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-FUL-001` |
-| Dominio | Fulfillment |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Documento | SSD-FUL-001. El archivo conserva el nombre `SPEC-FUL-001_Fulfillment_v0.1.md` (ver D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **PENDIENTES** (§37.2). Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
+| Fecha | 2026-12-19 |
+| Dominio | Fulfillment (Entregas) |
+| Se usa en | **Ambos**: panel (Entregas del negocio, asignación en En vivo, pago a repartidores, «Mis entregas» del repartidor) y App Cliente (código de entrega y mapa en el seguimiento) |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-ORD-001 |
+| Depende de | SSD-ORD-001 (el pedido y sus estados), INV (salida y vuelta de stock), ORG (legajo aprobado del repartidor) |
+| AS-IS verificado | `origin/main` `b4c55d9`, 2026-12-19 |
+| BPMN | [`SSD-FUL-001-bpmn/`](SSD-FUL-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508): 16 secciones, modelo conceptual en inglés (picking, paquetes, prueba de entrega) |
+| 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado, 4 vistas, Process Intelligence, Mermaid, 2 BPMN con DI y decisiones `D-FUL-01..06`. Lo no implementado de 0.1 (picking, empaquetado, sustituciones) queda como TO-BE pendiente de decisión |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Ejecutar preparación, picking, empaquetado, despacho, asignación logística y entrega/retiro.
+Entregas lleva el pedido aceptado hasta el cliente. Hay dos caminos: **retiro en el local**, que el equipo marca como entregado, y **envío**, donde el negocio asigna un repartidor del equipo, el repartidor sale, comparte su posición y entrega **solo con el código de 4 dígitos que le dicta el cliente**. El costo de envío es 100 % del repartidor y el negocio se lo paga desde el panel.
 
-## 2. Alcance funcional
+Analogía: es el remito con firma, pero la firma es un código que solo tiene el cliente. Sin el código, el paquete no se entrega.
 
-**Incluye:** Picking parcial, sustituciones, faltantes, direcciones snapshot, geolocalización, prueba de entrega, código y motivos de falla.
+Dónde está hoy (verificado en `b4c55d9`):
+- **Asignar, salir, posición, entregar con código, no entregado y pago a repartidores**, `EXISTENTE` (OR-B4-054, fases 2b a 5).
+- **Retención de posiciones de 30 días**, `EXISTENTE`.
+- **Pantallas:** Entregas del negocio, asignación y pago en En vivo, «Mis entregas» del repartidor, mapa y código en el seguimiento del cliente, `EXISTENTE`.
+- **Huecos:**
+  - la tabla `Entrega` existe y no se usa;
+  - lo que v0.1 llamaba picking, empaquetado, sustituciones y prueba de entrega no existe;
+  - el pago al repartidor no toca la caja;
+  - los permisos que proponía v0.1 no coinciden con los implementados.
+  Cada hueco queda como decisión.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+Los comercios de Wapsell no usan empresas de logística: el que lleva el pedido es alguien del equipo (un repartidor, o un vendedor que sale con la moto). Lo que importa es que el pedido llegue a la persona correcta, que el cliente vea dónde está y que el negocio sepa cuánto le debe a cada repartidor.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Aceptar orden; preparar; informar faltantes; empaquetar; despachar; rastrear; entregar/retiro; fallar/reintentar.
+| ID | Objetivo | Medida |
+|---|---|---|
+| O-FUL-01 | Que ningún envío se entregue a la persona equivocada | 0 entregas sin código correcto |
+| O-FUL-02 | Que el cliente vea dónde está su pedido | Posición cada 5 s como máximo mientras está en camino |
+| O-FUL-03 | Que una entrega fallida no pierda la mercadería | El stock vuelve reservado (BR-ORD-014) |
+| O-FUL-04 | Que cada envío se pague una sola vez al repartidor | 1 `PagoRepartidor` por pedido como máximo |
+| O-FUL-05 | Que la ubicación del repartidor no se guarde de más | Posiciones de más de 30 días borradas |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Fulfillment es owner de la preparación y la entrega; Inventory es owner de los movimientos de stock; Sales consume el evento de entrega o retiro confirmado.
+**Incluye (con su estado):**
+- retiro en el local (`EXISTENTE`, por el ciclo de SSD-ORD-001);
+- asignación de repartidor y reasignación (`EXISTENTE`);
+- salida, posición en vivo y entrega con código (`EXISTENTE`);
+- entrega fallida con motivo y reintento (`EXISTENTE`);
+- lo que se le debe a cada repartidor y su pago (`EXISTENTE`);
+- direcciones y geolocalización tomadas del pedido (`EXISTENTE`);
+- picking parcial, faltantes, sustituciones y empaquetado (v0.1): `PENDIENTE` (D-FUL-02);
+- prueba de entrega con foto o firma (v0.1): `PENDIENTE` (D-FUL-02); hoy la prueba es el código.
 
-**Entidades conceptuales:** Fulfillment, FulfillmentItem, PickingTask, Package, Delivery, DriverAssignment, ProofOfDelivery.
+**Excluye:**
+- el pedido comercial y sus estados (ORD);
+- los movimientos de stock (INV): Entregas los dispara por el pedido;
+- la venta (SAL);
+- empresas de logística externas (INT, no planificado);
+- el cálculo del costo de envío y el radio (CHK).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Puede | Permiso | Estado |
+|---|---|---|---|
+| OWNER, ADMIN | Ver entregas, asignar y reasignar, pagar a repartidores | `ORDERS_VIEW`, `ORDERS_MANAGE`, `COURIER_PAYOUTS` | EXISTENTE |
+| GESTOR_DE_STOCK | Ver entregas y asignar | `ORDERS_VIEW`, `ORDERS_MANAGE` | EXISTENTE |
+| VENDEDOR | Ver, asignar y llevar un pedido | `ORDERS_VIEW`, `ORDERS_MANAGE`, `DELIVERIES_OWN` | EXISTENTE |
+| REPARTIDOR | Solo sus entregas: salir, posición, entregar, no entregado | `DELIVERIES_OWN` (`canonical-permissions.ts:165`) | EXISTENTE |
+| Cliente | Ver su código, el repartidor y el mapa en el seguimiento | Política de cliente | EXISTENTE |
 
-1. Orders es owner del pedido comercial; Fulfillment de la ejecución y la evidencia de entrega; Inventory registra los movimientos físicos de stock. La entrega confirmada y el retiro confirmado son los dos hechos que habilitan el reconocimiento de la venta (ADR-009).
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+Quién puede llevar un pedido: un miembro activo del equipo con el legajo `APROBADO` (`deliveries.service.ts`, `couriers` y `assign`).
 
-## 6. Procesos y estados
+v0.1 decía que REPARTIDOR no es un rol de Membership (OR-B4-006) y proponía los permisos `FULFILLMENT_EXECUTE`, `DELIVERY_CONFIRM` y `DRIVER_ASSIGN`. El código tiene el rol REPARTIDOR y usa `DELIVERIES_OWN`, `COURIER_PAYOUTS` y `ORDERS_MANAGE` para asignar. La confirmación con el código de un solo uso sí se implementó (INV-FUL-002). Qué se adopta: D-FUL-03.
 
-**Estados / ciclo de vida conceptual:** PENDING → ACCEPTED → PICKING → PACKED → DISPATCHED → DELIVERED, o PACKED → PICKED_UP (retiro en local); ramas EXCEPTION (faltante), DELIVERY_FAILED (con reintento) y CANCELLED. Vocabulario AS-IS reflejado en el pedido: EN_PREPARACION, LISTO, ASIGNADO, EN_CAMINO, ENTREGADO, PARCIALMENTE_ENTREGADO, ENTREGA_FALLIDA (`EstadoPedido`, VERIFICADO POR CÓDIGO).
+## 7. Contexto del dominio y DDD
 
-**Eventos de dominio candidatos:** FULFILLMENT_ACCEPTED, PICKING_STARTED, PACKAGE_READY, DELIVERY_DISPATCHED, DELIVERY_CONFIRMED, PICKUP_CONFIRMED, DELIVERY_FAILED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+Entregas es un **subdominio de soporte** que hoy vive **dentro del agregado Pedido**: los datos de la entrega son columnas de `Pedido` (`repartidorId`, `codigoEntrega`, `intentosCodigo`, `salioAt`, `entregadoAt`, `pagoRepartidorId`) y sus pasos se aplican con `OrdersService.updateStatus(…, { byCourier: true })`. El código está en `apps/api/src/orders/deliveries.*`.
 
-## 7. Datos y relaciones
+v0.1 lo describía como un agregado propio (`Fulfillment`, `Delivery`, `DriverAssignment`, `ProofOfDelivery`). La tabla `Entrega` existe en el schema con esa intención, pero ningún código la escribe ni la lee (D-FUL-01).
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+## 8. Bounded Context y Context Map
 
-## 8. Contratos e integraciones
+```mermaid
+flowchart LR
+  ORD["Pedidos (ORD)<br/>Pedido y sus estados"]
+  FUL["Entregas (FUL)<br/>asignar, salir, código, pago"]
+  INV["Inventario (INV)"]
+  ORG["Organización (ORG)<br/>legajo aprobado"]
+  CLI["Seguimiento del cliente"]
+  CASH["Caja (CASH)"]
+  FUL -->|"updateStatus byCourier (misma tx del pedido)"| ORD
+  ORD -->|"takeOut, bringBack"| INV
+  FUL -->|"quién puede llevar"| ORG
+  FUL -->|"posición y código"| CLI
+  FUL -.->|"egreso por pago a repartidor (PENDIENTE)"| CASH
+```
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+| Relación | Tipo | Estado |
+|---|---|---|
+| FUL → ORD | Partnership dentro del mismo módulo: FUL mueve el pedido por el servicio de ORD, que aplica `NEXT_STATES` y el stock | EXISTENTE |
+| FUL → ORG | Customer/Supplier: legajo `APROBADO` y miembro activo | EXISTENTE |
+| FUL → CASH | El pago al repartidor no registra egreso en caja | PENDIENTE (D-FUL-04) |
 
-## 9. Seguridad, permisos y auditoría
+## 9. Dependencias con otros dominios
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): ORDERS_VIEW, ORDERS_MANAGE. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): FULFILLMENT_EXECUTE (preparar, empacar, despachar), DELIVERY_CONFIRM, DRIVER_ASSIGN. REPARTIDOR no es rol de Membership (OR-B4-006): la confirmación por el repartidor se autoriza con el código de entrega de un solo uso (INV-FUL-002), DECISION REQUIRED. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+| Dominio | Qué usa FUL | Estado |
+|---|---|---|
+| ORD | `Pedido`, `ASSIGNABLE_STATES`, `updateStatus` | EXISTENTE |
+| INV | Salida y vuelta de stock vía ORD | EXISTENTE |
+| ORG | `Usuario.activo`, `estadoLegajo` | EXISTENTE |
+| Tiempo real | `OrderEventsService.changed(…, team: false)` para la posición | EXISTENTE |
+| CASH | Egreso del pago | PENDIENTE (D-FUL-04) |
+| Process Platform D2 | Outbox | PENDIENTE |
 
-## 10. Excepciones y recuperación
+## 10. Glosario
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+| Término | Significado |
+|---|---|
+| Asignar | Darle a un miembro del equipo un pedido LISTO de envío (→ ASIGNADO) |
+| Código de entrega | 4 dígitos generados al primer asignar; el cliente lo ve en su seguimiento |
+| Salgo | El repartidor retiró el pedido y salió (→ EN_CAMINO; sale el stock) |
+| Posición | `PosicionRepartidor`: latitud y longitud del repartidor mientras lleva el pedido |
+| No entregado | El repartidor no pudo entregar (→ ENTREGA_FALLIDA; vuelve el stock) |
+| A pagar | Suma de `costoEnvio` de los envíos ganados y no pagados |
+| Envío ganado | Entregado, o cancelado después de una entrega fallida |
+| Pago a repartidor | `PagoRepartidor`: liquida todos los envíos ganados de un repartidor |
 
-## 11. Reportes e indicadores
+## 11. Procesos AS-IS
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+**P-FUL-01 Asignar.** En En vivo, el equipo elige un repartidor para un pedido de envío LISTO, ASIGNADO o ENTREGA_FALLIDA. `PUT /pedidos/:id/repartidor { usuarioId }` valida que el pedido sea de envío, que el estado permita asignar y que la persona esté activa con el legajo aprobado. Pasa a ASIGNADO, genera el código si no tenía y audita (`deliveries.service.ts`, `assign`).
 
-## 12. Criterios de aceptación (UAT)
+**P-FUL-02 Salir.** El repartidor ve «Mis entregas» (`_business.panel.entregas.tsx`), toca «Salgo» → `POST /entregas/:id/salgo` → `updateStatus(EN_CAMINO, byCourier)`: sale el stock.
 
-- UAT-FUL-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-FUL-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-FUL-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-FUL-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-FUL-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-FUL-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-FUL-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-FUL-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-FUL-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-FUL-010: las operaciones compensatorias conservan el historial original.
+**P-FUL-03 Compartir la posición.** El teléfono del repartidor manda su posición con `watchPosition` → `POST /entregas/:id/posicion` (por `_business.panel.entregas_.posicion.tsx`, sin recargar la pantalla). La API guarda como máximo una posición cada 5 segundos, solo para el pedido propio en camino, y avisa a la pantalla del cliente.
 
-## 13. Decisiones relacionadas y pendientes
+**P-FUL-04 Entregar con código.** El repartidor escribe el código que le dicta el cliente → `POST /entregas/:id/entregar { codigo }`. Comparación en tiempo constante; cada error suma un intento; a los 5 intentos se bloquea con 423. Con el código correcto → `updateStatus(ENTREGADO, byCourier)`: venta en la misma transacción.
 
-**Decisiones aprobadas aplicables:** ADR-005, ADR-008, ADR-009; R8-ORD-002 (D1, E1, K1).
+**P-FUL-05 No entregado.** `POST /entregas/:id/no-entregado { motivo }` → ENTREGA_FALLIDA; el stock vuelve reservado; se audita. El equipo reasigna, lo entrega en el local o cancela.
 
-**Fuentes de referencia (no son decisiones aprobadas):** SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft); SRC-COM-001 (Draft).
+**P-FUL-06 Retiro en el local.** No pasa por FUL: el equipo marca LISTO → ENTREGADO en SSD-ORD-001 (un pedido de retiro no admite repartidor: 400).
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+**P-FUL-07 Pagar al repartidor.** En En vivo, «A pagar a cada repartidor» suma los `costoEnvio` ganados sin `pagoRepartidorId` (`GET /pedidos/repartidores/a-pagar`). «Pagar» → `POST /pedidos/repartidores/:usuarioId/pagar` crea el `PagoRepartidor`, marca los pedidos y audita. No toca la caja.
 
-## 14. Trazabilidad
+**P-FUL-08 Borrar posiciones viejas.** Un barrido borra las `PosicionRepartidor` de más de 30 días (`courier-positions-retention.service.ts`).
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-FUL-001, INV-FUL-002, INV-ORD-003; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-005, ADR-008, ADR-009; R8-ORD-002 (D1, E1, K1). Fuentes de referencia: SRC-ORD-001 (`WAPSELL_SPEC-ORD-001`, Draft); SRC-COM-001 (Draft).
+**P-FUL-09 Ver entregas (panel).** `_business.panel.pedidos_.entregas.tsx` lista las entregas recientes con KPIs y filtros.
 
-## 15. Gate de aprobación e implementación
+## 12. Procesos TO-BE
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+| Proceso | Cambio | Estado |
+|---|---|---|
+| P-FUL-04 | Entrega parcial con cantidades por ítem (habilita `PARCIALMENTE_ENTREGADO`) | PENDIENTE (D-FUL-02, D-ORD-01) |
+| Picking y empaquetado | Tareas de preparación y paquetes (modelo de v0.1) | PENDIENTE (D-FUL-02) |
+| P-FUL-07 | Egreso en la caja abierta al pagar al repartidor | PENDIENTE (D-FUL-04) |
+| Todos | Eventos por outbox | PENDIENTE (D-FUL-05) |
+| Modelo | Retirar `Entrega` o usarla como agregado | PENDIENTE (D-FUL-01) |
+| Datos del cliente al repartidor | Mostrar solo lo necesario para entregar | PENDIENTE (D-FUL-06) |
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+## 13. Catálogo de procesos y subprocesos
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+| ID | Proceso | Actor | BPMN |
+|---|---|---|---|
+| P-FUL-01 | Asignar | Equipo | `FUL-envio.bpmn` |
+| P-FUL-02 | Salir | Repartidor | `FUL-envio.bpmn` |
+| P-FUL-03 | Posición | Repartidor, sistema | `FUL-envio.bpmn` |
+| P-FUL-04 | Entregar con código | Repartidor, cliente | `FUL-envio.bpmn` |
+| P-FUL-05 | No entregado | Repartidor | `FUL-envio.bpmn` |
+| P-FUL-07 | Pagar al repartidor | OWNER, ADMIN | `FUL-pago-repartidor.bpmn` |
+| P-FUL-08 | Retención | Sistema | — |
+| P-FUL-09 | Ver entregas | Equipo | — |
 
-### 16.1 ERD conceptual
+## 14. Casos de uso y escenarios
+
+| ID | Caso | Escenario principal | Alternativos y excepciones |
+|---|---|---|---|
+| UC-FUL-01 | Asignar | El equipo asigna a Juan un envío LISTO | Pedido de retiro → 400 «Este pedido se retira en el local…»; estado no asignable → 409; persona inactiva o sin legajo aprobado → 400; otro lo cambió → 409 |
+| UC-FUL-02 | Reasignar | Cambia a otro repartidor sin cambiar el código | Ídem |
+| UC-FUL-03 | Salir | El repartidor toca «Salgo» | Entrega de otro → 404 «Esa entrega no es tuya»; paso viejo → 409 |
+| UC-FUL-04 | Posición | El teléfono manda la posición | Más de una cada 5 s → se ignora; pedido no en camino → no se guarda |
+| UC-FUL-05 | Entregar | El cliente dicta el código correcto | Código incorrecto → 400 con intentos restantes; 5 errores → 423; sin código → 409 |
+| UC-FUL-06 | No entregado | Motivo de 3 a 200 caracteres | — |
+| UC-FUL-07 | Pagar al repartidor | Se liquidan sus envíos ganados | Nada para pagar → 409 «No hay envíos para pagarle.» |
+
+## 15. Historias de usuario y criterios de aceptación
+
+| ID | Historia | Criterios |
+|---|---|---|
+| HU-FUL-01 | Como cliente quiero que solo me entreguen a mí | Dado un envío en camino, cuando el repartidor escribe un código que no es el mío, entonces no se entrega |
+| HU-FUL-02 | Como cliente quiero ver dónde viene mi pedido | Dado un envío en camino, entonces veo el mapa con la posición del repartidor |
+| HU-FUL-03 | Como repartidor quiero ver solo mis entregas | Dado que tengo dos asignadas, entonces veo esas dos y la dirección de cada una |
+| HU-FUL-04 | Como dueño quiero saber cuánto le debo a cada repartidor | Dado tres envíos entregados de Juan, entonces «A pagar» muestra la suma de sus costos de envío |
+| HU-FUL-05 | Como dueño quiero que una entrega fallida no me haga perder la mercadería | Dado un «no entregado», entonces el stock vuelve y sigue reservado |
+
+## 16. Reglas de negocio
+
+| ID | Regla | Evidencia | Estado |
+|---|---|---|---|
+| BR-FUL-001 | Orders es dueño del pedido; Entregas de la ejecución y la evidencia; Inventario de los movimientos. La entrega o el retiro confirmados habilitan la venta (ADR-009, v0.1 inv. 1) | SSD-ORD-001 BR-ORD-017 | EXISTENTE |
+| BR-FUL-002 | Toda operación valida negocio, actor, permiso y estado en el servidor (v0.1 inv. 2) | `CompanyScopedPrismaService`; el repartidor solo alcanza sus pedidos (`own`) | EXISTENTE |
+| BR-FUL-003 | Los cambios conservan actor, momento y motivo (v0.1 inv. 3) | Auditoría `PEDIDO_ASIGNADO`, `ENTREGA_NO_REALIZADA`, `REPARTIDOR_PAGADO` | EXISTENTE parcial: «Salgo» y «Entregado» quedan en la auditoría de `updateStatus` (`PEDIDO_ESTADO`) |
+| BR-FUL-004 | Los reintentos no duplican efectos (v0.1 inv. 4) | `updateMany` condicionado por estado; pago con `pagoRepartidorId: null` | EXISTENTE |
+| BR-FUL-005 | Ninguna transición arbitraria (v0.1 inv. 5) | Pasos por `updateStatus` con `NEXT_STATES` | EXISTENTE |
+| BR-FUL-006 | La información aceptada no cambia por datos maestros (v0.1 inv. 6) | La dirección se copia al pedido | EXISTENTE |
+| BR-FUL-007 | Reglas financieras y legales con validación especializada (v0.1 inv. 7) | — | Vigente |
+| BR-FUL-008 | Solo un pedido de **envío** lleva repartidor | `assign` | EXISTENTE |
+| BR-FUL-009 | Se asigna desde LISTO, ASIGNADO (reasignar) o ENTREGA_FALLIDA | `ASSIGNABLE_STATES` | EXISTENTE |
+| BR-FUL-010 | Lleva pedidos un miembro activo con el legajo APROBADO | `assign` | EXISTENTE |
+| BR-FUL-011 | El código de 4 dígitos se genera al primer asignar y no cambia al reasignar | `codigoEntrega ?? newCode()` | EXISTENTE |
+| BR-FUL-012 | Sin código no hay entrega; la comparación es en tiempo constante | `sameCode` con `timingSafeEqual` | EXISTENTE |
+| BR-FUL-013 | A los **5** códigos incorrectos la entrega se bloquea (423) | `CODE_ATTEMPTS = 5` | EXISTENTE |
+| BR-FUL-014 | En un envío, EN_CAMINO, ENTREGADO y ENTREGA_FALLIDA solo los da el repartidor | BR-ORD-016 | EXISTENTE |
+| BR-FUL-015 | Se guarda como máximo una posición cada **5 s**, solo del pedido propio en camino | `POSITION_EVERY_MS = 5_000` | EXISTENTE |
+| BR-FUL-016 | Las posiciones se borran a los **30 días** | `POSITION_RETENTION_DAYS = 30` | EXISTENTE |
+| BR-FUL-017 | El costo de envío es 100 % del repartidor; se gana al salir y entregar, o al salir y que después se cancele | `EARNED` | EXISTENTE |
+| BR-FUL-018 | Un envío se paga una sola vez | `pagoRepartidorId: null` en el `updateMany` del pago | EXISTENTE |
+| BR-FUL-019 | Un pedido de retiro se entrega desde el panel sin repartidor | SSD-ORD-001 P-ORD-03 | EXISTENTE |
+
+## 17. Validaciones y excepciones
+
+| HTTP | Cuándo | Mensaje |
+|---|---|---|
+| 404 | Pedido inexistente o de otro negocio (al asignar) | «Pedido no encontrado» |
+| 400 | Pedido de retiro | «Este pedido se retira en el local: no lleva repartidor.» |
+| 409 | Estado no asignable | «Se asigna cuando el pedido está listo para salir.» |
+| 400 | Persona que no puede llevar | «Esa persona no puede llevar pedidos de este negocio.» |
+| 409 | Carrera al asignar | «El pedido cambió mientras lo asignabas.» |
+| 404 | Entrega de otro repartidor | «Esa entrega no es tuya» |
+| 409 | Paso viejo | «La entrega ya no está en ese paso. Actualizá la pantalla.» |
+| 409 | Pedido sin código | «Este pedido no tiene código de entrega.» |
+| 400 | Código incorrecto | Mensaje con los intentos que quedan |
+| 423 | Intentos agotados | «Se agotaron los intentos. Pedile al cliente que mire el código en su seguimiento, o marcá que no se pudo entregar.» |
+| 409 | Carrera al validar el código | «El código cambió mientras lo validabas. Intentá nuevamente.» |
+| 409 | Nada para pagar | «No hay envíos para pagarle.» |
+| 400 | DTO inválido | Código: 4 dígitos; motivo: 3 a 200 caracteres; posición: latitud y longitud válidas; `usuarioId` uuid |
+
+Excepciones de v0.1 §10: concurrencia (`updateMany` condicionado y transacciones serializables del pedido); reintento (idempotente por estado); dependencia caída (la posición se descarta si falla, la entrega no depende de ella); entrega parcial (no existe, D-FUL-02); compensación (entrega fallida devuelve el stock).
+
+## 18. Modelo de dominio y agregados
+
+```mermaid
+classDiagram
+  class Pedido {
+    <<Aggregate Root (ORD)>>
+    +tipoEntrega
+    +repartidorId
+    +codigoEntrega
+    +intentosCodigo
+    +salioAt
+    +entregadoAt
+    +costoEnvio
+    +pagoRepartidorId
+  }
+  class PosicionRepartidor {
+    +lat
+    +lng
+    +createdAt
+  }
+  class PagoRepartidor {
+    <<Aggregate Root>>
+    +repartidorId
+    +monto
+    +envios
+  }
+  class Entrega {
+    <<DEPRECADO sin uso>>
+    +preparadorId
+    +repartidorId
+    +resultado
+    +medioCobro
+  }
+  class Usuario {
+    <<ORG>>
+    +activo
+    +estadoLegajo
+  }
+  Pedido "1" --> "0..*" PosicionRepartidor
+  PagoRepartidor "1" --> "1..*" Pedido : liquida
+  Usuario "1" --> "0..*" Pedido : lleva
+  Pedido "1" --> "0..1" Entrega
+```
+
+| Agregado | Raíz | Invariantes |
+|---|---|---|
+| Entrega del pedido | `Pedido` (columnas de FUL) | BR-FUL-008..015, 017 |
+| Pago a repartidor | `PagoRepartidor` | BR-FUL-018 |
+| Posición | `PosicionRepartidor` (sin agregado, registro) | BR-FUL-015, 016 |
+
+## 19. Modelo de datos conceptual y lógico
+
+| Tabla o campo | Dueño | Estado |
+|---|---|---|
+| `Pedido.repartidorId`, `codigoEntrega`, `intentosCodigo`, `salioAt`, `entregadoAt`, `pagoRepartidorId`, `costoEnvio`, `direccionEntrega`, `latEntrega`, `lngEntrega`, `kmEntrega`, `indicacionesEntrega` | FUL dentro de `Pedido` | EXISTENTE |
+| `PosicionRepartidor` | FUL | EXISTENTE (`schema.prisma`, tras `Pedido`) |
+| `PagoRepartidor` | FUL | EXISTENTE |
+| `Entrega` | FUL | EXISTENTE sin uso → DEPRECADO propuesto (D-FUL-01) |
+
+**Equivalencias con v0.1** (modelo conceptual que se retira):
+
+| v0.1 | AS-IS |
+|---|---|
+| `Fulfillment`, `Delivery` | Columnas de FUL en `Pedido` |
+| `DriverAssignment` | `Pedido.repartidorId` + auditoría `PEDIDO_ASIGNADO` |
+| `ProofOfDelivery` | El código de entrega validado (sin foto ni firma) |
+| `FulfillmentItem`, `PickingTask`, `Package` | No existen (D-FUL-02) |
+| Estados `PENDING…DELIVERED`, `PICKED_UP`, `EXCEPTION` | Los de `EstadoPedido` (SSD-ORD-001 §21) |
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    FULFILLMENT ||--|{ FULFILLMENTITEM : contiene
-    FULFILLMENT ||--o{ PICKINGTASK : prepara
-    FULFILLMENT ||--o{ PACKAGE : empaca
-    FULFILLMENT ||--o{ DELIVERY : entrega
-    DELIVERY ||--o| DRIVERASSIGNMENT : asigna
-    DELIVERY ||--o| PROOFOFDELIVERY : evidencia
-    %% Fulfillment referencia Order (Orders) y los movimientos de stock (Inventory) por ID.
+  Pedido ||--o{ PosicionRepartidor : "posiciones"
+  Usuario ||--o{ PosicionRepartidor : "repartidor"
+  Usuario |o--o{ Pedido : "repartidorId"
+  PagoRepartidor ||--o{ Pedido : "liquida"
+  Usuario ||--o{ PagoRepartidor : "a quién"
+  Pedido ||--o| Entrega : "sin uso"
+  PosicionRepartidor {
+    string id PK
+    string businessId FK
+    string pedidoId FK
+    string usuarioId FK
+    float lat
+    float lng
+    datetime createdAt "borrado a los 30 días"
+  }
+  PagoRepartidor {
+    string id PK
+    string businessId FK
+    string repartidorId FK
+    decimal monto "18,2"
+    int envios
+    datetime createdAt
+  }
+  Entrega {
+    string id PK
+    string pedidoId UK
+    string preparadorId "nullable"
+    string repartidorId "nullable"
+    string resultado "nullable"
+    string medioCobro "nullable"
+  }
 ```
 
-### 16.2 Flujo funcional principal
+| Campo | Regla |
+|---|---|
+| `Pedido.codigoEntrega` | 4 dígitos, `randomInt(0, 10000)` con ceros a la izquierda; el cliente lo ve en su seguimiento. Si el panel del equipo lo muestra: A verificar |
+| `Pedido.intentosCodigo` | 0..5 |
+| `PosicionRepartidor` | Índices `(businessId, pedidoId, createdAt)` y `(createdAt)` para el barrido |
+| `PagoRepartidor.envios` | Cantidad de pedidos liquidados |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Aceptar orden]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[Preparar y registrar faltantes]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Fulfillment Domain
-    participant X as Orders / Inventory
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+FUL no tiene estados propios: usa los del pedido (SSD-ORD-001 §21). Tramo de envío:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING
-    PENDING --> ACCEPTED
-    ACCEPTED --> PICKING
-    PICKING --> PACKED
-    PACKED --> DISPATCHED : envío
-    PACKED --> PICKED_UP : retiro en local
-    DISPATCHED --> DELIVERED
-    DISPATCHED --> DELIVERY_FAILED
-    DELIVERY_FAILED --> DISPATCHED : reintento
-    PENDING --> CANCELLED
-    ACCEPTED --> CANCELLED
-    PICKING --> EXCEPTION : faltante
-    EXCEPTION --> PICKING : sustitución aceptada
-    EXCEPTION --> CANCELLED
-    DELIVERED --> [*]
-    PICKED_UP --> [*]
-    CANCELLED --> [*]
+  LISTO --> ASIGNADO: asignar (ORDERS_MANAGE), genera código
+  ASIGNADO --> ASIGNADO: reasignar
+  ASIGNADO --> EN_CAMINO: Salgo (repartidor), sale el stock
+  EN_CAMINO --> ENTREGADO: código correcto (repartidor), venta
+  EN_CAMINO --> ENTREGA_FALLIDA: no entregado con motivo, vuelve el stock
+  ENTREGA_FALLIDA --> ASIGNADO: reasignar
+  ENTREGA_FALLIDA --> ENTREGADO: retiro en el local
+  ENTREGA_FALLIDA --> CANCELADO: cancelar (ORD)
 ```
 
-### 16.5 C4 — Contexto del dominio
+| Transición | Actor | Condición | Efectos | Auditoría | Evento (PROPUESTO) |
+|---|---|---|---|---|---|
+| → ASIGNADO | Equipo | BR-FUL-008..010 | Repartidor y código | `PEDIDO_ASIGNADO` | `DeliveryAssigned` |
+| → EN_CAMINO | Repartidor | Su entrega, ASIGNADO | `salioAt`; sale el stock | `PEDIDO_ESTADO` | `DeliveryDispatched` |
+| Posición | Repartidor | EN_CAMINO, cada 5 s | `PosicionRepartidor` | — | — (no se emite: dato de alta frecuencia) |
+| → ENTREGADO | Repartidor | Código correcto | `entregadoAt`; venta | `PEDIDO_ESTADO` | `DeliveryConfirmed` |
+| Código incorrecto | Repartidor | — | `intentosCodigo + 1` | — | `DeliveryCodeRejected` |
+| → ENTREGA_FALLIDA | Repartidor | Motivo | Vuelve el stock | `ENTREGA_NO_REALIZADA` | `DeliveryFailed` |
+| Pago | OWNER, ADMIN | Envíos ganados | `PagoRepartidor` | `REPARTIDOR_PAGADO` | `CourierPaid` |
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Fulfillment — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Fulfillment", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Orders / Inventory", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Entregas — contexto
+  Person(rep, "Repartidor", "Miembro del equipo")
+  Person(equipo, "Equipo", "Asigna y paga")
+  Person(cliente, "Cliente", "Dicta el código")
+  System(wapsell, "Wapsell", "Panel, App y API")
+  Rel(equipo, wapsell, "Asigna, paga")
+  Rel(rep, wapsell, "Sale, posición, entrega")
+  Rel(cliente, wapsell, "Ve código y mapa")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Fulfillment — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Fulfillment domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Entregas — contenedores
+  Person(rep, "Repartidor")
+  Container(panel, "Panel PWA", "Remix", "Mis entregas, En vivo, Entregas")
+  Container(app, "App Cliente", "Remix", "Seguimiento con mapa y código")
+  Container(api, "API", "NestJS", "orders/deliveries")
+  ContainerDb(db, "PostgreSQL", "RLS por negocio", "Pedido, PosicionRepartidor, PagoRepartidor")
+  Rel(rep, panel, "Usa, comparte GPS")
+  Rel(panel, api, "REST")
+  Rel(app, api, "REST")
+  Rel(api, db, "SQL")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Modelo lógico propuesto para completar la especificación. No representa schema físico ni implementación verificada. Los campos de credenciales, secretos y datos personales deben almacenar referencias seguras, nunca secretos en claro.
-
-### 17.1 ERD detallado
 ```mermaid
-erDiagram
-FULFILLMENT ||--|{ FULFILLMENT_ITEM : prepares
-FULFILLMENT ||--o{ PICKING_TASK : assigns
-FULFILLMENT ||--o{ SHIPMENT : dispatches
-SHIPMENT ||--o{ DELIVERY_ATTEMPT : attempts
-DELIVERY_ATTEMPT ||--o{ DELIVERY_PROOF : evidences
-    FULFILLMENT {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(120) order_ref
-        VARCHAR(24) status
-        VARCHAR(20) priority
-        TIMESTAMP created_at
-    }
-    FULFILLMENT_ITEM {
-        UUID id PK
-        UUID fulfillment_id FK
-        VARCHAR(120) order_item_ref
-        DECIMAL(18,4) quantity_to_prepare
-        DECIMAL(18,4) quantity_prepared
-        VARCHAR(24) status
-    }
-    PICKING_TASK {
-        UUID id PK
-        UUID fulfillment_id FK
-        UUID assigned_membership_id
-        VARCHAR(24) status
-        TIMESTAMP started_at
-        TIMESTAMP completed_at
-    }
-    SHIPMENT {
-        UUID id PK
-        UUID fulfillment_id FK
-        VARCHAR(120) carrier_ref
-        VARCHAR(120) tracking_code
-        VARCHAR(24) status
-        TIMESTAMP dispatched_at
-    }
-    DELIVERY_ATTEMPT {
-        UUID id PK
-        UUID shipment_id FK
-        INTEGER attempt_no
-        VARCHAR(40) result
-        VARCHAR(160) proof_ref
-        TIMESTAMP occurred_at
-    }
-    DELIVERY_PROOF {
-        UUID id PK
-        UUID attempt_id FK
-        VARCHAR(40) proof_type
-        VARCHAR(500) storage_ref
-        TIMESTAMP verified_at
-    }
+C4Component
+  title Entregas — componentes
+  Container_Boundary(api, "API") {
+    Component(dc, "DeliveriesController", "/entregas/*", "Repartidor")
+    Component(oc, "OrdersController", "/pedidos/repartidor y /repartidores/*", "Equipo")
+    Component(ds, "DeliveriesService", "Servicio", "assign, depart, position, deliver, failed, owed, pay")
+    Component(os, "OrdersService", "ORD", "updateStatus byCourier")
+    Component(rt, "CourierPositionsRetentionService", "Barrido", "30 días")
+  }
+  Rel(dc, ds, "usa")
+  Rel(oc, ds, "usa")
+  Rel(ds, os, "mueve el pedido")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
-|---|---|---|---|---|
-| `FULFILLMENT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT` | `business_id` | `UUID` | FK | Contexto de negocio/tenant, validado en cada operación. |
-| `FULFILLMENT` | `order_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `FULFILLMENT` | `priority` | `VARCHAR(20)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `FULFILLMENT_ITEM` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT_ITEM` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `FULFILLMENT_ITEM` | `order_item_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT_ITEM` | `quantity_to_prepare` | `DECIMAL(18,4)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT_ITEM` | `quantity_prepared` | `DECIMAL(18,4)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `FULFILLMENT_ITEM` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `PICKING_TASK` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `PICKING_TASK` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `PICKING_TASK` | `assigned_membership_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
-| `PICKING_TASK` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `PICKING_TASK` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `PICKING_TASK` | `completed_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `SHIPMENT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SHIPMENT` | `fulfillment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `SHIPMENT` | `carrier_ref` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SHIPMENT` | `tracking_code` | `VARCHAR(120)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SHIPMENT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `SHIPMENT` | `dispatched_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `DELIVERY_ATTEMPT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_ATTEMPT` | `shipment_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `DELIVERY_ATTEMPT` | `attempt_no` | `INTEGER` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `DELIVERY_ATTEMPT` | `result` | `VARCHAR(40)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_ATTEMPT` | `proof_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_ATTEMPT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `DELIVERY_PROOF` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_PROOF` | `attempt_id` | `UUID` | FK | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `DELIVERY_PROOF` | `proof_type` | `VARCHAR(40)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_PROOF` | `storage_ref` | `VARCHAR(500)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `DELIVERY_PROOF` | `verified_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
+| Componente | Archivo | Responsabilidad | Estado |
+|---|---|---|---|
+| `DeliveriesController` | `orders/deliveries.controller.ts` | `GET /entregas/mias`, `POST /entregas/:id/{salgo,posicion,entregar,no-entregado}` con `DELIVERIES_OWN` | EXISTENTE |
+| `OrdersController` (parte FUL) | `orders/orders.controller.ts` | Repartidores, asignar, a pagar, pagar | EXISTENTE |
+| `DeliveriesService` | `orders/deliveries.service.ts` | Reglas BR-FUL-008..018 | EXISTENTE |
+| `CourierPositionsRetentionService` | `orders/courier-positions-retention.service.ts` | Borrado a 30 días (con test) | EXISTENTE |
+| `OrdersService.updateStatus(…, byCourier)` | `orders/orders.service.ts` | Aplica el paso del repartidor con stock y venta | EXISTENTE |
+| Publicación de eventos | — | Outbox | PROPUESTO (D-FUL-05) |
 
-### 17.3 Reglas de integridad y seguridad
+## 24. APIs, DTOs y contratos
 
-- Definir unicidad por proveedor y ámbito de negocio para identificadores externos; evitar colisiones entre tenants.
-- Los tokens, contraseñas, claves API y firmas se gestionan mediante referencias a almacenamiento de secretos.
-- Aplicar idempotencia a callbacks, webhooks y sincronizaciones; conservar huella del evento recibido.
-- Los webhooks deben verificar firma, timestamp, replay window y estado de la conexión.
-- Los índices deben cubrir business/connection + status + created_at, referencias externas y claves de deduplicación.
-- Retención y borrado deben considerar obligaciones contractuales, privacidad y trazabilidad.
-- Las referencias a dominios operativos no autorizan a Integrations a modificar sus agregados directamente.
+### 24.1 Repartidor — EXISTENTE
+
+| Método y ruta | DTO | Respuesta y errores |
+|---|---|---|
+| `GET /entregas/mias` | — | Sus entregas ASIGNADO o EN_CAMINO con cliente (nombre, teléfono), dirección, ítems, intentos restantes y lo que se le debe |
+| `POST /entregas/:id/salgo` | — | Pedido; 404, 409 |
+| `POST /entregas/:id/posicion` | `CourierPositionDto { lat, lng }` | Descarta la posición si llega antes de 5 s (código de respuesta: A verificar) |
+| `POST /entregas/:id/entregar` | `DeliveryCodeDto { codigo: /^\d{4}$/ }` | Pedido; 400, 409, 423 |
+| `POST /entregas/:id/no-entregado` | `FailedDeliveryDto { motivo 3-200 }` | Pedido |
+
+### 24.2 Equipo — EXISTENTE
+
+| Método y ruta | Permiso | DTO |
+|---|---|---|
+| `GET /pedidos/repartidores` | `ORDERS_MANAGE` | Quiénes pueden llevar y quién está afuera |
+| `PUT /pedidos/:id/repartidor` | `ORDERS_MANAGE` | `AssignCourierDto { usuarioId: uuid }` |
+| `GET /pedidos/repartidores/a-pagar` | `COURIER_PAYOUTS` | Lo ganado por repartidor |
+| `POST /pedidos/repartidores/:usuarioId/pagar` | `COURIER_PAYOUTS` | → `{ envios, monto }` |
+| `GET /pedidos/entregas` | `ORDERS_VIEW` | Entregas recientes |
+
+### 24.3 Cliente
+
+El seguimiento (`GET /:slug/tienda/mis-pedidos/:id`) incluye el código, el nombre del repartidor y su última posición mientras está en camino (SSD-ORD-001 ORD-V07).
+
+## 25. Eventos de dominio e integración
+
+AS-IS: solo el aviso en memoria a las pantallas (`changed`, con `team: false` para la posición). v0.1 proponía FULFILLMENT_ACCEPTED, PICKING_STARTED, PACKAGE_READY, DELIVERY_DISPATCHED, DELIVERY_CONFIRMED, PICKUP_CONFIRMED y DELIVERY_FAILED. Se ajusta a lo que existe:
+
+| Evento (PROPUESTO) | Equivalencia v0.1 | Payload |
+|---|---|---|
+| `DeliveryAssigned` | — | pedidoId, repartidorId, reasignación sí o no |
+| `DeliveryDispatched` | DELIVERY_DISPATCHED | pedidoId |
+| `DeliveryConfirmed` | DELIVERY_CONFIRMED | pedidoId, intentos usados |
+| `PickupConfirmed` | PICKUP_CONFIRMED | pedidoId (retiro, emitido por ORD) |
+| `DeliveryCodeRejected` | — | pedidoId, intento |
+| `DeliveryFailed` | DELIVERY_FAILED | pedidoId (sin el texto del motivo) |
+| `CourierPaid` | — | pagoRepartidorId, envios, monto |
+| — | FULFILLMENT_ACCEPTED, PICKING_STARTED, PACKAGE_READY | Retirados: el pedido ya emite `OrderConfirmed`, `OrderPreparing` y `OrderReady` (SSD-ORD-001) |
+
+## 26. Arquitectura frontend
+
+| Ruta | Para quién | Marco `panel-layout` | Estado |
+|---|---|---|---|
+| `_business.panel.entregas.tsx` (289 líneas) | Repartidor: «Mis entregas» | 🟥 sin `handle` ni `PageHeader` (roadmap §3). Es la pantalla de trabajo en la calle, en el celular: decidir si le aplica el marco es D-UI-05 / auditoría de panel-layout | EXISTENTE |
+| `_business.panel.entregas_.posicion.tsx` | Endpoint de recurso del teléfono | ➖ | EXISTENTE |
+| `_business.panel.pedidos_.entregas.tsx` (154 líneas) | Equipo: Entregas | 🟩 | EXISTENTE |
+| `_business.panel.pedidos_.vivo.tsx` | Equipo: asignar y pagar | 🟧 (SSD-ORD-001) | EXISTENTE |
+| `_customer.tienda_.$slug_.pedido.$id.tsx` | Cliente: mapa y código | — | EXISTENTE |
+
+Para el rol REPARTIDOR, el menú muestra solo «Mis entregas» (`AppShell.tsx:195`).
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Equipo["Panel: equipo"]
+    P["Pedidos"] --> V01["FUL-V01 Entregas"]
+    P --> VV["En vivo: asignar y pagar (FUL-V02)"]
+    V01 --> D["Detalle del pedido (ORD-V03)"]
+  end
+  subgraph Repartidor["Panel: repartidor"]
+    V03["FUL-V03 Mis entregas"]
+  end
+  subgraph Cliente["App Cliente"]
+    V04["FUL-V04 Seguimiento: mapa y código"]
+  end
+  VV -. "asigna" .-> V03
+  V03 -. "posición" .-> V04
+```
+
+### 27.2 Flujo de navegación (repartidor)
+
+```mermaid
+flowchart LR
+  A["Abre Mis entregas"] --> B{"¿Tiene entregas?"}
+  B -- No --> C["No tenés entregas ahora"]
+  B -- Sí --> D["Ve dirección, mapa e ítems"]
+  D --> E["Salgo"]
+  E --> F["Comparte posición"]
+  F --> G{"¿Pudo entregar?"}
+  G -- Sí --> H["Escribe el código del cliente"]
+  H --> I{"¿Código correcto?"}
+  I -- Sí --> J["Entregado"]
+  I -- "No, quedan intentos" --> H
+  I -- "5 errores" --> K["Bloqueado: no entregado o llamar al cliente"]
+  G -- No --> L["No entregado con motivo"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title El envío visto por los tres
+  section Negocio
+    Asigna a Juan: 4: Equipo
+  section Repartidor
+    Retira y sale: 4: Repartidor
+    Llega a la dirección: 3: Repartidor
+    Pide el código: 4: Repartidor
+  section Cliente
+    Ve el mapa: 5: Cliente
+    Dicta el código: 4: Cliente
+    Recibe el pedido: 5: Cliente
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph W["FUL-V03 Mis entregas"]
+    M["Mapa con destino"] --> I["Ítems y cliente"] --> A["Acciones según el paso"]
+  end
+  A -- "Salgo" --> S["POST salgo"] --> W
+  A -- "Entregar" --> E["POST entregar con código"] --> W
+  A -- "No entregado" --> N["POST no-entregado con motivo"] --> W
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Cargando
+  Cargando --> SinEntregas: lista vacía
+  Cargando --> Asignada: entrega ASIGNADO
+  Asignada --> EnCamino: Salgo
+  EnCamino --> Entregada: código correcto
+  EnCamino --> EnCamino: código incorrecto
+  EnCamino --> Bloqueada: 5 errores
+  EnCamino --> NoEntregada: motivo
+  Bloqueada --> NoEntregada: motivo
+```
+
+### FUL-V01 — Entregas (panel, equipo)
+
+| Atributo | Especificación |
+|---|---|
+| Objetivo | Ver quién lleva cada entrega, adónde y cuándo |
+| Entrada | Pedidos › Entregas → `/panel/pedidos/entregas` |
+| Layout | `PageHeader` «Entregas» con «Pedidos en vivo»; 5 KPIs (Entregas hoy con variación, Por asignar, En reparto, Entregadas hoy, Con inconveniente); `FilterBar` (período, repartidor, estado); tabla con link al pedido |
+| Datos | `GET /pedidos/entregas` |
+| Criterios | Los KPIs con link filtran; el link lleva al detalle del pedido |
+
+### FUL-V02 — Asignar y pagar (dentro de En vivo, ORD-V02)
+
+| Atributo | Especificación |
+|---|---|
+| Asignar | Selector de repartidor en la tarjeta de un envío LISTO, ASIGNADO o ENTREGA_FALLIDA (`intent=assign`) |
+| Pagar | Sección «A pagar a cada repartidor» con el monto y el botón Pagar (`intent=payCourier`), visible con `COURIER_PAYOUTS` |
+| Mensajes | Resultado del pago con envíos y monto |
+| Criterios | Un pedido de retiro no ofrece repartidor; pagar dos veces no paga dos veces |
+
+### FUL-V03 — Mis entregas (panel, repartidor)
+
+| Atributo | Especificación |
+|---|---|
+| Objetivo | Llevar los pedidos asignados |
+| Actor | `DELIVERIES_OWN` |
+| Entrada | Menú «Mis entregas» → `/panel/entregas` |
+| Contenido | Mapa con el destino, dirección e indicaciones, cliente con teléfono, ítems, acciones según el paso, intentos de código restantes |
+| Acciones | `depart`, `deliver` (con código), `failed` (con motivo) |
+| GPS | `navigator.geolocation.watchPosition` mientras está en camino; manda a `/panel/entregas/posicion` sin recargar |
+| Estados | «No tenés entregas ahora»; error del código con intentos; bloqueo a los 5 |
+| Accesibilidad | Mapa con `label`; campo del código numérico |
+| Criterios | (1) Solo ve sus entregas; (2) sin código correcto no puede entregar; (3) si deniega el GPS, igual puede entregar |
+
+### FUL-V04 — Seguimiento con mapa y código (App Cliente)
+
+Parte de ORD-V07: muestra el código con el texto «Decíselo a … cuando llegue. Sin el código no puede entregarte el pedido.», el nombre del repartidor y el mapa con su posición mientras está en camino.
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura de eventos
+
+Catálogo de §25. Los eventos de FUL se cuelgan del caso del pedido (`ORD.PEDIDO`, `process_instance_id = pedidoId`) como actividades del tramo de entrega, para no partir el proceso en dos. El pago al repartidor es un proceso aparte, `FUL.PAGO_REPARTIDOR`, con un caso por `PagoRepartidor`. Las posiciones no son eventos de proceso: son datos de seguimiento de alta frecuencia y se borran a los 30 días.
+
+### 28.B Contrato canónico
+
+| Campo | Valor |
+|---|---|
+| `tenant_id` | `businessId` |
+| `process_id` | `ORD.PEDIDO` (tramo de entrega) o `FUL.PAGO_REPARTIDOR` |
+| `process_instance_id` | `pedidoId` o `pagoRepartidorId` |
+| `process_version` | `1` |
+| `activity_id` | `DeliveryAssigned`, `DeliveryDispatched`, etc. |
+| `entity_type` / `entity_id` | `Pedido` o `PagoRepartidor` |
+| `previous_state` / `current_state` | Estados del pedido |
+| `actor_id` | userId del equipo o del repartidor (nunca se analiza por persona, §28.D) |
+| `correlation_id` | `checkoutId` del pedido (como en SSD-ORD-001) |
+| `causation_id` | `DeliveryConfirmed` causa `OrderDelivered` |
+| `result` | `OK`, `CODIGO_INCORRECTO`, `BLOQUEADO` |
+| `source` | `api.deliveries` |
+
+### 28.C Casos de análisis
+
+- Tiempos: asignado → salió, salió → entregado, por zona (distancia `kmEntrega`).
+- Frecuencia: envíos por día y hora; reasignaciones.
+- Excepciones: entregas fallidas, códigos incorrectos y bloqueos; cuánto tarda en resolverse una fallida.
+- Reversiones: fallida → reasignada → entregada.
+- Patrones por negocio y por franja de distancia (nunca un ranking de repartidores).
+- Cumplimiento: 0 entregas sin código; 0 pagos duplicados.
+- Anomalías: muchos códigos incorrectos en un negocio (posible problema de comunicación del código al cliente).
+- Propias: costo de envío pagado contra envíos realizados por período.
+
+### 28.D Data Mining
+
+| Caso | Uso | Cuidado |
+|---|---|---|
+| Predicción de tiempo de entrega | Mostrar al cliente una estimación | Sobre la entrega, no sobre el repartidor |
+| Anomalías | Picos de entregas fallidas por zona | Alerta sobre el proceso (D-CASH-20) |
+| Asociación | Distancia y fallas | No causal |
+| Riesgo | **No** se califica a repartidores: medir personas con su ubicación es una decisión ética y legal pendiente, fuera de este SSD | — |
+
+### 28.E Process Mining
+
+Discovery del tramo de entrega; variantes (directa, con reasignación, con falla); conformidad: ENTREGADO en un envío sin `DeliveryConfirmed` del repartidor no debería existir; cuellos de botella entre ASIGNADO y EN_CAMINO.
+
+### 28.F Visualización
+
+FUL-V01 muestra KPIs operativos del día. Tiempos por zona y variantes son del módulo PI.
+
+### 28.G Gobierno de datos
+
+| Tema | Regla |
+|---|---|
+| Idempotencia | `event_id`; los pasos ya son idempotentes por estado |
+| Orden | Por `pedidoId` |
+| Datos personales | Las posiciones son datos personales del repartidor: retención 30 días (EXISTENTE); nunca van al outbox ni a PI |
+| Multi-tenant | `tenant_id` obligatorio |
+| Consistencia | Outbox en la misma transacción del paso del pedido |
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- Todo acceso pasa por `CompanyScopedPrismaService` (RLS por negocio).
+- El repartidor solo alcanza los pedidos que le asignaron (`own`): otro → 404.
+- El código se compara en tiempo constante y tiene 5 intentos (evita adivinarlo: 10.000 combinaciones).
+- La posición se guarda solo del pedido propio en camino y con frecuencia limitada.
+- El repartidor ve nombre y teléfono del cliente y la dirección; no ve el email ni otros pedidos (D-FUL-06 revisa si el teléfono hace falta).
+- Pruebas p28 (entregas del panel) en `shadow` y `enforce`.
+
+## 30. Integridad transaccional y concurrencia
+
+| Caso | Protección | Estado |
+|---|---|---|
+| Asignar dos veces a la vez | `updateMany` con el estado leído | EXISTENTE |
+| Dos códigos a la vez | Incremento condicionado por `intentosCodigo < 5`; relectura | EXISTENTE |
+| Salir y cancelar a la vez | Transacciones serializables del pedido | EXISTENTE |
+| Pagar dos veces | `updateMany` con `pagoRepartidorId: null` en la misma transacción que crea el pago | EXISTENTE |
+| Evento y paso | Outbox en la misma transacción | PROPUESTO |
+
+## 31. Auditoría y trazabilidad
+
+| Acción | Registro |
+|---|---|
+| Asignar y reasignar | `PEDIDO_ASIGNADO` con repartidor antes y después |
+| Salir y entregar | `PEDIDO_ESTADO` (por `updateStatus`) |
+| No entregado | `ENTREGA_NO_REALIZADA` con motivo |
+| Pago | `REPARTIDOR_PAGADO` |
+| Código incorrecto | No se audita: queda en `intentosCodigo` |
+
+## 32. Observabilidad y métricas
+
+| Métrica | Umbral |
+|---|---|
+| `ful_delivery_minutes` (salió → entregado) | — |
+| `ful_failed_total` | Alerta si > 10 % de los envíos del día |
+| `ful_code_locked_total` | Alerta ante cualquier bloqueo |
+| `ful_positions_written_total` | — |
+| `ful_positions_purged_total` (barrido) | > 0 diario si hubo envíos hace 30 días |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Estado |
+|---|---|---|
+| RNF-FUL-01 | Posición en la pantalla del cliente con menos de 10 s de atraso | EXISTENTE con una sola instancia de la API (bus en memoria) |
+| RNF-FUL-02 | «Mis entregas» usable en un celular con una mano | A verificar: no hay auditoría de accesibilidad |
+| RNF-FUL-03 | Retención de posiciones de 30 días | EXISTENTE |
+
+## 34. Testing y estrategia QA
+
+| Suite | Cubre | Estado |
+|---|---|---|
+| `courier-positions-retention.service.spec.ts` | Borrado a 30 días | EXISTENTE |
+| p28-entregas-panel | Entregas del panel | EXISTENTE |
+| p19-6 | Salida y vuelta de stock | EXISTENTE |
+| p24-seguimiento | Código y posición en el seguimiento | EXISTENTE |
+| Código: 5 intentos y carrera | — | A verificar en qué suite está cubierto |
+| Pago duplicado | — | PROPUESTO si no está cubierto |
+| Outbox | — | PROPUESTO |
+
+## 35. Criterios UAT
+
+Se conservan UAT-FUL-001..010 de v0.1 (actor autorizado, sin permiso, otro negocio, idempotencia, transición inválida, falla de dependencia, eventos con correlación, auditoría, vistas por permiso, compensaciones que conservan el historial). UAT-FUL-007 requiere D-FUL-05. Nuevos:
+
+- UAT-FUL-011: un repartidor no puede entregar sin el código del cliente.
+- UAT-FUL-012: a los 5 códigos incorrectos la entrega queda bloqueada.
+- UAT-FUL-013: pagar a un repartidor liquida sus envíos una sola vez.
+- UAT-FUL-014: el cliente ve el mapa mientras el pedido está en camino.
+
+## 36. Migración y compatibilidad
+
+| Incremento | Migración |
+|---|---|
+| Retirar `Entrega` (D-FUL-01 A) | Sí: `DROP TABLE` en una migración nueva, después de verificar en producción que no tiene filas |
+| Entrega parcial (D-FUL-02 A) | Sí: cantidades entregadas por ítem |
+| Egreso en caja (D-FUL-04) | No en FUL; usa el movimiento de caja existente |
+| Outbox (D-FUL-05) | En la migración de D2 |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-FUL-01 | Tabla `Entrega` sin uso confunde a quien lee el schema | D-FUL-01 |
+| R-FUL-02 | El pago al repartidor no sale de la caja: el arqueo no lo refleja | D-FUL-04 |
+| R-FUL-03 | Bus en memoria: con varias instancias, el mapa del cliente se congela | Pub/sub compartido al escalar |
+| R-FUL-04 | El teléfono del cliente queda a la vista del repartidor | D-FUL-06 |
+| R-FUL-05 | Los permisos propuestos en v0.1 nunca se crearon | D-FUL-03 |
+
+### 37.2 Decisiones
+
+Heredadas: ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1), OR-B4-054 (repartidores, código de 5 intentos, envío 100 % del repartidor).
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-FUL-01 | ¿Qué hacemos con la tabla `Entrega`, que nadie usa? | Marcarla `DEPRECADO` y borrarla en una migración, después de verificar que no tiene filas | Usarla como agregado de Entregas y mover ahí las columnas de FUL que hoy están en `Pedido` | Dejarla como está | **A** |
+| D-FUL-02 | ¿Picking, faltantes y sustituciones (v0.1)? | Solo entrega parcial con cantidades por ítem, junto con D-ORD-01 A | El modelo completo de v0.1: tareas de picking, paquetes y prueba con foto | Fuera de alcance | **A** |
+| D-FUL-03 | ¿Qué permisos de entregas quedan? | Los implementados (`DELIVERIES_OWN`, `COURIER_PAYOUTS`, `ORDERS_MANAGE` para asignar, rol REPARTIDOR) y se retira la propuesta de v0.1 | Crear `FULFILLMENT_EXECUTE`, `DELIVERY_CONFIRM` y `DRIVER_ASSIGN` | Mezcla: sumar solo `DRIVER_ASSIGN` | **A** |
+| D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A** |
+| D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A** |
+| D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Entidad | Endpoint | Vista | Test |
+|---|---|---|---|---|---|---|
+| BR-FUL-008..010 | OR-B4-054 | P-FUL-01 | `Pedido.repartidorId` | `PUT /pedidos/:id/repartidor` | FUL-V02 | p28 |
+| BR-FUL-011..013 | OR-B4-054 #5, INV-FUL-002 | P-FUL-04 | `Pedido.codigoEntrega` | `POST /entregas/:id/entregar` | FUL-V03, V04 | A verificar |
+| BR-FUL-014 | OR-B4-054 | P-FUL-02, 04, 05 | `Pedido.estado` | `/entregas/*` | FUL-V03 | p28 |
+| BR-FUL-015, 016 | Privacidad | P-FUL-03, 08 | `PosicionRepartidor` | `POST /entregas/:id/posicion` | FUL-V03, V04 | Unit de retención |
+| BR-FUL-017, 018 | OR-B4-054 | P-FUL-07 | `PagoRepartidor` | `POST /pedidos/repartidores/:id/pagar` | FUL-V02 | A verificar |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Entregar con código
+
+```mermaid
+sequenceDiagram
+  actor R as Repartidor
+  participant P as Mis entregas
+  participant DC as DeliveriesController
+  participant DS as DeliveriesService
+  participant OS as OrdersService
+  participant DB as PostgreSQL
+  R->>P: Escribe el código
+  P->>DC: POST /entregas/:id/entregar
+  DC->>DS: deliver(companyId, courierId, id, codigo)
+  DS->>DB: lee su pedido en camino
+  alt sin código o intentos agotados
+    DS-->>P: 409 o 423
+  else código incorrecto
+    DS->>DB: intentosCodigo + 1 si menor que 5
+    DS-->>P: 400 con intentos restantes
+  else correcto
+    DS->>OS: updateStatus ENTREGADO byCourier
+    OS->>DB: salida de stock si falta, venta, auditoría
+    OS-->>DS: pedido
+    DS-->>P: Entregado
+  end
+```
+
+### 39.2 Pagar al repartidor
+
+```mermaid
+sequenceDiagram
+  actor U as OWNER o ADMIN
+  participant P as En vivo
+  participant DS as DeliveriesService
+  participant DB as PostgreSQL
+  U->>P: Pagar a Juan
+  P->>DS: pay(companyId, courierId, actorId)
+  DS->>DB: BEGIN, envíos ganados sin pago
+  alt ninguno
+    DS-->>P: 409 No hay envíos para pagarle
+  else
+    DS->>DB: crea PagoRepartidor con monto y envíos
+    DS->>DB: updateMany pedidos con pagoRepartidorId null
+    DS->>DB: auditoría REPARTIDOR_PAGADO y COMMIT
+    DS-->>P: envíos y monto
+  end
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-FUL-001-bpmn/FUL-envio.bpmn`](SSD-FUL-001-bpmn/FUL-envio.bpmn) | P-FUL-01 a 05: asignar, salir, posición, entregar o no entregado | Equipo, Repartidor, Sistema, Cliente | Conceptual, no ejecutable |
+| [`SSD-FUL-001-bpmn/FUL-pago-repartidor.bpmn`](SSD-FUL-001-bpmn/FUL-pago-repartidor.bpmn) | P-FUL-07 | OWNER o ADMIN, Sistema | Conceptual, no ejecutable |
+
+Los dos tienen diagram interchange (`bpmndi`).

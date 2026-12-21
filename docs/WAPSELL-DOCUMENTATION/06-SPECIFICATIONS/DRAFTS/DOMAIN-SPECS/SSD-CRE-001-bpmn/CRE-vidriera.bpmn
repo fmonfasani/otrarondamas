@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_CRE_Vidriera" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_CRE_Vidriera"><bpmn:participant id="Part_Proc_CRE_Vidriera" name="CRE · Armar, publicar y moderar la vidriera" processRef="Proc_CRE_Vidriera"/></bpmn:collaboration>
+  <bpmn:process id="Proc_CRE_Vidriera" name="CRE · Armar, publicar y moderar la vidriera" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_CRE_Vidriera">
+      <bpmn:lane id="L_C" name="Creador (App Cliente)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cap</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_edit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_pub</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_vida</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_pub</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_oc</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>g_cap</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_403</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_bor</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_chk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_falta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_pausa</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_oc</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_P" name="Plataforma (consola)">
+        <bpmn:flowNodeRef>t_den</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_susp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_susp</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Quiere mostrarse a comercios">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_cap" name="Activar la capacidad CREADOR">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_cap" name="¿CREADOR ACTIVA?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_403" name="403 CAPACIDAD_INACTIVA">
+      <bpmn:incoming>F_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_bor" name="Crear vidriera en BORRADOR">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_edit" name="Completar datos, redes, servicios y trabajos">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="t_pub" name="Tocar Publicar">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_chk" name="¿Perfil público y checklist completo?">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_falta" name="409 con lo que falta">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_ok" name="Pasar a PUBLICADO (outbox y auditoría PENDIENTE)">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_vida" name="¿Qué pasa después?">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_pub" name="Vidriera publicada">
+      <bpmn:incoming>F_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="t_oc" name="Ocultar">
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:outgoing>F_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_pausa" name="Pausa de la capacidad: ocultar en la misma transacción">
+      <bpmn:incoming>F_13</bpmn:incoming>
+      <bpmn:outgoing>F_16</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_oc" name="Vidriera oculta">
+      <bpmn:incoming>F_15</bpmn:incoming>
+      <bpmn:incoming>F_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="t_den" name="Revisar denuncia (PENDIENTE D-CRE-12)">
+      <bpmn:incoming>F_14</bpmn:incoming>
+      <bpmn:outgoing>F_17</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_susp" name="Suspender con motivo">
+      <bpmn:incoming>F_17</bpmn:incoming>
+      <bpmn:outgoing>F_18</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_susp" name="Vidriera suspendida">
+      <bpmn:incoming>F_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_cap"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_cap" targetRef="g_cap"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_cap" targetRef="e_403"/>
+    <bpmn:sequenceFlow id="F_3" name="Sí" sourceRef="g_cap" targetRef="t_bor"/>
+    <bpmn:sequenceFlow id="F_4" sourceRef="t_bor" targetRef="t_edit"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_edit" targetRef="t_pub"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_pub" targetRef="g_chk"/>
+    <bpmn:sequenceFlow id="F_7" name="No" sourceRef="g_chk" targetRef="t_falta"/>
+    <bpmn:sequenceFlow id="F_8" name="Completar" sourceRef="t_falta" targetRef="t_edit"/>
+    <bpmn:sequenceFlow id="F_9" name="Sí" sourceRef="g_chk" targetRef="t_ok"/>
+    <bpmn:sequenceFlow id="F_10" sourceRef="t_ok" targetRef="g_vida"/>
+    <bpmn:sequenceFlow id="F_11" name="Sigue publicada" sourceRef="g_vida" targetRef="e_pub"/>
+    <bpmn:sequenceFlow id="F_12" name="El creador oculta" sourceRef="g_vida" targetRef="t_oc"/>
+    <bpmn:sequenceFlow id="F_13" name="Pausa la capacidad" sourceRef="g_vida" targetRef="t_pausa"/>
+    <bpmn:sequenceFlow id="F_14" name="Un comercio denuncia" sourceRef="g_vida" targetRef="t_den"/>
+    <bpmn:sequenceFlow id="F_15" sourceRef="t_oc" targetRef="e_oc"/>
+    <bpmn:sequenceFlow id="F_16" sourceRef="t_pausa" targetRef="e_oc"/>
+    <bpmn:sequenceFlow id="F_17" name="Procede" sourceRef="t_den" targetRef="t_susp"/>
+    <bpmn:sequenceFlow id="F_18" sourceRef="t_susp" targetRef="e_susp"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_CRE_Vidriera"><bpmndi:BPMNPlane id="Plane_Proc_CRE_Vidriera" bpmnElement="Collab_Proc_CRE_Vidriera">
+    <bpmndi:BPMNShape id="Part_Proc_CRE_Vidriera_di" bpmnElement="Part_Proc_CRE_Vidriera" isHorizontal="true"><dc:Bounds x="0" y="0" width="2150" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="0" width="2120" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="2120" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_P_di" bpmnElement="L_P" isHorizontal="true"><dc:Bounds x="30" y="360" width="2120" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cap_di" bpmnElement="t_cap"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_cap_di" bpmnElement="g_cap" isMarkerVisible="true"><dc:Bounds x="455" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_403_di" bpmnElement="e_403"><dc:Bounds x="632" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_bor_di" bpmnElement="t_bor"><dc:Bounds x="590" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_edit_di" bpmnElement="t_edit"><dc:Bounds x="760" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pub_di" bpmnElement="t_pub"><dc:Bounds x="930" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_chk_di" bpmnElement="g_chk" isMarkerVisible="true"><dc:Bounds x="1135" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_falta_di" bpmnElement="t_falta"><dc:Bounds x="1270" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ok_di" bpmnElement="t_ok"><dc:Bounds x="1270" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_vida_di" bpmnElement="g_vida" isMarkerVisible="true"><dc:Bounds x="1475" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_pub_di" bpmnElement="e_pub"><dc:Bounds x="1822" y="24" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_oc_di" bpmnElement="t_oc"><dc:Bounds x="1610" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_pausa_di" bpmnElement="t_pausa"><dc:Bounds x="1610" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_oc_di" bpmnElement="e_oc"><dc:Bounds x="1822" y="252" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_den_di" bpmnElement="t_den"><dc:Bounds x="1610" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_susp_di" bpmnElement="t_susp"><dc:Bounds x="1780" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_susp_di" bpmnElement="e_susp"><dc:Bounds x="1992" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="412" y="90"/><di:waypoint x="412" y="270"/><di:waypoint x="455" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="270"/><di:waypoint x="568" y="270"/><di:waypoint x="568" y="318"/><di:waypoint x="632" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="505" y="270"/><di:waypoint x="548" y="270"/><di:waypoint x="548" y="222"/><di:waypoint x="590" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="710" y="222"/><di:waypoint x="735" y="222"/><di:waypoint x="735" y="90"/><di:waypoint x="760" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="880" y="90"/><di:waypoint x="930" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="1050" y="90"/><di:waypoint x="1092" y="90"/><di:waypoint x="1092" y="270"/><di:waypoint x="1135" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1185" y="270"/><di:waypoint x="1228" y="270"/><di:waypoint x="1228" y="318"/><di:waypoint x="1270" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1330" y="283"/><di:waypoint x="1330" y="30"/><di:waypoint x="820" y="30"/><di:waypoint x="820" y="55"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1185" y="270"/><di:waypoint x="1228" y="270"/><di:waypoint x="1228" y="222"/><di:waypoint x="1270" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1390" y="222"/><di:waypoint x="1432" y="222"/><di:waypoint x="1432" y="90"/><di:waypoint x="1475" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1525" y="90"/><di:waypoint x="1674" y="90"/><di:waypoint x="1674" y="42"/><di:waypoint x="1822" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1525" y="90"/><di:waypoint x="1568" y="90"/><di:waypoint x="1568" y="138"/><di:waypoint x="1610" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13"><di:waypoint x="1525" y="90"/><di:waypoint x="1568" y="90"/><di:waypoint x="1568" y="270"/><di:waypoint x="1610" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14"><di:waypoint x="1525" y="90"/><di:waypoint x="1568" y="90"/><di:waypoint x="1568" y="450"/><di:waypoint x="1610" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15"><di:waypoint x="1730" y="138"/><di:waypoint x="1776" y="138"/><di:waypoint x="1776" y="270"/><di:waypoint x="1822" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_16_di" bpmnElement="F_16"><di:waypoint x="1730" y="270"/><di:waypoint x="1822" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_17_di" bpmnElement="F_17"><di:waypoint x="1730" y="450"/><di:waypoint x="1780" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_18_di" bpmnElement="F_18"><di:waypoint x="1900" y="450"/><di:waypoint x="1992" y="450"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
