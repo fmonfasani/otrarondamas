@@ -1,329 +1,690 @@
-# WAPSELL — SPEC-RPT-001
-## Reporting & Analytics
+# SSD-RPT-001 — Reportes: lo vendido neto y quién hizo qué
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-RPT-001` |
+| Documento | SSD-RPT-001. El archivo conserva el nombre `SPEC-RPT-001_Reporting_Analytics_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-RPT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-036 («vendido» = todo, neto), OR-B4-041 (auditoría del negocio: quién ve, 5 años, CSV), OR-B4-056 (el pedido entregado no se cuenta dos veces), D-SAL-14 (indicadores y alertas del proceso, nunca sobre personas, con candado técnico), D-CASH-20 C, ADR-013, ADR-015, ADR-DAT-019 (cliente del sistema solo en archivos listados) |
+| Fecha | 2026-12-19 |
 | Dominio | Reporting & Analytics |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Panel** del negocio (Reportes y Auditoría) |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | SAL (ventas y pagos), ORD (pedidos), PAY (reembolsos), auditoría (`AuditLog` y su catálogo), IAM (rol y permisos), contexto del negocio |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-RPT-001-bpmn/`](SSD-RPT-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (ReportDefinition, MetricDefinition, Dashboard, ReadModel, Aggregation, ExportJob) |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (resumen del período con la definición de OR-B4-036, indicadores y alertas del mostrador de D-SAL-14, auditoría del negocio de OR-B4-041 con descarga CSV, código de métricas y analítica que no está montado), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-RPT-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Proveer consultas, indicadores y modelos de lectura sobre datos de dominios, respetando semántica y permisos.
+Reportes responde dos preguntas del dueño: **cuánto vendí de verdad en un período** y **quién hizo qué en mi negocio**.
 
-## 2. Alcance funcional
+Analogía: es el cuaderno de cierre de mes más el libro de actas. El cuaderno suma lo vendido y resta lo devuelto; el libro anota cada cambio importante y nadie puede borrarlo.
 
-**Incluye:** Ventas, facturación (comprobantes autorizados, prefacturas abiertas, libro IVA ventas como vista de Billing), margen, inventario, compras, caja, deuda, fulfillment, atención, procesos y plataforma.
+Dónde está hoy (verificado en `26c3d9f`):
+- **Resumen del período** (`GET /reportes/resumen`, `REPORTS_VIEW`: Owner y Admin): vendido = ventas de mostrador no anuladas + pedidos de la tienda pagados o entregados, no cancelados ni rechazados; devoluciones = reembolsos hechos o a hacer a mano, incluido el crédito usado en cambios; neto = vendido − devoluciones (OR-B4-036). Trae ticket promedio, comparación con el período anterior del mismo largo, por día, por canal, por medio de pago, los 10 productos más vendidos y por hora. Días de Argentina; hasta 366 días.
+- **Cómo viene el mostrador** (D-SAL-14): anuladas, descuentos manuales y autorizados, ventas con saldo y con saldo de más de 7 días, con alertas en palabras. Un candado (`assertNoPersonDimension`) rechaza cualquier reporte que agrupe por personas.
+- **Auditoría del negocio** (`/auditoria`, OR-B4-041): el Owner ve todo y descarga CSV (hasta 5.000 filas, la descarga queda registrada); los demás ven solo lo suyo. Filtros por fechas, persona (solo Owner) y tema; detalle con lo que cambió campo por campo y secretos ocultos.
+- **Código que parece activo y no lo está:** `src/metrics/`, `src/analytics/` y `src/admin/` no los importa ningún módulo, así que sus endpoints no existen en la API. `/audit-logs` (`AuditModule`) sí está montado, pero ni la App ni las pruebas de integración lo usan.
+- **Huecos:** el resumen y la auditoría leen con el cliente del sistema (no limitado a un negocio) y filtran por negocio a mano; la limpieza a 5 años existe pero no se programa; no hay descarga del resumen; no hay reportes de stock, compras ni caja.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+El dueño de un almacén mira Reportes para saber si la semana fue buena y cuánto entró por cada medio de pago, y mira Auditoría cuando algo no le cierra (un precio que cambió, una diferencia de caja). OR-B4-036 fijó qué cuenta como vendido porque los `/metrics/*` viejos mezclaban fuentes y nunca restaban devoluciones.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Definir métrica; construir proyección; consultar dashboard; exportar; auditar acceso; recalcular/reconciliar.
+| Problema | Objetivo |
+|---|---|
+| Código de métricas y analítica que nadie monta y confunde | Retirarlo o decidir qué se rescata (D-RPT-01) |
+| Dos APIs de auditoría (`/auditoria` y `/audit-logs`) | Una sola (D-RPT-02) |
+| Lectura con el cliente del sistema | Leer con el cliente con RLS del negocio (D-RPT-08) |
+| La retención de 5 años no corre | Programarla (D-RPT-03) |
+| Solo hay reporte de ventas | Sumar caja, stock y compras sin un motor genérico (D-RPT-05) |
+| No se puede llevar el resumen a una planilla | Descarga CSV (D-RPT-04) |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Cada dominio es owner de su dato; Reporting es owner de definiciones de métricas y proyecciones de lectura.
+**Incluye:**
+- Resumen del período con su definición de vendido (EXISTENTE).
+- Indicadores y alertas del proceso de venta de mostrador (EXISTENTE).
+- Auditoría del negocio: lista, detalle y descarga (EXISTENTE).
+- Reportes de caja, stock y compras (PROPUESTO, D-RPT-05).
+- Descarga del resumen (PROPUESTO, D-RPT-04).
 
-**Entidades conceptuales:** ReportDefinition, MetricDefinition, Dashboard, ReadModel, Aggregation, ExportJob.
+**Excluye:**
+- Libro IVA ventas y comprobantes: son de Facturación (SPEC-BIL-001); Reportes enlaza, no recalcula (D-RPT-07).
+- Event logs y minería de procesos: son de Process Intelligence (SSD-PI-001).
+- Métricas de toda la plataforma (Plataforma → Inicio, Uso, Actividad, Rendimiento): son de SPEC-PLT-001.
+- Rankings de personas (D-SAL-14, D-CASH-20).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Qué hace | Permiso | Estado |
+|---|---|---|---|
+| Owner | Reportes; toda la auditoría; descarga CSV | `REPORTS_VIEW`, `AUDIT_VIEW_ALL` | EXISTENTE |
+| Admin | Reportes; su propia auditoría | `REPORTS_VIEW`, `AUDIT_VIEW_OWN` | EXISTENTE |
+| Vendedor, Gestor de stock, Repartidor | Su propia auditoría | `AUDIT_VIEW_OWN` | EXISTENTE |
+| Owner o Admin | Descargar el resumen | `REPORTS_VIEW` | PROPUESTO (D-RPT-04) |
 
-1. Reporting no es owner de transacciones. Métricas deben referenciar definiciones y fuentes; diferenciar dato operacional, financiero y fiscal.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+El controlador vuelve a verificar el permiso contra la matriz de roles para que valga en cualquier modo de autorización (`reports.controller.ts`, `auditoria.controller.ts`). En el menú del panel, Reportes es solo para Owner y Admin; Auditoría aparece para todos (`AppShell.tsx:166-167`).
 
-## 6. Procesos y estados
+## 7. Contexto del dominio y DDD
 
-**Estados / ciclo de vida conceptual:** SCHEDULED/REQUESTED → RUNNING → COMPLETED/FAILED; read models versionados.
+Reportes es un dominio **de lectura**: su lenguaje es período, vendido, devuelto, neto, canal, medio, alerta y entrada de auditoría. No escribe datos de negocio. Su única escritura es la entrada `AUDITORIA_EXPORTADA` al descargar. Es dueño de las **definiciones** (qué cuenta como vendido) y de las vistas, no de las ventas ni de los pagos.
 
-**Eventos de dominio candidatos:** REPORT_GENERATED, EXPORT_REQUESTED, AGGREGATION_REFRESHED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+## 8. Bounded Context y Context Map
 
-## 7. Datos y relaciones
+```mermaid
+flowchart LR
+  SAL["Ventas (SAL)"] -- "Venta, VentaItem, Pago" --> RPT["Reportes"]
+  ORD["Pedidos (ORD)"] -- "Pedido, PedidoItem, Pago" --> RPT
+  PAY["Pagos (PAY)"] -- "Reembolso" --> RPT
+  AUD["Auditoría (catálogo y AuditLog)"] -- "entradas" --> RPT
+  IAM["IAM"] -- "rol y permisos" --> RPT
+  BIL["Facturación (BIL)"] -. "libro IVA (PROPUESTO, enlace)" .-> RPT
+  PI["Process Intelligence"] -. "hallazgos (PROPUESTO)" .-> RPT
+```
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+Relación: Reportes es **conformista** con SAL, ORD y PAY (lee sus tablas). La auditoría es una capacidad compartida (ADR-014): cada dominio escribe con `recordAudit` en su transacción y Reportes la muestra.
 
-## 8. Contratos e integraciones
+## 9. Dependencias con otros dominios
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+| Dominio | Qué lee | Para qué | Estado |
+|---|---|---|---|
+| SAL | `Venta` (no anulada, sin pedido), `VentaItem`, `Pago` aprobado, `Autorizacion` de `ventas.descuentoSobreTope` | Vendido, productos, medios, indicadores | EXISTENTE |
+| ORD | `Pedido` (pagado o entregado, no cancelado ni rechazado), `PedidoItem` | Vendido online | EXISTENTE |
+| PAY | `Reembolso` en `EXITO` o `PENDIENTE_MANUAL` | Devoluciones | EXISTENTE |
+| Auditoría | `AuditLog` con usuario | Lista, detalle, CSV | EXISTENTE |
+| IAM | Rol canónico del miembro | Permisos | EXISTENTE |
+| BIL | Comprobantes autorizados | Enlace al libro IVA | PROPUESTO (D-RPT-07) |
+| CASH, INV, PROC | Turnos, stock, compras | Reportes nuevos | PROPUESTO (D-RPT-05) |
 
-## 9. Seguridad, permisos y auditoría
+## 10. Glosario
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): REPORTS_VIEW, AUDIT_VIEW_OWN, AUDIT_VIEW_ALL. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): REPORTS_EXPORT, METRIC_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+| Término | Significado |
+|---|---|
+| Vendido | Ventas de mostrador no anuladas + pedidos pagados o entregados, no cancelados ni rechazados, por su total guardado (OR-B4-036) |
+| Devoluciones | Reembolsos hechos o a hacer a mano, incluido el crédito usado en un cambio |
+| Neto | Vendido − devoluciones |
+| Crédito de cambio | Medio `cambio`: se cuenta como vendido en la venta nueva, no como dinero que entra |
+| Período anterior | El período inmediatamente previo del mismo largo |
+| Alerta del proceso | Frase sobre cómo vino el mostrador, nunca sobre una persona (D-SAL-14) |
+| Tema | Grupo de la auditoría: ventas, pedidos, devoluciones, precios, stock, caja, equipo, negocio, accesos, Wapsell, otros |
 
-## 10. Excepciones y recuperación
+## 11. Procesos AS-IS
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+| ID | Proceso | Pasos | Estado |
+|---|---|---|---|
+| P-RPT-01 | Ver el resumen del período | Elegir período (chips o fechas) → validar fechas y largo → sumar período y período anterior → armar por día, canal, medio, producto y hora → indicadores y alertas → candado contra personas → pantalla | EXISTENTE |
+| P-RPT-02 | Consultar la auditoría | Filtrar por fechas, tema y (solo Owner) persona → página de 50 → detalle con cambios y secretos ocultos | EXISTENTE |
+| P-RPT-03 | Descargar la auditoría | Owner → mismos filtros → CSV de hasta 5.000 filas con BOM para Excel → queda registrada `AUDITORIA_EXPORTADA` | EXISTENTE |
+| P-RPT-04 | Retención de la auditoría | `cleanupOldLogs` borra lo de más de 5 años | EXISTENTE sin programar |
 
-## 11. Reportes e indicadores
+Detalles verificados:
+- El pedido entregado también genera una venta (OR-B4-056); el resumen excluye esas ventas (`pedidoId: null`) para no contar dos veces (`reports.service.ts`).
+- Un pedido rechazado se reembolsó como uno cancelado y no cuenta (P04-V03).
+- Los canales se traducen: mostrador, mayorista, online para ventas; mensajes, tienda online, WhatsApp para pedidos.
+- El CSV de auditoría neutraliza fórmulas (texto que empieza con `=`, `+`, `-` o `@`).
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+## 12. Procesos TO-BE
 
-## 12. Criterios de aceptación (UAT)
+| ID | Proceso | Cambio | Decisión |
+|---|---|---|---|
+| P-RPT-01 | Resumen | Lee con el cliente con RLS del negocio | D-RPT-08 |
+| P-RPT-04 | Retención | Corre sola cada mes | D-RPT-03 |
+| P-RPT-05 | Descargar el resumen | CSV del mismo período, Owner y Admin | D-RPT-04 |
+| P-RPT-06 | Reportes de operación | Caja, stock y compras como pestañas, cada uno con la definición de su dominio | D-RPT-05 |
+| P-RPT-07 | Libro IVA | Enlace a la vista de Facturación | D-RPT-07 |
 
-- UAT-RPT-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-RPT-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-RPT-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-RPT-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-RPT-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-RPT-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-RPT-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-RPT-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-RPT-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-RPT-010: las operaciones compensatorias conservan el historial original.
+## 13. Catálogo de procesos y subprocesos
 
-## 13. Decisiones relacionadas y pendientes
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-RPT-01 | Resumen del período | Abrir Reportes | Totales, comparación, series y alertas | EXISTENTE |
+| P-RPT-01.1 | Validar el período | P-RPT-01 | Rango [desde, hasta+1) en hora de Argentina, máx. 366 días | EXISTENTE |
+| P-RPT-01.2 | Indicadores del mostrador | P-RPT-01 | `proceso` y `alertas` | EXISTENTE |
+| P-RPT-02 | Lista de auditoría | Abrir Auditoría | Página de 50 | EXISTENTE |
+| P-RPT-02.1 | Detalle | Abrir una entrada | Cambios campo por campo | EXISTENTE |
+| P-RPT-03 | Descarga de auditoría | Botón del Owner | CSV | EXISTENTE |
+| P-RPT-04 | Retención | Horario | Borrado de más de 5 años | EXISTENTE sin programar |
+| P-RPT-05 | Descarga del resumen | Botón | CSV | PROPUESTO |
+| P-RPT-06 | Reportes de operación | Pestaña | Resumen por dominio | PROPUESTO |
 
-**Decisiones aprobadas aplicables:** ADR-013, ADR-015.
+## 14. Casos de uso y escenarios
 
-**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
+| ID | Caso | Actor | Principal | Alternativos |
+|---|---|---|---|---|
+| CU-RPT-01 | Ver cómo fue la semana | Owner o Admin | Elige «7 días» y ve neto, ticket y comparación | Fechas inválidas: «Las fechas van como AAAA-MM-DD.»; más de 366 días: rechazo |
+| CU-RPT-02 | Ver por qué medio entró la plata | Owner o Admin | Ve «Cobrado por medio de pago» sin el crédito de cambio | Sin cobros: lista vacía |
+| CU-RPT-03 | Encontrar quién cambió un precio | Owner | Filtra el tema «Productos y precios» y abre la entrada | Admin: solo ve lo suyo |
+| CU-RPT-04 | Llevarse la auditoría a Excel | Owner | Descarga el CSV | Más de 5.000 filas: se corta y avisa (`X-Recortado`) |
+| CU-RPT-05 | Ver alertas del mostrador | Owner o Admin | Ve «Se anuló el 8 % de las ventas…» | Poco volumen: sin alertas |
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+## 15. Historias de usuario y criterios de aceptación
 
-## 14. Trazabilidad
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-RPT-01 | Como dueño quiero saber cuánto vendí neto en un período | Vendido, devoluciones y neto siguen OR-B4-036; el pedido entregado no se cuenta dos veces (EXISTENTE) |
+| HU-RPT-02 | Como dueño quiero ver si el mostrador anda bien sin que eso se use para juzgar a alguien | Las alertas hablan del proceso y el reporte no puede agrupar por persona (EXISTENTE) |
+| HU-RPT-03 | Como dueño quiero saber quién hizo qué y no poder borrarlo | La auditoría no se edita ni se borra desde la App y se guarda 5 años (EXISTENTE; la limpieza no corre, D-RPT-03) |
+| HU-RPT-04 | Como dueño quiero llevarme el resumen a una planilla | Descargo un CSV del período (D-RPT-04) |
+| HU-RPT-05 | Como dueño quiero ver la caja y el stock del mes en Reportes | Pestañas Caja y Stock con la definición de cada dominio (D-RPT-05) |
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-EVT-001, INV-SEC-001; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-013, ADR-015. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
+## 16. Reglas de negocio
 
-## 15. Gate de aprobación e implementación
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-RPT-001 | Vendido = ventas de mostrador no anuladas + pedidos pagados o entregados, no cancelados ni rechazados, por su total guardado | OR-B4-036, `reports.service.ts` | EXISTENTE |
+| BR-RPT-002 | La venta que nace de un pedido entregado no se cuenta: ya cuenta el pedido | OR-B4-056 | EXISTENTE |
+| BR-RPT-003 | Devoluciones = reembolsos en `EXITO` o `PENDIENTE_MANUAL`, incluido el crédito de cambio | OR-B4-036 | EXISTENTE |
+| BR-RPT-004 | El crédito de cambio no suma a «cobrado por medio» | OR-B4-035 regla 2, `EXCHANGE_METHOD` | EXISTENTE |
+| BR-RPT-005 | Los días son de Argentina y el período tiene como máximo 366 días | `reports.service.ts` | EXISTENTE |
+| BR-RPT-006 | La comparación es con el período anterior del mismo largo | OR-B4-036 | EXISTENTE |
+| BR-RPT-007 | Ningún reporte agrupa ni nombra personas; si lo intenta, la API lo rechaza | D-SAL-14 C, `process-indicators.ts` | EXISTENTE |
+| BR-RPT-008 | Las alertas piden volumen mínimo: 3 anuladas y más del 5 %; 3 descuentos autorizados y más del 10 %; saldo de más de 7 días | `processAlerts` | EXISTENTE |
+| BR-RPT-009 | Solo el Owner ve la auditoría de todo el negocio y la descarga; los demás ven lo suyo | OR-B4-041 | EXISTENTE |
+| BR-RPT-010 | Los secretos (contraseñas, hashes, tokens, claves) nunca se muestran | OR-B4-041, `redact` | EXISTENTE |
+| BR-RPT-011 | Cada descarga de auditoría queda registrada | OR-B4-041, `AUDITORIA_EXPORTADA` | EXISTENTE |
+| BR-RPT-012 | La auditoría se guarda 5 años y la App nunca la edita ni la borra | OR-B4-041 | EXISTENTE (limpieza sin programar) |
+| BR-RPT-013 | Reportes muestra la cifra del dominio dueño; no redefine su semántica | SPEC-RPT-001 v0.1 §11 | PROPUESTO para los reportes nuevos |
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+## 17. Validaciones y excepciones
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+| Situación | Respuesta | Estado |
+|---|---|---|
+| Fecha que no es AAAA-MM-DD | 400 «Las fechas van como AAAA-MM-DD.» | EXISTENTE |
+| Hasta antes que desde | 400 «El período no es válido.» | EXISTENTE |
+| Más de 366 días | 400 con el máximo | EXISTENTE |
+| Rol sin `REPORTS_VIEW` | 403; la pantalla dice que es para Owner y administradores | EXISTENTE |
+| Día que no existe en auditoría (2026-02-30) | Se rechaza | EXISTENTE |
+| Admin filtra por otra persona | 403 (`AUDIT_VIEW_ALL`) | EXISTENTE |
+| Descarga de más de 5.000 filas | Se corta y lo indica en la cabecera `X-Recortado` | EXISTENTE |
+| Un reporte con una clave de persona | Error del candado antes de salir de la API | EXISTENTE |
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+## 18. Modelo de dominio y agregados
 
-### 16.1 ERD conceptual
+```mermaid
+classDiagram
+  class ResumenDelPeriodo {
+    desde
+    hasta
+    vendido
+    devoluciones
+    neto
+    operaciones
+    ticketPromedio
+  }
+  class PeriodoAnterior {
+    neto
+    operaciones
+    variacion
+  }
+  class ProcessFacts {
+    ventas
+    anuladas
+    descuentosManuales
+    descuentosAutorizados
+    conSaldo
+    conSaldoViejo
+  }
+  class ProcessAlert {
+    codigo
+    mensaje
+  }
+  class EntradaDeAuditoria {
+    id
+    fecha
+    tema
+    accion
+    persona
+    cambios
+  }
+  ResumenDelPeriodo "1" --> "1" PeriodoAnterior
+  ResumenDelPeriodo "1" --> "1" ProcessFacts
+  ResumenDelPeriodo "1" --> "*" ProcessAlert
+```
+
+Son respuestas calculadas, no tablas (EXISTENTE). Los agregados de v0.1 (`ReportDefinition`, `MetricDefinition`, `Dashboard`, `ReadModel`, `Aggregation`, `ExportJob`) quedan PENDIENTES de D-RPT-05 y D-RPT-06.
+
+## 19. Modelo de datos conceptual y lógico
+
+- **Hoy:** Reportes no tiene tablas propias. Todo se calcula al consultar.
+- **`AuditLog`** (capacidad compartida): `businessId`, `usuarioId`, `fechaHora`, `accion`, `entidadAfectada`, `entidadId`, `valoresAnteriores`, `valoresPosteriores`, `motivo`, `autorizacionId`, `ventaId`, `createdAt`.
+- **`AnalyticsEvent`** existe en el schema y lo escribe `event-tracking.service.ts`, pero ese servicio no está montado (D-RPT-01).
+- **Propuesto:** ninguna tabla nueva mientras se calcule al vuelo (D-RPT-06).
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    METRICDEFINITION }o--o{ REPORTDEFINITION : compone
-    REPORTDEFINITION }o--o{ DASHBOARD : publica
-    READMODEL ||--o{ AGGREGATION : agrega
-    METRICDEFINITION }o--|| READMODEL : lee
-    REPORTDEFINITION ||--o{ EXPORTJOB : exporta
-    %% Los ReadModel se alimentan de eventos de los dominios owners; no escriben datos transaccionales.
+  VENTA ||--o{ VENTA_ITEM : tiene
+  VENTA ||--o{ PAGO : cobra
+  PEDIDO ||--o{ PEDIDO_ITEM : tiene
+  PEDIDO ||--o{ PAGO : cobra
+  REEMBOLSO }o--|| EMPRESA : del
+  AUDIT_LOG }o--|| EMPRESA : del
+  AUDIT_LOG }o--o| USUARIO : hizo
+  AUDIT_LOG }o--o| AUTORIZACION : con
 ```
 
-### 16.2 Flujo funcional principal
+| Fuente | Campos que usa Reportes | Para qué |
+|---|---|---|
+| `Venta` | `total`, `canal`, `estado`, `pedidoId`, `createdAt` | Vendido de mostrador |
+| `VentaItem`, `PedidoItem` | `productoId`, `cantidad`, `precioUnitario`, `descuentoItem`, `descuentoFidelizacionPorcentaje`, nombre del producto | Productos más vendidos |
+| `Pedido` | `total`, `canalOrigen`, `estado`, `createdAt` | Vendido online |
+| `Pago` | `medio`, `monto`, `estado` | Cobrado por medio; saldos |
+| `Reembolso` | `montoActual`, `estado`, `createdAt` | Devoluciones |
+| `Autorizacion` | `operacion = ventas.descuentoSobreTope`, `fechaAutorizacion` | Descuentos autorizados |
+| `AuditLog` | todos | Auditoría |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Definir métrica]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[construir proyección]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Reporting & Analytics Domain
-    participant X as Dominios owners de datos
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Consulta del resumen
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SCHEDULED
-    [*] --> REQUESTED
-    SCHEDULED --> RUNNING
-    REQUESTED --> RUNNING
-    RUNNING --> COMPLETED
-    RUNNING --> FAILED
-    FAILED --> REQUESTED : reintento
-    COMPLETED --> [*]
+  [*] --> Validando
+  Validando --> Rechazada: fechas o largo inválidos
+  Validando --> SinPermiso: sin REPORTS_VIEW
+  Validando --> Calculando
+  Calculando --> Bloqueada: el candado encuentra una clave de persona
+  Calculando --> Lista
+  Rechazada --> [*]
+  SinPermiso --> [*]
+  Bloqueada --> [*]
+  Lista --> [*]
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Entrada de auditoría
+
+```mermaid
+stateDiagram-v2
+  [*] --> Escrita: en la misma transacción del cambio
+  Escrita --> Exportada: aparece en una descarga
+  Escrita --> Vencida: más de 5 años (limpieza sin programar)
+  Exportada --> Vencida
+  Vencida --> [*]
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Reporting & Analytics — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Reporting & Analytics", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Dominios owners de datos", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Reportes — contexto
+  Person(owner, "Owner")
+  Person(admin, "Admin")
+  Person(equipo, "Equipo", "Vendedor, Gestor, Repartidor")
+  System(sys, "Wapsell", "Panel y API")
+  Rel(owner, sys, "Reportes, auditoría completa y CSV")
+  Rel(admin, sys, "Reportes y su auditoría")
+  Rel(equipo, sys, "Su auditoría")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Reporting & Analytics — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Reporting & Analytics domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Reportes — contenedores
+  Container(panel, "Panel", "Remix", "reportes, auditoria, auditoria.$id, auditoria.exportar")
+  Container(api, "API", "NestJS", "ReportsModule, AuditoriaModule")
+  ContainerDb(db, "PostgreSQL", "Prisma", "Venta, Pedido, Pago, Reembolso, AuditLog")
+  Rel(panel, api, "Bearer, rol del negocio")
+  Rel(api, db, "Cliente del sistema filtrado por negocio (D-RPT-08)")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Entidades, atributos y tipos propuestos para diseño lógico. No representan schema físico ni implementación existente. El dominio administra únicamente sus agregados; los datos transaccionales fuente pertenecen a sus dominios propietarios.
-
-### 17.1 ERD detallado con campos
 ```mermaid
-erDiagram
-REPORT_DEFINITION ||--o{ REPORT_RUN : runs
-DASHBOARD ||--o{ DASHBOARD_WIDGET : contains
-METRIC_DEFINITION ||--o{ ANALYTIC_SNAPSHOT : materializes
-    REPORT_DEFINITION {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(100) key
-        VARCHAR(160) name
-        INTEGER definition_version
-        VARCHAR(24) status
-    }
-    REPORT_RUN {
-        UUID id PK
-        UUID definition_id FK
-        UUID requested_by
-        JSONB parameters
-        VARCHAR(24) status
-        TIMESTAMP started_at
-        TIMESTAMP completed_at
-    }
-    DASHBOARD {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(160) name
-        VARCHAR(24) visibility
-        UUID owner_ref
-    }
-    DASHBOARD_WIDGET {
-        UUID id PK
-        UUID dashboard_id FK
-        UUID report_ref
-        JSONB position
-        VARCHAR(40) visualization
-    }
-    METRIC_DEFINITION {
-        UUID id PK
-        VARCHAR(100) metric_key
-        INTEGER formula_version
-        VARCHAR(40) unit
-        VARCHAR(60) source_domain
-        TEXT definition
-    }
-    ANALYTIC_SNAPSHOT {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(100) metric_key
-        VARCHAR(120) dimension_key
-        TIMESTAMP period_start
-        TIMESTAMP period_end
-        DECIMAL(20,6) value
-    }
+C4Component
+  title Reportes — componentes
+  Container_Boundary(api, "API") {
+    Component(rc, "ReportsController", "/reportes/resumen", "REPORTS_VIEW")
+    Component(rs, "ReportsService", "Servicio", "Totales, series, comparación")
+    Component(pi, "process-indicators", "Funciones", "Indicadores, alertas y candado")
+    Component(ac, "AuditoriaController", "/auditoria", "AUDIT_VIEW_OWN y ALL")
+    Component(as, "AuditoriaService", "Servicio", "Lista, detalle, CSV")
+    Component(cat, "audit-catalog", "Funciones", "recordAudit, temas, redact")
+  }
+  Rel(rc, rs, "")
+  Rel(rs, pi, "")
+  Rel(ac, as, "")
+  Rel(as, cat, "")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Definición / regla |
-|---|---|---|---|---|
-| `REPORT_DEFINITION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_DEFINITION` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
-| `REPORT_DEFINITION` | `key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_DEFINITION` | `name` | `VARCHAR(160)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_DEFINITION` | `definition_version` | `INTEGER` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_DEFINITION` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
-| `REPORT_RUN` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_RUN` | `definition_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
-| `REPORT_RUN` | `requested_by` | `UUID` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `REPORT_RUN` | `parameters` | `JSONB` | — | Definición estructurada/versionada; validar esquema y permisos. |
-| `REPORT_RUN` | `status` | `VARCHAR(24)` | — | Estado controlado por transiciones documentadas. |
-| `REPORT_RUN` | `started_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `REPORT_RUN` | `completed_at` | `TIMESTAMP` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `DASHBOARD` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `DASHBOARD` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
-| `DASHBOARD` | `name` | `VARCHAR(160)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `DASHBOARD` | `visibility` | `VARCHAR(24)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `DASHBOARD` | `owner_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `DASHBOARD_WIDGET` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `DASHBOARD_WIDGET` | `dashboard_id` | `UUID` | FK | Referencia estable; no asumir ownership de entidad externa. |
-| `DASHBOARD_WIDGET` | `report_ref` | `UUID` | — | Referencia estable; no asumir ownership de entidad externa. |
-| `DASHBOARD_WIDGET` | `position` | `JSONB` | — | Definición estructurada/versionada; validar esquema y permisos. |
-| `DASHBOARD_WIDGET` | `visualization` | `VARCHAR(40)` | — | Fecha/hora; definir UTC, zona y período contable/analítico. |
-| `METRIC_DEFINITION` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `METRIC_DEFINITION` | `metric_key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `METRIC_DEFINITION` | `formula_version` | `INTEGER` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `METRIC_DEFINITION` | `unit` | `VARCHAR(40)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `METRIC_DEFINITION` | `source_domain` | `VARCHAR(60)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `METRIC_DEFINITION` | `definition` | `TEXT` | — | Definición estructurada/versionada; validar esquema y permisos. |
-| `ANALYTIC_SNAPSHOT` | `id` | `UUID` | PK | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ANALYTIC_SNAPSHOT` | `business_id` | `UUID` | FK | Scope de negocio/tenant; aplicar aislamiento y autorización. |
-| `ANALYTIC_SNAPSHOT` | `metric_key` | `VARCHAR(100)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ANALYTIC_SNAPSHOT` | `dimension_key` | `VARCHAR(120)` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ANALYTIC_SNAPSHOT` | `period_start` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ANALYTIC_SNAPSHOT` | `period_end` | `TIMESTAMP` | — | Atributo propio; definir validación, unicidad, retención y clasificación. |
-| `ANALYTIC_SNAPSHOT` | `value` | `DECIMAL(20,6)` | — | Valor numérico con unidad/moneda y precisión explícita. |
+| Componente | Archivo | Estado |
+|---|---|---|
+| `ReportsController`, `ReportsService` | `reports/*` (302 líneas el servicio) | EXISTENTE; usa el cliente del sistema (en la lista de ADR-DAT-019) |
+| Indicadores y candado | `reports/process-indicators.ts` | EXISTENTE |
+| `AuditoriaController`, `AuditoriaService` | `auditoria/*` | EXISTENTE; usa el cliente del sistema |
+| Catálogo de acciones | `auditoria/audit-catalog.ts` (`recordAudit`, 11 temas) | EXISTENTE |
+| `AuditModule` (`/audit-logs`, `AuditService`, `AuditReportingService`) | `audit/*` | EXISTENTE montado, sin uso en la App ni en integración; `cleanupOldLogs` sin programar | DEPRECADO propuesto (D-RPT-02) |
+| `MetricsModule` (`/metrics/*`, cohortes) | `metrics/*` (1.319 líneas) | No montado | DEPRECADO propuesto (D-RPT-01) |
+| `AnalyticsModule` (`/analytics/*`, `AnalyticsEvent`) | `analytics/*` (1.350 líneas) | No montado | DEPRECADO propuesto (D-RPT-01) |
+| `AdminModule` (`dashboard.controller.ts` con `REPORTS_VIEW`, dos `.bak`) | `admin/*` | No montado | DEPRECADO propuesto (D-RPT-01) |
 
-### 17.3 Integridad, seguridad y rendimiento
+## 24. APIs, DTOs y contratos
 
-- Las definiciones de métricas y reportes deben versionarse; un resultado histórico debe identificar la versión aplicada.
-- Consultas y snapshots deben respetar tenant, rol, permisos de campo y políticas de datos sensibles.
-- Índices candidatos: tenant + report key/status, run timestamps, metric key + período y referencias de dashboard.
-- Los snapshots analíticos deben registrar fuente, ventana temporal, unidad y frescura; no son registros transaccionales.
-- Los importes y métricas numéricas deben conservar unidad/moneda y precisión; evitar agregaciones de monedas distintas sin conversión explícita.
-- Configuración de plataforma y settings requieren scope explícito (global, tenant, negocio) y precedencia definida.
-- Auditoría de administración debe ser append-only y proteger secretos y datos personales.
+### 24.1 EXISTENTE
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/reportes/resumen?desde&hasta` | `REPORTS_VIEW` (`metrics.read`) | `desde`, `hasta`, `vendido`, `devoluciones`, `neto`, `operaciones`, `ticketPromedio`, `anterior{neto, operaciones, variacion}`, `porDia[]`, `porCanal[]`, `porMedio[]`, `productos[10]`, `porHora[24]`, `proceso`, `alertas[]` |
+| GET | `/auditoria?desde&hasta&usuarioId&tema&page` | `AUDIT_VIEW_OWN` (persona: `AUDIT_VIEW_ALL`) | Página de 50, total, personas para el filtro |
+| GET | `/auditoria/exportar` | `AUDIT_VIEW_ALL` | CSV con cabeceras `X-Filas` y `X-Recortado` |
+| GET | `/auditoria/:id` | `AUDIT_VIEW_OWN` | Entrada con cambios, secretos ocultos |
+| GET | `/audit-logs`, `/audit-logs/:id`, `/audit-logs/summary/aggregates`, `/audit-logs/usuario/:userId` | `AUDIT_VIEW_OWN` o `ALL` | Sin uso conocido (D-RPT-02) |
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Para qué | Decisión |
+|---|---|---|---|
+| GET | `/reportes/resumen/exportar?desde&hasta` | CSV del resumen | D-RPT-04 |
+| GET | `/reportes/caja`, `/reportes/stock`, `/reportes/compras` | Reportes de operación | D-RPT-05 |
+
+## 25. Eventos de dominio e integración
+
+Reportes no publica eventos (EXISTENTE). Escribe una sola acción de auditoría: `AUDITORIA_EXPORTADA`. Consume, cuando exista el outbox de D2, los hechos que necesite para agregados (PROPUESTO, D-RPT-06). Los nombres `REPORT_GENERATED`, `EXPORT_REQUESTED` y `AGGREGATION_REFRESHED` de v0.1 quedan sin uso mientras no haya trabajos en segundo plano.
+
+## 26. Arquitectura frontend
+
+| Ruta | Para qué | Marco `panel-layout` | Estado |
+|---|---|---|---|
+| `_business.panel.reportes.tsx` (244 líneas) | Resumen del período | Encabezado propio, tabs de sección, KPIs y filtro de período; sin `PageHeader` ni paginación | EXISTENTE (🟥 en el roadmap) |
+| `_business.panel.auditoria.tsx` (118) | Lista de auditoría | Encabezado propio, tabs, filtros, paginación propia | EXISTENTE |
+| `_business.panel.auditoria_.$id.tsx` (93) | Detalle | `PageHeader` | EXISTENTE |
+| `_business.panel.auditoria_.exportar.tsx` (10) | Descarga | — | EXISTENTE |
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Sec["Panel · sección Reportes"]
+    V01["RPT-V01 Reportes"]
+    V02["RPT-V02 Auditoría"]
+    V03["RPT-V03 Detalle de auditoría"]
+    V04["RPT-V04 Reportes de operación (PROPUESTO)"]
+  end
+  V01 <--> V02
+  V02 --> V03
+  V01 -. "D-RPT-05" .-> V04
+  V02 -- "Descargar CSV (Owner)" --> CSV["auditoria.csv"]
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["Menú Reportes"] --> B{"¿Owner o Admin?"}
+  B -- No --> C["Auditoría propia"]
+  B -- Sí --> D["RPT-V01 con los últimos 7 días"]
+  D --> E["Cambiar período"]
+  D --> F["RPT-V02 Auditoría"]
+  F --> G["RPT-V03 Detalle"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Cierre de mes del dueño
+  section Mirar
+    Abre Reportes y elige el mes: 4: Dueño
+    Compara con el mes anterior: 4: Dueño
+  section Entender
+    Ve una alerta de anulaciones: 3: Dueño
+    Busca en Auditoría las ventas anuladas: 3: Dueño
+  section Guardar
+    Descarga la auditoría en CSV: 4: Dueño
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["RPT-V01 Reportes"]
+    P["Chips de período y fechas"] --> K["KPIs: neto, vendido, devoluciones, ticket"]
+    K --> S["Por día, canal, medio, productos"]
+    S --> M["Cómo viene el mostrador"]
+  end
+  P -- "GET /reportes/resumen" --> API["API"]
+  subgraph V02["RPT-V02 Auditoría"]
+    F["Filtros"] --> L["Lista de 50"] --> X["Descargar CSV"]
+  end
+  F -- "GET /auditoria" --> API
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Cargando
+  Cargando --> ConDatos
+  Cargando --> SinMovimientos: período sin ventas
+  Cargando --> Error: fechas inválidas
+  Cargando --> SinPermiso: 403
+  ConDatos --> ConAlertas: hay alertas del mostrador
+```
+
+### RPT-V01 — Reportes
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/reportes?periodo=` o `?desde&hasta` |
+| KPIs | Neto del período, vendido, devoluciones, operaciones y ticket promedio, con la variación contra el período anterior |
+| Bloques | Vendido por día (gráfico con tabla), por canal, cobrado por medio de pago, productos más vendidos, cómo viene el mostrador |
+| Permiso | `REPORTS_VIEW` |
+| Marco | D-RPT-09 |
+
+### RPT-V02 — Auditoría
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/auditoria` |
+| Filtros | Desde, hasta, tema; persona solo para el Owner |
+| Listado | Más nuevo primero, 50 por página |
+| Acción | Descargar CSV (solo Owner) |
+
+### RPT-V03 — Detalle de auditoría
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/auditoria/:id` |
+| Contenido | Quién, cuándo, tema, acción, cambios campo por campo, motivo; secretos ocultos |
+
+### RPT-V04 — Reportes de operación (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Pestañas Caja, Stock y Compras con el resumen de cada dominio |
+| Regla | BR-RPT-013 |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Reportes ya muestra indicadores del proceso de venta de mostrador (D-SAL-14). Procesos PI de Reportes: `RPT.CONSULTA` (caso: una consulta del resumen) y `RPT.DESCARGA` (caso: una descarga de auditoría, ya auditada).
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio; `actor_id` = usuario; `result` = `OK`, `RECHAZADA`, `SIN_PERMISO`, `RECORTADA`; `source` = `api.reportes`, `api.auditoria`.
+
+### 28.C Análisis
+
+- Uso de Reportes por negocio (cuántos lo abren) para priorizar reportes nuevos.
+- Alertas del mostrador más frecuentes.
+
+### 28.D Data Mining
+
+Ninguno propio. Los hallazgos de PI (SSD-PI-001) se mostrarían en Reportes cuando existan.
+
+### 28.E Process Mining
+
+No aplica a la consulta. La auditoría es fuente del log de pedidos de PI.
+
+### 28.F Visualización
+
+Las propias vistas RPT-V01..V04.
+
+### 28.G Gobierno de datos
+
+Sin personas en los reportes (BR-RPT-007). La auditoría sí nombra personas porque ese es su fin, y solo el Owner ve las de otros. Retención 5 años (BR-RPT-012).
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- Hoy `ReportsService` y `AuditoriaService` usan el cliente del sistema (`wapsell_system`, no limitado a un negocio) y ponen `businessId` en cada consulta a mano; están en la lista de ADR-DAT-019, que «solo se achica» (D-RPT-08).
+- El negocio sale del contexto del usuario autenticado, nunca de un parámetro.
+- El permiso se verifica dos veces: decorador y matriz de roles en el controlador.
+- El CSV neutraliza fórmulas y oculta secretos.
+
+## 30. Integridad transaccional y concurrencia
+
+- El resumen lee sin transacción: con ventas entrando, una consulta puede no incluir la última (aceptable para un reporte).
+- Cada entrada de auditoría se escribe en la misma transacción que el cambio que describe (OR-B4-041).
+- La descarga y su registro no van en una transacción: `exportCsv` lee las entradas y después escribe `AUDITORIA_EXPORTADA` con `recordAudit`.
+
+## 31. Auditoría y trazabilidad
+
+Reportes **es** la vista de la auditoría. Pendientes de OR-B4-041 según el registro: descuentos, conexión y desconexión de Mercado Pago, ingresos fallidos y alertas sobre la auditoría. El catálogo ya incluye ajustes de stock (`STOCK_AJUSTE`), tope de descuento (`VENTAS_TOPE_DESCUENTO`) y MFA (A verificar qué falta de lo pendiente).
+
+## 32. Observabilidad y métricas
+
+| Métrica | Estado |
+|---|---|
+| Duración de `/reportes/resumen` | EXISTENTE en la página Rendimiento de Plataforma (métricas por ruta) |
+| Descargas de auditoría | EXISTENTE (entradas `AUDITORIA_EXPORTADA`) |
+| Descargas recortadas | PROPUESTO |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-RPT-01 | Resumen de 30 días | p95 menor a 1 s (PROPUESTO; hoy sin medir por separado) |
+| NFR-RPT-02 | Período máximo | 366 días (EXISTENTE) |
+| NFR-RPT-03 | Descarga | Hasta 5.000 filas (EXISTENTE) |
+| NFR-RPT-04 | Privacidad | Sin dimensión de persona en reportes (EXISTENTE) |
+| NFR-RPT-05 | Retención de auditoría | 5 años (EXISTENTE la regla, sin programar) |
+
+## 34. Testing y estrategia QA
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| `test/integration/p9-3-reportes.integration-spec.ts` (4) | Definición de vendido y devoluciones | EXISTENTE |
+| `reports/process-indicators.spec.ts` (3) | Alertas y candado contra personas | EXISTENTE |
+| `test/integration/p15-1-auditoria.integration-spec.ts` (7) | Quién ve qué, detalle, CSV | EXISTENTE |
+| `auditoria/product-audit.spec.ts` | Entrada de una edición de producto | EXISTENTE |
+| `audit/*.spec.ts`, `metrics/metrics.service.spec.ts`, `analytics/__tests__` | Código no montado o sin uso | Se retiran con D-RPT-01 y D-RPT-02 |
+| Resumen con el cliente con RLS | Aislamiento | PROPUESTO (D-RPT-08) |
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-RPT-01 | Un pedido entregado cuenta una sola vez en vendido |
+| UAT-RPT-02 | Un reembolso hecho baja el neto del día en que se hizo |
+| UAT-RPT-03 | Un Vendedor no ve Reportes y en Auditoría solo ve lo suyo |
+| UAT-RPT-04 | El Admin no puede filtrar Auditoría por otra persona ni descargar |
+| UAT-RPT-05 | La descarga del Owner queda registrada |
+| UAT-RPT-06 | Ningún reporte trae una clave de persona |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| Retirar `metrics/`, `analytics/`, `admin/` (D-RPT-01) | No (la tabla `AnalyticsEvent` se decide aparte) | Sin efecto: no están montados |
+| Retirar `/audit-logs` (D-RPT-02) | No | Verificar antes que ningún cliente lo llame |
+| Cliente con RLS (D-RPT-08) | No | Mismas respuestas |
+| Programar la limpieza (D-RPT-03) | No | Hoy no hay entradas de más de 5 años |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-RPT-01 | Alguien arregla o amplía `metrics/` creyendo que está en uso | D-RPT-01 |
+| R-RPT-02 | Una consulta del cliente del sistema sin filtro de negocio mostraría datos de otro | D-RPT-08 |
+| R-RPT-03 | `/audit-logs` expone la auditoría por otro camino: filtra por negocio y por la capacidad `audit.leer_otros`, pero no usa el catálogo de OR-B4-041 ni `redact`, que oculta los secretos | D-RPT-02 |
+| R-RPT-04 | Reportes nuevos que redefinen cifras de otro dominio | BR-RPT-013 |
+| R-RPT-05 | La auditoría crece sin límite | D-RPT-03 |
+
+### 37.2 Decisiones
+
+Heredadas: OR-B4-035, 036, 041, 056; D-SAL-14; D-CASH-20; ADR-013, ADR-015, ADR-DAT-019.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-RPT-01 | ¿Qué hacemos con `metrics/`, `analytics/` y `admin/`, que no están montados? | Marcarlos DEPRECADOS y retirarlos en un PR aparte; la tabla `AnalyticsEvent` se decide en ese PR | Montarlos | Dejarlos | **A** |
+| D-RPT-02 | ¿Y `/audit-logs`, montado pero sin uso? | Retirar el controlador y dejar una sola API de auditoría (`/auditoria`) | Dejarlo | Unificarlo con `/auditoria` | **A** |
+| D-RPT-03 | ¿Se programa la limpieza de 5 años? | Sí, una vez por mes, en el worker de tareas | No borrar nunca | Archivar en frío antes de borrar | **A** |
+| D-RPT-04 | ¿Descarga del resumen? | CSV del mismo período para quien tiene `REPORTS_VIEW` | Permiso nuevo `REPORTS_EXPORT` | No | **A** |
+| D-RPT-05 | ¿Cómo se suman reportes de caja, stock y compras? | Cada dominio expone su resumen y Reportes los muestra como pestañas, empezando por Caja | Un motor genérico de definiciones (`ReportDefinition`, `MetricDefinition`) | Solo ventas | **A** |
+| D-RPT-06 | ¿Agregados guardados? | No: calcular al vuelo con el tope de 366 días hasta que el volumen lo pida | Agregados diarios en tabla | Read models por evento | **A** |
+| D-RPT-07 | ¿El libro IVA va en Reportes? | Enlace a la vista de Facturación, sin recalcular | Recalcularlo en Reportes | — | **A** |
+| D-RPT-08 | ¿Con qué cliente leen Reportes y Auditoría? | Con el cliente con RLS del negocio (`forCompany`), y se sacan de la lista de ADR-DAT-019 | Como hoy | — | **A** |
+| D-RPT-09 | ¿Cómo queda Reportes en el marco del panel? | `PageHeader`, tabs Reportes y Auditoría, KPIs y `FilterBar` del período; sin detalle 7/5 | Como hoy | — | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-RPT-001..006 | OR-B4-035, 036, 056 | P-RPT-01 | `/reportes/resumen` | RPT-V01 | `p9-3-reportes` |
+| BR-RPT-007, 008 | D-SAL-14 | P-RPT-01.2 | `/reportes/resumen` | RPT-V01 | `process-indicators.spec` |
+| BR-RPT-009..011 | OR-B4-041 | P-RPT-02, 03 | `/auditoria`, `/auditoria/exportar`, `/auditoria/:id` | RPT-V02, V03 | `p15-1-auditoria` |
+| BR-RPT-012 | OR-B4-041 | P-RPT-04 | — | — | PROPUESTO |
+| BR-RPT-013 | v0.1 §11 | P-RPT-06 | PROPUESTO | RPT-V04 | PROPUESTO |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Resumen del período
+
+```mermaid
+sequenceDiagram
+  actor U as Owner o Admin
+  participant P as Panel
+  participant C as ReportsController
+  participant S as ReportsService
+  participant DB as PostgreSQL
+  U->>P: elige período
+  P->>C: GET /reportes/resumen
+  C->>C: rol y REPORTS_VIEW
+  C->>S: summary(negocio, desde, hasta)
+  S->>DB: ventas, pedidos y reembolsos del período y del anterior
+  S->>DB: indicadores del mostrador
+  S->>S: candado contra personas
+  S-->>P: totales, series y alertas
+```
+
+### 39.2 Descarga de auditoría
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant P as Panel
+  participant C as AuditoriaController
+  participant S as AuditoriaService
+  participant DB as PostgreSQL
+  O->>P: Descargar CSV
+  P->>C: GET /auditoria/exportar con filtros
+  C->>C: AUDIT_VIEW_ALL
+  C->>S: exportCsv
+  S->>DB: hasta 5000 entradas
+  S->>DB: registra AUDITORIA_EXPORTADA
+  S-->>P: CSV con X-Filas y X-Recortado
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-RPT-001-bpmn/RPT-resumen-del-periodo.bpmn`](SSD-RPT-001-bpmn/RPT-resumen-del-periodo.bpmn) | P-RPT-01: resumen con indicadores y candado | Owner o Admin, Sistema | AS-IS |
+| [`SSD-RPT-001-bpmn/RPT-auditoria-y-descarga.bpmn`](SSD-RPT-001-bpmn/RPT-auditoria-y-descarga.bpmn) | P-RPT-02 y 03: consulta y descarga | Equipo u Owner, Sistema | AS-IS |
