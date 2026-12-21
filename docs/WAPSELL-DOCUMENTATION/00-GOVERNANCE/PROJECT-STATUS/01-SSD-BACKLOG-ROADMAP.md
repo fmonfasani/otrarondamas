@@ -86,7 +86,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M21 | Entregas | SPEC-FUL-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (6): D-FUL-01..06 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-FUL-01..06 | #615 |
 | M22 | Process Intelligence | SPEC-PI-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-PI-01..09 | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Decidir el control programado (D-PI-01) y cómo entran los logs de la Red (D-PI-09, adenda PI) | #623 |
 | M23 | Organización (equipo y legajo) | SPEC-ORG-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ORG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-ORG-01..09; primero el tipo de documento por bytes (D-ORG-01) y el bloqueo por defecto (D-ORG-08). El alta desde postulación espera SSD-JOB-001 | #621 |
-| M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
+| M24 | N5 Liquidaciones de la Red | SSD-STL-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (8): D-STL-01..08 (hereda D-RED-02 A: solo registra) | NOT_STARTED (sin código AS-IS; sus fuentes COL y ATR tampoco están construidas) | P2 | El Owner resuelve D-STL-01..08; se programa después de COL y ATR | #PR |
 | M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M26 | Descubrimiento en Explorer | Adenda EXP | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M27 | Reportes | SPEC-RPT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-RPT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir qué se hace con `/audit-logs` (D-RPT-02) y con el código no montado (D-RPT-01) | #624 |
