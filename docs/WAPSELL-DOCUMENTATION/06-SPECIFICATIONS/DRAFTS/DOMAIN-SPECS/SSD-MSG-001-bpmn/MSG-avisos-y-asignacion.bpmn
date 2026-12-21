@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_MSG_Avisos" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_MSG_Avisos"><bpmn:participant id="Part_Proc_MSG_Avisos" name="MSG · Automáticos, avisos y asignación" processRef="Proc_MSG_Avisos"/></bpmn:collaboration>
+  <bpmn:process id="Proc_MSG_Avisos" name="MSG · Automáticos, avisos y asignación" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_MSG_Avisos">
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_hor</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_aus</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_pant</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_push</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_10</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_mail</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_O" name="Owner o Admin (MESSAGING_MANAGE)">
+        <bpmn:flowNodeRef>t_asig</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_E" name="Persona asignada">
+        <bpmn:flowNodeRef>t_lee</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Llega un mensaje del cliente">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="g_hor" name="¿Fuera de horario y sin ausencia en 12 h?">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_aus" name="Mensaje de ausencia automático">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_pant" name="¿Tiene Wapsell abierto?">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_push" name="Push a servicios conocidos">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_asig" name="Asignar el chat">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="t_lee" name="Leer y responder">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_10" name="¿Sigue sin leer a los 10 min?">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_mail" name="Un e-mail por tanda">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ok" name="Cliente atendido">
+      <bpmn:incoming>F_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="g_hor"/>
+    <bpmn:sequenceFlow id="F_1" name="Sí" sourceRef="g_hor" targetRef="t_aus"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_hor" targetRef="g_pant"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_aus" targetRef="g_pant"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_pant" targetRef="t_asig"/>
+    <bpmn:sequenceFlow id="F_5" name="No" sourceRef="g_pant" targetRef="t_push"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_push" targetRef="g_10"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_push" targetRef="t_asig"/>
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_10" targetRef="t_mail"/>
+    <bpmn:sequenceFlow id="F_9" name="No" sourceRef="g_10" targetRef="t_lee"/>
+    <bpmn:sequenceFlow id="F_10" sourceRef="t_mail" targetRef="t_lee"/>
+    <bpmn:sequenceFlow id="F_11" sourceRef="t_asig" targetRef="t_lee"/>
+    <bpmn:sequenceFlow id="F_12" sourceRef="t_lee" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_MSG_Avisos"><bpmndi:BPMNPlane id="Plane_Proc_MSG_Avisos" bpmnElement="Collab_Proc_MSG_Avisos">
+    <bpmndi:BPMNShape id="Part_Proc_MSG_Avisos_di" bpmnElement="Part_Proc_MSG_Avisos" isHorizontal="true"><dc:Bounds x="0" y="0" width="1470" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="0" width="1440" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_O_di" bpmnElement="L_O" isHorizontal="true"><dc:Bounds x="30" y="180" width="1440" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_E_di" bpmnElement="L_E" isHorizontal="true"><dc:Bounds x="30" y="360" width="1440" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_hor_di" bpmnElement="g_hor" isMarkerVisible="true"><dc:Bounds x="285" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_aus_di" bpmnElement="t_aus"><dc:Bounds x="420" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_pant_di" bpmnElement="g_pant" isMarkerVisible="true"><dc:Bounds x="625" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_push_di" bpmnElement="t_push"><dc:Bounds x="760" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_asig_di" bpmnElement="t_asig"><dc:Bounds x="930" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_lee_di" bpmnElement="t_lee"><dc:Bounds x="1100" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_10_di" bpmnElement="g_10" isMarkerVisible="true"><dc:Bounds x="965" y="113" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_mail_di" bpmnElement="t_mail"><dc:Bounds x="1100" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="1312" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="285" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="335" y="90"/><di:waypoint x="378" y="90"/><di:waypoint x="378" y="138"/><di:waypoint x="420" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="335" y="90"/><di:waypoint x="625" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="540" y="138"/><di:waypoint x="582" y="138"/><di:waypoint x="582" y="90"/><di:waypoint x="625" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="675" y="90"/><di:waypoint x="802" y="90"/><di:waypoint x="802" y="270"/><di:waypoint x="930" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="675" y="90"/><di:waypoint x="718" y="90"/><di:waypoint x="718" y="42"/><di:waypoint x="760" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="42"/><di:waypoint x="922" y="42"/><di:waypoint x="922" y="138"/><di:waypoint x="965" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="880" y="42"/><di:waypoint x="905" y="42"/><di:waypoint x="905" y="270"/><di:waypoint x="930" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1015" y="138"/><di:waypoint x="1100" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1015" y="138"/><di:waypoint x="1058" y="138"/><di:waypoint x="1058" y="450"/><di:waypoint x="1100" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1160" y="103"/><di:waypoint x="1160" y="78"/><di:waypoint x="1160" y="78"/><di:waypoint x="1160" y="415"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1050" y="270"/><di:waypoint x="1075" y="270"/><di:waypoint x="1075" y="450"/><di:waypoint x="1100" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1220" y="450"/><di:waypoint x="1312" y="450"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

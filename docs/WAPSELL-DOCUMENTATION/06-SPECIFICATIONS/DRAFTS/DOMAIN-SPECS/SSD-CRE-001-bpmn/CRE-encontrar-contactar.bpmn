@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_CRE_Contactar" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_CRE_Contactar"><bpmn:participant id="Part_Proc_CRE_Contactar" name="CRE · Encontrar, guardar y contactar a un creador" processRef="Proc_CRE_Contactar"/></bpmn:collaboration>
+  <bpmn:process id="Proc_CRE_Contactar" name="CRE · Encontrar, guardar y contactar a un creador" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_CRE_Contactar">
+      <bpmn:lane id="L_N" name="Comercio (panel)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_fil</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_res</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_vacio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_det</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_acc</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_fav</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_fav</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cont</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_msg</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>t_busca</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_vis</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_rech</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_lim</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_429</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_conv</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_C" name="Creador (App Cliente)">
+        <bpmn:flowNodeRef>t_resp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Busca alguien que recomiende su negocio">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_fil" name="Filtrar por búsqueda, rubro y red">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_busca" name="Listar vidrieras visibles (BR-CRE-010, sin bloqueados)">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_res" name="¿Hay resultados?">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_vacio" name="Vacío: cambia filtros">
+      <bpmn:incoming>F_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="t_det" name="Ver detalle">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_acc" name="¿Qué hace?">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_fav" name="Guardar en favoritos">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e_fav" name="Favorito guardado">
+      <bpmn:incoming>F_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="t_cont" name="Contactar">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_vis" name="¿Visible y toma propuestas?">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_rech" name="404 o 409">
+      <bpmn:incoming>F_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="g_lim" name="¿Chat existente o bajo el límite diario?">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_429" name="429 LIMITE_CONTACTOS">
+      <bpmn:incoming>F_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_conv" name="Abrir o reutilizar la conversación CREATOR">
+      <bpmn:incoming>F_13</bpmn:incoming>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_msg" name="Escribir en Mensajes">
+      <bpmn:incoming>F_14</bpmn:incoming>
+      <bpmn:outgoing>F_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="t_resp" name="Responder desde la App">
+      <bpmn:incoming>F_15</bpmn:incoming>
+      <bpmn:outgoing>F_16</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e_ok" name="Conversación en curso">
+      <bpmn:incoming>F_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_fil"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_fil" targetRef="t_busca"/>
+    <bpmn:sequenceFlow id="F_2" sourceRef="t_busca" targetRef="g_res"/>
+    <bpmn:sequenceFlow id="F_3" name="No" sourceRef="g_res" targetRef="e_vacio"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_res" targetRef="t_det"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_det" targetRef="g_acc"/>
+    <bpmn:sequenceFlow id="F_6" name="Guardar" sourceRef="g_acc" targetRef="t_fav"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_fav" targetRef="e_fav"/>
+    <bpmn:sequenceFlow id="F_8" name="Contactar" sourceRef="g_acc" targetRef="t_cont"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_cont" targetRef="g_vis"/>
+    <bpmn:sequenceFlow id="F_10" name="No" sourceRef="g_vis" targetRef="e_rech"/>
+    <bpmn:sequenceFlow id="F_11" name="Sí" sourceRef="g_vis" targetRef="g_lim"/>
+    <bpmn:sequenceFlow id="F_12" name="No" sourceRef="g_lim" targetRef="e_429"/>
+    <bpmn:sequenceFlow id="F_13" name="Sí" sourceRef="g_lim" targetRef="t_conv"/>
+    <bpmn:sequenceFlow id="F_14" sourceRef="t_conv" targetRef="t_msg"/>
+    <bpmn:sequenceFlow id="F_15" sourceRef="t_msg" targetRef="t_resp"/>
+    <bpmn:sequenceFlow id="F_16" sourceRef="t_resp" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_CRE_Contactar"><bpmndi:BPMNPlane id="Plane_Proc_CRE_Contactar" bpmnElement="Collab_Proc_CRE_Contactar">
+    <bpmndi:BPMNShape id="Part_Proc_CRE_Contactar_di" bpmnElement="Part_Proc_CRE_Contactar" isHorizontal="true"><dc:Bounds x="0" y="0" width="2320" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_N_di" bpmnElement="L_N" isHorizontal="true"><dc:Bounds x="30" y="0" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="360" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_fil_di" bpmnElement="t_fil"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_busca_di" bpmnElement="t_busca"><dc:Bounds x="420" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_res_di" bpmnElement="g_res" isMarkerVisible="true"><dc:Bounds x="625" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_vacio_di" bpmnElement="e_vacio"><dc:Bounds x="802" y="120" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_det_di" bpmnElement="t_det"><dc:Bounds x="760" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_acc_di" bpmnElement="g_acc" isMarkerVisible="true"><dc:Bounds x="965" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_fav_di" bpmnElement="t_fav"><dc:Bounds x="1100" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_fav_di" bpmnElement="e_fav"><dc:Bounds x="1312" y="24" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cont_di" bpmnElement="t_cont"><dc:Bounds x="1100" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_vis_di" bpmnElement="g_vis" isMarkerVisible="true"><dc:Bounds x="1305" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_rech_di" bpmnElement="e_rech"><dc:Bounds x="1482" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_lim_di" bpmnElement="g_lim" isMarkerVisible="true"><dc:Bounds x="1475" y="197" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_429_di" bpmnElement="e_429"><dc:Bounds x="1652" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_conv_di" bpmnElement="t_conv"><dc:Bounds x="1610" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_msg_di" bpmnElement="t_msg"><dc:Bounds x="1780" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_resp_di" bpmnElement="t_resp"><dc:Bounds x="1950" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="2162" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="395" y="90"/><di:waypoint x="395" y="270"/><di:waypoint x="420" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="540" y="270"/><di:waypoint x="582" y="270"/><di:waypoint x="582" y="90"/><di:waypoint x="625" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="675" y="90"/><di:waypoint x="738" y="90"/><di:waypoint x="738" y="138"/><di:waypoint x="802" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="675" y="90"/><di:waypoint x="718" y="90"/><di:waypoint x="718" y="42"/><di:waypoint x="760" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="880" y="42"/><di:waypoint x="922" y="42"/><di:waypoint x="922" y="90"/><di:waypoint x="965" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="1015" y="90"/><di:waypoint x="1058" y="90"/><di:waypoint x="1058" y="42"/><di:waypoint x="1100" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1220" y="42"/><di:waypoint x="1312" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1015" y="90"/><di:waypoint x="1058" y="90"/><di:waypoint x="1058" y="138"/><di:waypoint x="1100" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1220" y="138"/><di:waypoint x="1262" y="138"/><di:waypoint x="1262" y="270"/><di:waypoint x="1305" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1355" y="270"/><di:waypoint x="1418" y="270"/><di:waypoint x="1418" y="318"/><di:waypoint x="1482" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1355" y="270"/><di:waypoint x="1415" y="270"/><di:waypoint x="1415" y="222"/><di:waypoint x="1475" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1525" y="222"/><di:waypoint x="1588" y="222"/><di:waypoint x="1588" y="318"/><di:waypoint x="1652" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13"><di:waypoint x="1525" y="222"/><di:waypoint x="1610" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14"><di:waypoint x="1730" y="222"/><di:waypoint x="1755" y="222"/><di:waypoint x="1755" y="90"/><di:waypoint x="1780" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15"><di:waypoint x="1900" y="90"/><di:waypoint x="1925" y="90"/><di:waypoint x="1925" y="450"/><di:waypoint x="1950" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_16_di" bpmnElement="F_16"><di:waypoint x="2070" y="450"/><di:waypoint x="2162" y="450"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
