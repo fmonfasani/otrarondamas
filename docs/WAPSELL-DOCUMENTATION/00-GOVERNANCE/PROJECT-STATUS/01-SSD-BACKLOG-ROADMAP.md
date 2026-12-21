@@ -78,7 +78,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | La parte de Pedidos ya está en SSD-ORD-001 §24.4 (falta D-ORD-05); la de Ventas y Devoluciones se absorbe en A5 | #584 |
 | M14 | N2 Creadores | SSD-CRE-001 (+ BPMN) | Ambos | Red | 🟩 | PENDIENTES (6): D-CRE-08..13 (01-07 APROBADAS 2026-12-17) | IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606) | P1 | El Owner resuelve D-CRE-08..13; después, auditoría y eventos (D-CRE-09) | #584, #595–#606, #613 |
 | M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
-| M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
+| M16 | N8 Trabajo | SSD-JOB-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (8): D-JOB-01..08 (hereda D-RED-09 A) | NOT_STARTED (sin código AS-IS: TO-BE sobre la capacidad CANDIDATO, las invitaciones y el chat existentes) | P1 | El Owner resuelve D-JOB-01..08; primero cómo activa la invitación quien entra solo con Google (D-JOB-05) | #PR |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
 | M18 | Mensajería | SPEC-MSG-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-MSG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-MSG-01..09; primero la marca «resuelta» (D-MSG-01) y la retención (D-MSG-05). Pantalla exenta de la plantilla (D-UI-04 A) | #619 |
 | M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
