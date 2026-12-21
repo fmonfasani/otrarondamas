@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_INV_Salida" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_INV_Salida"><bpmn:participant id="Part_Proc_INV_Salida" name="INV · Reservar, salir por FEFO, reingresar o liberar" processRef="Proc_INV_Salida"/></bpmn:collaboration>
+  <bpmn:process id="Proc_INV_Salida" name="INV · Reservar, salir por FEFO, reingresar o liberar" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_INV_Salida">
+      <bpmn:lane id="L_O" name="Pedido o mostrador">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_tipo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_sale</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_vuelve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>t_res</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_disp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_alc</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ins</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_mov</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_rein</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Pedido confirmado o venta de mostrador">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="g_tipo" name="¿Pedido o mostrador?">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_res" name="Reserva calculada desde el estado del pedido">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_disp" name="Disponible = stock menos reservado por otros">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_sale" name="El pedido sale (EN_CAMINO o ENTREGADO)">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_ded" name="deductStock: lotes por vencimiento">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_alc" name="¿Alcanza?">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_ins" name="400 Stock insuficiente">
+      <bpmn:incoming>F_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_mov" name="Descontar con condición y movimiento Salida; marcar lote vencido">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_vuelve" name="¿Falla la entrega o se cancela?">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_rein" name="Reingreso a los lotes de origen con su costo">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ok" name="Stock actualizado">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:incoming>F_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="g_tipo"/>
+    <bpmn:sequenceFlow id="F_1" name="Pedido" sourceRef="g_tipo" targetRef="t_res"/>
+    <bpmn:sequenceFlow id="F_2" name="Mostrador" sourceRef="g_tipo" targetRef="t_disp"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_res" targetRef="t_sale"/>
+    <bpmn:sequenceFlow id="F_4" sourceRef="t_sale" targetRef="t_ded"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_disp" targetRef="t_ded"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_ded" targetRef="g_alc"/>
+    <bpmn:sequenceFlow id="F_7" name="No" sourceRef="g_alc" targetRef="e_ins"/>
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_alc" targetRef="t_mov"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_mov" targetRef="g_vuelve"/>
+    <bpmn:sequenceFlow id="F_10" name="Sí" sourceRef="g_vuelve" targetRef="t_rein"/>
+    <bpmn:sequenceFlow id="F_11" name="No" sourceRef="g_vuelve" targetRef="e_ok"/>
+    <bpmn:sequenceFlow id="F_12" sourceRef="t_rein" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_INV_Salida"><bpmndi:BPMNPlane id="Plane_Proc_INV_Salida" bpmnElement="Collab_Proc_INV_Salida">
+    <bpmndi:BPMNShape id="Part_Proc_INV_Salida_di" bpmnElement="Part_Proc_INV_Salida" isHorizontal="true"><dc:Bounds x="0" y="0" width="1810" height="360"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_O_di" bpmnElement="L_O" isHorizontal="true"><dc:Bounds x="30" y="0" width="1780" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1780" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_tipo_di" bpmnElement="g_tipo" isMarkerVisible="true"><dc:Bounds x="285" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_res_di" bpmnElement="t_res"><dc:Bounds x="420" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_disp_di" bpmnElement="t_disp"><dc:Bounds x="420" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_sale_di" bpmnElement="t_sale"><dc:Bounds x="590" y="7" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ded_di" bpmnElement="t_ded"><dc:Bounds x="760" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_alc_di" bpmnElement="g_alc" isMarkerVisible="true"><dc:Bounds x="965" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ins_di" bpmnElement="e_ins"><dc:Bounds x="1142" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_mov_di" bpmnElement="t_mov"><dc:Bounds x="1100" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_vuelve_di" bpmnElement="g_vuelve" isMarkerVisible="true"><dc:Bounds x="1305" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_rein_di" bpmnElement="t_rein"><dc:Bounds x="1440" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="1652" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="285" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="335" y="90"/><di:waypoint x="378" y="90"/><di:waypoint x="378" y="222"/><di:waypoint x="420" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="335" y="90"/><di:waypoint x="378" y="90"/><di:waypoint x="378" y="318"/><di:waypoint x="420" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="540" y="222"/><di:waypoint x="565" y="222"/><di:waypoint x="565" y="42"/><di:waypoint x="590" y="42"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="710" y="42"/><di:waypoint x="735" y="42"/><di:waypoint x="735" y="270"/><di:waypoint x="760" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="540" y="318"/><di:waypoint x="650" y="318"/><di:waypoint x="650" y="270"/><di:waypoint x="760" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="270"/><di:waypoint x="965" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1015" y="270"/><di:waypoint x="1078" y="270"/><di:waypoint x="1078" y="318"/><di:waypoint x="1142" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1015" y="270"/><di:waypoint x="1058" y="270"/><di:waypoint x="1058" y="222"/><di:waypoint x="1100" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1220" y="222"/><di:waypoint x="1262" y="222"/><di:waypoint x="1262" y="90"/><di:waypoint x="1305" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1355" y="90"/><di:waypoint x="1398" y="90"/><di:waypoint x="1398" y="318"/><di:waypoint x="1440" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1355" y="90"/><di:waypoint x="1652" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1560" y="318"/><di:waypoint x="1606" y="318"/><di:waypoint x="1606" y="90"/><di:waypoint x="1652" y="90"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
