@@ -29,12 +29,12 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-17, actualizado tras SSD-PRF-001 v0.3)
+## Resumen (2026-12-19, actualizado tras SSD-CRE-001 v0.2)
 
 | Nivel SSD | Módulos |
 |---|---|
-| 🟩 Completo | 6 |
-| 🟧 Compacto | 5 |
+| 🟩 Completo | 7 |
+| 🟧 Compacto | 4 |
 | 🟨 SPEC base | 17 |
 | ⬜ No escrito | 9 |
 | **Total** | **37** |
@@ -60,26 +60,26 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | # | Módulo | Documento | Se usa en | Origen | Nivel SSD | Decisiones | Implementación | Prioridad | Próximo paso | PRs |
 |---|---|---|---|---|---|---|---|---|---|---|
 | M01 | Pedidos | SPEC-ORD-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-ORD-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-ORD-01..07; después, auditoría de creación (D-ORD-03) | #614 |
-| M02 | Identidad y acceso | SPEC-IAM-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | **P0** | Aplicar `ssd-modulo` y absorber IAM-002 y las capacidades | — |
+| M02 | Identidad y acceso | SPEC-IAM-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (7): D-IAM-01..07 | IMPLEMENTED (AS-IS) | **P0** | El Owner resuelve D-IAM-01..07; primero el límite de intentos del login (D-IAM-01) | #616 |
 | M03 | Arquitectura y contrato de eventos | SSD-RED-000 | Transversal | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P0 | Transversal: no lleva vistas; actualizar si cambia | #584 |
-| M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008) | P0 | Volver a medir C2/C3/C4 en prod (solo lectura) antes del PR 4; luego se absorbe en IAM-001 | #584, #585, #586 |
+| M04 | Identidad única | SSD-IAM-002 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008) | P0 | Volver a medir C2/C3/C4 en prod (solo lectura) antes del PR 4 (D-IAM-04). Contenido ya absorbido en SSD-IAM-001 | #584, #585, #586 |
 | M05 | N1 Perfiles de la Red | SSD-PRF-001 (+ BPMN) | App Cliente | Red | 🟩 | APROBADAS 2026-12-17 (01-07 A, 08 B, 09-12 A) | IN_PROGRESS (tablas + RLS por persona en #589) | P0 | Programar el servicio, empezando por el borrado de cuenta con perfil (D-PRF-09 A) y la tabla `PersonAuditLog` (D-PRF-07 A) | #584, #589, #593 |
 | M06 | N3 Colaboraciones | SSD-COL-001 | Ambos | Red | 🟩 | APROBADAS 2026-12-17 (01-11 A, 12 B) | NOT_STARTED | P0 | Programar después de PRF, CRE y ATR | #588 |
 | M07 | Caja | SPEC-CASH-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-15 | IN_PROGRESS (D-CASH) | P1 | Terminar D-CASH; D-CASH-13 espera el outbox D2 | #521, #526, #581 |
 | M08 | Ventas | SPEC-SAL-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
 | M09 | Pagos | SPEC-PAY-001 (+ BPMN) | Ambos | Base | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
 | M10 | Inventario | SPEC-INV-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
-| M11 | Catálogo | SPEC-CAT-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
+| M11 | Catálogo | SPEC-CAT-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-CAT-01..09 | IMPLEMENTED (AS-IS) | P1 | El Owner resuelve D-CAT-01..09; primero la alícuota de IVA (D-CAT-01, la pide Billing). Después, normalizar las 12 pantallas de Mercadería (D-CAT-07) | #617 |
 | M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
-| M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | La parte de Pedidos ya está en SSD-ORD-001 §24.4 (falta D-ORD-05); la de Ventas y Devoluciones se absorbe en A5 | #584 |
-| M14 | N2 Creadores | SSD-CRE-001 | App Cliente | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Completar vistas, BPMN y PI | #584 |
+| M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | Se absorbe en A5 | #584 |
+| M14 | N2 Creadores | SSD-CRE-001 (+ BPMN) | Ambos | Red | 🟩 | PENDIENTES (6): D-CRE-08..13 (01-07 APROBADAS 2026-12-17) | IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606) | P1 | El Owner resuelve D-CRE-08..13; después, auditoría y eventos (D-CRE-09) | #584, #595–#606, #613 |
 | M15 | N9 Comisiones de vendedores (ERP) | SSD-SCM-001 | Panel | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M16 | N8 Trabajo | SSD-JOB-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P1 | Escribir (va en paralelo) | — |
 | M17 | Compras y proveedores | SPEC-PROC-001 (+ BPMN) | Panel | Base | 🟩 | A verificar | A verificar | P2 | Revisar el estado de sus decisiones | — |
-| M18 | Mensajería | SPEC-MSG-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (con asociaciones de la Red) | — |
+| M18 | Mensajería | SPEC-MSG-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-MSG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-MSG-01..09; primero la marca «resuelta» (D-MSG-01) y la retención (D-MSG-05). Pantalla exenta de la plantilla (D-UI-04 A) | #619 |
 | M19 | Clientes | SPEC-CUS-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
-| M21 | Entregas | SPEC-FUL-001 | Ambos | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
+| M21 | Entregas | SPEC-FUL-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (6): D-FUL-01..06 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-FUL-01..06 | #615 |
 | M22 | Process Intelligence | SPEC-PI-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
 | M23 | Organización (equipo y legajo) | SPEC-ORG-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` (alta desde postulación, JOB) | — |
 | M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |

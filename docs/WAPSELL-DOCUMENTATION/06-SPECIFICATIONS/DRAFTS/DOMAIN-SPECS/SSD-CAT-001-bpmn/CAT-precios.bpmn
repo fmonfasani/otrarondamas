@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_CAT_Precios" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_CAT_Precios"><bpmn:participant id="Part_Proc_CAT_Precios" name="CAT · Costo nuevo, precio sugerido y actualización masiva" processRef="Proc_CAT_Precios"/></bpmn:collaboration>
+  <bpmn:process id="Proc_CAT_Precios" name="CAT · Costo nuevo, precio sugerido y actualización masiva" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_CAT_Precios">
+      <bpmn:lane id="L_C" name="Compras (recepción)">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>t_cost</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_cam</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_igual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_sug</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_apl</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_desc</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_prev</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_max</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_max</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_mas</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_D" name="Dueño (PRICING_CHANGE)">
+        <bpmn:flowNodeRef>t_ver</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_dec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>s2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_regla</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Entra mercadería con costo">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="t_cost" name="Último costo y costo promedio">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_cam" name="¿Cambió el costo?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_igual" name="Sin sugerencia">
+      <bpmn:incoming>F_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_sug" name="Precio sugerido con el mismo margen">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_ver" name="Ver el aviso de precio sugerido">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_dec" name="¿Aplica?">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_apl" name="Precio de lista nuevo y auditoría">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_desc" name="Descartar y auditar">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:startEvent id="s2" name="Quiere subir precios">
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_regla" name="Elegir productos, regla y redondeo">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_prev" name="Vista previa">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_max" name="¿Hasta 2.000?">
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_max" name="400">
+      <bpmn:incoming>F_13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_mas" name="Aplicar en una transacción con motivo">
+      <bpmn:incoming>F_14</bpmn:incoming>
+      <bpmn:outgoing>F_15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ok" name="Precios actualizados">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:incoming>F_15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_cost"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_cost" targetRef="g_cam"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_cam" targetRef="e_igual"/>
+    <bpmn:sequenceFlow id="F_3" name="Sí" sourceRef="g_cam" targetRef="t_sug"/>
+    <bpmn:sequenceFlow id="F_4" sourceRef="t_sug" targetRef="t_ver"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_ver" targetRef="g_dec"/>
+    <bpmn:sequenceFlow id="F_6" name="Sí" sourceRef="g_dec" targetRef="t_apl"/>
+    <bpmn:sequenceFlow id="F_7" name="No" sourceRef="g_dec" targetRef="t_desc"/>
+    <bpmn:sequenceFlow id="F_8" sourceRef="t_apl" targetRef="e_ok"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_desc" targetRef="e_ok"/>
+    <bpmn:sequenceFlow id="F_10" sourceRef="s2" targetRef="t_regla"/>
+    <bpmn:sequenceFlow id="F_11" sourceRef="t_regla" targetRef="t_prev"/>
+    <bpmn:sequenceFlow id="F_12" sourceRef="t_prev" targetRef="g_max"/>
+    <bpmn:sequenceFlow id="F_13" name="No" sourceRef="g_max" targetRef="e_max"/>
+    <bpmn:sequenceFlow id="F_14" name="Sí" sourceRef="g_max" targetRef="t_mas"/>
+    <bpmn:sequenceFlow id="F_15" sourceRef="t_mas" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_CAT_Precios"><bpmndi:BPMNPlane id="Plane_Proc_CAT_Precios" bpmnElement="Collab_Proc_CAT_Precios">
+    <bpmndi:BPMNShape id="Part_Proc_CAT_Precios_di" bpmnElement="Part_Proc_CAT_Precios" isHorizontal="true"><dc:Bounds x="0" y="0" width="2320" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="0" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_D_di" bpmnElement="L_D" isHorizontal="true"><dc:Bounds x="30" y="360" width="2290" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cost_di" bpmnElement="t_cost"><dc:Bounds x="250" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_cam_di" bpmnElement="g_cam" isMarkerVisible="true"><dc:Bounds x="455" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_igual_di" bpmnElement="e_igual"><dc:Bounds x="632" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_sug_di" bpmnElement="t_sug"><dc:Bounds x="590" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ver_di" bpmnElement="t_ver"><dc:Bounds x="760" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_dec_di" bpmnElement="g_dec" isMarkerVisible="true"><dc:Bounds x="965" y="425" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_apl_di" bpmnElement="t_apl"><dc:Bounds x="1100" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_desc_di" bpmnElement="t_desc"><dc:Bounds x="1100" y="283" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s2_di" bpmnElement="s2"><dc:Bounds x="1312" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_regla_di" bpmnElement="t_regla"><dc:Bounds x="1440" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_prev_di" bpmnElement="t_prev"><dc:Bounds x="1610" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_max_di" bpmnElement="g_max" isMarkerVisible="true"><dc:Bounds x="1815" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_max_di" bpmnElement="e_max"><dc:Bounds x="1992" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_mas_di" bpmnElement="t_mas"><dc:Bounds x="1950" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="2162" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="204" y="90"/><di:waypoint x="204" y="270"/><di:waypoint x="250" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="270"/><di:waypoint x="455" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="270"/><di:waypoint x="568" y="270"/><di:waypoint x="568" y="318"/><di:waypoint x="632" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="505" y="270"/><di:waypoint x="548" y="270"/><di:waypoint x="548" y="222"/><di:waypoint x="590" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="710" y="222"/><di:waypoint x="735" y="222"/><di:waypoint x="735" y="450"/><di:waypoint x="760" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="880" y="450"/><di:waypoint x="965" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="1015" y="450"/><di:waypoint x="1058" y="450"/><di:waypoint x="1058" y="222"/><di:waypoint x="1100" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1015" y="450"/><di:waypoint x="1058" y="450"/><di:waypoint x="1058" y="318"/><di:waypoint x="1100" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1220" y="222"/><di:waypoint x="1691" y="222"/><di:waypoint x="1691" y="450"/><di:waypoint x="2162" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1220" y="318"/><di:waypoint x="1691" y="318"/><di:waypoint x="1691" y="450"/><di:waypoint x="2162" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1348" y="450"/><di:waypoint x="1440" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1560" y="450"/><di:waypoint x="1585" y="450"/><di:waypoint x="1585" y="270"/><di:waypoint x="1610" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1730" y="270"/><di:waypoint x="1815" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13"><di:waypoint x="1865" y="270"/><di:waypoint x="1928" y="270"/><di:waypoint x="1928" y="318"/><di:waypoint x="1992" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14"><di:waypoint x="1865" y="270"/><di:waypoint x="1908" y="270"/><di:waypoint x="1908" y="222"/><di:waypoint x="1950" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15"><di:waypoint x="2070" y="222"/><di:waypoint x="2116" y="222"/><di:waypoint x="2116" y="450"/><di:waypoint x="2162" y="450"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
