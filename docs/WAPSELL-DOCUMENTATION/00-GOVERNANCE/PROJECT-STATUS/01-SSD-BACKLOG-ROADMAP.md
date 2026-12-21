@@ -104,7 +104,7 @@ Qué falta para cerrar el circuito de documentación:
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (8): D-BST-01..08 (hereda D-RED-13 A y D-RED-02 A) | NOT_STARTED (sin código AS-IS; depende de ATR y STL, sin construir) | P3 | El Owner resuelve D-BST-01..08; consulta legal de las bases (D-BST-05) antes de la Etapa 5 | #642 |
 | M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
-| M37 | Cupones de creador y premios | Adenda OFF/LOY | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
+| M37 | Cupones de creador y premios | SSD-OFF-LOY-RED-001 (adenda OFF/LOY escrita como SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (7): D-OFL-01..07 (respeta D-ATR-03 A y D5) | NOT_STARTED (Ofertas, fidelización y mejor precio existen sin SPEC; cupones TO-BE, segunda etapa de D-ATR-03) | P3 | El Owner resuelve D-OFL-01..07; se programa después de ATR (y el premio, después de BST) | #643 |
 
 ## Postergados (fuera del backlog por ahora)
 
