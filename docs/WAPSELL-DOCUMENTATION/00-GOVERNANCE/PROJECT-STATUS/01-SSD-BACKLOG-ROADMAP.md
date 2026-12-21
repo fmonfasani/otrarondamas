@@ -68,7 +68,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M07 | Caja | SPEC-CASH-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-15 | IN_PROGRESS (D-CASH) | P1 | Terminar D-CASH; D-CASH-13 espera el outbox D2 | #521, #526, #581 |
 | M08 | Ventas | SPEC-SAL-001 (+ BPMN) | Panel | Base | 🟩 | APROBADAS | IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2) | P1 | D-SAL-11 tras D2 | #537–#560 |
 | M09 | Pagos | SPEC-PAY-001 (+ BPMN) | Ambos | Base | 🟩 | APROBADAS | IN_PROGRESS (D-PAY-01..03, 15 hechas) | P1 | D-PAY-04, D-PAY-10 (migración de enum: consultar), D-PAY-14 | #578, #582 |
-| M10 | Inventario | SPEC-INV-001 | Panel | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P1 | Aplicar `ssd-modulo` | — |
+| M10 | Inventario | SPEC-INV-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-INV-01..09 | IMPLEMENTED (AS-IS) | P1 | El Owner resuelve D-INV-01..09; primero que solo Inventario escriba lotes (D-INV-01) y el ajuste con decimales (D-INV-05). Después, el marco de la pantalla principal (D-INV-08) | #618 |
 | M11 | Catálogo | SPEC-CAT-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (9): D-CAT-01..09 | IMPLEMENTED (AS-IS) | P1 | El Owner resuelve D-CAT-01..09; primero la alícuota de IVA (D-CAT-01, la pide Billing). Después, normalizar las 12 pantallas de Mercadería (D-CAT-07) | #617 |
 | M12 | N4 Atribución | SSD-ATR-001 | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED (espera el outbox D2 o su plan B) | P1 | Completar vistas y BPMN; programar tras D2 | #584 |
 | M13 | Captura en pedidos y ventas | Adenda ORD/SAL | Ambos | Red | 🟧 | APROBADAS 2026-12-17 | NOT_STARTED | P1 | La parte de Pedidos ya está en SSD-ORD-001 §24.4 (falta D-ORD-05); la de Ventas y Devoluciones se absorbe en A5 | #584 |
