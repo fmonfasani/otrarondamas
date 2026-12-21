@@ -22,7 +22,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-17 | SSD transversal de 21 secciones (#584): identidad, dueños de datos, fronteras, contrato de eventos, superficies y D-RED-01..16, aprobadas ese día |
-| 0.2 | 2026-12-21 | Esqueleto `ssd-modulo`: AS-IS reverificado (perfiles, capacidades y vidriera de creador ya existen con RLS por persona; el chat del negocio ya admite a la persona de la Red; el outbox sigue sin existir y `Comprador.userId` sigue opcional), vistas transversales, Process Intelligence A–G, Mermaid, 2 BPMN, el catálogo de eventos completado con los de SSD-PRF-001 §25 y una decisión nueva, D-RED-17. Las reglas R-RED-001..021 y las decisiones aprobadas no cambian |
+| 0.2 | 2026-12-21 | Esqueleto `ssd-modulo`: AS-IS reverificado (perfiles, capacidades y vidriera de creador ya existen con RLS por persona; el chat del negocio ya admite a la persona de la Red; el outbox sigue sin existir; la consolidación del comprador está casi terminada y le falta el CHECK), vistas transversales, Process Intelligence A–G, Mermaid, 2 BPMN, el catálogo de eventos completado con los de SSD-PRF-001 §25 y una decisión nueva, D-RED-17. Las reglas R-RED-001..021 y las decisiones aprobadas no cambian |
 
 ## 2. Resumen ejecutivo
 
@@ -36,7 +36,7 @@ Wapsell Red se construye **dentro del mismo monolito NestJS y la misma base**. N
 
 Analogía: es el reglamento del edificio. No dice cómo decora cada inquilino su departamento, pero sí por dónde pasan los caños, quién tiene la llave de cada puerta y cómo se avisa una pérdida de agua.
 
-Desde la versión 0.1 se construyó una parte: el perfil de la Red, las capacidades, la vidriera del creador y el chat con el comercio ya existen, y el RLS por persona (D-RED-05) está activo en esas tablas. Falta lo que más pesa: **el outbox**, la consolidación del comprador (D-RED-03) y la auditoría de los cambios de la persona (`PersonAuditLog`, aprobada en D-PRF-07 A y sin construir). Como el motor BPMN está en pausa y el outbox es parte de D2, esta versión pregunta qué hace la Red mientras tanto (D-RED-17).
+Desde la versión 0.1 se construyó una parte: el perfil de la Red, las capacidades, la vidriera del creador y el chat con el comercio ya existen, y el RLS por persona (D-RED-05) está activo en esas tablas. Falta lo que más pesa: **el outbox**, el último paso de la consolidación del comprador (el CHECK de D-RED-03, SSD-IAM-002 PR 4) y la auditoría de los cambios de la persona (`PersonAuditLog`, aprobada en D-PRF-07 A y sin construir). Como el motor BPMN está en pausa y el outbox es parte de D2, esta versión pregunta qué hace la Red mientras tanto (D-RED-17).
 
 ## 3. Contexto del negocio
 
@@ -72,7 +72,7 @@ Desde la versión 0.1 se construyó una parte: el perfil de la Red, las capacida
 | Actor | Qué es | Identidad | Estado |
 |---|---|---|---|
 | Persona | Cualquier humano registrado | `User` | EXISTENTE |
-| Comprador | Persona que compra en tiendas | `Comprador` (`userId` opcional) → `User` | EXISTENTE; consolidación aprobada (D-RED-03) y **no construida** |
+| Comprador | Persona que compra en tiendas | `Comprador` (`userId` opcional en el esquema) → `User` | EXISTENTE. D-RED-03 en curso: los compradores nuevos nacen unidos y los viejos se unen al entrar o con prueba (#585, #586); falta el CHECK (SSD-IAM-002 PR 4) |
 | Personal del negocio | Persona con acceso a un negocio | `Membership` + `Usuario` | EXISTENTE |
 | Comercio | El negocio como actor de la Red | `Empresa` | EXISTENTE |
 | Creador | Persona con la capacidad CREADOR activa | `User` + `UserCapability(CREADOR)` | EXISTENTE (`schema.prisma:3537`) |
@@ -145,7 +145,7 @@ flowchart LR
 
 | Dominio | Qué toma la Red | Estado |
 |---|---|---|
-| IAM (SSD-IAM-001/002) | `User`, login, futura consolidación del comprador | EXISTENTE / D-RED-03 sin construir |
+| IAM (SPEC-IAM-001, que absorbe SSD-IAM-002) | `User`, login, consolidación del comprador | EXISTENTE; falta el CHECK de D-RED-03 |
 | Ventas y Pedidos | Hechos de venta, por evento | Eventos PROPUESTOS |
 | Ofertas | Validación de cupones de creador | PROPUESTO (adenda OFF/LOY) |
 | Mensajería | Chat negocio ↔ persona | EXISTENTE para creadores |
@@ -180,7 +180,7 @@ Lo que la Red ya hace hoy (verificado en `a4a2ebd`):
 | Aislamiento por persona | RLS `USING ("userId" = current_setting('app.user_id', true))` en NetworkProfile, UserCapability, AliasHistorial y las tablas Creator* | `migrations/20261218040000_perfiles_red`, `20261218050000_creadores_red` |
 | Lectura pública | Lectores del cliente de sistema en la lista permitida | `system-client-allowlist.json` (`creator-directory.reader.ts`, `public-profile.reader.ts`) |
 
-Lo que **no** existe: outbox o eventos publicados (ningún módulo importa `src/kafka/`; no hay tabla de outbox), `AttributionCapture`, consolidación obligatoria del comprador (`Comprador.userId String? @unique`), auditoría de cambios de persona (`AuditLog.businessId` es obligatorio; `PersonAuditLog` está aprobada en D-PRF-07 A y no existe) y consola de moderación de la Red en plataforma (especificada en SSD-PRF-001 como PRF-V06 y PRF-V07, sin construir).
+Lo que **no** existe: outbox o eventos publicados (ningún módulo importa `src/kafka/`; no hay tabla de outbox), `AttributionCapture`, el CHECK que vuelve obligatorio `Comprador.userId` para los activos (el campo sigue `String? @unique`; la Red responde `409 IDENTIDAD_SIN_UNIR` a un comprador sin unir, `comprador.service.ts:516`), auditoría de cambios de persona (`AuditLog.businessId` es obligatorio; `PersonAuditLog` está aprobada en D-PRF-07 A y no existe) y consola de moderación de la Red en plataforma (especificada en SSD-PRF-001 como PRF-V06 y PRF-V07, sin construir).
 
 ## 12. Procesos TO-BE
 
@@ -190,7 +190,7 @@ Lo que **no** existe: outbox o eventos publicados (ningún módulo importa `src/
 | Alta de un módulo de la Red | Todo SSD nuevo declara tipo de dueño por tabla, eventos que produce y consume, y su test de aislamiento | PROPUESTO (gobierno) |
 | Auditoría de persona | Los cambios de la persona se auditan en `PersonAuditLog`, con RLS por persona | PROPUESTO (D-PRF-07 A, aprobada) |
 | Moderación | Denuncia + revisión de plataforma en la consola (PRF-V06 y PRF-V07 de SSD-PRF-001) | PROPUESTO (D-RED-11, aprobada) |
-| Consolidación del comprador | `Comprador.userId` obligatorio | APROBADA (D-RED-03), sin construir |
+| Consolidación del comprador | `Comprador.userId` obligatorio para los activos | APROBADA (D-RED-03); alta unida y unión hechas, falta el CHECK (D-IAM-04 en SPEC-IAM-001) |
 
 ## 13. Catálogo de procesos y subprocesos
 
@@ -316,7 +316,7 @@ El agregado de persona es `User` con su `NetworkProfile` y sus `UserCapability` 
 
 ```mermaid
 erDiagram
-  User ||--o| Comprador : "es (D-RED-03 aprobada, sin construir)"
+  User ||--o| Comprador : "es (D-RED-03, falta el CHECK)"
   User ||--o{ Membership : "trabaja en"
   Membership }o--|| Empresa : "negocio"
   User ||--o| NetworkProfile : "perfil EXISTENTE"
@@ -684,7 +684,7 @@ Sin datos personales en eventos (R-RED-019); retención de 13 meses (D-RED-16).
 
 ## 36. Migración y compatibilidad
 
-1. Etapa 0a: consolidar `Comprador.userId` (D-RED-03). Backfill, unicidad por email y prueba de no duplicados en prod (solo lectura). **Sin construir.**
+1. Etapa 0a: consolidar `Comprador.userId` (D-RED-03). **Casi construida:** alta nueva unida (#585) y unión de cuentas con prueba (#586); el backfill se omitió porque la medición en prod dio C2 = 0. Falta el CHECK (SSD-IAM-002 PR 4), que espera volver a medir (D-IAM-04).
 2. Etapa 0b: `NetworkProfile` y `UserCapability`. **Construida** (`20261218040000_perfiles_red`), junto con las tablas de creador (`20261218050000_creadores_red`).
 3. Etapa 0c: outbox según D-RED-14. Los productores emiten en sombra dos semanas. **Sin construir.**
 4. Etapa 1: primeros consumidores (Atribución, Comisiones de vendedores).
