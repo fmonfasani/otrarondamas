@@ -24,6 +24,7 @@
 | 0.1 | 2026-12-14 | SPEC de dominio inicial (16 secciones conceptuales + modelo lógico). El contenido válido se conserva en esta versión (§19.3, §21, Anexo A). |
 | 0.2 | 2026-12-16 | Evolución a SSD integral con el skill `ssd-modulo`: AS-IS verificado en código, TO-BE del **módulo Compras** pedido por el Owner (proveedores, catálogos por proveedor, órdenes, recepción, facturas, pagos y devoluciones), 14 vistas, Process Intelligence, diagramas Mermaid y BPMN (`SSD-PROC-001-bpmn/`), 22 decisiones `D-PROC-NN`. |
 | 0.3 | 2026-12-19 | El Owner aprueba las 22 decisiones con la alternativa recomendada («acepto las tres sugerencias», 2026-12-19 00:46 UTC). §37.2 pasa a APROBADA; §37.3 registra el avance. D-PROC-07: la salida de caja ya la implementó D-CASH-23 (#567). |
+| 0.3.1 | 2026-12-21 | §37.3 al día con `main`: el paso 1b (#612) y el paso 3 (#611) figuraban como pendiente y en revisión, y ya están mergeados. Los pasos 4 a 8 siguen pendientes: no hay commits ni PRs abiertos de esos pasos. Solo cambia el estado de la tabla |
 
 Estado de aprobación: DRAFT. Ninguna decisión `D-PROC-NN` está tomada. Las reglas que citan un ADR u Owner Ruling valen por ese documento; las demás son propuesta.
 
@@ -1468,9 +1469,9 @@ El Owner aprobó el 2026-12-19 a las 00:46 UTC, un día después de la fecha pre
 | Paso | Decisiones | Qué entrega | Fecha objetivo | Estado |
 |---|---|---|---|---|
 | 1 | D-PROC-04, 13, 14 | Pagar funciona: la deuda nace al recibir (lo recibido × costo de la línea), importes en Decimal, recepción y pago con clave de idempotencia y bloqueo de la compra; test de integración que en `main` falla | 19/12 | Mergeado (#609) |
-| 1b | D-PROC-04 (backfill) | Recalcular `saldo` de las compras existentes. Migración que cambia datos: va en su propio PR, con la consulta previa de solo lectura y el backup del día que corre el Owner (§36) | 19–20/12 | PENDIENTE |
+| 1b | D-PROC-04 (backfill) | Recalcular `saldo` de las compras existentes. Migración que cambia datos: va en su propio PR, con la consulta previa de solo lectura y el backup del día que corre el Owner (§36) | 19–20/12 | Mergeado (#612) |
 | 2 | D-PROC-03, 09 | Número de OC (trigger `Compra_numerar` al emitir, las ya emitidas numeradas por antigüedad), editar borrador, cancelar (borrador o emitida sin recepciones) y cerrar con faltante, con motivo; estados `CANCELADA` y `CERRADA` | 19/12 | Mergeado (#610) |
-| 3 | D-PROC-07, 08 | Medio de pago tipificado `MedioPagoProveedor` (referencia obligatoria en cheque y transferencia; `medioPago` texto se sigue aceptando y se mapea; la salida de caja ya está en D-CASH-23, #567); la devolución baja el saldo al costo de la línea (nunca debajo de 0), guarda el importe y acepta clave de idempotencia | 19/12 | PR en revisión |
+| 3 | D-PROC-07, 08 | Medio de pago tipificado `MedioPagoProveedor` (referencia obligatoria en cheque y transferencia; `medioPago` texto se sigue aceptando y se mapea; la salida de caja ya está en D-CASH-23, #567); la devolución baja el saldo al costo de la línea (nunca debajo de 0), guarda el importe y acepta clave de idempotencia | 19/12 | Mergeado (#611) |
 | 4 | D-PROC-15, 17, 18 | Baja de proveedor, CUIT único, auditoría, rulings registrados | 21/12 | PENDIENTE |
 | 5 | D-PROC-02 | Módulo Compras con rutas: V01–V07, V10, V12, V13 | 22/12 | PENDIENTE |
 | 6 | D-PROC-05, 20 | Factura del proveedor, vencimientos, V11 y V14 | 22/12 | PENDIENTE |
