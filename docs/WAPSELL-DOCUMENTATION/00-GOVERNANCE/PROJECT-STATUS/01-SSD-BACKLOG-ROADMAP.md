@@ -80,7 +80,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M19 | Clientes | SPEC-CUS-001 (SSD v0.2, + BPMN; absorbe Fidelización) | Panel | Base | 🟩 | PENDIENTES (9): D-CUS-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-CUS-01..09; primero los datos del receptor para facturar (D-CUS-03) y la baja de clientes (D-CUS-01) | #620 |
 | M20 | Carrito y checkout | SPEC-CHK-001 | App Cliente | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P2 | Aplicar `ssd-modulo` | — |
 | M21 | Entregas | SPEC-FUL-001 (SSD v0.2, + BPMN) | Ambos | Base | 🟩 | PENDIENTES (6): D-FUL-01..06 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-FUL-01..06 | #615 |
-| M22 | Process Intelligence | SPEC-PI-001 | Panel | Base | 🟨 | — | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Aplicar `ssd-modulo` y absorber la adenda PI de la Red | — |
+| M22 | Process Intelligence | SPEC-PI-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-PI-01..09 | IN_PROGRESS (Fase 0, D2 pendiente) | P2 | Decidir el control programado (D-PI-01) y cómo entran los logs de la Red (D-PI-09, adenda PI) | #623 |
 | M23 | Organización (equipo y legajo) | SPEC-ORG-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ORG-01..09 | IMPLEMENTED (AS-IS) | P2 | El Owner resuelve D-ORG-01..09; primero el tipo de documento por bytes (D-ORG-01) y el bloqueo por defecto (D-ORG-08). El alta desde postulación espera SSD-JOB-001 | #621 |
 | M24 | N5 Liquidaciones de la Red | SSD-STL-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P2 | Bloqueado por **D-RED-02** | — |
 | M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
