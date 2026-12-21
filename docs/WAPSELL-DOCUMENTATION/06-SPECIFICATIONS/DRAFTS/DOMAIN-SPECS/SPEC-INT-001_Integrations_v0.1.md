@@ -1,336 +1,623 @@
-# WAPSELL — SPEC-INT-001
-## Integrations
+# SSD-INT-001 — Integraciones: Mercado Pago, ARCA, correo, Google y Georef
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-INT-001` |
+| Documento | SSD-INT-001. El archivo conserva el nombre `SPEC-INT-001_Integrations_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-INT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-032 y OR-B4-033 (cuenta de Mercado Pago del negocio, solo el Owner), OR-B4-055 (todo pedido online se paga antes de existir), ADR-015 (adaptador ARCA en Integraciones), ADR-013 (contrato de eventos), D-SAL-11 C |
+| Fecha | 2026-12-19 |
 | Dominio | Integrations |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Panel** (Cobros: conectar Mercado Pago y CUIT) y, por debajo, PAY, BIL, IAM, TEN y avisos por correo |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | PAY (checkout y reembolsos), TEN (`configuracion.mercadoPago`, CUIT), IAM (ingreso con Google), BIL (WSFEv1, PROPUESTO), ORG (padrón A13) |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-INT-001-bpmn/`](SSD-INT-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (IntegrationConnection, CredentialReference, WebhookEndpoint, IntegrationMessage, SyncJob, MappingProfile) |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (Mercado Pago con OAuth, tokens cifrados y webhook firmado; ARCA con WSAA, constancia y padrón A13; correo con tres proveedores en cascada; Google; Georef; SMS y notificaciones diferidos; Kafka sin uso; once tareas con temporizador propio), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-INT-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Administrar conectores, credenciales, mapeos, webhooks, sincronización, retries y conciliación técnica con sistemas externos.
+Integraciones responde tres preguntas: **con qué sistemas de afuera habla Wapsell**, **cómo guarda las llaves de cada uno** y **qué pasa cuando uno de ellos no contesta o avisa algo**.
 
-## 2. Alcance funcional
+Analogía: es la portería del edificio. Recibe a los mensajeros (webhooks), verifica que sean quienes dicen ser, guarda las llaves de cada departamento en una caja fuerte y sale a hacer trámites afuera (ARCA, Georef) cuando un vecino lo pide.
 
-**Incluye:** Mercado Pago, Stripe, ARCA (WSAA y WSFEv1 para Billing: autenticación, delegación, sincronización de parámetros y salud del servicio), email, OAuth, catálogos externos, logística, importaciones/exportaciones; reintentos, límites de tasa y salud de conectores.
+Dónde está hoy (verificado en `26c3d9f`):
+- **Mercado Pago** (OR-B4-032/033): el Owner conecta su cuenta por OAuth; el `state` va firmado; los tokens se guardan cifrados con AES-256-GCM en `Empresa.configuracion.mercadoPago` con `MERCADOPAGO_TOKEN_KEY`; una cuenta no puede estar en dos negocios. Las notificaciones entran por un webhook público que se valida con `x-signature`; el pago se lee después desde Mercado Pago, nunca de la URL de vuelta. Las preferencias van con `X-Idempotency-Key`.
+- **ARCA:** `ArcaWsaa` firma el inicio de sesión con el certificado de Wapsell y guarda un ticket por servicio; hoy lo usan la constancia de inscripción (CUIT del negocio) y el padrón A13 (legajos). Falta WSFEv1 para facturar.
+- **Correo:** `EmailService` prueba Resend, después SendGrid y después Amazon SES.
+- **Google:** ingreso del equipo y de compradores de la tienda.
+- **Georef** (`apis.datos.gob.ar`): búsqueda de la dirección del negocio.
+- **Diferidos o sin uso:** `SMSNotificationsModule` (Twilio) y `NotificationsModule` están comentados en `AppModule`; `kafka/` no lo importa nadie; Stripe, nombrado en v0.1, no tiene código.
+- **Tareas programadas:** once servicios tienen su propio `@Cron` o `setInterval` (vencimiento de checkouts, reembolsos, CUIT, mensajes programados, retenciones, rendimiento), sin un worker común.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+El comercio cobra online con su propia cuenta de Mercado Pago (la plata no pasa por Wapsell) y en Argentina necesita a ARCA para validar el CUIT y, pronto, facturar. Cada conexión con afuera es un punto donde algo puede fallar sin que el negocio lo note.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Configurar conector; autenticar; recibir webhook; validar; transformar; encolar; reintentar; conciliar; desactivar.
+| Problema | Objetivo |
+|---|---|
+| Cada integración guarda su configuración a su manera | Un registro común de conexiones (D-INT-01) |
+| Once temporizadores sueltos | Un worker de tareas con reintentos (D-INT-03, D2) |
+| No se ve la salud de cada conexión | Panel de salud por conector (D-INT-05) |
+| Webhooks que se pierden o se repiten | Guardar cada mensaje recibido y procesarlo una vez (D-INT-04) |
+| Módulos diferidos y sin uso | Decidir si se retiran (D-INT-06, D-INT-07) |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Integrations es owner de conexiones, referencias a credenciales y entrega de mensajes; los dominios de negocio son owners de las entidades resultantes.
+**Incluye:** conexión de Mercado Pago, webhook y llamadas a su API; ARCA (WSAA, constancia, A13 y, PROPUESTO, WSFEv1); correo transaccional; Google; Georef; guardado de credenciales; reintentos; salud de conectores (PROPUESTO).
 
-**Entidades conceptuales:** IntegrationConnection, CredentialReference, WebhookEndpoint, IntegrationMessage, SyncJob, MappingProfile.
+**Excluye:** las reglas de cobro, checkout y reembolso (SPEC-PAY-001, SPEC-CHK-001); los comprobantes (SPEC-BIL-001); qué se avisa y a quién (cada dominio); importación de catálogo (SPEC-CAT-001).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Qué hace | Permiso | Estado |
+|---|---|---|---|
+| Owner | Conecta y desconecta Mercado Pago; carga el CUIT | `PAYMENTS_CONFIGURE` | EXISTENTE |
+| Mercado Pago | Llama al webhook | Firma `x-signature` | EXISTENTE |
+| Sistema | Llama a ARCA, Georef, correo | Credenciales de plataforma en variables de entorno | EXISTENTE |
+| Administrador de Wapsell | Ve la salud de conectores | Plataforma | PROPUESTO |
 
-1. Integrations es owner del transporte, la configuración y el ciclo de entrega; los adaptadores de dominio traducen hechos externos en comandos de dominio. Los secretos nunca se guardan en texto plano ni en logs. El adaptador ARCA transporta pedidos de autorización; el comprobante, su numeración y su estado son de Billing.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+## 7. Contexto del dominio y DDD
 
-## 6. Procesos y estados
+Integraciones es una **capa anticorrupción**: traduce los contratos de afuera al lenguaje de cada dominio. No es dueña del pago ni del comprobante; es dueña de las **conexiones** (cuenta de Mercado Pago de un negocio), las **credenciales** (por referencia) y, PROPUESTO, los **mensajes recibidos** y su procesamiento.
 
-**Estados / ciclo de vida conceptual:** DISCONNECTED → CONFIGURED → ACTIVE → DEGRADED/SUSPENDED; message PENDING → PROCESSED/FAILED/DEAD_LETTER.
+## 8. Bounded Context y Context Map
 
-**Eventos de dominio candidatos:** INTEGRATION_CONNECTED, WEBHOOK_RECEIVED, MESSAGE_DELIVERED, SYNC_FAILED, RECONCILIATION_REQUIRED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+```mermaid
+flowchart LR
+  MP["Mercado Pago"] -- "OAuth, webhook" --> INT["Integraciones"]
+  INT -- "preferencia, pago, reembolso" --> MP
+  INT -- "WSAA, constancia, A13" --> ARCA["ARCA"]
+  INT -- "correo" --> MAIL["Resend, SendGrid, SES"]
+  INT -- "dirección" --> GEO["Georef"]
+  GOO["Google"] -- "identidad" --> INT
+  INT -- "pago aprobado" --> PAY["Pagos"]
+  INT -- "CUIT validado" --> TEN["Negocios"]
+  INT -. "CAE (PROPUESTO)" .-> BIL["Facturación"]
+```
 
-## 7. Datos y relaciones
+## 9. Dependencias con otros dominios
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+| Dominio | Usa | Estado |
+|---|---|---|
+| PAY y CHK | Preferencia, notificación, reembolso, vencimiento | EXISTENTE |
+| TEN | Guarda la conexión en `configuracion.mercadoPago`; CUIT | EXISTENTE |
+| ORG | Padrón A13 para legajos | EXISTENTE |
+| IAM | Google | EXISTENTE |
+| Todos | Correo | EXISTENTE |
+| BIL | WSFEv1 | PROPUESTO |
 
-## 8. Contratos e integraciones
+## 10. Glosario
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+| Término | Significado |
+|---|---|
+| OAuth | Autorización por la que el Owner deja que Wapsell use su cuenta de Mercado Pago |
+| Webhook | Aviso que Mercado Pago manda a Wapsell cuando cambia un pago |
+| `x-signature` | Firma HMAC del aviso; sin ella, se ignora |
+| WSAA | Inicio de sesión de ARCA; da un ticket por servicio |
+| Ticket | Permiso de ARCA por unas horas; WSAA no da otro mientras haya uno vigente |
+| Cascada de correo | Si un proveedor falla, se prueba el siguiente |
 
-## 9. Seguridad, permisos y auditoría
+## 11. Procesos AS-IS
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): PAYMENTS_CONFIGURE (conectar la cuenta de cobro, solo Owner, OR-B4-033). Los webhooks entrantes se autorizan con `PROVIDER_WEBHOOK` (firma del proveedor), no con permisos de Membership. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): INTEGRATION_VIEW, INTEGRATION_CONFIGURE, SECRET_ROTATE, WEBHOOK_REPLAY. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+| ID | Proceso | Pasos | Estado |
+|---|---|---|---|
+| P-INT-01 | Conectar Mercado Pago | Owner → `POST /cobros/mercadopago/conectar` → URL con `state` firmado → autoriza en Mercado Pago → `GET /callback` → verifica `state` → la cuenta no está en otro negocio → tokens cifrados → el CUIT se vuelve a comparar | EXISTENTE |
+| P-INT-02 | Recibir un aviso de Mercado Pago | `POST /cobros/mercadopago/webhook` → valida `x-signature` → identifica la cuenta → lee el pago con el token del negocio → `closeCheckout` (PAY) | EXISTENTE |
+| P-INT-03 | Hablar con ARCA | Ticket por servicio (memoria y `ARCA_TA_DIR`) → llamada SOAP → si falla, `unavailable` y se reintenta en el barrido | EXISTENTE |
+| P-INT-04 | Mandar un correo | Resend → SendGrid → SES | EXISTENTE |
+| P-INT-05 | Buscar una dirección | Georef → candidatos → el Owner elige | EXISTENTE |
+| P-INT-06 | Tareas programadas | Cada servicio con su temporizador | EXISTENTE |
 
-## 10. Excepciones y recuperación
+## 12. Procesos TO-BE
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+| ID | Proceso | Cambio | Decisión |
+|---|---|---|---|
+| P-INT-02 | Aviso de Mercado Pago | Se guarda el aviso, se responde enseguida y se procesa una vez con reintentos | D-INT-04 |
+| P-INT-06 | Tareas | Worker común con reintentos e incidentes (D2 §6.4) | D-INT-03 |
+| P-INT-07 | Facturar con ARCA | WSFEv1: último autorizado, CAE, consulta, parámetros | D-INT-08 |
+| P-INT-08 | Salud | Estado de cada conector visible en Plataforma | D-INT-05 |
 
-## 11. Reportes e indicadores
+## 13. Catálogo de procesos y subprocesos
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-INT-01 | Conectar Mercado Pago | Owner | Cuenta conectada | EXISTENTE |
+| P-INT-01.1 | Desconectar | Owner | Tokens borrados | EXISTENTE |
+| P-INT-02 | Aviso de pago | Mercado Pago | Pago leído y checkout cerrado | EXISTENTE |
+| P-INT-03 | ARCA | Otro dominio | Respuesta o `unavailable` | EXISTENTE |
+| P-INT-04 | Correo | Otro dominio | Enviado por el primer proveedor que responde | EXISTENTE |
+| P-INT-05 | Georef | Owner | Candidatos | EXISTENTE |
+| P-INT-06 | Tareas | Reloj | Trabajo hecho | EXISTENTE |
+| P-INT-07, 08 | WSFEv1, salud | — | — | PROPUESTO |
 
-## 12. Criterios de aceptación (UAT)
+## 14. Casos de uso y escenarios
 
-- UAT-INT-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-INT-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-INT-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-INT-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-INT-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-INT-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-INT-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-INT-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-INT-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-INT-010: las operaciones compensatorias conservan el historial original.
+| ID | Caso | Actor | Principal | Alternativos |
+|---|---|---|---|---|
+| CU-INT-01 | Cobrar online | Owner | Conecta su cuenta y la tienda cobra | Cuenta ya usada en otro negocio: rechazo |
+| CU-INT-02 | Mercado Pago avisa un pago | Mercado Pago | Se cierra el checkout una vez | Firma inválida: se ignora; cuenta desconocida: se registra en el log |
+| CU-INT-03 | Validar el CUIT | Owner | ARCA lo confirma | ARCA no responde: `PENDIENTE` y reintento |
+| CU-INT-04 | Mandar un correo | Sistema | Resend lo envía | Falla: SendGrid; falla: SES |
 
-## 13. Decisiones relacionadas y pendientes
+## 15. Historias de usuario y criterios de aceptación
 
-**Decisiones aprobadas aplicables:** ADR-007, ADR-013, ADR-015; OR-B4-016, OR-B4-032, OR-B4-033.
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-INT-01 | Como Owner quiero cobrar en mi cuenta sin darle mi clave a nadie | OAuth y tokens cifrados (EXISTENTE) |
+| HU-INT-02 | Como Owner quiero que un aviso repetido no me cree dos pedidos | `closeCheckout` es idempotente (EXISTENTE) |
+| HU-INT-03 | Como Wapsell quiero ver si Mercado Pago o ARCA están fallando | Salud por conector (D-INT-05) |
 
-**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
+## 16. Reglas de negocio
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-INT-001 | Los tokens de Mercado Pago se guardan cifrados (AES-256-GCM) y nunca se devuelven | `mercadopago-crypto.ts`, OR-B4-032 | EXISTENTE |
+| BR-INT-002 | El callback de OAuth solo termina una conexión que esta API empezó (`state` firmado) | ídem | EXISTENTE |
+| BR-INT-003 | Una cuenta de Mercado Pago no puede estar conectada a dos negocios | `mercadopago-account.service.ts` | EXISTENTE |
+| BR-INT-004 | Un aviso sin `x-signature` válida se ignora; el pago se lee desde Mercado Pago, nunca de la URL de vuelta | `mercadopago-checkout.service.ts` | EXISTENTE |
+| BR-INT-005 | Las preferencias van con `X-Idempotency-Key` | ídem | EXISTENTE |
+| BR-INT-006 | La clave privada de ARCA nunca sale del servidor; un ticket se reusa hasta 10 minutos antes de vencer | `arca-wsaa.ts` | EXISTENTE |
+| BR-INT-007 | Si un proveedor de correo falla, se prueba el siguiente | `email.service.ts` | EXISTENTE |
+| BR-INT-008 | Conectar Mercado Pago vuelve a comparar el CUIT | OR-B4-058 | EXISTENTE |
+| BR-INT-009 | Todo aviso recibido se guarda antes de procesarse y se procesa una sola vez | — | PROPUESTO (D-INT-04) |
 
-## 14. Trazabilidad
+## 17. Validaciones y excepciones
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-PAY-002, INV-EVT-001, INV-EVT-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-007, ADR-013, ADR-015; OR-B4-016, OR-B4-032, OR-B4-033. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-TECHNICAL-INVENTORY.md` (evidencia AS-IS).
+| Situación | Respuesta | Estado |
+|---|---|---|
+| `state` inválido en el callback | No conecta | EXISTENTE |
+| Cuenta en otro negocio | 409 «Esa cuenta de Mercado Pago ya está conectada a otro negocio» | EXISTENTE |
+| Firma del aviso inválida | Se ignora | EXISTENTE |
+| Aviso de una cuenta desconocida | `mercadopago.webhook.unknown_account` en el log | EXISTENTE |
+| ARCA sin configurar | «La consulta a ARCA todavía no está habilitada» | EXISTENTE |
+| WSAA falla | `arca.wsaa.failed` en el log; `unavailable` | EXISTENTE |
+| Todos los proveedores de correo fallan | Error registrado (A verificar si se reintenta) | EXISTENTE |
 
-## 15. Gate de aprobación e implementación
+## 18. Modelo de dominio y agregados
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+```mermaid
+classDiagram
+  class ConexionMercadoPago {
+    mpUserId
+    tokenCifrado
+    refreshCifrado
+    conectadaPor
+    conectadaAt
+  }
+  class TicketArca {
+    servicio
+    token
+    sign
+    expiresAt
+  }
+  class ProveedorCorreo {
+    nombre
+    orden
+  }
+  class AvisoRecibido {
+    origen
+    idExterno
+    estado
+    intentos
+  }
+  ConexionMercadoPago ..> AvisoRecibido : PROPUESTO
+```
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+`ConexionMercadoPago` vive hoy dentro de `Empresa.configuracion.mercadoPago`; `TicketArca` en memoria y en archivos; `AvisoRecibido` es PROPUESTO.
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+## 19. Modelo de datos conceptual y lógico
 
-### 16.1 ERD conceptual
+- **EXISTENTE:** `Empresa.configuracion.mercadoPago` (cifrado); tickets de ARCA en `ARCA_TA_DIR/<servicio>.xml`; credenciales de plataforma en variables de entorno (`MERCADOPAGO_TOKEN_KEY`, `ARCA_CUIT`, `ARCA_CERT_PATH`, `ARCA_KEY_PATH`, `ARCA_ENV`, claves de los proveedores de correo, `GEOREF_URL`).
+- **PROPUESTO:** `ConexionIntegracion` (negocio, proveedor, estado, referencia a la credencial), `AvisoRecibido` (origen, id externo único, cuerpo, estado, intentos) y salud por conector (D-INT-01, D-INT-04, D-INT-05).
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    INTEGRATIONCONNECTION ||--o{ CREDENTIALREFERENCE : usa
-    INTEGRATIONCONNECTION ||--o{ WEBHOOKENDPOINT : expone
-    INTEGRATIONCONNECTION ||--o{ INTEGRATIONMESSAGE : transporta
-    INTEGRATIONCONNECTION ||--o{ SYNCJOB : sincroniza
-    INTEGRATIONCONNECTION ||--o| MAPPINGPROFILE : traduce
-    WEBHOOKENDPOINT ||--o{ INTEGRATIONMESSAGE : recibe
-    %% Los secretos viven en un almacén de secretos; CredentialReference guarda solo la referencia.
-    %% Conexión ARCA (WSAA + WSFEv1) para Billing; Settlement y conciliación de pagos son de Payments.
+  EMPRESA ||--o| CONEXION_MERCADO_PAGO : "configuracion.mercadoPago"
+  EMPRESA ||--o{ CONEXION_INTEGRACION : "PROPUESTO"
+  CONEXION_INTEGRACION ||--o{ AVISO_RECIBIDO : "PROPUESTO"
 ```
 
-### 16.2 Flujo funcional principal
+| Dato | Dónde | Regla | Estado |
+|---|---|---|---|
+| Tokens de Mercado Pago | `configuracion.mercadoPago` | Cifrados `v1.<iv>.<tag>.<ciphertext>` | EXISTENTE |
+| `mpUserId` | ídem | Único entre negocios (se verifica en el código, no en la base) | EXISTENTE |
+| Ticket de ARCA | Archivo por servicio | Reusar mientras sea válido | EXISTENTE |
+| Aviso recibido | — | Id externo único por proveedor | PROPUESTO |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Configurar conector]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[autenticar]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Integrations Domain
-    participant X as Proveedores externos / Adaptadores de dominio
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Conexión de Mercado Pago (EXISTENTE)
 
 ```mermaid
 stateDiagram-v2
-    state "Conexión" as CON {
-      [*] --> DISCONNECTED
-      DISCONNECTED --> CONFIGURED
-      CONFIGURED --> ACTIVE
-      ACTIVE --> DEGRADED
-      DEGRADED --> ACTIVE : recuperada
-      ACTIVE --> SUSPENDED
-      DEGRADED --> SUSPENDED
-      SUSPENDED --> CONFIGURED : reconfigurar
-    }
-    state "Mensaje" as MSG {
-      [*] --> PENDING
-      PENDING --> PROCESSED
-      PENDING --> FAILED
-      FAILED --> PENDING : reintento
-      FAILED --> DEAD_LETTER
-      PROCESSED --> [*]
-      DEAD_LETTER --> [*]
-    }
+  [*] --> Desconectada
+  Desconectada --> Autorizando: conectar
+  Autorizando --> Conectada: callback válido y cuenta libre
+  Autorizando --> Desconectada: state inválido o cuenta en otro negocio
+  Conectada --> Desconectada: el Owner desconecta
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Aviso recibido (PROPUESTO, D-INT-04)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Recibido: firma válida
+  Recibido --> Procesado
+  Recibido --> Reintentando: falla
+  Reintentando --> Procesado
+  Reintentando --> Incidente: agota reintentos
+  Procesado --> [*]
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Integrations — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Integrations", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Proveedores externos / Adaptadores de dominio", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Integraciones — contexto
+  Person(owner, "Owner")
+  System(sys, "Wapsell", "API")
+  System_Ext(mp, "Mercado Pago", "Cobros")
+  System_Ext(arca, "ARCA", "WSAA, constancia, A13")
+  System_Ext(mail, "Correo", "Resend, SendGrid, SES")
+  System_Ext(geo, "Georef", "Direcciones")
+  System_Ext(goo, "Google", "Identidad")
+  Rel(owner, sys, "Conecta su cuenta")
+  Rel(sys, mp, "OAuth y API")
+  Rel(mp, sys, "Webhook")
+  Rel(sys, arca, "SOAP")
+  Rel(sys, mail, "Envía")
+  Rel(sys, geo, "Busca")
+  Rel(goo, sys, "Ingreso")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Integrations — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Integrations domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Integraciones — contenedores
+  Container(api, "API", "NestJS", "payments/mercadopago, arca, email, auth (Google), negocio/georef")
+  ContainerDb(db, "PostgreSQL", "Prisma", "Empresa.configuracion")
+  ContainerDb(fs, "Archivos", "Volumen", "Tickets de ARCA, certificado")
+  Rel(api, db, "Conexiones cifradas")
+  Rel(api, fs, "Tickets y clave")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Modelo lógico propuesto para completar la especificación. No representa schema físico ni implementación verificada. Los campos de credenciales, secretos y datos personales deben almacenar referencias seguras, nunca secretos en claro.
-
-### 17.1 ERD detallado
 ```mermaid
-erDiagram
-INTEGRATION_CONNECTION ||--o{ EXTERNAL_ACCOUNT : links
-INTEGRATION_CONNECTION ||--o{ WEBHOOK_ENDPOINT : exposes
-WEBHOOK_ENDPOINT ||--o{ WEBHOOK_DELIVERY : delivers
-INTEGRATION_CONNECTION ||--o{ SYNC_JOB : schedules
-INTEGRATION_CONNECTION ||--o{ EXTERNAL_MAPPING : maps
-    INTEGRATION_CONNECTION {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(80) provider_code
-        VARCHAR(24) status
-        VARCHAR(255) config_ref
-        TIMESTAMP created_at
-    }
-    EXTERNAL_ACCOUNT {
-        UUID id PK
-        UUID connection_id FK
-        VARCHAR(160) external_tenant_ref
-        VARCHAR(160) external_account_ref
-    }
-    WEBHOOK_ENDPOINT {
-        UUID id PK
-        UUID connection_id FK
-        VARCHAR(500) url
-        VARCHAR(255) secret_ref
-        VARCHAR(24) status
-    }
-    WEBHOOK_DELIVERY {
-        UUID id PK
-        UUID endpoint_id FK
-        UUID event_id
-        INTEGER attempt_count
-        VARCHAR(24) status
-        TIMESTAMP next_attempt_at
-    }
-    SYNC_JOB {
-        UUID id PK
-        UUID connection_id FK
-        VARCHAR(20) direction
-        TEXT cursor
-        VARCHAR(24) status
-        TIMESTAMP started_at
-    }
-    EXTERNAL_MAPPING {
-        UUID id PK
-        UUID connection_id FK
-        VARCHAR(80) local_type
-        UUID local_id
-        VARCHAR(180) external_id
-    }
+C4Component
+  title Integraciones — componentes
+  Container_Boundary(api, "API") {
+    Component(mpa, "MercadoPagoAccountService", "Servicio", "OAuth, cifrado")
+    Component(mpc, "MercadoPagoCheckoutService", "Servicio", "Preferencia, webhook, vencimiento")
+    Component(ref, "OrderRefundsService", "Servicio", "Reembolsos")
+    Component(wsaa, "ArcaWsaa", "Servicio", "Tickets")
+    Component(pad, "ArcaPadronClient y ArcaA13Client", "Clientes", "Constancia y A13")
+    Component(mail, "EmailService", "Servicio", "Cascada de proveedores")
+    Component(geo, "GeorefService", "Servicio", "Direcciones")
+  }
+  Rel(mpc, mpa, "token del negocio")
+  Rel(pad, wsaa, "ticket")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
-|---|---|---|---|---|
-| `INTEGRATION_CONNECTION` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `INTEGRATION_CONNECTION` | `business_id` | `UUID` | FK | Contexto de negocio/tenant, validado en cada operación. |
-| `INTEGRATION_CONNECTION` | `provider_code` | `VARCHAR(80)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `INTEGRATION_CONNECTION` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `INTEGRATION_CONNECTION` | `config_ref` | `VARCHAR(255)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `INTEGRATION_CONNECTION` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `EXTERNAL_ACCOUNT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `EXTERNAL_ACCOUNT` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `EXTERNAL_ACCOUNT` | `external_tenant_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `EXTERNAL_ACCOUNT` | `external_account_ref` | `VARCHAR(160)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `WEBHOOK_ENDPOINT` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `WEBHOOK_ENDPOINT` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `WEBHOOK_ENDPOINT` | `url` | `VARCHAR(500)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `WEBHOOK_ENDPOINT` | `secret_ref` | `VARCHAR(255)` | — | Referencia a vault/secret manager; nunca persistir secreto en texto plano. |
-| `WEBHOOK_ENDPOINT` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `WEBHOOK_DELIVERY` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `WEBHOOK_DELIVERY` | `endpoint_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `WEBHOOK_DELIVERY` | `event_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
-| `WEBHOOK_DELIVERY` | `attempt_count` | `INTEGER` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `WEBHOOK_DELIVERY` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `WEBHOOK_DELIVERY` | `next_attempt_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `SYNC_JOB` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SYNC_JOB` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `SYNC_JOB` | `direction` | `VARCHAR(20)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SYNC_JOB` | `cursor` | `TEXT` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `SYNC_JOB` | `status` | `VARCHAR(24)` | — | Estado controlado por máquina de estados y transiciones autorizadas. |
-| `SYNC_JOB` | `started_at` | `TIMESTAMP` | — | Timestamp UTC; conservar actor y correlación para auditoría. |
-| `EXTERNAL_MAPPING` | `id` | `UUID` | PK | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `EXTERNAL_MAPPING` | `connection_id` | `UUID` | FK | Referencia estable; validar existencia, autorización y alcance. |
-| `EXTERNAL_MAPPING` | `local_type` | `VARCHAR(80)` | — | Dato propio del agregado; validar formato, longitud y unicidad según proveedor/dominio. |
-| `EXTERNAL_MAPPING` | `local_id` | `UUID` | — | Referencia estable; validar existencia, autorización y alcance. |
-| `EXTERNAL_MAPPING` | `external_id` | `VARCHAR(180)` | — | Referencia estable; validar existencia, autorización y alcance. |
+| Componente | Archivo | Estado |
+|---|---|---|
+| Mercado Pago | `payments/mercadopago/*` (cuenta, checkout, cifrado, reembolsos) | EXISTENTE |
+| ARCA | `arca/*` | EXISTENTE |
+| Correo | `email/*` (`providers/resend`, `sendgrid`, `aws-ses`) | EXISTENTE |
+| Google | `auth/auth.google.service.ts`, `google.strategy.ts`, `store-google.service.ts` | EXISTENTE |
+| Georef | `negocio/georef.service.ts` | EXISTENTE |
+| SMS (Twilio) y notificaciones | `sms-notifications/*`, `notifications/*` | Diferidos: comentados en `AppModule` por dependencias faltantes |
+| Kafka | `kafka/*` | Sin uso |
+| Stripe | — | Sin código (v0.1 lo nombraba) |
+| Tareas programadas | 11 servicios con `@Cron` o `setInterval` | EXISTENTE (D-INT-03) |
 
-### 17.3 Reglas de integridad y seguridad
+## 24. APIs, DTOs y contratos
 
-- Definir unicidad por proveedor y ámbito de negocio para identificadores externos; evitar colisiones entre tenants.
-- Los tokens, contraseñas, claves API y firmas se gestionan mediante referencias a almacenamiento de secretos.
-- Aplicar idempotencia a callbacks, webhooks y sincronizaciones; conservar huella del evento recibido.
-- Los webhooks deben verificar firma, timestamp, replay window y estado de la conexión.
-- Los índices deben cubrir business/connection + status + created_at, referencias externas y claves de deduplicación.
-- Retención y borrado deben considerar obligaciones contractuales, privacidad y trazabilidad.
-- Las referencias a dominios operativos no autorizan a Integrations a modificar sus agregados directamente.
+### 24.1 EXISTENTE
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `/cobros/mercadopago` | `PAYMENTS_CONFIGURE` | Estado (nunca tokens) |
+| POST | `/cobros/mercadopago/conectar` | `PAYMENTS_CONFIGURE` | URL de autorización |
+| GET | `/cobros/mercadopago/callback` | Sin sesión, `state` firmado | Termina la conexión |
+| DELETE | `/cobros/mercadopago` | `PAYMENTS_CONFIGURE` | Desconecta |
+| POST | `/cobros/mercadopago/webhook` | Sin sesión, `x-signature` | Aviso de pago |
+| GET, PUT, POST | `/negocio/cuit`, `/verificar` | `PAYMENTS_CONFIGURE` | CUIT con ARCA |
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Para qué | Decisión |
+|---|---|---|---|
+| GET | `/platform-admin/integraciones/salud` | Salud de conectores | D-INT-05 |
+| — | Cliente WSFEv1 interno | Para Billing | D-INT-08 |
+
+## 25. Eventos de dominio e integración
+
+Hoy Integraciones llama directo al dominio (por ejemplo, el webhook termina en `closeCheckout`). PROPUESTO: `IntegrationWebhookReceived`, `IntegrationConnectionChanged` y `IntegrationHealthChanged`; los avisos se convierten en eventos de PAY por el outbox de D2.
+
+## 26. Arquitectura frontend
+
+| Ruta | Para qué | Estado |
+|---|---|---|
+| `_business.panel.cobros.tsx` | Conectar Mercado Pago y cargar el CUIT | EXISTENTE |
+| Plataforma → Integraciones | Salud | PROPUESTO |
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Panel["Panel"]
+    V01["INT-V01 Cobros: Mercado Pago"]
+    V02["INT-V02 Cobros: CUIT y ARCA"]
+  end
+  subgraph Plat["Plataforma (PROPUESTO)"]
+    V03["INT-V03 Salud de conectores"]
+    V04["INT-V04 Avisos recibidos"]
+  end
+  V01 -- "callback" --> MP["Mercado Pago"]
+  V03 --> V04
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["Cobros"] --> B["Conectar Mercado Pago"]
+  B --> C["Mercado Pago autoriza"]
+  C --> D{"¿Cuenta libre y state válido?"}
+  D -- Sí --> E["Conectada"]
+  D -- No --> F["Mensaje con el motivo"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Empezar a cobrar online
+  section Conectar
+    Toca Conectar Mercado Pago: 4: Owner
+    Autoriza en Mercado Pago: 3: Owner
+  section Cobrar
+    Un cliente paga en la tienda: 5: Cliente
+    Llega el pedido pagado: 5: Owner
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["INT-V01 Cobros"]
+    S["Estado"] --> C["Conectar"]
+  end
+  C -- "POST /cobros/mercadopago/conectar" --> API["API"]
+  API -- "URL con state" --> MP["Mercado Pago"]
+  MP -- "GET /callback" --> API
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> SinConectar
+  SinConectar --> Conectando
+  Conectando --> Conectada
+  Conectando --> ConError
+  Conectada --> SinConectar: desconectar
+```
+
+### INT-V01 — Cobros: Mercado Pago
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/cobros` |
+| Contenido | Estado de la conexión, sin tokens |
+| Acciones | Conectar, desconectar |
+| Permiso | `PAYMENTS_CONFIGURE` (Owner) |
+
+### INT-V02 — Cobros: CUIT y ARCA
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | CUIT, estado, días restantes, motivo, avisos de ARCA |
+| Acciones | Cargar, verificar |
+
+### INT-V03 — Salud de conectores (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Por conector: último éxito, últimos errores, latencia |
+
+### INT-V04 — Avisos recibidos (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Avisos con estado, intentos y error; reprocesar |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Procesos PI: `INT.AVISO` (caso: aviso de Mercado Pago; de recibido a procesado) e `INT.CONEXION`.
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio; `correlation_id` = id del pago en Mercado Pago; `result` = `PROCESADO`, `FIRMA_INVALIDA`, `CUENTA_DESCONOCIDA`, `INCIDENTE`; sin tokens ni datos del pagador.
+
+### 28.C Análisis
+
+- Avisos rechazados por firma.
+- Tiempo entre aviso y pedido.
+- Caídas de ARCA por hora.
+
+### 28.D Data Mining
+
+Ninguno.
+
+### 28.E Process Mining
+
+Conformidad: ningún checkout pagado sin aviso procesado.
+
+### 28.F Visualización
+
+INT-V03, INT-V04.
+
+### 28.G Gobierno de datos
+
+Nunca guardar tokens en logs ni en eventos; cuerpos de aviso con retención corta.
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- Tokens cifrados con una clave que solo vive en el entorno de la API.
+- Webhook público con firma; `state` firmado en OAuth.
+- Certificado y clave de ARCA en archivos del servidor, ruta absoluta de `openssl`.
+- Una cuenta de Mercado Pago no se comparte entre negocios.
+- La unicidad de `mpUserId` se verifica en el código, no con un índice (D-INT-01).
+
+## 30. Integridad transaccional y concurrencia
+
+- El cierre del checkout es idempotente por `checkout:${id}` (SSD-CHK-001).
+- Dos callbacks simultáneos de la misma cuenta a dos negocios podrían pasar la verificación del código a la vez (A verificar; D-INT-01 lo resuelve con un índice único).
+- WSAA no da un segundo ticket: `ArcaWsaa` reusa el guardado.
+
+## 31. Auditoría y trazabilidad
+
+Hoy: logs estructurados (`mercadopago.connected`, `mercadopago.disconnected`, `mercadopago.webhook.unknown_account`, `arca.wsaa.failed`). La conexión y desconexión de Mercado Pago no están en la auditoría del negocio (pendiente de OR-B4-041). PROPUESTO: auditar conexión y desconexión.
+
+## 32. Observabilidad y métricas
+
+| Métrica | Estado |
+|---|---|
+| Logs estructurados por evento | EXISTENTE |
+| Latencia y errores por conector | PROPUESTO (D-INT-05) |
+| Avisos pendientes | PROPUESTO |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-INT-01 | Respuesta al webhook | Menos de 5 s (Mercado Pago reintenta si no) (PROPUESTO como meta) |
+| NFR-INT-02 | Secretos | Nunca en logs, respuestas ni base sin cifrar |
+| NFR-INT-03 | ARCA caído | No frena la venta |
+
+## 34. Testing y estrategia QA
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| `mercadopago-crypto.spec.ts`, `mercadopago-checkout.spec.ts` | Cifrado, firma, checkout | EXISTENTE |
+| `test/integration/p11-5-mercadopago-checkout` | Checkout completo | EXISTENTE |
+| `arca/*.spec.ts` | Lectura de ARCA, CUIT, A13 | EXISTENTE |
+| `auth/auth.google.service.spec.ts`, `google.strategy.spec.ts`, `store-google.service.spec.ts` | Google | EXISTENTE |
+| `negocio/ubicacion.spec.ts` | Georef | EXISTENTE |
+| Cascada de correo | — | A verificar |
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-INT-01 | Una cuenta de Mercado Pago no se conecta a un segundo negocio |
+| UAT-INT-02 | Un aviso con firma inválida no cierra nada |
+| UAT-INT-03 | Un aviso repetido no crea dos pedidos |
+| UAT-INT-04 | La API nunca devuelve tokens |
+| UAT-INT-05 | Si Resend falla, el correo sale por SendGrid |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| Registro de conexiones (D-INT-01) | Sí, con copia desde `configuracion.mercadoPago` | Leer de los dos lados durante la transición |
+| Avisos guardados (D-INT-04) | Sí, aditiva | El webhook sigue igual hacia afuera |
+| Worker común (D-INT-03) | La de D2 | Un temporizador por vez |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-INT-01 | Perder `MERCADOPAGO_TOKEN_KEY` deja todas las conexiones inservibles | Respaldo de la clave fuera del servidor y procedimiento de rotación |
+| R-INT-02 | Un aviso que falla al procesarse se pierde | D-INT-04 |
+| R-INT-03 | Once temporizadores en varias réplicas corren duplicados | D-INT-03 |
+| R-INT-04 | Módulos diferidos que se rompen sin que nadie lo note | D-INT-06 |
+
+### 37.2 Decisiones
+
+Heredadas: OR-B4-032, 033, 055, 058; ADR-013, ADR-015; D-SAL-11 C.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-INT-01 | ¿Dónde viven las conexiones? | Tabla `ConexionIntegracion` con índice único por proveedor y cuenta externa | Seguir en `configuracion` | — | **A** |
+| D-INT-02 | ¿Cómo se rota la clave de cifrado de Mercado Pago? | Versión de clave en el texto cifrado (`v1`, `v2`) y re-cifrado en segundo plano | No se rota | — | **A** |
+| D-INT-03 | ¿Las tareas programadas? | Pasar al worker común de D2 con reintentos e incidentes | Seguir con temporizadores | Cron del sistema operativo | **A** |
+| D-INT-04 | ¿Se guardan los avisos recibidos? | Sí: guardar, responder enseguida y procesar una vez con reintentos | Como hoy (procesar en la misma llamada) | — | **A** |
+| D-INT-05 | ¿Salud de conectores? | Pantalla en Plataforma con último éxito, errores y latencia | Solo logs | — | **A** |
+| D-INT-06 | ¿Qué hacemos con SMS y notificaciones diferidos? | Retirarlos del repositorio y escribirlos cuando se pidan | Arreglar las dependencias y montarlos | Dejarlos comentados | **A** |
+| D-INT-07 | ¿Y con `kafka/`? | Retirarlo: el outbox de D2 cubre los eventos | Usarlo | — | **A** |
+| D-INT-08 | ¿Quién escribe el cliente WSFEv1? | Integraciones, sobre `ArcaWsaa`, con contratos para Billing | Billing directamente | Proveedor externo | **A** |
+| D-INT-09 | ¿Se audita conectar y desconectar Mercado Pago? | Sí, en la auditoría del negocio | Solo logs | — | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-INT-001..003 | OR-B4-032, 033 | P-INT-01 | `/cobros/mercadopago/*` | INT-V01 | `mercadopago-crypto.spec` |
+| BR-INT-004, 005 | OR-B4-055 | P-INT-02 | `/cobros/mercadopago/webhook` | — | `mercadopago-checkout.spec`, `p11-5` |
+| BR-INT-006 | ADR-015 | P-INT-03 | `/negocio/cuit` | INT-V02 | `arca/*.spec` |
+| BR-INT-007 | — | P-INT-04 | — | — | A verificar |
+| BR-INT-008 | OR-B4-058 | P-INT-01 | callback | INT-V02 | A verificar |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Conectar Mercado Pago
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant A as API
+  participant MP as Mercado Pago
+  participant DB as PostgreSQL
+  O->>A: POST /cobros/mercadopago/conectar
+  A-->>O: URL con state firmado
+  O->>MP: autoriza
+  MP->>A: GET /callback con code y state
+  A->>A: verifica state
+  A->>MP: canjea el code por tokens
+  A->>DB: cuenta libre, tokens cifrados
+  A->>DB: CUIT a comparar de nuevo
+  A-->>O: conectada
+```
+
+### 39.2 Aviso de pago
+
+```mermaid
+sequenceDiagram
+  participant MP as Mercado Pago
+  participant A as API
+  participant P as Pagos
+  MP->>A: POST /webhook con x-signature
+  A->>A: valida la firma e identifica la cuenta
+  A->>MP: lee el pago con el token del negocio
+  A->>P: closeCheckout una sola vez
+  A-->>MP: 200
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-INT-001-bpmn/INT-conectar-mercado-pago.bpmn`](SSD-INT-001-bpmn/INT-conectar-mercado-pago.bpmn) | P-INT-01: conectar la cuenta | Owner, Sistema, Mercado Pago | AS-IS |
+| [`SSD-INT-001-bpmn/INT-aviso-de-pago.bpmn`](SSD-INT-001-bpmn/INT-aviso-de-pago.bpmn) | P-INT-02: aviso de pago con firma | Mercado Pago, Sistema | AS-IS |
