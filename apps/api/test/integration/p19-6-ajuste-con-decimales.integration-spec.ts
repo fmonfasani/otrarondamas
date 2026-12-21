@@ -18,7 +18,11 @@ describe('P19-6 — ajuste manual con decimales según la unidad', () => {
 
   async function lotOf(name: string, unidadBase: 'KILOGRAMO' | 'UNIDAD', cantidad: number) {
     const familia = await prisma.familia.create({
-      data: { businessId: company, nombre: `P19-6 F ${name} ${suffix}`, prefijo: 'PX' },
+      data: {
+        businessId: company,
+        nombre: `P19-6 F ${name} ${suffix}`,
+        prefijo: name.slice(0, 2).toUpperCase(),
+      },
     });
     const subfamilia = await prisma.subfamilia.create({
       data: { businessId: company, familiaId: familia.id, nombre: 'General', prefijo: 'GEN' },
