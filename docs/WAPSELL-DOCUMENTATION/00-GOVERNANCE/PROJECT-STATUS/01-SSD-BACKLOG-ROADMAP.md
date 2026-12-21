@@ -86,7 +86,7 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | M25 | N6 Social | SSD-SOC-001 | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M26 | Descubrimiento en Explorer | Adenda EXP | App Cliente | Red | ⬜ | — | NOT_STARTED | P2 | Escribir | — |
 | M27 | Reportes | SPEC-RPT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-RPT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir qué se hace con `/audit-logs` (D-RPT-02) y con el código no montado (D-RPT-01) | #624 |
-| M28 | Facturación y fiscal | SPEC-BIL-001 | Panel | Base | 🟨 | — | IN_PROGRESS (ARCA) | P3 | Aplicar `ssd-modulo` | — |
+| M28 | Facturación y fiscal | SPEC-BIL-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-BIL-01..09 | IN_PROGRESS (ARCA) | P3 | Decidir credenciales con ARCA (D-BIL-01) y momento de emisión de lo online (D-BIL-02), con el contador | #625 |
 | M29 | Plataforma (admin) | SPEC-PLT-001 (SSD v0.2, + BPMN) | Plataforma | Base | 🟩 | PENDIENTES (9): D-PLT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir MFA para entrar a la plataforma (D-PLT-01) | #627 |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 | Plataforma | Base | 🟨 | — | IMPLEMENTED (AS-IS) | P3 | Aplicar `ssd-modulo` | — |
 | M31 | Integraciones | SPEC-INT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-INT-01..09 | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Decidir guardar los avisos de Mercado Pago (D-INT-04) y el worker común (D-INT-03) | #628 |
