@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ import { InventoryService } from './inventory.service';
 import { RegisterAdjustmentDto } from './dto/register-adjustment.dto';
 import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto } from './dto/stock-count.dto';
+import { UpdateInventorySettingsDto } from './dto/update-inventory-settings.dto';
 import { StockEntriesService } from './stock-entries.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 
@@ -177,5 +179,27 @@ export class InventoryController {
   @Get('alertas')
   async alerts(@CurrentUser() user: AuthenticatedUser) {
     return this.inventoryService.alerts(await this.resolveCompanyIdFromContext(user));
+  }
+
+  // SSD-INV-001 D-INV-06 A: the business's inventory settings (how many days ahead the expiry
+  // alert looks). Reading follows the alerts; changing it asks the same as adjusting stock.
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('configuracion')
+  async getSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.inventoryService.settingsOf(await this.resolveCompanyIdFromContext(user));
+  }
+
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Put('configuracion')
+  async updateSettings(
+    @Body() dto: UpdateInventorySettingsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.inventoryService.updateSettings(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+      dto,
+    );
   }
 }

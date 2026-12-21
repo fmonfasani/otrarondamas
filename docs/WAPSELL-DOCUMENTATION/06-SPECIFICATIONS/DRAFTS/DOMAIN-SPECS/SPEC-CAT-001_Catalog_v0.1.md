@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CAT-001. El archivo conserva el nombre `SPEC-CAT-001_Catalog_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-CAT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-004, ADR-006, ADR-015, OR-B4-011, OR-B4-028, OR-B4-046 (etapas C1 a C4), OR-B4-051, y las decisiones del Owner del 2026-12-11 que el código cita como «F1» y «F1e» (GTIN, cantidades por unidad, presentaciones, catálogo base) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-CAT-01..09 **APROBADAS** por el Owner el 2026-12-21 con la opción A (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-004, ADR-006, ADR-015, OR-B4-011, OR-B4-028, OR-B4-046 (etapas C1 a C4), OR-B4-051, y las decisiones del Owner del 2026-12-11 que el código cita como «F1» y «F1e» (GTIN, cantidades por unidad, presentaciones, catálogo base) |
 | Fecha | 2026-12-19 |
 | Dominio | Catalog |
 | Se usa en | **Ambos** y **Plataforma**: Mercadería en el panel; tienda y ofertas en la App Cliente; catálogos base y propuestas en la consola |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (producto, jerarquía de cuatro niveles, presentaciones, precio y costo, ofertas, fotos, importación, catálogo base y propuestas), 13 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CAT-01..09` |
+| 0.3 | 2026-12-21 | El Owner aprueba D-CAT-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
 
 **Registro de las decisiones «F1» y «F1e»:** el código las cita como «Owner 2026-12-11» (`gtin.ts`, `quantities.ts`, `presentations.ts`, `base-catalog-*.service.ts`). No encontré su registro en `docs/`: este SSD las toma como AS-IS aprobado y pide confirmarlo (A verificar).
 
@@ -63,7 +64,7 @@ Los comercios de Wapsell cargan desde decenas hasta miles de productos, muchos d
 - GTIN y código interno (`EXISTENTE`);
 - presentaciones y unidades (`EXISTENTE`);
 - precios por canal o segmento (`EXISTENTE` parcial: minorista, mayorista, oferta por canal, descuento por medio de pago y fidelización; no hay listas de precios por segmento);
-- categoría tributaria (IVA) por producto (`PENDIENTE`, D-CAT-01);
+- categoría tributaria (IVA) por producto (`PROPUESTO`, D-CAT-01 A, aprobada 2026-12-21);
 - crear o adoptar producto, publicar y despublicar, actualizar precio (`EXISTENTE`);
 - mapear proveedor (`EXISTENTE` en PROC: `ProductoProveedor`; Catálogo solo lo lee);
 - fotos, importación y exportación (`EXISTENTE`);
@@ -136,7 +137,7 @@ flowchart LR
 | CAT → INV | Shared Kernel: `Producto` y `Presentacion` son las claves del stock | EXISTENTE |
 | CAT → ORD, SAL | Open Host Service: `best-price.ts` decide el precio de cada línea y su `OrigenPrecio` | EXISTENTE |
 | CAT → STORE | La tienda lee solo `activo = true` y `publicado = true` (`store-catalog.service.ts:79`) | EXISTENTE |
-| CAT → BIL | Alícuota de IVA por producto | PENDIENTE (D-CAT-01) |
+| CAT → BIL | Alícuota de IVA por producto | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
 
 ## 9. Dependencias con otros dominios
 
@@ -149,8 +150,8 @@ flowchart LR
 | Fidelización | Descuento del nivel del cliente como candidato de precio | EXISTENTE |
 | Almacenamiento de archivos | Fotos (`storageKey`) | EXISTENTE |
 | Auditoría | `AuditLog` | EXISTENTE |
-| BIL | Alícuota de IVA | PENDIENTE (D-CAT-01) |
-| Process Platform D2 | Outbox | PENDIENTE (D-CAT-02) |
+| BIL | Alícuota de IVA | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| Process Platform D2 | Outbox | PROPUESTO (D-CAT-02 A, aprobada 2026-12-21) |
 
 ## 10. Glosario
 
@@ -207,15 +208,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-CAT-01 | Categoría de IVA obligatoria por producto vendible | PENDIENTE (D-CAT-01) |
-| Todos | Eventos por outbox | PENDIENTE (D-CAT-02) |
-| P-CAT-07, 08 | Dueño de ofertas y del precio de la línea | PENDIENTE (D-CAT-03) |
-| P-CAT-05, 06 | Historial de precios legible | PENDIENTE (D-CAT-04) |
-| P-CAT-02 | Ciclo de vida: marcas o estado único | PENDIENTE (D-CAT-05) |
-| P-CAT-03 | Jerarquía de cuatro niveles | PENDIENTE (D-CAT-06) |
-| Vistas | Normalizar las 12 pantallas al marco `panel-layout` | PENDIENTE (D-CAT-07) |
-| P-CAT-01, 04 | Código de barras único garantizado por la base | PENDIENTE (D-CAT-08) |
-| P-CAT-01, 02 | Permisos del alta y de la publicación | PENDIENTE (D-CAT-09) |
+| P-CAT-01 | Categoría de IVA obligatoria por producto vendible | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| Todos | Eventos por outbox | PROPUESTO (D-CAT-02 A, aprobada 2026-12-21) |
+| P-CAT-07, 08 | Dueño de ofertas y del precio de la línea | PROPUESTO (D-CAT-03 A, aprobada 2026-12-21) |
+| P-CAT-05, 06 | Historial de precios legible | PROPUESTO (D-CAT-04 A, aprobada 2026-12-21) |
+| P-CAT-02 | Ciclo de vida: marcas o estado único | PROPUESTO (D-CAT-05 A, aprobada 2026-12-21) |
+| P-CAT-03 | Jerarquía de cuatro niveles | PROPUESTO (D-CAT-06 A, aprobada 2026-12-21) |
+| Vistas | Normalizar las 12 pantallas al marco `panel-layout` | PROPUESTO (D-CAT-07 A, aprobada 2026-12-21) |
+| P-CAT-01, 04 | Código de barras único garantizado por la base | PROPUESTO (D-CAT-08 A, aprobada 2026-12-21) |
+| P-CAT-01, 02 | Permisos del alta y de la publicación | PROPUESTO (D-CAT-09 A, aprobada 2026-12-21) |
 
 ## 13. Catálogo de procesos y subprocesos
 
@@ -269,7 +270,7 @@ flowchart LR
 | ID | Regla | Evidencia | Estado |
 |---|---|---|---|
 | BR-CAT-001 | Se separa la identidad maestra (catálogo base) del producto del negocio; el negocio es dueño de su copia (v0.1 inv. 1) | `base-catalog-adopt.service.ts` | EXISTENTE |
-| BR-CAT-002 | Todo producto vendible lleva su categoría de IVA (v0.1 inv. 1, ADR-015) | — | PENDIENTE (D-CAT-01) |
+| BR-CAT-002 | Todo producto vendible lleva su categoría de IVA (v0.1 inv. 1, ADR-015) | — | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
 | BR-CAT-003 | Toda operación valida negocio, actor y permiso en el servidor (v0.1 inv. 2) | `@CanonicalPermission`; cliente Prisma por negocio | EXISTENTE |
 | BR-CAT-004 | Los cambios conservan actor, momento y motivo (v0.1 inv. 3) | `recordAudit`, `recordAuditMany` | EXISTENTE |
 | BR-CAT-005 | Reintentos sin duplicar (v0.1 inv. 4) | Importación por tandas reintentables; adopción saltea los ya copiados | EXISTENTE parcial (sin clave de idempotencia en `POST /catalogo/productos`) |
@@ -1077,7 +1078,7 @@ UAT-CAT-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-004, ADR-006, ADR-015; OR-B4-011, 028, 046, 051; decisiones del Owner del 2026-12-11 citadas como F1 y F1e (A verificar su registro).
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). La columna «Sugerida» queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|

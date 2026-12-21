@@ -17,6 +17,7 @@ import {
   adjustmentFrom,
   expiryLabel,
   inventoryAbilities,
+  noticeDaysFrom,
   type Alerts,
   type Batch,
   type StockMovement,
@@ -80,6 +81,16 @@ export async function action({ request }: ActionFunctionArgs) {
         body: JSON.stringify({ loteId, cantidad: parsed.cantidad, motivo: parsed.motivo }),
       });
       return data<ActionData>({ ok: true, message: 'Ajuste registrado.' });
+    }
+    if (intent === 'expiryNotice') {
+      // SSD-INV-001 D-INV-06: the business's own days of notice before a lot expires.
+      const parsed = noticeDaysFrom(form);
+      if (!parsed.ok) return fail(parsed.message);
+      await apiRequest(token, '/inventario/configuracion', {
+        method: 'PUT',
+        body: JSON.stringify({ diasAvisoVencimiento: parsed.dias }),
+      });
+      return data<ActionData>({ ok: true, message: `Te avisamos de los lotes que vencen en los próximos ${parsed.dias} días.` });
     }
     if (intent === 'minimum') {
       const productId = String(form.get('productId') ?? '');
@@ -187,6 +198,22 @@ export default function InventoryPage() {
             },
           ]}
         />
+      )}
+
+      {alerts && can.adjust && (
+        <details className="ws-catalog__add">
+          <summary>Aviso de vencimiento: {alerts.diasAnticipacion} días antes</summary>
+          <Form method="post" className="ws-form" key={alerts.diasAnticipacion}>
+            <input type="hidden" name="intent" value="expiryNotice" />
+            <label className="ws-field">
+              <span className="ws-field__label">Avisar de los lotes que vencen en los próximos (días)</span>
+              <span className="ws-field__control">
+                <input name="diasAvisoVencimiento" inputMode="numeric" required defaultValue={alerts.diasAnticipacion} />
+              </span>
+            </label>
+            <button className="ws-button ws-button--primary" disabled={busy}>Guardar</button>
+          </Form>
+        </details>
       )}
 
       {alerts && alerts.lotesPorVencer.length > 0 && (

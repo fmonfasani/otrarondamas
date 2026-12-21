@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-INV-001. El archivo conserva el nombre `SPEC-INV-001_Inventory_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-INV-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-002, ADR-003, ADR-004, ADR-005, ADR-013, ADR-DAT-009, OR-B4-012, OR-B4-015, OR-B4-041, OR-B4-046 (D8, regla 9), OR-B4-049 y D-09 del SDD de inventario (vender un lote vencido queda permitido y marcado) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-INV-01..09 **APROBADAS** por el Owner el 2026-12-21 con la opción A (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-002, ADR-003, ADR-004, ADR-005, ADR-013, ADR-DAT-009, OR-B4-012, OR-B4-015, OR-B4-041, OR-B4-046 (D8, regla 9), OR-B4-049 y D-09 del SDD de inventario (vender un lote vencido queda permitido y marcado) |
 | Fecha | 2026-12-19 |
 | Dominio | Inventory |
 | Se usa en | **Panel**: Inventario, Carga inicial y Conteo; indirectamente en mostrador, pedidos, compras y devoluciones |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (lotes, movimientos con costo, salida por vencimiento, reservas calculadas desde pedidos, ajustes, carga inicial, conteo, alertas), 5 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-INV-01..09` |
+| 0.3 | 2026-12-21 | El Owner aprueba D-INV-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
 
 ## 2. Resumen ejecutivo
 
@@ -131,7 +132,7 @@ flowchart LR
 | Devoluciones | Reingreso al recibir | EXISTENTE |
 | Auditoría | `STOCK_AJUSTE`, `STOCK_CARGA_INICIAL`, `STOCK_CONTEO` | EXISTENTE |
 | Base de datos | Trigger que pone la ubicación principal a un lote sin ubicación (migración `20261120010000`) | EXISTENTE |
-| Process Platform D2 | Outbox | PENDIENTE (D-INV-07) |
+| Process Platform D2 | Outbox | PROPUESTO (D-INV-07 A, aprobada 2026-12-21) |
 
 ## 10. Glosario
 
@@ -173,15 +174,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-INV-04 | Toda escritura de stock por comandos de `InventoryService` | PENDIENTE (D-INV-01) |
-| P-INV-03 | Reservas calculadas o tabla de reservas | PENDIENTE (D-INV-02) |
-| Ubicaciones | Abrirlas con transferencias o mantener una sola | PENDIENTE (D-INV-03) |
-| Movimientos | Tipo y motivo como enumerados | PENDIENTE (D-INV-04) |
-| P-INV-05 | Ajuste con decimales para kilo, litro y metro | PENDIENTE (D-INV-05) |
-| P-INV-08 | Días de aviso de vencimiento por negocio | PENDIENTE (D-INV-06) |
-| Todos | Eventos por outbox | PENDIENTE (D-INV-07) |
-| Vistas | Pantalla principal al marco `panel-layout` | PENDIENTE (D-INV-08) |
-| Permisos | `INVENTORY_MOVE` sin uso | PENDIENTE (D-INV-09) |
+| P-INV-04 | Toda escritura de stock por comandos de `InventoryService` | PROPUESTO (D-INV-01 A, aprobada 2026-12-21) |
+| P-INV-03 | Reservas calculadas o tabla de reservas | PROPUESTO (D-INV-02 A, aprobada 2026-12-21) |
+| Ubicaciones | Abrirlas con transferencias o mantener una sola | PROPUESTO (D-INV-03 A, aprobada 2026-12-21) |
+| Movimientos | Tipo y motivo como enumerados | PROPUESTO (D-INV-04 A, aprobada 2026-12-21) |
+| P-INV-05 | Ajuste con decimales para kilo, litro y metro | PROPUESTO (D-INV-05 A, aprobada 2026-12-21) |
+| P-INV-08 | Días de aviso de vencimiento por negocio | PROPUESTO (D-INV-06 A, aprobada 2026-12-21) |
+| Todos | Eventos por outbox | PROPUESTO (D-INV-07 A, aprobada 2026-12-21) |
+| Vistas | Pantalla principal al marco `panel-layout` | PROPUESTO (D-INV-08 A, aprobada 2026-12-21) |
+| Permisos | `INVENTORY_MOVE` sin uso | PROPUESTO (D-INV-09 A, aprobada 2026-12-21) |
 | Stock bloqueado | Separar físico, bloqueado y disponible (v0.1) | No se propone ahora |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -760,7 +761,7 @@ UAT-INV-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-002, 003, 004, 005, 013; ADR-DAT-009; OR-B4-012, 015, 041, 046 (D8, regla 9), 049; D-09 (vender un lote vencido, marcado; stock insuficiente siempre rechazado). `STOCK_COUNT` de v0.1 queda resuelto con `INVENTORY_ADJUST`.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). La columna «Sugerida» queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
