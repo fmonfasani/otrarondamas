@@ -99,7 +99,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
-| M37 | Cupones de creador y premios | SSD-OFF-LOY-RED-001 (adenda OFF/LOY escrita como SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (7): D-OFL-01..07 (respeta D-ATR-03 A y D5) | NOT_STARTED (Ofertas, fidelización y mejor precio existen sin SPEC; cupones TO-BE, segunda etapa de D-ATR-03) | P3 | El Owner resuelve D-OFL-01..07; se programa después de ATR (y el premio, después de BST) | #PR |
+| M37 | Cupones de creador y premios | SSD-OFF-LOY-RED-001 (adenda OFF/LOY escrita como SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (7): D-OFL-01..07 (respeta D-ATR-03 A y D5) | NOT_STARTED (Ofertas, fidelización y mejor precio existen sin SPEC; cupones TO-BE, segunda etapa de D-ATR-03) | P3 | El Owner resuelve D-OFL-01..07; se programa después de ATR (y el premio, después de BST) | #643 |
 
 ## Postergados (fuera del backlog por ahora)
 
