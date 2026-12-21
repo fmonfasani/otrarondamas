@@ -98,7 +98,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ACC-01..09 | NOT_STARTED | P3 | Decidir empezar por exportaciones para el contador (D-ACC-01) y la cuenta corriente sin código (D-ACC-04) | #629 |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
-| M36 | Event logs de la Red | Adenda PI | Panel | Red | ⬜ | — | NOT_STARTED | P3 | Se absorbe en A13 | — |
+| M36 | Event logs de la Red | Adenda PI → absorbida en SPEC-PI-001 (§13, P-PI-05, D-PI-09) y en la §28 de cada SSD de la Red, que declara su event log y su bandera | Panel | Red | ↪ | PENDIENTES (1): D-PI-09 en SPEC-PI-001 (sugerida A: sin adenda aparte) | NOT_STARTED (ningún módulo de la Red emite event log todavía) | P3 | El Owner resuelve D-PI-09; con A, esta fila queda cerrada | #635 |
 | M37 | Cupones de creador y premios | Adenda OFF/LOY | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 
 ## Postergados (fuera del backlog por ahora)
