@@ -1,336 +1,578 @@
-# WAPSELL — SPEC-ACC-001
-## Accounting
+# SSD-ACC-001 — Contabilidad: de los hechos del negocio a los libros del contador
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR. Las reglas contables y fiscales requieren validación del contador antes de implementarse.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-ACC-001` |
+| Documento | SSD-ACC-001. El archivo conserva el nombre `SPEC-ACC-001_Accounting_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-ACC-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-015 (un solo plan de cuentas por negocio, sin mayor paralelo), ADR-013 (contrato de eventos), D-SAL-11 C, SSD-PROC-001 v0.3 (decisiones de Compras aprobadas el 2026-12-19; este SSD no toca Compras) |
+| Fecha | 2026-12-19 |
 | Dominio | Accounting |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Panel** (PROPUESTO); hoy no hay pantallas |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | SAL (ventas y cobros), CASH (movimientos y arqueos), PROC (compras y pagos a proveedor), PAY (reembolsos), BIL (comprobantes autorizados), INV (valorización de stock, PENDIENTE) |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-ACC-001-bpmn/`](SSD-ACC-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (plan de cuentas, período, asiento, línea, regla de imputación, saldo del mayor) |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (no hay contabilidad; cuenta corriente de clientes en el schema sin código; los hechos que alimentarían los asientos ya existen en Ventas, Caja, Compras y Pagos), 4 vistas propuestas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-ACC-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Administrar contabilidad general: plan de cuentas, períodos, asientos, mayor, reglas de contabilización y cierre.
+Contabilidad responde dos preguntas: **qué le doy al contador para que haga los libros** y, más adelante, **cómo se convierte cada venta, cobro, compra y pago en un asiento** sin cargar nada dos veces.
 
-## 2. Alcance funcional
+Analogía: hoy Wapsell es la caja de zapatos con todos los tickets ordenados por fecha. El primer paso es entregarle esa caja al contador en un formato que entienda; el segundo, que Wapsell escriba el libro diario solo.
 
-**Incluye:** Plan de cuentas, diarios, subdiarios, asientos, conciliación, períodos y reportes contables.
+Dónde está hoy (verificado en `26c3d9f`):
+- **No existe contabilidad:** ni plan de cuentas, ni asientos, ni períodos, ni mayor.
+- **Cuenta corriente de clientes sin código:** `Deuda`, `CuentaCorriente` y `AplicacionPago` están en el schema, pero ningún archivo de la API las lee ni las escribe (hallazgo I-08, verificado otra vez). El tipo de movimiento de caja `DeudaCobro` existe y su total siempre da 0 (`cash-register.service.ts:858`, TODO). El permiso `RECEIVABLES_VIEW` («Ver cuentas corrientes») existe sin endpoint.
+- **Lo que sí hay, y alimentaría la contabilidad:** ventas con su saldo calculado al vuelo (total + envío − pagos aprobados), pagos y reembolsos, movimientos y arqueos de caja, compras y pagos a proveedor (`PagoProveedor`, inmutable) y devoluciones.
+- **Lo que falta para un libro IVA Compras:** `Compra` guarda `numeroFactura` como texto; no guarda tipo de comprobante, punto de venta ni IVA discriminado.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+El comercio chico no lleva la contabilidad: la lleva su contador afuera, con su propio sistema. Lo que más le sirve hoy es que Wapsell le entregue ventas, compras, cobros, pagos y caja sin que el dueño tenga que juntar papeles. ADR-015 dejó claro que hay un solo plan de cuentas y un solo mayor: nada de libros paralelos.
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Configurar cuentas; recibir evento (incluido `FISCAL_DOCUMENT_AUTHORIZED` de Billing); validar regla; generar asiento; reversar; cerrar/reabrir período; consultar mayor.
+| Problema | Objetivo |
+|---|---|
+| El contador recibe todo a mano | Exportaciones mensuales listas para importar (D-ACC-01) |
+| Tablas de cuenta corriente sin uso confunden | Retirarlas y mostrar la deuda del cliente desde sus ventas con saldo (D-ACC-04) |
+| Las compras no tienen datos fiscales | Cargar comprobante e IVA en Compras (D-ACC-08) |
+| No hay plan de cuentas | Plan modelo editable por el contador, cuando haya asientos (D-ACC-02) |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Accounting es owner del plan de cuentas, los asientos, los períodos y las reglas de imputación; los dominios fuente son owners de los hechos operativos que originan cada asiento.
+**Incluye (PROPUESTO):** exportaciones para el contador (ventas, compras, cobros, pagos a proveedor, caja); plan de cuentas único; asientos automáticos desde hechos confirmados; períodos y cierre; mayor y balance de sumas y saldos.
 
-**Entidades conceptuales:** ChartOfAccounts, Account, AccountingPeriod, JournalEntry, JournalLine, PostingRule, LedgerBalance.
+**Excluye:** el comprobante fiscal (SPEC-BIL-001); declaraciones juradas y libro IVA como obligación (WPS-SPEC-TAX-001); la operación de Compras, que tiene su SSD aprobado (SSD-PROC-001); el cobro (SPEC-PAY-001); la caja (SPEC-CASH-001); sueldos.
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Qué hace | Permiso | Estado |
+|---|---|---|---|
+| Owner | Descarga las exportaciones; cierra períodos | `ACCOUNTING_VIEW`, `ACCOUNTING_CLOSE` | PROPUESTO (D-ACC-07) |
+| Contador externo | Lee y descarga | Rol de solo lectura | PROPUESTO (D-ACC-07) |
+| Sistema | Genera asientos desde hechos | — | PROPUESTO |
+| Vendedor | Ve cuentas corrientes | `RECEIVABLES_VIEW` (existe, sin endpoint) | EXISTENTE el permiso |
 
-1. Dominio separado de Cash y Sales. Eventos operativos alimentan asientos. Hay un único plan de cuentas por Business: no se admite un segundo plan ni un mayor paralelo (ADR-015); las vistas de gestión se resuelven con dimensiones sobre el mismo mayor. Los comprobantes fiscales autorizados se contabilizan al consumir `FISCAL_DOCUMENT_AUTHORIZED` de Billing. Reglas legales/fiscales argentinas requieren validación profesional y normativa.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+## 7. Contexto del dominio y DDD
 
-## 6. Procesos y estados
+Contabilidad es un dominio **aguas abajo**: consume hechos confirmados de otros dominios y es dueña del plan de cuentas, los asientos, los períodos y las reglas de imputación. Nunca cambia una venta, un pago o una compra; si un hecho se corrige, el asiento se compensa con otro.
 
-**Estados / ciclo de vida conceptual:** DRAFT → VALIDATED → POSTED → REVERSED; Period OPEN → CLOSING → CLOSED.
+## 8. Bounded Context y Context Map
 
-**Eventos de dominio candidatos:** JOURNAL_ENTRY_DRAFTED, JOURNAL_ENTRY_POSTED, JOURNAL_ENTRY_REVERSED, PERIOD_CLOSED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+```mermaid
+flowchart LR
+  SAL["Ventas"] -- "venta, cobro, anulación" --> ACC["Contabilidad"]
+  CASH["Caja"] -- "movimientos, arqueos" --> ACC
+  PROC["Compras"] -- "compra, pago a proveedor" --> ACC
+  PAY["Pagos"] -- "reembolso" --> ACC
+  BIL["Facturación"] -. "comprobante autorizado (PROPUESTO)" .-> ACC
+  ACC -- "exportaciones (PROPUESTO)" --> CONT["Contador externo"]
+  ACC -. "libro IVA como vista" .-> TAX["Impuestos"]
+```
 
-## 7. Datos y relaciones
+Relación: Contabilidad es **conformista** con cada dominio fuente; con el contador, **lenguaje publicado** (formatos de exportación).
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+## 9. Dependencias con otros dominios
 
-## 8. Contratos e integraciones
+| Dominio | Hecho | Estado del hecho |
+|---|---|---|
+| SAL | Venta confirmada, anulada; pagos aprobados | EXISTENTE |
+| CASH | Movimientos (ingreso, egreso, gasto, retiro, venta, devolución, pago a proveedor) y arqueos | EXISTENTE |
+| PROC | Compra recibida; `PagoProveedor` | EXISTENTE (SSD-PROC-001 v0.3) |
+| PAY | Reembolsos | EXISTENTE |
+| BIL | Comprobante autorizado | PROPUESTO |
+| INV | Costo de lo vendido | PENDIENTE (sin valorización definida) |
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+## 10. Glosario
 
-## 9. Seguridad, permisos y auditoría
+| Término | Significado |
+|---|---|
+| Plan de cuentas | Lista de cuentas del negocio; ADR-015: una sola |
+| Asiento | Registro con debe y haber iguales |
+| Mayor | Saldo de cada cuenta |
+| Período | Mes contable; cerrado, no admite asientos nuevos |
+| Cuenta corriente | Lo que un cliente le debe al negocio |
+| Exportación | Archivo para que el contador lo importe en su sistema |
 
-Ningún permiso del catálogo canónico aprobado cubre todavía este dominio. Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): ACCOUNTING_VIEW, ACCOUNTING_CONFIGURE, JOURNAL_POST, PERIOD_CLOSE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+## 11. Procesos AS-IS
 
-## 10. Excepciones y recuperación
+No hay procesos contables. Lo único relacionado:
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+| ID | Hecho | Dónde | Estado |
+|---|---|---|---|
+| — | Saldo de una venta | `total + costoEnvio − pagos aprobados`, al vuelo | EXISTENTE |
+| — | Ventas con saldo de más de 7 días | Alerta de Reportes (D-SAL-14) | EXISTENTE |
+| — | Cobro de cuenta corriente en caja | Tipo `DeudaCobro`, siempre 0 | EXISTENTE sin uso |
+| — | Cuenta corriente de clientes | `Deuda`, `CuentaCorriente`, `AplicacionPago` | Schema sin código (I-08) |
 
-## 11. Reportes e indicadores
+## 12. Procesos TO-BE
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+| ID | Proceso | Pasos | Decisión |
+|---|---|---|---|
+| P-ACC-01 | Exportar el mes al contador | Elegir mes → ventas, compras, cobros, pagos a proveedor y caja → CSV en formato acordado | D-ACC-01, D-ACC-09 |
+| P-ACC-02 | Generar asientos | Hecho confirmado → regla de imputación → asiento cuadrado → mayor | D-ACC-03 |
+| P-ACC-03 | Cerrar el período | Revisar → cerrar → bloquear | D-ACC-05 |
+| P-ACC-04 | Corregir | Asiento de reversa, nunca editar | — |
+| P-ACC-05 | Ver la deuda de un cliente | Suma de sus ventas con saldo | D-ACC-04 |
 
-## 12. Criterios de aceptación (UAT)
+## 13. Catálogo de procesos y subprocesos
 
-- UAT-ACC-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-ACC-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-ACC-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-ACC-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-ACC-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-ACC-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-ACC-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-ACC-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-ACC-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-ACC-010: las operaciones compensatorias conservan el historial original.
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-ACC-01 | Exportación mensual | Owner o contador | Archivos | PROPUESTO |
+| P-ACC-02 | Asiento automático | Hecho confirmado | Asiento | PROPUESTO |
+| P-ACC-03 | Cierre | Owner | Período cerrado | PROPUESTO |
+| P-ACC-04 | Reversa | Corrección | Asiento compensatorio | PROPUESTO |
+| P-ACC-05 | Deuda del cliente | Consulta | Saldo | PROPUESTO |
 
-## 13. Decisiones relacionadas y pendientes
+## 14. Casos de uso y escenarios
 
-**Decisiones aprobadas aplicables:** ADR-009, ADR-010, ADR-011, ADR-012, ADR-015.
+| ID | Caso | Actor | Principal | Alternativos |
+|---|---|---|---|---|
+| CU-ACC-01 | Mandar el mes al contador | Owner | Descarga un archivo por libro | Mes abierto: avisa que puede cambiar |
+| CU-ACC-02 | Ver cuánto me debe un cliente | Vendedor | Suma de sus ventas con saldo | Sin deuda: 0 |
+| CU-ACC-03 | Cerrar marzo | Owner | Marzo cerrado | Hay ventas sin comprobante: aviso |
+| CU-ACC-04 | Corregir un asiento | Sistema | Reversa y asiento nuevo | Período cerrado: va al período abierto |
 
-**Fuentes de referencia (no son decisiones aprobadas):** SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft); WPS-SPEC-FIN-001 (`CANONICAL/08-ACCOUNTING-FINANCE-CONTROLLING-AND-VALUATION-SPEC.md`, Draft).
+## 15. Historias de usuario y criterios de aceptación
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-ACC-01 | Como dueño quiero mandarle al contador todo el mes en dos clics | Un archivo por libro, con totales que coinciden con Reportes (D-ACC-01) |
+| HU-ACC-02 | Como vendedor quiero ver lo que me debe un cliente | Deuda = sus ventas con saldo (D-ACC-04) |
+| HU-ACC-03 | Como contador quiero que nada se edite después de cerrar | Período cerrado bloqueado (D-ACC-05) |
 
-## 14. Trazabilidad
+## 16. Reglas de negocio
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-ACC-001, INV-ACC-002; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-009, ADR-010, ADR-011, ADR-012, ADR-015. Fuentes de referencia: SRC-COM-001 (`WAPSELL_SPEC-COM-001`, Draft); WPS-SPEC-FIN-001 (`CANONICAL/08-ACCOUNTING-FINANCE-CONTROLLING-AND-VALUATION-SPEC.md`, Draft).
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-ACC-001 | Un solo plan de cuentas y un solo mayor por negocio | ADR-015 | PROPUESTO |
+| BR-ACC-002 | Todo asiento cuadra: debe = haber | v0.1 | PROPUESTO |
+| BR-ACC-003 | Un asiento confirmado no se edita; se revierte | v0.1 | PROPUESTO |
+| BR-ACC-004 | Los asientos nacen de hechos confirmados de otros dominios; Contabilidad no los cambia | v0.1 regla 1 | PROPUESTO |
+| BR-ACC-005 | Un período cerrado no acepta asientos | v0.1 | PROPUESTO |
+| BR-ACC-006 | Las exportaciones usan las mismas definiciones que Reportes (vendido neto de OR-B4-036) | BR-RPT-013 | PROPUESTO |
+| BR-ACC-007 | El saldo de una venta es total + envío − pagos aprobados | `sales.service.ts` | EXISTENTE |
+| BR-ACC-008 | Solo pesos | D-TEN-08 propuesta | PROPUESTO |
 
-## 15. Gate de aprobación e implementación
+## 17. Validaciones y excepciones
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+| Situación | Respuesta | Estado |
+|---|---|---|
+| Asiento que no cuadra | Rechazo | PROPUESTO |
+| Hecho repetido | Un solo asiento (idempotencia por hecho) | PROPUESTO |
+| Asiento en período cerrado | Va al primer período abierto con referencia | PROPUESTO |
+| Exportar un mes abierto | Aviso de que puede cambiar | PROPUESTO |
+| Hecho sin regla de imputación | Queda pendiente para que el contador lo asigne | PROPUESTO |
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+## 18. Modelo de dominio y agregados
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+```mermaid
+classDiagram
+  class PlanDeCuentas
+  class Cuenta {
+    codigo
+    nombre
+    tipo
+  }
+  class Periodo {
+    mes
+    estado
+  }
+  class Asiento {
+    fecha
+    origen
+    idHecho
+    estado
+  }
+  class LineaDeAsiento {
+    cuenta
+    debe
+    haber
+  }
+  class ReglaDeImputacion {
+    tipoDeHecho
+    cuentas
+  }
+  PlanDeCuentas "1" --> "*" Cuenta
+  Periodo "1" --> "*" Asiento
+  Asiento "1" --> "2..*" LineaDeAsiento
+  ReglaDeImputacion ..> Asiento : genera
+```
 
-### 16.1 ERD conceptual
+Todo PROPUESTO.
+
+## 19. Modelo de datos conceptual y lógico
+
+- **EXISTENTE sin uso:** `Deuda` (cliente, venta, monto total y pendiente, vencimiento), `CuentaCorriente` (cliente, saldo), `AplicacionPago` (pago, deuda, monto aplicado).
+- **PROPUESTO** (con `businessId`): `Cuenta`, `Periodo`, `Asiento`, `LineaDeAsiento`, `ReglaDeImputacion`; exportaciones generadas al vuelo, sin tabla.
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    CHARTOFACCOUNTS ||--|{ ACCOUNT : contiene
-    ACCOUNTINGPERIOD ||--o{ JOURNALENTRY : agrupa
-    JOURNALENTRY ||--|{ JOURNALLINE : compone
-    ACCOUNT ||--o{ JOURNALLINE : imputa
-    POSTINGRULE ||--o{ JOURNALENTRY : genera
-    ACCOUNT ||--o{ LEDGERBALANCE : acumula
-    ACCOUNTINGPERIOD ||--o{ LEDGERBALANCE : corta
-    %% Un único ChartOfAccounts por Business (ADR-015): no existe un segundo plan ni un mayor paralelo.
-    %% JournalEntry referencia por ID el hecho fuente (Sale, Payment, CashMovement, FiscalDocument); no hay FK cross-domain.
+  PERIODO ||--o{ ASIENTO : contiene
+  ASIENTO ||--|{ LINEA_DE_ASIENTO : tiene
+  CUENTA ||--o{ LINEA_DE_ASIENTO : imputa
+  REGLA_DE_IMPUTACION }o--|| CUENTA : usa
+  CLIENTE ||--o{ DEUDA : "EXISTENTE sin uso"
+  DEUDA ||--o{ APLICACION_PAGO : "EXISTENTE sin uso"
 ```
 
-### 16.2 Flujo funcional principal
+| Entidad | Campo | Regla | Estado |
+|---|---|---|---|
+| `Asiento` | `origen`, `idHecho` | Único por negocio: un hecho, un asiento | PROPUESTO |
+| `LineaDeAsiento` | `debe`, `haber` | Decimal(18,2), uno de los dos en 0 | PROPUESTO |
+| `Periodo` | `estado` | `ABIERTO`, `CERRADO` | PROPUESTO |
+| `Deuda`, `CuentaCorriente`, `AplicacionPago` | todos | Sin código | DEPRECADO propuesto (D-ACC-04) |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Recibir evento de hecho fuente]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[Generar asiento balanceado]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Accounting Domain
-    participant X as Dominios fuente
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Asiento (PROPUESTO)
 
 ```mermaid
 stateDiagram-v2
-    state "Asiento (JournalEntry)" as JE {
-      [*] --> DRAFT
-      DRAFT --> VALIDATED
-      VALIDATED --> POSTED
-      POSTED --> REVERSED : asiento de reversa
-      REVERSED --> [*]
-    }
-    state "Período (AccountingPeriod)" as AP {
-      [*] --> OPEN
-      OPEN --> CLOSING
-      CLOSING --> CLOSED
-      CLOSED --> OPEN : reapertura autorizada
-    }
+  [*] --> Borrador: hecho sin regla
+  [*] --> Confirmado: hecho con regla
+  Borrador --> Confirmado: el contador asigna cuentas
+  Confirmado --> Revertido: corrección
+  Revertido --> [*]
+  Confirmado --> [*]
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Período (PROPUESTO)
+
+```mermaid
+stateDiagram-v2
+  [*] --> ABIERTO
+  ABIERTO --> CERRADO: el Owner cierra
+  CERRADO --> ABIERTO: reapertura con motivo
+  CERRADO --> [*]
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Accounting — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Accounting", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Dominios fuente", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Contabilidad — contexto
+  Person(owner, "Owner")
+  Person(cont, "Contador externo")
+  System(sys, "Wapsell", "Panel y API")
+  System_Ext(soft, "Sistema contable del contador", "Importa archivos")
+  Rel(owner, sys, "Descarga y cierra")
+  Rel(cont, sys, "Lee (PROPUESTO)")
+  Rel(sys, soft, "Archivos")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Accounting — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Accounting domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Contabilidad — contenedores
+  Container(panel, "Panel", "Remix", "Exportaciones, plan, asientos, cierre (PROPUESTO)")
+  Container(api, "API", "NestJS", "accounting (PROPUESTO)")
+  ContainerDb(db, "PostgreSQL", "Prisma + RLS", "Hechos de los dominios y tablas contables")
+  Rel(panel, api, "Bearer")
+  Rel(api, db, "Por negocio")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Este anexo amplía el ERD resumido de la sección 16.1. Los nombres y tipos son propuestas lógicas para análisis; no describen el schema Prisma actual ni autorizan DDL/migraciones. Los campos `business_id` representan el contexto tenant cuando aplique; su forma definitiva depende de las decisiones de identidad/tenancy vigentes.
-
-### 17.1 ERD con atributos, claves y relaciones
 ```mermaid
-erDiagram
-CHART_OF_ACCOUNTS ||--o{ ACCOUNT : contains
-ACCOUNTING_PERIOD ||--o{ JOURNAL_ENTRY : bounds
-JOURNAL_ENTRY ||--|{ JOURNAL_LINE : contains
-ACCOUNT ||--o{ JOURNAL_LINE : posts_to
-CHART_OF_ACCOUNTS ||--o{ ACCOUNT : groups
-POSTING_RULE ||--o{ JOURNAL_ENTRY : generates
-    CHART_OF_ACCOUNTS {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(30) code
-        VARCHAR(160) name
-        VARCHAR(20) status
-    }
-    ACCOUNT {
-        UUID id PK
-        UUID chart_id FK
-        UUID parent_id FK
-        VARCHAR(30) code
-        VARCHAR(30) type
-        CHAR(3) currency
-    }
-    ACCOUNTING_PERIOD {
-        UUID id PK
-        UUID business_id FK
-        DATE starts_at
-        DATE ends_at
-        VARCHAR(20) status
-    }
-    JOURNAL_ENTRY {
-        UUID id PK
-        UUID business_id FK
-        UUID period_id FK
-        VARCHAR(40) source_domain
-        VARCHAR(100) source_ref
-        VARCHAR(20) status
-        TIMESTAMP posted_at
-    }
-    JOURNAL_LINE {
-        UUID id PK
-        UUID entry_id FK
-        UUID account_id FK
-        DECIMAL(19,4) debit
-        DECIMAL(19,4) credit
-        CHAR(3) currency
-    }
-    POSTING_RULE {
-        UUID id PK
-        UUID business_id FK
-        VARCHAR(100) event_type
-        INTEGER version
-        BOOLEAN active
-    }
+C4Component
+  title Contabilidad — componentes (PROPUESTO)
+  Container_Boundary(api, "API") {
+    Component(exp, "ExportService", "Servicio", "Libros del mes en CSV")
+    Component(post, "PostingService", "Servicio", "Regla a asiento")
+    Component(per, "PeriodService", "Servicio", "Cierre")
+    Component(led, "LedgerQuery", "Consulta", "Mayor y sumas y saldos")
+  }
+  Rel(post, per, "período abierto")
+  Rel(led, post, "")
 ```
 
-### 17.2 Diccionario de entidades y campos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Regla / significado |
-|---|---|---|---|---|
-| `CHART_OF_ACCOUNTS` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `CHART_OF_ACCOUNTS` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
-| `CHART_OF_ACCOUNTS` | `code` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `CHART_OF_ACCOUNTS` | `name` | `VARCHAR(160)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `CHART_OF_ACCOUNTS` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
-| `ACCOUNT` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `ACCOUNT` | `chart_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
-| `ACCOUNT` | `parent_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
-| `ACCOUNT` | `code` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `ACCOUNT` | `type` | `VARCHAR(30)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `ACCOUNT` | `currency` | `CHAR(3)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `ACCOUNTING_PERIOD` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `ACCOUNTING_PERIOD` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
-| `ACCOUNTING_PERIOD` | `starts_at` | `DATE` | — | Marca temporal; definir zona horaria y política UTC. |
-| `ACCOUNTING_PERIOD` | `ends_at` | `DATE` | — | Marca temporal; definir zona horaria y política UTC. |
-| `ACCOUNTING_PERIOD` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
-| `JOURNAL_ENTRY` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `JOURNAL_ENTRY` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
-| `JOURNAL_ENTRY` | `period_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
-| `JOURNAL_ENTRY` | `source_domain` | `VARCHAR(40)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `JOURNAL_ENTRY` | `source_ref` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `JOURNAL_ENTRY` | `status` | `VARCHAR(20)` | — | Estado controlado por transiciones explícitas. |
-| `JOURNAL_ENTRY` | `posted_at` | `TIMESTAMP` | — | Marca temporal; definir zona horaria y política UTC. |
-| `JOURNAL_LINE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `JOURNAL_LINE` | `entry_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
-| `JOURNAL_LINE` | `account_id` | `UUID` | FK | Referencia estable al agregado relacionado; integridad y ownership por contrato. |
-| `JOURNAL_LINE` | `debit` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
-| `JOURNAL_LINE` | `credit` | `DECIMAL(19,4)` | — | Importe decimal; moneda y precisión deben definirse por regla de dominio. |
-| `JOURNAL_LINE` | `currency` | `CHAR(3)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `POSTING_RULE` | `id` | `UUID` | PK | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `POSTING_RULE` | `business_id` | `UUID` | FK | Contexto de negocio/tenant; validar en servidor. |
-| `POSTING_RULE` | `event_type` | `VARCHAR(100)` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `POSTING_RULE` | `version` | `INTEGER` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
-| `POSTING_RULE` | `active` | `BOOLEAN` | — | Atributo del agregado; obligatoriedad, unicidad y validación quedan sujetas al diseño técnico. |
+| Componente | Estado |
+|---|---|
+| Módulo de contabilidad | No existe (PROPUESTO) |
+| `Deuda`, `CuentaCorriente`, `AplicacionPago` | Schema sin código |
+| `DeudaCobro` en caja | Tipo sin origen; total siempre 0 |
+| `RECEIVABLES_VIEW` | Permiso sin endpoint (`role-catalog.ts`) |
 
-### 17.3 Restricciones de integridad y persistencia
+## 24. APIs, DTOs y contratos
 
-- Toda clave primaria debe ser estable y no reutilizable; tipo UUID es una propuesta lógica, no una afirmación sobre la implementación actual.
-- Las claves foráneas internas deben permanecer dentro del mismo contexto de negocio cuando la entidad sea tenant-scoped; usar claves compuestas o validación equivalente según el modelo aprobado.
-- Definir índices para claves de búsqueda, filtros por tenant, estados y fechas de consulta; no crear índices sin patrón de acceso documentado.
-- Los importes requieren moneda explícita y reglas de redondeo; no usar tipos de punto flotante binario para dinero.
-- Los registros confirmados deben preservar historial; corregir mediante reversa/compensación cuando corresponda.
-- Los campos de auditoría mínimos (`created_at`, `updated_at`, `created_by`, `updated_by`, `version`) se incorporarán según estándar de persistencia aprobado, sin duplicar mecanismos existentes.
-- Las relaciones con dominios externos son referencias contractuales; no implican FK física ni escritura directa.
+### 24.1 EXISTENTE
+
+Ninguna API contable.
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Permiso | Decisión |
+|---|---|---|---|
+| GET | `/contabilidad/exportar?mes=&libro=` | `ACCOUNTING_VIEW` | D-ACC-01 |
+| GET | `/clientes/:id/deuda` | `RECEIVABLES_VIEW` | D-ACC-04 |
+| GET, PUT | `/contabilidad/plan` | `ACCOUNTING_MANAGE` | D-ACC-02 |
+| GET | `/contabilidad/asientos`, `/mayor` | `ACCOUNTING_VIEW` | D-ACC-03 |
+| POST | `/contabilidad/periodos/:mes/cerrar`, `/reabrir` | `ACCOUNTING_CLOSE` | D-ACC-05 |
+
+## 25. Eventos de dominio e integración
+
+Consume (PROPUESTO): `SalesSaleRecognized`, `SalesPaymentRegistered`, `SalesSaleVoided`, `SalesSaleReturned`, `PaymentsRefundCompleted`, movimientos de caja, compra recibida, `PagoProveedor`, `FISCAL_DOCUMENT_AUTHORIZED`. Publica: `JOURNAL_ENTRY_POSTED`, `JOURNAL_ENTRY_REVERSED`, `PERIOD_CLOSED`. Mientras no exista el outbox de D2, en lote diario leyendo tablas (como D-SAL-11 C).
+
+## 26. Arquitectura frontend
+
+No hay pantallas (EXISTENTE). Las de §27 son PROPUESTAS, con el marco `panel-layout`.
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Cont["Panel · Contabilidad (PROPUESTO)"]
+    V01["ACC-V01 Para el contador"]
+    V02["ACC-V02 Plan de cuentas"]
+    V03["ACC-V03 Asientos y mayor"]
+    V04["ACC-V04 Cierre del mes"]
+  end
+  CLI["Clientes"] -. "deuda (D-ACC-04)" .-> V01
+  V01 --> V04
+  V02 --> V03
+  V03 --> V04
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["ACC-V01"] --> B["Elegir mes"]
+  B --> C{"¿Mes cerrado?"}
+  C -- No --> D["Aviso: puede cambiar"]
+  C -- Sí --> E["Descargar libros"]
+  D --> E
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Fin de mes con el contador
+  section Preparar
+    Revisa ventas sin comprobante: 3: Dueño
+    Cierra el mes: 4: Dueño
+  section Entregar
+    Descarga ventas, compras y caja: 5: Dueño
+    El contador importa los archivos: 4: Contador
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["ACC-V01 Para el contador"]
+    M["Mes"] --> L["Libros: ventas, compras, cobros, pagos, caja"] --> D["Descargar"]
+  end
+  D -- "GET /contabilidad/exportar" --> API["API"]
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> MesAbierto
+  MesAbierto --> MesCerrado: cerrar
+  MesCerrado --> MesAbierto: reabrir con motivo
+  MesAbierto --> Descargando
+  MesCerrado --> Descargando
+```
+
+### ACC-V01 — Para el contador (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| KPIs | Vendido neto, comprado, cobrado, pagado a proveedores del mes |
+| Acciones | Descargar cada libro o todos |
+| Permiso | `ACCOUNTING_VIEW` |
+
+### ACC-V02 — Plan de cuentas (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Plan modelo editable; reglas de imputación |
+| Permiso | `ACCOUNTING_MANAGE` |
+
+### ACC-V03 — Asientos y mayor (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Asientos con su hecho de origen; mayor; sumas y saldos |
+| Marco | Listado con detalle 7/5 |
+
+### ACC-V04 — Cierre del mes (PROPUESTO)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Chequeos previos (ventas sin comprobante, asientos en borrador, caja sin cerrar) |
+| Acciones | Cerrar, reabrir con motivo |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Proceso PI `ACC.CIERRE` (caso: mes; de abierto a cerrado y exportado).
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio; `result` = `CERRADO`, `REABIERTO`, `EXPORTADO`; sin montos en el evento.
+
+### 28.C Análisis
+
+- Días entre fin de mes y cierre.
+- Hechos sin regla de imputación.
+
+### 28.D Data Mining
+
+Ninguno.
+
+### 28.E Process Mining
+
+Conformidad: ningún hecho confirmado sin asiento después del cierre.
+
+### 28.F Visualización
+
+ACC-V04.
+
+### 28.G Gobierno de datos
+
+Conservación según la ley (plazo a confirmar con el contador); exportaciones con datos de clientes solo para quien tiene el permiso.
+
+## 29. Seguridad y aislamiento multi-tenant
+
+Tablas con `businessId` y RLS; el contador externo con un rol de solo lectura y por negocio (D-ACC-07); las exportaciones quedan en la auditoría.
+
+## 30. Integridad transaccional y concurrencia
+
+Un hecho, un asiento (índice único por origen); el cierre bloquea el período en una transacción; las reversas referencian el asiento original.
+
+## 31. Auditoría y trazabilidad
+
+Cada asiento referencia su hecho de origen; cierre, reapertura y exportación quedan en la auditoría del negocio (PROPUESTO).
+
+## 32. Observabilidad y métricas
+
+| Métrica | Estado |
+|---|---|
+| Hechos sin asiento | PROPUESTO |
+| Atraso del lote diario | PROPUESTO |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-ACC-01 | Exportación de un mes | Menos de 30 s para 10.000 operaciones (PROPUESTO) |
+| NFR-ACC-02 | Cuadre | Siempre debe = haber |
+| NFR-ACC-03 | Coherencia | Totales iguales a Reportes para el mismo período |
+
+## 34. Testing y estrategia QA
+
+No hay pruebas contables (EXISTENTE). PROPUESTO: cuadre de asientos, idempotencia por hecho, cierre y reapertura, exportaciones contra Reportes.
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-ACC-01 | El vendido neto exportado coincide con Reportes |
+| UAT-ACC-02 | Un hecho repetido genera un solo asiento |
+| UAT-ACC-03 | Un período cerrado no acepta asientos |
+| UAT-ACC-04 | La deuda de un cliente es la suma de sus ventas con saldo |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| Retirar `Deuda`, `CuentaCorriente`, `AplicacionPago` (D-ACC-04) | Sí (borrar tablas vacías, verificando en producción que no tengan filas) | Sin código que las use |
+| Tablas contables | Sí, aditiva | — |
+| Datos fiscales en `Compra` (D-ACC-08) | Sí, en Compras | Requiere su propia decisión en SSD-PROC-001 |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-ACC-01 | Construir contabilidad completa que el contador no usa | D-ACC-01 (exportar primero) |
+| R-ACC-02 | Tablas sin uso que alguien llena a medias | D-ACC-04 |
+| R-ACC-03 | Sin costo de lo vendido no hay margen contable | Valorización de stock en INV (pendiente) |
+| R-ACC-04 | Las compras no tienen IVA discriminado para el libro | D-ACC-08 |
+
+### 37.2 Decisiones
+
+Heredadas: ADR-013, ADR-015; D-SAL-11 C.
+
+Nuevas, **PENDIENTES** (a validar con el contador):
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-ACC-01 | ¿Por dónde empezar? | Exportaciones mensuales para el contador (ventas, compras, cobros, pagos, caja) | Contabilidad general completa | Nada todavía | **A** |
+| D-ACC-02 | ¿Qué plan de cuentas? | Plan modelo para comercio minorista, editable por el contador | En blanco | — | **A** |
+| D-ACC-03 | ¿Cómo nacen los asientos? | Automáticos desde hechos confirmados: lote diario leyendo tablas y, con el outbox de D2, por evento | Carga manual | Solo exportación | **A** |
+| D-ACC-04 | ¿Qué hacemos con la cuenta corriente sin código? | Retirar `Deuda`, `CuentaCorriente`, `AplicacionPago` y `DeudaCobro`, y mostrar la deuda del cliente como la suma de sus ventas con saldo | Implementar una cuenta corriente con límite | Dejarlas | **A** |
+| D-ACC-05 | ¿Cierre de período? | Mensual, con bloqueo y reapertura con motivo por el Owner | Sin cierre | — | **A** |
+| D-ACC-06 | ¿Moneda? | Solo pesos | Varias monedas | — | **A** |
+| D-ACC-07 | ¿Quién accede? | Owner y un rol de solo lectura para el contador externo | Solo el Owner, que le manda los archivos | — | **A** |
+| D-ACC-08 | ¿Se cargan los datos fiscales de la factura de compra? | Sí: tipo, punto de venta, número e IVA discriminado, en Compras | No | — | **A** (decisión de Compras; acá solo se pide) |
+| D-ACC-09 | ¿En qué formato se exporta? | CSV genérico documentado primero | Integración directa con un sistema contable | — | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-ACC-001 | ADR-015 | P-ACC-02 | `/contabilidad/plan` | ACC-V02 | PROPUESTO |
+| BR-ACC-002..004 | v0.1 | P-ACC-02, 04 | `/contabilidad/asientos` | ACC-V03 | PROPUESTO |
+| BR-ACC-005 | v0.1 | P-ACC-03 | `/periodos/:mes/cerrar` | ACC-V04 | PROPUESTO |
+| BR-ACC-006 | OR-B4-036 | P-ACC-01 | `/contabilidad/exportar` | ACC-V01 | PROPUESTO |
+| BR-ACC-007 | SAL | P-ACC-05 | `/clientes/:id/deuda` | — | `p9-3-reportes` (saldo, A verificar) |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Exportar el mes
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant A as API
+  participant DB as PostgreSQL
+  O->>A: exportar marzo, libro ventas
+  A->>A: permiso y mes
+  A->>DB: ventas, pagos y reembolsos de marzo
+  A-->>O: CSV con totales iguales a Reportes
+```
+
+### 39.2 Asiento desde un hecho
+
+```mermaid
+sequenceDiagram
+  participant L as Lote diario
+  participant R as Reglas
+  participant DB as PostgreSQL
+  L->>DB: hechos confirmados sin asiento
+  L->>R: regla por tipo de hecho
+  alt hay regla
+    R->>DB: asiento cuadrado
+  else no hay regla
+    R->>DB: borrador para el contador
+  end
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-ACC-001-bpmn/ACC-exportacion-mensual.bpmn`](SSD-ACC-001-bpmn/ACC-exportacion-mensual.bpmn) | P-ACC-01 y 03: cierre y exportación | Owner, Sistema, Contador | TO-BE conceptual |
+| [`SSD-ACC-001-bpmn/ACC-asiento-automatico.bpmn`](SSD-ACC-001-bpmn/ACC-asiento-automatico.bpmn) | P-ACC-02 y 04: asiento y reversa | Sistema, Contador | TO-BE conceptual |

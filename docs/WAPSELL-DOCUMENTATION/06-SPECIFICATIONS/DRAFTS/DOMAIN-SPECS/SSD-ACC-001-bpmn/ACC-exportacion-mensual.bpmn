@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_ACC_Export" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_ACC_Export"><bpmn:participant id="Part_Proc_ACC_Export" name="ACC · Cierre y exportación mensual (TO-BE)" processRef="Proc_ACC_Export"/></bpmn:collaboration>
+  <bpmn:process id="Proc_ACC_Export" name="ACC · Cierre y exportación mensual (TO-BE)" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_ACC_Export">
+      <bpmn:lane id="L_O" name="Owner">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_fix</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema">
+        <bpmn:flowNodeRef>t_chk</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_cer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_exp</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_C" name="Contador">
+        <bpmn:flowNodeRef>t_imp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_fin</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Terminó el mes">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="t_chk" name="Chequeos: sin comprobante, borradores, caja abierta">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_ok" name="¿Todo en orden?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_fix" name="Resolver pendientes">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="t_cer" name="Cerrar el período">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_exp" name="Generar libros en CSV">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t_imp" name="Importar en su sistema">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e_fin" name="Mes en manos del contador">
+      <bpmn:incoming>F_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_chk"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_chk" targetRef="g_ok"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_ok" targetRef="t_fix"/>
+    <bpmn:sequenceFlow id="F_3" sourceRef="t_fix" targetRef="t_chk"/>
+    <bpmn:sequenceFlow id="F_4" name="Sí" sourceRef="g_ok" targetRef="t_cer"/>
+    <bpmn:sequenceFlow id="F_5" sourceRef="t_cer" targetRef="t_exp"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_exp" targetRef="t_imp"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_imp" targetRef="e_fin"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_ACC_Export"><bpmndi:BPMNPlane id="Plane_Proc_ACC_Export" bpmnElement="Collab_Proc_ACC_Export">
+    <bpmndi:BPMNShape id="Part_Proc_ACC_Export_di" bpmnElement="Part_Proc_ACC_Export" isHorizontal="true"><dc:Bounds x="0" y="0" width="1300" height="540"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_O_di" bpmnElement="L_O" isHorizontal="true"><dc:Bounds x="30" y="0" width="1270" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1270" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_C_di" bpmnElement="L_C" isHorizontal="true"><dc:Bounds x="30" y="360" width="1270" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_chk_di" bpmnElement="t_chk"><dc:Bounds x="250" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_ok_di" bpmnElement="g_ok" isMarkerVisible="true"><dc:Bounds x="455" y="65" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_fix_di" bpmnElement="t_fix"><dc:Bounds x="590" y="103" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_cer_di" bpmnElement="t_cer"><dc:Bounds x="590" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_exp_di" bpmnElement="t_exp"><dc:Bounds x="760" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_imp_di" bpmnElement="t_imp"><dc:Bounds x="930" y="415" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_fin_di" bpmnElement="e_fin"><dc:Bounds x="1142" y="432" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="204" y="90"/><di:waypoint x="204" y="270"/><di:waypoint x="250" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="270"/><di:waypoint x="412" y="270"/><di:waypoint x="412" y="90"/><di:waypoint x="455" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="90"/><di:waypoint x="548" y="90"/><di:waypoint x="548" y="138"/><di:waypoint x="590" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="650" y="103"/><di:waypoint x="650" y="78"/><di:waypoint x="310" y="78"/><di:waypoint x="310" y="235"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="505" y="90"/><di:waypoint x="548" y="90"/><di:waypoint x="548" y="222"/><di:waypoint x="590" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="710" y="222"/><di:waypoint x="735" y="222"/><di:waypoint x="735" y="270"/><di:waypoint x="760" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="270"/><di:waypoint x="905" y="270"/><di:waypoint x="905" y="450"/><di:waypoint x="930" y="450"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1050" y="450"/><di:waypoint x="1142" y="450"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
