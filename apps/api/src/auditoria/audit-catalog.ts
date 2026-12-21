@@ -59,6 +59,7 @@ export type AuditAction =
   | 'INVENTARIO_SESION_REABIERTA'
   | 'INVENTARIO_SESION_APROBADA'
   | 'INVENTARIO_SESION_ANULADA'
+  | 'PEDIDO_CREADO'
   | 'PEDIDO_ESTADO'
   | 'PEDIDOS_PAUSADOS'
   | 'PEDIDOS_REANUDADOS'
@@ -192,6 +193,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   ACTUALIZAR_VENTA: { tema: 'ventas', nombre: 'Modificó una venta' },
   CANCELAR_ORDEN: { tema: 'pedidos', nombre: 'Canceló un pedido' },
   PEDIDO_CANCELADO: { tema: 'pedidos', nombre: 'Canceló un pedido' },
+  PEDIDO_CREADO: { tema: 'pedidos', nombre: 'Entró un pedido pagado' },
   PEDIDO_ESTADO: { tema: 'pedidos', nombre: 'Cambió el estado de un pedido' },
   PEDIDOS_PAUSADOS: { tema: 'pedidos', nombre: 'Pausó los pedidos nuevos' },
   PEDIDOS_REANUDADOS: { tema: 'pedidos', nombre: 'Volvió a tomar pedidos' },
