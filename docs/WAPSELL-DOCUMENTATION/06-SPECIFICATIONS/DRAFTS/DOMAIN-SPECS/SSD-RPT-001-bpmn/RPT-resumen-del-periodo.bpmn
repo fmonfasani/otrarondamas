@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_RPT_Resumen" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Collab_Proc_RPT_Resumen"><bpmn:participant id="Part_Proc_RPT_Resumen" name="RPT · Resumen del período" processRef="Proc_RPT_Resumen"/></bpmn:collaboration>
+  <bpmn:process id="Proc_RPT_Resumen" name="RPT · Resumen del período" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_RPT_Resumen">
+      <bpmn:lane id="L_U" name="Owner o Admin">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_per</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_400</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_S" name="Sistema (API)">
+        <bpmn:flowNodeRef>g_perm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e_403</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_fech</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_tot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ser</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_ind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t_lock</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Abre Reportes">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="t_per" name="Elegir período">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_perm" name="¿Tiene REPORTS_VIEW?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_403" name="Sin permiso">
+      <bpmn:incoming>F_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="g_fech" name="¿Fechas válidas y hasta 366 días?">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e_400" name="Período inválido">
+      <bpmn:incoming>F_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="t_tot" name="Vendido, devoluciones y neto del período y del anterior">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_ser" name="Por día, canal, medio, productos y hora">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_ind" name="Indicadores y alertas del mostrador">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_lock" name="Candado: sin claves de persona">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e_ok" name="Ve el resumen">
+      <bpmn:incoming>F_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_per"/>
+    <bpmn:sequenceFlow id="F_1" sourceRef="t_per" targetRef="g_perm"/>
+    <bpmn:sequenceFlow id="F_2" name="No" sourceRef="g_perm" targetRef="e_403"/>
+    <bpmn:sequenceFlow id="F_3" name="Sí" sourceRef="g_perm" targetRef="g_fech"/>
+    <bpmn:sequenceFlow id="F_4" name="No" sourceRef="g_fech" targetRef="e_400"/>
+    <bpmn:sequenceFlow id="F_5" name="Sí" sourceRef="g_fech" targetRef="t_tot"/>
+    <bpmn:sequenceFlow id="F_6" sourceRef="t_tot" targetRef="t_ser"/>
+    <bpmn:sequenceFlow id="F_7" sourceRef="t_ser" targetRef="t_ind"/>
+    <bpmn:sequenceFlow id="F_8" sourceRef="t_ind" targetRef="t_lock"/>
+    <bpmn:sequenceFlow id="F_9" sourceRef="t_lock" targetRef="e_ok"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_Proc_RPT_Resumen"><bpmndi:BPMNPlane id="Plane_Proc_RPT_Resumen" bpmnElement="Collab_Proc_RPT_Resumen">
+    <bpmndi:BPMNShape id="Part_Proc_RPT_Resumen_di" bpmnElement="Part_Proc_RPT_Resumen" isHorizontal="true"><dc:Bounds x="0" y="0" width="1640" height="360"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_U_di" bpmnElement="L_U" isHorizontal="true"><dc:Bounds x="30" y="0" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="L_S_di" bpmnElement="L_S" isHorizontal="true"><dc:Bounds x="30" y="180" width="1610" height="180"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="122" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_per_di" bpmnElement="t_per"><dc:Bounds x="250" y="55" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_perm_di" bpmnElement="g_perm" isMarkerVisible="true"><dc:Bounds x="455" y="245" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_403_di" bpmnElement="e_403"><dc:Bounds x="632" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="g_fech_di" bpmnElement="g_fech" isMarkerVisible="true"><dc:Bounds x="625" y="197" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_400_di" bpmnElement="e_400"><dc:Bounds x="802" y="120" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_tot_di" bpmnElement="t_tot"><dc:Bounds x="760" y="187" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ser_di" bpmnElement="t_ser"><dc:Bounds x="930" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_ind_di" bpmnElement="t_ind"><dc:Bounds x="1100" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="t_lock_di" bpmnElement="t_lock"><dc:Bounds x="1270" y="235" width="120" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok"><dc:Bounds x="1482" y="72" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="158" y="90"/><di:waypoint x="250" y="90"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="370" y="90"/><di:waypoint x="412" y="90"/><di:waypoint x="412" y="270"/><di:waypoint x="455" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="505" y="270"/><di:waypoint x="568" y="270"/><di:waypoint x="568" y="318"/><di:waypoint x="632" y="318"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="505" y="270"/><di:waypoint x="565" y="270"/><di:waypoint x="565" y="222"/><di:waypoint x="625" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="675" y="222"/><di:waypoint x="738" y="222"/><di:waypoint x="738" y="138"/><di:waypoint x="802" y="138"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="675" y="222"/><di:waypoint x="760" y="222"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="880" y="222"/><di:waypoint x="905" y="222"/><di:waypoint x="905" y="270"/><di:waypoint x="930" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1050" y="270"/><di:waypoint x="1100" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1220" y="270"/><di:waypoint x="1270" y="270"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1390" y="270"/><di:waypoint x="1436" y="270"/><di:waypoint x="1436" y="90"/><di:waypoint x="1482" y="90"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
