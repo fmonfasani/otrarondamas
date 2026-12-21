@@ -94,7 +94,7 @@ Quedan fuera a propósito: M03 es transversal y no lleva vistas; M04 y M13 se ab
 | M29 | Plataforma (admin) | SPEC-PLT-001 (SSD v0.2, + BPMN) | Plataforma | Base | 🟩 | PENDIENTES (9): D-PLT-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir MFA para entrar a la plataforma (D-PLT-01) | #627 |
 | M30 | Negocios (tenancy) | SPEC-TEN-001 (SSD v0.2, + BPMN) | Plataforma | Base | 🟩 | PENDIENTES (9): D-TEN-01..09 | IMPLEMENTED (AS-IS) | P3 | Decidir el estado del negocio para suspender y cerrar (D-TEN-01) | #626 |
 | M31 | Integraciones | SPEC-INT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-INT-01..09 | IN_PROGRESS (Mercado Pago, ARCA) | P3 | Decidir guardar los avisos de Mercado Pago (D-INT-04) y el worker común (D-INT-03) | #628 |
-| M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟨 | — | NOT_STARTED | P3 | Aplicar `ssd-modulo` | — |
+| M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟩 | PENDIENTES (8): D-BPM-01..08 (D1 y D2 sin aprobar) | NOT_STARTED (motor en pausa desde 2026-12-15) | P3 | Aprobar D-BPM-01..08; el motor espera D2, D1 y la fase 2 de `businessId` | #632 |
 | M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | PENDIENTES (9): D-ACC-01..09 | NOT_STARTED | P3 | Decidir empezar por exportaciones para el contador (D-ACC-01) y la cuenta corriente sin código (D-ACC-04) | #629 |
 | M34 | N7 Reputación | SSD-REP-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
 | M35 | N10 Impulsa | SSD-BST-001 | Ambos | Red | ⬜ | — | NOT_STARTED | P3 | Escribir | — |
