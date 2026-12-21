@@ -1,320 +1,652 @@
-# WAPSELL — SPEC-TEN-001
-## Business & Tenancy
+# SSD-TEN-001 — Negocios: el negocio como unidad aislada, su alta y sus ajustes
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, contratos productivos, merges ni despliegues: cada incremento va en su propio PR.
+
+## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
-| Identificador | `SPEC-TEN-001` |
+| Documento | SSD-TEN-001. El archivo conserva el nombre `SPEC-TEN-001_Business_Tenancy_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
+| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones nuevas D-TEN-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-009, OR-B4-042 y OR-B4-044 (alta de negocios desde la plataforma solo con MFA), OR-B4-045 (alta pública de un negocio propio), OR-B4-046 regla 3 (ocultar sin stock), OR-B4-051 regla 1 (descuentos por medio de pago), OR-B4-054 (envío y retiro), ADR-IDN-014 (negocio interno de Wapsell), ADR-DAT-019 (cliente del sistema), `businessId` siempre (Owner, 2026-12-13) |
+| Fecha | 2026-12-19 |
 | Dominio | Business & Tenancy |
-| Versión | 0.1 |
-| Estado | DRAFT — aprobado como dirección TO-BE, pendiente de revisión y baseline |
-| Fecha | 2026-12-14 |
-| Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 |
-| Implementación | NO IMPLICA IMPLEMENTACIÓN; AS-IS debe consultarse en inventarios auditados |
+| Se usa en | **Panel** (Ajustes, Tu marca) y, por debajo, en toda la API (contexto del negocio) |
+| Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
+| Depende de | IAM (usuario, membresía y rol), PLT (alta desde la plataforma), ORG (equipo), Integraciones (Georef para la ubicación, ARCA para el CUIT) |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| BPMN | [`SSD-TEN-001-bpmn/`](SSD-TEN-001-bpmn/) |
 
-> Esta especificación define el comportamiento objetivo del dominio. No afirma que esté implementado. Los nombres de entidades, estados y eventos son conceptuales hasta su reconciliación con el repositorio operativo. No autoriza cambios de código, schema, migraciones, contratos productivos, merges ni despliegues.
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (Business, BusinessProfile, BusinessSetting, BusinessDomain) y ciclo PENDING → ACTIVE → SUSPENDED → CLOSED |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
 
-## 1. Propósito y resultado esperado
+## 2. Resumen ejecutivo
 
-Administrar empresas/negocios como unidades tenant, su identidad, ciclo de vida y contexto de aislamiento.
+Negocios responde tres preguntas: **qué es un negocio en Wapsell**, **cómo nace** y **de qué negocio es cada pedido que llega a la API**.
 
-## 2. Alcance funcional
+Analogía: el negocio es el departamento de un edificio. Tiene su llave (el `businessId`), su portero que no deja pasar a nadie de otro piso (RLS) y su placa en la puerta (nombre, dirección, marca).
 
-**Incluye:** Provisionamiento, configuración regional y de moneda (la configuración fiscal del emisor es de Billing, SPEC-BIL-001), dominios, preferencias, estado y retención.
+Dónde está hoy (verificado en `26c3d9f`):
+- **La tabla es `Empresa`** (renombre a Business en curso): `nombre` y `slug` únicos, `handle` único opcional, `configuracion` en JSON, `interno` para el negocio de Wapsell, `pedidosPausadosHasta` y los campos del CUIT. **No tiene estado de ciclo de vida**: no hay activo, suspendido ni cerrado.
+- **Alta:** pública con email o Google (OR-B4-045, hasta 20 por hora en total) o desde la plataforma por un administrador con MFA (OR-B4-042, 423 sin MFA). Las dos usan `createBusinessWithOwner`: negocio, caja, usuario Owner con legajo aprobado, `User`, membresía Owner activa.
+- **Contexto:** `BusinessContextService` toma la única membresía activa del usuario; con dos, falla («fuera de V1»). Nunca se toma el negocio de un parámetro del cliente.
+- **Ajustes** (`/negocio`, `/negocio/precios`, `/negocio/ubicacion`, `/negocio/envios`, `/negocio/marca`): contacto, horario como texto, ocultar sin stock, aparecer en el explorador, descuentos por medio de pago, ubicación con Georef, envío y retiro, paleta, logo y pie de comprobantes.
+- **Restos sin uso:** `BusinessMiddleware` busca el negocio por `handle` en `businesses/:handle/api/*`, pero no hay rutas ahí; `/tenants/my-empresas` no lo llama la App.
 
-**Excluye:** capacidades cuyo ownership corresponde a otros dominios; funcionalidades no aprobadas; cambios físicos de persistencia o infraestructura. Las capacidades de orquestación no adquieren ownership de los datos que coordinan.
+## 3. Contexto del negocio
 
-## 3. Actores y casos de uso principales
+Wapsell es multi-negocio desde la base: cada almacén ve solo lo suyo. El Owner abre su negocio solo (alta pública) y lo configura en Ajustes: cómo lo encuentran, cómo entrega y cómo se ve su marca. La plataforma de Wapsell administra los negocios desde arriba (SPEC-PLT-001).
 
-Actores internos: Owner/Admin del negocio, operador autorizado, colaborador, servicio de aplicación y procesos de sistema. Actores externos: cliente, proveedor o integración cuando corresponda. Cada actor actúa dentro de un tenant y con permisos explícitos.
+## 4. Problema y objetivos
 
-Flujos principales: Alta/provisión; configuración; activación/suspensión; cambio de contexto; cierre/retención.
+| Problema | Objetivo |
+|---|---|
+| No se puede suspender ni cerrar un negocio | Estado de ciclo de vida comandado por la plataforma (D-TEN-01) |
+| `configuracion` es un JSON sin esquema ni versión | Validar por clave con versión (D-TEN-04) |
+| El horario es texto: la tienda no sabe si está abierta | Horario estructurado opcional (D-TEN-05) |
+| Restos de identificadores y rutas viejas | Retirar `handle`, el middleware y `my-empresas` (D-TEN-06, D-TEN-07) |
+| Una persona no puede tener dos negocios | Decidir cuándo (D-TEN-03) |
 
-## 4. Ownership y límites de contexto
+## 5. Alcance funcional y exclusiones
 
-**Owner:** Business/Tenancy es owner del Business (el tenant), de su ciclo de vida y de su configuración propia; Platform Administration gobierna planes, entitlements y soporte, y solicita suspensiones o reactivaciones por comando a este dominio.
+**Incluye:** el negocio y su identidad; alta; contexto del negocio en cada pedido a la API; ajustes del negocio (contacto, tienda, precios por medio de pago, ubicación, envíos, marca); pausa de pedidos online (la escribe Pedidos sobre `Empresa`).
 
-**Entidades conceptuales:** Business (también llamado tenant; `businessId` es la clave de aislamiento), BusinessProfile, BusinessSetting, BusinessDomain.
+**Excluye:** planes, soporte y métricas de la plataforma (SPEC-PLT-001); equipo e invitaciones (SPEC-ORG-001); usuarios, membresías y roles (SPEC-IAM-001); perfil fiscal del emisor (SPEC-BIL-001); CUIT (lo usa BIL; sus reglas viven en `arca/`); catálogo y precios de lista (SPEC-CAT-001).
 
-Regla de límite: el dominio es autoridad de escritura de sus agregados. Los consumidores consultan proyecciones/contratos o solicitan comandos; no escriben directamente tablas de otro dominio. Los identificadores externos no sustituyen la autorización del tenant.
+## 6. Actores, roles y permisos
 
-## 5. Reglas de negocio e invariantes
+| Actor | Qué hace | Permiso | Estado |
+|---|---|---|---|
+| Persona nueva | Registra su negocio y queda como Owner | Público, con verificación de email o Google | EXISTENTE (OR-B4-045) |
+| Administrador de Wapsell con MFA | Crea un negocio | Guard de plataforma + MFA | EXISTENTE (OR-B4-042) |
+| Owner | Cambia identidad, ubicación, envíos y marca | `BRAND_MANAGE` | EXISTENTE |
+| Owner o Admin | Cambia descuentos por medio de pago | `PRICING_CHANGE` | EXISTENTE |
+| Cualquier miembro | Ve los ajustes (con `puedeEditar` en falso) | Autenticado con membresía | EXISTENTE |
+| Plataforma | Suspende o cierra | Comando a este dominio | PROPUESTO (D-TEN-01) |
 
-1. Cada operación tenant-scoped debe derivar tenant desde contexto confiable, nunca desde un identificador no autorizado enviado por cliente. Separar Business de Brand y Platform.
-2. Toda operación tenant-scoped valida tenant, actor, permiso y estado del agregado en el servidor.
-3. Los cambios confirmados conservan actor, timestamp, motivo y correlación; correcciones se realizan mediante operaciones compensatorias cuando corresponda.
-4. Los reintentos no duplican efectos: comandos y consumidores deben ser idempotentes.
-5. Ninguna transición se ejecuta por actualización arbitraria de estado desde la interfaz.
-6. La información histórica aceptada no cambia por modificaciones posteriores de datos maestros.
-7. Las reglas financieras, contables, fiscales y legales requieren validación especializada antes de su implementación.
+## 7. Contexto del dominio y DDD
 
-## 6. Procesos y estados
+Agregado **Negocio** (`Empresa`): identidad (nombre, slug, CUIT), banderas (`interno`), pausa de pedidos y ajustes como objetos de valor guardados en `configuracion`. Este dominio escribe `negocio`, `tienda`, `precios`, `ubicacion`, `envios` y `marca`; otros dominios escriben ahí también: `mercadoPago` (tokens cifrados, INT), `ventas` (tope de descuento, SAL), `devoluciones` (plazo), `respuestasRapidas` y `mensajesAutomaticos` (MSG). El `businessId` es la llave de aislamiento de todo el producto.
 
-**Estados / ciclo de vida conceptual:** PENDING → ACTIVE → SUSPENDED → CLOSED; reapertura sujeta a política.
+## 8. Bounded Context y Context Map
 
-**Eventos de dominio candidatos:** BUSINESS_CREATED, BUSINESS_ACTIVATED, BUSINESS_SUSPENDED, BUSINESS_CONTEXT_SELECTED. Los eventos se publican solo después de persistir el cambio confirmado, mediante mecanismo confiable (p. ej. outbox); consumidores deduplican y toleran entrega repetida o fuera de orden.
+```mermaid
+flowchart LR
+  IAM["IAM (usuario, membresía, rol)"] -- "membresía activa" --> TEN["Negocios"]
+  PLT["Plataforma"] -- "alta con MFA; suspender (PROPUESTO)" --> TEN
+  SIGN["Alta pública"] -- "createBusinessWithOwner" --> TEN
+  TEN -- "businessId y rol" --> ALL["Todos los dominios"]
+  TEN -- "contacto, envío, marca" --> STORE["Tienda y comprobantes"]
+  GEO["Georef (INT)"] -- "dirección y coordenadas" --> TEN
+  ORD["Pedidos"] -- "pedidosPausadosHasta" --> TEN
+```
 
-## 7. Datos y relaciones
+Negocios es el **núcleo compartido** del aislamiento: todos los dominios son conformistas con su `businessId`.
 
-Las entidades anteriores son conceptuales, no un mandato de crear tablas. Cada atributo físico deberá definirse en el diseño técnico posterior: tipo, nulabilidad, unicidad, tenant ownership, claves, índices, retención, auditoría y clasificación de datos. Relaciones cross-domain se expresan por referencias estables y contratos; evitar relaciones físicas acoplantes sin justificación y aprobación.
+## 9. Dependencias con otros dominios
 
-## 8. Contratos e integraciones
+| Dominio | Relación | Estado |
+|---|---|---|
+| IAM | `MembershipService` da las membresías; el rol sale de la membresía | EXISTENTE |
+| PLT | Alta desde la plataforma; detalle y lista de negocios | EXISTENTE |
+| ORD | Escribe `pedidosPausadosHasta` (Pedidos en vivo) y lo lee al abrir pedidos | EXISTENTE |
+| CHK, Explorer | Leen `configuracion.tienda` (`ocultarSinStock`, `enExplorador`) y `envios` | EXISTENTE |
+| CASH | El alta crea la caja | EXISTENTE |
+| BIL | Leerá el CUIT validado y el perfil fiscal | PROPUESTO |
 
-Contratos requeridos antes de implementación: comandos de creación/actualización/cancelación; consultas de lectura; eventos de hechos confirmados; errores tipados; idempotency key donde exista retry; versionado compatible; correlationId y tenant context. Integraciones externas pasan por Integrations y adaptadores del dominio. No se fijan endpoints ni payloads definitivos en esta versión.
+## 10. Glosario
 
-## 9. Seguridad, permisos y auditoría
+| Término | Significado |
+|---|---|
+| Negocio, Business, Empresa | El mismo concepto: la tabla se llama `Empresa` y se está renombrando |
+| `businessId` | Llave de aislamiento; antes `empresaId` |
+| Slug | Dirección pública de la tienda (3 a 40 caracteres, minúsculas, números y guiones) |
+| Negocio interno | El de Wapsell (ADR-IDN-014): oculto al público, al directorio y a las métricas; la base no deja borrarlo |
+| Membresía | Vínculo usuario–negocio con rol y estado |
+| Pausa de pedidos | Hasta una hora, la tienda no toma pedidos online |
 
-Permisos del catálogo canónico aprobado ([`05-AUTHORIZATION-SPEC.md`](../../SPECIALIZED/05-AUTHORIZATION-SPEC.md); OR-B4-024, OR-B4-025, OR-B4-033): BRAND_MANAGE (solo Owner). Suspender o reactivar un Business es una acción de plataforma: PLATFORM_BUSINESSES_MANAGE (fuera de los roles de Membership). Permisos nuevos propuestos, que requieren alta en ese catálogo y en la matriz Role→Permission antes de usarse (OR-B4-007): BUSINESS_VIEW, BUSINESS_SETTINGS_MANAGE. Aplicar mínimo privilegio, autorización por recurso, validación server-side, protección de secretos, minimización de datos personales y segregación de funciones cuando exista aprobación. Auditoría registra actor, acción, objeto, tenant, resultado, motivo y correlationId; no almacenar secretos ni datos sensibles innecesarios.
+## 11. Procesos AS-IS
 
-## 10. Excepciones y recuperación
+| ID | Proceso | Pasos | Estado |
+|---|---|---|---|
+| P-TEN-01 | Alta pública | Formulario → con email: link de un uso por 7 días; con Google: identidad verificada → nombre libre y slug libre → `createBusinessWithOwner` en una transacción → el Owner activa MFA en el primer ingreso | EXISTENTE (OR-B4-045) |
+| P-TEN-02 | Alta desde la plataforma | Administrador con MFA → `POST /platform-admin/businesses` → `createBusinessWithOwner` (idempotente por slug) | EXISTENTE (OR-B4-042) |
+| P-TEN-03 | Resolver el contexto | Usuario autenticado → su `User` → membresías activas → una sola → `businessId`, rol y membresía | EXISTENTE |
+| P-TEN-04 | Cambiar los ajustes | Owner → `PATCH /negocio`, `/precios`, `/ubicacion`, `/envios`, `/marca` → en transacción, con auditoría (`NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`, `NEGOCIO_MARCA`, `NEGOCIO_LOGO`, `NEGOCIO_DESCUENTOS_MEDIO_PAGO`) | EXISTENTE |
+| P-TEN-05 | Pausar pedidos | Pedidos en vivo → `pedidosPausadosHasta` → la tienda rechaza con la hora (`PEDIDOS_PAUSADOS`, `PEDIDOS_REANUDADOS`) | EXISTENTE |
 
-Definir explícitamente: conflicto de concurrencia; duplicación/reintento; dependencia no disponible; evento retrasado o fuera de orden; operación parcial; cancelación; reversa/compensación; tenant suspendido; actor sin permiso; dato maestro inconsistente. Cada excepción debe especificar si se reintenta, se compensa, se deriva a revisión humana o queda en cola de conciliación. No dejar estados ambiguos.
+## 12. Procesos TO-BE
 
-## 11. Reportes e indicadores
+| ID | Proceso | Cambio | Decisión |
+|---|---|---|---|
+| P-TEN-06 | Suspender y reactivar | La plataforma manda; el negocio queda en solo lectura y la tienda sin pedidos | D-TEN-01 |
+| P-TEN-07 | Cerrar | Solo lectura por el plazo legal y después anonimización | D-TEN-02 |
+| P-TEN-08 | Elegir negocio | Selector cuando una persona tenga dos | D-TEN-03 |
+| P-TEN-09 | Horario de atención | Por día, opcional; la tienda avisa que está cerrada | D-TEN-05 |
 
-Indicadores específicos deberán tener fórmula, fuente owner, unidad, moneda, zona horaria, ventana temporal, reglas de inclusión/exclusión, latencia de actualización y tratamiento de datos faltantes. Reporting consume datos; no redefine su semántica.
+## 13. Catálogo de procesos y subprocesos
 
-## 12. Criterios de aceptación (UAT)
+| ID | Nombre | Disparador | Resultado | Estado |
+|---|---|---|---|---|
+| P-TEN-01 | Alta pública | Persona | Negocio con Owner | EXISTENTE |
+| P-TEN-02 | Alta desde la plataforma | Administrador | Negocio con Owner | EXISTENTE |
+| P-TEN-03 | Resolver contexto | Cada pedido a la API | `businessId` y rol | EXISTENTE |
+| P-TEN-04.1 | Contacto y tienda | Owner | `configuracion.negocio`, `tienda` | EXISTENTE |
+| P-TEN-04.2 | Descuentos por medio | Owner o Admin | `configuracion.precios` | EXISTENTE |
+| P-TEN-04.3 | Ubicación | Owner | `configuracion.ubicacion` con Georef | EXISTENTE |
+| P-TEN-04.4 | Envíos | Owner | `configuracion.envios` | EXISTENTE |
+| P-TEN-04.5 | Marca | Owner | `configuracion.marca` y logo | EXISTENTE |
+| P-TEN-05 | Pausa de pedidos | Equipo | `pedidosPausadosHasta` | EXISTENTE |
+| P-TEN-06, 07, 08, 09 | Suspender, cerrar, elegir, horario | — | — | PROPUESTO |
 
-- UAT-TEN-001: un actor autorizado ejecuta el flujo principal y el agregado queda persistido en el tenant correcto.
-- UAT-TEN-002: un actor sin permiso recibe denegación y no obtiene datos del recurso.
-- UAT-TEN-003: una referencia de otro tenant no permite lectura ni modificación.
-- UAT-TEN-004: repetir el mismo comando con la misma clave no duplica efectos.
-- UAT-TEN-005: una transición inválida es rechazada sin alterar el estado previo.
-- UAT-TEN-006: una falla de dependencia deja estado recuperable y trazable.
-- UAT-TEN-007: cada evento publicado corresponde a un cambio confirmado y conserva correlationId.
-- UAT-TEN-008: la auditoría permite reconstruir actor, acción, momento, objeto y resultado.
-- UAT-TEN-009: las proyecciones/reportes respetan permisos y tenant scope.
-- UAT-TEN-010: las operaciones compensatorias conservan el historial original.
+## 14. Casos de uso y escenarios
 
-## 13. Decisiones relacionadas y pendientes
+| ID | Caso | Actor | Principal | Alternativos |
+|---|---|---|---|---|
+| CU-TEN-01 | Abrir mi negocio | Persona | Registra, recibe el link, crea y activa MFA | Nombre o email ya usados: rechazo; más de 20 altas por hora: 429 |
+| CU-TEN-02 | Poner la dirección | Owner | Busca en Georef y elige | Sin resultados: carga manual (A verificar) |
+| CU-TEN-03 | Configurar el envío | Owner | Radio y tarifa (OR-B4-054) | Sin ubicación: no hay envío |
+| CU-TEN-04 | Cambiar la marca | Owner | Paleta, logo generado o subido (hasta 2 MB), pie | Archivo grande: rechazo |
+| CU-TEN-05 | Trabajar en mi negocio | Miembro | La API sabe su negocio sin que lo elija | Dos membresías activas: falla |
 
-**Decisiones aprobadas aplicables:** ADR-001, ADR-013, ADR-015; OR-B4-020.
+## 15. Historias de usuario y criterios de aceptación
 
-**Fuentes de referencia (no son decisiones aprobadas):** `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md` (evidencia AS-IS).
+| ID | Historia | Criterio |
+|---|---|---|
+| HU-TEN-01 | Como persona quiero abrir mi negocio sin esperar a nadie | Alta pública con email verificado o Google (EXISTENTE) |
+| HU-TEN-02 | Como Owner quiero que nadie de otro negocio vea mis datos | El negocio sale de la membresía y RLS lo aplica (EXISTENTE) |
+| HU-TEN-03 | Como Owner quiero que mi tienda diga cuándo estoy cerrado | Horario por día opcional (D-TEN-05) |
+| HU-TEN-04 | Como Wapsell quiero suspender un negocio que no paga o abusa | Estado `SUSPENDIDO` comandado por la plataforma (D-TEN-01) |
 
-**OPEN — completar antes del diseño técnico:** atributos y cardinalidades definitivas; matriz de roles/permisos; política de retención; límites de concurrencia; SLA; contratos API/eventos versionados; transacciones y compensaciones exactas; reglas de negocio de excepciones; KPI con fórmulas; requisitos legales/fiscales específicos cuando apliquen. Si una regla contradice una ADR aprobada, registrar ADR superseding; no resolver silenciosamente.
+## 16. Reglas de negocio
 
-## 14. Trazabilidad
+| ID | Regla | Fuente | Estado |
+|---|---|---|---|
+| BR-TEN-001 | El negocio sale del contexto confiable (membresía activa), nunca de un id que mande el cliente | `business-context.service.ts` | EXISTENTE |
+| BR-TEN-002 | Sin membresía activa, contexto denegado; con varias, también (fuera de V1) | ídem | EXISTENTE |
+| BR-TEN-003 | Nombre y slug son únicos; el slug va de 3 a 40 caracteres en minúsculas, números y guiones | schema, `SLUG_PATTERN` | EXISTENTE |
+| BR-TEN-004 | Un negocio nace con su caja y un Owner con legajo aprobado y membresía activa, en una sola transacción | `create-business.ts` | EXISTENTE |
+| BR-TEN-005 | Desde la plataforma, solo un administrador con MFA crea negocios; el script no crea un segundo negocio en producción | OR-B4-042 | EXISTENTE |
+| BR-TEN-006 | El alta pública no suma a nadie a un negocio existente; el equipo entra por invitación | OR-B4-045 | EXISTENTE |
+| BR-TEN-007 | La identidad, la ubicación, los envíos y la marca los cambia el Owner (`BRAND_MANAGE`); los descuentos por medio, quien tenga `PRICING_CHANGE` | controladores de `negocio/` | EXISTENTE |
+| BR-TEN-008 | Los descuentos por medio de pago van de 0 a 50 % con dos decimales | `UpdatePricingDto` | EXISTENTE |
+| BR-TEN-009 | El negocio interno de Wapsell no aparece al público ni en métricas y no se puede borrar | ADR-IDN-014 | EXISTENTE |
+| BR-TEN-010 | Por defecto la tienda aparece en el explorador | `negocio.service.ts` (`enExplorador !== false`) | EXISTENTE |
+| BR-TEN-011 | Con pedidos pausados, la tienda rechaza pedidos online hasta la hora indicada | ORD, CHK | EXISTENTE |
 
-- Plan Maestro v1.0 (fuente externa, no versionada en este repositorio): catálogo original de 20 dominios, ampliado a 21 con SPEC-BIL-001 (ADR-015). Este pack usa la plantilla de 16 secciones.
-- Decision Register: [`DECISION-REGISTER-TOBE-v0.1.md`](../../00-ARQUITECTURA-DOCUMENTAL/07-DECISIONS/DECISION-REGISTER-TOBE-v0.1.md).
-- AS-IS: [`05-ASIS/`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/README.md) y evidencia del repositorio fuente `fmonfasani/otrarondamas`.
-- Procesos end-to-end: [`END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/END-TO-END-PROCESS-AND-TRANSACTION-BOUNDARIES.md).
-- Invariantes transversales: [`MASTER-BUSINESS-INVARIANTS-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/MASTER-BUSINESS-INVARIANTS-MATRIX.md). Aplicables a este dominio: INV-SEC-001, INV-SEC-003; INV-SEC-001…005 e INV-EVT-002 aplican a todos los dominios.
-- Ownership: [`ENTITY-OWNERSHIP-MATRIX.md`](../../00-ARQUITECTURA-DOCUMENTAL/04-DATA-OWNERSHIP/ENTITY-OWNERSHIP-MATRIX.md).
-- Decisiones aprobadas: ADR-001, ADR-013, ADR-015; OR-B4-020. Fuentes de referencia: `../../00-ARQUITECTURA-DOCUMENTAL/05-ASIS/ASIS-DOMAIN-OWNERSHIP-CROSSWALK.md` (evidencia AS-IS).
+## 17. Validaciones y excepciones
 
-## 15. Gate de aprobación e implementación
+| Situación | Respuesta | Estado |
+|---|---|---|
+| Nombre de 1 o más de 120 caracteres | 400 | EXISTENTE |
+| Rol sin `BRAND_MANAGE` cambia ajustes | 403 | EXISTENTE |
+| Alta desde la plataforma sin MFA | 423 con el motivo | EXISTENTE |
+| Más de 20 altas públicas en una hora | 429 «Hay muchos registros en este momento.» | EXISTENTE |
+| Dos membresías activas | 403 «se requiere selección explícita de Business (fuera de V1)» | EXISTENTE |
+| Logo de más de 2 MB | Rechazo | EXISTENTE |
 
-Este documento permanece DRAFT hasta revisión funcional, reconciliación de ownership, cierre de decisiones OPEN y aprobación explícita. Antes de implementar se requiere SPEC técnica, impacto AS-IS, contratos, migración (si aplica), plan de compatibilidad/rollback, pruebas unitarias/integración/E2E, tenant isolation, observabilidad y autorización específica. La aprobación funcional no autoriza por sí sola implementación.
+## 18. Modelo de dominio y agregados
 
-## 16. Diagramas de arquitectura, datos y procesos (TO-BE conceptual)
+```mermaid
+classDiagram
+  class Negocio {
+    id
+    nombre
+    slug
+    handle
+    interno
+    pedidosPausadosHasta
+    cuit
+    cuitEstado
+  }
+  class Contacto {
+    telefono
+    direccion
+    horario
+    descripcion
+  }
+  class AjustesTienda {
+    ocultarSinStock
+    enExplorador
+  }
+  class DescuentosPorMedio {
+    descuentoEfectivo
+    descuentoTransferencia
+  }
+  class Ubicacion
+  class Envios
+  class Marca {
+    paleta
+    logo
+    pie
+    logoEnComprobantes
+    contactoEnComprobantes
+  }
+  Negocio *-- Contacto : configuracion.negocio
+  Negocio *-- AjustesTienda : configuracion.tienda
+  Negocio *-- DescuentosPorMedio : configuracion.precios
+  Negocio *-- Ubicacion : configuracion.ubicacion
+  Negocio *-- Envios : configuracion.envios
+  Negocio *-- Marca : configuracion.marca
+```
 
-> Diagramas conceptuales derivados del alcance de esta SPEC. No representan schema físico ni código implementado. ERD, cardinalidades, atributos y relaciones son candidatos pendientes de validación. C4 describe límites lógicos, no infraestructura aprobada.
+## 19. Modelo de datos conceptual y lógico
 
-### 16.1 ERD conceptual
+- **EXISTENTE:** `Empresa` (`id`, `nombre` único, `handle` único opcional, `slug` único, `configuracion` JSON, `interno`, `pedidosPausadosHasta`, campos del CUIT, fechas). Las tablas de los dominios cuelgan por `businessId`; algunas conservan `empresaId` heredado (fase 6 del renombre, pendiente y con aprobación del Owner).
+- **PROPUESTO:** `estado` y fechas de suspensión y cierre (D-TEN-01, D-TEN-02); horario estructurado (D-TEN-05); versión del esquema de `configuracion` (D-TEN-04).
+
+## 20. ERD y diccionario de datos
 
 ```mermaid
 erDiagram
-    BUSINESS ||--|| BUSINESSPROFILE : describe
-    BUSINESS ||--o{ BUSINESSSETTING : configura
-    BUSINESS ||--o{ BUSINESSDOMAIN : publica
-    %% Tenant es el rol técnico del Business (businessId), no una entidad separada.
-    %% El perfil fiscal del emisor (CUIT, condición IVA, puntos de venta) es de Billing y referencia Business por ID.
+  EMPRESA ||--o{ MEMBERSHIP : tiene
+  EMPRESA ||--o| CAJA : tiene
+  EMPRESA ||--o{ USUARIO : emplea
+  EMPRESA ||--o{ PRODUCTO : vende
+  EMPRESA ||--o{ PEDIDO : recibe
+  EMPRESA ||--o{ AUDIT_LOG : registra
 ```
 
-### 16.2 Flujo funcional principal
+| Campo | Tipo | Regla | Estado |
+|---|---|---|---|
+| `nombre` | texto único | 2 a 120 caracteres al editar | EXISTENTE |
+| `slug` | texto único | Dirección de la tienda | EXISTENTE |
+| `handle` | texto único opcional | Solo lo lee el middleware sin rutas | DEPRECADO propuesto (D-TEN-06) |
+| `configuracion` | JSON | Claves de varios dominios; sin esquema | EXISTENTE (D-TEN-04) |
+| `interno` | booleano | ADR-IDN-014 | EXISTENTE |
+| `pedidosPausadosHasta` | fecha | Pausa de pedidos online | EXISTENTE |
+| `estado` | enum | `ACTIVO`, `SUSPENDIDO`, `CERRADO` | PROPUESTO |
 
-```mermaid
-flowchart TD
-    A([Inicio]) --> B[Alta/provisión]
-    B --> C{Validaciones e invariantes}
-    C -->|Válido| D[configuración]
-    C -->|Inválido| E[Rechazar y auditar]
-    D --> F[Confirmar cambio]
-    F --> G[Publicar evento]
-    G --> H([Fin])
-    E --> H
-```
+## 21. Estados y transiciones
 
-### 16.3 Secuencia entre actor, dominio y dependencias
-
-```mermaid
-sequenceDiagram
-    actor U as Actor autorizado
-    participant API as Application API
-    participant D as Business & Tenancy Domain
-    participant X as Platform Administration / IAM
-    U->>API: Solicitar operación
-    API->>D: Validar tenant, permiso y estado
-    D->>D: Aplicar invariantes
-    D->>X: Consultar contrato requerido
-    X-->>D: Resultado
-    D->>D: Persistir y auditar
-    D-->>API: Resultado y evento
-    API-->>U: Respuesta
-```
-
-### 16.4 Máquina de estados
+### 21.1 Negocio (PROPUESTO, D-TEN-01 y D-TEN-02; hoy no hay estado)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING
-    PENDING --> ACTIVE
-    ACTIVE --> SUSPENDED : solicitud de Platform o del Owner
-    SUSPENDED --> ACTIVE : reactivar
-    ACTIVE --> CLOSED
-    SUSPENDED --> CLOSED
-    CLOSED --> [*]
+  [*] --> ACTIVO: alta
+  ACTIVO --> SUSPENDIDO: la plataforma suspende
+  SUSPENDIDO --> ACTIVO: la plataforma reactiva
+  ACTIVO --> CERRADO: el Owner o la plataforma cierra
+  SUSPENDIDO --> CERRADO
+  CERRADO --> [*]: anonimizado al vencer la retención
 ```
 
-### 16.5 C4 — Contexto del dominio
+### 21.2 Toma de pedidos online (EXISTENTE)
+
+```mermaid
+stateDiagram-v2
+  [*] --> TomaPedidos
+  TomaPedidos --> Pausado: el equipo pausa hasta una hora
+  Pausado --> TomaPedidos: llega la hora o se reanuda
+  TomaPedidos --> SinPedidosOnline: 90 días sin CUIT validado
+  SinPedidosOnline --> TomaPedidos: CUIT validado
+```
+
+## 22. Arquitectura C4: Context, Container y Component
 
 ```mermaid
 C4Context
-    title Business & Tenancy — Contexto TO-BE conceptual
-    Person(actor, "Usuario / proceso", "Actor autenticado y autorizado")
-    System_Boundary(wapsell, "Wapsell") {
-      System(domain, "Business & Tenancy", "Owner de capacidades y datos del dominio")
-      System(neighbor, "Platform Administration / IAM", "Dominios relacionados por contratos")
-      System(platform, "Platform Services", "Identidad, tenant, auditoría y observabilidad")
-    }
-    System_Ext(external, "Sistemas externos", "Cuando aplique")
-    Rel(actor, domain, "Solicita operaciones")
-    Rel(domain, neighbor, "Comandos/eventos")
-    Rel(domain, platform, "Valida contexto y audita")
-    Rel(domain, external, "Adaptadores")
+  title Negocios — contexto
+  Person(persona, "Persona que abre su negocio")
+  Person(owner, "Owner")
+  Person(admin, "Administrador de Wapsell")
+  System(sys, "Wapsell", "Panel, plataforma y API")
+  System_Ext(geo, "Georef", "Direcciones")
+  System_Ext(google, "Google", "Ingreso")
+  Rel(persona, sys, "Alta pública")
+  Rel(owner, sys, "Ajustes")
+  Rel(admin, sys, "Alta con MFA")
+  Rel(sys, geo, "Buscar dirección")
+  Rel(sys, google, "Identidad")
 ```
-
-### 16.6 C4 — Contenedores lógicos
 
 ```mermaid
 C4Container
-    title Business & Tenancy — Contenedores lógicos TO-BE
-    Person(actor, "Actor", "Usuario o proceso autorizado")
-    System_Boundary(boundary, "Wapsell") {
-      Container(ui, "Canal de interacción", "Web / Mobile / API client", "Presenta casos de uso")
-      Container(api, "Application boundary", "API / Application service", "Autorización y coordinación")
-      Container(domain, "Business & Tenancy domain", "Domain component", "Reglas y agregados")
-      Container(store, "Persistencia del dominio", "Logical data store", "Estado del dominio")
-      Container(events, "Event interface", "Logical messaging", "Eventos confiables")
-    }
-    Rel(actor, ui, "Interactúa")
-    Rel(ui, api, "Contrato")
-    Rel(api, domain, "Commands / queries")
-    Rel(domain, store, "Read/write owner data")
-    Rel(domain, events, "Publish/consume events")
+  title Negocios — contenedores
+  Container(panel, "Panel", "Remix", "Ajustes, Tu marca")
+  Container(api, "API", "NestJS", "negocio, business-context, auth/signup, platform-admin")
+  ContainerDb(db, "PostgreSQL", "Prisma + RLS", "Empresa y todo lo que cuelga")
+  ContainerDb(files, "Archivos", "Volumen", "Logos")
+  Rel(panel, api, "Bearer")
+  Rel(api, db, "Por negocio")
+  Rel(api, files, "Logo")
 ```
 
-### 16.7 Pendientes de validación
-
-- Confirmar cardinalidades, opcionalidad, identificadores y ownership de relaciones.
-- Validar comandos, eventos, actores, excepciones y límites transaccionales.
-- Completar transiciones terminales, reintentos, compensaciones y reaperturas.
-- Validar dependencias entre dominios; no implican escritura directa.
-- Aprobar topología física, persistencia, mensajería y despliegue en arquitectura técnica posterior.
-
-
-## 17. Modelo lógico de datos detallado (TO-BE conceptual)
-
-> Propuesta de modelo lógico. No representa tablas actuales ni autoriza cambios físicos. Los campos de tenant, negocio y cuenta deben alinearse con la identidad/tenancy aprobada; no se deben crear identidades duplicadas por conveniencia.
-
-### 17.1 ERD detallado con campos, tipos y claves
 ```mermaid
-erDiagram
-TENANT ||--o{ TENANT_CONFIGURATION : configures
-TENANT ||--o{ TENANT_DOMAIN : resolves
-TENANT ||--o{ TENANT_FEATURE : enables
-TENANT ||--o{ TENANT_QUOTA : limits
-TENANT ||--o{ TENANT_LIFECYCLE_EVENT : records
-    TENANT {
-        UUID id PK
-        VARCHAR(80) key
-        VARCHAR(160) display_name
-        VARCHAR(24) status
-        TIMESTAMP created_at
-    }
-    TENANT_CONFIGURATION {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR(100) config_key
-        JSONB config_value
-        INTEGER version
-    }
-    TENANT_DOMAIN {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR(255) hostname
-        VARCHAR(24) verification_status
-        TIMESTAMP verified_at
-    }
-    TENANT_FEATURE {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR(100) feature_key
-        BOOLEAN enabled
-        TIMESTAMP effective_from
-        TIMESTAMP effective_to
-    }
-    TENANT_QUOTA {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR(80) resource_key
-        DECIMAL(20,4) limit_value
-        VARCHAR(24) period
-    }
-    TENANT_LIFECYCLE_EVENT {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR(80) event_type
-        UUID actor_ref
-        TIMESTAMP occurred_at
-        VARCHAR(255) reason
-    }
+C4Component
+  title Negocios — componentes
+  Container_Boundary(api, "API") {
+    Component(ctx, "BusinessContextService", "Servicio", "Membresía activa a businessId y rol")
+    Component(nc, "NegocioController y NegocioService", "/negocio", "Contacto, tienda, precios, marca")
+    Component(uc, "UbicacionController", "/negocio/ubicacion", "Georef")
+    Component(ec, "EnviosController", "/negocio/envios", "Envío y retiro")
+    Component(cb, "createBusinessWithOwner", "Función", "Alta en una transacción")
+    Component(mw, "BusinessMiddleware", "Middleware", "Sin rutas (D-TEN-06)")
+  }
+  Rel(nc, ctx, "")
+  Rel(uc, ctx, "")
+  Rel(ec, ctx, "")
 ```
 
-### 17.2 Diccionario de datos
+## 23. Arquitectura backend
 
-| Entidad | Campo | Tipo lógico | Clave | Definición / validación |
-|---|---|---|---|---|
-| `TENANT` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT` | `key` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT` | `display_name` | `VARCHAR(160)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT` | `status` | `VARCHAR(24)` | — | Estado gobernado por lifecycle y transiciones explícitas. |
-| `TENANT` | `created_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
-| `TENANT_CONFIGURATION` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_CONFIGURATION` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
-| `TENANT_CONFIGURATION` | `config_key` | `VARCHAR(100)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_CONFIGURATION` | `config_value` | `JSONB` | — | Configuración estructurada y versionada; validar schema y scope. |
-| `TENANT_CONFIGURATION` | `version` | `INTEGER` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_DOMAIN` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_DOMAIN` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
-| `TENANT_DOMAIN` | `hostname` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_DOMAIN` | `verification_status` | `VARCHAR(24)` | — | Timestamp UTC; preservar momento y actor del cambio. |
-| `TENANT_DOMAIN` | `verified_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
-| `TENANT_FEATURE` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_FEATURE` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
-| `TENANT_FEATURE` | `feature_key` | `VARCHAR(100)` | — | Timestamp UTC; preservar momento y actor del cambio. |
-| `TENANT_FEATURE` | `enabled` | `BOOLEAN` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_FEATURE` | `effective_from` | `TIMESTAMP` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_FEATURE` | `effective_to` | `TIMESTAMP` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_QUOTA` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_QUOTA` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
-| `TENANT_QUOTA` | `resource_key` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_QUOTA` | `limit_value` | `DECIMAL(20,4)` | — | Valor decimal con moneda/unidad y precisión explícita. |
-| `TENANT_QUOTA` | `period` | `VARCHAR(24)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_LIFECYCLE_EVENT` | `id` | `UUID` | PK | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_LIFECYCLE_EVENT` | `tenant_id` | `UUID` | FK | Identificador del tenant; validar aislamiento en toda lectura y escritura. |
-| `TENANT_LIFECYCLE_EVENT` | `event_type` | `VARCHAR(80)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
-| `TENANT_LIFECYCLE_EVENT` | `actor_ref` | `UUID` | — | Referencia estable; validar integridad y autorización. |
-| `TENANT_LIFECYCLE_EVENT` | `occurred_at` | `TIMESTAMP` | — | Timestamp UTC; preservar momento y actor del cambio. |
-| `TENANT_LIFECYCLE_EVENT` | `reason` | `VARCHAR(255)` | — | Atributo propio; definir formato, unicidad, longitud y retención. |
+| Componente | Archivo | Estado |
+|---|---|---|
+| Contexto del negocio | `business-context/*` (servicio, guard, decorador) | EXISTENTE |
+| Ajustes | `negocio/negocio.controller.ts`, `negocio.service.ts` (452 líneas), `pricing-settings.ts`, `team-context.ts` | EXISTENTE |
+| Ubicación | `negocio/ubicacion*.ts`, `georef.service.ts` | EXISTENTE |
+| Envíos | `negocio/envios.controller.ts`, `envio.ts` | EXISTENTE |
+| Marca | `negocio/marca*.ts` | EXISTENTE |
+| Alta | `platform-admin/create-business.ts`, `business-creation-gate.ts`, `auth/signup.service.ts` | EXISTENTE |
+| `BusinessMiddleware` | `business/*` (`businesses/:handle/api/*`, sin controladores) | DEPRECADO propuesto (D-TEN-06) |
+| `TenantsController` | `tenants/*` (`/tenants/my-empresas`, sin uso en la App) | DEPRECADO propuesto (D-TEN-07) |
 
-### 17.3 Reglas de integridad, índices y aislamiento
+## 24. APIs, DTOs y contratos
 
-- Toda entidad tenant-scoped debe incluir tenant scope explícito o derivarlo de una relación validada; nunca confiar en el tenant enviado por el cliente sin verificar membership/contexto.
-- Definir unicidad de claves públicas, hostnames, números de operación y códigos dentro del ámbito correcto.
-- Índices candidatos: tenant_id + status, tenant_id + key, hostname normalizado y fechas de lifecycle.
-- Las operaciones sensibles (suspensión, reactivación, cambio de plan, devolución, anulación) requieren actor, motivo, timestamp y audit trail.
-- Los snapshots comerciales deben conservar precios, descripciones y condiciones aceptadas al momento de la operación.
-- Las referencias cross-domain no deben crear dependencias físicas entre bounded contexts sin decisión arquitectónica.
+### 24.1 EXISTENTE
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `/negocio` | Miembro | Datos y `puedeEditar`, `puedeEditarPrecios` |
+| PATCH | `/negocio` | `BRAND_MANAGE` | `nombre`, `telefono`, `direccion`, `horario`, `descripcion`, `ocultarSinStock`, `enExplorador` |
+| PATCH | `/negocio/precios` | `PRICING_CHANGE` | `descuentoEfectivo`, `descuentoTransferencia` |
+| GET, POST, PUT, DELETE | `/negocio/ubicacion`, `/buscar` | Miembro / `BRAND_MANAGE` | Ubicación con Georef |
+| GET, PUT | `/negocio/envios` | Miembro / `BRAND_MANAGE` | Envío y retiro |
+| GET, PATCH, POST, DELETE | `/negocio/marca`, `/logo` | Miembro / `BRAND_MANAGE` | Marca y logo |
+| GET | `/tenants/my-empresas` | Autenticado | Lista de negocios del usuario (sin uso) |
+| POST | `/platform-admin/businesses` | Plataforma + MFA | Alta |
+| — | Alta pública (`auth/signup`) | Público | Email o Google |
+
+### 24.2 PROPUESTO
+
+| Método | Ruta | Para qué | Decisión |
+|---|---|---|---|
+| POST | `/platform-admin/businesses/:id/suspender`, `/reactivar`, `/cerrar` | Ciclo de vida | D-TEN-01, D-TEN-02 |
+| GET, PUT | `/negocio/horario` | Horario por día | D-TEN-05 |
+
+## 25. Eventos de dominio e integración
+
+Hoy no se publican eventos; los cambios quedan en auditoría (`NEGOCIO_REGISTRADO`, `NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`, `NEGOCIO_MARCA`, `NEGOCIO_LOGO`, `NEGOCIO_DESCUENTOS_MEDIO_PAGO`, `PEDIDOS_PAUSADOS`, `PEDIDOS_REANUDADOS`). PROPUESTO (D-TEN-09): `BusinessCreated`, `BusinessSuspended`, `BusinessReactivated`, `BusinessClosed`, `BusinessSettingsChanged` por el outbox de D2.
+
+## 26. Arquitectura frontend
+
+| Ruta | Para qué | Estado |
+|---|---|---|
+| `_business.panel.ajustes.tsx` (538 líneas) | Negocio, precios por medio, ubicación, envíos y ajustes de otros módulos (devoluciones, respuestas rápidas, etiquetas, automáticos, tope de descuento) | EXISTENTE; formulario según D-UI-05 |
+| `_business.panel.marca.tsx` (273) | Tu marca | EXISTENTE; formulario según D-UI-05 |
+
+## 27. Especificación de vistas y navegación
+
+### 27.1 Mapa de navegación
+
+```mermaid
+flowchart TB
+  subgraph Panel["Panel · Ajustes"]
+    V01["TEN-V01 Ajustes del negocio"]
+    V02["TEN-V02 Tu marca"]
+  end
+  subgraph Pub["Público"]
+    V03["TEN-V03 Abrí tu negocio"]
+  end
+  subgraph Plat["Plataforma"]
+    V04["TEN-V04 Estado del negocio (PROPUESTO)"]
+  end
+  V03 -- "alta" --> V01
+  V01 <--> V02
+  V04 -. "suspender o cerrar" .-> V01
+```
+
+### 27.2 Flujo de navegación
+
+```mermaid
+flowchart LR
+  A["Abrí tu negocio"] --> B{"¿Email o Google?"}
+  B -- Email --> C["Link de un uso"] --> D["Crear"]
+  B -- Google --> D
+  D --> E["Activar MFA"] --> F["Panel"]
+  F --> G["TEN-V01 Ajustes"]
+```
+
+### 27.3 User journey
+
+```mermaid
+journey
+  title Abrir y preparar el negocio
+  section Abrir
+    Registra el negocio: 4: Persona
+    Activa la verificación en dos pasos: 3: Owner
+  section Preparar
+    Pone la dirección: 4: Owner
+    Configura el envío: 3: Owner
+    Elige la paleta y el logo: 5: Owner
+```
+
+### 27.4 Wireflow
+
+```mermaid
+flowchart LR
+  subgraph V01["TEN-V01 Ajustes"]
+    N["Negocio"] --> P["Precios por medio"] --> U["Ubicación"] --> E["Envíos"]
+  end
+  N -- "PATCH /negocio" --> API["API"]
+  U -- "POST /negocio/ubicacion/buscar" --> API
+  E -- "PUT /negocio/envios" --> API
+```
+
+### 27.5 Estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Viendo
+  Viendo --> SoloLectura: sin BRAND_MANAGE
+  Viendo --> Editando: Owner
+  Editando --> Guardado
+  Editando --> ConError: validación
+```
+
+### TEN-V01 — Ajustes del negocio
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/ajustes` |
+| Bloques | Negocio, descuentos por medio, ubicación, envíos y ajustes de otros dominios |
+| Permiso | Ver: miembro; editar: `BRAND_MANAGE` o `PRICING_CHANGE` |
+| Marco | Formulario (D-UI-05): encabezado del módulo, tabs y tarjetas de 12 columnas, sin KPIs |
+
+### TEN-V02 — Tu marca
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/panel/marca` |
+| Contenido | Paleta, logo generado o subido, pie y qué sale en los comprobantes |
+| Permiso | `BRAND_MANAGE` |
+
+### TEN-V03 — Abrí tu negocio (alta pública)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Nombre del negocio y email, o Google |
+| Reglas | Link de un uso por 7 días; MFA en el primer ingreso |
+
+### TEN-V04 — Estado del negocio (PROPUESTO, Plataforma)
+
+| Atributo | Especificación |
+|---|---|
+| Contenido | Estado, motivo y fecha; suspender, reactivar, cerrar |
+
+## 28. Integración con Process Intelligence & Data Mining
+
+### 28.A Captura
+
+Procesos PI: `TEN.ALTA` (caso: negocio; de registro a primer pedido) y `TEN.PREPARACION` (de alta a tienda lista: ubicación, envío y catálogo).
+
+### 28.B Contrato canónico
+
+`tenant_id` = negocio; `actor_id` = Owner; `result` = `CREADO`, `MFA_ACTIVADO`, `UBICACION_CARGADA`, `ENVIO_CONFIGURADO`; `source` = `api.signup`, `api.negocio`.
+
+### 28.C Análisis
+
+- Tiempo desde el alta hasta la primera venta.
+- Pasos de preparación que más se abandonan.
+
+### 28.D Data Mining
+
+Ninguno propio.
+
+### 28.E Process Mining
+
+Conformidad: ningún negocio sin Owner con membresía activa; ningún negocio con pedidos online sin ubicación cuando ofrece envío.
+
+### 28.F Visualización
+
+Plataforma → Salud y Uso (SPEC-PLT-001).
+
+### 28.G Gobierno de datos
+
+El negocio interno queda fuera de toda métrica (ADR-IDN-014).
+
+## 29. Seguridad y aislamiento multi-tenant
+
+- RLS por `businessId` en la base y cliente con RLS por negocio (`forCompany`) para el código de un negocio; el cliente del sistema solo en los archivos de la lista (ADR-DAT-019).
+- El contexto sale de la membresía, nunca del cliente (BR-TEN-001).
+- `BusinessMiddleware` usa el cliente del sistema para buscar por `handle` en rutas que no existen (D-TEN-06).
+- La base no deja borrar el negocio interno ni sus cuentas (ADR-IDN-014).
+
+## 30. Integridad transaccional y concurrencia
+
+- El alta crea negocio, caja, usuario, `User`, membresía y vínculo en una sola transacción e idempotente por slug y email.
+- Cada ajuste se guarda con su auditoría en la misma transacción.
+- Cada guardado lee el JSON entero de `configuracion` y lo vuelve a escribir entero dentro de una transacción (`negocio.service.ts`, `update`): dos ediciones simultáneas de claves distintas pueden pisarse (D-TEN-04).
+
+## 31. Auditoría y trazabilidad
+
+Acciones auditadas: `NEGOCIO_REGISTRADO`, `NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`, `NEGOCIO_MARCA`, `NEGOCIO_LOGO`, `NEGOCIO_DESCUENTOS_MEDIO_PAGO`, `PEDIDOS_PAUSADOS`, `PEDIDOS_REANUDADOS`, `CUIT_CARGADO`, `CUIT_VERIFICADO`. El cambio de contacto (`PATCH /negocio`) se audita con la acción genérica `UPDATE`, que no está en el catálogo de OR-B4-041.
+
+## 32. Observabilidad y métricas
+
+| Métrica | Estado |
+|---|---|
+| Altas por día | EXISTENTE en Plataforma (negocios nuevos en 30 días) |
+| Negocios que necesitan atención | EXISTENTE (Plataforma → Salud, OR-B4-040) |
+| Negocios suspendidos | PROPUESTO |
+
+## 33. Requisitos no funcionales
+
+| ID | Requisito | Valor |
+|---|---|---|
+| NFR-TEN-01 | Aislamiento | Ninguna consulta de negocio sin `businessId` (RLS) |
+| NFR-TEN-02 | Alta | Menos de 3 minutos de punta a punta (PROPUESTO) |
+| NFR-TEN-03 | Límite de altas públicas | 20 por hora (EXISTENTE, en memoria del proceso) |
+| NFR-TEN-04 | Región | Argentina y pesos fijos (D-TEN-08) |
+
+## 34. Testing y estrategia QA
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| `business-context.guard.spec.ts` | Contexto | EXISTENTE |
+| `negocio/envio.spec.ts`, `marca.spec.ts`, `ubicacion.spec.ts` | Envío, marca, ubicación | EXISTENTE |
+| `prisma/company-scope.extension.spec.ts`, `system-client-allowlist.spec.ts` | Aislamiento y lista del cliente del sistema | EXISTENTE |
+| Alta pública e integración de plataforma | `auth/*.spec`, `platform-admin/*.spec` | EXISTENTE (A verificar cobertura del alta) |
+| Suspensión y cierre | — | PROPUESTO |
+
+## 35. Criterios UAT
+
+| ID | Criterio |
+|---|---|
+| UAT-TEN-01 | Un negocio nuevo tiene caja y un Owner con membresía activa |
+| UAT-TEN-02 | Un Vendedor ve los ajustes pero no puede guardarlos |
+| UAT-TEN-03 | Sin MFA, la plataforma no crea negocios |
+| UAT-TEN-04 | Un usuario de un negocio no lee datos de otro |
+| UAT-TEN-05 | Con pedidos pausados, la tienda informa la hora |
+| UAT-TEN-06 | Un negocio suspendido no toma pedidos y su panel queda en solo lectura (PROPUESTO) |
+
+## 36. Migración y compatibilidad
+
+| Cambio | Migración | Compatibilidad |
+|---|---|---|
+| `estado` (D-TEN-01) | Sí, con valor `ACTIVO` para todos | Sin efecto hasta que alguien suspenda |
+| Quitar `handle` y el middleware (D-TEN-06) | Sí (columna) | Verificar que nadie lo use |
+| Horario estructurado (D-TEN-05) | No (dentro de `configuracion`) o sí (tabla) | El texto actual se conserva como nota |
+| Fase 6 del renombre (quitar `empresaId`) | Sí | Solo con el sí del Owner y backup (memoria del canal, 2026-12-15) |
+
+## 37. Riesgos y decisiones pendientes
+
+### 37.1 Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-TEN-01 | No hay forma de frenar un negocio que abusa | D-TEN-01 |
+| R-TEN-02 | `configuracion` lo escriben varios dominios (negocio, ventas, devoluciones, mensajería, Mercado Pago) leyendo y reescribiendo el JSON entero: un guardado puede pisar la clave de otro dominio | D-TEN-04 |
+| R-TEN-03 | Dos identificadores públicos (`slug`, `handle`) confunden | D-TEN-06 |
+| R-TEN-04 | El límite de 20 altas por hora vive en memoria: se reinicia con el proceso y no se comparte entre réplicas | Llevarlo a la base o a Redis cuando haya más de una réplica |
+
+### 37.2 Decisiones
+
+Heredadas: OR-B4-009, 042, 044, 045, 046, 051, 054; ADR-IDN-014; ADR-DAT-019; `businessId` siempre.
+
+Nuevas, **PENDIENTES**:
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-TEN-01 | ¿El negocio tiene estado de ciclo de vida? | Sí: `ACTIVO`, `SUSPENDIDO`, `CERRADO`, comandado por la plataforma; suspendido = panel en solo lectura y tienda sin pedidos | Derivarlo de las membresías | Como hoy, sin estado | **A** |
+| D-TEN-02 | ¿Qué pasa al cerrar? | Solo lectura durante la retención legal y después anonimizar | Borrar | No se cierra | **A** (plazo a confirmar con el contador) |
+| D-TEN-03 | ¿Una persona puede tener dos negocios? | Sí, con selector y el negocio en la sesión | No en V1, como hoy | — | **B** (por ahora) |
+| D-TEN-04 | ¿Cómo se ordena `configuracion`? | JSON con esquema validado por clave, número de versión y escritura solo de la clave que cambia | Columnas o tablas propias | Como hoy | **A** |
+| D-TEN-05 | ¿Horario de atención estructurado? | Opcional por día y franja; la tienda avisa que está cerrada y no abre el checkout | Texto libre como hoy | — | **A** |
+| D-TEN-06 | ¿Qué hacemos con `handle` y `BusinessMiddleware`? | Retirarlos: el slug es el único identificador público | Usar `handle` para algo | Dejarlos | **A** |
+| D-TEN-07 | ¿Y `/tenants/my-empresas`? | Retirarlo; si D-TEN-03 pasa a A, el selector lo reemplaza | Dejarlo | — | **A** |
+| D-TEN-08 | ¿Zona horaria y moneda por negocio? | No por ahora: Argentina y pesos fijos, escrito como invariante | Campos por negocio con Argentina y pesos por defecto | — | **A** |
+| D-TEN-09 | ¿Eventos del negocio? | `BusinessCreated`, `Suspended`, `Reactivated`, `Closed`, `SettingsChanged` por el outbox de D2 | Solo auditoría, como hoy | — | **A** |
+
+## 38. Matriz de trazabilidad
+
+| Regla | Origen | Proceso | Endpoint | Vista | Test |
+|---|---|---|---|---|---|
+| BR-TEN-001, 002 | ADR de contexto, ADR-DAT-019 | P-TEN-03 | Todos | Todas | `business-context.guard.spec` |
+| BR-TEN-003..006 | OR-B4-042, 045 | P-TEN-01, 02 | `signup`, `/platform-admin/businesses` | TEN-V03 | `auth/*`, `platform-admin/*` |
+| BR-TEN-007, 008 | OR-B4-051 | P-TEN-04 | `/negocio/*` | TEN-V01, V02 | specs de `negocio/` |
+| BR-TEN-009 | ADR-IDN-014 | — | — | — | A verificar |
+| BR-TEN-011 | Fase 3 | P-TEN-05 | `orders` | — | A verificar |
+
+## 39. Diagramas de secuencia
+
+### 39.1 Alta pública
+
+```mermaid
+sequenceDiagram
+  actor P as Persona
+  participant A as App
+  participant S as SignupService
+  participant DB as PostgreSQL
+  P->>A: nombre del negocio y email
+  A->>S: registrar
+  S->>S: límite por hora y nombre libre
+  S-->>P: mail con link de un uso
+  P->>A: abre el link
+  A->>S: crear
+  S->>DB: createBusinessWithOwner en una transacción
+  S-->>P: ingreso y alta de MFA
+```
+
+### 39.2 Resolver el contexto en cada pedido
+
+```mermaid
+sequenceDiagram
+  participant C as Controlador
+  participant X as BusinessContextService
+  participant M as MembershipService
+  C->>X: resolveForAuthenticatedUser
+  X->>M: User y membresías
+  M-->>X: membresías
+  X->>X: exactamente una activa
+  X-->>C: businessId, rol y membresía
+```
+
+## 40. BPMN 2.0 y diagramas complementarios
+
+| Archivo | Proceso | Carriles | Tipo |
+|---|---|---|---|
+| [`SSD-TEN-001-bpmn/TEN-alta-del-negocio.bpmn`](SSD-TEN-001-bpmn/TEN-alta-del-negocio.bpmn) | P-TEN-01 y 02: alta pública y desde la plataforma | Persona, Administrador, Sistema | AS-IS |
+| [`SSD-TEN-001-bpmn/TEN-ciclo-de-vida.bpmn`](SSD-TEN-001-bpmn/TEN-ciclo-de-vida.bpmn) | P-TEN-06 y 07: suspender, reactivar y cerrar | Plataforma, Sistema, Owner | TO-BE conceptual |
