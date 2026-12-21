@@ -25,6 +25,7 @@ import { CancelOrderDto, RequestOrderChangeDto } from './dto/cancel-order.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import {
@@ -142,6 +143,20 @@ export class OrdersController {
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.ordersService.get(id, await this.resolveCompanyIdFromContext(user));
+  }
+
+  // SSD-ORD-001 D-ORD-06 A: the order's steps, read from the audit trail; who made each step
+  // follows the audit rule (every name with AUDIT_VIEW_ALL, otherwise only one's own).
+  @RequirePermission('pedidos.gestionar')
+  @CanonicalPermission('ORDERS_VIEW')
+  @Get(':id/historial')
+  async history(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.ordersService.history(id, companyId, {
+      usuarioId: user.id,
+      todo: hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL'),
+    });
   }
 
   @RequirePermission('pedidos.gestionar')

@@ -1386,6 +1386,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-presentations__actions { display: inline-flex; gap: var(--space-4); margin-left: auto; }
 .ws-presentations__off { opacity: 0.6; }
 
+/* SSD-ORD-001 D-ORD-06 — an order's steps in its detail, read from the audit trail */
+.ws-order-history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-8); }
+.ws-order-history > li { display: grid; gap: var(--space-4); }
+.ws-order-history small { color: var(--text-secondary); }
+
 /* SSD-CAT-001 D-CAT-04 — a product's price history in the editor, read from the audit trail */
 .ws-price-history { display: grid; gap: var(--space-8); margin-top: var(--space-16); }
 .ws-price-history h3 { margin: 0; }

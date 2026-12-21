@@ -9,7 +9,8 @@ import {
 } from 'react-router';
 import { ArrowLeft, Check, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { OrderHistory, type OrderHistoryStep } from '~/components/panel/OrderHistory';
 import { formatDateTime, formatMoney, orderState, type OrderState } from '~/utils/format';
 import { COURIER_ONLY_STATES } from '~/utils/deliveries';
 import { clockOf } from '~/utils/tracking';
@@ -78,7 +79,13 @@ const MEDIOS: Record<string, string> = { MERCADOPAGO: 'Mercado Pago' };
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    return data({ order: await apiRequest<OrderDetail>(token, `/pedidos/${encodeURIComponent(params.id ?? '')}`) });
+    const id = encodeURIComponent(params.id ?? '');
+    const [order, history] = await Promise.all([
+      apiRequest<OrderDetail>(token, `/pedidos/${id}`),
+      // SSD-ORD-001 D-ORD-06: its steps, read from the audit trail; a failure does not hide the order.
+      settle(apiRequest<OrderHistoryStep[]>(token, `/pedidos/${id}/historial`)),
+    ]);
+    return data({ order, history });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -144,7 +151,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
  * and cancel (ORDER_CANCEL), each offered to the roles that hold it.
  */
 export default function OrderPage() {
-  const { order } = useLoaderData<typeof loader>();
+  const { order, history } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = orderAbilities(layout?.user.rol ?? '');
@@ -307,6 +314,8 @@ export default function OrderPage() {
               </p>
             ))}
           </section>
+
+          <OrderHistory steps={history} />
 
           {(note || confirmable || moves.length > 0 || cancellable || changeable) && (
             <section className="ws-card" aria-labelledby="actions-title">
