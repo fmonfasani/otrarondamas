@@ -23,6 +23,7 @@ import {
 export const meta: MetaFunction = () => [{ title: 'Nuevo producto · Wapsell' }];
 
 const BACK = '/panel/mercaderia';
+const PHOTO_FAILED = 'No pudimos subir la foto.';
 const PHOTOS_ACTION = '/panel/mercaderia/fotos';
 
 /** SSD-CAT-ALTA-001 CAT-V14: only who may create products (OWNER, ADMIN — D-CAT-09 A) sees it. */
@@ -71,12 +72,43 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+/** An attribute row of the form; the id keeps each row stable while rows come and go. */
+type DraftAttribute = Attribute & { id: number };
+let attributeSeq = 0;
+const newAttribute = (): DraftAttribute => ({ id: ++attributeSeq, nombre: '', valor: '' });
+
+/** Sends the photo of the product just created; says what went wrong, or null. */
+async function uploadPhoto(productId: string, photo: File): Promise<string | null> {
+  try {
+    const body = new FormData();
+    body.append('intent', 'upload');
+    body.append('productoId', productId);
+    body.append('respuesta', 'json');
+    body.append('archivo', await shrink(photo), photo.name || 'foto.jpg');
+    const response = await fetch(PHOTOS_ACTION, { method: 'POST', body, headers: { Accept: 'application/json' } });
+    const result = (await response.json()) as { ok: boolean; message: string };
+    return result.ok ? null : result.message;
+  } catch {
+    return PHOTO_FAILED;
+  }
+}
+
+const stepClass = (index: number, step: number) => {
+  if (index === step) return 'is-current';
+  return index < step ? 'is-done' : undefined;
+};
+
+function saveLabel(uploading: boolean, saving: boolean) {
+  if (uploading) return 'Subiendo la foto…';
+  return saving ? 'Guardando…' : 'Guardar producto';
+}
+
 type Draft = {
   nombre: string;
   marca: string;
   subfamiliaId: string;
   unidadBase: string;
-  atributos: Attribute[];
+  atributos: DraftAttribute[];
   codigo: string;
   /** null: follow the default of D-ALTA-10 (on only without a code). */
   crearQr: boolean | null;
@@ -166,27 +198,17 @@ export default function QuickCreatePage() {
     }
     if (answer.intent !== 'quickCreate') return;
     let cancelled = false;
-    (async () => {
-      let photoProblem: string | null = null;
-      if (photo) {
-        setUploading(true);
-        try {
-          const body = new FormData();
-          body.append('intent', 'upload');
-          body.append('productoId', answer.saved.producto.id);
-          body.append('respuesta', 'json');
-          body.append('archivo', await shrink(photo), photo.name || 'foto.jpg');
-          const response = await fetch(PHOTOS_ACTION, { method: 'POST', body, headers: { Accept: 'application/json' } });
-          const result = (await response.json()) as { ok: boolean; message: string };
-          if (!result.ok) photoProblem = result.message;
-        } catch {
-          photoProblem = 'No pudimos subir la foto.';
-        }
-      }
+    const finish = (photoProblem: string | null) => {
       if (cancelled) return;
       setUploading(false);
       setDone({ saved: answer.saved, photoProblem });
-    })();
+    };
+    if (photo) {
+      setUploading(true);
+      uploadPhoto(answer.saved.producto.id, photo).then(finish, () => finish(PHOTO_FAILED));
+    } else {
+      finish(null);
+    }
     return () => {
       cancelled = true;
     };
@@ -220,7 +242,7 @@ export default function QuickCreatePage() {
     form.append('marca', draft.marca);
     form.append('subfamiliaId', draft.subfamiliaId);
     form.append('unidadBase', draft.unidadBase);
-    form.append('atributos', JSON.stringify(draft.atributos));
+    form.append('atributos', JSON.stringify(draft.atributos.map(({ nombre, valor }) => ({ nombre, valor }))));
     form.append('codigo', draft.codigo);
     form.append('crearQr', String(crearQr));
     form.append('costo', draft.costo);
@@ -302,7 +324,7 @@ export default function QuickCreatePage() {
 
       <ol className="ws-quick__steps" aria-label="Pasos">
         {QUICK_STEPS.map((item, index) => (
-          <li key={item.key} className={index === step ? 'is-current' : index < step ? 'is-done' : undefined} aria-current={index === step ? 'step' : undefined}>
+          <li key={item.key} className={stepClass(index, step)} aria-current={index === step ? 'step' : undefined}>
             <span className="ws-quick__step-number">{index < step ? <Check size={14} aria-hidden="true" /> : index + 1}</span>
             {item.label}
           </li>
@@ -338,7 +360,7 @@ export default function QuickCreatePage() {
           )}
           {current === 'revisar' ? (
             <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={submit} disabled={saving || !available}>
-              <Check size={16} aria-hidden="true" /> {uploading ? 'Subiendo la foto…' : saving ? 'Guardando…' : 'Guardar producto'}
+              <Check size={16} aria-hidden="true" /> {saveLabel(uploading, saving)}
             </button>
           ) : (
             <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={next}>
@@ -397,8 +419,8 @@ function DataStep({
     if (answer?.ok && answer.intent === 'createCategory') setNewCategory(false);
   }, [answer]);
 
-  const changeAttribute = (index: number, changes: Partial<Attribute>) =>
-    set({ atributos: draft.atributos.map((item, i) => (i === index ? { ...item, ...changes } : item)) });
+  const changeAttribute = (id: number, changes: Partial<Attribute>) =>
+    set({ atributos: draft.atributos.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
 
   return (
     <>
@@ -408,7 +430,7 @@ function DataStep({
       <label className="ws-field">
         <span className="ws-field__label">Nombre</span>
         <span className="ws-field__control">
-          <input value={draft.nombre} onChange={(e) => set({ nombre: e.currentTarget.value })} placeholder="Ej.: Vino Malbec 750 ml" autoFocus />
+          <input value={draft.nombre} onChange={(e) => set({ nombre: e.currentTarget.value })} placeholder="Ej.: Vino Malbec 750 ml" />
         </span>
       </label>
       <label className="ws-field">
@@ -458,9 +480,10 @@ function DataStep({
           </button>
         </label>
       )}
-      {answer && (
-        <p className={answer.ok ? 'ws-success-note' : 'ws-alert'} role={answer.ok ? 'status' : 'alert'}>
-          {'message' in answer ? answer.message : ''}
+      {answer?.ok && answer.intent === 'createCategory' && <output className="ws-success-note">{answer.message}</output>}
+      {answer && !answer.ok && (
+        <p className="ws-alert" role="alert">
+          {answer.message}
         </p>
       )}
 
@@ -481,26 +504,26 @@ function DataStep({
         <legend>Atributos (opcional)</legend>
         <p className="ws-field__hint">Por ejemplo: Contenido · 750 cc, Color · Bordo.</p>
         {draft.atributos.map((item, index) => (
-          <div className="ws-quick__attribute" key={index}>
+          <div className="ws-quick__attribute" key={item.id}>
             <input
               aria-label={`Atributo ${index + 1}`}
               placeholder="Contenido"
               maxLength={ATTRIBUTE_NAME_MAX}
               value={item.nombre}
-              onChange={(e) => changeAttribute(index, { nombre: e.currentTarget.value })}
+              onChange={(e) => changeAttribute(item.id, { nombre: e.currentTarget.value })}
             />
             <input
               aria-label={`Valor del atributo ${index + 1}`}
               placeholder="750 cc"
               maxLength={ATTRIBUTE_VALUE_MAX}
               value={item.valor}
-              onChange={(e) => changeAttribute(index, { valor: e.currentTarget.value })}
+              onChange={(e) => changeAttribute(item.id, { valor: e.currentTarget.value })}
             />
             <button
               type="button"
               className="ws-button ws-button--outline ws-button--auto"
               aria-label={`Quitar atributo ${index + 1}`}
-              onClick={() => set({ atributos: draft.atributos.filter((_, i) => i !== index) })}
+              onClick={() => set({ atributos: draft.atributos.filter((row) => row.id !== item.id) })}
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -510,7 +533,7 @@ function DataStep({
           <button
             type="button"
             className="ws-button ws-button--outline ws-button--auto"
-            onClick={() => set({ atributos: [...draft.atributos, { nombre: '', valor: '' }] })}
+            onClick={() => set({ atributos: [...draft.atributos, newAttribute()] })}
           >
             <Plus size={16} aria-hidden="true" /> Agregar atributo
           </button>
@@ -527,6 +550,9 @@ function CodeStep({
   onNext,
 }: Readonly<{ draft: Draft; set: (changes: Partial<Draft>) => void; crearQr: boolean; onNext: () => void }>) {
   const [camera, setCamera] = useState(false);
+  const codeInput = useRef<HTMLInputElement>(null);
+  // Ready for the scanner gun as soon as the step opens.
+  useEffect(() => codeInput.current?.focus(), []);
   // The scanner gun types the code and presses Enter: that moves on.
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -550,7 +576,7 @@ function CodeStep({
             inputMode="text"
             autoComplete="off"
             placeholder="Apuntá la pistola acá"
-            autoFocus
+            ref={codeInput}
           />
         </span>
       </label>
@@ -597,7 +623,7 @@ function PriceStep({ draft, set }: Readonly<{ draft: Draft; set: (changes: Parti
       <label className="ws-field">
         <span className="ws-field__label">Costo</span>
         <span className="ws-field__control">
-          <input inputMode="decimal" value={draft.costo} onChange={(e) => set({ costo: e.currentTarget.value })} placeholder="$ 0" autoFocus />
+          <input inputMode="decimal" value={draft.costo} onChange={(e) => set({ costo: e.currentTarget.value })} placeholder="$ 0" />
         </span>
       </label>
       <label className="ws-field">

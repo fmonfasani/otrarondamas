@@ -212,25 +212,7 @@ export class CatalogController {
     const made = await this.quickCreated(db, companyId, dto.claveIdempotencia);
     if (made) return made;
 
-    // A code the business already has stops the create (BR-ALTA-007).
-    const raw = dto.codigo?.trim() ?? '';
-    let barcode: string | undefined;
-    let own: string | null = null;
-    if (raw) {
-      const read = externalCodeOf(raw);
-      if ('problema' in read) throw new BadRequestException(read.problema);
-      const owner = await resolveCode(db, raw).catch((error) => {
-        if (error instanceof NotFoundException) return null;
-        throw error;
-      });
-      if (owner) throw new ConflictException(`Ese código ya es de «${owner.producto.nombre}».`);
-      if (isGtinType(read.tipo)) barcode = read.valor;
-      else {
-        const normalized = normalizeExternal('OTRO', read.valor);
-        if ('problema' in normalized) throw new BadRequestException(normalized.problema);
-        own = normalized.valor;
-      }
-    }
+    const { barcode, own } = await this.quickCode(db, dto.codigo);
 
     try {
       const product = await this.insertProduct(
@@ -272,6 +254,26 @@ export class CatalogController {
       if (already) return already;
       throw error;
     }
+  }
+
+  /** Where the read code goes; a code the business already has stops the create (BR-ALTA-007). */
+  private async quickCode(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    codigo: string | undefined,
+  ): Promise<{ barcode?: string; own: string | null }> {
+    const raw = codigo?.trim() ?? '';
+    if (!raw) return { own: null };
+    const read = externalCodeOf(raw);
+    if ('problema' in read) throw new BadRequestException(read.problema);
+    const owner = await resolveCode(db, raw).catch((error) => {
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    });
+    if (owner) throw new ConflictException(`Ese código ya es de «${owner.producto.nombre}».`);
+    if (isGtinType(read.tipo)) return { barcode: read.valor, own: null };
+    const normalized = normalizeExternal('OTRO', read.valor);
+    if ('problema' in normalized) throw new BadRequestException(normalized.problema);
+    return { own: normalized.valor };
   }
 
   private async qrOf(

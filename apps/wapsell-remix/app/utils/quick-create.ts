@@ -63,12 +63,19 @@ export type QuickCreateBody = {
   crearQr: boolean;
 };
 
+/** A form value as text; a file (never expected here) reads as empty. */
+const asText = (value: Fields[string]) => (typeof value === 'string' ? value : '');
+
+/** An amount that is a real number above zero. */
+const positive = (amount: number) => !Number.isNaN(amount) && amount > 0;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function attributesField(value: Fields[string]): Attribute[] | null {
-  if (value === null || value === undefined || value === '') return [];
+  const raw = asText(value);
+  if (!raw) return [];
   try {
-    const parsed: unknown = JSON.parse(String(value));
+    const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return null;
     return parsed.map((item) => ({
       nombre: String((item as Attribute | null)?.nombre ?? ''),
@@ -81,7 +88,7 @@ function attributesField(value: Fields[string]): Attribute[] | null {
 
 /** Validates the wizard's form and builds the body; D-ALTA-06 A: price and cost are required. */
 export function quickCreatePayload(fields: Fields, hierarchy: Hierarchy): { ok: true; body: QuickCreateBody } | { ok: false; message: string } {
-  const text = (key: string) => String(fields[key] ?? '').trim();
+  const text = (key: string) => asText(fields[key]).trim();
   const claveIdempotencia = text('claveIdempotencia');
   if (!UUID.test(claveIdempotencia)) return { ok: false, message: 'Recargá la página y probá de nuevo.' };
   const nombre = text('nombre');
@@ -93,7 +100,7 @@ export function quickCreatePayload(fields: Fields, hierarchy: Hierarchy): { ok: 
   const costo = parseAmount(fields.costo ?? null);
   const precioMinorista = parseAmount(fields.precioMinorista ?? null);
   if (costo === null || precioMinorista === null) return { ok: false, message: 'El costo y el precio de venta son obligatorios.' };
-  if (!(costo > 0) || !(precioMinorista > 0)) return { ok: false, message: 'Los precios tienen que ser números mayores a cero.' };
+  if (!positive(costo) || !positive(precioMinorista)) return { ok: false, message: 'Los precios tienen que ser números mayores a cero.' };
 
   const list = attributesField(fields.atributos);
   if (!list) return { ok: false, message: 'No pudimos leer los atributos. Probá de nuevo.' };
