@@ -1437,6 +1437,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-scan__row .ws-button { width: auto; }
 .ws-scan__last { padding: var(--space-12) var(--space-16); border-radius: var(--radius-control); background: var(--background-subtle); font-weight: 600; }
 .ws-scan__video { width: 100%; max-width: 420px; aspect-ratio: 4 / 3; border-radius: var(--radius-control); background: var(--text-primary); object-fit: cover; }
+.ws-scan__pending { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--background-subtle); }
+.ws-scan__pending p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ws-scan__pending .ws-button { width: auto; }
+.ws-scan__matches { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-scan__matches li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); flex-wrap: wrap; }
 .ws-table tr.is-changed td { background: var(--badge-warning-bg); }
 
 /* Labels for a thermal printer (§8.2): one label after another on a continuous roll, with a cut line.

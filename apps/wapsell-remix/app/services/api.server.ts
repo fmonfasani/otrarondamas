@@ -15,6 +15,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The API's machine-readable reason, when it sends one (e.g. CODIGO_NO_ENCONTRADO). */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -26,11 +28,18 @@ const GENERIC_MESSAGES: Record<number, string> = {
   404: 'No encontramos lo que buscabas.',
 };
 
-async function messageFrom(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
+async function errorFrom(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => null)) as { message?: string | string[]; code?: unknown } | null;
   const message = Array.isArray(body?.message) ? body?.message.join(' ') : body?.message;
-  if (response.status >= 500) return 'No pudimos completar la operación. Intenta de nuevo en unos minutos.';
-  return message || GENERIC_MESSAGES[response.status] || 'No pudimos completar la operación.';
+  if (response.status >= 500) {
+    return new ApiError(response.status, 'No pudimos completar la operación. Intenta de nuevo en unos minutos.');
+  }
+  const code = typeof body?.code === 'string' ? body.code : undefined;
+  return new ApiError(
+    response.status,
+    message || GENERIC_MESSAGES[response.status] || 'No pudimos completar la operación.',
+    code,
+  );
 }
 
 /**
@@ -53,7 +62,7 @@ export async function apiRequest<T>(token: string, path: string, init: RequestIn
     if (error instanceof Response) throw error;
     throw new ApiError(503, 'No pudimos conectarnos. Intenta de nuevo en unos minutos.');
   }
-  if (!response.ok) throw new ApiError(response.status, await messageFrom(response));
+  if (!response.ok) throw await errorFrom(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -79,7 +88,7 @@ export async function apiUpload<T>(
     if (error instanceof Response) throw error;
     throw new ApiError(503, 'No pudimos conectarnos. Intenta de nuevo en unos minutos.');
   }
-  if (!response.ok) throw new ApiError(response.status, await messageFrom(response));
+  if (!response.ok) throw await errorFrom(response);
   return (await response.json()) as T;
 }
 

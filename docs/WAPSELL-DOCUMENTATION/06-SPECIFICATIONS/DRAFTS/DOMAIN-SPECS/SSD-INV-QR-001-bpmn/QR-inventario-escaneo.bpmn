@@ -8,12 +8,13 @@
       <bpmn:incoming>F_0</bpmn:incoming>
       <bpmn:outgoing>F_1</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="t_scan" name="Escanear o escribir código (+1 o cantidad)">
+    <bpmn:userTask id="t_scan" name="Leer código: pistola, cámara con «Contar» o teclado (+1 o cantidad)">
       <bpmn:incoming>F_1</bpmn:incoming>
       <bpmn:incoming>F_4</bpmn:incoming>
       <bpmn:incoming>F_7</bpmn:incoming>
       <bpmn:incoming>F_11</bpmn:incoming>
       <bpmn:incoming>F_15</bpmn:incoming>
+      <bpmn:incoming>F_22</bpmn:incoming>
       <bpmn:outgoing>F_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="g_res" name="¿El código es de un solo producto activo?">
@@ -21,12 +22,31 @@
       <bpmn:outgoing>F_3</bpmn:outgoing>
       <bpmn:outgoing>F_5</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="t_err" name="404 / 409: mostrar el motivo">
+    <bpmn:exclusiveGateway id="g_unk" name="¿Es un código que ningún producto tiene (y no es un QR Wapsell)?">
       <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:outgoing>F_17</bpmn:outgoing>
+      <bpmn:outgoing>F_18</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="t_assoc" name="Código nuevo: buscar el producto o descartar (D-INVQR-09)">
+      <bpmn:incoming>F_18</bpmn:incoming>
+      <bpmn:outgoing>F_19</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_assoc" name="¿Asocia el código?">
+      <bpmn:incoming>F_19</bpmn:incoming>
+      <bpmn:outgoing>F_20</bpmn:outgoing>
+      <bpmn:outgoing>F_22</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="t_attach" name="Guardar el código en el producto (tipo deducido, auditado)">
+      <bpmn:incoming>F_20</bpmn:incoming>
+      <bpmn:outgoing>F_21</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="t_err" name="QR reemplazado o no encontrado, código ambiguo: mostrar el motivo">
+      <bpmn:incoming>F_17</bpmn:incoming>
       <bpmn:outgoing>F_4</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="t_sum" name="Sumar al conteo y guardar la lectura (sin tocar stock)">
+    <bpmn:serviceTask id="t_sum" name="Sumar al conteo y guardar la lectura (sin tocar stock); sonido y vibración">
       <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:incoming>F_21</bpmn:incoming>
       <bpmn:outgoing>F_6</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="g_more" name="¿Falta contar?">
@@ -66,7 +86,13 @@
     <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="t_new" />
     <bpmn:sequenceFlow id="F_1" sourceRef="t_new" targetRef="t_scan" />
     <bpmn:sequenceFlow id="F_2" sourceRef="t_scan" targetRef="g_res" />
-    <bpmn:sequenceFlow id="F_3" name="No" sourceRef="g_res" targetRef="t_err" />
+    <bpmn:sequenceFlow id="F_3" name="No" sourceRef="g_res" targetRef="g_unk" />
+    <bpmn:sequenceFlow id="F_17" name="No" sourceRef="g_unk" targetRef="t_err" />
+    <bpmn:sequenceFlow id="F_18" name="Sí" sourceRef="g_unk" targetRef="t_assoc" />
+    <bpmn:sequenceFlow id="F_19" sourceRef="t_assoc" targetRef="g_assoc" />
+    <bpmn:sequenceFlow id="F_20" name="Asociar y contar" sourceRef="g_assoc" targetRef="t_attach" />
+    <bpmn:sequenceFlow id="F_21" sourceRef="t_attach" targetRef="t_sum" />
+    <bpmn:sequenceFlow id="F_22" name="Descartar" sourceRef="g_assoc" targetRef="t_scan" />
     <bpmn:sequenceFlow id="F_4" sourceRef="t_err" targetRef="t_scan" />
     <bpmn:sequenceFlow id="F_5" name="Sí" sourceRef="g_res" targetRef="t_sum" />
     <bpmn:sequenceFlow id="F_6" sourceRef="t_sum" targetRef="g_more" />
@@ -84,124 +110,166 @@
   <bpmndi:BPMNDiagram id="BPMNDiagram_Proc_QR_Inventario">
     <bpmndi:BPMNPlane id="BPMNPlane_Proc_QR_Inventario" bpmnElement="Proc_QR_Inventario">
       <bpmndi:BPMNShape id="s_di" bpmnElement="s">
-        <dc:Bounds x="57" y="52" width="36" height="36" />
+        <dc:Bounds x="57" y="202" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_new_di" bpmnElement="t_new">
-        <dc:Bounds x="175" y="30" width="100" height="80" />
+        <dc:Bounds x="175" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_scan_di" bpmnElement="t_scan">
-        <dc:Bounds x="325" y="30" width="100" height="80" />
+        <dc:Bounds x="325" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="g_res_di" bpmnElement="g_res" isMarkerVisible="true">
-        <dc:Bounds x="500" y="45" width="50" height="50" />
+        <dc:Bounds x="500" y="195" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_unk_di" bpmnElement="g_unk" isMarkerVisible="true">
+        <dc:Bounds x="600" y="195" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="t_assoc_di" bpmnElement="t_assoc">
+        <dc:Bounds x="700" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_assoc_di" bpmnElement="g_assoc" isMarkerVisible="true">
+        <dc:Bounds x="850" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="t_attach_di" bpmnElement="t_attach">
+        <dc:Bounds x="950" y="30" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_err_di" bpmnElement="t_err">
-        <dc:Bounds x="625" y="30" width="100" height="80" />
+        <dc:Bounds x="725" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_sum_di" bpmnElement="t_sum">
-        <dc:Bounds x="625" y="170" width="100" height="80" />
+        <dc:Bounds x="625" y="320" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="g_more_di" bpmnElement="g_more" isMarkerVisible="true">
-        <dc:Bounds x="800" y="185" width="50" height="50" />
+        <dc:Bounds x="800" y="335" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_close_di" bpmnElement="t_close">
-        <dc:Bounds x="925" y="170" width="100" height="80" />
+        <dc:Bounds x="925" y="320" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_rev_di" bpmnElement="t_rev">
-        <dc:Bounds x="1075" y="170" width="100" height="80" />
+        <dc:Bounds x="1075" y="320" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="g_dec_di" bpmnElement="g_dec" isMarkerVisible="true">
-        <dc:Bounds x="1250" y="185" width="50" height="50" />
+        <dc:Bounds x="1250" y="335" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="e_anul_di" bpmnElement="e_anul">
-        <dc:Bounds x="1407" y="192" width="36" height="36" />
+        <dc:Bounds x="1407" y="342" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="t_app_di" bpmnElement="t_app">
-        <dc:Bounds x="1375" y="310" width="100" height="80" />
+        <dc:Bounds x="1375" y="460" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="g_mov_di" bpmnElement="g_mov" isMarkerVisible="true">
-        <dc:Bounds x="1550" y="325" width="50" height="50" />
+        <dc:Bounds x="1550" y="475" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="e_ok_di" bpmnElement="e_ok">
-        <dc:Bounds x="1707" y="332" width="36" height="36" />
+        <dc:Bounds x="1707" y="482" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0">
-        <di:waypoint x="93" y="70" />
-        <di:waypoint x="175" y="70" />
+        <di:waypoint x="93" y="220" />
+        <di:waypoint x="175" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1">
-        <di:waypoint x="275" y="70" />
-        <di:waypoint x="325" y="70" />
+        <di:waypoint x="275" y="220" />
+        <di:waypoint x="325" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2">
-        <di:waypoint x="425" y="70" />
-        <di:waypoint x="500" y="70" />
+        <di:waypoint x="425" y="220" />
+        <di:waypoint x="500" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3">
-        <di:waypoint x="550" y="70" />
+        <di:waypoint x="550" y="220" />
+        <di:waypoint x="600" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_17_di" bpmnElement="F_17">
+        <di:waypoint x="650" y="220" />
+        <di:waypoint x="725" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_18_di" bpmnElement="F_18">
+        <di:waypoint x="625" y="195" />
         <di:waypoint x="625" y="70" />
+        <di:waypoint x="700" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_19_di" bpmnElement="F_19">
+        <di:waypoint x="800" y="70" />
+        <di:waypoint x="850" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_20_di" bpmnElement="F_20">
+        <di:waypoint x="900" y="70" />
+        <di:waypoint x="950" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_21_di" bpmnElement="F_21">
+        <di:waypoint x="1050" y="70" />
+        <di:waypoint x="1100" y="70" />
+        <di:waypoint x="1100" y="150" />
+        <di:waypoint x="690" y="150" />
+        <di:waypoint x="690" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_22_di" bpmnElement="F_22">
+        <di:waypoint x="875" y="45" />
+        <di:waypoint x="875" y="10" />
+        <di:waypoint x="375" y="10" />
+        <di:waypoint x="375" y="180" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5">
-        <di:waypoint x="525" y="95" />
-        <di:waypoint x="525" y="210" />
-        <di:waypoint x="625" y="210" />
+        <di:waypoint x="525" y="245" />
+        <di:waypoint x="525" y="360" />
+        <di:waypoint x="625" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4">
-        <di:waypoint x="675" y="110" />
-        <di:waypoint x="675" y="140" />
-        <di:waypoint x="375" y="140" />
-        <di:waypoint x="375" y="110" />
+        <di:waypoint x="775" y="260" />
+        <di:waypoint x="775" y="290" />
+        <di:waypoint x="375" y="290" />
+        <di:waypoint x="375" y="260" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6">
-        <di:waypoint x="725" y="210" />
-        <di:waypoint x="800" y="210" />
+        <di:waypoint x="725" y="360" />
+        <di:waypoint x="800" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7">
-        <di:waypoint x="825" y="235" />
-        <di:waypoint x="825" y="280" />
-        <di:waypoint x="375" y="280" />
-        <di:waypoint x="375" y="110" />
+        <di:waypoint x="825" y="385" />
+        <di:waypoint x="825" y="430" />
+        <di:waypoint x="375" y="430" />
+        <di:waypoint x="375" y="260" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8">
-        <di:waypoint x="850" y="210" />
-        <di:waypoint x="925" y="210" />
+        <di:waypoint x="850" y="360" />
+        <di:waypoint x="925" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9">
-        <di:waypoint x="1025" y="210" />
-        <di:waypoint x="1075" y="210" />
+        <di:waypoint x="1025" y="360" />
+        <di:waypoint x="1075" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10">
-        <di:waypoint x="1175" y="210" />
-        <di:waypoint x="1250" y="210" />
+        <di:waypoint x="1175" y="360" />
+        <di:waypoint x="1250" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11">
-        <di:waypoint x="1275" y="235" />
-        <di:waypoint x="1275" y="280" />
-        <di:waypoint x="375" y="280" />
-        <di:waypoint x="375" y="110" />
+        <di:waypoint x="1275" y="385" />
+        <di:waypoint x="1275" y="430" />
+        <di:waypoint x="375" y="430" />
+        <di:waypoint x="375" y="260" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12">
-        <di:waypoint x="1300" y="210" />
-        <di:waypoint x="1407" y="210" />
+        <di:waypoint x="1300" y="360" />
+        <di:waypoint x="1407" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13">
-        <di:waypoint x="1275" y="235" />
-        <di:waypoint x="1275" y="350" />
-        <di:waypoint x="1375" y="350" />
+        <di:waypoint x="1275" y="385" />
+        <di:waypoint x="1275" y="500" />
+        <di:waypoint x="1375" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14">
-        <di:waypoint x="1475" y="350" />
-        <di:waypoint x="1550" y="350" />
+        <di:waypoint x="1475" y="500" />
+        <di:waypoint x="1550" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_15_di" bpmnElement="F_15">
-        <di:waypoint x="1575" y="375" />
-        <di:waypoint x="1575" y="420" />
-        <di:waypoint x="375" y="420" />
-        <di:waypoint x="375" y="110" />
+        <di:waypoint x="1575" y="525" />
+        <di:waypoint x="1575" y="570" />
+        <di:waypoint x="375" y="570" />
+        <di:waypoint x="375" y="260" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_16_di" bpmnElement="F_16">
-        <di:waypoint x="1600" y="350" />
-        <di:waypoint x="1707" y="350" />
+        <di:waypoint x="1600" y="500" />
+        <di:waypoint x="1707" y="500" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

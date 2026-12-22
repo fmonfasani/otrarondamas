@@ -9,29 +9,59 @@ import { CameraScanner } from '~/components/panel/InventoryScan';
 import {
   READ_SOURCES,
   SESSION_STATES,
+  UNKNOWN_CODE,
+  attachBodyFrom,
   correctionBodyFrom,
   scanBodyFrom,
   scanMessage,
   signed,
+  unknownReadFrom,
+  type IdentificationList,
   type ScanResult,
   type SessionDetail,
+  type UnknownRead,
 } from '~/utils/identification';
+import { signalRead, unlockFeedback } from '~/utils/scan-feedback';
 import { inventoryAbilities } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
 export const meta: MetaFunction = () => [{ title: 'Contar · Inventario por escaneo · Wapsell' }];
 
-export async function loader({ request, params }: LoaderFunctionArgs) {
-  const token = await requireAuth(request);
-  const session = await apiRequest<SessionDetail>(token, `/inventario/sesiones/${encodeURIComponent(params.sesionId ?? '')}`).catch((error) => {
-    if (error instanceof ApiError && error.status === 404) throw new Response('Inventario no encontrado', { status: 404 });
-    throw error;
-  });
-  return data({ session });
+/** A product the unknown code can be attached to (D-INVQR-09). */
+export type Candidate = { id: string; nombre: string; codigoInterno: string };
+const MAX_CANDIDATES = 8;
+
+async function candidatesFor(token: string, buscar: string): Promise<Candidate[] | null> {
+  if (buscar.length < 2) return [];
+  const params = new URLSearchParams({ search: buscar, pagina: '1' });
+  return apiRequest<IdentificationList>(token, `/catalogo/identificacion?${params}`)
+    .then((list) => list.productos.slice(0, MAX_CANDIDATES).map(({ id, nombre, codigoInterno }) => ({ id, nombre, codigoInterno })))
+    .catch(() => null);
 }
 
-export type ScanActionData = { ok: boolean; message: string; aviso?: string | null; intent?: string };
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  // `?buscar=` is the product search of «Código nuevo» (D-INVQR-09), loaded by a fetcher.
+  const buscar = new URL(request.url).searchParams.get('buscar')?.trim() ?? '';
+  const [session, candidatos] = await Promise.all([
+    apiRequest<SessionDetail>(token, `/inventario/sesiones/${encodeURIComponent(params.sesionId ?? '')}`).catch((error) => {
+      if (error instanceof ApiError && error.status === 404) throw new Response('Inventario no encontrado', { status: 404 });
+      throw error;
+    }),
+    candidatesFor(token, buscar),
+  ]);
+  return data({ session, buscar, candidatos });
+}
+
+export type ScanActionData = {
+  ok: boolean;
+  message: string;
+  aviso?: string | null;
+  intent?: string;
+  /** D-INVQR-09: the code read belongs to no product; the screen offers to attach it. */
+  desconocido?: UnknownRead;
+};
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -43,8 +73,40 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (intent === 'leer') {
       const parsed = scanBodyFrom(form);
       if (!parsed.ok) return fail(parsed.message);
-      const result = await apiRequest<ScanResult>(token, `/inventario/sesiones/${id}/lecturas`, { method: 'POST', body: JSON.stringify(parsed.body) });
-      return data<ScanActionData>({ ok: true, message: scanMessage(result), aviso: result.aviso, intent });
+      try {
+        const result = await apiRequest<ScanResult>(token, `/inventario/sesiones/${id}/lecturas`, { method: 'POST', body: JSON.stringify(parsed.body) });
+        return data<ScanActionData>({ ok: true, message: scanMessage(result), aviso: result.aviso, intent });
+      } catch (error) {
+        if (error instanceof ApiError && error.code === UNKNOWN_CODE) {
+          return data<ScanActionData>(
+            { ok: false, message: 'Ningún producto tiene este código. Si es de un producto tuyo, asocialo y se cuenta.', intent, desconocido: unknownReadFrom(form) },
+            { status: 404 },
+          );
+        }
+        throw error;
+      }
+    }
+    if (intent === 'asociar') {
+      // D-INVQR-09: attach the unknown code to the product chosen, then count the read.
+      const attach = attachBodyFrom(form);
+      const parsed = scanBodyFrom(form);
+      if (!attach.ok) return fail(attach.message);
+      if (!parsed.ok) return fail(parsed.message);
+      try {
+        await apiRequest(token, `/catalogo/productos/${attach.productoId}/identificadores`, { method: 'POST', body: JSON.stringify(attach.body) });
+      } catch (error) {
+        if (error instanceof ApiError) {
+          return data<ScanActionData>({ ok: false, message: error.message, intent, desconocido: unknownReadFrom(form) }, { status: error.status });
+        }
+        throw error;
+      }
+      try {
+        const result = await apiRequest<ScanResult>(token, `/inventario/sesiones/${id}/lecturas`, { method: 'POST', body: JSON.stringify(parsed.body) });
+        return data<ScanActionData>({ ok: true, message: `Código asociado. ${scanMessage(result)}`, aviso: result.aviso, intent });
+      } catch (error) {
+        if (error instanceof ApiError) return fail(`El código quedó asociado, pero no se contó: ${error.message} Escanealo de nuevo.`, error.status);
+        throw error;
+      }
     }
     if (intent === 'corregir') {
       const parsed = correctionBodyFrom(form);
@@ -82,9 +144,13 @@ export default function InventoryScanPage() {
   const busy = useNavigation().state !== 'idle';
   const scan = useFetcher<ScanActionData>();
   const fix = useFetcher<ScanActionData>();
+  const finder = useFetcher<typeof loader>();
   const code = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState('LECTOR');
   const [quantity, setQuantity] = useState('');
+  const [unknown, setUnknown] = useState<UnknownRead | null>(null);
+  const [query, setQuery] = useState('');
   const open = session.estado === 'ABIERTA' && can.adjust;
   const state = SESSION_STATES[session.estado];
   const total = session.conteos.length;
@@ -97,17 +163,52 @@ export default function InventoryScanPage() {
     );
   };
 
-  // After each read the field empties and keeps the focus, ready for the next one.
+  const attach = (productoId: string) => {
+    if (!unknown) return;
+    scan.submit(
+      { intent: 'asociar', productoId, codigo: unknown.codigo, fuente: unknown.fuente, cantidad: unknown.cantidad, clave: newKey() },
+      { method: 'post' },
+    );
+  };
+
+  const dismissUnknown = () => {
+    setUnknown(null);
+    setQuery('');
+    code.current?.focus();
+  };
+
+  // After each read the field empties and keeps the focus, ready for the next one. A beep (and a
+  // vibration on Android) says whether it counted (D-INVQR-11). An unknown code opens «Código nuevo».
   useEffect(() => {
-    if (scan.state === 'idle' && scan.data) {
-      if (code.current) code.current.value = '';
-      if (scan.data.ok) setQuantity('');
-      code.current?.focus();
+    if (scan.state !== 'idle' || !scan.data) return;
+    signalRead(scan.data.ok ? 'ok' : 'error');
+    if (code.current) code.current.value = '';
+    if (scan.data.ok) {
+      setQuantity('');
+      setUnknown(null);
+      setQuery('');
     }
+    if (scan.data.desconocido) {
+      setUnknown(scan.data.desconocido);
+      search.current?.focus();
+      return;
+    }
+    code.current?.focus();
   }, [scan.state, scan.data]);
 
+  // The product search of «Código nuevo», a moment after the person stops typing.
+  useEffect(() => {
+    if (!unknown || query.trim().length < 2) return;
+    const timer = window.setTimeout(() => finder.load(`/panel/inventario/sesiones/${session.id}?buscar=${encodeURIComponent(query.trim())}`), 250);
+    return () => window.clearTimeout(timer);
+    // Only the typed text matters.
+  }, [query, unknown, session.id]);
+
+  const candidates = query.trim().length >= 2 && finder.data?.buscar === query.trim() ? finder.data.candidatos : undefined;
+
   return (
-    <div className="ws-page ws-page--wide">
+    // Browsers play sound only after a touch or a key press; the first one turns the beep on.
+    <div className="ws-page ws-page--wide" onPointerDownCapture={unlockFeedback} onKeyDownCapture={unlockFeedback}>
       <PageHeader
         eyebrow="Inventario por escaneo"
         title={session.nota ?? 'Inventario'}
@@ -235,8 +336,51 @@ export default function InventoryScanPage() {
                   <ScanLine size={16} aria-hidden="true" /> Sumar
                 </button>
               </form>
-              <CameraScanner onCode={(value) => read(value, 'CAMARA')} disabled={!open} />
-              {scan.data ? (
+              <CameraScanner onCode={(value) => read(value, 'CAMARA')} disabled={!open || scan.state !== 'idle'} />
+              {unknown ? (
+                <section className="ws-scan__pending" aria-labelledby="unknown-title">
+                  <p id="unknown-title">
+                    Código nuevo: <span className="ws-ident__code">{unknown.codigo}</span>
+                  </p>
+                  <p className="ws-field__hint">
+                    {scan.data?.desconocido && scan.state === 'idle' ? scan.data.message : 'Ningún producto tiene este código.'}
+                  </p>
+                  <label className="ws-field">
+                    <span className="ws-field__label">¿De qué producto es?</span>
+                    <span className="ws-field__control">
+                      <input
+                        ref={search}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        autoComplete="off"
+                        placeholder="Buscá por nombre o código interno"
+                      />
+                    </span>
+                  </label>
+                  {candidates === null ? <p className="ws-field__hint">No pudimos buscar productos. Probá de nuevo.</p> : null}
+                  {candidates?.length === 0 ? <p className="ws-field__hint">No hay productos con ese nombre o código.</p> : null}
+                  {candidates?.length ? (
+                    <ul className="ws-scan__matches">
+                      {candidates.map((p) => (
+                        <li key={p.id}>
+                          <span>
+                            {p.nombre} <span className="ws-ident__code">· {p.codigoInterno}</span>
+                          </span>
+                          <button type="button" className="ws-button ws-button--secondary" onClick={() => attach(p.id)} disabled={scan.state !== 'idle'}>
+                            Asociar y contar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="ws-ident__actions">
+                    <button type="button" className="ws-button ws-button--outline" onClick={dismissUnknown}>
+                      Descartar
+                    </button>
+                  </div>
+                </section>
+              ) : null}
+              {scan.data && !scan.data.desconocido ? (
                 <p className={scan.data.ok ? 'ws-scan__last' : 'ws-alert'} role={scan.data.ok ? undefined : 'alert'} aria-live="polite">
                   {scan.data.message}
                 </p>

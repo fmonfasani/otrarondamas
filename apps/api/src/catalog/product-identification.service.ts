@@ -10,9 +10,10 @@ import { DEFAULT_WEB_APP_URL } from '../auth/password-reset.service';
 import { recordAudit, recordAuditMany, type AuditEntry } from '../auditoria/audit-catalog';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { resolveCode } from './code-resolver';
-import type { AddIdentifierDto } from './dto/identification.dto';
+import type { AddIdentifierDto, ExternalType } from './dto/identification.dto';
 import {
   LABEL,
+  externalCodeOf,
   gtinVariants,
   isGtinType,
   newQrToken,
@@ -34,7 +35,7 @@ export type IdentificationFilter = 'con-qr' | 'sin-qr' | 'sin-codigo';
 
 const QR_ACTIVE = { tipo: 'QR_WAPSELL', activo: true } as const;
 
-const ORIGIN: Record<AddIdentifierDto['tipo'], OrigenIdentificador> = {
+const ORIGIN: Record<ExternalType, OrigenIdentificador> = {
   EAN13: 'FABRICANTE',
   EAN8: 'FABRICANTE',
   UPC: 'FABRICANTE',
@@ -326,10 +327,22 @@ export class ProductIdentificationService {
     userId: string,
   ) {
     const db = this.prismaFactory.forCompany(companyId);
-    const normalized = normalizeExternal(dto.tipo, dto.valor);
+    // D-INVQR-09: a code attached from the count comes without its type; it is deduced here,
+    // where the GTIN rules live, so the panel does not repeat them.
+    let tipo: ExternalType;
+    let raw = dto.valor;
+    if (dto.tipo) {
+      tipo = dto.tipo;
+    } else {
+      const deduced = externalCodeOf(dto.valor);
+      if ('problema' in deduced) throw new BadRequestException(deduced.problema);
+      tipo = deduced.tipo;
+      raw = deduced.valor;
+    }
+    const normalized = normalizeExternal(tipo, raw);
     if ('problema' in normalized) throw new BadRequestException(normalized.problema);
     const valor = normalized.valor;
-    if (dto.proveedorId && dto.tipo !== 'PROVEEDOR') {
+    if (dto.proveedorId && tipo !== 'PROVEEDOR') {
       throw new BadRequestException('Solo un código de proveedor lleva proveedor.');
     }
     const product = await db.producto.findUnique({
@@ -342,7 +355,7 @@ export class ProductIdentificationService {
       if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     }
 
-    if (isGtinType(dto.tipo)) {
+    if (isGtinType(tipo)) {
       const variants = gtinVariants(valor);
       const [owners, boxes, kept] = await Promise.all([
         db.producto.findMany({
@@ -383,7 +396,7 @@ export class ProductIdentificationService {
       if (mine) return this.reactivate(db, companyId, productoId, mine.id, userId);
     } else {
       const kept = await db.identificadorProducto.findFirst({
-        where: { tipo: dto.tipo, valor },
+        where: { tipo, valor },
         select: {
           id: true,
           productoId: true,
@@ -404,9 +417,9 @@ export class ProductIdentificationService {
           data: {
             businessId: companyId,
             productoId,
-            tipo: dto.tipo,
+            tipo,
             valor,
-            origen: ORIGIN[dto.tipo],
+            origen: ORIGIN[tipo],
             proveedorId: dto.proveedorId ?? null,
           },
         });
@@ -414,7 +427,7 @@ export class ProductIdentificationService {
           accion: 'PRODUCTO_IDENTIFICADOR_AGREGADO',
           entidad: 'Producto',
           entidadId: productoId,
-          despues: { nombre: product.nombre, tipo: LABEL[dto.tipo], codigo: valor },
+          despues: { nombre: product.nombre, tipo: LABEL[tipo], codigo: valor },
         });
         return row;
       });
