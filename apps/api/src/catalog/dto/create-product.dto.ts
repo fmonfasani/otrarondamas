@@ -1,5 +1,8 @@
 import { UnidadBase } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
+  ValidateNested,
   IsBoolean,
   IsEnum,
   IsNumber,
@@ -12,9 +15,28 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ATTRIBUTE_NAME_MAX, ATTRIBUTE_VALUE_MAX, MAX_ATTRIBUTES } from '../product-attributes';
+
+export class ProductAttributeDto {
+  @IsString()
+  @MaxLength(ATTRIBUTE_NAME_MAX)
+  nombre: string;
+
+  @IsString()
+  @MaxLength(ATTRIBUTE_VALUE_MAX)
+  valor: string;
+}
 
 /* eslint-disable indent */
 export class CreateProductDto {
+  // SSD-CAT-ALTA-001 (D-ALTA-05 A): «Contenido: 750 cc», «Color: bordó».
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_ATTRIBUTES)
+  @ValidateNested({ each: true })
+  @Type(() => ProductAttributeDto)
+  atributos?: ProductAttributeDto[];
   @IsString()
   @MinLength(1)
   nombre: string;
