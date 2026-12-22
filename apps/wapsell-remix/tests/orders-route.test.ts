@@ -90,6 +90,16 @@ describe('orders routes', () => {
     expect(JSON.parse(String((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body))).toEqual({ motivo: 'sin stock' });
   });
 
+  it('loads the order with its history, read from the audit trail (D-ORD-06)', async () => {
+    const steps = [{ estado: 'RECIBIDO', desde: null, fecha: new Date().toISOString(), nombre: 'Entró el pedido', motivo: null, persona: null }];
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'o-1', estado: 'RECIBIDO' })).mockResolvedValueOnce(ok(steps));
+    const body = await toResponse(
+      await runRoute(orderLoader, { request: await authedRequest('http://app.test/panel/pedidos/o-1'), params: { lang: 'es', id: 'o-1' }, context: {} }),
+    ).json();
+    expect(body.history).toEqual(steps);
+    expect(vi.mocked(fetch).mock.calls[2][0]).toBe('http://api.test/pedidos/o-1/historial');
+  });
+
   it('turns a missing order into a 404', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 404 }));
     await expect(

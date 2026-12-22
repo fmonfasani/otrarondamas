@@ -22,6 +22,7 @@ import {
   stockReturns,
 } from './order-states';
 import { OrderEventsService } from './order-events.service';
+import { orderHistory } from './order-history';
 import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 
 /**
@@ -294,6 +295,31 @@ export class OrdersService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /** SSD-ORD-001 D-ORD-06 A: the steps of one order, read from the audit trail. */
+  async history(id: string, companyId: string, viewer: { usuarioId: string; todo: boolean }) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const order = await db.pedido.findUnique({
+      where: { id },
+      select: { id: true, createdAt: true },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado');
+    const rows = await db.auditLog.findMany({
+      where: { entidadAfectada: 'Pedido', entidadId: id },
+      select: {
+        entidadId: true,
+        accion: true,
+        usuarioId: true,
+        createdAt: true,
+        motivo: true,
+        valoresAnteriores: true,
+        valoresPosteriores: true,
+        Usuario: { select: { id: true, nombre: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return orderHistory(order, rows, viewer);
   }
 
   async get(id: string, companyId: string) {
