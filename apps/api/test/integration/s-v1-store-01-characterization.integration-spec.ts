@@ -259,6 +259,8 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await mp.close();
     if (!prisma || !companyA || !companyB) return;
     const companies = [companyA.id, companyB.id];
+    // D-ORD-03: a paid checkout leaves a «PEDIDO_CREADO» audit row, which restricts its business.
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pago.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: companies } } } });
