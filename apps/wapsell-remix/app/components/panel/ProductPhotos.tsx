@@ -11,7 +11,7 @@ const LIGHT_BYTES = 400_000;
  * with the phone uploads fast and weighs little in the store. If the browser cannot, it goes as it
  * is (the API still checks its format and size).
  */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   if (typeof createImageBitmap !== 'function') return file;
   try {
     const bitmap = await createImageBitmap(file);
