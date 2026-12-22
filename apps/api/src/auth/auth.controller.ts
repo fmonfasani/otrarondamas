@@ -46,6 +46,7 @@ import { CompradorService } from './comprador/comprador.service';
 import { GoogleAccountNotFound } from './auth.google.service';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/account.dto';
 import { Public } from './decorators/public.decorator';
+import { LIMITS, RateLimit } from '../common/rate-limit/rate-limit';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { AuthenticatedUser, UserProfile } from './auth.types';
 import { GoogleProfile } from './google.strategy';
@@ -84,7 +85,9 @@ export class AuthController {
     @Optional() private readonly buyers?: CompradorService,
   ) {}
 
+  /** D-IAM-01: 8 attempts per account every 5 minutes; then 429 with Retry-After. */
   @Public()
+  @RateLimit(LIMITS.staffSignIn)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto) {

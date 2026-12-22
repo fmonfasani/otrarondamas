@@ -24,7 +24,10 @@ export type RateLimitRule = {
   name: string;
   limit: number;
   windowMs: number;
-  /** `account`: business slug + e-mail of the body (sign-in); default: the signed-in actor. */
+  /**
+   * `account`: business slug + e-mail of the body (sign-in); the staff sign-in has no slug, so
+   * there it is the e-mail alone. Default: the signed-in actor.
+   */
   by?: 'actor' | 'account';
 };
 
@@ -113,7 +116,7 @@ export class RateLimitGuard implements CanActivate {
 export const RateLimit = (rule: RateLimitRule) =>
   applyDecorators(SetMetadata(RATE_LIMIT_KEY, rule), UseGuards(RateLimitGuard));
 
-/** The limits of the chat and of the customer's sign-in, in one place. */
+/** The limits of the chat and of the sign-ins, in one place. */
 export const LIMITS = {
   send: { name: 'chat-send', limit: 30, windowMs: 60_000 },
   typing: { name: 'chat-typing', limit: 40, windowMs: 60_000 },
@@ -126,4 +129,9 @@ export const LIMITS = {
   conversations: { name: 'chat-open', limit: 20, windowMs: 60_000 },
   signIn: { name: 'customer-sign-in', limit: 8, windowMs: 5 * 60_000, by: 'account' },
   signUp: { name: 'customer-sign-up', limit: 5, windowMs: 5 * 60_000, by: 'account' },
+  /**
+   * D-IAM-01 A: the staff sign-in, per account (e-mail), as the store account. Not per IP: the
+   * panel signs in from the Remix server, so every person would share its one IP.
+   */
+  staffSignIn: { name: 'staff-sign-in', limit: 8, windowMs: 5 * 60_000, by: 'account' },
 } satisfies Record<string, RateLimitRule>;

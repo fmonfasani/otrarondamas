@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loginWithNestJS, validateJWT } from '../app/services/auth.server';
+import { loginWithNestJS, TooManyAttempts, validateJWT } from '../app/services/auth.server';
 
 const originalApiBaseUrl = process.env.API_BASE_URL;
 
@@ -76,5 +76,18 @@ describe('Auth Service', () => {
   it('rejects invalid credentials', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 401 }));
     await expect(loginWithNestJS('test@example.com', 'wrong')).rejects.toThrow('Invalid credentials');
+  });
+
+  it('passes on the wait when the account made too many attempts (D-IAM-01)', async () => {
+    const message = 'Vas muy rápido. Esperá 120 segundos y probá de nuevo.';
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ statusCode: 429, message }), { status: 429 }));
+    const attempt = loginWithNestJS('test@example.com', 'wrong');
+    await expect(attempt).rejects.toBeInstanceOf(TooManyAttempts);
+    await expect(attempt).rejects.toThrow(message);
+  });
+
+  it('has a wait message of its own when the API sent none', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 429 }));
+    await expect(loginWithNestJS('test@example.com', 'wrong')).rejects.toThrow('Esperá unos minutos');
   });
 });
