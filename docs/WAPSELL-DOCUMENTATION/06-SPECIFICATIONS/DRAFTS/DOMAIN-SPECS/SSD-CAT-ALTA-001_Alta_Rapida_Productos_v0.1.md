@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-CAT-ALTA-001 |
 | Versión | 0.1 (esqueleto `ssd-modulo`, vistas con `panel-layout` marco v1.1) |
-| Estado | **DRAFT**. D-ALTA-01 **APROBADA** (2026-12-22). D-ALTA-02..11 **PENDIENTES** (§37.2). Nada implementado |
+| Estado | **DRAFT**. D-ALTA-01, 02, 05, 06, 09 y 10 **APROBADAS** (Owner, 2026-12-22). D-ALTA-03, 04, 07, 08 y 11 **PENDIENTES** (§37.2). Etapa 1 (sin IA) en implementación |
 | Fecha | 2026-12-22 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 (P-CAT-01 «Crear producto») y usa SSD-INV-QR-001 (lector de códigos, identificadores, QR) |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Productos (hoy «Mercadería») |
@@ -530,7 +530,7 @@ flowchart TD
 | L2 Encabezado | Cumple | `PageHeader` |
 | L3 Tabs bajo encabezado | Cumple en CAT-V01 | CAT-V14 no lleva tabs (es un recorrido) |
 | L4 Tabs sin duplicar sidebar | Cumple con D-ALTA-02 A | La B la rompería (dos pestañas para lo mismo) |
-| L5 4–5 KPIs | **Excepción en CAT-V14** | Un recorrido no muestra KPIs; CAT-V01 los conserva. El card va **antes** de los KPIs por pedido expreso del Owner (2026-12-22): desvío del orden del marco a aprobar con D-ALTA-02 |
+| L5 4–5 KPIs | **Excepción en CAT-V14** | Un recorrido no muestra KPIs; CAT-V01 los conserva. El card va **antes** de los KPIs por pedido expreso del Owner (2026-12-22): desvío del orden del marco aprobado con D-ALTA-02 A (2026-12-22) |
 | L6 / L7 Estado y filtros | No aplica en CAT-V14 | — |
 | L8 Marco 7/5 | Cumple en escritorio | Paso 7 / resumen 5 columnas |
 | L9 / L10 Tablas y paginación | No aplica | — |
@@ -690,15 +690,15 @@ journey
 | ID | Pregunta | A | B | C | Estado |
 |---|---|---|---|---|---|
 | D-ALTA-01 | ¿Quién pone la IA? | Wapsell contrata el proveedor y el comercio no configura nada | Cada comercio conecta su cuenta (OpenAI, Anthropic, OpenRouter) | A por defecto y la B para clientes grandes | **A APROBADA** por el Owner el 2026-12-22 («si, vamos con Wapsell pone la IA») |
-| D-ALTA-02 | ¿Cómo queda la pestaña? | Renombrar «Mercadería» a «Productos», primera del grupo, con el card grande antes de los KPIs | Sumar «Productos» además de «Mercadería» | Solo el card dentro de «Mercadería», sin cambiar pestañas | PENDIENTE — sugerida **A** (la B duplica, regla L4) |
+| D-ALTA-02 | ¿Cómo queda la pestaña? | Renombrar «Mercadería» a «Productos», primera del grupo, con el card grande antes de los KPIs | Sumar «Productos» además de «Mercadería» | Solo el card dentro de «Mercadería», sin cambiar pestañas | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
 | D-ALTA-03 | ¿Qué proveedor y modelo? | Anthropic, Claude Opus 5.5 (el más preciso; ~US$ 0,03 por foto) | Anthropic, Claude Haiku 5.5 (~US$ 0,001 por foto; menos preciso) | Elegir con el set de evaluación (§34) entre A y B antes de lanzar | PENDIENTE — sugerida **C** (decidir con fotos reales; A si no se evalúa) |
 | D-ALTA-04 | ¿En qué orden se buscan los datos? | Código primero (catálogo base → Open Food Facts) y la IA solo si falta algo | Siempre IA con la foto | Solo código, sin IA | PENDIENTE — sugerida **A** |
-| D-ALTA-05 | ¿Cómo se guardan los atributos? | Lista libre nombre-valor en el producto (hasta 12) | Atributos fijos por categoría (tablas nuevas) | Solo en la descripción | PENDIENTE — sugerida **A** (la B más adelante, sobre los datos reales) |
-| D-ALTA-06 | ¿Se pide precio en el alta? | Sí: precio y costo en el paso 4, como exige hoy D-CAT-09 A | Guardar sin precio, oculto y «Precio a revisar» (cambia D-CAT-09 a B) | Precio opcional con 0 | PENDIENTE — sugerida **A** |
+| D-ALTA-05 | ¿Cómo se guardan los atributos? | Lista libre nombre-valor en el producto (hasta 12) | Atributos fijos por categoría (tablas nuevas) | Solo en la descripción | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
+| D-ALTA-06 | ¿Se pide precio en el alta? | Sí: precio y costo en el paso 4, como exige hoy D-CAT-09 A | Guardar sin precio, oculto y «Precio a revisar» (cambia D-CAT-09 a B) | Precio opcional con 0 | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
 | D-ALTA-07 | ¿Cupo y cobro? | Cupo mensual incluido (200 lecturas) configurable por negocio desde la consola, sin cobro hasta que exista la facturación de Wapsell | Cobrar por uso desde el día 1 (requiere crear suscripciones y facturación) | Sin límite | PENDIENTE — sugerida **A** |
 | D-ALTA-08 | ¿Cuándo se envían fotos al proveedor? | Solo si el negocio activó «Sugerencias con IA» (se ofrece activarlo la primera vez, con el aviso) | Siempre, con aviso en Términos | Nunca sin confirmar cada foto | PENDIENTE — sugerida **A** |
-| D-ALTA-09 | ¿Categoría sugerida que no existe? | Proponer crearla en el mismo paso, con confirmación | Solo elegir entre las existentes | Crearla sin preguntar | PENDIENTE — sugerida **A** |
-| D-ALTA-10 | ¿QR en el alta? | Interruptor: prendido si no tiene código de barras, apagado si tiene | Siempre crear QR | Nunca en el alta | PENDIENTE — sugerida **A** |
+| D-ALTA-09 | ¿Categoría sugerida que no existe? | Proponer crearla en el mismo paso, con confirmación | Solo elegir entre las existentes | Crearla sin preguntar | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
+| D-ALTA-10 | ¿QR en el alta? | Interruptor: prendido si no tiene código de barras, apagado si tiene | Siempre crear QR | Nunca en el alta | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
 | D-ALTA-11 | ¿Usamos Open Food Facts? | Sí, como segunda fuente por código, citando la fuente (licencia ODbL a revisar) | Solo el catálogo base | Contratar una base comercial (p. ej. GS1) | PENDIENTE — sugerida **A**, previa medición de cobertura con códigos reales |
 
 ## 38. Matriz de trazabilidad
