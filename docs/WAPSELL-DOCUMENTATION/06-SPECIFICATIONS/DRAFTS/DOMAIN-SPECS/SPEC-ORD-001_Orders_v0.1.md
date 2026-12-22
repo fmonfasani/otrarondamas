@@ -6,9 +6,9 @@
 
 | Campo | Valor |
 |---|---|
-| Documento | SSD-ORD-001. El archivo conserva el nombre `SPEC-ORD-001_Orders_v0.1.md`: renombrarlo a `SSD-…` es la decisión pendiente D-ORD-07 (antecedente: D-CASH-16) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-ORD-01..07 **PENDIENTES** (§37.2). Hereda como aprobadas R8-ORD-002, OR-B4-013, OR-B4-049, OR-B4-054, OR-B4-055, P04-V03 y D-ADS-01..03 |
+| Documento | SSD-ORD-001. El archivo conserva el nombre `SPEC-ORD-001_Orders_v0.1.md`: se renombra junto con todos los SPEC al final (D-ORD-07 C, aprobada 2026-12-21) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-ORD-01..07 **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida: D-ORD-04 B, D-ORD-05 B, D-ORD-07 C y el resto A (§37.2); ninguna implementada todavía. Hereda como aprobadas R8-ORD-002, OR-B4-013, OR-B4-049, OR-B4-054, OR-B4-055, P04-V03 y D-ADS-01..03 |
 | Fecha | 2026-12-19 |
 | Dominio | Orders (Pedidos) |
 | Se usa en | **Ambos**: panel del negocio (Pedidos, En vivo, Detalle) y App Cliente (carrito, pago, seguimiento, cancelar, aceptar un cambio, valorar). La entrega a domicilio se especifica en SPEC-FUL-001 |
@@ -22,6 +22,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack de dominios (#508): 17 secciones, sin AS-IS verificado, modelo conceptual en inglés |
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado en el código y en `schema.prisma`, 8 vistas especificadas, Process Intelligence, diagramas Mermaid, 2 BPMN con DI y 7 decisiones nuevas `D-ORD-01..07`. El contenido de 0.1 (invariantes, permisos, UAT, estados, decisiones relacionadas) se conserva en la sección que le corresponde; el modelo conceptual en inglés se reemplaza por el modelo real, con una tabla de equivalencias (§19) |
+| 0.3 | 2026-12-21 | El Owner aprueba D-ORD-01..07 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC): D-ORD-04 B, D-ORD-05 B, D-ORD-07 C y el resto A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía |
 
 ## 2. Resumen ejecutivo
 
@@ -202,11 +203,11 @@ Verificado en `b4c55d9`.
 | Proceso | Cambio | Estado |
 |---|---|---|
 | P-ORD-01 | Guardar el código de atribución en el checkout y capturarlo al crear el pedido | PROPUESTO (adenda P2; dónde guardarlo: D-ORD-05) |
-| P-ORD-01 | Auditoría de creación (`PEDIDO_CREADO`, actor `SYSTEM`) | PENDIENTE (D-ORD-03) |
-| P-ORD-01 | Otros medios de pago (efectivo o transferencia al retirar o recibir) | PENDIENTE (D-ORD-04) |
-| Todos | Eventos `Order*` por el outbox de D2 en la misma transacción | PENDIENTE (D-ORD-02) |
-| Todos | Historial de transiciones consultable sin leer la auditoría general | PENDIENTE (D-ORD-06) |
-| P-ORD-04 | Entrega parcial con cantidades por ítem | PENDIENTE (D-ORD-01) |
+| P-ORD-01 | Auditoría de creación (`PEDIDO_CREADO`, actor `SYSTEM`) | PROPUESTO (D-ORD-03 A, aprobada 2026-12-21) |
+| P-ORD-01 | Otros medios de pago (efectivo o transferencia al retirar o recibir) | FUERA DEL MVP (D-ORD-04 B, aprobada 2026-12-21: solo Mercado Pago) |
+| Todos | Eventos `Order*` por el outbox de D2 en la misma transacción | PROPUESTO (D-ORD-02 A, aprobada 2026-12-21) |
+| Todos | Historial de transiciones consultable sin leer la auditoría general | PROPUESTO (D-ORD-06 A, aprobada 2026-12-21) |
+| P-ORD-04 | Entrega parcial con cantidades por ítem | PROPUESTO (D-ORD-01 A, aprobada 2026-12-21) |
 | Modificar un pedido aceptado | Cambiar ítems después de CONFIRMADO con ajuste y reembolso parcial | Fuera de esta versión (v0.1 lo listaba como «modificaciones») |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -389,8 +390,8 @@ classDiagram
 | `ValoracionPedido` | ORD | EXISTENTE | `schema.prisma:3395` |
 | `PosicionRepartidor`, `PagoRepartidor` | FUL | EXISTENTE | Se especifican en SPEC-FUL-001 |
 | `Empresa.pedidosPausadosHasta` | TEN (campo usado por ORD) | EXISTENTE | — |
-| Historial de transiciones | ORD | PENDIENTE (D-ORD-06) | Hoy vive en `AuditLog` (`PEDIDO_ESTADO`, `CANCELAR_ORDEN`) |
-| `CheckoutPedido.codigoAtribucion` (o equivalente) | CHK | PENDIENTE (D-ORD-05) | La adenda no previó dónde guardar el código entre el carrito y el pago |
+| Historial de transiciones | ORD | PROPUESTO (D-ORD-06 A, aprobada 2026-12-21) | Hoy vive en `AuditLog` (`PEDIDO_ESTADO`, `CANCELAR_ORDEN`) |
+| `CheckoutPedido.codigoAtribucion` (o equivalente) | CHK | PROPUESTO (D-ORD-05 B, aprobada 2026-12-21) | La adenda no previó dónde guardar el código entre el carrito y el pago |
 
 **Equivalencias con el modelo conceptual de v0.1** (que se retira por no coincidir con el código):
 
@@ -1090,7 +1091,7 @@ Ninguno de los cambios pendientes rompe contratos: suman campos, eventos o rutas
 
 Heredadas y aprobadas: R8-ORD-002 (A1 vocabulario, B1 confirmación, D1 cancelación, F1 dueño, K1 ENTREGADO no es venta), OR-B4-013, OR-B4-049 (reserva y salida), OR-B4-054 (repartidores), OR-B4-055 (todo pedido pagado, 3 minutos), P04-V03 (cambio con 24 h), D-SAL-07 (venta al entregar), D-ADS-01..03 (adenda). ADR-005, 006, 007, 008, 009 y 013 siguen como en v0.1.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
