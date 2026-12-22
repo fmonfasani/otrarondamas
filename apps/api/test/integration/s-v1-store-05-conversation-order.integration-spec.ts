@@ -127,6 +127,8 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await prisma.conversation.deleteMany(scope);
     await prisma.cartItem.deleteMany({ where: { Cart: { businessId: company.id } } });
     await prisma.cart.deleteMany(scope);
+    // D-ORD-03: a paid checkout leaves a «PEDIDO_CREADO» audit row, which restricts its business.
+    await prisma.auditLog.deleteMany(scope);
     await prisma.pago.deleteMany(scope);
     await prisma.checkoutPedido.deleteMany(scope);
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: company.id } } });

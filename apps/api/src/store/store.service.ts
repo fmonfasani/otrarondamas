@@ -12,6 +12,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { recordAudit } from '../auditoria/audit-catalog';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -510,6 +511,22 @@ export class StoreService {
         include: { PedidoItem: true },
       });
       await tx.checkoutPedido.update({ where: { id: checkoutId }, data: { pedidoId: order.id } });
+      // SSD-ORD-001 D-ORD-03 A: the order's birth is in the audit trail, with no person (the
+      // system turns the paid checkout into the order). No `estado` in it, on purpose: the
+      // process event log reads every row with an `estado` as a transition (order-event-log.ts),
+      // and the case already starts at Pedido.createdAt.
+      await recordAudit(tx, companyId, null, {
+        accion: 'PEDIDO_CREADO',
+        entidad: 'Pedido',
+        entidadId: order.id,
+        despues: {
+          numero: order.numero,
+          total: Number(order.total),
+          canalOrigen: order.canalOrigen,
+          tipoEntrega: order.tipoEntrega,
+          checkoutId: checkout.id,
+        },
+      });
       if (checkout.conversationId) {
         await tx.conversationAssociation.create({
           data: {
