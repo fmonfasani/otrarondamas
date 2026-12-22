@@ -285,6 +285,40 @@ export function scanBodyFrom(
   return { ok: true, body: { codigo, fuente, claveIdempotencia: key, cantidad } };
 }
 
+/** D-INVQR-09: the API's answer when no product has the code read (404 with this `code`). */
+export const UNKNOWN_CODE = 'CODIGO_NO_ENCONTRADO';
+
+/** A read whose code no product has yet: the count offers to attach it to one (D-INVQR-09). */
+export interface UnknownRead {
+  codigo: string;
+  fuente: ReadSource;
+  cantidad: string;
+}
+
+/** The read that failed, kept so «Asociar y contar» can repeat it. */
+export function unknownReadFrom(form: FormData): UnknownRead {
+  return {
+    codigo: String(form.get('codigo') ?? '').trim(),
+    fuente: READ_SOURCES.find((s) => s.value === form.get('fuente'))?.value ?? 'LECTOR',
+    cantidad: String(form.get('cantidad') ?? '').trim(),
+  };
+}
+
+/**
+ * D-INVQR-09 «Asociar y contar»: the product chosen for an unknown code. The type of code is left
+ * to the API, which tells a manufacturer barcode from the business's own code.
+ */
+export function attachBodyFrom(
+  form: FormData,
+): { ok: true; productoId: string; body: { valor: string } } | { ok: false; message: string } {
+  const productoId = String(form.get('productoId') ?? '');
+  if (!UUID.test(productoId)) return { ok: false, message: 'Elegí el producto al que pertenece el código.' };
+  const valor = String(form.get('codigo') ?? '').trim();
+  if (!valor) return { ok: false, message: 'Volvé a escanear el código.' };
+  if (valor.length > 80) return { ok: false, message: 'El código es demasiado largo.' };
+  return { ok: true, productoId, body: { valor } };
+}
+
 /** Body for PATCH /inventario/sesiones/:id/conteos/:conteoId (a correction, with its reason). */
 export function correctionBodyFrom(
   form: FormData,

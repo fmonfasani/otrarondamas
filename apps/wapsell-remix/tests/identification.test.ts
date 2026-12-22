@@ -13,7 +13,12 @@ import {
   signed,
   type PrintLabel,
   type ReconciliationRow,
+  UNKNOWN_CODE,
+  attachBodyFrom,
+  unknownReadFrom,
 } from '../app/utils/identification';
+import { cameraReaderFor } from '../app/components/panel/InventoryScan';
+import { FEEDBACK, signalRead } from '../app/utils/scan-feedback';
 import { activeNav, navGroups } from '../app/components/panel/AppShell';
 import { action as labelsAction } from '../app/routes/_business.panel.inventario_.etiquetas';
 import { loader as qrLoader } from '../app/routes/_customer.tienda_.$slug_.p.$token';
@@ -195,5 +200,137 @@ describe('routes', () => {
     api.mockResolvedValueOnce(ok({ disponible: false }));
     const notAvailable = await runRoute(qrLoader, { request, params: { slug: 'almacen', token: '7KX9M2QA' }, context: {} });
     expect(notAvailable).toMatchObject({ init: { status: 404 } });
+  });
+});
+
+// D-INVQR-03, 09, 10, 11 (approved by the Owner on 2026-12-22): one scanner for iPhone, Android
+// and the scanner gun; an unknown code can be attached to a product from the count.
+describe('escáner universal', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const PRODUCT = '9c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5';
+  const notFound = (code: string) =>
+    new Response(JSON.stringify({ statusCode: 404, code, message: 'No encontramos un producto con ese código.' }), { status: 404 });
+
+  it('the camera uses the browser reader where there is one, ZXing where not (iPhone), and nothing without https', () => {
+    expect(cameraReaderFor({ secure: true, camera: true, nativeFormats: ['qr_code', 'ean_13'] })).toBe('NAVEGADOR');
+    expect(cameraReaderFor({ secure: true, camera: true, nativeFormats: null })).toBe('LIBRERIA');
+    // A browser that reads barcodes but not QR (some desktops) still needs the library.
+    expect(cameraReaderFor({ secure: true, camera: true, nativeFormats: ['ean_13'] })).toBe('LIBRERIA');
+    expect(cameraReaderFor({ secure: false, camera: true, nativeFormats: ['qr_code'] })).toBe('NINGUNO');
+    expect(cameraReaderFor({ secure: true, camera: false, nativeFormats: null })).toBe('NINGUNO');
+  });
+
+  it('attaching asks for a product and the code, without a type (the API deduces it)', () => {
+    expect(attachBodyFrom(form([['productoId', PRODUCT], ['codigo', ' 7791234567898 ']]))).toEqual({
+      ok: true,
+      productoId: PRODUCT,
+      body: { valor: '7791234567898' },
+    });
+    expect(attachBodyFrom(form([['productoId', 'x'], ['codigo', '779']]))).toMatchObject({ ok: false });
+    expect(attachBodyFrom(form([['productoId', PRODUCT], ['codigo', '  ']]))).toMatchObject({ ok: false });
+    expect(attachBodyFrom(form([['productoId', PRODUCT], ['codigo', 'x'.repeat(81)]]))).toMatchObject({ ok: false });
+    expect(unknownReadFrom(form([['codigo', ' granel-07 '], ['fuente', 'CAMARA'], ['cantidad', '2']]))).toEqual({
+      codigo: 'granel-07',
+      fuente: 'CAMARA',
+      cantidad: '2',
+    });
+    expect(unknownReadFrom(form([['codigo', 'x'], ['fuente', 'OTRA']])).fuente).toBe('LECTOR');
+  });
+
+  it('an unknown code does not count and comes back so the screen can offer to attach it', async () => {
+    const api = stubApi();
+    api.mockResolvedValue(notFound(UNKNOWN_CODE));
+    const response = await postTo(scanAction, 'inventario/sesiones/s-1', [
+      ['intent', 'leer'],
+      ['codigo', '7791234567898'],
+      ['fuente', 'CAMARA'],
+      ['clave', KEY],
+    ]);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      desconocido: { codigo: '7791234567898', fuente: 'CAMARA', cantidad: '' },
+    });
+  });
+
+  it('a replaced or unknown Wapsell QR is an error, not an offer to attach', async () => {
+    const api = stubApi();
+    api.mockResolvedValue(notFound('QR_NO_ENCONTRADO'));
+    const response = await postTo(scanAction, 'inventario/sesiones/s-1', [
+      ['intent', 'leer'],
+      ['codigo', 'WPS-ZZZZ2345'],
+      ['fuente', 'LECTOR'],
+      ['clave', KEY],
+    ]);
+    const body = await response.json();
+    expect(body.ok).toBe(false);
+    expect(body.desconocido).toBeUndefined();
+  });
+
+  it('«Asociar y contar» attaches the code to the product and then counts the read', async () => {
+    const api = stubApi();
+    api.mockResolvedValueOnce(ok({ id: 'i-1' }));
+    api.mockResolvedValueOnce(
+      ok({
+        lectura: { id: 'l', tipo: 'ESCANEO', cantidad: 2, createdAt: '' },
+        producto: { id: PRODUCT, nombre: 'Arroz', codigoInterno: 'A', unidadBase: 'UNIDAD', controlaVencimiento: false },
+        presentacion: null,
+        conteo: { id: 'c', cantidadContada: 2 },
+        aviso: null,
+      }),
+    );
+    const response = await postTo(scanAction, 'inventario/sesiones/s-1', [
+      ['intent', 'asociar'],
+      ['productoId', PRODUCT],
+      ['codigo', '7791234567898'],
+      ['fuente', 'CAMARA'],
+      ['cantidad', '2'],
+      ['clave', KEY],
+    ]);
+    const [attachUrl, attachInit] = api.mock.calls[0];
+    expect(attachUrl).toBe(`http://api.test/catalogo/productos/${PRODUCT}/identificadores`);
+    expect(JSON.parse(String(attachInit?.body))).toEqual({ valor: '7791234567898' });
+    expect(api.mock.calls[1][0]).toMatch(/\/inventario\/sesiones\/.*\/lecturas$/);
+    expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ codigo: '7791234567898', fuente: 'CAMARA', claveIdempotencia: KEY, cantidad: 2 });
+    expect(await response.json()).toMatchObject({ ok: true, message: 'Código asociado. Arroz: 2 contadas.' });
+  });
+
+  it('if attaching fails nothing is counted and the code stays on screen; if only the count fails, it says so', async () => {
+    const api = stubApi();
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 409, message: 'Ese código ya es de otro producto.' }), { status: 409 }));
+    const refused = await postTo(scanAction, 'inventario/sesiones/s-1', [
+      ['intent', 'asociar'],
+      ['productoId', PRODUCT],
+      ['codigo', '7791234567898'],
+      ['fuente', 'LECTOR'],
+      ['clave', KEY],
+    ]);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(await refused.json()).toMatchObject({ ok: false, message: 'Ese código ya es de otro producto.', desconocido: { codigo: '7791234567898' } });
+
+    api.mockReset();
+    api.mockResolvedValueOnce(ok({ id: 'i-1' }));
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 409, message: 'El inventario ya está cerrado.' }), { status: 409 }));
+    const halfway = await postTo(scanAction, 'inventario/sesiones/s-1', [
+      ['intent', 'asociar'],
+      ['productoId', PRODUCT],
+      ['codigo', '7791234567898'],
+      ['fuente', 'LECTOR'],
+      ['clave', KEY],
+    ]);
+    expect((await halfway.json()).message).toMatch(/quedó asociado, pero no se contó/);
+  });
+
+  it('a read that counted beeps once and vibrates short; one that did not, low and longer', () => {
+    expect(FEEDBACK.ok.tones).toHaveLength(1);
+    expect(FEEDBACK.error.tones.length).toBeGreaterThan(1);
+    expect(FEEDBACK.error.tones[0].hz).toBeLessThan(FEEDBACK.ok.tones[0].hz);
+    const vibrate = vi.fn(() => true);
+    vi.stubGlobal('navigator', { vibrate });
+    signalRead('error');
+    expect(vibrate).toHaveBeenCalledWith(FEEDBACK.error.vibrate);
+    // Without vibration (iPhone) and without sound unlocked, nothing breaks.
+    vi.stubGlobal('navigator', {});
+    expect(() => signalRead('ok')).not.toThrow();
   });
 });

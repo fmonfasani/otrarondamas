@@ -106,6 +106,35 @@ export function classifyCode(raw: string): ReadCode | null {
   return { kind: 'text', value: upper };
 }
 
+/** A read that is written as a Wapsell QR (its URL or the printed `WPS-…`), not a bare code. */
+export function looksLikeWapsellQr(raw: string): boolean {
+  return /^(WPS-?|https?:\/\/)/i.test(raw.replace(CONTROL_CHARS, '').trim());
+}
+
+/**
+ * SSD-INV-QR-001 D-INVQR-09: the type and value of an external code read by a scanner, so the
+ * person who attaches it from the count does not have to name it. A GTIN with a right check digit
+ * is its own type (EAN-13, EAN-8, UPC, GTIN-14); anything else is the business's own code. A
+ * Wapsell QR is generated, never attached; a bare token-shaped text is an own code.
+ */
+export function externalCodeOf(
+  raw: string,
+): { ok: true; tipo: GtinType | 'OTRO'; valor: string } | { ok: false; problema: string } {
+  const read = classifyCode(raw);
+  if (!read) return { ok: false, problema: 'Escribí el código.' };
+  if (read.kind === 'gtin') return { ok: true, tipo: read.tipo, valor: read.digits };
+  if (read.kind === 'qr') {
+    if (looksLikeWapsellQr(raw)) {
+      return {
+        ok: false,
+        problema: 'Ese es un QR de Wapsell: se genera desde el producto, no se asocia.',
+      };
+    }
+    return { ok: true, tipo: 'OTRO', valor: read.token };
+  }
+  return { ok: true, tipo: 'OTRO', valor: read.value };
+}
+
 function safeUrl(value: string): URL | null {
   try {
     return new URL(value);

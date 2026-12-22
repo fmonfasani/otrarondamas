@@ -21,8 +21,10 @@ export const EXTERNAL_TYPES = ['EAN13', 'EAN8', 'UPC', 'GTIN14', 'PROVEEDOR', 'O
 export type ExternalType = (typeof EXTERNAL_TYPES)[number];
 
 export class AddIdentifierDto {
+  // D-INVQR-09: left out when the code comes from a scan in the count; the API deduces it.
+  @IsOptional()
   @IsIn(EXTERNAL_TYPES)
-  tipo: ExternalType;
+  tipo?: ExternalType;
 
   @IsString()
   @MaxLength(80)

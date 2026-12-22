@@ -1,7 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma, TipoIdentificador, UnidadBase } from '@prisma/client';
 import type { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
-import { GTIN_TYPES, classifyCode, gtinTypeOf, gtinVariants } from './product-identifiers';
+import {
+  GTIN_TYPES,
+  classifyCode,
+  gtinTypeOf,
+  gtinVariants,
+  looksLikeWapsellQr,
+} from './product-identifiers';
 
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
@@ -45,6 +51,18 @@ const NOT_FOUND =
   'No encontramos un producto con ese código. Revisá que esté cargado en Mercadería.';
 
 /**
+ * Machine-readable reasons for a code that names no product (D-INVQR-09), so the count offers
+ * to attach an unknown code and never offers it for a Wapsell QR:
+ * - CODIGO_NO_ENCONTRADO: a code this business does not have yet; it can be attached;
+ * - QR_NO_ENCONTRADO: a Wapsell QR that is not one of this business's products;
+ * - QR_REEMPLAZADO: a Wapsell QR of this business that was replaced.
+ */
+export type CodeNotFoundReason = 'CODIGO_NO_ENCONTRADO' | 'QR_NO_ENCONTRADO' | 'QR_REEMPLAZADO';
+
+const notFound = (code: CodeNotFoundReason, message = NOT_FOUND) =>
+  new NotFoundException({ code, message });
+
+/**
  * SSD-INV-QR-001 §10.4 — resolves a read code inside one business (the scoped client keeps
  * another business's codes out, UAT-11). Where it looks, in this order:
  * - a Wapsell QR (its URL, `WPS-…` or the bare token): IdentificadorProducto QR_WAPSELL;
@@ -75,11 +93,13 @@ export async function resolveCode(db: CodeReader, raw: string): Promise<Resolved
     const asText = await byText(db, read.token);
     if (asText.length > 0) return pick(asText, read.token);
     if (qr) {
-      throw new NotFoundException(
+      throw notFound(
+        'QR_REEMPLAZADO',
         'Ese QR fue reemplazado: imprimí la etiqueta nueva del producto.',
       );
     }
-    throw new NotFoundException(NOT_FOUND);
+    // A bare token-shaped text may be an own code not loaded yet; a printed QR may not.
+    throw notFound(looksLikeWapsellQr(raw) ? 'QR_NO_ENCONTRADO' : 'CODIGO_NO_ENCONTRADO');
   }
 
   if (read.kind === 'gtin') {
@@ -88,12 +108,13 @@ export async function resolveCode(db: CodeReader, raw: string): Promise<Resolved
     // A number with a right check digit may still be an internal code.
     const asText = await byText(db, read.digits);
     if (asText.length > 0) return pick(asText, read.digits);
-    throw new NotFoundException(NOT_FOUND);
+    throw notFound('CODIGO_NO_ENCONTRADO');
   }
 
   const found = await byText(db, read.value);
   if (found.length > 0) return pick(found, read.value);
-  throw new NotFoundException(NOT_FOUND);
+  // A URL that is not a Wapsell QR reads as text; it is not a code to attach either.
+  throw notFound(looksLikeWapsellQr(raw) ? 'QR_NO_ENCONTRADO' : 'CODIGO_NO_ENCONTRADO');
 }
 
 async function byGtin(db: CodeReader, digits: string): Promise<Candidate[]> {

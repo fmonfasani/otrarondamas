@@ -3,8 +3,10 @@ import {
   TOKEN_ALPHABET,
   TOKEN_LENGTH,
   classifyCode,
+  externalCodeOf,
   gtinVariants,
   isQrToken,
+  looksLikeWapsellQr,
   newQrToken,
   normalizeExternal,
   qrLabelCode,
@@ -99,6 +101,41 @@ describe('SSD-INV-QR-001 — product identifiers', () => {
       expect(normalizeExternal('OTRO', '   ')).toMatchObject({ ok: false });
       expect(normalizeExternal('OTRO', 'X'.repeat(65))).toMatchObject({ ok: false });
       expect(normalizeExternal('QR_WAPSELL', 'ABC')).toMatchObject({ ok: false });
+    });
+  });
+
+  describe('D-INVQR-09: the type of a code attached from the count', () => {
+    it('is the GTIN type for a barcode with a right check digit', () => {
+      expect(externalCodeOf('7791234567898')).toEqual({
+        ok: true,
+        tipo: 'EAN13',
+        valor: '7791234567898',
+      });
+      expect(externalCodeOf('96385074')).toEqual({ ok: true, tipo: 'EAN8', valor: '96385074' });
+      expect(externalCodeOf('036000291452')).toMatchObject({ ok: true, tipo: 'UPC' });
+    });
+
+    it("is the business's own code for anything else, in upper case", () => {
+      expect(externalCodeOf(' granel-07 ')).toEqual({ ok: true, tipo: 'OTRO', valor: 'GRANEL-07' });
+      // 13 digits with a wrong check digit are an own number, not a barcode.
+      expect(externalCodeOf('7791234567899')).toMatchObject({ ok: true, tipo: 'OTRO' });
+      // A bare 8-character code shaped like a token is an own code too.
+      expect(externalCodeOf('ABCD2345')).toEqual({ ok: true, tipo: 'OTRO', valor: 'ABCD2345' });
+    });
+
+    it('refuses a printed Wapsell QR and an empty read', () => {
+      expect(externalCodeOf('WPS-ABCD2345')).toMatchObject({ ok: false });
+      expect(externalCodeOf(qrUrl('https://app.wapsell.com', 'tienda', 'ABCD2345'))).toMatchObject({
+        ok: false,
+      });
+      expect(externalCodeOf('  ')).toMatchObject({ ok: false });
+    });
+
+    it('tells a printed QR or a link from a bare code', () => {
+      expect(looksLikeWapsellQr('WPS-ABCD2345')).toBe(true);
+      expect(looksLikeWapsellQr('https://app.wapsell.com/tienda/x/p/ABCD2345')).toBe(true);
+      expect(looksLikeWapsellQr('ABCD2345')).toBe(false);
+      expect(looksLikeWapsellQr('7791234567898')).toBe(false);
     });
   });
 });

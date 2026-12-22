@@ -378,6 +378,53 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
       await sessions.cancel(company, session.id, user);
     });
 
+    it('D-INVQR-09: an unknown code says why, and once attached from the count it is counted', async () => {
+      const session = await sessions.create(company, user, {});
+      const reasonOf = (codigo: string) =>
+        scan(session.id, codigo).then(
+          () => 'counted',
+          (error: unknown) => {
+            expect(error).toBeInstanceOf(NotFoundException);
+            return ((error as NotFoundException).getResponse() as { code?: string }).code;
+          },
+        );
+      // A manufacturer barcode and an own code the business has not loaded yet can be attached.
+      expect(await reasonOf('7791234567898')).toBe('CODIGO_NO_ENCONTRADO');
+      expect(await reasonOf('granel-' + suffix)).toBe('CODIGO_NO_ENCONTRADO');
+      // A printed Wapsell QR that is not this business's is never offered to attach.
+      expect(await reasonOf('WPS-ZZZZ2345')).toBe('QR_NO_ENCONTRADO');
+
+      // Attached without its type: the API deduces EAN-13 (manufacturer) and own code.
+      const ean = await identification.addIdentifier(
+        company,
+        arroz,
+        { valor: '7791234567898' },
+        user,
+      );
+      expect(ean).toMatchObject({ tipo: 'EAN13', origen: 'FABRICANTE', valor: '7791234567898' });
+      const own = await identification.addIdentifier(
+        company,
+        arroz,
+        { valor: 'granel-' + suffix },
+        user,
+      );
+      expect(own).toMatchObject({
+        tipo: 'OTRO',
+        origen: 'NEGOCIO',
+        valor: ('GRANEL-' + suffix).toUpperCase(),
+      });
+      await expect(
+        identification.addIdentifier(company, arroz, { valor: 'WPS-ZZZZ2345' }, user),
+      ).rejects.toThrow(BadRequestException);
+
+      const counted = await scan(session.id, '7791234567898');
+      expect(counted.producto.id).toBe(arroz);
+      expect((await scan(session.id, 'granel-' + suffix)).conteo.cantidadContada).toBe(2);
+      // Attaching changed no stock (§14 rule 1).
+      expect(await stockOf(arroz)).toBe(15);
+      await sessions.cancel(company, session.id, user);
+    });
+
     it('UAT-09/UAT-10/UAT-12: close takes the theoretical stock and approval adjusts it once, audited', async () => {
       const session = await sessions.create(company, user, { nota: 'Góndola' });
       await scan(session.id, '7790895000997', 26);
