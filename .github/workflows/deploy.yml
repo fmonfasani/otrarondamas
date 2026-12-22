@@ -31,6 +31,8 @@ jobs:
     outputs:
       deploy_sha: ${{ steps.verify.outputs.deploy_sha }}
       scripts_sha256: ${{ steps.scripts.outputs.sha256 }}
+      # 'true' when a newer main commit cancelled this commit's B4: every later job skips.
+      superseded: ${{ steps.verify.outputs.superseded }}
     steps:
       # Unprivileged job: it may read the repository. The exact commit under review is
       # checked out so the deploy scripts and the API helpers come from that commit.
@@ -57,7 +59,24 @@ jobs:
 
           # Always wait for the successful B4 push run on this exact SHA.
           # This removes any dependency on event payload metadata.
-          wait_for_run .github/workflows/b4-verification.yml "$DEPLOY_SHA" 900
+          if ! wait_for_run .github/workflows/b4-verification.yml "$DEPLOY_SHA" 900; then
+            # B4 cancels its in-progress push run when a newer commit lands on main
+            # (cancel-in-progress). That is not a failure of this commit: the newer
+            # commit's own deployment carries it, with its own gates. Only then this
+            # run stands down, deploying nothing. Any other outcome stays a failure.
+            b4_state="$(run_state .github/workflows/b4-verification.yml "$DEPLOY_SHA")"
+            if [[ "$b4_state" == completed:cancelled#* ]]; then
+              compare="$(gh_get "repos/$GITHUB_REPOSITORY/compare/$DEPLOY_SHA...main")"
+              if [[ "$(jq -r '.status' <<< "$compare")" == "ahead" ]] && (( $(jq -r '.ahead_by' <<< "$compare") > 0 )); then
+                main_sha="$(jq -r '.commits[-1].sha' <<< "$compare")"
+                echo "::notice::B4 was cancelled because main moved on to ${main_sha:0:12}; that deployment supersedes this one. Nothing is deployed."
+                echo "superseded=true" >> "$GITHUB_OUTPUT"
+                echo "- B4: cancelled, superseded by \`$main_sha\` — no deployment from this run" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            exit 1
+          fi
           echo "- B4: passed" >> "$GITHUB_STEP_SUMMARY"
 
           # SonarCloud remains available in PR/CI analysis, but is informational
@@ -86,6 +105,7 @@ jobs:
       # hashes, so that job never checks out code nor reads files through the API.
       - name: Package trusted deployment scripts
         id: scripts
+        if: steps.verify.outputs.superseded != 'true'
         run: |
           set -Eeuo pipefail
           for script in deploy-docker.sh deploy-web.sh; do
@@ -94,6 +114,7 @@ jobs:
           done
           echo "sha256=$(cat scripts/deploy-docker.sh scripts/deploy-web.sh | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        if: steps.verify.outputs.superseded != 'true'
         with:
           name: deploy-scripts
           path: |
@@ -110,7 +131,8 @@ jobs:
       github.repository == 'fmonfasani/otrarondamas' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.gates.result == 'success'
+      needs.gates.result == 'success' &&
+      needs.gates.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -141,7 +163,8 @@ jobs:
       github.repository == 'fmonfasani/otrarondamas' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.gates.result == 'success'
+      needs.gates.result == 'success' &&
+      needs.gates.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -172,7 +195,8 @@ jobs:
       github.repository == 'fmonfasani/otrarondamas' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.gates.result == 'success'
+      needs.gates.result == 'success' &&
+      needs.gates.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -201,7 +225,8 @@ jobs:
       github.repository == 'fmonfasani/otrarondamas' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.gates.result == 'success'
+      needs.gates.result == 'success' &&
+      needs.gates.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -239,6 +264,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.gates.result == 'success' &&
+      needs.gates.outputs.superseded != 'true' &&
       needs.api-quality.result == 'success' &&
       needs.security.result == 'success' &&
       needs.web-quality.result == 'success'
