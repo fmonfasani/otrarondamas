@@ -29,6 +29,10 @@ export const itemFields = {
   contenido: true,
   categoria: true,
   subcategoria: true,
+  fabricante: true,
+  codigoFabricante: true,
+  categoriaProveedor: true,
+  subcategoriaProveedor: true,
   presentaciones: true,
 } satisfies Prisma.CatalogoBaseItemSelect;
 

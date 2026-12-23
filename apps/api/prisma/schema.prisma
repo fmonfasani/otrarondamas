@@ -766,6 +766,7 @@ model Empresa {
   PedidoWapsell           PedidoWapsell[]
   DevTicket               DevTicket[]
   PropuestaCatalogoBase   PropuestaCatalogoBase[]
+  EquivalenciaCategoria   EquivalenciaCategoria[]
   CreatorBookmark         CreatorBookmark[]
   CreatorBlock            CreatorBlock[]
   /// SSD-INV-QR-001: product identification, label printing and inventory by scanning.
@@ -851,20 +852,21 @@ model Entrega {
 }
 
 model Familia {
-  id                String              @id @default(uuid())
-  businessId        String
-  nombre            String
-  prefijo           String              @db.Char(3)
-  activo            Boolean             @default(true)
+  id                    String                  @id @default(uuid())
+  businessId            String
+  nombre                String
+  prefijo               String                  @db.Char(3)
+  activo                Boolean                 @default(true)
   /// F1 (Owner 2026-12-11): manual order in the panel and the store; ties go by name.
-  orden             Int                 @default(0)
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  Empresa           Empresa             @relation(fields: [businessId], references: [id])
-  Producto          Producto[]
-  ReglaFidelizacion ReglaFidelizacion[]
-  Subfamilia        Subfamilia[]
-  Oferta            Oferta[]
+  orden                 Int                     @default(0)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  Empresa               Empresa                 @relation(fields: [businessId], references: [id])
+  Producto              Producto[]
+  ReglaFidelizacion     ReglaFidelizacion[]
+  Subfamilia            Subfamilia[]
+  Oferta                Oferta[]
+  EquivalenciaCategoria EquivalenciaCategoria[]
 
   @@unique([businessId, nombre])
   @@unique([businessId, prefijo])
@@ -1733,21 +1735,22 @@ model RoleTemplate {
 }
 
 model Subfamilia {
-  id                String              @id @default(uuid())
-  businessId        String
-  familiaId         String
-  nombre            String
-  prefijo           String              @db.Char(3)
-  activo            Boolean             @default(true)
+  id                    String                  @id @default(uuid())
+  businessId            String
+  familiaId             String
+  nombre                String
+  prefijo               String                  @db.Char(3)
+  activo                Boolean                 @default(true)
   /// F1 (Owner 2026-12-11): manual order in the panel and the store; ties go by name.
-  orden             Int                 @default(0)
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  Producto          Producto[]
-  ReglaFidelizacion ReglaFidelizacion[]
-  Empresa           Empresa             @relation(fields: [businessId], references: [id])
-  Familia           Familia             @relation(fields: [businessId, familiaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Tipo              Tipo[]
+  orden                 Int                     @default(0)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  Producto              Producto[]
+  ReglaFidelizacion     ReglaFidelizacion[]
+  Empresa               Empresa                 @relation(fields: [businessId], references: [id])
+  Familia               Familia                 @relation(fields: [businessId, familiaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Tipo                  Tipo[]
+  EquivalenciaCategoria EquivalenciaCategoria[]
 
   @@unique([familiaId, nombre])
   @@unique([familiaId, prefijo])
@@ -3458,29 +3461,57 @@ model CatalogoBase {
 
 /// One product of a base catalog. No price and no cost: those belong to each business.
 model CatalogoBaseItem {
-  id             String       @id @default(uuid())
-  catalogoId     String
-  gtin           String?
-  nombre         String
-  marca          String?
-  unidadBase     UnidadBase   @default(UNIDAD)
+  id                    String       @id @default(uuid())
+  catalogoId            String
+  gtin                  String?
+  nombre                String
+  marca                 String?
+  unidadBase            UnidadBase   @default(UNIDAD)
   /// What it holds, as printed (500 ml, 1 kg).
-  contenido      String?
-  categoria      String
-  subcategoria   String?
+  contenido             String?
+  /// The Wapsell standard category (D-CATB-02 step 1): what a business maps to its own.
+  categoria             String
+  subcategoria          String?
+  /// D-CATB-01: who makes it (Arcor, Mondelez…) and its code there (the maker's SKU).
+  fabricante            String?
+  codigoFabricante      String?
+  /// D-CATB-02: the category as the maker or supplier publishes it, kept next to Wapsell's.
+  categoriaProveedor    String?
+  subcategoriaProveedor String?
   /// [{ nombre, factor, gtin }] — its presentations (pack x6…).
-  presentaciones Json         @default("[]")
-  orden          Int          @default(0)
+  presentaciones        Json         @default("[]")
+  orden                 Int          @default(0)
   /// F1e E4: the catalog version in which its content last changed (a business that copied an
   /// older version gets «hay una actualización»).
-  versionCambio  Int          @default(1)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  Catalogo       CatalogoBase @relation(fields: [catalogoId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  versionCambio         Int          @default(1)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  Catalogo              CatalogoBase @relation(fields: [catalogoId], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
   @@unique([catalogoId, gtin])
   @@index([catalogoId, orden])
   @@index([gtin])
+}
+
+/// D-CATB-02 step 2 (Owner 2026-12-23) — where a business puts a Wapsell standard category of the
+/// base catalogs: one of its own Familia + Subfamilia (D-CATB-03). Saved the first time it adopts
+/// from that category (found by name, created, or chosen) and reused after that.
+model EquivalenciaCategoria {
+  id           String     @id @default(uuid())
+  businessId   String
+  /// The Wapsell category, trimmed and in lower case.
+  categoria    String
+  /// Its subcategory, trimmed and in lower case; '' when it has none.
+  subcategoria String     @default("")
+  familiaId    String
+  subfamiliaId String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  Empresa      Empresa    @relation(fields: [businessId], references: [id])
+  Familia      Familia    @relation(fields: [businessId, familiaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Subfamilia   Subfamilia @relation(fields: [businessId, subfamiliaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, categoria, subcategoria])
 }
 
 enum TipoCatalogoBase {

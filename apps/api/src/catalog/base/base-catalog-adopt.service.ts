@@ -11,6 +11,12 @@ import { CatalogStructureService } from '../catalog-structure.service';
 import { GENERAL_NAME, GENERAL_PREFIX, nextInternalCode } from '../catalog-codes';
 import type { BasePresentation } from './base-catalog-sheet';
 import type { AdoptBaseItemsDto } from './base-catalog.dto';
+import {
+  equivalenceKey,
+  keyText,
+  saveEquivalence,
+  savedEquivalence,
+} from './base-catalog-equivalences';
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type Chain = {
@@ -31,6 +37,10 @@ const isUnique = (error: unknown) =>
  * is the business's: its category is found by name or created, its presentations come along, and
  * it remembers the base item and version (for E4's notice). Not published in the store until the
  * business does it. Products it already has (same barcode or already copied) are skipped.
+ *
+ * D-CATB (Owner 2026-12-23): the category goes where the owner chose, else where the business saved
+ * it before, else by name (found or created) — and that place is saved for next time. With a
+ * distributor, each copy gets it as its usual supplier (ProductoProveedor).
  */
 @Injectable()
 export class BaseCatalogAdoptService {
@@ -53,6 +63,20 @@ export class BaseCatalogAdoptService {
     });
     if (items.length !== wanted.size)
       throw new BadRequestException('Algún producto ya no está en el catálogo base.');
+    // D-CATB-01: the distributor must be one of this business's suppliers.
+    const supplier = dto.proveedorId
+      ? await db.proveedor.findFirst({
+          where: { id: dto.proveedorId },
+          select: { id: true, nombre: true },
+        })
+      : null;
+    if (dto.proveedorId && !supplier) throw new NotFoundException('Proveedor no encontrado');
+    const chosen = new Map(
+      (dto.equivalencias ?? []).map((e) => [
+        keyText(equivalenceKey(e.categoria, e.subcategoria)),
+        { familiaId: e.familiaId, subfamiliaId: e.subfamiliaId },
+      ]),
+    );
 
     // What the business already has: by barcode, or copied before.
     const gtins = items.flatMap((i) => (i.gtin ? [i.gtin] : []));
@@ -80,9 +104,13 @@ export class BaseCatalogAdoptService {
     // Categories first (each in its own transaction, like the panel does).
     const chains = new Map<string, Chain>();
     for (const item of toCopy) {
-      const key = `${item.categoria.toLowerCase()}|${(item.subcategoria ?? '').toLowerCase()}`;
-      if (!chains.has(key))
-        chains.set(key, await this.chainFor(db, companyId, item.categoria, item.subcategoria));
+      const key = equivalenceKey(item.categoria, item.subcategoria);
+      const text = keyText(key);
+      if (!chains.has(text))
+        chains.set(
+          text,
+          await this.chainFor(db, companyId, item.categoria, item.subcategoria, chosen.get(text)),
+        );
     }
 
     // Barcodes of presentations already used in the business stay off the copy.
@@ -104,7 +132,7 @@ export class BaseCatalogAdoptService {
         let count = 0;
         for (const item of toCopy) {
           const chain = chains.get(
-            `${item.categoria.toLowerCase()}|${(item.subcategoria ?? '').toLowerCase()}`,
+            keyText(equivalenceKey(item.categoria, item.subcategoria)),
           ) as Chain;
           if (!codes.has(chain.prefijo)) {
             codes.set(
@@ -151,6 +179,17 @@ export class BaseCatalogAdoptService {
               },
             });
           }
+          if (supplier) {
+            // D-CATB-01: its usual distributor. Its cost and code there come with the first purchase.
+            await tx.productoProveedor.create({
+              data: {
+                businessId: companyId,
+                productoId: product.id,
+                proveedorId: supplier.id,
+                habitual: true,
+              },
+            });
+          }
           await recordAudit(tx, companyId, userId, {
             accion: 'PRODUCTO_CREADO',
             entidad: 'Producto',
@@ -160,7 +199,12 @@ export class BaseCatalogAdoptService {
               codigoInterno,
               costo: product.costo,
               precioMinorista: product.precioMinorista,
-              origen: { catalogoBase: catalog.nombre, version: catalog.version },
+              origen: {
+                catalogoBase: catalog.nombre,
+                version: catalog.version,
+                fabricante: item.fabricante,
+              },
+              ...(supplier ? { proveedor: supplier.nombre } : {}),
             },
           });
           count++;
@@ -176,8 +220,68 @@ export class BaseCatalogAdoptService {
     }
   }
 
-  /** The category chain by name, created when missing (inactive ones are not reused). */
+  /**
+   * The category chain: the owner's choice, else the saved equivalence, else by name (created when
+   * missing). Inactive ones are not reused. The place it lands is saved (D-CATB-02).
+   */
   private async chainFor(
+    db: ScopedDb,
+    companyId: string,
+    categoria: string,
+    subcategoria: string | null,
+    choice: { familiaId: string; subfamiliaId: string } | undefined,
+  ): Promise<Chain> {
+    const key = equivalenceKey(categoria, subcategoria);
+    const target = choice ?? (await savedEquivalence(db, key));
+    const chain = target
+      ? await this.chainAt(db, target, Boolean(choice))
+      : await this.chainByName(db, companyId, categoria, subcategoria);
+    await saveEquivalence(db, companyId, key, {
+      familiaId: chain.familiaId,
+      subfamiliaId: chain.subfamiliaId,
+    });
+    return chain;
+  }
+
+  /** The chain at a Familia + Subfamilia of the business (chosen now, or saved before). */
+  private async chainAt(
+    db: ScopedDb,
+    target: { familiaId: string; subfamiliaId: string },
+    chosenNow: boolean,
+  ): Promise<Chain> {
+    const [family, sub] = await Promise.all([
+      db.familia.findFirst({
+        where: { id: target.familiaId },
+        select: { id: true, nombre: true, prefijo: true, activo: true },
+      }),
+      db.subfamilia.findFirst({
+        where: { id: target.subfamiliaId },
+        select: { id: true, nombre: true, familiaId: true, activo: true },
+      }),
+    ]);
+    if (!family || !sub || sub.familiaId !== family.id) {
+      // Only a choice sent now can be wrong; a saved one points to the business's own rows (FK).
+      throw new BadRequestException(
+        chosenNow
+          ? 'Esa subcategoría no es de esa categoría de tu Mercadería.'
+          : 'La categoría guardada ya no existe; elegí otra.',
+      );
+    }
+    if (!family.activo) {
+      throw new ConflictException(
+        `La categoría «${family.nombre}» está desactivada: activala para copiar sus productos.`,
+      );
+    }
+    if (!sub.activo) {
+      throw new ConflictException(
+        `La subcategoría «${sub.nombre}» está desactivada: activala para copiar sus productos.`,
+      );
+    }
+    return this.generalOf(db, family, sub);
+  }
+
+  /** The category chain by name, created when missing (inactive ones are not reused). */
+  private async chainByName(
     db: ScopedDb,
     companyId: string,
     categoria: string,
@@ -214,6 +318,15 @@ export class BaseCatalogAdoptService {
       const created = await this.structure.createSubcategory(db, companyId, family.id, subName);
       sub = { id: created.id, nombre: created.nombre, prefijo: created.prefijo, activo: true };
     }
+    return this.generalOf(db, family, sub);
+  }
+
+  /** Tipo and Subtipo stay «General» (D-CATB-03). */
+  private async generalOf(
+    db: ScopedDb,
+    family: { id: string; prefijo: string },
+    sub: { id: string; nombre: string },
+  ): Promise<Chain> {
     const tipo = await db.tipo.findFirst({
       where: { subfamiliaId: sub.id, prefijo: GENERAL_PREFIX },
       select: { id: true },
