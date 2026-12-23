@@ -4,7 +4,7 @@
 **Fecha:** 2026-12-23
 **Decide:** Owner (respuestas en sesión del 2026-12-23)
 **Dominio:** Catálogo (F1e, catálogos base) · relación con Compras (`Proveedor`, `ProductoProveedor`)
-**Estado:** APROBADO por el Owner · implementación en `feat/catalogo-base-proveedor-equivalencias`
+**Estado:** APROBADO por el Owner · implementado en `main` (PR #671, merge `e83376b`)
 
 ## Contexto (AS-IS verificado en código, `main` @ 0950453)
 
@@ -41,9 +41,9 @@ La equivalencia apunta a **Familia + Subfamilia**. Tipo y Subtipo quedan en «Ge
 - Copiar el fabricante a `Producto` o filtrar Mercadería por fabricante.
 - Precios en el catálogo base (sigue la regla F1e: sin precio ni costo).
 
-## Implementación (rama `feat/catalogo-base-proveedor-equivalencias`, base `main` @ 0950453)
+## Implementación (PR #671, commit `604b4e4`, merge `e83376b` en `main`)
 
-Estado: implementado y probado localmente · **sin commit, sin push, sin deploy** (pendiente de autorización).
+Estado: mergeado a `main` el 2026-12-23 · CI en verde sobre `604b4e4` · **sin deploy** y sin catálogos cargados en producción (pendiente de autorización).
 
 | Dimensión | Qué cambia |
 |---|---|
@@ -59,4 +59,5 @@ Pruebas ejecutadas (Postgres 16 local, roles `wapsell_app`/`wapsell_system` de `
 - Integración: `p45`–`p49-catalogo-base*` 17/17; `p18-10-rls-por-negocio`, `t12-4a-business-id-rls`, `tenant-isolation` 17/17. Nuevo: `p49-catalogo-base-proveedor-equivalencias.integration-spec.ts` (5 casos, incluidos los negativos de otro negocio y de RLS).
 - Unitarias API: `src/catalog/base`, `company-scope.extension.spec.ts` 16/16. Build API OK. `prisma migrate diff --exit-code` 0.
 - Web: typecheck OK, lint OK, `npm test` 875/875, build OK.
-- No ejecutado: la suite completa de integración de CI, E2E de Playwright y verificación visual de la pantalla.
+- CI sobre `604b4e4` (PR #671): B4 shadow y enforce 1–3/3, `api-verification` (ambos modos), `b3-tenant-isolation`, API Lint and Type Check, `test (22)`, Remix Quality Gates, CI Script Verification y SonarCloud en verde.
+- No ejecutado: E2E de Playwright, verificación visual de la pantalla y verificación en el entorno desplegado.
