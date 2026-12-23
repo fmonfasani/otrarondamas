@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { Bike, Clock, CreditCard, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from 'lucide-react';
-import { SampleTag } from '~/components/tiendas/TiendasParts';
-import { ratingLabel, storeSample, trackP02 } from '~/utils/tiendas';
+import { trackP02 } from '~/utils/tiendas';
 import { ratingsHeadline, starsText, type StoreRatings } from '~/utils/ratings';
 
 export const PROFILE_TABS = [
@@ -39,9 +38,8 @@ const deliveryText = (e: { envio: boolean; retiro: boolean }) =>
 
 /** P02-05 Perfil de tienda — the store's card on top and its tabs (Excel v2 P02-V14 / P03-V01). */
 export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ store: ProfileStore; tab: ProfileTab; ratings?: StoreRatings | null }>) {
-  const sample = storeSample(store.slug);
-  // P04-V05: real ratings replace the sample once the store has any.
-  const real = ratings ? ratingsHeadline(ratings) : null;
+  // P04-V05: the stars of its delivered orders; without any, the header says nothing about them.
+  const stars = ratings ? ratingsHeadline(ratings) : null;
   const base = `/tienda/${store.slug}`;
   const entrega = store.entrega ?? { envio: false, retiro: true };
   useEffect(() => trackP02('store_profile_viewed', { tienda: store.slug, tab }), [store.slug, tab]);
@@ -52,20 +50,11 @@ export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ st
         <h1 id="wt-profile-name">{store.nombre}</h1>
         {store.contacto?.descripcion ? <p className="wt-profile__desc">{store.contacto.descripcion}</p> : null}
         <ul className="wt-profile__facts">
-          <li>
-            {real ? (
-              <>
-                <Star size={15} aria-hidden="true" /> {real}
-              </>
-            ) : (
-              <>
-                <Star size={15} aria-hidden="true" /> {ratingLabel(sample.rating)} <span>({sample.opiniones} opiniones)</span> <SampleTag />
-              </>
-            )}
-          </li>
-          <li>
-            <Clock size={15} aria-hidden="true" /> {sample.etaMin}–{sample.etaMax} min <SampleTag />
-          </li>
+          {stars ? (
+            <li>
+              <Star size={15} aria-hidden="true" /> {stars}
+            </li>
+          ) : null}
           <li>
             <Bike size={15} aria-hidden="true" /> {deliveryText(entrega)}
           </li>

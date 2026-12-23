@@ -15,6 +15,9 @@ export type ExplorerStore = {
   ofertas: number;
   /** Step 4: the confirmed place (rounded to the zone when the Owner chose so); null = not on the map. */
   ubicacion?: { lat: number; lng: number; zona: boolean } | null;
+  /** OR-B4-064: how it delivers and what its customers said, only when the API says so. */
+  entrega?: { envio: boolean; retiro: boolean };
+  valoracion?: { promedio: number; opiniones: number } | null;
 };
 
 export type ExplorerProduct = {
