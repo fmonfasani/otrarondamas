@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
+import type { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
@@ -15,12 +16,23 @@ export const DEFAULT_WEB_APP_URL = 'https://app.wapsell.com';
 
 export const INVALID_RESET_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.';
 
+/** The recovery links of a buyer, among their other links (CompradorToken.tipo). */
+export const BUYER_RESET = 'RECUPERAR_CLAVE';
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
+const ACCOUNT = { id: true, nombre: true, email: true, activo: true } as const;
+
+/** Still good: neither used nor expired. */
+const isOpen = (link: { usedAt: Date | null; expiresAt: Date }, now: Date) =>
+  !link.usedAt && link.expiresAt > now;
+
 /**
- * Staff password recovery (Figma "Recuperar contraseña" → "Revisa tu correo" →
- * "Nueva contraseña"). The request never reveals whether an account exists; the link is
- * single-use, expires in one hour and only its hash is stored.
+ * Password recovery (Figma "Recuperar contraseña" → "Revisa tu correo" → "Nueva contraseña"), for
+ * whoever signs in with that email: the work account, the buyer account (ADR-IDN-008), or both,
+ * since the inbox proves both and people have one password for one email. The request never reveals
+ * whether an account exists; the link is single-use, expires in one hour and only its hash is
+ * stored.
  */
 @Injectable()
 export class PasswordResetService {
@@ -33,51 +45,74 @@ export class PasswordResetService {
 
   /** Always resolves the same way, whether the account exists or not. */
   async requestReset(rawEmail: string, now: Date = new Date()): Promise<void> {
-    // Same lookup as login (AuthService.verifyCredentials): exact, unique email.
+    // Same lookups as the sign-in: the work account by its exact email, the buyer in lower case.
     const email = rawEmail.trim();
-    const usuario = await this.prisma.usuario.findUnique({
-      where: { email },
-      select: { id: true, nombre: true, email: true, activo: true },
-    });
-    if (!usuario || !usuario.activo) return;
-
-    const recent = await this.prisma.passwordResetToken.findFirst({
-      where: {
-        usuarioId: usuario.id,
-        createdAt: { gt: new Date(now.getTime() - PASSWORD_RESET_COOLDOWN_MS) },
-      },
-      select: { id: true },
-    });
-    if (recent) return;
+    const [usuario, comprador] = await Promise.all([
+      this.prisma.usuario.findUnique({ where: { email }, select: ACCOUNT }),
+      this.prisma.comprador.findUnique({ where: { email: email.toLowerCase() }, select: ACCOUNT }),
+    ]);
+    const work = usuario?.activo ? usuario : null;
+    const buyer = comprador?.activo ? comprador : null;
+    const person = work ?? buyer;
+    if (!person || (await this.justAsked(work?.id, buyer?.id, now))) return;
 
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.$transaction([
+    const link = {
+      tokenHash: hashToken(token),
+      // Same clock as the cooldown check above.
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
+    };
+    await this.prisma.$transaction(async (tx) => {
       // Only the newest link works.
-      this.prisma.passwordResetToken.updateMany({
-        where: { usuarioId: usuario.id, usedAt: null },
-        data: { usedAt: now },
-      }),
-      this.prisma.passwordResetToken.create({
-        data: {
-          usuarioId: usuario.id,
-          tokenHash: hashToken(token),
-          // Same clock as the cooldown check above.
-          createdAt: now,
-          expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
-        },
-      }),
-    ]);
+      if (work) {
+        await tx.passwordResetToken.updateMany({
+          where: { usuarioId: work.id, usedAt: null },
+          data: { usedAt: now },
+        });
+        await tx.passwordResetToken.create({ data: { usuarioId: work.id, ...link } });
+      }
+      if (buyer) {
+        await tx.compradorToken.updateMany({
+          where: { compradorId: buyer.id, tipo: BUYER_RESET, usedAt: null },
+          data: { usedAt: now },
+        });
+        await tx.compradorToken.create({
+          data: { compradorId: buyer.id, tipo: BUYER_RESET, ...link },
+        });
+      }
+    });
 
     const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
-    const link = `${base}/es/auth/nueva-contrasena?token=${encodeURIComponent(token)}`;
     const sent = await this.email.send(
-      usuario.email,
+      person.email,
       'Recupera tu acceso a Wapsell',
-      resetEmailHtml(usuario.nombre, link),
+      resetEmailHtml(
+        person.nombre,
+        `${base}/es/auth/nueva-contrasena?token=${encodeURIComponent(token)}`,
+      ),
     );
     if (!sent) {
-      this.logger.error(`Password reset email could not be sent (usuario ${usuario.id})`);
+      this.logger.error(
+        `Password reset email could not be sent (${work ? 'usuario' : 'comprador'} ${person.id})`,
+      );
     }
+  }
+
+  /** Whether one of these accounts asked for a link less than a minute ago. */
+  private async justAsked(
+    usuarioId: string | undefined,
+    compradorId: string | undefined,
+    now: Date,
+  ) {
+    const createdAt = { gt: new Date(now.getTime() - PASSWORD_RESET_COOLDOWN_MS) };
+    const [work, buyer] = await Promise.all([
+      usuarioId ? this.prisma.passwordResetToken.count({ where: { usuarioId, createdAt } }) : 0,
+      compradorId
+        ? this.prisma.compradorToken.count({ where: { compradorId, tipo: BUYER_RESET, createdAt } })
+        : 0,
+    ]);
+    return work + buyer > 0;
   }
 
   /**
@@ -118,35 +153,77 @@ export class PasswordResetService {
 
   /** Sets a new password from a valid link and consumes it. */
   async resetPassword(token: string, password: string, now: Date = new Date()): Promise<void> {
-    const record = await this.prisma.passwordResetToken.findUnique({
-      where: { tokenHash: hashToken(token) },
-      select: {
-        id: true,
-        usuarioId: true,
-        expiresAt: true,
-        usedAt: true,
-        Usuario: { select: { activo: true } },
-      },
-    });
-    if (!record || record.usedAt || record.expiresAt <= now || !record.Usuario.activo) {
-      throw new BadRequestException(INVALID_RESET_LINK);
-    }
+    const where = { tokenHash: hashToken(token) };
+    const [workLink, buyerLink] = await Promise.all([
+      this.prisma.passwordResetToken.findUnique({
+        where,
+        include: { Usuario: { select: { activo: true } } },
+      }),
+      this.prisma.compradorToken.findUnique({
+        where,
+        include: { Comprador: { select: { activo: true, emailVerificadoAt: true } } },
+      }),
+    ]);
+    const work = workLink?.Usuario.activo && isOpen(workLink, now) ? workLink : null;
+    const buyer =
+      buyerLink?.tipo === BUYER_RESET && buyerLink.Comprador.activo && isOpen(buyerLink, now)
+        ? buyerLink
+        : null;
+    if (!work && !buyer) throw new BadRequestException(INVALID_RESET_LINK);
 
     const passwordHash = await bcrypt.hash(password, 10);
     await this.prisma.$transaction(async (tx) => {
-      // Compare-and-set: two concurrent submissions of the same link cannot both win.
-      const consumed = await tx.passwordResetToken.updateMany({
-        where: { id: record.id, usedAt: null },
-        data: { usedAt: now },
-      });
-      if (consumed.count !== 1) throw new BadRequestException(INVALID_RESET_LINK);
-      await tx.usuario.update({ where: { id: record.usuarioId }, data: { passwordHash } });
-      await tx.passwordResetToken.updateMany({
-        where: { usuarioId: record.usuarioId, usedAt: null },
-        data: { usedAt: now },
-      });
+      if (work) await resetWork(tx, work, passwordHash, now);
+      if (buyer) await resetBuyer(tx, buyer, passwordHash, now);
     });
   }
+}
+
+/**
+ * The new password of a work account; its link is used up. Compare-and-set: two concurrent
+ * submissions of the same link cannot both win.
+ */
+async function resetWork(
+  tx: Prisma.TransactionClient,
+  link: { id: string; usuarioId: string },
+  passwordHash: string,
+  now: Date,
+) {
+  const used = await tx.passwordResetToken.updateMany({
+    where: { id: link.id, usedAt: null },
+    data: { usedAt: now },
+  });
+  if (used.count !== 1) throw new BadRequestException(INVALID_RESET_LINK);
+  await tx.usuario.update({ where: { id: link.usuarioId }, data: { passwordHash } });
+  await tx.passwordResetToken.updateMany({
+    where: { usuarioId: link.usuarioId, usedAt: null },
+    data: { usedAt: now },
+  });
+}
+
+/**
+ * The same for a buyer. The link also proves the email: an account that never confirmed it is
+ * theirs from now on, and every other link sent before stops working.
+ */
+async function resetBuyer(
+  tx: Prisma.TransactionClient,
+  link: { id: string; compradorId: string; Comprador: { emailVerificadoAt: Date | null } },
+  passwordHash: string,
+  now: Date,
+) {
+  const used = await tx.compradorToken.updateMany({
+    where: { id: link.id, usedAt: null },
+    data: { usedAt: now },
+  });
+  if (used.count !== 1) throw new BadRequestException(INVALID_RESET_LINK);
+  await tx.comprador.update({
+    where: { id: link.compradorId },
+    data: { passwordHash, emailVerificadoAt: link.Comprador.emailVerificadoAt ?? now },
+  });
+  await tx.compradorToken.updateMany({
+    where: { compradorId: link.compradorId, usedAt: null },
+    data: { usedAt: now },
+  });
 }
 
 const escapeHtml = (value: string) =>
