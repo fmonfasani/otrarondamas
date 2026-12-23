@@ -260,6 +260,7 @@ flowchart LR
 | BR-IAM-024 | Login del personal con límite de intentos | — | PROPUESTO (D-IAM-01 A, aprobada 2026-12-21) |
 | BR-IAM-025 | ASISTENTE_LOCAL es alias de VENDEDOR hasta el 2026-12-31; las invitaciones nuevas crean VENDEDOR | `ASISTENTE_LOCAL_ALIAS_DEADLINE` | EXISTENTE (después: D-IAM-06) |
 | BR-IAM-026 | El email que da Facebook no prueba nada: la primera vez, un código enviado a ese email (30 minutos, 5 intentos, 10 por día) une o crea la cuenta; antes de eso no se guarda ningún dato (OR-B4-061) | `facebook-login.service.ts` | EXISTENTE |
+| BR-IAM-027 | Quien fue dado de baja de un equipo sigue en Wapsell como comprador: con Google entra a su cuenta de comprador y la cuenta de trabajo no abre nada. Su persona se une con el enlace enviado al email, nunca con la contraseña anterior; desde «Vendé en Wapsell» se le pide otro email | `auth.controller.ts` (`staffGoogle`), `comprador.service.ts` (`buyerAndWork`) | EXISTENTE |
 
 ## 17. Validaciones y excepciones
 
