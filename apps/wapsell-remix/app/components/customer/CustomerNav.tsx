@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { Home, MessageCircle, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
+import { Home, LayoutGrid, MessageCircle, ShoppingBag, ShoppingCart, Store, UserRound } from 'lucide-react';
 
 /**
  * App Cliente — root destinations, decision D01 of Wapsell_Cliente_02_Pantallas_UX_UI_v2 (Owner,
@@ -38,14 +38,32 @@ export function customerTabOf(pathname: string): CustomerTab | null {
   return null;
 }
 
+export type CreatorTab = 'perfil' | 'vidriera' | 'chats' | 'comprar';
+
+/** «Modo creador» (Owner, 2026-12-23): the creator's space in the App Cliente has its own bar. */
+export const CREATOR_TABS: ReadonlyArray<{ id: CreatorTab; to: string; label: string; icon: typeof Home }> = [
+  { id: 'perfil', to: '/cuenta/red', label: 'Mi perfil', icon: UserRound },
+  { id: 'vidriera', to: '/cuenta/red/vidriera', label: 'Vidriera', icon: LayoutGrid },
+  { id: 'chats', to: '/cuenta/red/chats', label: 'Chats', icon: MessageCircle },
+  { id: 'comprar', to: '/explorar', label: 'Comprar', icon: ShoppingBag },
+];
+
+export function creatorTabOf(pathname: string): CreatorTab | null {
+  if (!/^\/cuenta\/red(\/|$)/.test(pathname)) return null;
+  if (pathname.startsWith('/cuenta/red/vidriera')) return 'vidriera';
+  return pathname.startsWith('/cuenta/red/chats') ? 'chats' : 'perfil';
+}
+
 export function CustomerNav() {
   const { pathname } = useLocation();
-  const active = customerTabOf(pathname);
+  const creator = creatorTabOf(pathname);
+  const active = creator ?? customerTabOf(pathname);
   if (!active) return null;
+  const tabs = creator ? CREATOR_TABS : CUSTOMER_TABS;
   return (
     <nav className="wc-nav" aria-label="Navegación principal">
-      <ul>
-        {CUSTOMER_TABS.map(({ id, to, label, icon: Icon }) => (
+      <ul className={creator ? 'is-creator' : undefined}>
+        {tabs.map(({ id, to, label, icon: Icon }) => (
           <li key={id}>
             <Link
               to={to}

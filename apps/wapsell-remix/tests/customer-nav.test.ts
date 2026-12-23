@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOMER_TABS, customerTabOf } from '~/components/customer/CustomerNav';
+import { CREATOR_TABS, CUSTOMER_TABS, creatorTabOf, customerTabOf } from '~/components/customer/CustomerNav';
 
 // App Cliente — decision D01 (Pantallas_UX_UI v2, Owner 2026-12-10): Inicio · Compras · Tiendas · Chat · Carrito.
 describe('customer navigation', () => {
@@ -41,5 +41,20 @@ describe('customer navigation', () => {
     expect(customerTabOf('/panel')).toBeNull();
     expect(customerTabOf('/es/platform-admin')).toBeNull();
     expect(customerTabOf('/')).toBeNull();
+  });
+});
+
+describe('creator navigation («Modo creador»)', () => {
+  it('marks each screen of the creator space', () => {
+    expect(CREATOR_TABS.map((t) => t.label)).toEqual(['Mi perfil', 'Vidriera', 'Chats', 'Comprar']);
+    expect(creatorTabOf('/cuenta/red')).toBe('perfil');
+    expect(creatorTabOf('/cuenta/red/vidriera')).toBe('vidriera');
+    expect(creatorTabOf('/cuenta/red/chats/abc')).toBe('chats');
+  });
+
+  it('leaves the rest of the account to the customer bar', () => {
+    expect(creatorTabOf('/cuenta')).toBeNull();
+    expect(creatorTabOf('/cuenta/redes')).toBeNull();
+    expect(creatorTabOf('/explorar')).toBeNull();
   });
 });
