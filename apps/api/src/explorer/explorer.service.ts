@@ -8,6 +8,7 @@ import { StoreCatalogService } from '../store/store-catalog.service';
 import { SearchLogService } from './search-log.service';
 import {
   didYouMean,
+  interleave,
   queryScore,
   search,
   searchable,
@@ -29,7 +30,8 @@ const COUNTED: EstadoPedido[] = [
   'ENTREGADO',
   'PARCIALMENTE_ENTREGADO',
 ];
-const DAYS_30 = 30 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const DAYS_30 = 30 * DAY;
 const CACHE_MS = 60_000;
 const MAX_BUSINESSES = 200;
 const OFFERS_PER_STORE = 6;
@@ -268,6 +270,7 @@ export class ExplorerService {
           productoId: p.productoId,
           nombre: p.nombre,
           marca: p.marca ?? null,
+          categoria: p.categoria,
           precio: p.precio,
           precioSinDescuento: p.precioSinDescuento,
           descuentoPorcentaje: p.descuentoPorcentaje,
@@ -283,6 +286,7 @@ export class ExplorerService {
             slug: store.slug,
             rubro: store.rubro,
             abiertoAhora: store.abiertoAhora,
+            ubicacion: store.ubicacion,
           },
           text: searchable(`${p.nombre} ${p.marca ?? ''}`),
         }));
@@ -344,10 +348,13 @@ export class ExplorerService {
       .map((x) => x.s.store);
   }
 
-  /** GET /explorar/buscar — products of every store, the stores found, filters and «¿Quisiste decir…?». */
+  /**
+   * GET /explorar/buscar — products of every store, the stores found, filters and «¿Quisiste
+   * decir…?». Without words and in the «variado» order it is what Inicio shows (OR-B4-062).
+   */
   async search(params: SearchParams, now = Date.now()) {
     const index = await this.searchIndex(now);
-    const found = search(index.products, params);
+    const found = search(index.products, { ...params, turno: Math.floor(now / DAY) });
     const q = params.q?.trim() ?? '';
     // Step 3b: a search that found something counts for «más buscados» (once, on its first page).
     if (q && (params.pagina ?? 1) === 1 && found.total > 0) this.searchLog.record(q);
@@ -408,12 +415,4 @@ export class ExplorerService {
       marcas: [...brands.values()].slice(0, 3),
     };
   }
-}
-
-/** One of each list in turn, so the carousel mixes the stores. */
-export function interleave<T>(lists: T[][]): T[] {
-  const out: T[] = [];
-  const longest = Math.max(0, ...lists.map((l) => l.length));
-  for (let i = 0; i < longest; i += 1) for (const list of lists) if (list[i]) out.push(list[i]);
-  return out;
 }

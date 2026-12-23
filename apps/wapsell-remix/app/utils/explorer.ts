@@ -82,6 +82,8 @@ export type ExplorerSearchResult = {
   paginas: number;
   negocios: ExplorerStore[];
   facetas: {
+    /** The categories of every store, joined by their name. */
+    categorias: Array<{ nombre: string; cantidad: number }>;
     marcas: Array<{ nombre: string; cantidad: number }>;
     precio: { min: number; max: number } | null;
     rubros: string[];
@@ -97,7 +99,7 @@ export const EMPTY_SEARCH: ExplorerSearchResult = {
   pagina: 1,
   paginas: 1,
   negocios: [],
-  facetas: { marcas: [], precio: null, rubros: [] },
+  facetas: { categorias: [], marcas: [], precio: null, rubros: [] },
   sugerencia: null,
 };
 
@@ -119,7 +121,7 @@ export const SEARCH_ORDERS = [
 ] as const;
 
 /** The filters the search page passes on to the API, and nothing else. */
-export const SEARCH_KEYS = ['q', 'rubro', 'marca', 'min', 'max', 'oferta', 'abierto', 'orden', 'pagina'] as const;
+export const SEARCH_KEYS = ['q', 'rubro', 'categoria', 'marca', 'min', 'max', 'oferta', 'abierto', 'orden', 'pagina'] as const;
 
 export function searchParamsOf(url: URL): URLSearchParams {
   const out = new URLSearchParams();
@@ -190,6 +192,7 @@ export function activeFilterCount(params: URLSearchParams): number {
   const tab = resultTabOf(params.get('tipo'));
   return (
     (params.get('rubro') ? 1 : 0) +
+    (params.get('categoria') ? 1 : 0) +
     params.getAll('marca').length +
     (params.get('min') || params.get('max') ? 1 : 0) +
     (params.has('abierto') ? 1 : 0) +

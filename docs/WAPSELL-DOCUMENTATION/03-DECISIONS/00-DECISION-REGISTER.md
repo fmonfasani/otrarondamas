@@ -1274,6 +1274,31 @@ Instagram para los creadores".
   - The button shows only with `INSTAGRAM_CONNECT_ENABLED=1`, once Meta approves the app. Before that `/cuenta/red/instagram`
     works by its address for whoever has a role in it.
 
+### OR-B4-062 — The customer app opens with products, not with stores — 2026-12-23
+
+**Status:** APPROVED — OWNER RULING. Owner request (verbatim): "Me gustaría cambiar eso de elegir en una tienda para comprar,
+quiero que sea más práctico , como entrar a wapsell ( intuitivamente sería la tienda donde los owner públicas los productos
+ofertas y demás )". The proposal was to open with the products of every business together and to keep one «Tu carrito», grouped
+by business and paid to each one; answer: "Si". This entry covers the first part; the cart is a change of its own.
+
+**Decision:**
+
+- **Inicio (`/explorar`) shows the products of every store right away**, to anyone, signed in or not. Nobody has to choose a store
+  first. Each product says whose it is and opens in that store, which is still the one that sells it, sets its price and gets paid.
+- **Order («variado»):** the stores take turns, so none fills the screen, and a different one starts each day. Inside a store, the
+  featured products go first, then what sells more, then the newest. What has a photo goes before what has none. No store pays or
+  asks to be first.
+- **Zone:** with a zone chosen by hand, the stores within 15 km go first; the others stay below. The zone is kept in a cookie of
+  the phone, so the page already comes in that order. Wapsell keeps no record of it and no GPS is used.
+- **Categories:** the names each store gives to its own, joined when they are the same word («Bebidas» = «BEBIDAS»). There is no
+  common list of categories yet; two different names stay apart.
+- **Offers** are a tap away and get a row of their own only when they are at most half of what is on sale, so the same products
+  are not shown twice. What the person buys often and «Para vos» stay, for who is signed in.
+- **Stores** come in a row among the products and keep their tab, with the rubros. Old links to Inicio by rubro go there.
+- **«Ver más»** adds 24 products at a time, up to 240; from there on, the search or a category is the way.
+- Only what a store publishes and has in stock is shown, with the price that store charges: the rules of OR-B4-046 and OR-B4-051
+  do not change, and a store that chose not to appear does not appear.
+
 ---
 
 ## Phase 3 Owner decision closure — Payments, Cash & Accounts Receivable — 2026-12-03

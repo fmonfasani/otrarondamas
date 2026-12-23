@@ -174,12 +174,21 @@ export class StoreCatalogService {
 
   /**
    * Marketplace, step 3 — what Wapsell's search across stores reads of one store: the products a
-   * customer can buy now (with stock), with the store's own price and the units sold in 30 days.
+   * customer can buy now (with stock), with the store's own price, the name of its category and
+   * the units sold in 30 days.
    */
   async available(companyId: string) {
-    const rows = await this.rows(companyId, { hideOutOfStock: true, withSales: true });
+    const [rows, familias] = await Promise.all([
+      this.rows(companyId, { hideOutOfStock: true, withSales: true }),
+      this.prismaFactory.forCompany(companyId).familia.findMany({
+        where: { activo: true },
+        select: { id: true, nombre: true },
+      }),
+    ]);
+    const categories = new Map(familias.map((f) => [f.id, f.nombre]));
     return rows.map((r) => ({
       ...publicItem(r),
+      categoria: categories.get(r.familiaId) ?? null,
       precioCentavos: r.precioCentavos,
       vendidos: r.vendidos,
       createdAt: r.createdAt,

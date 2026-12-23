@@ -120,11 +120,17 @@ describe('Rendimiento — panel de la plataforma', () => {
   });
 
   it('shows the minute so far, the server and the database', async () => {
-    const res = await request(BASE)
-      .get('/platform-admin/performance')
-      .set('Authorization', people.plataforma.auth)
-      .expect(200);
-    const now = res.body.ahora;
+    const live = async () =>
+      (
+        await request(BASE)
+          .get('/platform-admin/performance')
+          .set('Authorization', people.plataforma.auth)
+          .expect(200)
+      ).body.ahora;
+    let now = await live();
+    // The count starts again on the minute. If it turns in the middle of the test, the next
+    // answers say 0 and 1: every question counts for the one after it.
+    for (let more = 4; more > 0 && now.requests < 2; more -= 1) now = await live();
     expect(now.requests).toBeGreaterThanOrEqual(2);
     expect(now.cores).toBeGreaterThan(0);
     expect(now.memPct).toBeGreaterThan(0);

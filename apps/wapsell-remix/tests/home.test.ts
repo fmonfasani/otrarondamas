@@ -1,25 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { bestDiscount, forYou, firstName, initials, offersBanner, rubroIcon, suggestedStores } from '../app/utils/home';
+import { bestDiscount, forYou, initials, offersApart, showingHref, showingOf, showingQuery, suggestedStores } from '../app/utils/home';
 import type { ExplorerProduct, ExplorerStore } from '../app/utils/explorer';
 
 const store = (slug: string) => ({ slug, nombre: slug }) as ExplorerStore;
-const offer = (slug: string) => ({ tienda: { slug, nombre: slug } }) as ExplorerProduct;
 
 describe('Inicio (I01) helpers', () => {
-  it('picks an icon family from the rubro words, store by default', () => {
-    expect(rubroIcon('Supermercado')).toBe('super');
-    expect(rubroIcon('Panadería')).toBe('panaderia');
-    expect(rubroIcon('Ferretería')).toBe('tienda');
+  it('signs the profile with the initials', () => {
+    expect(initials('Ana María Pérez')).toBe('AM');
+    expect(initials('  ')).toBe('W');
   });
-  it('greets by the first name only and never invents one', () => {
-    expect(firstName('Ana María Pérez')).toBe('Ana');
-    expect(firstName(null)).toBeNull();
-    expect(firstName('  ')).toBeNull();
-    expect(initials('Ana Pérez')).toBe('AP');
+  it('keeps in the link what it shows: everything, a category or the offers, and how far', () => {
+    const at = (href: string) => showingOf(new URL(href, 'https://app.test').searchParams);
+    for (const showing of [
+      { categoria: null, oferta: false, pagina: 1 },
+      { categoria: null, oferta: true, pagina: 1 },
+      { categoria: 'Pan & Facturas', oferta: false, pagina: 3 },
+    ]) {
+      expect(at(showingHref(showing))).toEqual(showing);
+    }
+    expect(showingHref()).toBe('/explorar');
+    // One thing at a time, and never more pages than the API brings together.
+    expect(at('/explorar?categoria=Bebidas&oferta=1&pagina=999')).toEqual({ categoria: 'Bebidas', oferta: false, pagina: 10 });
+    expect(at('/explorar?pagina=-4').pagina).toBe(1);
+    expect(at('/explorar?pagina=dos').pagina).toBe(1);
   });
-  it('builds the banner only from real offers', () => {
-    expect(offersBanner([])).toBeNull();
-    expect(offersBanner([offer('a'), offer('a'), offer('b')])?.detail).toBe('3 productos con descuento en 2 negocios');
+  it('asks for every store mixed, with the ones in the zone first', () => {
+    const zona = { id: 'rosario', nombre: 'Rosario, Santa Fe', centro: { lat: -32.94682, lng: -60.63932 }, tiendas: 2 };
+    expect(showingQuery({ categoria: 'Bebidas', oferta: false, pagina: 2 }, zona).toString()).toBe(
+      'orden=variado&acumular=1&pagina=2&categoria=Bebidas&cerca=-32.95%2C-60.64',
+    );
+    expect(showingQuery({ categoria: null, oferta: true, pagina: 1 }, null).toString()).toBe('orden=variado&acumular=1&pagina=1&oferta=1');
+  });
+  it('gives the offers their own row only when there is plenty more below', () => {
+    expect(offersApart(6, 7)).toBe(false);
+    expect(offersApart(6, 12)).toBe(true);
+    expect(offersApart(0, 40)).toBe(false);
   });
   it('suggests most-ordered stores first, without repeats', () => {
     expect(suggestedStores([store('b')], [store('a'), store('b'), store('c')], 3).map((s) => s.slug)).toEqual(['b', 'a', 'c']);

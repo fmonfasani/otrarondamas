@@ -1,44 +1,45 @@
 import type { ExplorerProduct, ExplorerStore } from '~/utils/explorer';
+import type { Zone } from '~/utils/zone';
 
-/** I01 — the icon family for a rubro, by its name (rubros are free text, so match words). */
-export type RubroIcon = 'super' | 'resto' | 'panaderia' | 'farmacia' | 'kiosco' | 'carne' | 'verdura' | 'tienda';
+/**
+ * OR-B4-062 — what Inicio shows, all of it in its link: every product, one category or the offers,
+ * and how many pages «Ver más» opened (so coming back from a product finds the list as it was).
+ */
+export type Showing = { categoria: string | null; oferta: boolean; pagina: number };
 
-const RUBRO_WORDS: Array<[RubroIcon, RegExp]> = [
-  ['super', /super|almac|mercad/i],
-  ['resto', /rest|comida|pizz|bar|caf|resto|rotis|empan/i],
-  ['panaderia', /pan|confit|pastel/i],
-  ['farmacia', /farma|perfum|salud/i],
-  ['kiosco', /kiosc|polirr/i],
-  ['carne', /carn|pollo|pesc/i],
-  ['verdura', /verd|frut/i],
-];
+/** The API brings at most this many pages together; with so many products, searching is faster. */
+export const MAX_PAGES = 10;
 
-export function rubroIcon(rubro: string): RubroIcon {
-  return RUBRO_WORDS.find(([, re]) => re.test(rubro))?.[0] ?? 'tienda';
+export function showingOf(params: URLSearchParams): Showing {
+  const categoria = params.get('categoria')?.trim().slice(0, 80) || null;
+  const pagina = Math.trunc(Number(params.get('pagina'))) || 1;
+  return { categoria, oferta: !categoria && params.has('oferta'), pagina: Math.min(Math.max(1, pagina), MAX_PAGES) };
 }
 
-/** The first name only, for the greeting; null when we do not know who it is. */
-export function firstName(nombre: string | null | undefined): string | null {
-  const first = nombre?.trim().split(/\s+/)[0];
-  return first ? first : null;
+export function showingHref({ categoria, oferta, pagina = 1 }: Partial<Showing> = {}): string {
+  const params = new URLSearchParams();
+  if (categoria) params.set('categoria', categoria);
+  if (oferta) params.set('oferta', '1');
+  if (pagina > 1) params.set('pagina', String(pagina));
+  const text = params.toString();
+  return text ? `/explorar?${text}` : '/explorar';
 }
+
+/** What Inicio asks the search: the stores mixed, the ones in the customer's zone first. */
+export function showingQuery({ categoria, oferta, pagina }: Showing, zone: Zone | null): URLSearchParams {
+  const params = new URLSearchParams({ orden: 'variado', acumular: '1', pagina: String(pagina) });
+  if (categoria) params.set('categoria', categoria);
+  if (oferta) params.set('oferta', '1');
+  if (zone) params.set('cerca', `${zone.centro.lat.toFixed(2)},${zone.centro.lng.toFixed(2)}`);
+  return params;
+}
+
+/** The offers get a row of their own only when there is plenty more; otherwise the list shows them. */
+export const offersApart = (ofertas: number, total: number) => ofertas > 0 && total >= ofertas * 2;
 
 export function initials(nombre: string): string {
   const parts = nombre.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || 'W';
-}
-
-/**
- * I01 banner — built only from real offers. No percentage is shown unless the products carry one,
- * and with no offers there is no banner at all (a promotion that is not there is never advertised).
- */
-export function offersBanner(ofertas: ExplorerProduct[]): { title: string; detail: string } | null {
-  if (ofertas.length === 0) return null;
-  const stores = new Set(ofertas.map((p) => p.tienda.slug)).size;
-  return {
-    title: 'Ofertas de hoy',
-    detail: `${ofertas.length} ${ofertas.length === 1 ? 'producto' : 'productos'} con descuento en ${stores} ${stores === 1 ? 'negocio' : 'negocios'}`,
-  };
 }
 
 /** Stores the explorer marks as most ordered first, then the rest, without repeats. */
