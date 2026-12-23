@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  if (await getBuyer(request)) return redirect('/cuenta');
+  if (await getBuyer(request)) return redirect('/inicio');
   const code = new URL(request.url).searchParams.get('error') ?? '';
   return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1', error: ERRORS[code] ?? null });
 }

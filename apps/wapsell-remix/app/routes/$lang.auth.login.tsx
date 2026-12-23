@@ -23,8 +23,8 @@ import { buyerHome, workDestination } from '~/utils/entrada';
 
 /** Where a buyer may be sent after signing in: their home or a store, nothing else. */
 function buyerDestination(redirectTo: string | null) {
-  // Marketplace: a customer lands in «Explorar» unless they were going to a store or their account.
-  return buyerHome(safeRedirectPath(redirectTo, '/explorar'));
+  // The App Cliente's start (their choice, or the two cards) unless they were going somewhere.
+  return buyerHome(safeRedirectPath(redirectTo, '/inicio'));
 }
 
 export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
@@ -33,7 +33,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getSession(request.headers.get('Cookie'));
   if (session.get('jwt')) {
     const redirectTo = new URL(request.url).searchParams.get('redirectTo');
-    return redirect(safeRedirectPath(redirectTo, `/panel`));
+    // Already in with the work account and going to a customer place: enter as a customer, or the
+    // place would send them back here.
+    return redirect(redirectTo ? workDestination(redirectTo, null) : '/panel');
   }
   // «Ingresar con Google» only once Google OAuth is configured for this deployment.
   return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1' });
