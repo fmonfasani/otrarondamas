@@ -7,20 +7,21 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CHK-001. El archivo conserva el nombre `SPEC-CHK-001_Cart_Checkout_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-CHK-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-005, ADR-006, ADR-007, OR-B4-014, OR-B4-029, OR-B4-030, OR-B4-046 (regla 3), OR-B4-051, OR-B4-053, OR-B4-054 (envío y retiro, Owner 2026-11-27) y OR-B4-055 (todo pedido online se paga antes de existir) |
-| Fecha | 2026-12-19 |
+| Versión | 0.3 («Tu carrito» de todas las tiendas) — sucede a 0.2 |
+| Estado | **DRAFT**. D-CHK-02 **APROBADA** (opción A, OR-B4-063, Owner 2026-12-23); D-CHK-01 y D-CHK-03..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-005, ADR-006, ADR-007, OR-B4-014, OR-B4-029, OR-B4-030, OR-B4-046 (regla 3), OR-B4-051, OR-B4-053, OR-B4-054 (envío y retiro, Owner 2026-11-27) y OR-B4-055 (todo pedido online se paga antes de existir) |
+| Fecha | 2026-12-23 |
 | Dominio | Cart & Checkout |
 | Se usa en | **App Cliente** (tienda) y, desde el chat, el carrito que arma el negocio |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | CAT (precio y presentaciones), INV (disponible), CUS (cliente), IAM (sesión del cliente y comprador), PAY (Mercado Pago), ORD (pedido), MSG (carrito del chat), negocio (pedidos pausados, CUIT, envío) |
-| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19; «Tu carrito», 2026-12-23 |
 | BPMN | [`SSD-CHK-001-bpmn/`](SSD-CHK-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (carrito por cliente y negocio, precio en el servidor, checkout congelado de 30 minutos, pago con Mercado Pago antes del pedido, envío y retiro, direcciones del comprador, seguimiento), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CHK-01..09` |
+| 0.3 | 2026-12-23 | «Tu carrito» con todas las tiendas y el «+» en las tarjetas (OR-B4-063): D-CHK-02 pasa a **APROBADA** (A). P-CHK-11, UC-CHK-08..10, BR-CHK-016..020, §24.1, §26, CHK-V05, §34, UAT-CHK-015..017 y R-CHK-03 resuelto |
 
 ## 2. Resumen ejecutivo
 
@@ -36,7 +37,8 @@ Dónde está hoy (verificado en `26c3d9f`):
 - **Envío y retiro** (OR-B4-054): retiro en el local o envío dentro del radio, a $ 2.500 + $ 500 por km en línea recta (el negocio puede subirlo, nunca bajarlo), calculado por el servidor.
 - **Direcciones del comprador:** hasta 10, en su cuenta universal; una cuenta solo de tienda escribe la dirección para ese pedido.
 - **Desde el chat:** el negocio arma el carrito del cliente y le manda el link de pago (`canalOrigen = messaging`).
-- **Huecos:** abrir el checkout no es idempotente (un doble toque crea dos); el carrito no vence ni se marca abandonado; «Tu carrito» de la App todavía no lista las tiendas; sin cupones; sin eventos de dominio.
+- **«Tu carrito»** (`/carrito`, OR-B4-063): junta lo elegido en todas las tiendas, cada una con su subtotal y su pago. Se llena con el «+» de las tarjetas, sin entrar a la tienda y sin cuenta.
+- **Huecos:** abrir el checkout no es idempotente (un doble toque crea dos); el carrito no vence ni se marca abandonado; sin cupones; sin eventos de dominio.
 
 ## 3. Contexto del negocio
 
@@ -167,12 +169,18 @@ flowchart LR
 
 **P-CHK-10 Pedido viejo.** `POST /:slug/tienda/pedidos` responde 410: «Para pedir, entrá con tu cuenta y pagá el pedido con Mercado Pago.» (OR-B4-055).
 
+**P-CHK-11 «Tu carrito» de todas las tiendas** (OR-B4-063). El carrito sigue siendo uno por cliente y negocio; `/carrito` los muestra juntos.
+1. **Agregar:** el «+» de una tarjeta suma uno en el navegador, sin llamar al servidor. El número de la barra sale de ahí y de lo último que se vio en la cuenta.
+2. **Ver:** lee los carritos de la cuenta (`GET /auth/comprador/carrito`) y les suma lo que tiene el navegador. Cada tienda vuelve con precio, stock, horario, entrega y, si no cobra online, el motivo.
+3. **Cambiar:** cada cambio se ve en el momento, queda en el navegador y se guarda atrás, una tienda por vez y siempre la última versión. Donde el comprador ya es cliente se guarda en su cuenta (`PUT /auth/comprador/carrito`) y se borra la copia del navegador; en las demás tiendas solo se consulta el precio (`POST /explorar/carrito`).
+4. **Pagar:** «Ir a pagar» de una tienda entra con la cuenta de Wapsell, abre esa tienda con su carrito y sigue en P-CHK-03. Recién ahí el negocio nuevo recibe el nombre y el email. Al volver de un pago se avisa si quedan productos de otras tiendas.
+
 ## 12. Procesos TO-BE
 
 | Proceso | Cambio | Estado |
 |---|---|---|
 | P-CHK-01 | Carrito abandonado | PENDIENTE (D-CHK-01) |
-| App | «Tu carrito» con todas las tiendas | PENDIENTE (D-CHK-02) |
+| App | «Tu carrito» con todas las tiendas | HECHO: P-CHK-11 (D-CHK-02 A, OR-B4-063) |
 | P-CHK-04 | Abrir el checkout sin duplicar | PENDIENTE (D-CHK-03) |
 | P-CHK-04 | Formato de las líneas congeladas | PENDIENTE (D-CHK-04) |
 | P-CHK-05 | Intentos de pago (v0.1) | PENDIENTE (D-CHK-05) |
@@ -195,6 +203,7 @@ flowchart LR
 | P-CHK-08 | Seguimiento y mis pedidos | Visitante, cliente | — |
 | P-CHK-09 | Carrito desde el chat | Vendedor | — |
 | P-CHK-10 | Pedido viejo | — | — |
+| P-CHK-11 | «Tu carrito» de todas las tiendas | Visitante, comprador | — |
 
 ## 14. Casos de uso y escenarios
 
@@ -207,6 +216,9 @@ flowchart LR
 | UC-CHK-05 | Doble toque en «Pagar» | — | Hoy crea dos checkouts; uno vence (D-CHK-03) |
 | UC-CHK-06 | Seguir el pedido | Estado por id | Id inexistente → 400 «Pedido no encontrado» |
 | UC-CHK-07 | Pagar desde el link del chat | Abre Mercado Pago | Ya pagado o vencido → lo dice |
+| UC-CHK-08 | Juntar productos de varias tiendas | «Tu carrito» con un bloque por tienda | Sin conexión → queda en el navegador y ofrece probar de nuevo |
+| UC-CHK-09 | Ingresar con el carrito lleno | Lo del navegador se suma a la cuenta | Sesión vencida → sigue como visitante, sin perder el carrito |
+| UC-CHK-10 | Un producto ya no se vende o queda menos | Lo dice en su renglón; se saca con un toque | Queda menos → baja la cantidad y lo dice |
 
 ## 15. Historias de usuario y criterios de aceptación
 
@@ -236,6 +248,11 @@ flowchart LR
 | BR-CHK-013 | Hasta 10 direcciones por comprador, en su cuenta universal | `MAX_ADDRESSES` | EXISTENTE |
 | BR-CHK-014 | El seguimiento por id no expone datos de otros clientes ni campos internos | `tracking` | EXISTENTE |
 | BR-CHK-015 | Reintentos sin duplicar (v0.1 inv. 4) | Al cerrar, sí; al abrir, no | EXISTENTE parcial (D-CHK-03) |
+| BR-CHK-016 | «Tu carrito» junta las tiendas para verlas; cada una se paga por separado | OR-B4-063, `buyer-cart.service.ts` | EXISTENTE |
+| BR-CHK-017 | Un negocio conoce al comprador cuando va a pagar: antes, su carrito solo se guarda donde ya es cliente | OR-B4-063, `buyer-cart.service.ts` | EXISTENTE |
+| BR-CHK-018 | Nada sale solo del carrito: lo que no se vende o no tiene stock queda y lo dice, y esa tienda se paga cuando se saca | OR-B4-063, `cart-stock.ts` | EXISTENTE |
+| BR-CHK-019 | La cantidad vista en pantalla es la que se guarda; un «+» sin ver el carrito suma a lo que ya había en la cuenta | OR-B4-063, `mergeCarts` | EXISTENTE |
+| BR-CHK-020 | El motivo por el que una tienda no cobra online se dice en el carrito con las mismas palabras que al abrir el checkout | `orders-closed.ts` | EXISTENTE |
 
 ## 17. Validaciones y excepciones
 
@@ -450,6 +467,16 @@ C4Component
 
 `POST /`, `GET :id`, `POST :id/items`, `PATCH :id/items/:itemId`, `DELETE :id/items/:itemId`, `DELETE :id`.
 
+«Tu carrito» de todas las tiendas (OR-B4-063) — EXISTENTE:
+
+| Método y ruta | Acceso | Nota |
+|---|---|---|
+| `POST /explorar/carrito` | Público | Precio y stock de hoy de lo que tiene el navegador; no guarda nada |
+| `GET /auth/comprador/carrito` | Sesión de comprador | Carritos abiertos en las tiendas donde es cliente |
+| `PUT /auth/comprador/carrito` | Sesión de comprador | Deja cada tienda como está en la pantalla: la guarda donde es cliente, en las demás solo responde el precio |
+
+Cuerpo: `{ tiendas: [{ slug, items: [{ productoId, presentacionId?, cantidad }] }] }`, hasta 20 tiendas y 50 renglones por tienda, sin precios. Respuesta por tienda: marca, `abiertoAhora`, `entrega`, `noCobra` (motivo o nulo), `guardado` y `lineas` con `estado` `OK`, `SIN_STOCK` o `NO_SE_VENDE`.
+
 ### 24.2 Tienda — EXISTENTE (`/:businessSlug/tienda`)
 
 | Método y ruta | Acceso | Nota |
@@ -492,7 +519,9 @@ AS-IS: ningún evento; el pedido creado avisa al negocio por ORD. v0.1 proponía
 | `_customer.tienda_.$slug_.envio.tsx`, `direcciones.tsx` | Envío y direcciones | EXISTENTE |
 | `_customer.tienda_.$slug_.pagar.$checkoutId.tsx` | Link de pago | EXISTENTE |
 | `_customer.tienda_.$slug_.pedido.$id.tsx` | Seguimiento | EXISTENTE |
-| `_customer.carrito.tsx` (32 líneas) | «Tu carrito» de la App: etapa 1, sin la lista entre tiendas | EXISTENTE (D-CHK-02) |
+| `_customer.carrito.tsx`, `_customer.carrito_.datos.tsx` | «Tu carrito» con todas las tiendas, y sus datos sin página | EXISTENTE (OR-B4-063) |
+| `_customer.tienda_.$slug_.carrito.tsx` | Guarda el carrito de la página de una tienda | EXISTENTE |
+| `components/cart/`, `hooks/useCart*`, `utils/cart*` | El «+», el aviso, el bloque de cada tienda y lo que guarda el navegador | EXISTENTE |
 
 ## 27. Especificación de vistas y navegación
 
@@ -505,9 +534,9 @@ flowchart TB
     V02["CHK-V02 Envío y direcciones"]
     V03["CHK-V03 Pagar"]
     V04["CHK-V04 Seguimiento del pedido"]
-    C["Tu carrito (todas las tiendas)"]
+    V05["CHK-V05 Tu carrito (todas las tiendas)"]
   end
-  C -. "etapa 2 (D-CHK-02)" .-> V01
+  V05 -- "Ir a pagar (una tienda)" --> V01
   V01 --> V02 --> V03
   V03 -. "Mercado Pago" .-> V04
 ```
@@ -599,6 +628,16 @@ stateDiagram-v2
 | Entrada | `/tienda/:slug/pedido/:id` |
 | Contenido | Estado del pedido, sin iniciar sesión |
 
+### CHK-V05 — Tu carrito
+
+| Atributo | Especificación |
+|---|---|
+| Entrada | `/carrito`, desde la barra o el aviso del «+» |
+| Contenido | Un bloque por tienda: abierto o cerrado, envío o retiro, renglones con precio de hoy, subtotal; total general con más de una |
+| Acciones | Cambiar la cantidad, quitar, ir a pagar una tienda, escribirle a la que no cobra online |
+| Estados | Vacío; abriendo; sin conexión (los cambios quedan en el teléfono); producto que ya no se vende, sin stock o con menos |
+| Sesión | Sin sesión se usa igual; pagar la pide. Quien tiene cuenta de una sola tienda ve el acceso a ese carrito |
+
 ## 28. Integración con Process Intelligence & Data Mining
 
 ### 28.A Captura
@@ -678,6 +717,8 @@ No hay auditoría de carrito ni de checkout. El checkout guarda sus líneas, tot
 | Suite | Cubre | Estado |
 |---|---|---|
 | `c5b-cart-api`, `p6-cart-integration` | Carrito | EXISTENTE |
+| `carrito-unico`, `buyer-cart.service.spec`, `cart-stock.spec`, `orders-closed.spec` | «Tu carrito»: precio, guardado, stock y motivos | EXISTENTE |
+| `cart`, `cart-storage`, `cart-saver`, `cart-page`, `store-entry` (App) | Lo que guarda el navegador, la pantalla y la entrada a la tienda | EXISTENTE |
 | `c3-idempotency.functional.spec` | Idempotencia y concurrencia | EXISTENTE |
 | `checkout-envio`, `envios` | Envío | EXISTENTE |
 | `p11-5-mercadopago-checkout` | Pago del checkout | EXISTENTE |
@@ -692,6 +733,9 @@ UAT-CHK-001..010 de v0.1 se conservan. Nuevos:
 - UAT-CHK-012: un pago aprobado después de los 30 minutos crea el pedido.
 - UAT-CHK-013: la tarifa de envío que manda el cliente se ignora.
 - UAT-CHK-014: con los pedidos pausados no se abre el checkout y se informa la hora.
+- UAT-CHK-015: con productos de dos tiendas, pagar una no toca la otra.
+- UAT-CHK-016: un visitante llena el carrito, ingresa para pagar y sigue en el pago con todo lo que eligió.
+- UAT-CHK-017: un negocio nuevo no ve al comprador hasta que va a pagarle.
 
 ## 36. Migración y compatibilidad
 
@@ -710,7 +754,7 @@ UAT-CHK-001..010 de v0.1 se conservan. Nuevos:
 |---|---|---|
 | R-CHK-01 | Checkouts duplicados por doble toque | D-CHK-03 |
 | R-CHK-02 | Carritos viejos con productos que ya no están | D-CHK-01 |
-| R-CHK-03 | «Tu carrito» de la App no muestra nada útil | D-CHK-02 |
+| R-CHK-03 | «Tu carrito» de la App no mostraba nada útil | Resuelto (OR-B4-063) |
 | R-CHK-04 | El formato JSON de las líneas cambia sin versión | D-CHK-04 |
 | R-CHK-05 | Comentario de aislamiento desactualizado en `cart.service.ts` confunde | Corregir en el próximo cambio del módulo |
 
@@ -718,12 +762,12 @@ UAT-CHK-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-005, 006, 007; OR-B4-014, 029, 030, 046, 051, 053, 054, 055.
 
-Nuevas, **PENDIENTES**:
+Nuevas: D-CHK-02 **APROBADA** el 2026-12-23 (OR-B4-063); las demás, **PENDIENTES**:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
 | D-CHK-01 | ¿El carrito se abandona? | Se considera abandonado sin cambios en 7 días (calculado, sin borrar) para medirlo y para avisar si hay consentimiento (D-CUS-05) | Se borra a los N días | Como hoy | **A** |
-| D-CHK-02 | ¿Cómo es «Tu carrito» de la App? | Lista de los carritos del comprador por tienda; cada uno se paga por separado | Un solo checkout con varias tiendas | Solo un acceso a la última tienda | **A** (un pago por tienda, como hoy) |
+| D-CHK-02 | ¿Cómo es «Tu carrito» de la App? | Lista de los carritos del comprador por tienda; cada uno se paga por separado | Un solo checkout con varias tiendas | Solo un acceso a la última tienda | **A — APROBADA** (un pago por tienda) |
 | D-CHK-03 | ¿Cómo se evita el checkout duplicado? | Reusar el checkout `PENDIENTE` del mismo cliente con las mismas líneas y entrega si no venció | Cabecera `Idempotency-Key` desde la App | Como hoy (el duplicado vence) | **A** |
 | D-CHK-04 | ¿Las líneas congeladas siguen en JSON? | Sí, con un campo de versión del formato | Tabla de líneas del checkout | Como hoy | **A** |
 | D-CHK-05 | ¿Intentos de checkout, como pedía v0.1? | No en CHK: los intentos de pago son de PAY | Tabla de intentos en CHK | — | **A** |
@@ -741,6 +785,7 @@ Nuevas, **PENDIENTES**:
 | BR-CHK-007..009 | OR-B4-055 | P-CHK-04..07 | `mis-pedidos`, `mis-checkouts/:id/pagar` | CHK-V03 | `p11-5-mercadopago-checkout` |
 | BR-CHK-010, 011 | OR-B4-054 | P-CHK-03 | `envio` | CHK-V02 | `checkout-envio`, `envios` |
 | BR-CHK-014 | — | P-CHK-08 | `pedidos/:id` | CHK-V04 | `s-v1-store-01-characterization` (A verificar) |
+| BR-CHK-016..020 | OR-B4-063 | P-CHK-11 | `/explorar/carrito`, `/auth/comprador/carrito` | CHK-V05 | `carrito-unico`, `cart-page` |
 
 ## 39. Diagramas de secuencia
 
