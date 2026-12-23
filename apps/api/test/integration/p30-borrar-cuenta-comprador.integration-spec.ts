@@ -1,8 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import { CompradorService, DELETED_CUSTOMER } from '../../src/auth/comprador/comprador.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { ProfilePhotoService } from '../../src/profile-photo/profile-photo.service';
 import { deleteMessagingOf } from './helpers/store-catalog.fixture';
 
 /**
@@ -20,19 +24,24 @@ describe('P30 — borrar la cuenta del comprador', () => {
   let open: string;
   let message: string;
   const password = randomBytes(9).toString('base64url');
+  const photos = mkdtempSync(path.join(tmpdir(), 'p30-'));
+  const photo = path.join(photos, 'perfiles', 'ana.jpg');
 
   beforeAll(async () => {
+    process.env.CATALOG_STORAGE_DIR = photos;
+    mkdirSync(path.dirname(photo));
+    writeFileSync(photo, 'foto');
     prisma = new PrismaService();
     await prisma.$connect();
     const jwt = new JwtService({ secret: 'p30-secret' });
-    // Deleting needs only the database and the session; the other collaborators are unused.
+    // Deleting needs the database, the session and the photos; the rest is unused.
     buyers = new CompradorService(
       prisma,
       jwt,
       null as never,
       null as never,
       null as never,
-      null as never,
+      new ProfilePhotoService(),
     );
     const suffix = Date.now();
     company = (
@@ -46,6 +55,8 @@ describe('P30 — borrar la cuenta del comprador', () => {
           email: `p30-${suffix}@example.test`,
           nombre: 'Ana Pérez',
           passwordHash: await bcrypt.hash(password, 4),
+          facebookId: `p30-${suffix}`,
+          fotoKey: 'perfiles/ana.jpg',
           emailVerificadoAt: new Date(),
         },
       })
@@ -101,6 +112,8 @@ describe('P30 — borrar la cuenta del comprador', () => {
     await prisma.comprador.deleteMany({ where: { id: buyer } });
     await prisma.empresa.deleteMany({ where: { id: company } });
     await prisma.$disconnect();
+    delete process.env.CATALOG_STORAGE_DIR;
+    rmSync(photos, { recursive: true, force: true });
   });
 
   it('asks for the word and the password, and waits for open orders', async () => {
@@ -114,6 +127,7 @@ describe('P30 — borrar la cuenta del comprador', () => {
       buyers.deleteAccount(token, { confirmacion: 'ELIMINAR', password }),
     ).rejects.toThrow('pedidos en curso');
     expect(await prisma.comprador.count({ where: { id: buyer } })).toBe(1);
+    expect(existsSync(photo)).toBe(true);
   });
 
   it('deletes the account and anonymizes; the business keeps the order', async () => {
@@ -123,6 +137,7 @@ describe('P30 — borrar la cuenta del comprador', () => {
     ).resolves.toEqual({ eliminada: true });
 
     expect(await prisma.comprador.count({ where: { id: buyer } })).toBe(0);
+    expect(existsSync(photo)).toBe(false);
     expect(await prisma.cliente.findUniqueOrThrow({ where: { id: customer } })).toMatchObject({
       nombre: DELETED_CUSTOMER,
       email: null,

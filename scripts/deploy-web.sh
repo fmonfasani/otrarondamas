@@ -87,6 +87,10 @@ INTERNAL_API_URL="http://${API_CONTAINER}:3000" # NOSONAR (S5332) private Docker
   if docker exec "$API_CONTAINER" printenv GOOGLE_CLIENT_ID 2>/dev/null | grep -q '\.apps\.googleusercontent\.com$'; then
     printf 'GOOGLE_LOGIN_ENABLED=1\n'
   fi
+  # «Continuar con Facebook» shows only when it was turned on, once Meta approved the app.
+  if docker exec "$API_CONTAINER" printenv FACEBOOK_LOGIN_ENABLED 2>/dev/null | grep -qx '1'; then
+    printf 'FACEBOOK_LOGIN_ENABLED=1\n'
+  fi
 } > "$ENV_FILE"
 
 log "4/5 isolated boot test"

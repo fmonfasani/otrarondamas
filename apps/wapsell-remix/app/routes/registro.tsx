@@ -1,3 +1,4 @@
+import { FacebookButton } from '~/components/auth/FacebookButton';
 import { GoogleButton } from '~/components/auth/GoogleButton';
 import {
   data,
@@ -16,18 +17,23 @@ export const meta: MetaFunction = () => [{ title: 'Creá tu cuenta · Wapsell' }
 
 /**
  * ADR-IDN-008 — «Creá tu cuenta»: the universal buyer account, reached from the Wapsell entry.
- * Google first, email second (a verification link follows). At the bottom, quieter, the way to
- * sell: «¿Querés vender en Wapsell?» → /vender.
+ * Google and Facebook first, email second (a verification link follows). At the bottom, quieter,
+ * the way to sell: «¿Querés vender en Wapsell?» → /vender.
  */
 const ERRORS: Record<string, string> = {
   google: 'No pudimos continuar con Google. Probá de nuevo o usá tu email.',
+  facebook: 'No pudimos continuar con Facebook. Probá de nuevo o usá tu email.',
   enlace: 'El enlace venció o ya se usó. Registrate de nuevo y te mandamos otro.',
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await getBuyer(request)) return redirect('/inicio');
   const code = new URL(request.url).searchParams.get('error') ?? '';
-  return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1', error: ERRORS[code] ?? null });
+  return data({
+    google: process.env.GOOGLE_LOGIN_ENABLED === '1',
+    facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1',
+    error: ERRORS[code] ?? null,
+  });
 }
 
 /** A plausible email without a backtracking-prone regular expression. */
@@ -58,7 +64,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function BuyerSignup() {
-  const { google, error: loadError } = useLoaderData<typeof loader>();
+  const { google, facebook, error: loadError } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
 
@@ -104,13 +110,12 @@ export default function BuyerSignup() {
       </div>
       <Steps />
 
-      {google && (
-        <>
-          <GoogleButton href="/registro/google" label="Registrarse con Google" />
-          <p className="ws-or" aria-hidden="true">
-            o completá tus datos
-          </p>
-        </>
+      {google && <GoogleButton href="/registro/google" label="Registrarse con Google" />}
+      {facebook && <FacebookButton note="Usamos tu nombre, email y foto de Facebook." />}
+      {(google || facebook) && (
+        <p className="ws-or" aria-hidden="true">
+          o completá tus datos
+        </p>
       )}
 
       <Form method="post" className="ws-form">

@@ -61,7 +61,8 @@ export class ProfilePhotoService {
     return key;
   }
 
-  private async removeFile(key: string | null) {
+  /** Deletes a stored photo from the disk (also when its account is deleted). */
+  async removeFile(key: string | null) {
     const root = photoStorageDir();
     const full = key && root ? photoPath(root, key) : null;
     if (full) await fs.rm(full, { force: true });
@@ -69,20 +70,37 @@ export class ProfilePhotoService {
 
   /**
    * After a Google sign-in: copies the Google photo unless the person chose their own, or the
-   * copy already comes from this same link. Never fails the sign-in: problems are only logged.
+   * copy already comes from this same link.
    */
-  async syncFromGoogle(rows: PhotoRowStore, url: string | null): Promise<void> {
+  syncFromGoogle(rows: PhotoRowStore, url: string | null): Promise<void> {
+    return this.copyFrom('Google', rows, url, (now) => !now.fotoKey || now.fotoOrigenUrl !== url);
+  }
+
+  /**
+   * After a Facebook sign-in: only for whoever has no photo. Facebook gives another link every
+   * time, so there is nothing to compare and an existing photo is left alone.
+   */
+  fillFromFacebook(rows: PhotoRowStore, url: string | null): Promise<void> {
+    return this.copyFrom('Facebook', rows, url, (now) => !now.fotoKey);
+  }
+
+  /** Copies the photo of a sign-in. Never fails the sign-in: problems are only logged. */
+  private async copyFrom(
+    source: string,
+    rows: PhotoRowStore,
+    url: string | null,
+    wanted: (now: PhotoRow) => boolean,
+  ): Promise<void> {
     try {
       if (!url || !photoStorageDir()) return;
       const current = await rows.read();
-      if (!current || current.fotoPropia) return;
-      if (current.fotoKey && current.fotoOrigenUrl === url) return;
+      if (!current || current.fotoPropia || !wanted(current)) return;
       const buffer = await this.download(url);
       if (buffer.length > PHOTO_MAX_BYTES) return;
       await this.store(rows, buffer, { fotoOrigenUrl: url });
     } catch (error) {
       this.logger.warn(
-        `No se pudo copiar la foto de Google (${rows.owner.kind}): ${(error as Error).message}`,
+        `No se pudo copiar la foto de ${source} (${rows.owner.kind}): ${(error as Error).message}`,
       );
     }
   }

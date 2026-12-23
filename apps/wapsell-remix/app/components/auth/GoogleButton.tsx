@@ -5,7 +5,7 @@
  */
 export function GoogleButton({ href, label }: Readonly<{ href: string; label: string }>) {
   return (
-    <>
+    <div>
       <a className="entry-google" href={href}>
         <GoogleMark />
         {label}
@@ -13,7 +13,7 @@ export function GoogleButton({ href, label }: Readonly<{ href: string; label: st
       <p className="ws-google-note">
         Usamos tu nombre, email y foto de Google. No necesitás crear una contraseña.
       </p>
-    </>
+    </div>
   );
 }
 

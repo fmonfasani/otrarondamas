@@ -57,7 +57,7 @@ export default function DeleteAccount() {
       </div>
       <p>
         <b>Se borra:</b> tu nombre, email, teléfono, direcciones, favoritos, tus mensajes en los
-        chats y tu forma de ingresar (contraseña o Google).
+        chats y tu forma de ingresar (contraseña, Google o Facebook), con la foto que nos dieron.
       </p>
       <p>
         <b>Queda en cada negocio, sin tus datos:</b> los pedidos y compras que ya hiciste, a nombre
@@ -70,7 +70,7 @@ export default function DeleteAccount() {
         <Form method="post" className="ws-form">
           <label className="ws-field">
             <span className="ws-field__label">
-              Tu contraseña (si entrás con Google, dejala vacía)
+              Tu contraseña (si entrás con Google o Facebook, dejala vacía)
             </span>
             <span className="ws-field__control">
               <input type="password" name="password" autoComplete="current-password" />

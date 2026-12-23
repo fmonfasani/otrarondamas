@@ -29,6 +29,8 @@ import {
 } from './guards/store-google-start.guard';
 import { CompradorService } from './comprador/comprador.service';
 import { CompradorController } from './comprador/comprador.controller';
+import { FacebookLoginService } from './comprador/facebook-login.service';
+import { FacebookLoginController } from './comprador/facebook-login.controller';
 
 @Module({
   imports: [
@@ -46,6 +48,7 @@ import { CompradorController } from './comprador/comprador.controller';
     MfaController,
     SignupController,
     CompradorController,
+    FacebookLoginController,
   ],
   providers: [
     AuthService,
@@ -60,6 +63,7 @@ import { CompradorController } from './comprador/comprador.controller';
     BuyerGoogleStartGuard,
     VenderGoogleStartGuard,
     CompradorService,
+    FacebookLoginService,
     GoogleStrategy,
     PermissionsGuard,
     BusinessRolesShadow,

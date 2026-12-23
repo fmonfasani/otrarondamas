@@ -1,3 +1,4 @@
+import { FacebookButton } from '~/components/auth/FacebookButton';
 import { GoogleButton } from '~/components/auth/GoogleButton';
 import { useState } from 'react';
 import {
@@ -30,7 +31,7 @@ export function LoginForm() {
   const { lang = 'es' } = useParams();
   const [showPassword, setShowPassword] = useState(false);
   const isSubmitting = navigation.state === 'submitting';
-  const loaded = useLoaderData<{ google?: boolean } | undefined>();
+  const loaded = useLoaderData<{ google?: boolean; facebook?: boolean } | undefined>();
   const [search] = useSearchParams();
   const googleError = search.get('error') === 'google';
 
@@ -56,10 +57,15 @@ export function LoginForm() {
               No pudimos ingresar con Google. Probá de nuevo o ingresá con tu email.
             </p>
           )}
-          <p className="ws-or" aria-hidden="true">
-            o con tu email
-          </p>
         </>
+      )}
+      {loaded?.facebook && (
+        <FacebookButton note="Para comprar o crear contenido. Si atendés un negocio, entrá con Google o tu email." />
+      )}
+      {(loaded?.google || loaded?.facebook) && (
+        <p className="ws-or" aria-hidden="true">
+          o con tu email
+        </p>
       )}
 
       <Form method="post" className="ws-form" noValidate={false} ref={retry.form} onSubmit={retry.onSubmit}>

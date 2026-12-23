@@ -23,6 +23,7 @@ import { BusinessContextService } from '../../business-context/business-context.
 import { AuthCustomerService, CLAIM_UNCONFIRMED } from '../auth.customer.service';
 import { DEFAULT_WEB_APP_URL } from '../password-reset.service';
 import type { GoogleProfile } from '../google.strategy';
+import type { FacebookProfile } from './facebook-login.service';
 import { Prisma } from '@prisma/client';
 import { anonymizeNetworkPerson } from '../../network-profiles/network-profiles.service';
 
@@ -40,7 +41,8 @@ const CLOSED_ORDER_STATES = [
  * ADR-IDN-001/008/011 — the universal buyer: one Wapsell account to buy in any business.
  *
  * - Sign-up with email and password; the account works once the email is verified (a
- *   single-use link, 3 days). With Google the email is already verified by Google.
+ *   single-use link, 3 days). With Google the email is already verified by Google; with Facebook
+ *   a code sent to it proves it the first time (OR-B4-061).
  * - The buyer session is a signed token with `typ: 'comprador'`. JwtStrategy refuses every token
  *   that carries `typ`, so it can never be used as a staff or store-customer session.
  * - Entering a business: the business keeps its own Cliente, linked to the buyer (created if
@@ -64,10 +66,12 @@ export function isEmail(value: string): boolean {
 }
 
 type BuyerSession = { sub: string; typ: 'comprador' };
+/** What an outside sign-in leaves on the account it enters. */
+type OutsideIdentity = { googleId: string; fotoUrl: string | null } | { facebookId: string };
 type Buyer = { id: string; nombre: string; email: string; foto?: string | null };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -591,10 +595,16 @@ export class CompradorService {
     const existing = await this.prisma.comprador.findUnique({ where: { email } });
     if (existing?.emailVerificadoAt) {
       // Same answer as before, but pointing to the way that account actually signs in.
+      if (!existing.passwordHash && existing.googleId)
+        throw new ConflictException(
+          'Ya tenés una cuenta con ese email, creada con Google. Entrá con «Ingresar con Google».',
+        );
+      if (!existing.passwordHash && existing.facebookId)
+        throw new ConflictException(
+          'Ya tenés una cuenta con ese email, creada con Facebook. Entrá con «Continuar con Facebook».',
+        );
       throw new ConflictException(
-        existing.googleId && !existing.passwordHash
-          ? 'Ya tenés una cuenta con ese email, creada con Google. Entrá con «Ingresar con Google».'
-          : 'Ya tenés una cuenta con ese email. Ingresá o usá «Olvidé mi contraseña».',
+        'Ya tenés una cuenta con ese email. Ingresá o usá «Olvidé mi contraseña».',
       );
     }
     const passwordHash = await bcrypt.hash(input.password, 10);
@@ -650,13 +660,33 @@ export class CompradorService {
   }
 
   /**
-   * Google proves the email. An account whose email was never verified may have been started by
-   * someone else with this email (pre-hijack): its password and pending links are dropped, so
-   * only Google, the email's real owner, gets in. A verified account keeps its password.
+   * The account of an email proven outside (by Google, or by the code of the first time with
+   * Facebook): the one that has that email, now joined to that identity, or a new one.
    */
-  private async claimWithGoogle(
+  private async enterByEmail(email: string, nombre: string, identity: OutsideIdentity) {
+    const existing = await this.prisma.comprador.findUnique({ where: { email } });
+    if (existing && !existing.activo) throw new UnauthorizedException('Cuenta deshabilitada');
+    const now = new Date();
+    return existing
+      ? this.claim(existing, identity, now)
+      : this.prisma.comprador.create({
+          data: {
+            email,
+            nombre: nombre || email.split('@')[0],
+            ...identity,
+            emailVerificadoAt: now,
+          },
+        });
+  }
+
+  /**
+   * An account whose email was never verified may have been started by someone else with this
+   * email (pre-hijack): its password and pending links are dropped, so only the email's real
+   * owner gets in. A verified account keeps its password.
+   */
+  private async claim(
     existing: { id: string; emailVerificadoAt: Date | null },
-    profile: GoogleProfile,
+    identity: OutsideIdentity,
     now: Date,
   ) {
     const unverified = !existing.emailVerificadoAt;
@@ -670,8 +700,7 @@ export class CompradorService {
       return tx.comprador.update({
         where: { id: existing.id },
         data: {
-          googleId: profile.googleId,
-          fotoUrl: profile.fotoUrl,
+          ...identity,
           emailVerificadoAt: existing.emailVerificadoAt ?? now,
           ...(unverified ? { passwordHash: null } : {}),
         },
@@ -683,7 +712,6 @@ export class CompradorService {
   async loginWithGoogle(profile: GoogleProfile) {
     if (profile.emailVerified !== true)
       throw new UnauthorizedException('Google debe confirmar que el email está verificado');
-    const email = profile.email.trim().toLowerCase();
     const byGoogle = await this.prisma.comprador.findUnique({
       where: { googleId: profile.googleId },
     });
@@ -692,23 +720,41 @@ export class CompradorService {
       void this.photos.syncFromGoogle(this.photoRows(byGoogle.id), profile.fotoUrl);
       return this.signIn(byGoogle);
     }
-    const byEmail = await this.prisma.comprador.findUnique({ where: { email } });
-    if (byEmail && !byEmail.activo) throw new UnauthorizedException('Cuenta deshabilitada');
-    const now = new Date();
-    const buyer = byEmail
-      ? await this.claimWithGoogle(byEmail, profile, now)
-      : await this.prisma.comprador.create({
-          data: {
-            email,
-            nombre: profile.nombre || email.split('@')[0],
-            googleId: profile.googleId,
-            fotoUrl: profile.fotoUrl,
-            emailVerificadoAt: now,
-          },
-        });
+    const buyer = await this.enterByEmail(profile.email.trim().toLowerCase(), profile.nombre, {
+      googleId: profile.googleId,
+      fotoUrl: profile.fotoUrl,
+    });
     // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
     void this.photos.syncFromGoogle(this.photoRows(buyer.id), profile.fotoUrl);
     return this.signIn(buyer);
+  }
+
+  /** Facebook already joined to an account: signs in directly. Null the first time (OR-B4-061). */
+  async loginWithFacebook(profile: FacebookProfile) {
+    const buyer = await this.prisma.comprador.findUnique({
+      where: { facebookId: profile.facebookId },
+    });
+    if (!buyer) return null;
+    if (!buyer.activo) throw new UnauthorizedException('Cuenta deshabilitada');
+    void this.photos.fillFromFacebook(this.photoRows(buyer.id), profile.fotoUrl);
+    return this.signIn(buyer);
+  }
+
+  /** The first time with Facebook, once the code sent to `email` proved it is theirs. */
+  async joinFacebook(profile: FacebookProfile, email: string) {
+    try {
+      const buyer = await this.enterByEmail(email, profile.nombre, {
+        facebookId: profile.facebookId,
+      });
+      void this.photos.fillFromFacebook(this.photoRows(buyer.id), profile.fotoUrl);
+      return await this.signIn(buyer);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        // Joined meanwhile from another tab: starting again signs in directly.
+        throw new ConflictException('Tu Facebook ya está unido a una cuenta. Volvé a entrar.');
+      }
+      throw error;
+    }
   }
 
   /** Businesses on Wapsell, for «comprá en tu negocio más cercano». Only public store data. */
@@ -793,7 +839,7 @@ export class CompradorService {
       throw new BadRequestException('Escribí ELIMINAR para confirmar.');
     const account = await this.prisma.comprador.findUniqueOrThrow({
       where: { id: buyer.id },
-      select: { passwordHash: true, userId: true },
+      select: { passwordHash: true, userId: true, fotoKey: true },
     });
     if (
       account.passwordHash &&
@@ -887,6 +933,9 @@ export class CompradorService {
         }
       }
     });
+    await this.photos
+      .removeFile(account.fotoKey)
+      .catch((error: Error) => this.logger.error(`Deleted buyer's photo stays: ${error.message}`));
     this.logger.log(`Buyer account deleted (${clientes.length} business customers anonymized)`);
     return { eliminada: true };
   }

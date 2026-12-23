@@ -2735,6 +2735,9 @@ model Comprador {
   nombre            String
   passwordHash      String?
   googleId          String?              @unique
+  /// «Continuar con Facebook» (OR-B4-061): the person's id in Wapsell's Facebook app. Joined only
+  /// after a code sent to the email proved it is theirs.
+  facebookId        String?              @unique
   fotoUrl           String?
   /// Profile photo (Owner, 2026-12-11): a stored copy (`perfiles/...`), never Google's link.
   fotoKey           String?
