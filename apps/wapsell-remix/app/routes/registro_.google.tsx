@@ -49,7 +49,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const headers = new Headers();
   headers.append('Set-Cookie', clear);
   headers.append('Set-Cookie', await buyerSignInCookie(request, { accessToken: token, comprador: me.data }));
-  return redirect('/cuenta', { headers });
+  return redirect('/inicio', { headers });
 }
 
 /** «https://api.x/» → «https://api.x» (no regular expression). */

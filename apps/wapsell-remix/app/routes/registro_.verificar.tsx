@@ -10,5 +10,5 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!token) return redirect('/registro');
   const result = await buyerApi<BuyerLogin>('/verificar', { method: 'POST', body: { token } });
   if (!result.ok) return redirect('/registro?error=enlace');
-  return redirect('/cuenta?bienvenida=1', { headers: { 'Set-Cookie': await buyerSignInCookie(request, result.data) } });
+  return redirect('/inicio', { headers: { 'Set-Cookie': await buyerSignInCookie(request, result.data) } });
 }

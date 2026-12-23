@@ -5,7 +5,24 @@
 
 /** The customer app's own places (App Cliente): signing in brings the buyer back to any of them. */
 const CUSTOMER_PATH =
-  /^\/(cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona)(\/|\?|$)/;
+  /^\/(inicio|cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona)(\/|\?|$)/;
+
+/** What the person chose the first time in the App Cliente (/inicio), and where each choice opens. */
+export const START_PLACES = { comprar: '/explorar', creador: '/cuenta/red', mirar: '/explorar' } as const;
+export type StartChoice = keyof typeof START_PLACES;
+const START_COOKIE = 'wapsell_inicio';
+
+export const isStartChoice = (value: unknown): value is StartChoice =>
+  value === 'comprar' || value === 'creador' || value === 'mirar';
+
+export function startChoiceOf(cookieHeader: string | null): StartChoice | null {
+  const value = /(?:^|;\s*)wapsell_inicio=([a-z]+)/.exec(cookieHeader ?? '')?.[1];
+  return isStartChoice(value) ? value : null;
+}
+
+/** A preference, not a credential. Null forgets it (signing out: the next person chooses). */
+export const startChoiceCookie = (choice: StartChoice | null) =>
+  `${START_COOKIE}=${choice ?? ''}; Path=/; Max-Age=${choice ? 60 * 60 * 24 * 365 : 0}; SameSite=Lax; Secure; HttpOnly`;
 
 /** Where a customer goes after choosing «Comprar» (only their home or a store, nothing else). */
 export const buyerHome = (value: string | null | undefined) =>

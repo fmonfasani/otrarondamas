@@ -10,20 +10,13 @@ import { ProfilePhotoField } from '~/components/profile/ProfilePhotoField';
 import { getApiBaseUrl } from '~/services/api.server';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
+import { startChoiceCookie } from '~/utils/entrada';
 
 export const meta: MetaFunction = () => [{ title: 'Mi perfil · Wapsell' }];
 
-type Business = {
-  nombre: string;
-  slug: string;
-  ciudad: string | null;
-  provincia: string | null;
-  rubro: string | null;
-};
-
 /**
- * ADR-IDN-001/008 — home of the universal buyer: the businesses on Wapsell to buy from. Entering
- * one opens that store with the buyer account (its own customer account, linked).
+ * ADR-IDN-001/008 — the universal buyer's account. Buying starts in «Comprar en Wapsell», with
+ * every business together; nobody picks a store first (Owner, 2026-12-23).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
@@ -36,15 +29,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
     });
   }
-  const [list, join] = await Promise.all([
-    buyerApi<Business[]>('/negocios'),
-    buyerApi<JoinStatus>('/unir', { jwt: buyer.jwt }),
-  ]);
+  const join = await buyerApi<JoinStatus>('/unir', { jwt: buyer.jwt });
   const params = new URL(request.url).searchParams;
   return data({
     buyer: me.data,
-    businesses: list.ok ? list.data : null,
-    welcome: params.get('bienvenida') === '1',
     joined: params.get('unida') === '1',
     join: join.ok ? join.data : null,
   });
@@ -118,13 +106,13 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     return data<PhotoResult>({ ok: true, message: 'Listo, guardamos tu foto.' });
   }
-  return redirect('/es/auth/login', {
-    headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
-  });
+  const headers = new Headers({ 'Set-Cookie': await buyerSignOutCookie(request) });
+  headers.append('Set-Cookie', startChoiceCookie(null));
+  return redirect('/inicio', { headers });
 }
 
 export default function BuyerHome() {
-  const { buyer, businesses, welcome, joined, join } = useLoaderData<typeof loader>();
+  const { buyer, joined, join } = useLoaderData<typeof loader>();
   const photoResult = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const joinResult = photoResult?.scope === 'unir' ? photoResult : undefined;
@@ -132,9 +120,9 @@ export default function BuyerHome() {
   return (
     <AuthShell>
       <div className="ws-intro">
-        <p className="ws-intro__eyebrow">{welcome ? 'CUENTA CONFIRMADA' : 'TU CUENTA'}</p>
+        <p className="ws-intro__eyebrow">TU CUENTA</p>
         <h1 className="ws-intro__title">Hola, {buyer.nombre.split(' ')[0]}.</h1>
-        <p className="ws-intro__lead">Elegí un negocio para comprar. Tu cuenta sirve en todos.</p>
+        <p className="ws-intro__lead">Una sola cuenta para todos los negocios de Wapsell.</p>
       </div>
       {joined && <output className="ws-notice">Listo, tus cuentas quedaron unidas.</output>}
       {join?.estado === 'por-confirmar' && (
@@ -170,25 +158,10 @@ export default function BuyerHome() {
           )}
         </section>
       )}
-      {businesses === null ? (
-        <p className="ws-alert" role="alert">
-          No pudimos cargar los negocios. Probá en unos minutos.
-        </p>
-      ) : (
-        <ul className="ws-businesses">
-          {businesses.map((b) => (
-            <li key={b.slug}>
-              <a className="ws-business" href={`/tienda/${b.slug}/cuenta/comprador`}>
-                <b>{b.nombre}</b>
-                <span>
-                  {[b.rubro, b.ciudad, b.provincia].filter(Boolean).join(' · ') ||
-                    'Tienda en Wapsell'}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Link className="ws-business" to="/explorar">
+        <b>Comprar en Wapsell</b>
+        <span>Productos y ofertas de todos los negocios.</span>
+      </Link>
       <section aria-label="Tu foto">
         <ProfilePhotoField
           name={buyer.nombre}

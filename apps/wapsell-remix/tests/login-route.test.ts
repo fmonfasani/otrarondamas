@@ -1,6 +1,7 @@
 import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { action } from '../app/routes/$lang.auth.login';
+import { action, loader } from '../app/routes/$lang.auth.login';
+import { commitSession, getSession } from '../app/services/auth.server';
 import { REMEMBER_ME_MAX_AGE } from '../app/constants/auth';
 
 // Figma "Ingresar a Wapsell" (145:13208) wired to POST /auth/login.
@@ -73,5 +74,22 @@ describe('Login route action', () => {
     const response = (await submit({ email: '', password: '' })) as Response;
     expect(response.status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Login page with a work session already open', () => {
+  const visit = async (path: string) => {
+    const session = await getSession();
+    session.set('jwt', 'work-jwt');
+    const cookie = (await commitSession(session)).split(';')[0];
+    const request = new Request(`http://app.test${path}`, { headers: { Cookie: cookie } });
+    return toResponse(await runRoute(loader, { request, params: { lang: 'es' }, context: {} }));
+  };
+
+  it('goes to the panel, or enters as a customer when that is where they were going', async () => {
+    expect((await visit('/es/auth/login')).headers.get('Location')).toBe('/panel');
+    expect((await visit('/es/auth/login?redirectTo=%2Fpanel%2Fcaja')).headers.get('Location')).toBe('/panel/caja');
+    // /inicio and /cuenta send whoever has no customer session here: going back would loop.
+    expect((await visit('/es/auth/login?redirectTo=%2Finicio')).headers.get('Location')).toBe('/entrar?como=cliente&volver=%2Finicio');
   });
 });

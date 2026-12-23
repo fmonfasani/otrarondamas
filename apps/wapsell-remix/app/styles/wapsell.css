@@ -828,3 +828,19 @@
 .ws-entrar .ws-notice { margin: 0; padding: 10px 12px; border-radius: 10px; background: #e6f4ea; color: #1b5e30; font-size: 13px; }
 .ws-entrar__foot { justify-self: center; }
 .ws-entrar .ws-button--outline { border: 1px solid #211f1b; background: transparent; color: #211f1b; }
+
+/* App Cliente · inicio: cuenta primero y, adentro, comprar o crear contenido (Owner, 2026-12-23). */
+.ws-inicio { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; box-sizing: border-box; width: 100%; max-width: 460px; min-height: 100dvh; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top, 0px)) 24px calc(32px + env(safe-area-inset-bottom, 0px)); color: var(--text-primary); }
+.ws-inicio h1 { margin: 0 0 10px; font-size: 34px; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+.ws-inicio p { margin: 0; color: var(--text-secondary); font-size: 16px; line-height: 1.5; }
+.ws-inicio__actions { display: grid; gap: 12px; width: 100%; }
+.ws-inicio__actions .ws-button { width: 100%; }
+.ws-inicio__actions form { justify-self: center; padding: 8px; }
+.ws-inicio .ws-button--outline { border: 1px solid var(--text-primary); background: transparent; color: var(--text-primary); }
+.ws-inicio__card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; width: 100%; min-height: 104px; padding: 18px; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.ws-inicio__card:hover { border-color: var(--text-primary); }
+.ws-inicio__card:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.ws-inicio__card b { display: block; font-size: 18px; }
+.ws-inicio__card small { display: block; margin-top: 4px; color: var(--text-secondary); font-size: 14px; line-height: 1.4; }
+.ws-inicio__icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: var(--button-primary-bg); color: var(--button-primary-fg); }
+@media (min-width: 700px) { .ws-inicio { justify-content: center; } }

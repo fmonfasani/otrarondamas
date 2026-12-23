@@ -49,13 +49,13 @@ describe('universal buyer (ADR-IDN-001/008)', () => {
 
   it('a signed-in buyer skips the sign-up', async () => {
     const response = await call(signupLoader, '/registro', { headers: { Cookie: await buyerCookie() } });
-    expect(response.headers.get('Location')).toBe('/cuenta');
+    expect(response.headers.get('Location')).toBe('/inicio');
   });
 
   it('the email link verifies and signs in; a stale one goes back to sign-up', async () => {
     api.mockResolvedValueOnce(reply(buyerLogin));
     const ok = await call(verifyLoader, '/registro/verificar?token=abc');
-    expect(ok.headers.get('Location')).toBe('/cuenta?bienvenida=1');
+    expect(ok.headers.get('Location')).toBe('/inicio');
     expect(ok.headers.get('Set-Cookie')).toContain('__wapsell_buyer=');
 
     api.mockResolvedValueOnce(reply({ message: 'venció' }, 401));
@@ -77,19 +77,19 @@ describe('universal buyer (ADR-IDN-001/008)', () => {
 
     api.mockResolvedValue(reply({ nombre: 'Ana', email: 'ana@test' }));
     const back = await call(googleLoader, `/registro/google?token=buyer-jwt&web=${web}`, { headers: { Cookie: cookie } });
-    expect(back.headers.get('Location')).toBe('/cuenta');
+    expect(back.headers.get('Location')).toBe('/inicio');
     expect(back.headers.get('Set-Cookie')).toContain('__wapsell_buyer=');
   });
 
-  it('home lists the businesses; without a session it asks to sign in', async () => {
+  it('the account opens; without a session it asks to sign in', async () => {
     const anonymous = await call(homeLoader, '/cuenta');
     expect(anonymous.headers.get('Location')).toBe('/es/auth/login?redirectTo=%2Fcuenta');
 
     api.mockImplementation(async (url) =>
-      url.endsWith('/me') ? reply({ nombre: 'Ana Pérez', email: 'ana@test' }) : reply([{ nombre: 'Otra Ronda Más', slug: 'otra-ronda-mas', ciudad: null, provincia: null, rubro: null }]),
+      url.endsWith('/me') ? reply({ nombre: 'Ana Pérez', email: 'ana@test' }) : reply({ estado: 'nada' }),
     );
     const home = await call(homeLoader, '/cuenta', { headers: { Cookie: await buyerCookie() } });
-    expect(await home.json()).toMatchObject({ buyer: { nombre: 'Ana Pérez' }, businesses: [{ slug: 'otra-ronda-mas' }] });
+    expect(await home.json()).toMatchObject({ buyer: { nombre: 'Ana Pérez' }, join: { estado: 'nada' } });
   });
 
   it('enters a store with the buyer account and gets that store session', async () => {
@@ -110,7 +110,7 @@ describe('universal buyer (ADR-IDN-001/008)', () => {
       body: formBody([['email', 'ana@test'], ['password', 'x']]),
     }, { lang: 'es' });
     // A buyer never lands in the panel: /panel is not a buyer destination.
-    // Marketplace (Owner, 2026-11-26): a customer lands in «Explorar».
+    // It falls back to the stores.
     expect(response.headers.get('Location')).toBe('/explorar');
     expect(response.headers.get('Set-Cookie')).toContain('__wapsell_buyer=');
   });
