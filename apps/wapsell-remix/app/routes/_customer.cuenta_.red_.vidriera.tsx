@@ -71,6 +71,30 @@ const ESTADO: Record<Vidriera['estado'], string> = {
   SUSPENDIDO: 'Suspendida por Wapsell. Escribinos a soporte.',
 };
 const MAX_REDES = 6;
+/** Buttons that send nothing else: where they go, and what is said once done. */
+const BOTONES = new Map<string, { path: string; method: 'POST' | 'DELETE'; done: string }>([
+  [
+    'publicar',
+    { path: '/vidriera/publicar', method: 'POST', done: 'Tu vidriera ya se ve en tu perfil.' },
+  ],
+  ['ocultar', { path: '/vidriera/ocultar', method: 'POST', done: 'Ocultamos tu vidriera.' }],
+  [
+    'instagram-actualizar',
+    {
+      path: '/instagram/actualizar',
+      method: 'POST',
+      done: 'Actualizamos los datos de tu Instagram.',
+    },
+  ],
+  [
+    'instagram-desconectar',
+    {
+      path: '/instagram',
+      method: 'DELETE',
+      done: 'Desconectamos tu Instagram y borramos lo que trajo.',
+    },
+  ],
+]);
 
 const LOGIN = '/es/auth/login?redirectTo=%2Fcuenta%2Fred%2Fvidriera';
 
@@ -110,6 +134,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const intent = String(form.get('intent') ?? '');
   const text = (name: string) => String(form.get(name) ?? '').trim();
   const id = encodeURIComponent(text('id'));
+  const boton = BOTONES.get(intent);
   let result;
   let done = 'Listo, guardamos los cambios.';
   if (intent === 'datos') {
@@ -169,21 +194,15 @@ export async function action({ request }: ActionFunctionArgs) {
   } else if (intent === 'trabajo-borrar') {
     result = await redApi(`/creador/portfolio/${id}`, { method: 'DELETE', jwt });
     done = 'Borramos el trabajo.';
-  } else if (intent === 'instagram-actualizar') {
-    result = await redApi('/creador/instagram/actualizar', { method: 'POST', jwt });
-    // Read the page again: its section now says why and offers to connect it again.
-    if (!result.ok && result.code === 'INSTAGRAM_VENCIDO') {
-      return redirect('/cuenta/red/vidriera#t-instagram');
-    }
-    done = 'Actualizamos los datos de tu Instagram.';
-  } else if (intent === 'instagram-desconectar') {
-    result = await redApi('/creador/instagram', { method: 'DELETE', jwt });
-    done = 'Desconectamos tu Instagram y borramos lo que trajo.';
-  } else if (intent === 'publicar' || intent === 'ocultar') {
-    result = await redApi(`/creador/vidriera/${intent}`, { method: 'POST', jwt });
-    done = intent === 'publicar' ? 'Tu vidriera ya se ve en tu perfil.' : 'Ocultamos tu vidriera.';
+  } else if (boton) {
+    result = await redApi(`/creador${boton.path}`, { method: boton.method, jwt });
+    done = boton.done;
   } else {
     return data<Result>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  }
+  // Read the page again: its section now says why and offers to connect it again.
+  if (!result.ok && result.code === 'INSTAGRAM_VENCIDO') {
+    return redirect('/cuenta/red/vidriera#t-instagram');
   }
   if (!result.ok) return data<Result>({ ok: false, message: result.message }, { status: 400 });
   return data<Result>({ ok: true, message: done });
