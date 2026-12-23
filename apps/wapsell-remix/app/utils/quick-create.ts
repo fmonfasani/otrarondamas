@@ -2,8 +2,11 @@ import { chainFor, parseAmount, type Hierarchy } from '~/utils/catalog';
 
 /**
  * SSD-CAT-ALTA-001 stage 1 — the quick product create (CAT-V14): photo, data, code, price,
- * review. Pure helpers, no I/O: the route posts the body to POST /catalogo/alta-rapida.
+ * review. Pure helpers, no I/O: the route posts the body to QUICK_CREATE_PATH.
  */
+
+/** API: CatalogController.quickCreate. */
+export const QUICK_CREATE_PATH = '/catalogo/productos/alta-rapida';
 
 export const QUICK_STEPS = [
   { key: 'foto', label: 'Foto' },
