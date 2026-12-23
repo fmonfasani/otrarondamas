@@ -10,7 +10,7 @@ import type { LatLng } from '~/utils/map';
 import { favouriteStores, nearStores, trackP02 } from '~/utils/tiendas';
 import { storeMark } from '~/utils/store';
 import { Carousel, ProductCard } from '~/components/explorer/ExplorerCards';
-import { CategoryChips, CategoryGrid, SampleTag, SectionHeader, StoreRowCard, StoreTile } from '~/components/tiendas/TiendasParts';
+import { CategoryChips, CategoryGrid, SectionHeader, StoreRowCard, StoreTile } from '~/components/tiendas/TiendasParts';
 import explorerStyles from '../styles/explorer.css?url';
 import tiendasStyles from '../styles/tiendas.css?url';
 
@@ -29,8 +29,8 @@ function locationLabel(located: boolean, locating: boolean) {
 
 /**
  * P02-01 «Home de Tiendas» (inventario v2: P02-V05, with V10 categorías, V11 cercanas, V12 favoritas,
- * V13 frecuentes and V16 promocionales as sections). Real data from GET /explorar and the buyer's
- * favourites; rating, ETA and frequent stores are D06 samples, tagged «Muestra».
+ * V13 más pedidas and V16 promocionales as sections). Real data from GET /explorar and the buyer's
+ * favourites, and nothing else (OR-B4-064).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
@@ -189,11 +189,8 @@ export default function TiendasHome() {
       ) : null}
 
       {explorer.carruseles.masPedidos.length > 0 ? (
-        <section className="wt-section" aria-labelledby="wt-frecuentes">
-          <SectionHeader id="wt-frecuentes" title="Frecuentes" />
-          <p className="wt-note">
-            <SampleTag /> Cuando compres seguido en una tienda va a aparecer acá. Mientras, las más pedidas de Wapsell.
-          </p>
+        <section className="wt-section" aria-labelledby="wt-pedidas">
+          <SectionHeader id="wt-pedidas" title="Las más pedidas" />
           <div className="wx-rail">
             {explorer.carruseles.masPedidos.map((s) => (
               <StoreTile key={s.slug} store={s} />

@@ -1,49 +1,11 @@
 /**
  * P02 — Descubrimiento de tiendas (Wapsell_Cliente_02_Pantallas_UX_UI_v2): pure helpers.
  *
- * SAMPLE DATA (decision D06, Owner 2026-12-10): rating, reviews, delivery ETA and modes do not exist
- * in the backend yet. They are generated here, deterministically per store, and every place that
- * shows them carries the «Muestra» tag. Nothing in this file is a real figure of a store.
+ * Everything shown about a store is real (OR-B4-064): what it did not publish, or nobody rated yet,
+ * is left out instead of filled in.
  */
 import { distanceKm, type LatLng } from '~/utils/map';
 import type { ExplorerStore } from '~/utils/explorer';
-
-export type StoreSample = {
-  muestra: true;
-  rating: number;
-  opiniones: number;
-  etaMin: number;
-  etaMax: number;
-  delivery: boolean;
-  retiro: boolean;
-};
-
-/** A stable number in [0, 1) from a text (same store, same sample, on every render and server). */
-function seed(text: string, salt: number): number {
-  let h = 2166136261 ^ salt;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.codePointAt(i) ?? 0;
-    h = Math.imul(h, 16777619);
-  }
-  return ((h >>> 0) % 10000) / 10000;
-}
-
-/** The sample (D06) shown for a store until the backend has the real data. */
-export function storeSample(slug: string): StoreSample {
-  const eta = 15 + Math.round(seed(slug, 3) * 4) * 5;
-  return {
-    muestra: true,
-    rating: Math.round((4 + seed(slug, 1) * 0.9) * 10) / 10,
-    opiniones: 20 + Math.round(seed(slug, 2) * 980),
-    etaMin: eta,
-    etaMax: eta + 10,
-    delivery: seed(slug, 4) > 0.25,
-    retiro: true,
-  };
-}
-
-/** «4,7» — the Argentine decimal comma. */
-export const ratingLabel = (n: number) => n.toFixed(1).replace('.', ',');
 
 /** Stores of the explorer with the distance to the customer (null without a location or a pin). */
 export type NearStore = ExplorerStore & { km: number | null };

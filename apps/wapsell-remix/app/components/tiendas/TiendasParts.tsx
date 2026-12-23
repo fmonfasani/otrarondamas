@@ -20,19 +20,10 @@ import {
 import { OpenNow } from '~/components/explorer/ExplorerCards';
 import { fold, storeCover, storeLine, type ExplorerStore } from '~/utils/explorer';
 import { distanceLabel } from '~/utils/map';
-import { ratingLabel, storeSample } from '~/utils/tiendas';
+import { ratingsHeadline } from '~/utils/ratings';
 import { storeMark } from '~/utils/store';
 
 /** P02 components (Wapsell_Cliente_02 v2 · Componentes_por_contexto), on the Design System tokens. */
-
-/** D06: marks a figure that is a sample, not a real one of the store. */
-export function SampleTag() {
-  return (
-    <span className="wt-sample" title="Dato de muestra: todavía no es información real del comercio">
-      Muestra
-    </span>
-  );
-}
 
 /** Section Header: title and, when there is more to see, «Ver todas». */
 export function SectionHeader({ id, title, to, more = 'Ver todas' }: Readonly<{ id: string; title: string; to?: string; more?: string }>) {
@@ -117,13 +108,31 @@ export function CategoryGrid({ stores, rubros }: Readonly<{ stores: ExplorerStor
   );
 }
 
+/** How a store delivers, as it set it. */
+function DeliveryModes({ envio, retiro }: Readonly<{ envio: boolean; retiro: boolean }>) {
+  return (
+    <span className="wt-card__line">
+      {envio ? (
+        <span className="wt-mode">
+          <Bike size={13} aria-hidden="true" /> Envío a domicilio
+        </span>
+      ) : null}
+      {retiro ? (
+        <span className="wt-mode">
+          <ShoppingBag size={13} aria-hidden="true" /> Retiro
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /**
- * Store Card (P02, horizontal): real name, rubro, city, open/closed, distance and offers; rating,
- * reviews, ETA and delivery modes are D06 samples and say so.
+ * Store Card (P02, horizontal): its name, rubro, city, open/closed, distance, offers, stars and how
+ * it delivers. OR-B4-064: all real, and what the store does not have is not on the card.
  */
 export function StoreRowCard({ store, km }: Readonly<{ store: ExplorerStore; km: number | null }>) {
   const cover = storeCover(store);
-  const sample = storeSample(store.slug);
+  const stars = store.valoracion ? ratingsHeadline({ promedio: store.valoracion.promedio, cantidad: store.valoracion.opiniones }) : null;
   return (
     <Link to={`/tienda/${store.slug}`} className="wt-card">
       <span className="wt-card__media">
@@ -131,35 +140,26 @@ export function StoreRowCard({ store, km }: Readonly<{ store: ExplorerStore; km:
       </span>
       <span className="wt-card__body">
         <b className="wt-card__name">{store.nombre}</b>
-        <span className="wt-card__line">
-          <span className="wt-rating">
-            <Star size={13} aria-hidden="true" /> {ratingLabel(sample.rating)} <span>({sample.opiniones})</span>
+        {stars ? (
+          <span className="wt-card__line">
+            <span className="wt-rating">
+              <Star size={13} aria-hidden="true" /> {stars}
+            </span>
           </span>
-          <SampleTag />
-        </span>
+        ) : null}
         <span className="wt-card__line">
           {km === null ? <span>{storeLine(store)}</span> : <span>{distanceLabel(km)}</span>}
           <OpenNow open={store.abiertoAhora} />
           {store.ofertas > 0 ? <span className="wt-offers">{store.ofertas === 1 ? '1 oferta' : `${store.ofertas} ofertas`}</span> : null}
         </span>
-        <span className="wt-card__line wt-card__modes">
-          {sample.delivery ? (
-            <span className="wt-mode">
-              <Bike size={13} aria-hidden="true" /> Delivery {sample.etaMin}–{sample.etaMax} min
-            </span>
-          ) : null}
-          <span className="wt-mode">
-            <ShoppingBag size={13} aria-hidden="true" /> Retiro
-          </span>
-          <SampleTag />
-        </span>
+        {store.entrega ? <DeliveryModes {...store.entrega} /> : null}
       </span>
     </Link>
   );
 }
 
-/** Compact store tile for rails (favourites, frequent). */
-export function StoreTile({ store, sample = false }: Readonly<{ store: ExplorerStore; sample?: boolean }>) {
+/** Compact store tile for rails (favourites, most ordered). */
+export function StoreTile({ store }: Readonly<{ store: ExplorerStore }>) {
   const cover = storeCover(store);
   return (
     <Link to={`/tienda/${store.slug}`} className="wt-tilecard">
@@ -167,7 +167,6 @@ export function StoreTile({ store, sample = false }: Readonly<{ store: ExplorerS
         {cover ? <img src={cover} alt="" loading="lazy" /> : <span>{storeMark(store.nombre)}</span>}
       </span>
       <b>{store.nombre}</b>
-      {sample ? <SampleTag /> : null}
     </Link>
   );
 }
