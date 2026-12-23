@@ -1473,3 +1473,34 @@ No new `OR-B4` or `D-` IDs are invented for these entries. D3's numbered items r
 | D-SAL-14 | Indicators on processes only, never a ranking of people (same as D-CASH-20) | A |
 
 Limits: each decision is implemented and verified in its own PR; schema changes go through new migrations. A decision does not prove implementation.
+
+## 16. The customer app before Google Play — Owner decisions (2026-12-23)
+
+**Status:** APPROVED — OWNER RULING, both entries. The proposal was sent with a picture of the stores, today and with real data only,
+and asked: "¿Hago «Reportar» y «Bloquear» así, y saco de las tiendas los puntajes, opiniones y tiempos de entrega inventados?".
+Answer (verbatim): "Si acepto la propuesta segui".
+
+### OR-B4-064 — A store shows only real data — 2026-12-23
+
+It replaces D06 of the customer app (2026-12-10), which showed ratings, reviews, delivery times and ways of delivering that did not
+exist yet as samples marked «Muestra».
+
+- **Stars and number of opinions** are the ones its customers left on delivered orders, the same in the list and inside the store.
+  A store nobody rated shows none.
+- **«Envío a domicilio» and «Retiro»** are the ones the store set (OR-B4-054).
+- **No delivery time** is shown until a real one exists.
+- **«Frecuentes»**, in Tiendas, is now called «Las más pedidas», which is what it already listed.
+- The number of opinions is public, as it already was inside the store. Orders and units sold stay hidden.
+
+### OR-B4-065 — «Reportar» and «Bloquear» — 2026-12-23
+
+Google Play asks for both, as separate buttons, of any app where people publish or write to each other, and for terms that say what
+is not allowed.
+
+- **Reportar:** a button in the store, the product, the chat and the creator's profile. The person picks a reason. It reaches
+  Wapsell by email and in a new screen of the platform administration, where Wapsell suspends or dismisses. Who was reported is not
+  told who did it.
+- **Bloquear:** the store can no longer write to that person, and its products stop appearing to them. If they have an order in
+  progress, its notices keep arriving. The store is not told, and the person can undo it from their account.
+- **Terms:** offensive content, harassment and pretending to be someone else are not allowed.
+- Each part ships in its own change; this entry does not prove implementation.

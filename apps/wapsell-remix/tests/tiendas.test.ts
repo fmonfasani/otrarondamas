@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { favouriteStores, nearStores, ratingLabel, storeSample } from '~/utils/tiendas';
+import { favouriteStores, nearStores } from '~/utils/tiendas';
 import { rubroIcon } from '~/components/tiendas/TiendasParts';
 import type { ExplorerStore } from '~/utils/explorer';
 
@@ -25,16 +25,6 @@ describe('P02 helpers', () => {
   it('derives favourite stores from favourite products', () => {
     const stores = [store('a', null, null), store('b', null, null)];
     expect(favouriteStores(stores, [{ tienda: { slug: 'b' } }]).map((s) => s.slug)).toEqual(['b']);
-  });
-
-  it('D06: the sample is marked, stable per store and plausible', () => {
-    const s = storeSample('panaderia-norte');
-    expect(s.muestra).toBe(true);
-    expect(storeSample('panaderia-norte')).toEqual(s);
-    expect(s.rating).toBeGreaterThanOrEqual(4);
-    expect(s.rating).toBeLessThanOrEqual(4.9);
-    expect(s.etaMax).toBe(s.etaMin + 10);
-    expect(ratingLabel(4.5)).toBe('4,5');
   });
 
   it('gives each rubro an icon, a shop when none fits', () => {

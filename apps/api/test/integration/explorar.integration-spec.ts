@@ -14,6 +14,7 @@ import {
  * the price the store charges; the most ordered stores without their figures. Public.
  * Step 3: the search across stores forgives typos and sees only those same stores.
  * OR-B4-062: the products of every store together, as Inicio shows them.
+ * OR-B4-064: how each store delivers and the stars of its delivered orders, never invented.
  */
 describe('Explorar — los negocios de Wapsell', () => {
   const PORT = '3403';
@@ -55,6 +56,7 @@ describe('Explorar — los negocios de Wapsell', () => {
     await shop('kiosco', {
       perfil: { rubro: 'Kiosco', ciudad: 'Córdoba' },
       ubicacion: at(-31.42, -64.18),
+      envios: { envio: true, retiro: false, radioKm: 5 },
     });
     await shop('oculto', { tienda: { enExplorador: false } });
     await shop('vacio', {});
@@ -98,6 +100,27 @@ describe('Explorar — los negocios de Wapsell', () => {
     await prisma.ofertaProducto.create({
       data: { businessId: shops.almacen.id, ofertaId: oferta.id, productoId: offered.id },
     });
+    // OR-B4-064: two customers rated what they got from the kiosco; nobody rated the almacén.
+    const kiosco = shops.kiosco.id;
+    for (const estrellas of [5, 4]) {
+      const cliente = await prisma.cliente.create({
+        data: { businessId: kiosco, nombre: `Cliente ${estrellas}` },
+        select: { id: true },
+      });
+      const pedido = await prisma.pedido.create({
+        data: {
+          businessId: kiosco,
+          clienteId: cliente.id,
+          estado: 'ENTREGADO',
+          canalOrigen: 'TIENDA',
+          total: 1000,
+        },
+        select: { id: true },
+      });
+      await prisma.valoracionPedido.create({
+        data: { businessId: kiosco, clienteId: cliente.id, pedidoId: pedido.id, estrellas },
+      });
+    }
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));
   }, 120000);
@@ -106,6 +129,7 @@ describe('Explorar — los negocios de Wapsell', () => {
     if (server && !server.killed) server.kill();
     await prisma.ofertaProducto.deleteMany({ where: { ofertaId } });
     await prisma.oferta.deleteMany({ where: { id: ofertaId } });
+    await prisma.valoracionPedido.deleteMany({ where: { businessId: shops.kiosco.id } });
     await deleteStoreCompanies(
       prisma,
       Object.values(shops).map((s) => s.id),
@@ -130,6 +154,22 @@ describe('Explorar — los negocios de Wapsell', () => {
       ofertas: 1,
     });
     expect(res.body.rubros).toContain('Almacén');
+  });
+
+  it('says how each store delivers and what its customers rated, or nothing', async () => {
+    const res = await request(BASE).get('/explorar').expect(200);
+    const facts = (slug: string) => {
+      const found = res.body.negocios.find((n: { slug: string }) => n.slug === slug);
+      return { entrega: found.entrega, valoracion: found.valoracion };
+    };
+    expect(facts(shops.kiosco.slug)).toEqual({
+      entrega: { envio: true, retiro: false },
+      valoracion: { promedio: 4.5, opiniones: 2 },
+    });
+    expect(facts(shops.almacen.slug)).toEqual({
+      entrega: { envio: false, retiro: true },
+      valoracion: null,
+    });
   });
 
   it('carries today’s offers with the price the store charges, and never sales figures', async () => {

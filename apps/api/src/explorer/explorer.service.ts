@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EstadoPedido } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { contactOf, storeSettingsOf } from '../negocio/negocio.service';
+import { deliveryOf } from '../negocio/envio';
 import { locationOf, publicLocation, type PublicLocation } from '../negocio/ubicacion';
 import { autoRepliesOf, isOpenAt } from '../messaging/auto-replies';
 import { StoreCatalogService } from '../store/store-catalog.service';
@@ -56,6 +57,10 @@ export type ExplorerStore = {
   ofertas: number;
   /** Step 4: where it is on the map (only the zone when the Owner chose so); null = not set. */
   ubicacion: PublicLocation | null;
+  /** OR-B4-064: how it delivers, as it set it. */
+  entrega: { envio: boolean; retiro: boolean };
+  /** OR-B4-064: the stars of its delivered orders, as inside the store; null without any. */
+  valoracion: { promedio: number; opiniones: number } | null;
 };
 
 /** A product in the search index: what the customer sees plus what the search needs. */
@@ -116,7 +121,7 @@ export class ExplorerService {
     });
     const visible = rows.filter((r) => storeSettingsOf(r.configuracion).enExplorador);
     const ids = visible.map((r) => r.id);
-    const [published, covers, ordered] = await Promise.all([
+    const [published, covers, ordered, rated] = await Promise.all([
       this.prisma.producto.groupBy({
         by: ['businessId'],
         where: { businessId: { in: ids }, activo: true, publicado: true },
@@ -141,6 +146,12 @@ export class ExplorerService {
         },
         _count: { _all: true },
       }),
+      this.prisma.valoracionPedido.groupBy({
+        by: ['businessId'],
+        where: { businessId: { in: ids } },
+        _avg: { estrellas: true },
+        _count: { _all: true },
+      }),
     ]);
     const withProducts = new Set(
       published.filter((p) => p._count._all > 0).map((p) => p.businessId),
@@ -157,6 +168,12 @@ export class ExplorerService {
       }
     }
     const orders = new Map(ordered.map((o) => [o.businessId, o._count._all]));
+    const ratings = new Map(
+      rated.map((v) => [
+        v.businessId,
+        { promedio: Math.round((v._avg.estrellas ?? 0) * 10) / 10, opiniones: v._count._all },
+      ]),
+    );
 
     // Only stores with something to show.
     const stores = visible.filter((r) => withProducts.has(r.id));
@@ -199,6 +216,7 @@ export class ExplorerService {
       const text = (k: string) =>
         typeof perfil[k] === 'string' && perfil[k] ? (perfil[k] as string) : null;
       const cover = coverOf.get(r.id);
+      const { envio, retiro } = deliveryOf(r.configuracion);
       return {
         nombre: r.nombre,
         slug: r.slug,
@@ -210,6 +228,8 @@ export class ExplorerService {
         portada: cover ? { productoId: cover.productoId, fotoId: cover.fotoId } : null,
         ofertas: total,
         ubicacion: publicLocation(locationOf(r.configuracion)),
+        entrega: { envio, retiro },
+        valoracion: ratings.get(r.id) ?? null,
       };
     });
     const bySlug = new Map(negocios.map((n) => [n.slug, n]));
