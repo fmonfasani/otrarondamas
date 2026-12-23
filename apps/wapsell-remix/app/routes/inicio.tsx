@@ -41,8 +41,8 @@ export default function Inicio() {
       {nombre === null ? (
         <>
           <div>
-            <h1>Comprá en tu barrio.</h1>
-            <p>Productos, ofertas y chat con cada negocio, en un solo lugar.</p>
+            <h1>Comprar en Wapsell</h1>
+            <p>Nunca fue tan fácil comprar.</p>
           </div>
           <div className="ws-inicio__actions">
             <Link className="ws-button ws-button--primary" to="/registro">
