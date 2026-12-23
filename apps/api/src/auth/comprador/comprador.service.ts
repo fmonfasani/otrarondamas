@@ -13,6 +13,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -27,6 +28,8 @@ import type { FacebookProfile } from './facebook-login.service';
 import { Prisma } from '@prisma/client';
 import { anonymizeNetworkPerson } from '../../network-profiles/network-profiles.service';
 
+/** A buyer is a customer of at most this many stores in one answer. */
+const MAX_STORES = 100;
 /** The name a business sees on the orders of a customer who deleted their account. */
 export const DELETED_CUSTOMER = 'Cliente eliminado';
 /** Orders that are over: an account can be deleted only when every order is one of these. */
@@ -786,16 +789,52 @@ export class CompradorService {
   }
 
   /**
+   * OR-B4-063 — the stores where the buyer already is a customer, each with the cart they left there
+   * (quantities in base units, with the units of each pack).
+   */
+  async storeAccounts(compradorId: string) {
+    const rows = await this.prisma.cliente.findMany({
+      where: { compradorId, activo: true, Empresa: { interno: false } },
+      select: {
+        id: true,
+        businessId: true,
+        esMayorista: true,
+        Empresa: { select: { slug: true } },
+        Cart: {
+          select: {
+            CartItem: {
+              select: { productoId: true, presentacionId: true, cantidad: true, factor: true },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            },
+          },
+        },
+      },
+      take: MAX_STORES,
+    });
+    return rows.map((row) => ({
+      clienteId: row.id,
+      businessId: row.businessId,
+      slug: row.Empresa.slug,
+      esMayorista: row.esMayorista,
+      carrito: row.Cart.flatMap((cart) => cart.CartItem),
+    }));
+  }
+
+  /**
    * Enter one business with the buyer account: that business's Cliente for this buyer — already
    * linked, or an account of that store with the same email (linked now), or a new one.
+   * `onlyIfCustomer` (OR-B4-063) is for merely visiting the store: it opens the account they already
+   * have there and never gives the business their name and email for the first time.
    */
-  async enterBusiness(token: string, businessSlug: string) {
+  async enterBusiness(token: string, businessSlug: string, onlyIfCustomer = false) {
     const buyer = await this.fromSession(token);
     const { businessId } = await this.businessContext.resolveForAnonymous(businessSlug);
     let cliente = await this.prisma.cliente.findFirst({
       where: { businessId: businessId, compradorId: buyer.id },
       include: { Empresa: true },
     });
+    if (!cliente && onlyIfCustomer)
+      throw new NotFoundException('Todavía no compraste en este negocio.');
     if (!cliente) {
       const sameEmail = await this.prisma.cliente.findFirst({
         where: {

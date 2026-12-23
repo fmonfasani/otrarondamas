@@ -21,7 +21,7 @@ import type { Response } from 'express';
 import 'multer';
 import { PHOTO_MAX_BYTES } from '../../catalog/product-photos';
 import { sendPhoto } from '../../catalog/product-photos.service';
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Public } from '../decorators/public.decorator';
 import { BuyerGoogleStartGuard } from '../guards/store-google-start.guard';
 import { CompradorService } from './comprador.service';
@@ -56,6 +56,10 @@ export class LinkPasswordDto {
 export class DeleteAccountDto {
   @IsString() @MaxLength(20) confirmacion: string;
   @IsOptional() @IsString() @MaxLength(200) password?: string;
+}
+/** OR-B4-063: `existente` opens only an account the buyer already has in the store. */
+export class EnterBusinessDto {
+  @IsOptional() @IsBoolean() existente?: boolean;
 }
 /* eslint-enable indent */
 
@@ -238,9 +242,10 @@ export class CompradorController {
   @HttpCode(HttpStatus.OK)
   enter(
     @Param('businessSlug') businessSlug: string,
+    @Body() dto: EnterBusinessDto,
     @Headers('authorization') authorization?: string,
   ) {
-    return this.buyers.enterBusiness(bearer(authorization), businessSlug);
+    return this.buyers.enterBusiness(bearer(authorization), businessSlug, dto.existente === true);
   }
 
   @Public()

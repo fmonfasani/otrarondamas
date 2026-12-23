@@ -16,7 +16,8 @@ import { SEARCH_ORDERS, type SearchOrder } from '../explorer-search';
 
 /** `-32.95,-60.66` as a point; anything else stays as it came, for the validation to refuse it. */
 function pointOf(value: unknown) {
-  const found = /^(-?\d{1,2}(?:\.\d{1,5})?),(-?\d{1,3}(?:\.\d{1,5})?)$/.exec(String(value));
+  if (typeof value !== 'string') return value;
+  const found = /^(-?\d{1,2}(?:\.\d{1,5})?),(-?\d{1,3}(?:\.\d{1,5})?)$/.exec(value);
   return found ? { lat: Number(found[1]), lng: Number(found[2]) } : value;
 }
 

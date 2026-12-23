@@ -61,11 +61,13 @@ function fakePrisma() {
           {
             id: 'c-a',
             businessId: 'b-a',
+            esMayorista: true,
             Empresa: { nombre: 'Almacén', slug: 'almacen', configuracion: {} },
           },
           {
             id: 'c-b',
             businessId: 'b-b',
+            esMayorista: false,
             Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {} },
           },
         ]);
@@ -81,10 +83,23 @@ function fakePrisma() {
   return { prisma, seen };
 }
 
+type Line = { productoId: string; precio: string; foto: string | null; estado: string };
+/** What the store answers today for each product; none = it cannot be read. */
+function catalogWith(lines?: Line[]) {
+  const asked: Array<{ businessId: string; picks: unknown; options: unknown }> = [];
+  const cartLines = (businessId: string, picks: unknown, options: unknown) => {
+    asked.push({ businessId, picks, options });
+    return lines ? Promise.resolve(lines) : Promise.reject(new Error('sin base de datos'));
+  };
+  return { catalog: { cartLines }, asked };
+}
+const purchasesOf = (prisma: unknown, catalog: unknown = catalogWith([]).catalog) =>
+  new BuyerPurchasesService(prisma as never, catalog as never).purchases('buyer-1');
+
 describe('BuyerPurchasesService (Inicio I05)', () => {
   it('lists recent purchases from every store, newest first, with shipping in the total', async () => {
     const { prisma } = fakePrisma();
-    const out = await new BuyerPurchasesService(prisma as never).purchases('buyer-1');
+    const out = await purchasesOf(prisma);
     expect(out.recientes.map((r) => r.id)).toEqual(['q1', 'p3', 'p2', 'p1']);
     expect(out.recientes[1]).toMatchObject({
       total: '1200.00',
@@ -93,21 +108,57 @@ describe('BuyerPurchasesService (Inicio I05)', () => {
     });
   });
 
-  it('counts frequent products only from orders that were not cancelled, and keeps availability', async () => {
+  it('counts frequent products only from orders not cancelled, at the price of the day', async () => {
     const { prisma } = fakePrisma();
-    const out = await new BuyerPurchasesService(prisma as never).purchases('buyer-1');
+    const { catalog, asked } = catalogWith([
+      { productoId: 'leche', precio: '900.00', foto: 'foto-1', estado: 'OK' },
+    ]);
+    const out = await purchasesOf(prisma, catalog);
     expect(out.frecuentes).toHaveLength(1);
     expect(out.frecuentes[0]).toMatchObject({
       productoId: 'leche',
       veces: 2,
       tienda: { slug: 'almacen' },
       disponible: true,
+      precio: '900.00',
+      foto: 'foto-1',
+    });
+    // Asked only to the store that has them, with this customer's prices.
+    expect(asked).toEqual([
+      {
+        businessId: 'b-a',
+        picks: [{ productoId: 'leche', presentacionId: null, cantidad: 1 }],
+        options: { publicOnly: true, wholesale: true },
+      },
+    ]);
+  });
+
+  it('a frequent product out of stock or no longer published cannot be bought today', async () => {
+    const { prisma } = fakePrisma();
+    const { catalog } = catalogWith([
+      { productoId: 'leche', precio: '900.00', foto: null, estado: 'SIN_STOCK' },
+    ]);
+    expect((await purchasesOf(prisma, catalog)).frecuentes[0].disponible).toBe(false);
+    expect((await purchasesOf(prisma, catalogWith([]).catalog)).frecuentes[0]).toMatchObject({
+      disponible: false,
+      precio: null,
+    });
+  });
+
+  it('keeps the list, without prices, when the store cannot be read', async () => {
+    const { prisma } = fakePrisma();
+    const out = await purchasesOf(prisma, catalogWith().catalog);
+    expect(out.frecuentes[0]).toMatchObject({
+      productoId: 'leche',
+      disponible: true,
+      precio: null,
+      foto: null,
     });
   });
 
   it('pins every order read to that account own business and customer', async () => {
     const { prisma, seen } = fakePrisma();
-    await new BuyerPurchasesService(prisma as never).purchases('buyer-1');
+    await purchasesOf(prisma);
     expect(seen[0]).toMatchObject({ model: 'cliente', where: { compradorId: 'buyer-1' } });
     const reads = seen.filter((s) => s.model === 'pedido').map((s) => s.where);
     expect(reads).toEqual([

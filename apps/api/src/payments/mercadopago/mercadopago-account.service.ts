@@ -101,6 +101,12 @@ export class MercadoPagoAccountService {
     };
   }
 
+  /** Whether customers can pay this business online: it connected its account and Wapsell hears the payments. */
+  async takesOnlinePayments(businessId: string): Promise<boolean> {
+    const { available, connected } = await this.status(businessId);
+    return available && connected && Boolean(process.env.MERCADOPAGO_NOTIFICATION_URL);
+  }
+
   /** Where to send the Owner to authorize Wapsell in their Mercado Pago account. */
   authorizationUrl(businessId: string, userId: string): string {
     const c = this.requireConfig();
