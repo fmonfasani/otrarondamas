@@ -2,6 +2,7 @@ import type { LinksFunction } from "react-router";
 import { mergeRouteHeaders } from "./utils/route-headers.server";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { useEffect } from "react";
+import interLatin from "./fonts/inter-latin.woff2";
 import styles from "./app.css?url";
 import wapsellStyles from "./styles/wapsell.css?url";
 import chatStyles from "./styles/chat.css?url";
@@ -9,12 +10,8 @@ import chatStyles from "./styles/chat.css?url";
 export const headers = mergeRouteHeaders;
 
 export const links: LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
-  },
+  // Asked for right away: the styles that name it (app.css) take longer to arrive.
+  { rel: "preload", as: "font", type: "font/woff2", href: interLatin, crossOrigin: "anonymous" },
   { rel: "stylesheet", href: styles },
   { rel: "stylesheet", href: wapsellStyles },
   // DSM-WAPSELL-001: the published design tokens, right after the bundled ones (values only).

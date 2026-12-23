@@ -2,6 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter (SIL Open Font License, fonts/OFL.txt), the same files Google Fonts gave us, served from
+   Wapsell: no screen waits for another site to be drawn. One file has every weight; the second one
+   is downloaded only when a text has letters that Spanish does not use. */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   /* States said in text in the store (order card, stock, errors): the registry tones, dark enough
      for AA. Kept here, not in the registry, until the DSM adds them as a new version. */
@@ -197,7 +217,7 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: var(--background-defau
 }
 
 /* Paying a confirmed order with Mercado Pago (OR-B4-032) */
-.account-order__pay { margin-top: 6px; }
+.account-order__pay { display: grid; justify-items: start; gap: 6px; margin-top: 6px; }
 .account-order__pay .submit-order { width: 100%; padding: 0 16px; }
 .account-order__paid { justify-self: start; }
 .account-order__hint { color: var(--text-secondary); font-size: 12px; }

@@ -17,10 +17,19 @@
 </head>
 <body>
 <main>
-  <img src="/icons/icon-192.png" alt="">
+  <img id="icono" src="/icons/cliente-azul-192.png" alt="">
   <h1>Sin conexión</h1>
-  <p>Wapsell necesita internet para mostrarte los datos de tu negocio. Revisá la conexión y probá de nuevo.</p>
+  <p>Wapsell necesita internet para mostrarte <span id="que">las tiendas, tus compras y tus mensajes</span>. Revisá la conexión y probá de nuevo.</p>
   <button type="button" onclick="location.reload()">Reintentar</button>
 </main>
+<script>
+  // The address is still the one they tried to open: /panel is «Wapsell Negocios» (see sw.js).
+  if (location.pathname.startsWith('/panel')) {
+    document.getElementById('icono').src = '/icons/icon-192.png';
+    document.getElementById('que').textContent = 'los datos de tu negocio';
+  }
+  // Goes on by itself when the connection comes back.
+  addEventListener('online', () => location.reload());
+</script>
 </body>
 </html>
