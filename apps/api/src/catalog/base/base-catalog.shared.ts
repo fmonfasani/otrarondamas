@@ -36,6 +36,10 @@ export const itemFields = {
   presentaciones: true,
 } satisfies Prisma.CatalogoBaseItemSelect;
 
+/** The product name a base item gets in a business: its name and, when it has one, its content. */
+export const baseProductName = (item: { nombre: string; contenido: string | null }) =>
+  item.contenido ? `${item.nombre} ${item.contenido}` : item.nombre;
+
 export const shown = <T extends { _count: { Item: number } }>({ _count, ...rest }: T) => ({
   ...rest,
   productos: _count.Item,

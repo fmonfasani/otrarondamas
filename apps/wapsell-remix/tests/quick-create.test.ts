@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Hierarchy } from '../app/utils/catalog';
-import { QUICK_CREATE_PATH, cleanAttributes, qrByDefault, quickCreatePayload, stepOfMessage } from '../app/utils/quick-create';
+import {
+  QUICK_CREATE_PATH,
+  cleanAttributes,
+  codeLookupPath,
+  fillFromSuggestion,
+  missingCategoryLabel,
+  qrByDefault,
+  quickCreatePayload,
+  stepOfMessage,
+  type Suggestion,
+} from '../app/utils/quick-create';
 
 // SSD-CAT-ALTA-001 stage 1 — the quick product create (CAT-V14).
 const hierarchy: Hierarchy = {
@@ -108,5 +118,71 @@ describe('the address the wizard saves to', () => {
     const base = /@Controller\('([^']+)'\)/.exec(api)?.[1];
     const routes = [...api.matchAll(/@Post\('([^']+)'\)/g)].map((match) => `/${base}/${match[1]}`);
     expect(routes).toContain(QUICK_CREATE_PATH);
+  });
+
+  it('looks a code up at a route of the API too', () => {
+    const api = readFileSync(join(__dirname, '../../api/src/catalog/catalog.controller.ts'), 'utf8');
+    const base = /@Controller\('([^']+)'\)/.exec(api)?.[1];
+    const routes = [...api.matchAll(/@Get\('([^']+)'\)/g)].map((match) => `/${base}/${match[1]}`);
+    expect(routes).toContain(`${QUICK_CREATE_PATH}/codigo/:codigo`);
+    expect(codeLookupPath(' 7790001234567 ')).toBe(`${QUICK_CREATE_PATH}/codigo/7790001234567`);
+    expect(codeLookupPath('https://x.test/p/ABC')).toBe(`${QUICK_CREATE_PATH}/codigo/https%3A%2F%2Fx.test%2Fp%2FABC`);
+  });
+});
+
+// D-ALTA-04 A: the code read fills what the published base catalogs know.
+describe('a suggestion from the base catalog', () => {
+  const suggestion: Suggestion = {
+    titulo: 'Gaseosa Cola 1,5 L',
+    marca: 'Marca',
+    categoria: { id: 'f1', nombre: 'Bebidas', nueva: false },
+    subcategoria: { id: 's1', nombre: 'Gaseosas', nueva: false },
+    unidadBase: 'UNIDAD',
+    atributos: [{ nombre: 'Contenido', valor: '1,5 L' }],
+    catalogo: 'Bebidas',
+  };
+  const empty = { nombre: '', marca: '', unidadBase: 'UNIDAD', subfamiliaId: '', atributos: [] };
+
+  it('fills the empty fields', () => {
+    expect(fillFromSuggestion(empty, suggestion)).toEqual({
+      changes: { nombre: 'Gaseosa Cola 1,5 L', marca: 'Marca', subfamiliaId: 's1' },
+      atributos: [{ nombre: 'Contenido', valor: '1,5 L' }],
+      missing: null,
+      count: 4,
+    });
+  });
+
+  it('never replaces what the person wrote or chose', () => {
+    const typed = {
+      nombre: 'Mi gaseosa',
+      marca: 'Otra',
+      unidadBase: 'LITRO',
+      subfamiliaId: 's9',
+      atributos: [{ nombre: 'contenido', valor: '2 L' }],
+    };
+    expect(fillFromSuggestion(typed, { ...suggestion, unidadBase: 'KG' })).toEqual({
+      changes: {},
+      atributos: [],
+      missing: null,
+      count: 0,
+    });
+  });
+
+  it('offers to create the category the business lacks (D-ALTA-09 A)', () => {
+    const fresh = fillFromSuggestion(empty, {
+      ...suggestion,
+      categoria: { id: null, nombre: 'Bebidas', nueva: true },
+      subcategoria: { id: null, nombre: 'Gaseosas', nueva: true },
+    });
+    expect(fresh.changes.subfamiliaId).toBeUndefined();
+    expect(fresh.missing).toEqual({ familiaId: null, familia: 'Bebidas', subcategoria: 'Gaseosas' });
+    if (!fresh.missing) throw new Error('missing category expected');
+    expect(missingCategoryLabel(fresh.missing)).toBe('Bebidas › Gaseosas');
+    expect(missingCategoryLabel({ familiaId: 'f1', familia: 'Bebidas', subcategoria: 'General' })).toBe('Bebidas');
+  });
+
+  it('adds no attribute past the limit of 12', () => {
+    const full = { ...empty, atributos: Array.from({ length: 12 }, (_, i) => ({ nombre: `A${i}`, valor: 'x' })) };
+    expect(fillFromSuggestion(full, suggestion).atributos).toEqual([]);
   });
 });

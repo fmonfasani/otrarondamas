@@ -34,6 +34,7 @@ import { ReviewSuggestedPriceDto } from './dto/review-suggested-price.dto';
 import { CatalogStructureService } from './catalog-structure.service';
 import { resolveCode } from './code-resolver';
 import { QuickCreateDto } from './dto/quick-create.dto';
+import { lookupCode } from './quick-create-suggestion';
 import { cleanAttributes } from './product-attributes';
 import { LABEL, externalCodeOf, isGtinType, normalizeExternal } from './product-identifiers';
 import { ProductIdentificationService } from './product-identification.service';
@@ -254,6 +255,20 @@ export class CatalogController {
       if (already) return already;
       throw error;
     }
+  }
+
+  /**
+   * SSD-CAT-ALTA-001 §24 — the code read in the quick create: the product that already has it, or
+   * what the published base catalogs know about it (D-ALTA-04 A). Nothing is saved (BR-ALTA-002).
+   */
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
+  @Get('alta-rapida/codigo/:codigo')
+  async quickCodeLookup(@Param('codigo') codigo: string, @CurrentUser() user: AuthenticatedUser) {
+    const raw = codigo.trim();
+    if (!raw || raw.length > 200) throw new BadRequestException('Leé o escribí un código.');
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return lookupCode(this.prismaFactory.forCompany(companyId), raw);
   }
 
   /** Where the read code goes; a code the business already has stops the create (BR-ALTA-007). */

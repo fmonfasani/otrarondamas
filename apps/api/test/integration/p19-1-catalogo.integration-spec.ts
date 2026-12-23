@@ -405,5 +405,30 @@ describe('P19-1 — mercadería y catálogo', () => {
         .send(await body())
         .expect(403);
     });
+
+    // D-ALTA-04 A: the read code first stops on a product the business has (BR-ALTA-007).
+    it('looks a code up before saving: the product that has it, or nothing to suggest', async () => {
+      const codigo = `BUSCAR-${suffix}`;
+      const unknown = await api('get', `${PATH}/codigo/${codigo}`, 'owner').expect(200);
+      expect(unknown.body).toEqual({
+        existente: null,
+        problema: null,
+        fuente: 'NINGUNA',
+        sugerencia: null,
+      });
+      const made = await api('post', PATH, 'owner')
+        .send(await body({ codigo, crearQr: false }))
+        .expect(201);
+      const known = await api(
+        'get',
+        `${PATH}/codigo/${encodeURIComponent(codigo)}`,
+        'owner',
+      ).expect(200);
+      expect(known.body.existente).toEqual({
+        id: made.body.producto.id,
+        nombre: made.body.producto.nombre,
+      });
+      await api('get', `${PATH}/codigo/${codigo}`, 'seller').expect(403);
+    });
   });
 });

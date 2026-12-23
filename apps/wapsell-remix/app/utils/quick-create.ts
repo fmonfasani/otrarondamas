@@ -134,3 +134,71 @@ export function stepOfMessage(message: string): QuickStep {
   if (/nombre|categoría|atributo/i.test(message)) return 'datos';
   return 'revisar';
 }
+
+/** API: CatalogController.quickCodeLookup, GET with the read code (D-ALTA-04 A). */
+export const codeLookupPath = (codigo: string) => `${QUICK_CREATE_PATH}/codigo/${encodeURIComponent(codigo.trim())}`;
+
+/** A category of the business the suggestion points to; `nueva` when the business lacks it. */
+export type SuggestedCategory = { id: string | null; nombre: string; nueva: boolean };
+
+/** What the published base catalogs know about a code (SSD-CAT-ALTA-001 §24). */
+export type Suggestion = {
+  titulo: string;
+  marca: string | null;
+  categoria: SuggestedCategory | null;
+  subcategoria: SuggestedCategory | null;
+  unidadBase: string;
+  atributos: Attribute[];
+  catalogo: string;
+};
+
+export type CodeLookup = {
+  existente: { id: string; nombre: string } | null;
+  problema: string | null;
+  fuente: 'CATALOGO_BASE' | 'NINGUNA';
+  sugerencia: Suggestion | null;
+};
+
+/** The suggested category the business does not have yet, to offer creating it (D-ALTA-09 A). */
+export type MissingCategory = { familiaId: string | null; familia: string; subcategoria: string };
+
+/** The subcategory name the API gives to a category's own «General» one (catalog-codes.ts). */
+const GENERAL = 'general';
+
+export const missingCategoryLabel = (missing: MissingCategory) =>
+  missing.subcategoria.trim().toLowerCase() === GENERAL ? missing.familia : `${missing.familia} › ${missing.subcategoria}`;
+
+type Fillable = { nombre: string; marca: string; unidadBase: string; subfamiliaId: string; atributos: ReadonlyArray<Attribute> };
+
+export type Filled = {
+  changes: { nombre?: string; marca?: string; unidadBase?: string; subfamiliaId?: string };
+  /** Attributes to add: the suggested ones whose name the product does not have yet. */
+  atributos: Attribute[];
+  missing: MissingCategory | null;
+  /** How many fields the suggestion completed. */
+  count: number;
+};
+
+/**
+ * CAT-V14 step 3: a suggestion completes only the empty fields and never replaces what the person
+ * wrote or chose (BR-ALTA-002); the unit counts as empty while it is still the default.
+ */
+export function fillFromSuggestion(draft: Fillable, suggestion: Suggestion): Filled {
+  const changes: Filled['changes'] = {};
+  if (!draft.nombre.trim() && suggestion.titulo) changes.nombre = suggestion.titulo;
+  if (!draft.marca.trim() && suggestion.marca) changes.marca = suggestion.marca;
+  if (draft.unidadBase === 'UNIDAD' && suggestion.unidadBase !== 'UNIDAD') changes.unidadBase = suggestion.unidadBase;
+
+  let missing: MissingCategory | null = null;
+  const { categoria, subcategoria } = suggestion;
+  if (!draft.subfamiliaId && categoria && subcategoria) {
+    if (subcategoria.id) changes.subfamiliaId = subcategoria.id;
+    else missing = { familiaId: categoria.id, familia: categoria.nombre, subcategoria: subcategoria.nombre };
+  }
+
+  const names = new Set(draft.atributos.map((a) => a.nombre.trim().toLocaleLowerCase('es')));
+  const room = MAX_ATTRIBUTES - draft.atributos.length;
+  const atributos = suggestion.atributos.filter((a) => !names.has(a.nombre.trim().toLocaleLowerCase('es'))).slice(0, Math.max(0, room));
+
+  return { changes, atributos, missing, count: Object.keys(changes).length + atributos.length + (missing ? 1 : 0) };
+}
