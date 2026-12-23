@@ -12,12 +12,56 @@ await jest.unstable_mockModule('./auth.service', () => ({ AuthService: class Aut
 await jest.unstable_mockModule('./auth.google.service', () => ({
   AuthGoogleService: class AuthGoogleService {},
   GoogleAccountNotFound: class GoogleAccountNotFound extends Error {},
+  TeamAccountRemoved: class TeamAccountRemoved extends Error {},
 }));
 await jest.unstable_mockModule('../membership/membership.service', () => ({
   MembershipService: class MembershipService {},
 }));
 
 const { AuthController } = await import('./auth.controller');
+const { TeamAccountRemoved } = await import('./auth.google.service');
+
+describe('AuthController GET /auth/google/callback', () => {
+  /** Where the browser ends when the team account says `error`; `sell` = from «Vendé en Wapsell». */
+  const landsOn = async (error: Error, sell: boolean) => {
+    const none = {} as never;
+    const google = { loginWithGoogle: jest.fn().mockRejectedValue(error) } as never;
+    const flows = { isStoreState: () => sell, read: async () => ({ kind: 'vender' }) } as never;
+    const controller = new AuthController(
+      none,
+      google,
+      none,
+      none,
+      none,
+      none,
+      undefined,
+      undefined,
+      none,
+      flows,
+      none,
+      none,
+    );
+    const redirect = jest.fn();
+    await controller.googleCallback({ user: none, query: {}, headers: {} }, {
+      redirect,
+      clearCookie: jest.fn(),
+    } as never);
+    const { pathname, search } = new URL(String(redirect.mock.calls[0][0]));
+    return pathname + search;
+  };
+
+  it('whoever was removed from their team continues as a buyer', async () => {
+    expect(await landsOn(new TeamAccountRemoved(), false)).toBe('/registro/google');
+  });
+
+  it('to open their own business they are told to use another email', async () => {
+    expect(await landsOn(new TeamAccountRemoved(), true)).toBe('/es/auth/login?error=baja');
+  });
+
+  it('any other failure asks to try again', async () => {
+    expect(await landsOn(new Error('database'), false)).toBe('/es/auth/login?error=google');
+  });
+});
 
 describe('AuthController GET /auth/me', () => {
   it('returns current database permissions instead of stale JWT claims', async () => {

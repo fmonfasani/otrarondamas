@@ -1,7 +1,11 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
-import { AuthGoogleService, GoogleAccountNotFound } from './auth.google.service';
+import {
+  AuthGoogleService,
+  GoogleAccountNotFound,
+  TeamAccountRemoved,
+} from './auth.google.service';
 
 // Prevent the Jest unit test from loading the ESM-only JwtService dependency.
 jest.mock('@nestjs/jwt', () => ({ JwtService: class JwtService {} }));
@@ -57,6 +61,27 @@ describe('AuthGoogleService verified email boundary', () => {
 
     expect(findUnique).toHaveBeenCalledTimes(2);
     expect(prisma.usuario.create).not.toHaveBeenCalled();
+    expect(issueSession).not.toHaveBeenCalled();
+  });
+
+  it('gives no session to an account removed from its team, and says so', async () => {
+    const issueSession = jest.fn();
+    const service = new AuthGoogleService(
+      {
+        usuario: { findUnique: jest.fn().mockResolvedValue({ id: 'usuario-1', activo: false }) },
+      } as unknown as PrismaService,
+      { issueSession } as unknown as AuthService,
+      {} as never,
+    );
+    await expect(
+      service.loginWithGoogle({
+        googleId: 'google-removed',
+        email: 'removed@example.com',
+        emailVerified: true,
+        nombre: 'Removed',
+        fotoUrl: null,
+      }),
+    ).rejects.toBeInstanceOf(TeamAccountRemoved);
     expect(issueSession).not.toHaveBeenCalled();
   });
 });

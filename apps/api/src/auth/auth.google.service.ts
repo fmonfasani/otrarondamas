@@ -1,5 +1,5 @@
 import { AccountService } from './account.service';
-import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 import { GoogleProfile } from './google.strategy';
@@ -8,6 +8,13 @@ import { GoogleProfile } from './google.strategy';
 export class GoogleAccountNotFound extends Error {
   constructor(readonly profile: GoogleProfile) {
     super('No existe una cuenta asociada a este Google');
+  }
+}
+
+/** A verified Google identity whose team account was removed (OR-B4-060): it opens no Business. */
+export class TeamAccountRemoved extends Error {
+  constructor() {
+    super('La cuenta fue dada de baja de su equipo');
   }
 }
 
@@ -78,9 +85,7 @@ export class AuthGoogleService {
       }
     }
 
-    if (!user.activo) {
-      throw new InternalServerErrorException('Usuario deshabilitado');
-    }
+    if (!user.activo) throw new TeamAccountRemoved();
 
     // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
     void this.account.syncGooglePhoto(user.id, profile.fotoUrl);

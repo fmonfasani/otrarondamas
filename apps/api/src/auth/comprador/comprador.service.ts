@@ -176,7 +176,9 @@ export class CompradorService {
       where: { usuarioId: auth.id },
       select: { id: true, email: true, nombre: true },
     });
-    if (!user) throw new ForbiddenException('Solo con tu cuenta de trabajo.');
+    // A session from before the person was removed from the team opens nothing either.
+    const active = await this.prisma.usuario.count({ where: { id: auth.id, activo: true } });
+    if (!user || !active) throw new ForbiddenException('Solo con tu cuenta de trabajo.');
     return { ...user, email: user.email.trim().toLowerCase() };
   }
 
@@ -337,7 +339,8 @@ export class CompradorService {
    * account's confirms, from the buyer session, that both are theirs. Only a work account that
    * proved the email itself qualifies (its password was created from an emailed link, or Google
    * verified it): a business registered with someone else's email never proved it, and joining
-   * it would hand the buyer account to whoever registered it.
+   * it would hand the buyer account to whoever registered it. An account removed from its team
+   * (OR-B4-060) opens nothing any more, so its password is not asked for: the inbox proves it.
    */
   private async buyerAndWork(token: string) {
     const session = await this.fromSession(token);
@@ -360,8 +363,11 @@ export class CompradorService {
           select: { activo: true, passwordHash: true, googleId: true },
         })
       : null;
-    const proven = Boolean(usuario?.activo && (usuario.passwordHash || usuario.googleId));
-    const work = user && !user.Comprador && proven ? { userId: user.id, usuario: usuario! } : null;
+    const proven = Boolean(usuario?.passwordHash || usuario?.googleId);
+    const work =
+      user && !user.Comprador && proven
+        ? { userId: user.id, passwordHash: usuario?.activo ? usuario.passwordHash : null }
+        : null;
     return { buyer, work };
   }
 
@@ -372,7 +378,7 @@ export class CompradorService {
     if (!work) return { estado: 'nada' as const };
     return {
       estado: 'por-confirmar' as const,
-      metodo: work.usuario.passwordHash ? ('clave' as const) : ('mail' as const),
+      metodo: work.passwordHash ? ('clave' as const) : ('mail' as const),
     };
   }
 
@@ -396,21 +402,21 @@ export class CompradorService {
   /** Joins with the work account's password (the one used to enter the panel). */
   async joinWithWorkPassword(token: string, password: string) {
     const { buyer, work } = await this.buyerAndWork(token);
-    if (!work?.usuario.passwordHash) {
+    if (!work?.passwordHash) {
       throw new ConflictException('No hay una cuenta de trabajo para unir.');
     }
     this.linkThrottle(`comprador:${buyer.id}`);
-    if (!(await bcrypt.compare(password, work.usuario.passwordHash))) {
+    if (!(await bcrypt.compare(password, work.passwordHash))) {
       throw new UnauthorizedException('La contraseña de tu cuenta de trabajo no es correcta.');
     }
     this.linkTries.delete(`comprador:${buyer.id}`);
     return this.joinBuyer(buyer.id, work.userId);
   }
 
-  /** The work account has no password (Google only): a fresh link to the inbox proves it. */
+  /** The work account has no password to ask for (Google only, or removed): a fresh link proves it. */
   async joinByEmail(token: string, now = new Date()) {
     const { buyer, work } = await this.buyerAndWork(token);
-    if (!work || work.usuario.passwordHash) {
+    if (!work || work.passwordHash) {
       throw new ConflictException('No hay una cuenta de trabajo para unir por mail.');
     }
     this.linkThrottle(`comprador:${buyer.id}`);
@@ -451,7 +457,7 @@ export class CompradorService {
       record.expiresAt < now ||
       record.compradorId !== buyer.id ||
       !work ||
-      work.usuario.passwordHash
+      work.passwordHash
     ) {
       throw new UnauthorizedException(
         'El enlace venció, ya se usó o es de otra cuenta. Pedí uno nuevo.',

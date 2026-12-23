@@ -33,7 +33,7 @@ export function LoginForm() {
   const isSubmitting = navigation.state === 'submitting';
   const loaded = useLoaderData<{ google?: boolean; facebook?: boolean } | undefined>();
   const [search] = useSearchParams();
-  const googleError = search.get('error') === 'google';
+  const outsideError = search.get('error');
 
   return (
     <>
@@ -52,9 +52,15 @@ export function LoginForm() {
       {loaded?.google && (
         <>
           <GoogleButton href="/auth/google" label="Ingresar con Google" />
-          {googleError && (
+          {outsideError === 'google' && (
             <p className="ws-alert" role="alert">
               No pudimos ingresar con Google. Probá de nuevo o ingresá con tu email.
+            </p>
+          )}
+          {outsideError === 'baja' && (
+            <p className="ws-alert" role="alert">
+              Con ese Google ya no tenés acceso al negocio donde trabajabas. Para abrir el tuyo, usá otro
+              email.
             </p>
           )}
         </>

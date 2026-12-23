@@ -251,6 +251,7 @@ Rollback:
 2. **El alta de negocio y las invitaciones creaban siempre un `User` nuevo.** Con compradores que ya tienen `User`, abrir un negocio daba «ya hay una cuenta con ese email» (`signup.service.ts`, `assertFree`) y aceptar una invitación chocaba por email duplicado (`invitations.service.ts`). Decisión del Owner (2026-12-17, **D-IAM2-06 = A**): esos flujos y el alta desde plataforma **reutilizan el `User` de solo-persona** (sin `usuarioId` ni `Membership`). Un email que ya es de personal sigue sin poder registrar otro negocio.
 3. **Unión al iniciar sesión.** Los compradores verificados de antes reciben su `User` la próxima vez que entran, siempre que nadie tenga ya ese email. Esto reemplaza al backfill del PR 2.
 4. El personal inicia sesión por `Usuario`, nunca por `User`: un `User` de solo-persona no da acceso al panel.
+5. **La baja de un equipo dejaba a la persona afuera de todo (2026-12-23).** La baja (OR-B4-060) apaga el `Usuario` para siempre, y el ingreso con Google cortaba ahí con «Probá de nuevo». Ahora quien fue dado de baja entra como comprador. Para usar su perfil confirma, con el enlace que llega a su email, que la persona es suya (BR-IAM2-003): la contraseña de la cuenta apagada no se pide ni sirve, y una sesión de trabajo anterior a la baja tampoco une cuentas. Pruebas: `p49-union-desde-comprador` y `auth.controller.spec.ts`.
 
 ## 16. Trazabilidad
 

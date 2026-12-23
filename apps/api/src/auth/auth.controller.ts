@@ -44,7 +44,7 @@ import {
 } from './store-google.service';
 import { AuthCustomerService } from './auth.customer.service';
 import { CompradorService } from './comprador/comprador.service';
-import { GoogleAccountNotFound } from './auth.google.service';
+import { GoogleAccountNotFound, TeamAccountRemoved } from './auth.google.service';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/account.dto';
 import { Public } from './decorators/public.decorator';
 import { LIMITS, RateLimit } from '../common/rate-limit/rate-limit';
@@ -323,7 +323,8 @@ export class AuthController {
   /**
    * Google for a staff account. Without one: from «Vendé en Wapsell» the Google identity may
    * register a Business (OR-B4-045); from the Wapsell entry it continues as a buyer
-   * (ADR-IDN-008), which signs in or creates the universal buyer account.
+   * (ADR-IDN-008), which signs in or creates the universal buyer account. Whoever was removed
+   * from their team (OR-B4-060) also continues as a buyer: leaving a job does not close Wapsell.
    */
   private async staffGoogle(
     profile: GoogleProfile,
@@ -342,21 +343,20 @@ export class AuthController {
       }
       back('/auth/google/callback', { token: session.accessToken });
     } catch (error) {
-      if (error instanceof GoogleAccountNotFound) {
-        if (fromSell && this.signup) {
-          back('/vender', { google: await this.signup.signupTicket(error.profile) });
-          return;
-        }
-        if (!fromSell && this.buyers) {
-          // The buyer flow binds the browser before any buyer session is handed over.
-          back('/registro/google', {});
-          return;
-        }
+      const removed = error instanceof TeamAccountRemoved;
+      if (error instanceof GoogleAccountNotFound && fromSell && this.signup) {
+        back('/vender', { google: await this.signup.signupTicket(error.profile) });
+        return;
+      }
+      if ((error instanceof GoogleAccountNotFound || removed) && !fromSell && this.buyers) {
+        // The buyer flow binds the browser before any buyer session is handed over.
+        back('/registro/google', {});
+        return;
       }
       // The exact reason is not leaked to the browser (same criterion as password login), but it
-      // is logged for the team.
+      // is logged for the team. Someone removed is told so: trying again would never work.
       logGoogleFailure(fromSell ? 'vender' : 'personal', error);
-      back('/es/auth/login', { error: 'google' });
+      back('/es/auth/login', { error: removed ? 'baja' : 'google' });
     }
   }
 }
