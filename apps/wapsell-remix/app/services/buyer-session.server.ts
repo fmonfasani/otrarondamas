@@ -96,6 +96,23 @@ async function personCall<T>(
   };
 }
 
+/** A photo that only its owner sees through this link; the buyer token stays on this server. */
+export async function ownPhoto(request: Request, path: string): Promise<Response> {
+  const buyer = await getBuyer(request);
+  if (!buyer) return new Response('No encontrado', { status: 404 });
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    headers: { Authorization: `Bearer ${buyer.jwt}` },
+  }).catch(() => null);
+  if (!response?.ok || !response.body) return new Response('No encontrado', { status: 404 });
+  return new Response(response.body, {
+    headers: {
+      'Content-Type': response.headers.get('Content-Type') ?? 'image/jpeg',
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 /** Step 3b — the ♥ products of the signed-in buyer (empty when nobody is signed in or it fails). */
 export async function favoriteIds(buyer: Buyer | null): Promise<string[]> {
   if (!buyer) return [];

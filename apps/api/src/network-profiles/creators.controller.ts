@@ -24,7 +24,7 @@ import {
   UpdateShowcaseDto,
 } from './creators.dto';
 
-const bearer = (header: string | undefined) => {
+export const bearer = (header: string | undefined) => {
   const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) throw new UnauthorizedException('Ingresá con tu cuenta.');
   return token;

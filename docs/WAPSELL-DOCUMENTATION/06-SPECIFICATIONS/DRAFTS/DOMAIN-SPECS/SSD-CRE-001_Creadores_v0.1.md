@@ -7,9 +7,9 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CRE-001 (el archivo conserva el nombre `_v0.1`, como los demás SSD) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada). D-CRE-08..13 **PENDIENTES** (§37.2) |
-| Fecha | 2026-12-19 |
+| Versión | 0.3 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.2 |
+| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada; D-CRE-05 pasa a B para Instagram el 2026-12-23). D-CRE-08..13 **PENDIENTES** (§37.2) |
+| Fecha | 2026-12-23 |
 | Módulo | N2 `creators` (código en `apps/api/src/network-profiles/` y `apps/api/src/messaging/creator-chat.*`) |
 | Se usa en | **Panel del negocio** (Red › Creadores), **App Cliente** (Mi vidriera, Mis chats con negocios) y **Red pública** (`/@alias`). La consola de plataforma todavía no tiene pantallas de este módulo |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos de formato: SSD-CASH-001, SSD-PRF-001 y SSD-COL-001 |
@@ -23,6 +23,7 @@
 |---|---|---|
 | 0.1 | 2026-12-17 | SSD compacto (18 secciones). Decisiones D-CRE-01..07 aprobadas. Base de los PRs #595–#606 |
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado después de #595–#606 (tablas, API, App, panel, chat del creador y reacciones), 9 vistas especificadas una por una, Process Intelligence, diagramas Mermaid, BPMN con DI y 6 decisiones nuevas `D-CRE-08..13`. Todo el contenido de 0.1 se conserva en la sección que le corresponde; las diferencias entre 0.1 y el código están marcadas |
+| 0.3 | 2026-12-23 | «Conectar mi Instagram» (OR-B4-061): D-CRE-05 pasa a **B solo para Instagram**. Tabla `CreatorInstagram`, BR-CRE-003 y BR-CRE-019..021, §17, §24.1, §24.4 y CRE-V01, V03 y V05. Las demás redes siguen declaradas |
 
 ## 2. Resumen ejecutivo
 
@@ -59,7 +60,7 @@ KPIs de producto (de v0.1): creadores con vidriera publicada; comercios que cont
 ## 5. Alcance funcional y exclusiones
 
 **Incluye:**
-- vidriera del creador: titular, presentación, rubros, redes con audiencia declarada y si toma propuestas;
+- vidriera del creador: titular, presentación, rubros, Instagram conectado, las demás redes con audiencia declarada y si toma propuestas;
 - servicios y tarifas en ARS, informativas;
 - portfolio con links (`EXISTENTE`) y fotos (`PENDIENTE`, D-CRE-08);
 - publicar y ocultar la vidriera;
@@ -74,7 +75,7 @@ KPIs de producto (de v0.1): creadores con vidriera publicada; comercios que cont
 - proponer, aceptar y medir códigos (SSD-ATR-001): el botón «Proponer código» espera a ese módulo;
 - campañas, acuerdos y entregables (COL-001);
 - pagos y honorarios (STL-001, D-RED-02);
-- verificación de audiencia con las APIs de Instagram o TikTok (D-CRE-05);
+- verificación de audiencia en TikTok y las demás redes (D-CRE-05); Instagram se conecta desde la v0.3;
 - video subido a Wapsell (D-RED-07): solo como link;
 - reputación (REP-001) y publicaciones sociales (SOC-001).
 
@@ -151,6 +152,7 @@ flowchart LR
 | Rubro | `Rubro`: lista corta de plataforma (15 valores, D-CRE-02 A) |
 | Red (social) | `CreatorSocialLink`: Instagram, TikTok, YouTube, Facebook, X u otra |
 | Seguidores declarados | Número que escribe el creador; Wapsell no lo verifica (D-CRE-05) |
+| Instagram conectado | `CreatorInstagram`: la cuenta profesional que el creador conecta. Sus datos los da Instagram y nadie los escribe |
 | Toma propuestas | `aceptaPropuestas`: si es falso, el comercio ve la vidriera pero no puede contactar |
 | Favorito | `CreatorBookmark`: creador guardado por un negocio; el creador no se entera |
 | Bloqueo | `CreatorBlock`: el creador oculta su vidriera a un comercio; el comercio ve 404 |
@@ -247,7 +249,7 @@ Las reglas BR-CRE-001..012 vienen de v0.1. Se agrega el estado de implementació
 |---|---|---|---|
 | BR-CRE-001 | Solo una persona con **CREADOR ACTIVA** (18+) tiene vidriera. Si pausa o le suspenden la capacidad, la vidriera queda **OCULTA** | `creators.service.ts:52-70`, `:379-390`; `network-profiles.service.ts:228` | EXISTENTE (pausa); suspensión de la capacidad PENDIENTE con D-CRE-12 |
 | BR-CRE-002 | Se publica solo con el **perfil publicado y activo** y con titular, 1 rubro, 1 red y 1 servicio activo | `creators.service.ts:324-348`; `creator-rules.ts:97-104` | EXISTENTE |
-| BR-CRE-003 | Los seguidores son **declarados** y se muestran con la fecha | `CreatorSocialLink.declaradoAt`; `public-profile.reader.ts:66` | EXISTENTE |
+| BR-CRE-003 | Los seguidores son **declarados** y se muestran con la fecha. Los del Instagram conectado los da Instagram y se muestran como tales (`verificadoAt`) | `CreatorSocialLink.declaradoAt`, `.verificadoAt`; `public-profile.reader.ts` | EXISTENTE |
 | BR-CRE-004 | Las tarifas son **informativas** («desde $ X» o «a convenir»), en ARS. No generan cobro ni compromiso | `CreatorService.precioDesde` nullable, `moneda` ARS; no hay endpoint de cobro | EXISTENTE |
 | BR-CRE-005 | Portfolio: **solo fotos** (jpg, png o webp, ≤ 5 MB) **o links** https. Video, solo como link | Hoy solo links (`creators.service.ts:264`); fotos no implementadas (#596) | Links EXISTENTE; fotos PENDIENTE (D-CRE-08) |
 | BR-CRE-006 | Links de redes: https y dominio de esa red; portfolio: cualquier https. Sin acortadores | `creator-rules.ts:24-87` | EXISTENTE |
@@ -263,6 +265,9 @@ Las reglas BR-CRE-001..012 vienen de v0.1. Se agrega el estado de implementació
 | BR-CRE-016 | La asociación `CREATOR` no se crea a mano: solo la crea «Contactar» | #601 | EXISTENTE |
 | BR-CRE-017 | Límites: hasta 6 redes, 3 rubros, 12 servicios activos y 24 trabajos | `creator-rules.ts:6-9` | EXISTENTE |
 | BR-CRE-018 | Una vidriera SUSPENDIDA no se edita (409 `VIDRIERA_SUSPENDIDA`) | `creators.service.ts:72-80` | EXISTENTE (no hay forma de suspender hasta D-CRE-12) |
+| BR-CRE-019 | Una cuenta de Instagram es de **una sola persona**. La conectada reemplaza a la escrita, va aparte de las 6 redes y no se edita a mano | `CreatorInstagram.instagramId` único; `creators.service.ts` (`putNetworks`) | EXISTENTE |
+| BR-CRE-020 | El Instagram conectado se vuelve a leer **una vez por día** y su permiso (60 días) se renueva a la mitad. Si Instagram lo corta, quedan los últimos datos y se pide conectarlo de nuevo | `creator-instagram.service.ts` (`readDue`, `readAgain`) | EXISTENTE |
+| BR-CRE-021 | Desconectar borra **todo** lo que dio Instagram, foto incluida, aunque la vidriera esté suspendida. Lo mismo pasa si la persona quita a Wapsell desde Instagram o borra su cuenta | `creator-instagram.service.ts` (`disconnect`, `forget`); `comprador.service.ts` | EXISTENTE |
 
 ## 17. Validaciones y excepciones
 
@@ -282,6 +287,11 @@ Las reglas BR-CRE-001..012 vienen de v0.1. Se agrega el estado de implementació
 | `VIDRIERA_INCOMPLETA` | 409 | Falta algo del checklist; devuelve `faltan` | — | `creators.service.ts:337` |
 | (sin código) | 404 | Creador oculto, bloqueado o inexistente | «Este creador no existe o no está visible.» | `creator-discovery.service.ts:58` |
 | `NO_ACEPTA_PROPUESTAS` | 409 | No toma propuestas | «Este creador no está tomando propuestas por ahora.» | `creator-discovery.service.ts:81` |
+| `INSTAGRAM_EN_USO` | 409 | Esa cuenta de Instagram ya es de otra persona | «Ese Instagram ya está conectado a otra cuenta de Wapsell.» | `creator-instagram.service.ts` |
+| `INSTAGRAM_VENCIDO` | 409 | Instagram cortó el permiso | «Instagram nos pide que lo conectes de nuevo.» | ídem |
+| `INSTAGRAM_SIN_CONECTAR` | 404 | Actualiza sin tenerlo conectado | «No conectaste tu Instagram.» | ídem |
+| `INSTAGRAM_FALLO` | 502 | Instagram no contesta o contesta otra cosa | «No pudimos leer tu Instagram. Probá de nuevo en un rato.» | ídem |
+| `ESPERA` | 429 | Más de 10 intentos por hora | «Probaste muchas veces. Esperá una hora.» | ídem |
 | `LIMITE_CONTACTOS` | 429 | Más de 20 creadores nuevos en 24 h | «Podés contactar hasta 20 creadores nuevos por día.» | `messaging.service.ts:520-525` |
 | (sin código) | 403 | Contacta alguien que no es del equipo | «Solo el equipo del negocio contacta creadores.» | `messaging.service.ts:499` |
 
@@ -308,6 +318,16 @@ classDiagram
     +url
     +seguidoresDeclarados
     +declaradoAt
+    +verificadoAt
+  }
+  class CreatorInstagram {
+    +usuario
+    +seguidores
+    +seguidos
+    +publicaciones
+    +tokenVenceAt
+    +conectar()
+    +desconectar()
   }
   class CreatorService {
     +titulo
@@ -339,7 +359,8 @@ classDiagram
     +id
     +nombre
   }
-  CreatorProfile "1" *-- "0..6" CreatorSocialLink
+  CreatorProfile "1" *-- "0..7" CreatorSocialLink : "6 declaradas + Instagram"
+  CreatorProfile "1" *-- "0..1" CreatorInstagram
   CreatorProfile "1" *-- "0..*" CreatorService
   CreatorProfile "1" *-- "0..24" CreatorPortfolioItem
   CreatorProfile "1" *-- "0..3" CreatorRubro
@@ -350,7 +371,7 @@ classDiagram
 
 | Agregado | Raíz | Invariantes | Dueño |
 |---|---|---|---|
-| Vidriera | `CreatorProfile` | BR-CRE-001, 002, 017, 018 | Persona (P) |
+| Vidriera | `CreatorProfile` | BR-CRE-001, 002, 017 a 021 | Persona (P) |
 | Favorito | `CreatorBookmark` | Único por `(businessId, creadorUserId)` | Negocio (N) |
 | Rubro | `Rubro` | Nombre único; lo administra la plataforma | Plataforma |
 
@@ -360,7 +381,8 @@ classDiagram
 |---|---|---|---|---|
 | `CreatorProfile` | P | RLS `persona` por `app.user_id` | EXISTENTE | `20261218050000_creadores_red` |
 | `CreatorSocialLink` | P | RLS `persona` | EXISTENTE | ídem |
-| `CreatorService` | P | RLS `persona` | EXISTENTE | ídem |
+| `CreatorInstagram` y `CreatorSocialLink.verificadoAt` | P | RLS `persona` | EXISTENTE | `20261223180000_creador_instagram` |
+| `CreatorService` | P | RLS `persona` | EXISTENTE | `20261218050000_creadores_red` |
 | `CreatorPortfolioItem` | P | RLS `persona` | EXISTENTE | ídem |
 | `CreatorRubro` | P | RLS `persona` | EXISTENTE | ídem |
 | `CreatorBlock` | P (la columna es `comercioId`, no `businessId`) | RLS `persona` | EXISTENTE | ídem |
@@ -377,6 +399,7 @@ La migración `20261218050000` tiene 19 CHECK que repiten en la base `https://`,
 erDiagram
   User ||--o| CreatorProfile : "capacidad CREADOR"
   CreatorProfile ||--o{ CreatorSocialLink : "redes"
+  CreatorProfile ||--o| CreatorInstagram : "conectado"
   CreatorProfile ||--o{ CreatorService : "servicios"
   CreatorProfile ||--o{ CreatorPortfolioItem : "portfolio"
   CreatorProfile ||--o{ CreatorRubro : "rubros"
@@ -403,6 +426,25 @@ erDiagram
     string url "https"
     int seguidoresDeclarados "nullable"
     datetime declaradoAt
+    datetime verificadoAt "nullable, lo dio Instagram"
+  }
+  CreatorInstagram {
+    string userId PK "FK CreatorProfile, Restrict"
+    string instagramId UK
+    string appUserId UK "nullable, el id de Meta para esta app"
+    string usuario
+    string nombre "0-100"
+    string biografia "0-500"
+    string web "https, nullable"
+    string tipo
+    int seguidores "nullable"
+    int seguidos "nullable"
+    int publicaciones "nullable"
+    string fotoKey "nullable"
+    string tokenCifrado "AES-256-GCM"
+    datetime tokenVenceAt
+    datetime conectadoAt
+    datetime actualizadoAt
   }
   CreatorService {
     string id PK
@@ -456,6 +498,8 @@ erDiagram
 | `CreatorProfile.titular` | text | 0-80 | Requerido para publicar |
 | `CreatorProfile.presentacion` | text | 0-1000 | — |
 | `CreatorSocialLink` | — | Único `(userId, red, url)` | BR-CRE-006 |
+| `CreatorInstagram.tokenCifrado` | text | AES-256-GCM con clave propia, derivada del secreto de la API | Nunca sale de la API |
+| `CreatorInstagram.usuario` | text | `^[A-Za-z0-9._]{1,30}$` (CHECK) | Arma el link |
 | `CreatorService.precioDesde` | decimal(18,2) | > 0 o null («a convenir») | BR-CRE-004 |
 | `CreatorService.moneda` | text | ARS | — |
 | `CreatorPortfolioItem.tipo` | text | FOTO · LINK | FOTO sin uso hasta D-CRE-08 |
@@ -465,7 +509,7 @@ erDiagram
 
 ### 20.2 Campos que ve un negocio
 
-Por `CreatorDirectoryReader` y `PublicProfileReader`: alias, nombre visible, foto del perfil, titular, presentación, rubros, zona, redes con seguidores declarados y fecha, servicios activos con «desde $», trabajos, si toma propuestas y si es favorito. **Nunca:** ids de persona, email, teléfono, fecha de nacimiento, bloqueos, claves de fotos ni qué otros comercios lo guardaron o contactaron.
+Por `CreatorDirectoryReader` y `PublicProfileReader`: alias, nombre visible, foto del perfil, titular, presentación, rubros, zona, redes con seguidores declarados y fecha, la tarjeta del Instagram conectado (usuario, nombre, foto, biografía, web, tipo y los tres números), servicios activos con «desde $», trabajos, si toma propuestas y si es favorito. **Nunca:** ids de persona, email, teléfono, fecha de nacimiento, bloqueos, claves de fotos, ids ni permisos de Meta, ni qué otros comercios lo guardaron o contactaron.
 
 ## 21. Estados y transiciones
 
@@ -581,7 +625,12 @@ Ningún id de persona sale de `CreatorDiscoveryService`: los negocios hablan de 
 | `PUT /red/creador/vidriera` | `UpdateShowcaseDto { titular? ≤80, presentacion? ≤1000, rubroIds? ≤3, aceptaPropuestas? }` | 400 `RUBRO_INVALIDO`, 409 `VIDRIERA_SUSPENDIDA` |
 | `POST /red/creador/vidriera/publicar` | Vidriera | 409 `PERFIL_NO_PUBLICO`, 409 `VIDRIERA_INCOMPLETA` (`faltan`) |
 | `POST /red/creador/vidriera/ocultar` | Vidriera | — |
-| `PUT /red/creador/redes` | `PutSocialLinksDto { redes: SocialLinkDto[] ≤6 }`; `SocialLinkDto { red ∈ REDES, url ≤500, seguidoresDeclarados? 0..1e9 }` | 400 `URL_NO_PERMITIDA`, 400 `RED_REPETIDA` |
+| `PUT /red/creador/redes` | `PutSocialLinksDto { redes: SocialLinkDto[] ≤6 }`; `SocialLinkDto { red ∈ REDES, url ≤500, seguidoresDeclarados? 0..1e9 }`. Con Instagram conectado, uno escrito a mano se ignora | 400 `URL_NO_PERMITIDA`, 400 `RED_REPETIDA` |
+| `GET /red/creador/instagram/enlace?state=` | `{ url }` de la pantalla de Instagram; `state` de 16 a 64 caracteres | 400, 403 `CAPACIDAD_INACTIVA`, 503 sin configurar |
+| `POST /red/creador/instagram` | `{ code }` → vidriera | 409 `INSTAGRAM_EN_USO`, 429 `ESPERA`, 502 `INSTAGRAM_FALLO` |
+| `POST /red/creador/instagram/actualizar` | Vidriera | 404 `INSTAGRAM_SIN_CONECTAR`, 409 `INSTAGRAM_VENCIDO`, 429, 502 |
+| `DELETE /red/creador/instagram` | `{ conectado: false }`; funciona también con la vidriera suspendida o el modo creador en pausa | — |
+| `GET /red/creador/instagram/foto` | La foto, para su dueño | 404 |
 | `POST /red/creador/servicios` | `CreatorServiceDto { titulo 3-80, descripcion ≤500, formato ∈ FORMATOS, precioDesde 0.01..9.999.999.999 o null, plazoDias 1-90 o null, activo? }` | 400 `SERVICIO_INCOMPLETO`, 409 `LIMITE_SERVICIOS` |
 | `PUT /red/creador/servicios/:id` · `DELETE` | Ídem | 404 |
 | `POST /red/creador/portfolio` | `PortfolioLinkDto { url ≤500, titulo? ≤80, marcaMencionada? ≤80 }` | 400 `URL_NO_PERMITIDA`, 409 `LIMITE_PORTFOLIO` |
@@ -606,7 +655,11 @@ v0.1 decía que el descubrimiento devolvía «si tiene código con este comercio
 
 ### 24.4 Público — EXISTENTE
 
-`GET /red/@/:alias` suma `creador: { titular, presentacion, aceptaPropuestas, rubros[], redes[], servicios[], portfolio[] } | null`. Es `null` salvo vidriera PUBLICADA y capacidad ACTIVA. Nunca expone ids, bloqueos ni claves de fotos.
+`GET /red/@/:alias` suma `creador: { titular, presentacion, aceptaPropuestas, rubros[], redes[], instagram, servicios[], portfolio[] } | null`. Es `null` salvo vidriera PUBLICADA y capacidad ACTIVA. Nunca expone ids, bloqueos ni claves de fotos.
+
+`GET /red/@/:alias/instagram/foto`: la foto del Instagram conectado, con la misma regla de visibilidad y sin cachés compartidos.
+
+`POST /red/instagram/baja`: aviso firmado de Meta (`signed_request`) cuando alguien quita a Wapsell desde Instagram o pide borrar sus datos. Borra y contesta `{ url, confirmation_code }`; la página es `/instagram/borrado?codigo=`. Sin la firma de Meta, 400.
 
 ### 24.5 PROPUESTO
 
@@ -759,7 +812,7 @@ stateDiagram-v2
 | KPIs AS-IS | Creadores encontrados (total), Guardados en favoritos (total, link a Favoritos), Toman propuestas (en esta página), Con precio publicado (en esta página) (`_business.panel.creadores.tsx:217-220`) |
 | KPIs v0.1 | Con código activo, propuestas pendientes, favoritos y ventas atribuidas del mes. Dependen de ATR (D-CRE-10) |
 | Filtros | Búsqueda (alias, nombre, titular), Rubro (15), Red (6). Provincia y localidad existen en la API y no en la pantalla (D-CRE-10) |
-| Tabla | Foto, nombre y @alias, titular, rubros, zona, redes con seguidores declarados, «desde $» |
+| Tabla | Foto, nombre y @alias, titular, rubros, zona, redes con seguidores (los que da Instagram llevan una marca; los demás son declarados), «desde $» |
 | Detalle | Nombre, titular, presentación, redes, servicios, trabajos; botones Contactar y ☆ Favorito; link «Ver su vidriera» |
 | Acciones | Contactar (`intent=contactar`), Guardar o Quitar favorito (`intent=guardar|quitar`) |
 | Validaciones | Botones solo con `CREATORS_MANAGE`; Contactar deshabilitado si no toma propuestas |
@@ -794,11 +847,11 @@ Flujo «Contactar»: clic en Contactar → el botón queda pendiente → `POST /
 | Proceso | P-CRE-01 |
 | Actor | Creador con CREADOR ACTIVA |
 | Entrada | Cuenta › Red › «Armar mi vidriera de creador» (`_customer.cuenta_.red.tsx:294`) → `/cuenta/red/vidriera` |
-| Layout | Título «Mi vidriera»; sección Publicación (estado, lo que falta, Publicar u Ocultar, interruptor «Tomo propuestas»); secciones «Quién sos como creador», «Mis redes», «Qué ofrezco», «Trabajos que hice» |
+| Layout | Título «Mi vidriera»; sección Publicación (estado, lo que falta, Publicar u Ocultar, interruptor «Tomo propuestas»); sección «Mi Instagram» (conectar, o la tarjeta con Actualizar ahora y Desconectar); secciones «Quién sos como creador», «Mis redes», «Qué ofrezco», «Trabajos que hice» |
 | Campos | Titular (≤80), presentación (≤1000), rubros (chips, máximo 3), redes (link y seguidores por red), servicios (título, formato, descripción, «desde $» o «a convenir», plazo), trabajos (link, título, marca) |
-| Acciones | `datos`, `redes`, `servicio`, `servicio-activo`, `servicio-borrar`, `trabajo`, `trabajo-borrar`, `publicar`, `ocultar` |
+| Acciones | `datos`, `redes`, `servicio`, `servicio-activo`, `servicio-borrar`, `trabajo`, `trabajo-borrar`, `instagram-actualizar`, `instagram-desconectar`, `publicar`, `ocultar`; conectar es un link a `/cuenta/red/instagram`, que va a Instagram y vuelve |
 | Validaciones | Longitudes en el formulario; dominios y límites en la API |
-| Estados | Sin capacidad → aviso y link a activarla; suspendida → aviso de soporte; éxito de publicar → «Tu vidriera ya se ve en tu perfil.»; ocultar → «Ocultamos tu vidriera.» |
+| Estados | «Mi Instagram» aparece con `INSTAGRAM_CONNECT_ENABLED=1` o si ya está conectado; con el permiso cortado ofrece conectarlo de nuevo. Sin capacidad → aviso y link a activarla; suspendida → aviso de soporte y solo Desconectar; éxito de publicar → «Tu vidriera ya se ve en tu perfil.»; ocultar → «Ocultamos tu vidriera.» |
 | Endpoints | §24.1 |
 | Eventos | `CreatorShowcasePublished`, `CreatorShowcaseHidden`, `CreatorShowcaseUpdated` (PROPUESTOS) |
 | Accesibilidad | Cada sección con `aria-labelledby`; campos de redes con `aria-label` por red |
@@ -812,7 +865,7 @@ v0.1 separaba «Mi vidriera», «Editar vidriera», «Servicios» y «Portfolio�
 |---|---|
 | Objetivo | Mostrar la vidriera a cualquiera |
 | Entrada | `/@alias` (`[@].$alias.tsx`, componente `VidrieraCreador`) |
-| Contenido | Titular, presentación, rubros, redes con «declarados» y fecha, servicios con «desde $», trabajos |
+| Contenido | Titular, presentación, rubros, tarjeta del Instagram conectado, las demás redes con «declarados» y fecha, servicios con «desde $», trabajos |
 | Estados | Sin vidriera publicada → la sección no aparece |
 | Links | `rel="noopener noreferrer nofollow"` |
 | Pendiente | v0.1 pedía el botón «Soy un comercio, quiero contactarlo» que lleve al panel o al alta de negocio. No está implementado (`PROPUESTO`) |
@@ -961,6 +1014,7 @@ Se distinguen: **eventos de dominio** (§25), **eventos de proceso** (este contr
 - Un comercio nunca ve: email, teléfono, fecha de nacimiento, bloqueos (le aparece 404), ni qué otros comercios trabajan con el creador.
 - Las filas del chat siguen siendo del negocio; la API verifica que la persona sea participante antes de operar (#600, #602).
 - Links: lista blanca y `rel="noopener noreferrer nofollow"`.
+- Instagram: permiso mínimo (`instagram_business_basic`, solo leer), token cifrado que no sale de la API, un valor al azar en el navegador para que nadie conecte su cuenta en la vidriera de otro, y 10 intentos por hora por persona.
 - Frenos: 20 creadores nuevos por día por negocio (D-CRE-04); `RateLimit` por IP en las rutas `@Public` del chat del creador (#602).
 - Fotos: pendientes; deben pasar por el pipeline existente y perder el EXIF de ubicación antes de habilitarse (D-CRE-08).
 - Moderación: pendiente (D-CRE-12).
@@ -1025,7 +1079,8 @@ Los logs no llevan email, teléfono ni contenido de mensajes.
 | Integración p55 | Persona de la Red en el chat, reacciones | EXISTENTE |
 | Integración p56 | Contactar: conversación única, 409, 404, 429 | EXISTENTE |
 | Integración p57 | Chat del creador desde la App | EXISTENTE |
-| Frontend | `tests/creator-chat.test.ts`, `tests/creadores-contactar.test.ts` | EXISTENTE |
+| Unit y integración p59 | Instagram conectado: `instagram.client.spec.ts`; conectar, una cuenta por persona, lectura diaria, permiso cortado, desconectar, aviso de Meta y borrado de cuenta | EXISTENTE |
+| Frontend | `tests/creator-chat.test.ts`, `tests/creadores-contactar.test.ts`, `tests/instagram-connect.test.tsx` | EXISTENTE |
 | Frontend CRE-V01 y V03 | Estados, filtros, botones deshabilitados, checklist | PROPUESTO |
 | Integración auditoría y outbox | Cada transición deja su fila y su evento en la misma transacción | PROPUESTO (D-CRE-09) |
 | Concurrencia | Dos altas de servicio simultáneas no pasan el límite | PROPUESTO (R-CRE-04) |
@@ -1074,7 +1129,7 @@ Nota documental: el código y los PRs #600–#606 llaman «D-CRE-03 B (chat comp
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
 | R-CRE-01 | Spam de comercios a creadores | Creadores abandonan | Límite diario (EXISTENTE), bloqueo (API EXISTENTE, UI D-CRE-11), moderación (D-CRE-12) |
-| R-CRE-02 | Seguidores declarados falsos | Comercios engañados | Rótulo «declarado» con fecha (EXISTENTE); verificación futura (D-CRE-05 B) |
+| R-CRE-02 | Seguidores declarados falsos | Comercios engañados | Rótulo «declarado» con fecha y, en Instagram, los números que da Instagram (EXISTENTE) |
 | R-CRE-03 | Fotos con ubicación en el EXIF | Exposición del domicilio | No habilitar fotos hasta verificarlo (D-CRE-08) |
 | R-CRE-04 | Carrera en el límite de servicios | 13 servicios activos | Conteo dentro de transacción o CHECK diferido |
 | R-CRE-05 | Sin auditoría ni eventos | No se puede reconstruir qué pasó | D-CRE-09 |
@@ -1092,7 +1147,7 @@ D-CRE-01..07: **APROBADAS** por el Owner el 2026-12-17, opción recomendada (tab
 | D-CRE-02 | Taxonomía de rubros | A) Lista corta de plataforma (≈15), administrable · B) Rubros libres · C) Reutilizar las familias del catálogo | **A** |
 | D-CRE-03 | ¿Cómo se contacta a un creador? | A) Chat de Wapsell con un participante «persona externa» (migración de mensajería) · B) Crear un Cliente · C) Solo sus redes | **A** (ver la nota de §36) |
 | D-CRE-04 | Límite de contactos nuevos por comercio | A) 20 por día · B) Sin límite · C) 5 por día | **A** |
-| D-CRE-05 | ¿Se verifican los seguidores? | A) No: declarados y rotulados · B) APIs de las redes · C) Revisión manual | **A** (B a futuro) |
+| D-CRE-05 | ¿Se verifican los seguidores? | A) No: declarados y rotulados · B) APIs de las redes · C) Revisión manual | **A**; **B para Instagram** desde el 2026-12-23 (OR-B4-061) |
 | D-CRE-06 | ¿Qué links se aceptan? | A) https de una lista de dominios, sin acortadores · B) Cualquier link · C) Solo redes | **A** |
 | D-CRE-07 | ¿El creador puede bloquear comercios? | A) Sí, y el comercio no se entera (404) · B) No | **A** |
 
@@ -1123,6 +1178,7 @@ D-CRE-08..13: **PENDIENTES**. Cada una con tres opciones y una sugerida.
 | BR-CRE-013 | D-CRE-04 | P-CRE-03 | `ConversationAssociation` | `POST …/contactar` | CRE-V01 | p56 |
 | BR-CRE-014 | D-CRE-03 | P-CRE-03 | `ConversationAssociation` | `POST …/contactar` | CRE-V01 | p56 |
 | BR-CRE-015 | #602 | P-CRE-04 | `ConversationParticipant` | `/red/chats/*` | CRE-V07, V08 | p57 |
+| BR-CRE-003, 019 a 021 | D-CRE-05 B, OR-B4-061 | P-CRE-01 | `CreatorInstagram`, `CreatorSocialLink` | `/red/creador/instagram*`, `POST /red/instagram/baja` | CRE-V01, V03, V05 | `instagram.client.spec.ts`, p59, `instagram-connect.test.tsx` |
 
 ## 39. Diagramas de secuencia
 

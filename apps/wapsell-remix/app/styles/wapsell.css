@@ -203,7 +203,8 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
 }
-.ws-auth a { color: inherit; }
+/* A link that looks like a button keeps the button's own text color. */
+.ws-auth a:where(:not(.ws-button)) { color: inherit; }
 
 .ws-auth__brand {
   display: none;
@@ -844,3 +845,15 @@
 .ws-inicio__card small { display: block; margin-top: 4px; color: var(--text-secondary); font-size: 14px; line-height: 1.4; }
 .ws-inicio__icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: var(--button-primary-bg); color: var(--button-primary-fg); }
 @media (min-width: 700px) { .ws-inicio { justify-content: center; } }
+
+/* Red · the Instagram a creator connected (OR-B4-061): their showcase, their public profile and the businesses' panel. */
+.ws-instagram { display: grid; gap: 12px; box-sizing: border-box; width: 100%; padding: 16px; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); color: var(--text-primary); text-align: left; }
+.ws-instagram__head { display: flex; align-items: center; gap: 16px; }
+.ws-instagram__photo { display: grid; flex: 0 0 auto; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--background-default); font-size: 22px; font-weight: 700; object-fit: cover; }
+.ws-instagram__numbers { display: flex; flex: 1; justify-content: space-around; gap: 8px; margin: 0; text-align: center; }
+.ws-instagram__numbers div { display: flex; flex-direction: column-reverse; }
+.ws-instagram__numbers dt, .ws-instagram small { color: var(--text-secondary); font-size: 12px; }
+.ws-instagram__numbers dd { margin: 0; font-size: 18px; font-weight: 700; }
+.ws-instagram p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ws-instagram a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-position: from-font; }
+.ws-instagram__bio { white-space: pre-line; }

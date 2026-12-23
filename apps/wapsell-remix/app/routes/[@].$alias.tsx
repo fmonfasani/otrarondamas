@@ -1,6 +1,7 @@
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
+import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
 import { redApi } from '~/services/buyer-session.server';
 
 type PublicProfile = {
@@ -18,7 +19,15 @@ type Creador = {
   presentacion: string;
   aceptaPropuestas: boolean;
   rubros: { id: string; nombre: string }[];
-  redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string }[];
+  redes: {
+    red: string;
+    url: string;
+    seguidoresDeclarados: number | null;
+    declaradoAt: string;
+    /** Set for the connected Instagram, which has its own card. */
+    verificadoAt: string | null;
+  }[];
+  instagram: InstagramAccount | null;
   servicios: {
     titulo: string;
     descripcion: string;
@@ -39,18 +48,20 @@ const RED_NOMBRE: Record<string, string> = {
 };
 
 /** SSD-CRE-001 CRE-V02 — the published showcase; links open outside with nofollow (§10). */
-function VidrieraCreador({ c }: Readonly<{ c: Creador }>) {
+function VidrieraCreador({ c, alias }: Readonly<{ c: Creador; alias: string }>) {
   const ext = { target: '_blank', rel: 'noopener noreferrer nofollow' } as const;
+  const declared = c.redes.filter((r) => !r.verificadoAt);
   return (
-    <section aria-labelledby="t-creador">
+    <section aria-labelledby="t-creador" className="ws-form">
       <h2 id="t-creador">{c.titular || 'Creador de contenido'}</h2>
       {c.rubros.length > 0 && (
         <p className="ws-switch-account">{c.rubros.map((r) => r.nombre).join(' · ')}</p>
       )}
       {c.presentacion && <p>{c.presentacion}</p>}
-      {c.redes.length > 0 && (
+      {c.instagram && <InstagramCard account={c.instagram} photo={`/@/${alias}/instagram/foto`} />}
+      {declared.length > 0 && (
         <ul className="ws-switch-account" aria-label="Redes">
-          {c.redes.map((r) => (
+          {declared.map((r) => (
             <li key={r.url}>
               <a href={r.url} {...ext}>
                 {RED_NOMBRE[r.red] ?? r.red}
@@ -136,7 +147,7 @@ export default function PerfilPublico() {
       <p className="ws-switch-account">
         {zona && <>{zona} · </>}En Wapsell desde {mes}/{anio}
       </p>
-      {p.creador && <VidrieraCreador c={p.creador} />}
+      {p.creador && <VidrieraCreador c={p.creador} alias={p.alias} />}
     </AuthShell>
   );
 }

@@ -22,6 +22,12 @@ export function tokenKeyFrom(base64: string | undefined): Buffer | null {
   return key.length === 32 ? key : null;
 }
 
+/** A key of its own for one use, derived from the API's secret: nothing more to configure. */
+export const purposeKey = (purpose: string): Buffer =>
+  createHmac('sha256', process.env.JWT_SECRET ?? '')
+    .update(purpose)
+    .digest();
+
 /** `v1.<iv>.<tag>.<ciphertext>`, all base64url. */
 export function encryptSecret(plain: string, key: Buffer): string {
   const iv = randomBytes(12);

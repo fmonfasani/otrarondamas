@@ -835,7 +835,8 @@ export class CompradorService {
   /**
    * Google Play account deletion (Owner, 2026-12-08: anonymize). The buyer account goes away;
    * each business keeps its orders and sales under «Cliente eliminado», so its cash and numbers
-   * do not change. Gone: name, email, phone, addresses, delivery points, chats and logins.
+   * do not change. Gone: name, email, phone, addresses, delivery points, chats and logins, and
+   * what they showed and wrote as a creator, with the Instagram they connected (OR-B4-061).
    * Kept: the fiscal data of the business's customer (CUIT, razón social, IVA), which issued
    * invoices may need. Refused while an order is still open, so no delivery loses its address.
    */
@@ -868,9 +869,17 @@ export class CompradorService {
 
     const now = new Date();
     const mine = { clienteId: { in: clienteIds } };
+    // A creator writes as their person (`User`), not as a customer of the business.
+    const persons = account.userId ? [account.userId] : [];
+    const written = {
+      OR: [{ authorCustomerId: { in: clienteIds } }, { authorExternalUserId: { in: persons } }],
+    };
+    const instagram = await this.prisma.creatorInstagram.findFirst({
+      where: { userId: { in: persons } },
+      select: { fotoKey: true },
+    });
     await this.prisma.$transaction(async (tx) => {
-      const messages = { authorCustomerId: { in: clienteIds } };
-      const ids = (await tx.message.findMany({ where: messages, select: { id: true } })).map(
+      const ids = (await tx.message.findMany({ where: written, select: { id: true } })).map(
         (m) => m.id,
       );
       await tx.attachment.updateMany({
@@ -878,7 +887,7 @@ export class CompradorService {
         data: { deletedAt: now, filename: 'eliminado', metadata: Prisma.DbNull },
       });
       await tx.message.updateMany({
-        where: messages,
+        where: written,
         data: { content: null, deletedAt: now },
       });
       const noPlace = {
@@ -890,8 +899,12 @@ export class CompradorService {
       await tx.pedido.updateMany({ where: mine, data: noPlace });
       await tx.checkoutPedido.updateMany({ where: mine, data: noPlace });
       await tx.pushSubscription.deleteMany({ where: { customerId: { in: clienteIds } } });
-      await tx.scheduledMessage.deleteMany({ where: { authorCustomerId: { in: clienteIds } } });
-      await tx.pollVote.deleteMany({ where: { voterCustomerId: { in: clienteIds } } });
+      await tx.scheduledMessage.deleteMany({ where: written });
+      await tx.pollVote.deleteMany({
+        where: {
+          OR: [{ voterCustomerId: { in: clienteIds } }, { voterExternalUserId: { in: persons } }],
+        },
+      });
       await tx.phoneNumber.deleteMany({ where: mine });
       await tx.emailPreference.deleteMany({ where: mine });
       await tx.legajo.updateMany({
@@ -939,9 +952,13 @@ export class CompradorService {
         }
       }
     });
-    await this.photos
-      .removeFile(account.fotoKey)
-      .catch((error: Error) => this.logger.error(`Deleted buyer's photo stays: ${error.message}`));
+    for (const key of [account.fotoKey, instagram?.fotoKey ?? null]) {
+      await this.photos
+        .removeFile(key)
+        .catch((error: Error) =>
+          this.logger.error(`Deleted buyer's photo stays: ${error.message}`),
+        );
+    }
     this.logger.log(`Buyer account deleted (${clientes.length} business customers anonymized)`);
     return { eliminada: true };
   }

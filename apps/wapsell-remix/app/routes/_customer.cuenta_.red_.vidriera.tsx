@@ -5,8 +5,17 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useSearchParams,
+} from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
+import type { InstagramAccount } from '~/components/red/InstagramCard';
+import { INSTAGRAM_SAYS, MyInstagram } from '~/components/red/MyInstagram';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
 
 export const meta: MetaFunction = () => [{ title: 'Mi vidriera de creador · Wapsell' }];
@@ -30,6 +39,9 @@ type Vidriera = {
   aceptaPropuestas: boolean;
   rubros: Rubro[];
   redes: Red[];
+  instagram: (InstagramAccount & { vencido: boolean }) | null;
+  /** The button waits for Meta's approval. */
+  instagramDisponible: boolean;
   servicios: Servicio[];
   portfolio: Trabajo[];
   faltan: string[];
@@ -59,13 +71,38 @@ const ESTADO: Record<Vidriera['estado'], string> = {
   SUSPENDIDO: 'Suspendida por Wapsell. Escribinos a soporte.',
 };
 const MAX_REDES = 6;
+/** Buttons that send nothing else: where they go, and what is said once done. */
+const BOTONES = new Map<string, { path: string; method: 'POST' | 'DELETE'; done: string }>([
+  [
+    'publicar',
+    { path: '/vidriera/publicar', method: 'POST', done: 'Tu vidriera ya se ve en tu perfil.' },
+  ],
+  ['ocultar', { path: '/vidriera/ocultar', method: 'POST', done: 'Ocultamos tu vidriera.' }],
+  [
+    'instagram-actualizar',
+    {
+      path: '/instagram/actualizar',
+      method: 'POST',
+      done: 'Actualizamos los datos de tu Instagram.',
+    },
+  ],
+  [
+    'instagram-desconectar',
+    {
+      path: '/instagram',
+      method: 'DELETE',
+      done: 'Desconectamos tu Instagram y borramos lo que trajo.',
+    },
+  ],
+]);
 
 const LOGIN = '/es/auth/login?redirectTo=%2Fcuenta%2Fred%2Fvidriera';
 
 /**
  * SSD-CRE-001 CRE-V03..V06 — the creator's showcase in the App Cliente: state and checklist,
- * text and niches, networks with declared followers, services with a «from $» price, portfolio
- * links, and publishing. Only with the CREADOR capability on; otherwise it sends back to the
+ * text and niches, the connected Instagram (OR-B4-061), the other networks with declared
+ * followers, services with a «from $» price, portfolio links, and publishing. Only with the
+ * CREADOR capability on; otherwise it sends back to the
  * profile. Photos of the portfolio come with the photo pipeline (next step).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -97,6 +134,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const intent = String(form.get('intent') ?? '');
   const text = (name: string) => String(form.get(name) ?? '').trim();
   const id = encodeURIComponent(text('id'));
+  const boton = BOTONES.get(intent);
   let result;
   let done = 'Listo, guardamos los cambios.';
   if (intent === 'datos') {
@@ -156,11 +194,15 @@ export async function action({ request }: ActionFunctionArgs) {
   } else if (intent === 'trabajo-borrar') {
     result = await redApi(`/creador/portfolio/${id}`, { method: 'DELETE', jwt });
     done = 'Borramos el trabajo.';
-  } else if (intent === 'publicar' || intent === 'ocultar') {
-    result = await redApi(`/creador/vidriera/${intent}`, { method: 'POST', jwt });
-    done = intent === 'publicar' ? 'Tu vidriera ya se ve en tu perfil.' : 'Ocultamos tu vidriera.';
+  } else if (boton) {
+    result = await redApi(`/creador${boton.path}`, { method: boton.method, jwt });
+    done = boton.done;
   } else {
     return data<Result>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  }
+  // Read the page again: its section now says why and offers to connect it again.
+  if (!result.ok && result.code === 'INSTAGRAM_VENCIDO') {
+    return redirect('/cuenta/red/vidriera#t-instagram');
   }
   if (!result.ok) return data<Result>({ ok: false, message: result.message }, { status: 400 });
   return data<Result>({ ok: true, message: done });
@@ -168,7 +210,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function MiVidriera() {
   const { vidriera: v, rubros } = useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
+  const [search] = useSearchParams();
+  const result = useActionData<typeof action>() ?? INSTAGRAM_SAYS[search.get('instagram') ?? ''];
   const busy = useNavigation().state !== 'idle';
   const editable = v.estado !== 'SUSPENDIDO';
   const redDe = (red: string) => v.redes.find((r) => r.red === red);
@@ -216,6 +259,13 @@ export default function MiVidriera() {
           </p>
         </section>
       )}
+
+      <MyInstagram
+        account={v.instagram}
+        available={v.instagramDisponible}
+        editable={editable}
+        busy={busy}
+      />
 
       {editable && (
         <>
@@ -271,14 +321,14 @@ export default function MiVidriera() {
           </section>
 
           <section aria-labelledby="t-redes">
-            <h2 id="t-redes">Mis redes</h2>
+            <h2 id="t-redes">{v.instagram ? 'Mis otras redes' : 'Mis redes'}</h2>
             <p className="ws-switch-account">
               Pegá el link de tu perfil (https://…). Los seguidores los declarás vos y se muestran
               como «declarados».
             </p>
             <Form method="post" className="ws-form">
               <input type="hidden" name="intent" value="redes" />
-              {REDES.map((red) => (
+              {REDES.filter((red) => red !== 'INSTAGRAM' || !v.instagram).map((red) => (
                 <fieldset key={red} className="ws-field">
                   <legend className="ws-field__label">
                     {red === 'OTRA' ? 'Otra red' : red.charAt(0) + red.slice(1).toLowerCase()}

@@ -6,8 +6,11 @@ import { PHOTO_MAX_BYTES, photoPath, photoStorageDir, sniffPhoto } from '../cata
 import { requirePhotoDir } from '../catalog/product-photos.service';
 import { downloadLink } from '../catalog/import/photo-url';
 
-/** Whose photo: a work account (`User`, the chat identity of staff) or a buyer (`Comprador`). */
-export type PhotoOwner = { kind: 'user' | 'comprador'; id: string };
+/**
+ * Whose photo: a work account (`User`, the chat identity of staff), a buyer (`Comprador`) or the
+ * Instagram a creator connected.
+ */
+export type PhotoOwner = { kind: 'user' | 'comprador' | 'instagram'; id: string };
 
 const MIME_OF: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
@@ -84,7 +87,12 @@ export class ProfilePhotoService {
     return this.copyFrom('Facebook', rows, url, (now) => !now.fotoKey);
   }
 
-  /** Copies the photo of a sign-in. Never fails the sign-in: problems are only logged. */
+  /** The photo of a connected Instagram: always the current one, whose link changes every time. */
+  replaceFromInstagram(rows: PhotoRowStore, url: string | null): Promise<void> {
+    return this.copyFrom('Instagram', rows, url, () => true);
+  }
+
+  /** Copies a photo from outside. Never fails what called it: problems are only logged. */
   private async copyFrom(
     source: string,
     rows: PhotoRowStore,

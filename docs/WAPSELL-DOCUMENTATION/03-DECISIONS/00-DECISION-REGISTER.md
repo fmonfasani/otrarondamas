@@ -1263,8 +1263,16 @@ Instagram para los creadores".
 - **Deletion:** `/cuenta/eliminar`, the page Meta asks for, deletes the account with its Facebook id and its photo file.
 - **Visibility:** the button shows only with `FACEBOOK_LOGIN_ENABLED=1`, once Meta approves the app. Before that
   `/registro/facebook` works by its address for whoever has a role in the Meta app. Without the keys nothing changes.
-- **Instagram** for creators (professional accounts, real followers instead of typed ones) is the next change, with its own
-  screens in «Modo creador».
+- **«Conectar mi Instagram»**, in the creator's showcase (SSD-CRE-001 v0.3; D-CRE-05 becomes B for Instagram): user name, name,
+  photo, biography, web, account type and the numbers of followers, following and posts. Only professional accounts, and only to
+  read (`instagram_business_basic`): Wapsell does not read posts or messages and cannot publish.
+  - It replaces the Instagram the creator typed, is marked as Instagram's own numbers and is read again every day. The other
+    networks stay «declared».
+  - Its token is stored encrypted, never leaves the API and is renewed before it ends. One Instagram belongs to one person.
+  - Disconnecting it, removing Wapsell in Instagram, asking Meta to delete the data or deleting the account deletes everything
+    Instagram gave, the photo file included.
+  - The button shows only with `INSTAGRAM_CONNECT_ENABLED=1`, once Meta approves the app. Before that `/cuenta/red/instagram`
+    works by its address for whoever has a role in it.
 
 ---
 
