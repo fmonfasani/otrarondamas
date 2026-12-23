@@ -164,6 +164,8 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   // Mercadería F1: presentations restrict deleting their product.
   await prisma.presentacion.deleteMany(catalogScope);
   await prisma.producto.deleteMany(catalogScope);
+  // D-CATB-02: a saved equivalence restricts deleting its category.
+  await prisma.equivalenciaCategoria.deleteMany(catalogScope);
   await prisma.subtipo.deleteMany(catalogScope);
   await prisma.tipo.deleteMany(catalogScope);
   await prisma.subfamilia.deleteMany(catalogScope);

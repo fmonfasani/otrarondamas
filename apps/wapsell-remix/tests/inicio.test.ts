@@ -53,6 +53,19 @@ describe('/inicio, where the App Cliente opens', () => {
     expect(workDestination('/inicio', null)).toBe('/entrar?como=cliente&volver=%2Finicio');
   });
 
+  it('has every icon of the installed app, with the size it says', () => {
+    const file = (path: string) => readFileSync(join(__dirname, '../public', path));
+    const manifest = JSON.parse(file('manifest-cliente.webmanifest').toString()) as {
+      icons: { src: string; sizes: string; purpose: string }[];
+      shortcuts: { icons: { src: string; sizes: string }[] }[];
+    };
+    expect(manifest.icons.map((icon) => icon.purpose)).toEqual(['any', 'any', 'maskable']);
+    for (const { src, sizes } of [...manifest.icons, ...manifest.shortcuts.flatMap((shortcut) => shortcut.icons)]) {
+      const png = file(src);
+      expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(sizes);
+    }
+  });
+
   it('forgets the choice when signing out', () => {
     expect(startChoiceCookie(null)).toContain('Max-Age=0');
     expect(startChoiceOf('wapsell_inicio=otro')).toBeNull();

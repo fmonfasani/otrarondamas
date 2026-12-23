@@ -408,3 +408,45 @@ export function baseCatalogsFor(catalogs: BaseCatalogSummary[], rubro: string | 
     marcas: fits.filter((c) => c.tipo === 'MARCA'),
   };
 }
+
+/** D-CATB-02 — where a Wapsell category of the page would go in the business (from the API). */
+export type BaseDestination = {
+  categoria: string;
+  subcategoria: string | null;
+  origen: 'GUARDADA' | 'POR_NOMBRE' | 'NUEVA';
+  familiaId: string | null;
+  subfamiliaId: string | null;
+  familia: string;
+  subfamilia: string;
+};
+
+/** D-CATB-02 — what the «Va a» list says for a category, before the owner changes it. */
+export function destinationLabel(d: BaseDestination) {
+  const place = d.subfamilia && d.subfamilia !== 'General' ? `${d.familia} › ${d.subfamilia}` : d.familia;
+  if (d.origen === 'GUARDADA') return `${place} (la que elegiste antes)`;
+  if (d.origen === 'POR_NOMBRE') return `${place} (mismo nombre)`;
+  return `Crear «${place}»`;
+}
+
+/**
+ * D-CATB-01/02 — the distributor and the categories the owner chose in the copy form: `proveedorId`
+ * and, per category row i, `eq-cat-i`, `eq-sub-i` and `eq-dest-i` («familiaId:subfamiliaId», empty
+ * to let Wapsell create or reuse it by name).
+ */
+export function adoptionChoices(form: FormData): {
+  proveedorId?: string;
+  equivalencias: Array<{ categoria: string; subcategoria?: string; familiaId: string; subfamiliaId: string }>;
+} {
+  const proveedorId = String(form.get('proveedorId') ?? '').trim();
+  const equivalencias: Array<{ categoria: string; subcategoria?: string; familiaId: string; subfamiliaId: string }> = [];
+  for (const [name, value] of form.entries()) {
+    const match = /^eq-dest-(\d+)$/.exec(name);
+    if (!match) continue;
+    const [familiaId, subfamiliaId] = String(value).split(':');
+    const categoria = String(form.get(`eq-cat-${match[1]}`) ?? '').trim();
+    if (!familiaId || !subfamiliaId || !categoria) continue;
+    const subcategoria = String(form.get(`eq-sub-${match[1]}`) ?? '').trim();
+    equivalencias.push({ categoria, ...(subcategoria ? { subcategoria } : {}), familiaId, subfamiliaId });
+  }
+  return { ...(proveedorId ? { proveedorId } : {}), equivalencias };
+}

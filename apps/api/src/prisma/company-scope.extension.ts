@@ -87,6 +87,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'OfertaProducto',
   'ImportacionCatalogo',
   'PropuestaCatalogoBase',
+  'EquivalenciaCategoria', // D-CATB-02 (Owner 2026-12-23)
   'ReglaFidelizacion',
   // Business-id rename, domain «personal y permisos» (D1 §4.4): since phase 3 the Prisma field
   // businessId is the database column "businessId"; "empresaId" was dropped in phase 6b.
