@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { RouterContextProvider, type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
 import { commitSession, getSession } from '../../app/services/auth.server';
+import { placeOf } from '../../app/utils/request-place';
 
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
@@ -35,7 +36,8 @@ export function toResponse(value: unknown): Response {
 export type RouteResponse = Response;
 
 export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: RouterContextProvider | Record<string, never> }): Promise<unknown> {
-  const url = new URL(args.request.url);
+  // As the router does: `url` is the page's address, also when `request.url` asks for its data.
+  const url = new URL(placeOf(args.request), args.request.url);
   const context = args.context instanceof RouterContextProvider ? args.context : new RouterContextProvider();
   const value: unknown = await handler({ request: args.request, params: args.params, context, url, pattern: url.pathname } as ActionFunctionArgs);
   return value;

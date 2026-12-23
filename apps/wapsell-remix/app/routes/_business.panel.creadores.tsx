@@ -124,9 +124,8 @@ export function searchQuery(url: URL, onlyFavorites: boolean): string {
  * SSD-CRE-001 CRE-V01/V02 — the business finds creators of the Wapsell Red (list + showcase) and
  * keeps its favorites (tab Favoritos, same screen). CREATORS_VIEW to see, CREATORS_MANAGE to save.
  */
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request, url }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const url = new URL(request.url);
   const onlyFavorites = url.pathname.endsWith('/favoritos');
   const selected = url.searchParams.get('c');
   const [result, favorites, showcase] = await Promise.all([
