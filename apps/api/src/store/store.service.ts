@@ -1,7 +1,6 @@
 import { soldAs } from '../catalog/presentations';
 import { ACCEPT_MINUTES } from '../orders/order-states';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
-import { isCuitLimited } from '../arca/cuit-deadline';
 import { OrderEventsService } from '../orders/order-events.service';
 import {
   BadRequestException,
@@ -22,6 +21,7 @@ import { currentOffers } from '../offers/current-offers';
 import { sellingPrice } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
+import { ORDERS_OPEN_SELECT, ordersClosedReason } from './orders-closed';
 
 // Same pattern as sales.service.ts/inventory.service.ts: the client of
 // CompanyScopedPrismaService.forCompany() is a dynamic type from Prisma
@@ -396,34 +396,12 @@ export class StoreService {
       select: { id: true, esMayorista: true },
     });
     if (!customer) throw new NotFoundException('Cliente no encontrado');
-    // Fase 3: a store that paused its orders takes none until then.
     const business = await db.empresa.findUnique({
       where: { id: companyId },
-      select: {
-        pedidosPausadosHasta: true,
-        createdAt: true,
-        cuitEstado: true,
-        cuitExento: true,
-      },
+      select: ORDERS_OPEN_SELECT,
     });
-    // OR-B4-058 rule 1: 90 days without a validated CUIT, no online orders (the panel works).
-    if (business && isCuitLimited(business)) {
-      throw new ConflictException(
-        'Este negocio no está tomando pedidos online por ahora. Podés escribirle por el chat.',
-      );
-    }
-    const pausedUntil = business?.pedidosPausadosHasta;
-    if (pausedUntil && pausedUntil.getTime() > Date.now()) {
-      const time = pausedUntil.toLocaleTimeString('es-AR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-        timeZone: 'America/Argentina/Buenos_Aires',
-      });
-      throw new ConflictException(
-        `El negocio no está tomando pedidos ahora. Probá de nuevo después de las ${time}.`,
-      );
-    }
+    const closed = business && ordersClosedReason(business);
+    if (closed) throw new ConflictException(closed);
     // One line per product and presentation (F1c), adding repeated ones.
     const requested = new Map<
       string,

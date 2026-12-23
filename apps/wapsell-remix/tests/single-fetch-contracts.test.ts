@@ -12,7 +12,6 @@ import {
   loader as deliveryQuoteLoader,
   shouldRevalidate as deliveryQuoteShouldRevalidate,
 } from '../app/routes/_customer.tienda_.$slug_.envio';
-import { shouldRevalidate as storeShouldRevalidate } from '../app/routes/_customer.tienda_.$slug';
 import { mergeRouteHeaders } from '../app/utils/route-headers.server';
 import { toResponse } from './helpers/route';
 
@@ -167,14 +166,7 @@ describe('Single Fetch response contracts', () => {
     await reader?.cancel().catch(() => undefined);
   });
 
-  it('keeps cart sync and delivery quote revalidation opt-outs explicit', () => {
-    const sync = new FormData();
-    sync.set('intent', 'sync');
-    const order = new FormData();
-    order.set('intent', 'order');
-
-    expect(storeShouldRevalidate({ formData: sync, defaultShouldRevalidate: true } as Parameters<typeof storeShouldRevalidate>[0])).toBe(false);
-    expect(storeShouldRevalidate({ formData: order, defaultShouldRevalidate: true } as Parameters<typeof storeShouldRevalidate>[0])).toBe(true);
+  it('keeps the delivery quote revalidation opt-out explicit', () => {
     expect(deliveryQuoteShouldRevalidate()).toBe(false);
   });
 });

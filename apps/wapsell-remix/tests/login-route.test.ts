@@ -77,6 +77,42 @@ describe('Login route action', () => {
   });
 });
 
+// OR-B4-063: paying the cart asks a visitor to sign in, by any of the ways of this page.
+describe('Login page on the way somewhere', () => {
+  const visit = async (search: string) =>
+    toResponse(await runRoute(loader, { request: new Request(`http://app.test/es/auth/login${search}`), params: { lang: 'es' }, context: {} })).headers.get('Set-Cookie');
+
+  it('keeps the place for whoever goes on with Google or a new account', async () => {
+    expect(await visit('?redirectTo=%2Ftienda%2Fx%2Fcuenta%2Fcomprador%3Fvolver%3Dcarrito')).toContain(
+      'wapsell_volver=%2Ftienda%2Fx%2Fcuenta%2Fcomprador%3Fvolver%3Dcarrito; Path=/; Max-Age=1800',
+    );
+    // From the start of the app there is nowhere to go back to.
+    expect(await visit('?redirectTo=%2Finicio')).toContain('wapsell_volver=; Path=/; Max-Age=0');
+    // Google failed and came back: the place is still waiting.
+    expect(await visit('?error=google')).toBeNull();
+  });
+
+  it('forgets it when the email already takes them there', async () => {
+    process.env.API_BASE_URL = 'http://api.test';
+    const login = { accessToken: 'buyer-jwt', comprador: { nombre: 'Ana', email: 'ana@test' } };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).endsWith('/auth/comprador/login') ? Response.json(login) : new Response(null, { status: 401 }))));
+    const submit = async (search: string) =>
+      toResponse(await runRoute(action, {
+        request: new Request(`http://app.test/es/auth/login${search}`, { method: 'POST', body: new URLSearchParams({ email: 'ana@test', password: 'x' }) }),
+        params: { lang: 'es' },
+        context: {},
+      }));
+    const direct = await submit('?redirectTo=%2Fcarrito');
+    expect(direct.headers.get('Location')).toBe('/carrito');
+    expect(direct.headers.get('Set-Cookie')).toContain('wapsell_volver=; Path=/; Max-Age=0');
+    // Without it in the address, the start of the app looks for it.
+    const plain = await submit('');
+    expect(plain.headers.get('Location')).toBe('/inicio');
+    expect(plain.headers.get('Set-Cookie')).not.toContain('wapsell_volver');
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('Login page with a work session already open', () => {
   const visit = async (path: string) => {
     const session = await getSession();

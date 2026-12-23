@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({ buyer: null as { nombre: string } | null }));
 vi.mock('~/services/buyer-session.server', () => ({ getBuyer: async () => state.buyer }));
 
 import { action, loader } from '~/routes/inicio';
-import { buyerHome, startChoiceCookie, startChoiceOf, workDestination } from '~/utils/entrada';
+import { buyerHome, returnPlaceCookie, returnPlaceOf, startChoiceCookie, startChoiceOf, workDestination } from '~/utils/entrada';
 
 const args = (init: RequestInit) => ({ request: new Request('https://app.example/inicio', init), params: {}, context: {} });
 const open = (cookie = '') => loader(args({ headers: { Cookie: cookie } }) as unknown as Parameters<typeof loader>[0]);
@@ -33,6 +33,28 @@ describe('/inicio, where the App Cliente opens', () => {
     expect(await open('wapsell_inicio=mirar')).toMatchObject({ data: { nombre: 'Lucía' } });
     expect(location(await open('wapsell_inicio=comprar'))).toBe('/explorar');
     expect(location(await open('a=1; wapsell_inicio=creador'))).toBe('/cuenta/red');
+  });
+
+  // OR-B4-063: Google, Facebook and the link of the email all come back here.
+  it('goes on to where they were going when asked to sign in, once', async () => {
+    const pay = '/tienda/kiosco/cuenta/comprador?volver=carrito';
+    const waiting = `wapsell_inicio=creador; ${returnPlaceCookie(pay).split(';')[0]}`;
+    expect(await open(waiting.split('; ')[1])).toMatchObject({ data: { nombre: null } });
+    state.buyer = { nombre: 'Lucía' };
+    const went = await open(waiting);
+    expect(location(went)).toBe(pay);
+    expect((went as Response).headers.get('Set-Cookie')).toMatch(/^wapsell_volver=; .*Max-Age=0/);
+  });
+
+  it('only waits for places of the customer app', () => {
+    for (const place of ['/panel', '/inicio', '//evil.example', 'https://evil.example/tienda/x', '/tiendax', '', null]) {
+      expect(returnPlaceCookie(place)).toContain('wapsell_volver=; Path=/; Max-Age=0');
+    }
+    expect(returnPlaceOf('wapsell_volver=%2Fpanel')).toBeNull();
+    expect(returnPlaceOf('wapsell_volver=%E0%A4%A')).toBeNull();
+    expect(returnPlaceOf('otra=1')).toBeNull();
+    expect(returnPlaceOf(null)).toBeNull();
+    expect(returnPlaceOf(`a=1; ${returnPlaceCookie('/buscar?q=té; mate')}`)).toBe('/buscar?q=té; mate');
   });
 
   it('remembers the choice; buying or creating needs an account, looking does not', async () => {

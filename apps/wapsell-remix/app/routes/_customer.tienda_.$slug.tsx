@@ -1,5 +1,5 @@
-import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Link, useFetcher, useLoaderData, type ShouldRevalidateFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type ClientLoaderFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useFetcher, useLoaderData } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { CatalogControls } from '~/components/store/CatalogControls';
 import { StoreHeader } from '~/components/store/StoreHeader';
@@ -14,7 +14,10 @@ import tiendasStyles from '../styles/tiendas.css?url';
 import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews } from '~/components/tiendas/StoreProfile';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
-import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, placeCustomerOrder, replaceServerCart } from '~/services/store.server';
+import { whoIsIn, withCookie } from '~/services/store-entry.server';
+import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, placeCustomerOrder } from '~/services/store.server';
+import { isSaving, saveAll, saveSoon } from '~/utils/cart-saver';
+import { readStoredCart, rememberStore, settleStoredCart, writeStoredCart } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
 import {
   draftLines,
@@ -22,16 +25,16 @@ import {
   addToCart,
   cartCount,
   cartTotal,
+  itemsJson,
   linesFromServer,
   baseUnits,
   lineKey,
   mergeCarts,
   offerUntil,
   parseItems,
-  readStoredCart,
+  saveStoreCart,
   setQuantity,
   withCatalogPrices,
-  writeStoredCart,
   type CartLine,
   type StoreProduct,
 } from '~/utils/store';
@@ -43,7 +46,8 @@ import { EMPTY_LISTING, appendPage, linkWith, listingQuery, productHref, storePh
  * Anyone browses the catalog and fills a cart; without an account the cart lives in the
  * browser. Signing in saves it to the customer's account (server cart, OR-B4-029) so the
  * business sees it too, and only a signed-in customer confirms an order, which is filed
- * under their account. The Business comes from the slug, never from a configured id.
+ * under their account. The Business comes from the slug, never from a configured id. This is the
+ * store's part of «Tu carrito» (OR-B4-063), and where it is paid.
  *
  * OR-B4-047 — a practical store: search with suggestions, categories with counts, filters, order
  * and «Ver más», all kept in the address so a search can be shared.
@@ -61,10 +65,6 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
   { name: 'description', content: loaderData ? `Explorá el catálogo de ${loaderData.store.nombre} y hacé tu pedido.` : '' },
 ];
 
-/** Saving the cart changes nothing on the page: no need to reload the catalog. */
-export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) =>
-  formData?.get('intent') === 'sync' ? false : defaultShouldRevalidate;
-
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
   const url = new URL(request.url);
@@ -79,14 +79,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
 
   // P04-V05: the store's real ratings (header and Opiniones tab); a failed read shows none.
-  const [catalog, customer, ratings] = await Promise.all([
+  const [catalog, { customer, buyer, cookie }, ratings] = await Promise.all([
     fetchStoreCatalog(slug, query).then(
       (listing) => ({ listing, error: null as string | null }),
       () => ({ listing: EMPTY_LISTING, error: 'No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.' }),
     ),
-    getStoreCustomer(request, slug),
+    whoIsIn(request, slug),
     fetchStoreRatings(slug).catch(() => null),
   ]);
+  const page = { store, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles() };
 
   let savedCart: CartLine[] = [];
   if (customer) {
@@ -95,14 +96,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     } catch (error) {
       // An expired or revoked customer session: continue as a visitor.
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-        return data(
-          { store, ...catalog, query: query.toString(), tab, ratings, customer: null, savedCart, tiles: mapTiles() },
-          { headers: { 'Set-Cookie': await signOutCookie(request) } },
-        );
+        return data({ ...page, customer: null, buyer: false, savedCart }, withCookie(await signOutCookie(request)));
       }
     }
   }
-  return data({ store, ...catalog, query: query.toString(), tab, ratings, customer: customer ? { nombre: customer.nombre } : null, savedCart, tiles: mapTiles() });
+  return data({ ...page, customer: customer ? { nombre: customer.nombre } : null, buyer: buyer !== null, savedCart }, withCookie(cookie));
+}
+
+/** What was just picked on another screen reaches the account before reading it. */
+export async function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {
+  await saveAll();
+  return serverLoader<typeof loader>();
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -116,10 +120,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const items = parseItems(form.get('items'));
   if (!items) return data({ intent, ok: false, message: 'El carrito no es válido.' }, { status: 400 });
   try {
-    if (intent === 'sync') {
-      await replaceServerCart(customer.jwt, items);
-      return data({ intent, ok: true, message: '' });
-    }
     if (intent === 'order') {
       if (!items.length) return data({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
       // OR-B4-054, fase 2b: delivery or pickup, checked again by the API (it computes the fee).
@@ -139,14 +139,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
   return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
 }
 
-export default function Store() {
-  const { store, listing, error, query: queryString, tab, ratings, customer, savedCart, tiles } = useLoaderData<typeof loader>();
+/** Each store starts with its own cart, also when going from one to another. */
+export default function StoreRoute() {
+  return <Store key={useLoaderData<typeof loader>().store.slug} />;
+}
+
+function Store() {
+  const { store, listing, error, query: queryString, tab, ratings, customer, buyer, savedCart, tiles } = useLoaderData<typeof loader>();
   const query = new URLSearchParams(queryString);
   const base = `/tienda/${store.slug}`;
   const { products, nextPage, loadMore, loadingMore, moreError } = useListing(base, listing, query);
   const order = useFetcher<typeof action>();
   const signedIn = Boolean(customer);
-  const { cart, setCart, emptiedOnServer } = usePersistentCart(store.slug, signedIn, savedCart);
+  const { cart, setCart, emptiedOnServer } = usePersistentCart(store, signedIn, savedCart, listing.productos);
   const [cartOpen, setCartOpen] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   // OR-B4-054: the store says how orders can be received; a store set up before keeps pickup.
@@ -319,10 +324,7 @@ export default function Store() {
                     <small>El negocio recibe tu pedido cuando Mercado Pago aprueba el pago.</small>
                   </order.Form>
                 ) : (
-                  <div className="checkout-form">
-                    <p className="checkout-as">Para confirmar el pedido ingresá a tu cuenta o creá una. Tu carrito se guarda.</p>
-                    <a className="submit-order submit-order--link" href={`/tienda/${store.slug}/cuenta?volver=carrito`}>Ingresar para confirmar</a>
-                  </div>
+                  <SignInToOrder store={store} buyer={buyer} />
                 )}
               </>
             )}
@@ -333,52 +335,69 @@ export default function Store() {
   );
 }
 
+/** Someone with a Wapsell account only has to say yes; anyone else signs in first. */
+function SignInToOrder({ store, buyer }: Readonly<{ store: { nombre: string; slug: string }; buyer: boolean }>) {
+  const account = `/tienda/${store.slug}/cuenta`;
+  return (
+    <div className="checkout-form">
+      <p className="checkout-as">
+        {buyer
+          ? `Al continuar, ${store.nombre} recibe tu nombre y tu email para preparar tu pedido.`
+          : 'Para confirmar el pedido ingresá a tu cuenta o creá una. Tu carrito se guarda.'}
+      </p>
+      <a className="submit-order submit-order--link" href={buyer ? `${account}/comprador?volver=carrito` : `${account}?volver=carrito`}>
+        {buyer ? 'Continuar' : 'Ingresar para confirmar'}
+      </a>
+    </div>
+  );
+}
+
 /**
- * The cart, saved where it belongs: in the browser for a visitor, in the account once
- * signed in. On sign-in, what was picked as a visitor joins the account's saved cart and
- * the browser copy is dropped. The cart as first loaded is already saved, so that run is
- * skipped; so is the reset after an order (the API already emptied it).
+ * The cart, saved where it belongs: in the browser for a visitor, in the account once signed in.
+ * What this browser holds joins the account's cart, and stays here until the account has it. The
+ * cart as first loaded is already saved, so that run is skipped; so is the reset after an order
+ * (the API already emptied it).
  */
-function usePersistentCart(slug: string, signedIn: boolean, savedCart: CartLine[]) {
-  const sync = useFetcher();
+function usePersistentCart(store: { slug: string; nombre: string }, signedIn: boolean, savedCart: CartLine[], products: StoreProduct[]) {
+  const { slug } = store;
   const [cart, setCart] = useState<CartLine[]>(savedCart);
+  const latest = useRef(cart);
   const skipSave = useRef(true);
 
   useEffect(() => {
+    if (signedIn) rememberStore(slug, savedCart);
     const stored = readStoredCart(slug);
-    if (!signedIn) setCart(stored);
-    else if (stored.length) {
-      setCart(mergeCarts(stored, savedCart));
-      writeStoredCart(slug, []);
-    }
+    if (stored.length > 0) setCart(withCatalogPrices(mergeCarts(stored, savedCart), products));
     // Runs once per store and sign-in state.
   }, [slug, signedIn]);
 
   useEffect(() => {
+    latest.current = cart;
     if (skipSave.current) {
       skipSave.current = false;
       return;
     }
-    if (!signedIn) {
-      writeStoredCart(slug, cart);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      sync.submit({ intent: 'sync', items: itemsJson(cart) }, { method: 'post' });
-    }, 500);
-    return () => window.clearTimeout(timer);
+    const kept = cart.map((line) => ({ ...line, tienda: store.nombre }));
+    writeStoredCart(slug, kept);
+    if (!signedIn) return;
+    rememberStore(slug, cart);
+    saveSoon(slug, async () => {
+      await saveStoreCart(slug, cart);
+      if (latest.current === cart) settleStoredCart(slug, kept);
+    });
     // Only cart changes matter here.
   }, [cart, signedIn, slug]);
 
   const emptiedOnServer = () => {
     skipSave.current = true;
     setCart([]);
+    writeStoredCart(slug, []);
+    rememberStore(slug, []);
+    // A save still on its way would bring back what was just ordered.
+    if (isSaving(slug)) saveSoon(slug, () => saveStoreCart(slug, []), 0);
   };
   return { cart, setCart, emptiedOnServer };
 }
-
-const itemsJson = (lines: CartLine[]) =>
-  JSON.stringify(lines.map(({ productoId, cantidad, presentacionId }) => (presentacionId ? { productoId, cantidad, presentacionId } : { productoId, cantidad })));
 
 /**
  * The products on screen: the page the address asked for, plus the next ones «Ver más» brings

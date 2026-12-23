@@ -33,6 +33,7 @@ import { BrowseCatalogDto } from './dto/browse-catalog.dto';
 import { StoreService, type OrderDelivery } from './store.service';
 import { AddressesService } from './addresses.service';
 import { StoreCatalogService } from './store-catalog.service';
+import { NO_ONLINE_PAYMENTS } from './orders-closed';
 import {
   ProductPhotosService,
   requirePhotoDir,
@@ -45,7 +46,7 @@ import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-a
 import { MercadoPagoCheckoutService } from '../payments/mercadopago/mercadopago-checkout.service';
 import { DevolucionesService } from '../devoluciones/devoluciones.service';
 import { contactOf, storeSettingsOf } from '../negocio/negocio.service';
-import { deliveryOf, deliveryQuote } from '../negocio/envio';
+import { deliveryOf, deliveryQuote, offeredDelivery } from '../negocio/envio';
 import { insideArgentina, locationOf, publicLocation } from '../negocio/ubicacion';
 import { CustomerReturnDto } from '../devoluciones/dto';
 
@@ -109,18 +110,14 @@ export class PublicStoreController {
     });
     if (!business) throw new NotFoundException('Business no encontrado');
     // OR-B4-032: whether customers can pay confirmed orders online in this store.
-    const pagosOnline = await this.takesOnlinePayments(businessId);
+    const pagosOnline = await this.mercadoPago.takesOnlinePayments(businessId);
     return {
       nombre: business.nombre,
       slug: business.slug,
       contacto: contactOf(business.configuracion),
       pagosOnline,
-      // OR-B4-054, fase 2b: how customers can receive orders (delivery needs the store's pin).
-      entrega: {
-        envio:
-          deliveryOf(business.configuracion).envio && locationOf(business.configuracion) !== null,
-        retiro: deliveryOf(business.configuracion).retiro,
-      },
+      // OR-B4-054, fase 2b: how customers can receive orders.
+      entrega: offeredDelivery(business.configuracion),
       // Where the map opens: the same point Wapsell's map shows (a zone stays rounded).
       centro: publicLocation(locationOf(business.configuracion)),
       // Tu marca (2026-12-01): the store's palette and logo.
@@ -287,12 +284,6 @@ export class PublicStoreController {
     throw new GoneException('Para pedir, entrá con tu cuenta y pagá el pedido con Mercado Pago.');
   }
 
-  /** Whether customers can pay online in this store (Mercado Pago connected and enabled). */
-  private async takesOnlinePayments(businessId: string) {
-    const mp = await this.mercadoPago.status(businessId);
-    return mp.available && mp.connected && Boolean(process.env.MERCADOPAGO_NOTIFICATION_URL);
-  }
-
   @Public()
   @Get('pedidos/:id')
   async tracking(@Param('businessSlug') businessSlug: string, @Param('id') id: string) {
@@ -354,10 +345,8 @@ export class PublicStoreController {
   ) {
     const { businessId, customerId } = await this.customerOf(user, businessSlug);
     // OR-B4-055: every order is paid at checkout, before it exists.
-    if (!(await this.takesOnlinePayments(businessId))) {
-      throw new ConflictException(
-        'Este negocio todavía no cobra online. Escribile por el chat para coordinar tu pedido.',
-      );
+    if (!(await this.mercadoPago.takesOnlinePayments(businessId))) {
+      throw new ConflictException(NO_ONLINE_PAYMENTS);
     }
     const delivery = dto.entrega ? await this.deliveryFor(businessId, dto.entrega) : undefined;
     const checkout = await this.storeService.openCheckout(customerId, dto.items, businessId, {

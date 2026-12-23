@@ -60,7 +60,8 @@ export function redApi<T>(
   return personCall<T>(`/red${path}`, init);
 }
 
-async function personCall<T>(
+/** Any call to the API with the same result shape; without `jwt`, as a visitor. */
+export async function personCall<T>(
   fullPath: string,
   init: CallInit,
 ): Promise<Result<T> & { code?: string }> {

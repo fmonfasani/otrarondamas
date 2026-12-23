@@ -8,6 +8,7 @@ import {
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
+import { signOutCookie } from '~/services/customer-session.server';
 
 export const meta: MetaFunction = () => [{ title: 'Eliminar mi cuenta · Wapsell' }];
 
@@ -39,9 +40,9 @@ export async function action({ request }: ActionFunctionArgs) {
     },
   });
   if (!result.ok) return data({ error: result.message }, { status: result.status });
-  return redirect('/cuenta/eliminada', {
-    headers: { 'Set-Cookie': await buyerSignOutCookie(request) },
-  });
+  const headers = new Headers({ 'Set-Cookie': await buyerSignOutCookie(request) });
+  headers.append('Set-Cookie', await signOutCookie(request));
+  return redirect('/cuenta/eliminada', { headers });
 }
 
 export default function DeleteAccount() {

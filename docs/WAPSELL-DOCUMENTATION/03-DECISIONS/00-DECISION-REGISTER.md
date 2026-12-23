@@ -1299,6 +1299,31 @@ by business and paid to each one; answer: "Si". This entry covers the first part
 - Only what a store publishes and has in stock is shown, with the price that store charges: the rules of OR-B4-046 and OR-B4-051
   do not change, and a store that chose not to appear does not appear.
 
+### OR-B4-063 — One «Tu carrito» for every store, paid to each one — 2026-12-23
+
+**Status:** APPROVED — OWNER RULING. Second part of the request quoted in OR-B4-062: the proposal the Owner answered "Si" to keeps
+one «Tu carrito», grouped by business and paid to each one. It closes D-CHK-02 (SSD-CHK-001) with its option A.
+
+**Decision:**
+
+- **«Tu carrito» (`/carrito`) has everything the person picked, grouped by store**, at today's price. Each store has its subtotal and
+  its own «Ir a pagar»: it charges and delivers its part, as before (OR-B4-055). No payment joins several stores.
+- **«+» on the product cards** (Inicio, search, favourites and what the person buys often) adds one without opening the store. The
+  bar shows how many products the cart has.
+- **Nobody needs an account to fill it.** A visitor's cart lives in the phone; paying is what asks for the account, and afterwards the
+  person goes on to pay, also when they come in with Google, Facebook or the link of the email.
+- **What a business gets to know does not change.** A cart is saved with a store only when the buyer already is its customer. In any
+  other store the lines stay in the phone, and that business gets the person's name and email when they go to pay; the page says so.
+- **A store where the buyer already is a customer opens with their session**, without asking again. For the same reason «Cerrar
+  sesión» in a store closes the Wapsell session too.
+- **Nothing leaves the cart by itself.** What is no longer on sale or has no stock stays and says so, and that store is paid once it is
+  taken out. When less is left than what was asked, the quantity comes down and says so. A store that cannot charge online says why
+  and offers its chat.
+- **Quantities:** the ones the person sees on a cart screen are the ones saved. A «+» tapped without seeing the cart adds to what the
+  account already had. With two phones, the last one to change the cart wins.
+- **An account of one store only** (OR-B4-030) keeps its cart in that store, and «Tu carrito» links to it.
+- No schema change: there still is one cart per customer and store (OR-B4-029).
+
 ---
 
 ## Phase 3 Owner decision closure — Payments, Cash & Accounts Receivable — 2026-12-03

@@ -27,11 +27,18 @@ function sessionOf(request: Request) {
   return customerStorage.getSession(request.headers.get('Cookie'));
 }
 
+/** The store account open in this browser, whichever store it is. */
+export async function openStoreCustomer(request: Request): Promise<(StoreCustomer & { slug: string }) | null> {
+  const session = await sessionOf(request);
+  const [slug, jwt] = [session.get('slug'), session.get('jwt')];
+  if (!slug || !jwt) return null;
+  return { slug, jwt, nombre: session.get('nombre') ?? '', email: session.get('email') ?? '' };
+}
+
 /** The customer signed in to this store, or null. */
 export async function getStoreCustomer(request: Request, slug: string): Promise<StoreCustomer | null> {
-  const session = await sessionOf(request);
-  if (session.get('slug') !== slug || !session.get('jwt')) return null;
-  return { jwt: session.get('jwt'), nombre: session.get('nombre') ?? '', email: session.get('email') ?? '' };
+  const open = await openStoreCustomer(request);
+  return open?.slug === slug ? open : null;
 }
 
 /** Set-Cookie header that signs the customer in to this store. */

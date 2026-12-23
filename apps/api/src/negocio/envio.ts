@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { publicLocation, type StoreLocation } from './ubicacion';
+import { locationOf, publicLocation, type StoreLocation } from './ubicacion';
 
 /**
  * OR-B4-054 (Owner, 2026-11-27) — delivery and pickup. The delivery fee is all the courier's
@@ -49,6 +49,12 @@ export function deliveryOf(configuracion: Prisma.JsonValue | null): DeliverySett
     base: whole(raw.base, WAPSELL_DELIVERY.base, WAPSELL_DELIVERY.base, MAX_FEE_PESOS),
     porKm: whole(raw.porKm, WAPSELL_DELIVERY.porKm, WAPSELL_DELIVERY.porKm, MAX_FEE_PESOS),
   };
+}
+
+/** How customers can receive an order today: delivery also needs the store's pin on the map. */
+export function offeredDelivery(configuracion: Prisma.JsonValue | null) {
+  const { envio, retiro } = deliveryOf(configuracion);
+  return { envio: envio && locationOf(configuracion) !== null, retiro };
 }
 
 /** Kilometres between two points in a straight line (haversine). */

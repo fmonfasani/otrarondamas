@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EstadoPedido } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { brandOf, publicBrand } from '../negocio/marca';
+import { StoreCatalogService } from '../store/store-catalog.service';
 import { MAX_INBOX } from './buyer-chats.service';
 
 /** Orders read per store: enough for «recent» and to count what the customer buys again. */
@@ -30,8 +31,18 @@ export type FrequentProduct = {
   tienda: Tienda;
   veces: number;
   ultimaAt: string;
-  /** Still on sale in the store today; the price is never taken from the old order. */
+  /** It can be bought today. */
   disponible: boolean;
+  /** Today's price and photo, never the old order's; null when the store could not be read. */
+  precio: string | null;
+  foto: string | null;
+};
+
+type Account = {
+  id: string;
+  businessId: string;
+  esMayorista: boolean;
+  Empresa: { nombre: string; slug: string | null; configuracion: unknown };
 };
 
 /**
@@ -43,7 +54,10 @@ export type FrequentProduct = {
  */
 @Injectable()
 export class BuyerPurchasesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: StoreCatalogService,
+  ) {}
 
   async purchases(
     compradorId: string,
@@ -53,6 +67,7 @@ export class BuyerPurchasesService {
       select: {
         id: true,
         businessId: true,
+        esMayorista: true,
         Empresa: { select: { nombre: true, slug: true, configuracion: true } },
       },
       take: MAX_INBOX,
@@ -66,14 +81,39 @@ export class BuyerPurchasesService {
       .flatMap((s) => s.frecuentes)
       .sort((a, b) => b.veces - a.veces || b.ultimaAt.localeCompare(a.ultimaAt))
       .slice(0, MAX_FREQUENT);
-    return { recientes, frecuentes };
+    return { recientes, frecuentes: await this.today(accounts, frecuentes) };
   }
 
-  private async store(account: {
-    id: string;
-    businessId: string;
-    Empresa: { nombre: string; slug: string | null; configuracion: unknown };
-  }): Promise<{ recientes: RecentPurchase[]; frecuentes: FrequentProduct[] }> {
+  /** OR-B4-063: price, photo and stock of the day, so «+» adds them straight to the cart. */
+  private async today(accounts: Account[], products: FrequentProduct[]) {
+    const today = new Map<string, Pick<FrequentProduct, 'disponible' | 'precio' | 'foto'>>();
+    for (const account of accounts) {
+      const picks = products
+        .filter((p) => p.tienda.slug === account.Empresa.slug)
+        .map(({ productoId }) => ({ productoId, presentacionId: null, cantidad: 1 }));
+      if (picks.length === 0) continue;
+      const lines = await this.catalog
+        .cartLines(account.businessId, picks, {
+          publicOnly: true,
+          wholesale: account.esMayorista,
+        })
+        .catch(() => null);
+      if (!lines) continue;
+      for (const { productoId } of picks) {
+        const line = lines.find((l) => l.productoId === productoId);
+        today.set(productoId, {
+          disponible: line?.estado === 'OK',
+          precio: line?.precio ?? null,
+          foto: line?.foto ?? null,
+        });
+      }
+    }
+    return products.map((p) => ({ ...p, ...today.get(p.productoId) }));
+  }
+
+  private async store(
+    account: Account,
+  ): Promise<{ recientes: RecentPurchase[]; frecuentes: FrequentProduct[] }> {
     if (!account.Empresa.slug) return { recientes: [], frecuentes: [] };
     const tienda: Tienda = {
       nombre: account.Empresa.nombre,
@@ -133,6 +173,8 @@ export class BuyerPurchasesService {
             veces: 1,
             ultimaAt: p.createdAt.toISOString(),
             disponible: i.Producto.activo && i.Producto.publicado,
+            precio: null,
+            foto: null,
           });
       }
     }

@@ -91,13 +91,13 @@ export const fetchStoreQr = (slug: string, token: string) =>
 /** The signed-in customer's cart (created if missing). */
 export const loadServerCart = (jwt: string) => apiRequest<ServerCart>(jwt, '/cart', { method: 'POST' });
 
-/** Makes the account's cart hold exactly these items. */
+/** Makes the account's cart hold exactly these items, in this order (it is the order they show in). */
 export async function replaceServerCart(jwt: string, items: CartItemInput[]) {
   const cart = await loadServerCart(jwt);
   await apiRequest(jwt, `/cart/${cart.id}`, { method: 'DELETE' });
-  await Promise.all(
-    items.map((item) => apiRequest(jwt, `/cart/${cart.id}/items`, { method: 'POST', body: JSON.stringify(item) })),
-  );
+  for (const item of items) {
+    await apiRequest(jwt, `/cart/${cart.id}/items`, { method: 'POST', body: JSON.stringify(item) });
+  }
 }
 
 /**

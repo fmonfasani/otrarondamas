@@ -9,8 +9,9 @@ import {
 import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
+import { buyerSignOutCookie } from '~/services/buyer-session.server';
 import { getStoreCustomer, signInCookie, signOutCookie, storeAuth } from '~/services/customer-session.server';
-import { getBuyer } from '~/services/buyer-session.server';
+import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import {
   cancelCustomerOrder,
   fetchCustomerOrders,
@@ -20,6 +21,7 @@ import {
   type CustomerOrder,
   type CustomerPurchase,
 } from '~/services/store.server';
+import { useCartSummary } from '~/hooks/useCartSummary';
 import { returnState } from '~/utils/returns';
 import { PAYMENT_RETURN, checkoutToPay, paymentOf } from '~/utils/store';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
@@ -28,9 +30,9 @@ import { isActive, orderToTrack } from '~/utils/tracking';
 /**
  * Customer account of one Business store — /tienda/:slug/cuenta (STORE-V1-03).
  * Signed out (ADR-IDN-007): «Continuar con Google» first, email second, and the way into the
- * business side at the bottom. Accounts are per Business until ADR-IDN-001. Signed in: the
- * customer's orders in this store, their purchases with the returns they asked for
- * (OR-B4-035 rule 1) and sign out.
+ * business side at the bottom. A Wapsell buyer who already is a customer here comes in by
+ * themselves (OR-B4-063). Signed in: the customer's orders in this store, their purchases with the
+ * returns they asked for (OR-B4-035 rule 1) and sign out.
  */
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
@@ -43,14 +45,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Response('No pudimos cargar la tienda.', { status: 503 });
   });
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
-  const customer = await getStoreCustomer(request, slug);
+  const { customer, buyer, cookie } = await whoIsIn(request, slug);
+  const volver = new URL(request.url).searchParams.get('volver');
+  // Nothing to ask: on to where they were going.
+  if (cookie && volver) return redirect(afterSignIn(slug, volver), withCookie(cookie));
   const google = process.env.GOOGLE_LOGIN_ENABLED === '1';
-  const buyerName = customer ? null : ((await getBuyer(request))?.nombre ?? null);
+  const buyerName = buyer?.nombre ?? null;
   const purchasesOf = (jwt: string) => fetchCustomerPurchases(jwt, slug).catch(() => [] as CustomerPurchase[]);
   if (!customer) return data({ store, google, buyerName, customer: null, orders: [] as CustomerOrder[], purchases: [] as CustomerPurchase[], ordersError: null });
   try {
     const [orders, purchases] = await Promise.all([fetchCustomerOrders(customer.jwt, slug), purchasesOf(customer.jwt)]);
-    return data({ store, google, customer: { nombre: customer.nombre, email: customer.email }, orders, purchases, ordersError: null as string | null });
+    return data(
+      { store, google, customer: { nombre: customer.nombre, email: customer.email }, orders, purchases, ordersError: null as string | null },
+      withCookie(cookie),
+    );
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       return data(
@@ -93,7 +101,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const text = (name: string) => String(form.get(name) ?? '').trim();
 
   if (intent === 'logout') {
-    return redirect(`/tienda/${slug}`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
+    const headers = new Headers({ 'Set-Cookie': await signOutCookie(request) });
+    // The Wapsell session too, or they would come right back in by themselves.
+    headers.append('Set-Cookie', await buyerSignOutCookie(request));
+    return redirect(`/tienda/${slug}`, { headers });
   }
 
   if (intent === 'cancel') {
@@ -177,7 +188,8 @@ function SignIn({
   const [params] = useSearchParams();
   const busy = navigation.state !== 'idle';
   const volver = params.get('volver') ?? '';
-  const back = volver === 'carrito' || volver === 'chat' || volver === 'chat-bandeja' || checkoutToPay(volver) ? `?volver=${volver}` : '';
+  const known = afterSignIn(store.slug, volver) !== afterSignIn(store.slug, null);
+  const back = known ? `?volver=${encodeURIComponent(volver)}` : '';
 
   return (
     <>
@@ -191,6 +203,9 @@ function SignIn({
           <a className="entry-google entry-buyer" href={`/tienda/${store.slug}/cuenta/comprador${back}`}>
             Continuar como {buyerName.split(' ')[0]}
           </a>
+        ) : null}
+        {params.get('error') === 'sesion' ? (
+          <output className="form-error">Tu sesión en esta tienda terminó. Ingresá de nuevo.</output>
         ) : null}
         {params.get('error') === 'comprador' ? (
           <output className="form-error">No pudimos entrar con tu cuenta de Wapsell. Probá de nuevo.</output>
@@ -266,6 +281,8 @@ function Orders({
   const navigation = useNavigation();
   const [params] = useSearchParams();
   const returned = PAYMENT_RETURN[params.get('pago') ?? ''];
+  // OR-B4-063: each business is paid on its own; after one, the way back to the rest.
+  const { count: inCart } = useCartSummary();
   // OR-B4-055: a checkout not paid yet can be paid again from here.
   const retry = returned && params.get('pago') !== 'aprobado' ? checkoutToPay(`pagar:${params.get('checkout') ?? ''}`) : null;
   return (
@@ -287,6 +304,11 @@ function Orders({
         <a className="submit-order submit-order--link" href={`/tienda/${slug}/pagar/${retry}`}>
           Intentar de nuevo con Mercado Pago
         </a>
+      ) : null}
+      {returned && inCart > 0 ? (
+        <p className="wk-note">
+          Te quedan productos en tu carrito. <Link to="/carrito">Ver mi carrito</Link>
+        </p>
       ) : null}
       {params.get('cancelado') ? (
         <output className="form-success">Cancelaste el pedido. Te devolvemos el dinero por Mercado Pago.</output>

@@ -91,6 +91,9 @@ export const P02_EVENTS = [
   'home_content_load_failed',
   'home_location_changed',
   'home_recent_purchase_selected',
+  // OR-B4-063: the cart that joins every store.
+  'cart_product_added',
+  'cart_checkout_started',
 ] as const;
 export type P02Event = (typeof P02_EVENTS)[number];
 

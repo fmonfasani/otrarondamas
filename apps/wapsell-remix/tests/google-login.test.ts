@@ -3,6 +3,7 @@ import { stubApi, runRoute } from './helpers/route';
 import { loader as callback } from '../app/routes/auth.google.callback';
 import { loader as start } from '../app/routes/auth.google';
 import { getSession } from '../app/services/auth.server';
+import { returnPlaceCookie } from '../app/utils/entrada';
 
 /** «Ingresar con Google» (back-end kept from the old app; web side rebuilt), with OR-B4-044. */
 describe('sign in with Google', () => {
@@ -12,8 +13,8 @@ describe('sign in with Google', () => {
     delete process.env.API_PUBLIC_URL;
   });
   afterEach(() => vi.unstubAllGlobals());
-  const at = (query: string) => ({
-    request: new Request(`http://app.test/auth/google/callback?${query}`),
+  const at = (query: string, cookie = '') => ({
+    request: new Request(`http://app.test/auth/google/callback?${query}`, { headers: { Cookie: cookie } }),
     params: {},
     context: {},
   });
@@ -34,6 +35,16 @@ describe('sign in with Google', () => {
     const res = (await runRoute(callback, at('token=jwt-1'))) as Response;
     expect(res.headers.get('Location')).toBe('/panel');
     expect((await getSession(res.headers.get('Set-Cookie'))).get('jwt')).toBe('jwt-1');
+  });
+
+  // OR-B4-063: they also buy, and were asked to sign in on the way to pay their cart.
+  it('enters as a customer when that is where they were going', async () => {
+    const waiting = returnPlaceCookie('/carrito').split(';')[0];
+    const res = (await runRoute(callback, at('token=jwt-1', waiting))) as Response;
+    expect(res.headers.get('Location')).toBe('/entrar?como=cliente&volver=%2Fcarrito');
+    expect(res.headers.get('Set-Cookie')).toContain('wapsell_volver=; Path=/; Max-Age=0');
+    const step = (await runRoute(callback, at('mfa=verificar&ticket=t-9', waiting))) as Response;
+    expect((await getSession(step.headers.get('Set-Cookie'))).get('mfaRedirect')).toBe('/entrar?como=cliente&volver=%2Fcarrito');
   });
 
   it('goes back to sign in when something is missing', async () => {

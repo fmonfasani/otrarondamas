@@ -1,20 +1,23 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { announcePick } from '~/components/cart/CartNotice';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
+import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { addToServerCart, fetchStore, fetchStoreProduct } from '~/services/store.server';
+import { addOne, readStoredCart, rememberAdded } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
-import { addToCart, offerUntil, readStoredCart, writeStoredCart } from '~/utils/store';
+import { addToCart, cartCount, newLine, offerUntil } from '~/utils/store';
 import { storePhotoSrc } from '~/utils/store-browse';
 
 /**
  * OR-B4-047 — the product page of the store: /tienda/:slug/producto/:id. Its price (with the
- * discount), whether there is stock, its description and «Agregar a mi pedido». Only a product
- * the Business published is found. A visitor's pick goes to the cart in the browser; a signed-in
- * customer's, to the cart of their account (OR-B4-029). Up to 5 photos (OR-B4-046 rule 12); reviews
- * come with stage F.
+ * discount), whether there is stock, its description and «Agregar al carrito». Only a product
+ * the Business published is found. A customer's pick goes to the cart of their account (OR-B4-029);
+ * anyone else's waits in the browser, and «Tu carrito» shows both (OR-B4-063). Up to 5 photos
+ * (OR-B4-046 rule 12); reviews come with stage F.
  */
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
@@ -30,26 +33,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const unavailable = () => {
     throw new Response('No pudimos cargar el producto.', { status: 503 });
   };
-  const [store, product] = await Promise.all([fetchStore(slug).catch(unavailable), fetchStoreProduct(slug, params.id ?? '').catch(unavailable)]);
+  const [store, product, { customer, cookie }] = await Promise.all([
+    fetchStore(slug).catch(unavailable),
+    fetchStoreProduct(slug, params.id ?? '').catch(unavailable),
+    whoIsIn(request, slug),
+  ]);
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   if (!product) throw new Response('Producto no encontrado', { status: 404 });
-  const customer = await getStoreCustomer(request, slug);
-  return data({ store, product, customer: customer ? { nombre: customer.nombre } : null });
+  return data({ store, product, customer: customer ? { nombre: customer.nombre } : null }, withCookie(cookie));
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const slug = params.slug ?? '';
   const customer = await getStoreCustomer(request, slug);
-  if (!customer) return data({ ok: false, message: 'Ingresá a tu cuenta para guardar tu pedido.' }, { status: 401 });
+  if (!customer) return data({ ok: false, message: 'Ingresá a tu cuenta para guardar tu pedido.', added: null }, { status: 401 });
   const form = await request.formData();
   const cantidad = Math.min(Math.max(Math.trunc(Number(form.get('cantidad')) || 1), 1), 99);
   // F1d: the API checks the presentation belongs to this product and store.
   const presentacionId = String(form.get('presentacionId') ?? '') || null;
+  const productoId = params.id ?? '';
   try {
-    await addToServerCart(customer.jwt, params.id ?? '', cantidad, presentacionId);
-    return data({ ok: true, message: '' });
+    await addToServerCart(customer.jwt, productoId, cantidad, presentacionId);
+    return data({ ok: true, message: '', added: { productoId, presentacionId } });
   } catch (error) {
-    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message, added: null }, { status: error.status });
     throw error;
   }
 }
@@ -60,17 +67,29 @@ export default function ProductPage() {
   const [searchParams] = useSearchParams();
   const wanted = searchParams.get('foto');
   const shown = wanted && product.fotos.includes(wanted) ? wanted : (product.fotos[0] ?? null);
-  const [addedHere, setAddedHere] = useState(false);
   // F1d: «Unidad» or one of the presentations (pack x6…).
   const presentations = product.presentaciones ?? [];
   const [chosenId, setChosenId] = useState('');
   const chosen = presentations.find((p) => p.presentacionId === chosenId) ?? null;
   const canAdd = chosen ? chosen.disponible : product.disponible;
   const base = `/tienda/${store.slug}`;
-  const added = addedHere || Boolean(add.data?.ok);
-  const addAsVisitor = () => {
-    writeStoredCart(store.slug, addToCart(readStoredCart(store.slug), product, chosen));
-    setAddedHere(true);
+  const say = (motivo?: string) => announcePick({ nombre: product.nombre, ok: motivo === undefined, motivo });
+  useEffect(() => {
+    if (!add.data) return;
+    if (add.data.added) rememberAdded(store.slug, add.data.added);
+    say(add.data.ok ? undefined : add.data.message);
+    // Only a new answer matters here.
+  }, [add.data]);
+  /** Without an account in this store it waits in the browser, up to what the store has left. */
+  const addHere = () => {
+    const lines = readStoredCart(store.slug);
+    if (cartCount(addToCart(lines, product, chosen)) === cartCount(lines)) {
+      say('Ya tenés en tu carrito todo lo que queda.');
+      return;
+    }
+    const photo = product.fotos[0] ?? null;
+    const ok = addOne(store.slug, { ...newLine({ ...product, foto: photo }, chosen), tienda: store.nombre });
+    say(ok ? undefined : 'No pudimos agregarlo a tu carrito.');
   };
   const categoryHref = `${base}?cat=${product.categoria.id}`;
 
@@ -178,20 +197,14 @@ export default function ProductPage() {
                 <input type="hidden" name="cantidad" value="1" />
                 <input type="hidden" name="presentacionId" value={chosenId} />
                 <button className="submit-order" type="submit" disabled={!canAdd || add.state !== 'idle'}>
-                  {add.state === 'idle' ? 'Agregar a mi pedido' : 'Agregando…'}
+                  {add.state === 'idle' ? 'Agregar al carrito' : 'Agregando…'}
                 </button>
               </add.Form>
             ) : (
-              <button className="submit-order" type="button" disabled={!canAdd} onClick={addAsVisitor}>
-                Agregar a mi pedido
+              <button className="submit-order" type="button" disabled={!canAdd} onClick={addHere}>
+                Agregar al carrito
               </button>
             )}
-            {added ? (
-              <p className="product-page__added" role="status">
-                Lo agregamos a tu pedido. <Link to={`${base}?carrito=1`}>Ver mi pedido</Link>
-              </p>
-            ) : null}
-            {add.data && !add.data.ok ? <output className="form-error">{add.data.message}</output> : null}
 
             {product.descripcion ? (
               <section className="product-page__description" aria-labelledby="descripcion">

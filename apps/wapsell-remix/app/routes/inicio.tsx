@@ -3,18 +3,22 @@ import { Form, Link, useLoaderData, useNavigation } from 'react-router';
 import { Camera, ChevronRight, ShoppingBag } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { getBuyer } from '~/services/buyer-session.server';
-import { START_PLACES, isStartChoice, startChoiceCookie, startChoiceOf } from '~/utils/entrada';
+import { START_PLACES, isStartChoice, returnPlaceCookie, returnPlaceOf, startChoiceCookie, startChoiceOf } from '~/utils/entrada';
 
 export const meta: MetaFunction = () => [{ title: 'Wapsell' }];
 
 /**
  * Where the App Cliente opens (Owner, 2026-12-23): «crear cuenta» or «ya tengo cuenta» first; once
  * inside, two cards, buy or create content. It asks once: the choice is remembered in this browser
- * and the app then opens there. «Mirar sin cuenta» lets anyone look before signing up.
+ * and the app then opens there. «Mirar sin cuenta» lets anyone look before signing up. Whoever was
+ * asked to sign in on their way somewhere, like paying their cart, goes on to it (OR-B4-063).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
-  const choice = startChoiceOf(request.headers.get('Cookie'));
+  const cookies = request.headers.get('Cookie');
+  const place = buyer ? returnPlaceOf(cookies) : null;
+  if (place) return redirect(place, { headers: { 'Set-Cookie': returnPlaceCookie(null) } });
+  const choice = startChoiceOf(cookies);
   // Looking is for whoever has no account; with one, they still get to choose.
   if (choice && (choice === 'mirar') === !buyer) return redirect(START_PLACES[choice]);
   return data({ nombre: buyer ? buyer.nombre.split(' ')[0] : null });

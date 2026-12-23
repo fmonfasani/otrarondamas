@@ -178,6 +178,73 @@ export class CartService {
     return item;
   }
 
+  /**
+   * OR-B4-063 — the customer's cart left exactly as «Tu carrito» shows it, in one go: the lines come
+   * as StoreCatalogService.cartLines read them (this business's products, whole packs, within the
+   * stock). Lines that stay keep their place; two saves at once go one after the other.
+   */
+  async setItems(
+    customerId: string,
+    businessId: string,
+    lines: ReadonlyArray<{
+      productoId: string;
+      presentacionId: string | null;
+      /** As sold: packs when the line is a pack of `factor` units. */
+      cantidad: number;
+      factor: number;
+    }>,
+  ) {
+    const db = this.prismaFactory.forCompany(businessId);
+    const key = (line: { productoId: string; presentacionId: string | null }) =>
+      `${line.productoId}|${line.presentacionId ?? ''}`;
+    const units = (line: { cantidad: number; factor: number }) =>
+      new Prisma.Decimal(line.cantidad).times(line.factor);
+    const wanted = new Map(lines.map((line) => [key(line), line]));
+    await db.cart.createMany({ data: [{ customerId, businessId }], skipDuplicates: true });
+    await db.$transaction(async (tx) => {
+      // Touching the cart first makes a second save wait for this one.
+      const cart = await tx.cart.update({
+        where: { customerId_businessId: { customerId, businessId } },
+        data: { updatedAt: new Date() },
+        select: { id: true },
+      });
+      const own = { cartId: cart.id, Cart: { businessId } };
+      const saved = await tx.cartItem.findMany({
+        where: own,
+        select: { id: true, productoId: true, presentacionId: true, cantidad: true },
+      });
+      const kept = new Set(saved.map(key).filter((k) => wanted.has(k)));
+      await tx.cartItem.deleteMany({
+        where: {
+          ...own,
+          id: { in: saved.filter((item) => !kept.has(key(item))).map((item) => item.id) },
+        },
+      });
+      for (const item of saved) {
+        const line = wanted.get(key(item));
+        if (!line || units(line).equals(item.cantidad)) continue;
+        await tx.cartItem.updateMany({
+          where: { ...own, id: item.id },
+          data: { cantidad: units(line), factor: line.factor },
+        });
+      }
+      const now = Date.now();
+      const added = [...wanted.values()].filter((line) => !kept.has(key(line)));
+      await tx.cartItem.createMany({
+        data: added.map((line, i) => ({
+          businessId,
+          cartId: cart.id,
+          productoId: line.productoId,
+          presentacionId: line.presentacionId,
+          factor: line.factor,
+          cantidad: units(line),
+          // One millisecond apart, so they are read back in this order.
+          createdAt: new Date(now + i),
+        })),
+      });
+    });
+  }
+
   async updateItemQuantity(
     cartId: string,
     cartItemId: string,

@@ -1,0 +1,42 @@
+/* OR-B4-063 — «Tu carrito»: one card for each store. Only Design System tokens. */
+.wk { max-width: 720px; }
+.wk-store { margin: 14px 0; overflow: hidden; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); }
+.wk-store__head { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px; border-bottom: 1px solid var(--border-default); color: var(--text-primary); text-decoration: none; }
+.wk-store__head > :first-child { flex: none; }
+.wk-store__head > span { display: grid; flex: 1; min-width: 0; }
+.wk-store__head b { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.wk-store__head small { color: var(--text-secondary); font-size: 13px; }
+.wk-store__head > svg:last-child { flex: none; color: var(--text-secondary); }
+.wk-lines { margin: 0; padding: 0 14px; list-style: none; }
+.wk-line { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border-default); }
+.wk-line:last-child { border-bottom: 0; }
+.wk-line__photo { display: grid; flex: 0 0 64px; place-items: center; width: 64px; height: 64px; overflow: hidden; border-radius: 12px; background: var(--background-subtle); color: var(--text-secondary); font-size: 22px; font-weight: 700; }
+.wk-line__photo img { width: 100%; height: 100%; object-fit: contain; background: var(--surface-card); }
+.wk-line__body { display: grid; flex: 1; align-content: start; gap: 2px; min-width: 0; font-size: 14.5px; line-height: 1.35; }
+.wk-line__name { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wk-line__name :is(a, b) { min-width: 0; color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; text-decoration: none; }
+.wk-line__name button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -13px -13px -13px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
+.wk-line__body > small { color: var(--text-secondary); font-size: 13px; }
+.wk-line__price { color: var(--text-secondary); font-size: 13.5px; }
+.wk-line__body > .wk-line__few { color: var(--text-primary); font-weight: 600; }
+.wk-line__body > .wk-line__alert { color: var(--status-danger-fg); font-weight: 600; }
+.wk-line__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.wk-line__amount { margin-left: auto; font-size: 15.5px; white-space: nowrap; }
+.wk-line.is-gone :is(.wk-line__photo, .wk-line__name :is(a, b)) { opacity: 0.55; }
+.wk-steps { display: inline-flex; align-items: center; border: 1px solid var(--border-default); border-radius: 999px; }
+.wk-steps button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.wk-steps button:disabled { opacity: 0.3; cursor: not-allowed; }
+.wk-steps output { min-width: 24px; font-size: 15px; font-weight: 700; text-align: center; white-space: nowrap; }
+.wk-store__foot { display: grid; gap: 10px; padding: 14px; border-top: 1px solid var(--border-default); background: var(--background-subtle); }
+.wk-store__foot p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.wk-store__foot .wk-store__total { display: flex; align-items: baseline; justify-content: space-between; color: var(--text-primary); }
+.wk-store__total strong { font-size: 19px; }
+.wk-store__foot .wc-button { min-height: 48px; font-size: 15.5px; }
+.wk-pay[aria-disabled='true'] { opacity: 0.6; }
+.wk-store[aria-busy='true'] :is(.wk-line__price, .wk-line__amount, .wk-store__total strong) { opacity: 0.45; }
+.wk-foot { display: grid; justify-items: center; gap: 8px; padding: 6px 8px 0; color: var(--text-secondary); font-size: 13.5px; text-align: center; }
+.wk-foot p { margin: 0; }
+.wk-foot__total { color: var(--text-primary); font-size: 16px; }
+.wk-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--action-primary); font-size: 14.5px; font-weight: 700; text-decoration: none; }
+.wk-wait { display: block; padding: 40px 0; color: var(--text-secondary); font-size: 14.5px; text-align: center; }
+.wk :is(a, button):focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }

@@ -167,7 +167,7 @@ flowchart LR
 
 **P-IAM-07 Gestionar el equipo.** `/memberships`: listar, roles disponibles, suspender, reactivar, cambiar rol, ver pendientes, traspasar, dar de baja (con traspaso), habilitar a un ADMIN a asignar roles. La pantalla Equipo es de ORG.
 
-**P-IAM-08 Cuenta del comprador.** `/entrar`, `/registro` (App) → `/auth/comprador/registro | verificar | login | google`. El registro responde igual exista o no el email (no revela cuentas). Con Facebook (OR-B4-061), la primera vez se confirma el email con un código de 6 números y después entra directo. Sesión de 30 días. Foto, negocios donde compró, entrar como cliente de un negocio (`negocio/:businessSlug`), borrar la cuenta con anonimización.
+**P-IAM-08 Cuenta del comprador.** `/entrar`, `/registro` (App) → `/auth/comprador/registro | verificar | login | google`. El registro responde igual exista o no el email (no revela cuentas). Con Facebook (OR-B4-061), la primera vez se confirma el email con un código de 6 números y después entra directo. Sesión de 30 días. Foto, negocios donde compró, entrar como cliente de un negocio (`negocio/:businessSlug`; con `{ existente: true }` solo si ya lo es, y así su tienda se abre con la sesión puesta, OR-B4-063), borrar la cuenta con anonimización.
 
 **P-IAM-09 Unir cuentas (IAM-002).** Desde la cuenta de trabajo: `GET /auth/comprador/vinculo` y `vinculo/{entrar,clave,crear,mail,confirmar}`. Desde la cuenta de comprador: `GET /auth/comprador/unir` y `unir/{clave,mail,confirmar}` (`_customer.cuenta_.unir.tsx`, `entrar.unir.tsx`). Prueba con la contraseña de la otra cuenta, link de 30 minutos o Google; 5 intentos cada 15 minutos. Los compradores verificados reciben su `User` al iniciar sesión si nadie más tiene ese email.
 

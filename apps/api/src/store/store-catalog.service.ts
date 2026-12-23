@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoPedido, Prisma } from '@prisma/client';
+import { EstadoPedido, Prisma, UnidadBase } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import {
   BEST_SELLERS_DAYS,
@@ -10,8 +10,10 @@ import {
 } from './store-catalog';
 import { currentOffers } from '../offers/current-offers';
 import { sellingPrice, type PriceShown } from '../offers/offer-price';
+import { bestLinePrice } from '../offers/best-price';
 import { reservedByProduct } from '../inventory/reservations';
 import { unitListPrice } from '../catalog/presentations';
+import { fitToStock, type CartLineState } from './cart-stock';
 
 /** Orders whose units count as sold: from confirmed on, and not cancelled or failed. */
 const SOLD_ORDER_STATES: EstadoPedido[] = [
@@ -52,6 +54,25 @@ const publicItem = (row: StoreRow) => ({
   disponible: row.stockTotal > 0,
   stockTotal: row.stockTotal,
 });
+
+/** What someone put in their cart: a product, how it is sold and how many, as sold. */
+export type CartPick = { productoId: string; presentacionId: string | null; cantidad: number };
+
+/** That line today: the price the store charges for one, and whether it can still be bought. */
+export type CartLineToday = CartPick & {
+  nombre: string;
+  presentacion: string | null;
+  unidadBase: UnidadBase;
+  /** Base units in one: a pack x6 holds 6. */
+  factor: number;
+  foto: string | null;
+  precio: string;
+  /** The price before an offer or a discount, when one lowers it. */
+  precioSinDescuento: string | null;
+  /** Base units of the product left in the store; its lines share them. */
+  stock: number;
+  estado: CartLineState;
+};
 
 const sumBy = (rows: Array<{ productoId: string; cantidad: Prisma.Decimal }>) => {
   const totals = new Map<string, number>();
@@ -227,6 +248,113 @@ export class StoreCatalogService {
     };
   }
 
+  /** What can be sold of each product: OR-B4-049, what confirmed orders reserved is not available. */
+  private async stockLeft(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    productIds: string[],
+  ): Promise<Map<string, number>> {
+    const [batches, reserved] = await Promise.all([
+      db.lote.findMany({
+        where: { productoId: { in: productIds } },
+        select: { productoId: true, cantidad: true },
+      }),
+      reservedByProduct(db, productIds),
+    ]);
+    const stock = sumBy(batches);
+    for (const [id, quantity] of reserved) {
+      stock.set(id, Math.max(0, (stock.get(id) ?? 0) - quantity));
+    }
+    return stock;
+  }
+
+  /**
+   * OR-B4-063 — the lines of a cart as they stand today, in the order they come: name, photo, the
+   * price the store charges (the lowest one, as in the checkout) and how many fit in what is left.
+   *
+   * Whoever has no account in the store sees only what it publishes, as in its window: anything
+   * else is left out of the answer. Its customers may also hold what it shared with them in the
+   * chat (OR-B4-046 rule 2), and what is no longer sold comes back saying so.
+   */
+  async cartLines(
+    companyId: string,
+    picks: readonly CartPick[],
+    { publicOnly, wholesale = false }: { publicOnly: boolean; wholesale?: boolean },
+  ): Promise<CartLineToday[]> {
+    if (picks.length === 0) return [];
+    const db = this.prismaFactory.forCompany(companyId);
+    const products = await db.producto.findMany({
+      where: {
+        id: { in: [...new Set(picks.map((p) => p.productoId))] },
+        ...(publicOnly ? { activo: true, publicado: true } : {}),
+      },
+      select: {
+        id: true,
+        nombre: true,
+        unidadBase: true,
+        activo: true,
+        publicado: true,
+        familiaId: true,
+        precioMinorista: true,
+        precioMayorista: true,
+        descuentoPorcentaje: true,
+        ProductoFoto: { orderBy: { orden: 'asc' }, take: 1, select: { id: true } },
+        Presentacion: {
+          where: {
+            id: { in: picks.flatMap((p) => p.presentacionId ?? []) },
+            ...(publicOnly ? { activo: true } : {}),
+          },
+          select: {
+            id: true,
+            nombre: true,
+            activo: true,
+            factorConversion: true,
+            precioManual: true,
+          },
+        },
+      },
+    });
+    const [stock, offers] = await Promise.all([
+      this.stockLeft(
+        db,
+        products.map((p) => p.id),
+      ),
+      currentOffers(db, products, 'tienda'),
+    ]);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const found = picks.flatMap((pick) => {
+      const product = byId.get(pick.productoId);
+      const presentation = product?.Presentacion.find((p) => p.id === pick.presentacionId) ?? null;
+      if (!product || (pick.presentacionId && !presentation)) return [];
+      const list = unitListPrice(product.precioMinorista, presentation);
+      const price = bestLinePrice({
+        list,
+        productDiscount: product.descuentoPorcentaje,
+        offers: offers.get(product.id) ?? [],
+        // OR-B4-051 (D6): a wholesale customer sees their price.
+        wholesale: wholesale ? product.precioMayorista : null,
+      });
+      const factor = presentation?.factorConversion ?? new Prisma.Decimal(1);
+      const reduced = price.origen === 'OFERTA' || price.origen === 'DESCUENTO_PRODUCTO';
+      const line = {
+        productoId: product.id,
+        presentacionId: presentation?.id ?? null,
+        cantidad: pick.cantidad,
+        nombre: product.nombre,
+        presentacion: presentation?.nombre ?? null,
+        unidadBase: product.unidadBase,
+        factor: factor.toNumber(),
+        // The photos of an unpublished product are not served.
+        foto: product.publicado ? (product.ProductoFoto[0]?.id ?? null) : null,
+        precio: price.precioEfectivo.times(factor).toFixed(2),
+        precioSinDescuento: reduced ? list.times(factor).toFixed(2) : null,
+        stock: stock.get(product.id) ?? 0,
+      };
+      return [{ line, sold: product.activo && (presentation?.activo ?? true) }];
+    });
+    const fit = fitToStock(found.map(({ line, sold }) => ({ ...line, sold })));
+    return found.map(({ line }, i) => ({ ...line, ...fit[i] }));
+  }
+
   /**
    * The product page of a published product. A product without stock is still shown, as «Sin
    * stock», even when the Business hides those from the listing: someone may have its link.
@@ -258,16 +386,7 @@ export class StoreCatalogService {
       },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
-    const batches = await db.lote.findMany({
-      where: { productoId: product.id },
-      select: { cantidad: true },
-    });
-    // OR-B4-049: what confirmed orders reserved is not available.
-    const reserved = await reservedByProduct(db, [product.id]);
-    const stockTotal = Math.max(
-      0,
-      batches.reduce((sum, b) => sum + Number(b.cantidad), 0) - (reserved.get(product.id) ?? 0),
-    );
+    const stockTotal = (await this.stockLeft(db, [product.id])).get(product.id) ?? 0;
     const offers =
       (await currentOffers(db, [{ id: product.id, familiaId: product.familiaId }], 'tienda')).get(
         product.id,
