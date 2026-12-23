@@ -12,6 +12,7 @@ import {
   ATTRIBUTE_NAME_MAX,
   ATTRIBUTE_VALUE_MAX,
   MAX_ATTRIBUTES,
+  QUICK_CREATE_PATH,
   QUICK_STEPS,
   qrByDefault,
   quickCreatePayload,
@@ -62,7 +63,7 @@ export async function action({ request }: ActionFunctionArgs) {
       const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
       const built = quickCreatePayload(Object.fromEntries(form.entries()), hierarchy);
       if (!built.ok) return fail(built.message);
-      const saved = await apiRequest<Saved>(token, '/catalogo/alta-rapida', { method: 'POST', body: JSON.stringify(built.body) });
+      const saved = await apiRequest<Saved>(token, QUICK_CREATE_PATH, { method: 'POST', body: JSON.stringify(built.body) });
       return data<ActionData>({ ok: true, intent, saved });
     }
     return fail('Acción desconocida.');
@@ -148,7 +149,7 @@ function blocker(step: QuickStep, draft: Draft): string | null {
 /**
  * SSD-CAT-ALTA-001 stage 1 — «Nuevo producto» in a few steps: photo, data, code (camera or
  * scanner gun), price, and save. The product, its code and its QR are saved together
- * (POST /catalogo/alta-rapida); the photo goes up right after.
+ * (POST /catalogo/productos/alta-rapida); the photo goes up right after.
  */
 export default function QuickCreatePage() {
   const { hierarchy, available } = useLoaderData<typeof loader>();

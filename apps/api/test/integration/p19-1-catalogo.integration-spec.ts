@@ -183,6 +183,8 @@ describe('P19-1 — mercadería y catálogo', () => {
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarioIds } } });
+    // Codes and QRs restrict deleting their product.
+    await prisma.identificadorProducto.deleteMany({ where: { businessId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
     await prisma.$disconnect();
   });
@@ -341,5 +343,67 @@ describe('P19-1 — mercadería y catálogo', () => {
       items: [{ productoId: ids.D, cantidad: 1 }],
     });
     expect(order.businessId).toBe(shop.id);
+  });
+
+  // SSD-CAT-ALTA-001 stage 1, through HTTP: the route, the body and what is saved.
+  describe('quick create', () => {
+    const PATH = '/catalogo/productos/alta-rapida';
+    async function body(changes: Record<string, unknown> = {}) {
+      const { familiaId, subfamiliaId, tipoId, subtipoId } =
+        await prisma.producto.findUniqueOrThrow({ where: { id: ids.A } });
+      return {
+        claveIdempotencia: randomUUID(),
+        nombre: `P19-1 Alta ${suffix}`,
+        unidadBase: 'UNIDAD',
+        familiaId,
+        subfamiliaId,
+        tipoId,
+        subtipoId,
+        costo: 100,
+        precioMinorista: 150,
+        atributos: [{ nombre: 'Contenido', valor: '750 cc' }],
+        crearQr: true,
+        ...changes,
+      };
+    }
+
+    it('saves the product with its attributes and QR, once per key', async () => {
+      const sent = await body();
+      const first = await api('post', PATH, 'owner').send(sent).expect(201);
+      expect(first.body).toMatchObject({
+        repetido: false,
+        producto: { nombre: sent.nombre, atributos: sent.atributos },
+      });
+      expect(first.body.qr.url).toContain(shop.slug);
+
+      const again = await api('post', PATH, 'owner').send(sent).expect(201);
+      expect(again.body).toMatchObject({
+        repetido: true,
+        producto: { id: first.body.producto.id },
+        qr: { token: first.body.qr.token },
+      });
+    });
+
+    it('keeps an own code and refuses it for a second product', async () => {
+      const codigo = `PROPIO-${suffix}`;
+      const first = await api('post', PATH, 'owner')
+        .send(await body({ codigo, crearQr: false }))
+        .expect(201);
+      expect(first.body.qr).toBeNull();
+      const codes = await prisma.identificadorProducto.findMany({
+        where: { productoId: first.body.producto.id },
+        select: { tipo: true, valor: true },
+      });
+      expect(codes).toEqual([{ tipo: 'OTRO', valor: codigo }]);
+      await api('post', PATH, 'owner')
+        .send(await body({ codigo, crearQr: false }))
+        .expect(409);
+    });
+
+    it('is refused to who does not manage the Mercadería', async () => {
+      await api('post', PATH, 'seller')
+        .send(await body())
+        .expect(403);
+    });
   });
 });

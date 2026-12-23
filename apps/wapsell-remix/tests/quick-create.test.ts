@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Hierarchy } from '../app/utils/catalog';
-import { cleanAttributes, qrByDefault, quickCreatePayload, stepOfMessage } from '../app/utils/quick-create';
+import { QUICK_CREATE_PATH, cleanAttributes, qrByDefault, quickCreatePayload, stepOfMessage } from '../app/utils/quick-create';
 
 // SSD-CAT-ALTA-001 stage 1 — the quick product create (CAT-V14).
 const hierarchy: Hierarchy = {
@@ -97,5 +99,14 @@ describe('a server answer goes back to its step', () => {
     expect(stepOfMessage('El costo y el precio de venta son obligatorios.')).toBe('precio');
     expect(stepOfMessage('Elegí una categoría.')).toBe('datos');
     expect(stepOfMessage('No pudimos conectarnos.')).toBe('revisar');
+  });
+});
+
+describe('the address the wizard saves to', () => {
+  it('is a route of the API', () => {
+    const api = readFileSync(join(__dirname, '../../api/src/catalog/catalog.controller.ts'), 'utf8');
+    const base = /@Controller\('([^']+)'\)/.exec(api)?.[1];
+    const routes = [...api.matchAll(/@Post\('([^']+)'\)/g)].map((match) => `/${base}/${match[1]}`);
+    expect(routes).toContain(QUICK_CREATE_PATH);
   });
 });
