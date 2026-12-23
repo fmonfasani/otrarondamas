@@ -35,12 +35,12 @@ Los conteos suponen mergeados los PRs #633 a #643 (cada uno cambia solo su fila)
 
 | Nivel SSD | Módulos | Antes (2026-12-20) |
 |---|---|---|
-| 🟩 Completo | 34 | 25 |
+| 🟩 Completo | 35 | 25 |
 | ↪ Absorbido (PROPUESTO en #635) | 3 (M04 IAM-002 en M02, M13 adenda ORD/SAL en M01/M12, M36 adenda PI en M22) | — |
 | 🟧 Compacto | 0 | 3 |
 | 🟨 SPEC base | 1 (M38, registrado 2026-12-22) | 0 |
 | ⬜ No escrito | 0 | 9 |
-| **Total** | **38** | **37** |
+| **Total** | **39** | **37** |
 
 Qué falta para cerrar el circuito de documentación:
 - **El Owner decide** si M04, M13 y M36 quedan absorbidos (sugerido) o se completan como documentos propios (#635).
@@ -51,10 +51,10 @@ Qué falta para cerrar el circuito de documentación:
 | Prioridad | Módulos |
 |---|---|
 | P0 | 6 |
-| P1 | 10 |
+| P1 | 11 |
 | P2 | 11 |
 | P3 | 11 |
-| **Total** | **38** |
+| **Total** | **39** |
 
 ## Orden de trabajo sugerido
 
@@ -106,6 +106,7 @@ Qué falta para cerrar el circuito de documentación:
 | M36 | Event logs de la Red | Adenda PI → absorbida en SPEC-PI-001 (§13, P-PI-05, D-PI-09) y en la §28 de cada SSD de la Red, que declara su event log y su bandera | Panel | Red | ↪ | PENDIENTES (1): D-PI-09 en SPEC-PI-001 (sugerida A: sin adenda aparte) | NOT_STARTED (ningún módulo de la Red emite event log todavía) | P3 | El Owner resuelve D-PI-09; con A, esta fila queda cerrada | #635 |
 | M37 | Cupones de creador y premios | SSD-OFF-LOY-RED-001 (adenda OFF/LOY escrita como SSD v0.1, + BPMN) | Ambos | Red | 🟩 | PENDIENTES (7): D-OFL-01..07 (respeta D-ATR-03 A y D5) | NOT_STARTED (Ofertas, fidelización y mejor precio existen sin SPEC; cupones TO-BE, segunda etapa de D-ATR-03) | P3 | El Owner resuelve D-OFL-01..07; se programa después de ATR (y el premio, después de BST) | #643 |
 | M38 | Smart Inventory Vision (conteo por CCTV y visión clásica) | [WAP-INV-CV-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/WAP-INV-CV-001_Smart_Inventory_Vision_v0.1.md) (iniciativa v0.1 del Owner, sin esqueleto `ssd-modulo`) | Panel | Base | 🟨 | — | NOT_STARTED (sin código AS-IS; extiende SSD-INV-QR-001 y SPEC-INV-001) | P2 | Fase 0: Discovery AS-IS y prueba de factibilidad con cámaras e imágenes reales; partir de `SesionInventario`/`ConteoInventario` existentes. Nada se programa sin SSD aprobado (§16) | — |
+| M39 | Alta rápida de productos (foto, sugerencia, código y QR) | [SSD-CAT-ALTA-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md) (SSD v0.1, + BPMN) | Panel | Base | 🟩 | D-ALTA-01 APROBADA 2026-12-22; PENDIENTES (10): D-ALTA-02..11 | NOT_STARTED (extiende P-CAT-01 y reutiliza SSD-INV-QR-001) | P1 | El Owner resuelve D-ALTA-02..11; primera etapa: pestaña, card y alta en pasos sin IA | — |
 
 ## Postergados (fuera del backlog por ahora)
 
