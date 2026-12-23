@@ -1389,6 +1389,10 @@ model Producto {
   destacado               Boolean                   @default(false)
   /// What the customer reads on the product page (OR-B4-046 rule 12).
   descripcion             String?
+  /// SSD-CAT-ALTA-001 (D-ALTA-05 A): [{ nombre, valor }].
+  atributos               Json                      @default("[]")
+  /// The key of the quick create that made it, so a retry does not make another.
+  claveAlta               String?
   /// OR-B4-046 rule 9 (D9): lots with an expiry date only for products that control expiry (they
   /// leave FEFO); the rest enter without a date and leave in arrival order (FIFO).
   controlaVencimiento     Boolean                   @default(false)
@@ -1431,6 +1435,7 @@ model Producto {
   LecturaInventario     LecturaInventario[]
 
   @@unique([businessId, codigoInterno])
+  @@unique([businessId, claveAlta])
   @@unique([businessId, id])
   @@index([businessId, catalogoBaseItemId])
 }

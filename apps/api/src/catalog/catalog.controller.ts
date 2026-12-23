@@ -32,6 +32,11 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { PublishProductsDto } from './dto/publish-products.dto';
 import { ReviewSuggestedPriceDto } from './dto/review-suggested-price.dto';
 import { CatalogStructureService } from './catalog-structure.service';
+import { resolveCode } from './code-resolver';
+import { QuickCreateDto } from './dto/quick-create.dto';
+import { cleanAttributes } from './product-attributes';
+import { LABEL, externalCodeOf, isGtinType, normalizeExternal } from './product-identifiers';
+import { ProductIdentificationService } from './product-identification.service';
 import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from './catalog-flags';
 import { gtinProblem, normalizeGtin } from './gtin';
 import { ReorderPhotosDto } from './dto/reorder-photos.dto';
@@ -44,6 +49,16 @@ import {
 } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { PRICE_HISTORY_READ, priceHistory } from './price-history';
+
+type CompanyScopedTx = Parameters<
+  Parameters<ReturnType<CompanyScopedPrismaService['forCompany']>['$transaction']>[0]
+>[0];
+
+function attributesOf(list: ReadonlyArray<{ nombre: string; valor: string }>) {
+  const clean = cleanAttributes(list);
+  if ('problema' in clean) throw new BadRequestException(clean.problema);
+  return clean.atributos;
+}
 
 /**
  * Product CRUD on RF-03 + the hierarchical catalog categorization model
@@ -83,6 +98,7 @@ export class CatalogController {
     private readonly businessContext: BusinessContextService,
     private readonly structure: CatalogStructureService,
     private readonly photos: ProductPhotosService,
+    private readonly identification: ProductIdentificationService,
   ) {}
 
   /**
@@ -180,6 +196,124 @@ export class CatalogController {
   async createProduct(@Body() dto: CreateProductDto, @CurrentUser() user: AuthenticatedUser) {
     const companyId = await this.resolveCompanyIdFromContext(user);
     const db = this.prismaFactory.forCompany(companyId);
+    return this.insertProduct(db, companyId, user.id, dto);
+  }
+
+  /**
+   * SSD-CAT-ALTA-001 — the product with its code, QR and attributes in one go (BR-ALTA-009),
+   * with the rules of the create above (BR-ALTA-001). The photo travels apart, afterwards.
+   */
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
+  @Post('alta-rapida')
+  async quickCreate(@Body() dto: QuickCreateDto, @CurrentUser() user: AuthenticatedUser) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    const db = this.prismaFactory.forCompany(companyId);
+    const made = await this.quickCreated(db, companyId, dto.claveIdempotencia);
+    if (made) return made;
+
+    const { barcode, own } = await this.quickCode(db, dto.codigo);
+
+    try {
+      const product = await this.insertProduct(
+        db,
+        companyId,
+        user.id,
+        { ...dto, codigoBarras: barcode },
+        {
+          claveAlta: dto.claveIdempotencia,
+          origen: 'ALTA_RAPIDA',
+          after: async (tx, productId) => {
+            if (own) {
+              await tx.identificadorProducto.create({
+                data: {
+                  businessId: companyId,
+                  productoId: productId,
+                  tipo: 'OTRO',
+                  valor: own,
+                  origen: 'NEGOCIO',
+                },
+              });
+              await recordAudit(tx, companyId, user.id, {
+                accion: 'PRODUCTO_IDENTIFICADOR_AGREGADO',
+                entidad: 'Producto',
+                entidadId: productId,
+                despues: { nombre: dto.nombre, tipo: LABEL.OTRO, codigo: own },
+              });
+            }
+            if (dto.crearQr) {
+              await this.identification.ensureQrs(tx, companyId, [productId], user.id);
+            }
+          },
+        },
+      );
+      return { producto: product, qr: await this.qrOf(db, companyId, product.id), repetido: false };
+    } catch (error) {
+      // Two sends of the same form at once: the second one answers with what the first made.
+      const already = await this.quickCreated(db, companyId, dto.claveIdempotencia);
+      if (already) return already;
+      throw error;
+    }
+  }
+
+  /** Where the read code goes; a code the business already has stops the create (BR-ALTA-007). */
+  private async quickCode(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    codigo: string | undefined,
+  ): Promise<{ barcode?: string; own: string | null }> {
+    const raw = codigo?.trim() ?? '';
+    if (!raw) return { own: null };
+    const read = externalCodeOf(raw);
+    if ('problema' in read) throw new BadRequestException(read.problema);
+    const owner = await resolveCode(db, raw).catch((error) => {
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    });
+    if (owner) throw new ConflictException(`Ese código ya es de «${owner.producto.nombre}».`);
+    if (isGtinType(read.tipo)) return { barcode: read.valor, own: null };
+    const normalized = normalizeExternal('OTRO', read.valor);
+    if ('problema' in normalized) throw new BadRequestException(normalized.problema);
+    return { own: normalized.valor };
+  }
+
+  private async qrOf(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    companyId: string,
+    productoId: string,
+  ) {
+    const qr = await db.identificadorProducto.findFirst({
+      where: { productoId, tipo: 'QR_WAPSELL', activo: true },
+      select: { id: true, valor: true },
+    });
+    if (!qr) return null;
+    return this.identification.qrView(
+      qr.id,
+      qr.valor,
+      await this.identification.slugOf(db, companyId),
+    );
+  }
+
+  private async quickCreated(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    companyId: string,
+    claveAlta: string,
+  ) {
+    const product = await db.producto.findFirst({ where: { claveAlta } });
+    if (!product) return null;
+    return { producto: product, qr: await this.qrOf(db, companyId, product.id), repetido: true };
+  }
+
+  private async insertProduct(
+    db: ReturnType<CompanyScopedPrismaService['forCompany']>,
+    companyId: string,
+    userId: string,
+    dto: CreateProductDto,
+    extra: {
+      claveAlta?: string;
+      origen?: 'ALTA_RAPIDA';
+      after?: (tx: CompanyScopedTx, productId: string) => Promise<void>;
+    } = {},
+  ) {
     await this.validateHierarchy(db, {
       familiaId: dto.familiaId,
       subfamiliaId: dto.subfamiliaId,
@@ -218,6 +352,8 @@ export class CatalogController {
       descuentoPorcentaje: dto.descuentoPorcentaje,
       ...flags,
       descripcion: descriptionOf(dto.descripcion),
+      ...(dto.atributos ? { atributos: attributesOf(dto.atributos) } : {}),
+      claveAlta: extra.claveAlta,
       // OR-B4-046 rule 9: whether its lots carry an expiry date.
       controlaVencimiento: dto.controlaVencimiento,
       stockMinimo: dto.stockMinimo,
@@ -232,7 +368,7 @@ export class CatalogController {
         // OR-B4-041: the new product and its prices go to the audit trail with it.
         return await db.$transaction(async (tx) => {
           const product = await tx.producto.create({ data });
-          await recordAudit(tx, companyId, user.id, {
+          await recordAudit(tx, companyId, userId, {
             accion: 'PRODUCTO_CREADO',
             entidad: 'Producto',
             entidadId: product.id,
@@ -244,14 +380,18 @@ export class CatalogController {
               precioMayorista: product.precioMayorista,
               descuentoPorcentaje: product.descuentoPorcentaje,
               publicado: product.publicado,
+              ...(extra.origen ? { origen: extra.origen } : {}),
             },
           });
+          await extra.after?.(tx, product.id);
           return product;
         });
       } catch (error) {
         const duplicate =
           error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
         if (!duplicate) throw error;
+        // A repeated quick-create key is not a code clash: the caller answers it.
+        if (String(error.meta?.target ?? '').includes('claveAlta')) throw error;
         if (!generate || attempt >= 4) {
           throw new ConflictException('Ya existe un producto con ese código interno');
         }
@@ -303,6 +443,7 @@ export class CatalogController {
       codigoBarras: barcodeChanges ? codigoBarras : undefined,
       ...flags,
       ...(dto.descripcion === undefined ? {} : { descripcion: descriptionOf(dto.descripcion) }),
+      atributos: dto.atributos === undefined ? undefined : attributesOf(dto.atributos),
       // D10: a person set the price, so the pending suggestion is answered.
       ...(dto.precioMinorista === undefined ? {} : { precioSugerido: null }),
     };

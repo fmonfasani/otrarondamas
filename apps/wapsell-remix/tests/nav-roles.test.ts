@@ -12,7 +12,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes',
-      'Mercadería', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
@@ -33,14 +33,14 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
     expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Mercadería', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Productos', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Mercadería', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Mi legajo', 'Auditoría',
     ]);
   });
 
@@ -66,7 +66,7 @@ describe('active section and tab', () => {
     expect(at('/panel/pedidos/entregas')).toEqual(['Pedidos', 'Entregas']);
     expect(at('/panel/pedidos/abc-123')).toEqual(['Pedidos', 'Pedidos']);
     expect(at('/panel/mercaderia/ofertas')).toEqual(['Gestión de Inventario', 'Ofertas']);
-    expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Mercadería']);
+    expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Productos']);
     expect(at('/panel/inventario/conteo')).toEqual(['Gestión de Inventario', 'Stock']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
     expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);

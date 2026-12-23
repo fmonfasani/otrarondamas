@@ -117,7 +117,7 @@ function allGroups(): NavGroup[] {
       label: 'Gestión de Inventario',
       icon: Warehouse,
       tabs: [
-        { to: `${base}/mercaderia`, label: 'Mercadería', icon: Package },
+        { to: `${base}/mercaderia`, label: 'Productos', icon: Package },
         { to: `${base}/inventario`, label: 'Stock', icon: Warehouse },
         // SSD-INV-QR-001: product QR and labels, and inventory by scanning.
         { to: `${base}/inventario/etiquetas`, label: 'Etiquetas y QR', icon: QrCode, roles: STOCK },

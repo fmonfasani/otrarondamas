@@ -46,7 +46,7 @@ import {
 import type { loader as businessLoader } from './_business';
 import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
 
-export const meta: MetaFunction = () => [{ title: 'Mercadería · Wapsell' }];
+export const meta: MetaFunction = () => [{ title: 'Productos · Wapsell' }];
 export const handle = { pageHeader: true };
 
 /** Products a single «publish many» request may carry (the API takes up to 500). */
@@ -227,7 +227,7 @@ export default function MercaderiaPage() {
   if (!data.available) {
     return (
       <div className="ws-page">
-        <h1 className="ws-page__title">Mercadería</h1>
+        <h1 className="ws-page__title">Productos</h1>
         <p className="ws-alert" role="alert">No pudimos cargar la mercadería. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -253,7 +253,7 @@ export default function MercaderiaPage() {
       <div className="ws-page__head ws-page__head--wide">
         <div className="ws-page__titles">
           <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Mercadería</h1>
+          <h1 className="ws-page__title">Productos</h1>
           <p className="ws-page__lead">
             {data.total} {data.total === 1 ? 'producto' : 'productos'}
             {statusLabel ? ` ${statusLabel}` : ''}
@@ -288,13 +288,25 @@ export default function MercaderiaPage() {
             </Link>
           )}
           {can.createProducts && hasCategories && (
-            <Link className="ws-button ws-button--primary ws-button--auto" to={hrefWith({ nuevo: '1', p: null })}>
-              <Plus size={16} aria-hidden="true" /> Nuevo producto
+            <Link className="ws-button ws-button--outline ws-button--auto" to={hrefWith({ nuevo: '1', p: null })}>
+              <Plus size={16} aria-hidden="true" /> Carga manual
             </Link>
           )}
         </div>
       </div>
       <SectionTabs />
+      {/* SSD-CAT-ALTA-001 D-ALTA-02 A: the quick create comes first, before the numbers. */}
+      {can.createProducts && (
+        <Link className="ws-card ws-new-product" to="/panel/mercaderia/nuevo">
+          <span className="ws-new-product__icon" aria-hidden="true">
+            <Plus size={28} />
+          </span>
+          <span className="ws-new-product__text">
+            <strong>Nuevo producto</strong>
+            <span>Foto, datos, código y precio en pocos pasos. Le creamos el QR si no tiene código.</span>
+          </span>
+        </Link>
+      )}
       {data.baseUpdates > 0 && can.editProducts && (
         <p className="ws-success-note" role="status">
           {data.baseUpdates === 1 ? 'Hay una actualización' : `Hay ${data.baseUpdates} actualizaciones`} del catálogo base para productos que copiaste.{' '}
