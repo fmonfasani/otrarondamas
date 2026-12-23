@@ -3,6 +3,7 @@ import { MembershipStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const CACHE_MS = 60_000;
+const MAX_PAUSE_MS = 45 * 24 * 60 * 60 * 1000;
 const ROLES_THAT_NEED_MFA = new Set(['OWNER', 'ADMIN']);
 
 /** The Wapsell administrators (same list as PlatformAdminGuard). */
@@ -13,6 +14,16 @@ export function platformAdminEmails(): Set<string> {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
   );
+}
+
+/**
+ * Testing pause: while the instant in MFA_PAUSED_UNTIL (ISO date) is ahead, no staff account is
+ * asked for the second factor. It ends by itself. A missing or unreadable value, or one further
+ * away than MAX_PAUSE_MS, is not a pause: a typo never leaves the second factor off.
+ */
+export function mfaIsPaused(now = Date.now()): boolean {
+  const until = Date.parse(process.env.MFA_PAUSED_UNTIL ?? '');
+  return until > now && until - now <= MAX_PAUSE_MS;
 }
 
 /**
@@ -32,6 +43,7 @@ export class MfaPolicyService {
   }
 
   async requiresMfa(usuarioId: string, now = Date.now()): Promise<boolean> {
+    if (mfaIsPaused(now)) return false;
     const hit = this.cache.get(usuarioId);
     if (hit && hit.until > now) return hit.value;
     const value = await this.compute(usuarioId);
