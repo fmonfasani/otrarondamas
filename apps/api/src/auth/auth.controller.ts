@@ -39,6 +39,7 @@ import { SignupService } from './signup.service';
 import {
   STORE_GOOGLE_COOKIE,
   StoreGoogleService,
+  webAppUrl,
   type StoreGoogleTarget,
 } from './store-google.service';
 import { AuthCustomerService } from './auth.customer.service';
@@ -266,13 +267,8 @@ export class AuthController {
     req: { user: GoogleProfile; query: Record<string, unknown>; headers: { cookie?: string } },
     @Res() res: Response,
   ) {
-    // The panel (Remix). FRONTEND_URL can override it; it is never taken from the request.
-    const web = process.env.FRONTEND_URL || process.env.WEB_APP_URL || 'https://app.wapsell.com';
-    const back = (path: string, params: Record<string, string>) => {
-      const url = new URL(path, web);
-      for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-      res.redirect(url.toString());
-    };
+    const back = (path: string, params: Record<string, string>) =>
+      res.redirect(webAppUrl(path, params));
     // ADR-IDN-007/008: the store, the universal buyer and «Vendé en Wapsell» share this callback
     // and carry a signed `state` (the plain staff sign-in never sends one). Only the browser that
     // started the flow gets in.

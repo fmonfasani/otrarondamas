@@ -56,6 +56,16 @@ describe('StoreGoogleService (ADR-IDN-007)', () => {
     await expect(service.read(signup, cookieOf('n'))).resolves.toBeNull();
   });
 
+  it('names the Facebook flow, which also needs the web binding', async () => {
+    const { state, nonce } = await service.issue({ kind: 'facebook', web });
+    await expect(service.read(state, cookieOf(nonce))).resolves.toMatchObject({
+      kind: 'facebook',
+      web,
+    });
+    const loose = await service.issue({ kind: 'facebook' });
+    await expect(service.read(loose.state, cookieOf(loose.nonce))).resolves.toBeNull();
+  });
+
   it('refuses a start without the web binding', async () => {
     const { state, nonce } = await service.issue({
       kind: 'store',

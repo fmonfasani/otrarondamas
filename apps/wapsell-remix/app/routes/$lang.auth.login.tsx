@@ -37,8 +37,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // place would send them back here.
     return redirect(redirectTo ? workDestination(redirectTo, null) : '/panel');
   }
-  // «Ingresar con Google» only once Google OAuth is configured for this deployment.
-  return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1' });
+  // Each one only once it is configured for this deployment.
+  return data({
+    google: process.env.GOOGLE_LOGIN_ENABLED === '1',
+    facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1',
+  });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {

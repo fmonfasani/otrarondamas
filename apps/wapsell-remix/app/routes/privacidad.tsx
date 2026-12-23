@@ -9,10 +9,10 @@ export const meta: MetaFunction = () => [
   },
 ];
 
-/** Política de privacidad (base; to be reviewed by a lawyer). Required by Google sign-in. */
+/** Política de privacidad (base; to be reviewed by a lawyer). Required by Google and Meta. */
 export default function Privacidad() {
   return (
-    <LegalPage title="Política de privacidad" updated="17 de noviembre de 2026">
+    <LegalPage title="Política de privacidad" updated="23 de diciembre de 2026">
       <p>
         Wapsell es una plataforma para que comercios vendan, cobren y conversen con sus clientes.
         Esta política explica qué datos personales tratamos, para qué y cómo podés ejercer tus
@@ -37,6 +37,11 @@ export default function Privacidad() {
         <li>
           <b>Ingreso con Google:</b> si elegís ingresar con Google, recibimos tu nombre, tu email y
           tu foto de perfil. No accedemos a tus correos, archivos ni contactos de Google.
+        </li>
+        <li>
+          <b>Ingreso con Facebook:</b> si elegís continuar con Facebook, recibimos tu nombre, tu
+          email y tu foto de perfil, solo para crear tu cuenta y dejarte entrar. No vemos tus
+          publicaciones, tus amigos ni tus mensajes, y no publicamos nada en tu nombre.
         </li>
         <li>
           <b>Clientes de cada tienda:</b> nombre, email, teléfono, dirección de entrega, pedidos,
@@ -80,6 +85,9 @@ export default function Privacidad() {
         <li>
           <b>Google</b> (solo si elegís ingresar con Google).
         </li>
+        <li>
+          <b>Meta</b> (solo si elegís continuar con Facebook).
+        </li>
       </ul>
       <p>
         Algunos de estos proveedores procesan datos fuera de la Argentina, con medidas de protección
@@ -102,7 +110,9 @@ export default function Privacidad() {
 
       <h2>7. Tus derechos</h2>
       <p>
-        Podés pedir acceso, rectificación, actualización o supresión de tus datos escribiendo a{' '}
+        Podés borrar tu cuenta para comprar, con los datos que nos dieron Google o Facebook, desde{' '}
+        <a href="/cuenta/eliminar">Eliminar mi cuenta</a>. También podés pedir acceso, rectificación,
+        actualización o supresión de tus datos escribiendo a{' '}
         <a href="mailto:admin@wapsell.com">admin@wapsell.com</a>. Si sos cliente de una tienda,
         también podés pedírselo directamente al comercio. Respondemos dentro de los plazos de la Ley
         25.326. La Agencia de Acceso a la Información Pública, órgano de control de la ley, atiende

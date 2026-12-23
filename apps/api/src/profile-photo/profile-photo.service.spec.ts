@@ -72,6 +72,21 @@ describe('profile photos from Google', () => {
     expect(person.state.fotoKey).toBeNull();
   });
 
+  it('a Facebook photo only fills a gap', async () => {
+    download.mockResolvedValue(JPG);
+    const empty = rows({ fotoKey: null, fotoPropia: false, fotoOrigenUrl: null });
+    await service.fillFromFacebook(empty, 'https://lookaside.test/1');
+    const copied = empty.state.fotoKey;
+    expect(copied).toMatch(/^perfiles\/user\/u1\/.+\.jpg$/);
+    // The next sign-in brings another link for the same photo: nothing to do.
+    await service.fillFromFacebook(empty, 'https://lookaside.test/2');
+    const removed = rows({ fotoKey: null, fotoPropia: true, fotoOrigenUrl: null });
+    await service.fillFromFacebook(removed, 'https://lookaside.test/1');
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(empty.state.fotoKey).toBe(copied);
+    expect(removed.state.fotoKey).toBeNull();
+  });
+
   it('names a photo version from its file', () => {
     expect(photoVersion('perfiles/user/u1/0123456789abcdef.jpg')).toBe('0123456789ab');
     expect(photoVersion(null)).toBeNull();

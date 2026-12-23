@@ -2,12 +2,7 @@ import { ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
 import { BusinessContextService } from '../../business-context/business-context.service';
-import {
-  STORE_GOOGLE_COOKIE,
-  STORE_GOOGLE_TTL_SECONDS,
-  StoreGoogleService,
-  type GoogleFlowKind,
-} from '../store-google.service';
+import { bindBrowser, StoreGoogleService, type GoogleFlowKind } from '../store-google.service';
 
 type StartRequest = Request & { storeGoogleState?: string };
 
@@ -37,13 +32,7 @@ abstract class GoogleFlowStartGuard extends AuthGuard('google') {
       volver: req.query.volver,
       web: req.query.web,
     });
-    res.cookie(STORE_GOOGLE_COOKIE, nonce, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/auth',
-      maxAge: STORE_GOOGLE_TTL_SECONDS * 1000,
-    });
+    bindBrowser(res, nonce);
     req.storeGoogleState = state;
     return (await super.canActivate(context)) as boolean;
   }

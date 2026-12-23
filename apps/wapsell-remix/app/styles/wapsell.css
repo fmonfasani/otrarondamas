@@ -279,7 +279,7 @@
   .ws-auth__main {
     align-items: center;
     justify-content: space-between;
-    gap: 0;
+    gap: 24px;
     padding: 40px 64px;
   }
   .ws-auth__mobile-header { display: none; }
@@ -789,7 +789,7 @@
 .ws-legal__body h2 { font-size: 18px; margin: 28px 0 8px; }
 .ws-legal__body ul { padding-left: 20px; }
 .ws-legal__body li { margin-bottom: 6px; }
-.ws-legal__body a { color: inherit; }
+.ws-legal__body a { color: inherit; text-decoration: underline; }
 .ws-legal__updated { color: #77736d; font-size: 13px; margin: 0 0 20px; }
 
 /* ADR-IDN-008 — «Vendé en Wapsell» and the entry card */

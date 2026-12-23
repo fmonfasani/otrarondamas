@@ -1242,6 +1242,30 @@ answer to what «Crear cuenta» creates: "Alta de negocio (Recomendado)". Amends
 - Abuse limit: 20 sign-ups per hour platform-wide (sign-ups reach the API through the web server, so there is no visitor IP).
   Still open: per-visitor limits / CAPTCHA, terms acceptance checkbox, plans or billing for self-registered Businesses.
 
+### OR-B4-061 — Sign-in with Facebook for buyers and creators — 2026-12-23
+
+**Status:** APPROVED — OWNER RULING. Owner request (verbatim): "ahora lo que quiero es agregar autenticacion de terceros de
+facbook (o instagram) y traerme todos los datos absolutamente todos los que pueda de la integracion, (ejemplo la foto , datos
+personales, y todos los posibles )". The options and their limits were explained; answer: "si, arrancá con Facebook y conectar
+Instagram para los creadores".
+
+**Decision:**
+
+- **«Continuar con Facebook»** opens the universal buyer account (the one creators also use). It is never a staff sign-in: a
+  business keeps signing in with Google or its email.
+- **Data taken:** name, email and photo, the same as with Google. Birthday and city stay out until there is a concrete use for
+  them; posts, photos and likes are out. Facebook's token is used once, to read the profile, and is not stored.
+- **Facebook's email proves nothing** (Meta does not say whether it was confirmed). The first time, a 6-digit code goes to that
+  email, or to the one the person types when Facebook gives none; whoever reads the inbox gets the account, new or existing.
+  After that the Facebook id (`Comprador.facebookId`) signs in directly. The code lasts 30 minutes and takes 5 tries; at most
+  10 codes a day per email and per Facebook account. Nothing is stored before the code is confirmed.
+- **Photo:** a copy, only when the account has none.
+- **Deletion:** `/cuenta/eliminar`, the page Meta asks for, deletes the account with its Facebook id and its photo file.
+- **Visibility:** the button shows only with `FACEBOOK_LOGIN_ENABLED=1`, once Meta approves the app. Before that
+  `/registro/facebook` works by its address for whoever has a role in the Meta app. Without the keys nothing changes.
+- **Instagram** for creators (professional accounts, real followers instead of typed ones) is the next change, with its own
+  screens in «Modo creador».
+
 ---
 
 ## Phase 3 Owner decision closure — Payments, Cash & Accounts Receivable — 2026-12-03

@@ -56,7 +56,7 @@ Wapsell sirve a comercios chicos donde la misma persona puede ser dueña de un n
 ## 5. Alcance funcional y exclusiones
 
 **Incluye (v0.1 con su estado):**
-- login con email y contraseña y con Google (`EXISTENTE`), «multi-provider» de v0.1 = estos dos;
+- login con email y contraseña y con Google (`EXISTENTE`), «multi-provider» de v0.1 = estos dos; el comprador, además, con Facebook (OR-B4-061);
 - MFA y políticas de sesión (`EXISTENTE`: MFA por rol, dispositivo recordado; «según riesgo» no existe);
 - recuperación de contraseña (`EXISTENTE`);
 - invitaciones (`EXISTENTE`), incluida la del cliente mayorista;
@@ -132,6 +132,7 @@ flowchart LR
 | CUS | `Cliente` | EXISTENTE |
 | Email | Verificación, recuperación, invitaciones, unión | EXISTENTE |
 | Google OAuth | Login del personal, del comprador y de la tienda | EXISTENTE |
+| Facebook Login | Login del comprador (y del creador, que usa la misma cuenta) | EXISTENTE; el botón se muestra cuando Meta aprueba la app (`FACEBOOK_LOGIN_ENABLED`) |
 | Auditoría | `AuditLog` | EXISTENTE (parcial) |
 | Process Platform D2 | Outbox | PENDIENTE |
 
@@ -166,7 +167,7 @@ flowchart LR
 
 **P-IAM-07 Gestionar el equipo.** `/memberships`: listar, roles disponibles, suspender, reactivar, cambiar rol, ver pendientes, traspasar, dar de baja (con traspaso), habilitar a un ADMIN a asignar roles. La pantalla Equipo es de ORG.
 
-**P-IAM-08 Cuenta del comprador.** `/entrar`, `/registro` (App) → `/auth/comprador/registro | verificar | login | google`. El registro responde igual exista o no el email (no revela cuentas). Sesión de 30 días. Foto, negocios donde compró, entrar como cliente de un negocio (`negocio/:businessSlug`), borrar la cuenta con anonimización.
+**P-IAM-08 Cuenta del comprador.** `/entrar`, `/registro` (App) → `/auth/comprador/registro | verificar | login | google`. El registro responde igual exista o no el email (no revela cuentas). Con Facebook (OR-B4-061), la primera vez se confirma el email con un código de 6 números y después entra directo. Sesión de 30 días. Foto, negocios donde compró, entrar como cliente de un negocio (`negocio/:businessSlug`), borrar la cuenta con anonimización.
 
 **P-IAM-09 Unir cuentas (IAM-002).** Desde la cuenta de trabajo: `GET /auth/comprador/vinculo` y `vinculo/{entrar,clave,crear,mail,confirmar}`. Desde la cuenta de comprador: `GET /auth/comprador/unir` y `unir/{clave,mail,confirmar}` (`_customer.cuenta_.unir.tsx`, `entrar.unir.tsx`). Prueba con la contraseña de la otra cuenta, link de 30 minutos o Google; 5 intentos cada 15 minutos. Los compradores verificados reciben su `User` al iniciar sesión si nadie más tiene ese email.
 
@@ -258,6 +259,7 @@ flowchart LR
 | BR-IAM-023 | Cuenta por tienda: 5 altas y 8 ingresos cada 5 minutos por cuenta | `LIMITS.signUp`, `LIMITS.signIn` | EXISTENTE |
 | BR-IAM-024 | Login del personal con límite de intentos | — | PROPUESTO (D-IAM-01 A, aprobada 2026-12-21) |
 | BR-IAM-025 | ASISTENTE_LOCAL es alias de VENDEDOR hasta el 2026-12-31; las invitaciones nuevas crean VENDEDOR | `ASISTENTE_LOCAL_ALIAS_DEADLINE` | EXISTENTE (después: D-IAM-06) |
+| BR-IAM-026 | El email que da Facebook no prueba nada: la primera vez, un código enviado a ese email (30 minutos, 5 intentos, 10 por día) une o crea la cuenta; antes de eso no se guarda ningún dato (OR-B4-061) | `facebook-login.service.ts` | EXISTENTE |
 
 ## 17. Validaciones y excepciones
 
@@ -546,6 +548,7 @@ C4Component
 | `MfaController`, `MfaService`, `MfaPolicyService` | `auth/mfa/*` | EXISTENTE |
 | `SignupController` / `SignupService` | `auth/signup.*` | EXISTENTE |
 | `CompradorController` / `CompradorService` | `auth/comprador/*` | EXISTENTE |
+| `FacebookLoginController` / `FacebookLoginService` | `auth/comprador/facebook-login.*` | EXISTENTE |
 | `AuthCustomerController` / `AuthCustomerService` | `auth/auth.customer.*` | EXISTENTE (D-IAM-03) |
 | `MembershipController`, `TeamManagementService`, `MembershipRevocationService` | `membership/*` | EXISTENTE |
 | `InvitationsController` / `InvitationsService` | `invitations/*` | EXISTENTE |
@@ -581,7 +584,7 @@ C4Component
 
 ### 24.3 Comprador — EXISTENTE
 
-`POST /auth/comprador/registro|verificar|login`, `GET /auth/comprador/google`, `GET /auth/comprador/me`, `GET|PUT|DELETE /auth/comprador/foto`, `GET /auth/comprador/negocios`, `POST /auth/comprador/negocio/:businessSlug`, `POST /auth/comprador/eliminar-cuenta`; unión desde la cuenta de trabajo `GET /auth/comprador/vinculo` y `POST vinculo/{entrar,clave,crear,mail,confirmar}`; unión desde la cuenta de comprador `GET /auth/comprador/unir` y `POST unir/{clave,mail,confirmar}`. IAM-002 §6 proponía nombres descriptivos; estos son los reales.
+`POST /auth/comprador/registro|verificar|login`, `GET /auth/comprador/google`, `GET /auth/comprador/facebook` (vuelve por `GET /auth/facebook/callback`), `POST /auth/comprador/facebook/{codigo,confirmar}`, `GET /auth/comprador/me`, `GET|PUT|DELETE /auth/comprador/foto`, `GET /auth/comprador/negocios`, `POST /auth/comprador/negocio/:businessSlug`, `POST /auth/comprador/eliminar-cuenta`; unión desde la cuenta de trabajo `GET /auth/comprador/vinculo` y `POST vinculo/{entrar,clave,crear,mail,confirmar}`; unión desde la cuenta de comprador `GET /auth/comprador/unir` y `POST unir/{clave,mail,confirmar}`. IAM-002 §6 proponía nombres descriptivos; estos son los reales.
 
 ### 24.4 Cuenta por tienda — EXISTENTE
 
