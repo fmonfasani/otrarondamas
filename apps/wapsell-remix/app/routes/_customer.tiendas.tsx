@@ -116,13 +116,15 @@ export default function TiendasHome() {
         <p className="wt-eyebrow">TIENDAS</p>
         <h1>Tiendas</h1>
         <p>Descubrí comercios, productos y ofertas de tu zona.</p>
-        <button type="button" className="wt-location" onClick={locate} disabled={state === 'locating'}>
-          {me ? <MapPin size={16} aria-hidden="true" /> : <LocateFixed size={16} aria-hidden="true" />}
-          {zone ? `Cerca de ${zone.nombre}` : locationLabel(Boolean(me), state === 'locating')}
-        </button>
-        <Link to="/zona?volver=%2Ftiendas" className="wt-hint wt-zonelink">
-          {zone ? 'Cambiar zona' : 'Elegir zona sin GPS'}
-        </Link>
+        <div className="wt-where">
+          <button type="button" className="wt-location" onClick={locate} disabled={state === 'locating'}>
+            {me ? <MapPin size={16} aria-hidden="true" /> : <LocateFixed size={16} aria-hidden="true" />}
+            {zone ? `Cerca de ${zone.nombre}` : locationLabel(Boolean(me), state === 'locating')}
+          </button>
+          <Link to="/zona?volver=%2Ftiendas" className="wt-hint wt-zonelink">
+            {zone ? 'Cambiar zona' : 'Elegir zona sin GPS'}
+          </Link>
+        </div>
         {state === 'denied' || state === 'unavailable' ? (
           <p className="wt-hint" role="status">
             No pudimos saber dónde estás. Podés seguir sin ubicación o revisar el permiso del navegador.

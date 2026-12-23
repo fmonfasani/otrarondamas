@@ -1,8 +1,12 @@
-/* Wapsell service worker — makes the panel installable and shows a page when there is no connection.
+/* Wapsell service worker — makes the site installable and shows a page when there is no connection.
  * It never caches pages or API answers (they carry the Business's data and the session): navigations always go
  * to the network and fall back to /offline.html. Only static files are cached. */
-const VERSION = 'wapsell-v1';
-const PRECACHE = ['/offline.html', '/icons/icon-192.png', '/manifest.webmanifest'];
+const VERSION = 'wapsell-v2';
+const PRECACHE = ['/offline.html', '/icons/icon-192.png', '/icons/cliente-azul-192.png', '/manifest.webmanifest'];
+
+/* One site, two installed apps: «Wapsell Negocios» is what lives under /panel, «Wapsell» (whoever
+ * buys) the rest. root.tsx and offline.html tell them apart the same way. */
+const iconOf = (path) => (path.startsWith('/panel') ? '/icons/icon-192.png' : '/icons/cliente-azul-192.png');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -63,7 +67,7 @@ self.addEventListener('push', (event) => {
       body: typeof data.body === 'string' ? data.body : 'Tenés un mensaje nuevo',
       tag: typeof data.tag === 'string' ? data.tag : undefined,
       renotify: typeof data.tag === 'string',
-      icon: '/icons/icon-192.png',
+      icon: iconOf(url),
       data: { url },
     }),
   );
