@@ -1,6 +1,7 @@
 import {
   didYouMean,
   distance,
+  mixed,
   queryScore,
   search,
   searchable,
@@ -18,13 +19,15 @@ function row(nombre: string, extra: Partial<SearchRow> = {}): SearchRow {
     productoId: `p${next}`,
     nombre,
     marca: null,
+    categoria: null,
+    foto: 'f1',
     precioCentavos: 100_000,
     vendidos: 0,
     buscados: 0,
     destacado: false,
     createdAt: new Date(2026, 0, next),
     enOferta: false,
-    tienda: { slug: 'almacen', rubro: 'Almacén', abiertoAhora: true },
+    tienda: { slug: 'almacen', rubro: 'Almacén', abiertoAhora: true, ubicacion: null },
     text: searchable(`${nombre} ${extra.marca ?? ''}`),
     ...extra,
   };
@@ -82,7 +85,7 @@ describe('Wapsell search — filters, order and pages', () => {
     row('Yerba Rosamonte 500 g', {
       marca: 'Rosamonte',
       precioCentavos: 210_000,
-      tienda: { slug: 'kiosco', rubro: 'Kiosco', abiertoAhora: false },
+      tienda: { slug: 'kiosco', rubro: 'Kiosco', abiertoAhora: false, ubicacion: null },
     }),
     row('Taladro percutor', { precioCentavos: 8_900_000 }),
   ];
@@ -125,6 +128,78 @@ describe('Wapsell search — filters, order and pages', () => {
     expect(search(many, { q: 'galletitas' }).productos).toHaveLength(24);
     const last = search(many, { q: 'galletitas', pagina: 9 });
     expect([last.pagina, last.paginas, last.productos.length]).toEqual([2, 2, 6]);
+  });
+});
+
+describe('Wapsell search — products first (OR-B4-062)', () => {
+  const ROSARIO = { lat: -32.95, lng: -60.66 };
+  const CORDOBA = { lat: -31.42, lng: -64.18 };
+  const at = (slug: string, ubicacion: { lat: number; lng: number } | null = null) => ({
+    tienda: { slug, rubro: null, abiertoAhora: null, ubicacion },
+  });
+  const names = (rows: SearchRow[]) => rows.map((r) => r.nombre);
+
+  it('the stores take turns, each with its featured and best sold products first', () => {
+    const rows = [
+      row('A vieja', at('a')),
+      row('A más vendida', { ...at('a'), vendidos: 5 }),
+      row('A destacada', { ...at('a'), destacado: true }),
+      row('B vieja', at('b')),
+      row('B nueva', at('b')),
+    ];
+    expect(names(mixed(rows))).toEqual([
+      'A destacada',
+      'B nueva',
+      'A más vendida',
+      'B vieja',
+      'A vieja',
+    ]);
+    expect(names(search(rows, { orden: 'variado' }).productos)).toEqual(names(mixed(rows)));
+  });
+
+  it('another store starts each day', () => {
+    const rows = [row('A', at('a')), row('B', at('b')), row('C', at('c'))];
+    expect(names(mixed(rows, { turno: 1 }))).toEqual(['B', 'C', 'A']);
+    expect(names(mixed(rows, { turno: 20_810 }))).toEqual(['C', 'A', 'B']);
+    expect(mixed([], { turno: 3 })).toEqual([]);
+  });
+
+  it('what has a photo goes first, and before that what is near the customer', () => {
+    const rows = [
+      row('Lejos con foto', at('cordoba', CORDOBA)),
+      row('Cerca sin foto', { ...at('rosario', ROSARIO), foto: null }),
+      row('Sin ubicación', at('nueva')),
+      row('Cerca con foto', at('rosario', ROSARIO)),
+    ];
+    expect(names(mixed(rows)).at(-1)).toBe('Cerca sin foto');
+    const near = names(mixed(rows, { cerca: { lat: -32.9, lng: -60.7 } }));
+    expect(near.slice(0, 2)).toEqual(['Cerca con foto', 'Cerca sin foto']);
+    expect(near).toHaveLength(4);
+  });
+
+  it('joins the categories of every store by their name and keeps them all to choose', () => {
+    const rows = [
+      row('Coca-Cola', { ...at('a'), categoria: 'Bebidas', marca: 'Coca-Cola' }),
+      row('Fernet', { ...at('b'), categoria: 'BEBIDAS', marca: 'Branca' }),
+      row('Yerba', { ...at('a'), categoria: 'Almacén', marca: 'Playadito' }),
+      row('Sin categoría', at('b')),
+    ];
+    const result = search(rows, { categoria: 'bebidas' });
+    expect(names(result.productos).sort()).toEqual(['Coca-Cola', 'Fernet']);
+    expect(result.facetas.categorias).toEqual([
+      { nombre: 'Bebidas', cantidad: 2 },
+      { nombre: 'Almacén', cantidad: 1 },
+    ]);
+    expect(result.facetas.marcas.map((m) => m.nombre)).toEqual(['Branca', 'Coca-Cola']);
+    expect(search(rows, { categoria: 'Ferretería' }).total).toBe(0);
+  });
+
+  it('«Ver más» brings the pages before it too, up to ten', () => {
+    const many = Array.from({ length: 300 }, (_, i) => row(`Galletitas ${i}`));
+    const two = search(many, { orden: 'variado', pagina: 2, acumular: true });
+    expect([two.pagina, two.paginas, two.total, two.productos.length]).toEqual([2, 13, 300, 48]);
+    const beyond = search(many, { orden: 'variado', pagina: 40, acumular: true });
+    expect([beyond.pagina, beyond.productos.length]).toEqual([10, 240]);
   });
 });
 

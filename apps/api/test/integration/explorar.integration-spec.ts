@@ -13,6 +13,7 @@ import {
  * (on by default) and have something published; never the internal business; today's offers with
  * the price the store charges; the most ordered stores without their figures. Public.
  * Step 3: the search across stores forgives typos and sees only those same stores.
+ * OR-B4-062: the products of every store together, as Inicio shows them.
  */
 describe('Explorar — los negocios de Wapsell', () => {
   const PORT = '3403';
@@ -39,14 +40,38 @@ describe('Explorar — los negocios de Wapsell', () => {
         select: { id: true, slug: true },
       });
     };
+    const at = (lat: number, lng: number) => ({
+      lat,
+      lng,
+      zona: true,
+      direccion: '',
+      confirmadaAt: new Date().toISOString(),
+    });
     await shop('almacen', {
       perfil: { rubro: 'Almacén', ciudad: 'Rosario' },
       negocio: { descripcion: 'De barrio' },
+      ubicacion: at(-32.95, -60.66),
+    });
+    await shop('kiosco', {
+      perfil: { rubro: 'Kiosco', ciudad: 'Córdoba' },
+      ubicacion: at(-31.42, -64.18),
     });
     await shop('oculto', { tienda: { enExplorador: false } });
     await shop('vacio', {});
     offered = await createStoreProduct(prisma, shops.almacen.id, 'Explorar', 'A', suffix);
     const hidden = await createStoreProduct(prisma, shops.oculto.id, 'Explorar', 'B', suffix);
+    await createStoreProduct(prisma, shops.kiosco.id, 'Mostrador', 'C', suffix);
+    // OR-B4-062: each store names its own categories; the same name is the same category.
+    for (const [key, nombre] of [
+      ['almacen', `Almacén ${suffix}`],
+      ['kiosco', `ALMACEN ${suffix}`],
+      ['oculto', `Almacén ${suffix}`],
+    ]) {
+      await prisma.familia.updateMany({
+        where: { businessId: shops[key].id },
+        data: { nombre },
+      });
+    }
     // Step 3: products named as people search them.
     await prisma.producto.update({
       where: { id: offered.id },
@@ -165,8 +190,34 @@ describe('Explorar — los negocios de Wapsell', () => {
     expect(typing.body.negocios.map((n: { slug: string }) => n.slug)).toContain(shops.almacen.slug);
   });
 
+  it('Inicio: the products of every store in a category, the ones of the zone first', async () => {
+    const home = async (query: Record<string, string>) => {
+      const res = await request(BASE)
+        .get('/explorar/buscar')
+        .query({ orden: 'variado', categoria: `almacen ${suffix}`, ...query })
+        .expect(200);
+      return {
+        ...res.body,
+        tiendas: res.body.productos.map((p: { tienda: { slug: string } }) => p.tienda.slug),
+      };
+    };
+    const { almacen, kiosco } = shops;
+    const enRosario = await home({ cerca: '-32.94,-60.65' });
+    expect(enRosario.tiendas).toEqual([almacen.slug, kiosco.slug]);
+    expect((await home({ cerca: '-31.4,-64.2' })).tiendas).toEqual([kiosco.slug, almacen.slug]);
+    expect(enRosario.facetas.categorias).toContainEqual({
+      nombre: expect.stringMatching(new RegExp(`^almac[eé]n ${suffix}$`, 'i')),
+      cantidad: 2,
+    });
+    // «Ver más» past the last page: everything there is, once.
+    const all = await home({ pagina: '5', acumular: '1' });
+    expect([all.pagina, all.total, all.productos.length]).toEqual([1, 2, 2]);
+    expect(JSON.stringify(all)).not.toMatch(/"(vendidos|stockTotal|precioCentavos|ubicacion)"/);
+  });
+
   it('rejects a search it does not understand', async () => {
     await request(BASE).get('/explorar/buscar').query({ orden: 'barato' }).expect(400);
     await request(BASE).get('/explorar/buscar').query({ min: '-1' }).expect(400);
+    await request(BASE).get('/explorar/buscar').query({ cerca: 'Rosario' }).expect(400);
   });
 });

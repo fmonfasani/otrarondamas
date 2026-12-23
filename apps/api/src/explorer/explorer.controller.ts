@@ -31,6 +31,7 @@ export class ExplorerController {
     return this.explorer.search({
       q: query.q,
       rubro: query.rubro,
+      categoria: query.categoria,
       marcas: query.marca,
       min: query.min,
       max: query.max,
@@ -38,6 +39,8 @@ export class ExplorerController {
       abierto: Boolean(query.abierto),
       orden: query.orden,
       pagina: query.pagina,
+      acumular: Boolean(query.acumular),
+      cerca: query.cerca,
     });
   }
 

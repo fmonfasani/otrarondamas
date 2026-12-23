@@ -5,6 +5,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -12,6 +13,12 @@ import {
   Min,
 } from 'class-validator';
 import { SEARCH_ORDERS, type SearchOrder } from '../explorer-search';
+
+/** `-32.95,-60.66` as a point; anything else stays as it came, for the validation to refuse it. */
+function pointOf(value: unknown) {
+  const found = /^(-?\d{1,2}(?:\.\d{1,5})?),(-?\d{1,3}(?:\.\d{1,5})?)$/.exec(String(value));
+  return found ? { lat: Number(found[1]), lng: Number(found[2]) } : value;
+}
 
 /* eslint-disable indent */
 /**
@@ -28,6 +35,12 @@ export class SearchExplorerDto {
   @IsString()
   @MaxLength(80)
   rubro?: string;
+
+  /** A category by its name, in any store. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  categoria?: string;
 
   /** One or more brands (`marca=A&marca=B`). */
   @IsOptional()
@@ -71,4 +84,15 @@ export class SearchExplorerDto {
   @Min(1)
   @Max(1000)
   pagina?: number;
+
+  /** «Ver más» of Inicio: pages 1 to `pagina` in one answer. */
+  @IsOptional()
+  @IsIn(['1', 'true'])
+  acumular?: string;
+
+  /** The customer's zone, `lat,lng`: in the «variado» order its stores go first. */
+  @IsOptional()
+  @Transform(({ value }) => pointOf(value))
+  @IsObject()
+  cerca?: { lat: number; lng: number };
 }
