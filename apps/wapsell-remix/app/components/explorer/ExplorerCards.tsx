@@ -64,16 +64,21 @@ export function StoreGrid({ stores }: Readonly<{ stores: ExplorerStore[] }>) {
 
 /**
  * A product of any store. `fav` adds the ♥ (step 3b): `on` when the buyer has it, `signedIn`
- * false sends the visitor to sign in first. The ♥ sits beside the link, never inside it.
+ * false sends the visitor to sign in first. The ♥ sits beside the link, never inside it. `eager`
+ * is for the first ones on the screen, whose photo should not wait.
  */
-export function ProductCard({ product, fav }: Readonly<{ product: ExplorerProduct; fav?: { on: boolean; signedIn: boolean } }>) {
+export function ProductCard({
+  product,
+  fav,
+  eager,
+}: Readonly<{ product: ExplorerProduct & { abiertoAhora?: boolean | null }; fav?: { on: boolean; signedIn: boolean }; eager?: boolean }>) {
   const photo = productPhoto(product);
   return (
     <div className="wx-pcard">
       {fav ? <FavoriteButton productoId={product.productoId} nombre={product.nombre} on={fav.on} signedIn={fav.signedIn} /> : null}
       <Link to={`/tienda/${product.tienda.slug}/producto/${product.productoId}`} className="wx-product">
       <span className="wx-product__photo">
-        {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="wx-store__mark">{product.nombre.charAt(0).toUpperCase()}</span>}
+        {photo ? <img src={photo} alt="" loading={eager ? 'eager' : 'lazy'} /> : <span className="wx-store__mark">{product.nombre.charAt(0).toUpperCase()}</span>}
         {product.descuentoPorcentaje ? <span className="wx-badge wx-badge--off">-{Math.round(product.descuentoPorcentaje)}%</span> : null}
       </span>
       <span className="wx-product__body">
@@ -82,7 +87,10 @@ export function ProductCard({ product, fav }: Readonly<{ product: ExplorerProduc
           {formatMoney(product.precio)}
           {product.precioSinDescuento ? <del>{formatMoney(product.precioSinDescuento)}</del> : null}
         </span>
-        <small>{product.tienda.nombre}</small>
+        <small>
+          {product.tienda.nombre}
+          {product.abiertoAhora === false ? ' · Cerrado ahora' : null}
+        </small>
       </span>
       </Link>
     </div>

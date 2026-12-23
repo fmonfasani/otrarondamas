@@ -5,7 +5,7 @@ import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer, fetchExplorerSearch } from '~/services/store.server';
 import { formatMoney } from '~/utils/format';
-import { activeFilterCount, apiParamsFor, EMPTY_SEARCH, UPCOMING_FILTERS, RESULT_TABS, resultTabOf, SEARCH_ORDERS, searchHref, searchParamsOf, tabHref } from '~/utils/explorer';
+import { activeFilterCount, apiParamsFor, EMPTY_SEARCH, fold, UPCOMING_FILTERS, RESULT_TABS, resultTabOf, SEARCH_ORDERS, searchHref, searchParamsOf, tabHref } from '~/utils/explorer';
 import { trackP02 } from '~/utils/tiendas';
 import { ExplorerSearch } from '~/components/explorer/ExplorerSearch';
 import { Carousel, ProductCard, StoreCard } from '~/components/explorer/ExplorerCards';
@@ -52,6 +52,7 @@ export default function Buscar() {
   useEffect(() => filters.current?.removeAttribute('open'), [raw]);
   const marcas = params.getAll('marca');
   const rubro = params.get('rubro');
+  const categoria = params.get('categoria');
   const oferta = params.has('oferta');
   const abierto = params.has('abierto');
   const orden = params.get('orden') ?? 'relevancia';
@@ -61,6 +62,7 @@ export default function Buscar() {
   const keep = [...params.entries()].filter(([k]) => k !== 'q' && k !== 'pagina') as Array<[string, string]>;
   const chips: Array<{ label: string; href: string }> = [
     ...(rubro ? [{ label: rubro, href: searchHref(params, { rubro: null }) }] : []),
+    ...(categoria ? [{ label: categoria, href: searchHref(params, { categoria: null }) }] : []),
     ...marcas.map((m) => ({ label: m, href: searchHref(params, { marca: marcas.filter((x) => x !== m) }) })),
     ...(min || max
       ? [{ label: `${min ? `desde ${formatMoney(min)}` : ''}${min && max ? ' ' : ''}${max ? `hasta ${formatMoney(max)}` : ''}`, href: searchHref(params, { min: null, max: null }) }]
@@ -177,6 +179,19 @@ export default function Buscar() {
                 {result.facetas.rubros.map((r) => (
                   <label key={r}>
                     <input type="radio" name="rubro" value={r} defaultChecked={rubro === r} /> {r}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+            {result.facetas.categorias.length > 0 ? (
+              <fieldset>
+                <legend>Categoría</legend>
+                <label>
+                  <input type="radio" name="categoria" value="" defaultChecked={!categoria} /> Todas
+                </label>
+                {result.facetas.categorias.map((c) => (
+                  <label key={c.nombre}>
+                    <input type="radio" name="categoria" value={c.nombre} defaultChecked={fold(categoria ?? '') === fold(c.nombre)} /> {c.nombre} <small>{c.cantidad}</small>
                   </label>
                 ))}
               </fieldset>

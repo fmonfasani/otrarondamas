@@ -29,8 +29,8 @@ describe('Explorar', () => {
   });
 
   it('passes on only the search filters, trimmed', () => {
-    const url = new URL('https://app.wapsell.com/buscar?q=%20yerba%20&marca=A&marca=B&token=secreto&orden=vendidos&q2=x');
-    expect(searchParamsOf(url).toString()).toBe('q=yerba&marca=A&marca=B&orden=vendidos');
+    const url = new URL('https://app.wapsell.com/buscar?q=%20yerba%20&marca=A&marca=B&token=secreto&orden=vendidos&q2=x&categoria=Almac%C3%A9n');
+    expect(searchParamsOf(url).toString()).toBe('q=yerba&categoria=Almac%C3%A9n&marca=A&marca=B&orden=vendidos');
   });
 
   it('describes a store in one line', () => {

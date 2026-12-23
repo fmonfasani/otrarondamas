@@ -10,8 +10,9 @@
 .wx-search input { flex: 1; min-width: 0; padding: 12px 14px 12px 40px; border: 0; border-radius: 12px; outline: none; background: var(--surface-card); color: var(--wx-ink); font: inherit; font-size: 15px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .wx-chips { display: flex; gap: 8px; padding: 14px 16px 2px; overflow-x: auto; scrollbar-width: none; }
 .wx-chips::-webkit-scrollbar { display: none; }
-.wx-chips button { flex: 0 0 auto; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.wx-chips button.is-on { border-color: var(--wx-ink); background: var(--wx-ink); color: var(--background-default); }
+.wx-chips button, .wx-chips a { flex: 0 0 auto; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wx-chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-block: 0; font-size: 14px; text-decoration: none; }
+.wx-chips .is-on { border-color: var(--wx-ink); background: var(--wx-ink); color: var(--background-default); }
 .wx-section { padding: 18px 0 0; }
 .wx-section h2 { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; font-size: 18px; letter-spacing: -0.01em; }
 .wx-section h2 svg { color: var(--wx-orange); }
@@ -34,11 +35,11 @@
 .wx-badge--off { background: var(--wx-orange); }
 .wx-product { display: flex; flex: 1; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--wx-line); border-radius: 14px; background: var(--surface-card); color: inherit; text-decoration: none; }
 .wx-product__photo { position: relative; display: grid; place-items: center; height: 140px; background: var(--surface-card); }
-.wx-product__photo img { width: 100%; height: 100%; padding: 8px; object-fit: contain; }
+.wx-product__photo img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px; object-fit: contain; }
 .wx-product__body { display: grid; gap: 3px; padding: 8px 10px 10px; }
 .wx-product__body b { display: -webkit-box; overflow: hidden; font-size: 13.5px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .wx-product__body small { color: var(--wx-muted); font-size: 12px; }
-.wx-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
+.wx-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 15px; font-weight: 800; }
 .wx-price del { color: var(--wx-muted); font-size: 12px; font-weight: 500; }
 .wx-empty { margin: 8px 16px; color: var(--wx-muted); font-size: 14px; }
 .wx-foot { padding: 28px 16px 0; text-align: center; }
@@ -94,7 +95,7 @@
 .wx-tab small { padding: 1px 7px; border-radius: 999px; background: var(--wx-line); color: var(--wx-ink); font-size: 11px; }
 .wx-tab.is-on { border-bottom-color: var(--action-primary); color: var(--wx-ink); }
 .wx-results .wx-pcard { flex: none; }
-/* Step 3b — the heart, «Mis favoritos» and «Lo que más se busca». */
+/* Step 3b — the heart and «Mis favoritos». */
 .wx-pcard { position: relative; display: flex; flex: 0 0 160px; min-width: 0; }
 .wx-fav-form { display: contents; }
 .wx-fav { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--wx-muted); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); cursor: pointer; }
@@ -103,10 +104,6 @@
 .wx-gone { color: var(--wx-muted); font-size: 13px; font-weight: 600; }
 .wx-top__actions { display: flex; align-items: center; gap: 8px; }
 .wx-account--icon { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
-.wx-trends { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; }
-.wx-trends::-webkit-scrollbar { display: none; }
-.wx-trends span { flex: none; color: var(--wx-muted); font-weight: 600; }
-.wx-trends a { flex: none; padding: 5px 11px; border-radius: 999px; background: var(--tone-orange-bg); color: var(--action-primary-strong); font-weight: 600; text-decoration: none; }
 .wx-pages { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 16px 0; color: var(--wx-muted); font-size: 13px; }
 .wx-pages a { padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font-weight: 600; text-decoration: none; }
 .wx-more { margin: 14px 16px 0; }
@@ -128,7 +125,7 @@
   .wx-suggest { left: 32px; right: 32px; }
   .wx-filters[open]::before { display: none; }
   .wx-sheet { position: absolute; top: calc(100% + 8px); left: 0; right: auto; bottom: auto; width: 320px; max-height: 70vh; padding: 16px; border: 1px solid var(--wx-line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14); }
-  .wx-tabs, .wx-tools, .wx-active, .wx-results, .wx-pages, .wx-trends { padding-left: 32px; padding-right: 32px; }
+  .wx-tabs, .wx-tools, .wx-active, .wx-results, .wx-pages { padding-left: 32px; padding-right: 32px; }
   .wx-didyoumean, .wx-more { margin-left: 32px; }
   .wx-top, .wx-search { padding-left: 32px; padding-right: 32px; }
   .wx-search > svg { left: 46px; }
@@ -148,35 +145,44 @@
 .wx-upcoming__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wx-upcoming__chips button { padding: 6px 10px; border: 1px dashed var(--wx-line); border-radius: 999px; background: transparent; color: var(--wx-muted); font: inherit; font-size: 12px; cursor: not-allowed; }
 
-/* I01 — Inicio (Home): light header, greeting, place, rubros with icons, offers banner. */
-.wx-home-top { background: var(--wx-bg); color: var(--wx-ink); }
+/* I01 — Inicio (Home): light header with the zone; the products of every store right below (OR-B4-062). */
+.wx-home-top { padding-block: calc(5px + env(safe-area-inset-top)) 5px; background: var(--wx-bg); color: var(--wx-ink); }
 .wx-home-top .wx-brand { color: var(--wx-ink); }
-.wx-home-top + .wx-hello ~ .wx-search, .wx:has(.wx-home-top) .wx-search { background: var(--wx-bg); top: calc(54px + env(safe-area-inset-top)); }
+.wx:has(.wx-home-top) .wx-search { padding-bottom: 10px; background: var(--wx-bg); }
 .wx:has(.wx-home-top) .wx-search input { border: 1px solid var(--wx-line); box-shadow: none; }
+.wx:has(.wx-home-top) .wx-chips { padding-top: 4px; }
 .wx-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--wx-ink); color: var(--background-default); font-size: 13px; font-weight: 800; text-decoration: none; }
-.wx-hello { padding: 4px 16px 10px; }
-.wx-hello h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
-.wx-hello p { margin: 2px 0 0; color: var(--wx-muted); font-size: 14px; }
-.wx-where { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 11px 14px; border: 1px solid var(--wx-line); border-radius: 12px; background: var(--surface-card); color: var(--wx-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
-.wx-where > svg:first-child { color: var(--wx-orange); }
-.wx-where small { margin-left: auto; color: var(--wx-muted); font-size: 12.5px; font-weight: 500; }
-.wx-cats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 16px 4px; }
-.wx-cats a { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; color: var(--wx-ink); font-size: 12px; font-weight: 600; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
-.wx-cats__icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--surface-card); border: 1px solid var(--wx-line); color: var(--wx-orange); }
-.wx-cats a:focus-visible .wx-cats__icon, .wx-cats a[aria-current] .wx-cats__icon { outline: 2px solid var(--wx-orange); outline-offset: 2px; }
+.wx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wx-zone { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin-right: auto; padding: 0 4px; color: var(--wx-ink); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.wx-zone span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-zone svg { flex: none; }
+.wx-zone svg:first-child { color: var(--wx-orange); }
+.wx-again { margin: 0; list-style: none; }
+.wx-again a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 220px; height: 100%; min-height: 56px; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 14px; background: var(--surface-card); color: var(--wx-ink); text-decoration: none; }
+.wx-again a > span { display: grid; min-width: 0; }
+.wx-again b, .wx-again small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-again b { font-size: 14px; }
+.wx-again small { color: var(--wx-muted); font-size: 12.5px; }
+.wx-again svg { flex: none; color: var(--wx-orange); }
+/* The row of stores spans the grid; the products after it fill the gap it would leave before. */
+.wx-showcase { grid-auto-flow: row dense; transition: opacity 0.15s; }
+.wx-showcase.is-busy { opacity: 0.45; }
+.wx-showcase .wx-product__photo { height: auto; aspect-ratio: 1; }
+.wx-showcase__row { grid-column: 1 / -1; min-width: 0; margin: 0 -16px; padding-bottom: 14px; }
+.wx-loadmore { display: grid; justify-items: center; gap: 10px; padding: 22px 16px 0; color: var(--wx-muted); font-size: 13.5px; text-align: center; }
+.wx-loadmore p { margin: 0; }
 .wx-banner { display: flex; flex-direction: column; gap: 4px; margin: 14px 16px 4px; padding: 18px 18px 16px; border-radius: 16px; background: var(--wx-orange); color: var(--on-action-primary); text-decoration: none; }
 .wx-banner strong { font-size: 18px; font-weight: 800; }
 .wx-banner span { font-size: 14px; opacity: 0.92; }
 .wx-banner em { align-self: flex-start; margin-top: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface-card); color: var(--wx-ink); font-size: 13px; font-style: normal; font-weight: 700; }
-.wx-section__head { padding-right: 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.wx-section__more { flex: none; color: var(--wx-orange); font-size: 13px; font-weight: 700; text-decoration: none; }
-@media (prefers-reduced-motion: reduce) { .wx-store { transition: none; } }
+.wx-section__head { padding-right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+/* Easy to hit with a thumb without making the row taller. */
+.wx-section__more { display: inline-flex; flex: none; align-items: center; gap: 5px; margin-block: -12px; padding-block: 12px; color: var(--wx-orange); font-size: 13px; font-weight: 700; text-decoration: none; }
+@media (min-width: 760px) { .wx-showcase__row { margin: 0 -32px; } .wx-section__head { padding-right: 32px; } }
+@media (prefers-reduced-motion: reduce) { .wx-store, .wx-showcase { transition: none; } }
 .wx-home-top .wx-account { background: var(--button-primary-bg, var(--surface-card)); color: var(--button-primary-fg, var(--wx-ink)); }
 .wx-home-top .wx-account--icon { background: var(--surface-card); color: var(--wx-ink); border: 1px solid var(--wx-line); }
-.wx-section__head h2 { font-weight: 800; }
-.wx-cats a { overflow-wrap: normal; hyphens: auto; display: -webkit-box; }
-.wx-cats a { display: flex; }
-.wx-cats a > span:last-child, .wx-cats__label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wx-section__head h2 { margin-bottom: 0; font-weight: 800; }
 
 /* I02 «Para vos» and other Inicio subpages: back + title, tabs, the reason line. */
 .wx-page-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; background: var(--wx-bg); }
