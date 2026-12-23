@@ -205,8 +205,14 @@ export default function BuyerHome() {
       </section>
       <nav className="ws-switch-account" aria-label="Mi perfil">
         <Link to="/carrito">Mi carrito</Link> · <Link to="/favoritos">Mis favoritos</Link> ·{' '}
-        <Link to="/compras">Mis compras</Link> · <Link to="/cuenta/red">Mi perfil en la Red</Link>
+        <Link to="/compras">Mis compras</Link>
       </nav>
+      <section aria-label="Modo creador">
+        <Link className="ws-business" to="/cuenta/red">
+          <b>Modo creador</b>
+          <span>¿Hacés contenido? Armá tu perfil y tu vidriera, y chateá con negocios.</span>
+        </Link>
+      </section>
       {/* Login por rol: whoever also works in a store enters the panel with the work key. */}
       <p className="ws-switch-account">
         ¿Trabajás en un negocio? <Link to="/panel">Entrar al panel</Link>
