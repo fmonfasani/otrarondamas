@@ -58,15 +58,12 @@ function CartLineRow({ slug, line, room, onSet }: Readonly<{ slug: string; line:
   const ok = line.estado === 'OK';
   // The store no longer shows this product: neither its page nor its photo open.
   const gone = line.estado === 'NO_SE_VENDE';
-  const foto = gone ? null : line.foto;
   const notice = lineNotice(line);
   const unit = presentacion ? '' : unidadBase;
   const name = presentacion ? `${nombre}, ${presentacion}` : nombre;
   return (
     <li className={`wk-line${ok ? '' : ' is-gone'}`}>
-      <span className="wk-line__photo">
-        {foto ? <img src={storePhotoSrc(slug, productoId, foto)} alt="" loading="lazy" /> : <span aria-hidden="true">{nombre.charAt(0).toUpperCase()}</span>}
-      </span>
+      <LinePhoto src={line.foto && !gone ? storePhotoSrc(slug, productoId, line.foto) : null} nombre={nombre} />
       <div className="wk-line__body">
         <div className="wk-line__name">
           {gone ? <b>{nombre}</b> : <Link to={productHref(slug, productoId)}>{nombre}</Link>}
@@ -100,6 +97,14 @@ function CartLineRow({ slug, line, room, onSet }: Readonly<{ slug: string; line:
         ) : null}
       </div>
     </li>
+  );
+}
+
+function LinePhoto({ src, nombre }: Readonly<{ src: string | null; nombre: string }>) {
+  return (
+    <span className="wk-line__photo">
+      {src ? <img src={src} alt="" loading="lazy" /> : <span aria-hidden="true">{nombre.charAt(0).toUpperCase()}</span>}
+    </span>
   );
 }
 

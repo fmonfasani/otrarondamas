@@ -27,6 +27,15 @@ function buyerDestination(redirectTo: string | null) {
   return buyerHome(safeRedirectPath(redirectTo, '/inicio'));
 }
 
+/** The buyer is in, and goes on to where they were going. */
+async function enterAsBuyer(request: Request, login: BuyerLogin) {
+  const headers = new Headers({ 'Set-Cookie': await buyerSignInCookie(request, login) });
+  const redirectTo = new URL(request.url).searchParams.get('redirectTo');
+  // They go straight there: nothing is left waiting.
+  if (redirectTo) headers.append('Set-Cookie', returnPlaceCookie(null));
+  return redirect(buyerDestination(redirectTo), { headers });
+}
+
 export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -98,13 +107,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
     // ADR-IDN-008: the same entry signs in the universal buyer.
     const buyer = await buyerApi<BuyerLogin>('/login', { method: 'POST', body: { email, password } });
-    if (buyer.ok) {
-      const headers = new Headers({ 'Set-Cookie': await buyerSignInCookie(request, buyer.data) });
-      const redirectTo = new URL(request.url).searchParams.get('redirectTo');
-      // They go straight there: nothing is left waiting.
-      if (redirectTo) headers.append('Set-Cookie', returnPlaceCookie(null));
-      return redirect(buyerDestination(redirectTo), { headers });
-    }
+    if (buyer.ok) return enterAsBuyer(request, buyer.data);
     return data({ error: 'El correo o la contraseña no son correctos.', email }, { status: 400 });
   }
 }

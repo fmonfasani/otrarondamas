@@ -15,7 +15,9 @@ export function stubBrowser() {
       if (blocked.writes) throw new Error('QuotaExceededError');
       kept.set(key, value);
     },
-    removeItem: (key: string) => void kept.delete(key),
+    removeItem: (key: string) => {
+      kept.delete(key);
+    },
   };
   vi.stubGlobal('window', {
     localStorage,

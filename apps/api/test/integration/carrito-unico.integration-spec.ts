@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
@@ -52,18 +53,16 @@ describe('Carrito único', () => {
 
   const signUp = async (key: 'ana' | 'beto') => {
     const email = `carrito-${key}-${suffix}@example.com`;
+    const password = randomUUID();
     const { id } = await prisma.comprador.create({
       data: {
         email,
         nombre: key,
-        passwordHash: await bcrypt.hash('clave-carrito-1', 4),
+        passwordHash: await bcrypt.hash(password, 4),
         emailVerificadoAt: new Date(),
       },
     });
-    const res = await http()
-      .post('/auth/comprador/login')
-      .send({ email, password: 'clave-carrito-1' })
-      .expect(200);
+    const res = await http().post('/auth/comprador/login').send({ email, password }).expect(200);
     buyers[key] = { id, jwt: res.body.accessToken as string };
   };
 

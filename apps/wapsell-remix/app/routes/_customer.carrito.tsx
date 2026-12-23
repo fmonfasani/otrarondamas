@@ -14,7 +14,7 @@ import { CartStoreCard } from '~/components/cart/CartStoreCard';
 import { useCartGroups } from '~/hooks/useCartGroups';
 import { buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
 import { cartElsewhere, savedCarts } from '~/services/cart.server';
-import { groupTotal, payHref } from '~/utils/cart';
+import { groupTotal, payHref, type CartGroup } from '~/utils/cart';
 import { isSaving, saveAll } from '~/utils/cart-saver';
 import { formatMoney } from '~/utils/format';
 import { trackP02 } from '~/utils/tiendas';
@@ -95,21 +95,25 @@ export default function CartPage() {
           onPay={(event) => void pay(event, group.slug, group.cargando)}
         />
       ))}
-      {groups && groups.length > 0 ? (
-        <footer className="wk-foot">
-          {groups.length > 1 ? (
-            <p className="wk-foot__total">
-              En total <strong>{formatMoney(groups.reduce((sum, group) => sum + groupTotal(group), 0))}</strong>
-            </p>
-          ) : null}
-          <p>
-            {signedIn ? '' : 'Para pagar ingresás o creás tu cuenta: tu carrito queda guardado. '}
-            Al ir a pagar, el negocio recibe tu nombre y tu email.
-          </p>
-          <Link to="/explorar">Seguir comprando</Link>
-        </footer>
-      ) : null}
+      {groups && groups.length > 0 ? <CartFoot groups={groups} signedIn={signedIn} /> : null}
     </main>
+  );
+}
+
+function CartFoot({ groups, signedIn }: Readonly<{ groups: CartGroup[]; signedIn: boolean }>) {
+  return (
+    <footer className="wk-foot">
+      {groups.length > 1 ? (
+        <p className="wk-foot__total">
+          En total <strong>{formatMoney(groups.reduce((sum, group) => sum + groupTotal(group), 0))}</strong>
+        </p>
+      ) : null}
+      <p>
+        {signedIn ? '' : 'Para pagar ingresás o creás tu cuenta: tu carrito queda guardado. '}
+        Al ir a pagar, el negocio recibe tu nombre y tu email.
+      </p>
+      <Link to="/explorar">Seguir comprando</Link>
+    </footer>
   );
 }
 

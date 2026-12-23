@@ -20,13 +20,14 @@ export type Pickable = {
 export function AddButton({ product }: Readonly<{ product: Pickable }>) {
   const { productoId, nombre, precio, foto, tienda } = product;
   const have = useCartSummary().byProduct[productoId] ?? 0;
+  const label = `Agregar ${nombre} al carrito`;
   const add = () => {
     const ok = addOne(tienda.slug, { productoId, nombre, precio, foto, tienda: tienda.nombre });
     announcePick({ nombre, ok });
     trackP02('cart_product_added', { producto: productoId, tienda: tienda.slug, guardado: ok });
   };
   return (
-    <button type="button" className="wk-add" onClick={add} aria-label={`Agregar ${nombre} al carrito${have > 0 ? `, ya tenés ${have}` : ''}`}>
+    <button type="button" className="wk-add" onClick={add} aria-label={have > 0 ? `${label}, ya tenés ${have}` : label}>
       <span className="wk-add__face" aria-hidden="true">
         <Plus size={20} strokeWidth={2.4} />
       </span>
