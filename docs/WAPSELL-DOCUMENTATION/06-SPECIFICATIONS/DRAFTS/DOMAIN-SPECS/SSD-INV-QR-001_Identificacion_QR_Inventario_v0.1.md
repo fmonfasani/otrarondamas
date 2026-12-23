@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-INV-QR-001 |
 | Versión | 0.3 (escáner universal: iPhone, Android y pistola) — sucede a v0.2 (SSD integral, esqueleto `ssd-modulo`) y al DRAFT v0.1 que entregó el Owner |
-| Estado | **DRAFT**. El Owner pidió implementarlo (2026-12-21 22:28 UTC, «quiero que agregues esta implementación al gestión de inventario») y aplicarlo al terminar (22:31 UTC). D-INVQR-01, 02, 04..07 **PENDIENTES** (§37.2): el PR implementa la opción sugerida de cada una. **v0.3**: el Owner pidió el escáner para iPhone, Android y pistola (2026-12-22, «quiero que el scanner sirva para un telegono iphon, o android, y quiero que sirva para la pistolita») y eligió las opciones de D-INVQR-08..11; D-INVQR-03 pasa a **APROBADA B** |
+| Estado | **DRAFT**. El Owner pidió implementarlo (2026-12-21 22:28 UTC, «quiero que agregues esta implementación al gestión de inventario») y aplicarlo al terminar (22:31 UTC). D-INVQR-01, 02, 04..07 **APROBADAS A** por el Owner el 2026-12-23 (§37.2), la opción sugerida que el PR ya implementaba. **v0.3**: el Owner pidió el escáner para iPhone, Android y pistola (2026-12-22, «quiero que el scanner sirva para un telegono iphon, o android, y quiero que sirva para la pistolita») y eligió las opciones de D-INVQR-08..11; D-INVQR-03 pasa a **APROBADA B** |
 | Fecha | 2026-12-22 (v0.3); 2026-12-21 (v0.2) |
 | Dominio | Productos (catálogo) e Inventario. Extiende SSD-INV-001 y SPEC-CAT-001; no crea un dominio nuevo |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Etiquetas y QR, Inventarios. **Tienda pública**: la URL del QR (`/tienda/:slug/p/:token`) |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-21 | DRAFT del Owner: visión, alcance MVP, procesos BPMN, ERD conceptual, endpoints y vistas propuestas, PI, UAT-01..12 |
 | 0.2 | 2026-12-21 | Fase 0 (AS-IS) hecha contra el código; contraste del modelo propuesto con Prisma; 40 secciones; implementación del MVP en el mismo PR (§36) y decisiones D-INVQR-01..07 |
 | 0.3 | 2026-12-22 | Escáner universal (PR `feat/inventario-escaner-universal`): cámara en iPhone con ZXing (D-INVQR-03 B), un toque por lectura (D-INVQR-10), asociar un código desconocido desde el conteo (D-INVQR-09), sonido y vibración (D-INVQR-11), solo en el conteo (D-INVQR-08). QR-V05 detallada con auditoría `panel-layout` (§27) |
+| 0.3.1 | 2026-12-23 | El Owner aprueba D-INVQR-01, 02 y 04..07 con la opción sugerida (A), la que ya estaba implementada. Sin cambios de código |
 
 ## 2. Resumen ejecutivo
 
@@ -730,13 +731,13 @@ Migración `20261221230000_inventario_qr_etiquetas_escaneo`: solo agrega 6 enums
 
 | ID | Pregunta | A | B | C | Sugerida (implementada) |
 |---|---|---|---|---|---|
-| D-INVQR-01 | ¿Qué URL lleva el QR? | `/{web}/tienda/{slug}/p/{token}`: resuelve por la tienda, sin acceso entre negocios | `/{web}/p/{token}` global: necesita leer con el rol de sistema (agregar una excepción a `system-client-allowlist.json`) | Sin URL: solo `WPS-…` | **A** |
-| D-INVQR-02 | ¿Cómo se imprime? | Diálogo del navegador con la ticketera instalada en el sistema operativo | QZ Tray (instalación en la PC y certificado para imprimir sin diálogo, ESC/POS) | Wapsell Print Agent propio | **A** (B como siguiente paso si piden imprimir sin diálogo) |
+| D-INVQR-01 | ¿Qué URL lleva el QR? | `/{web}/tienda/{slug}/p/{token}`: resuelve por la tienda, sin acceso entre negocios | `/{web}/p/{token}` global: necesita leer con el rol de sistema (agregar una excepción a `system-client-allowlist.json`) | Sin URL: solo `WPS-…` | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») |
+| D-INVQR-02 | ¿Cómo se imprime? | Diálogo del navegador con la ticketera instalada en el sistema operativo | QZ Tray (instalación en la PC y certificado para imprimir sin diálogo, ESC/POS) | Wapsell Print Agent propio | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») (B como siguiente paso si piden imprimir sin diálogo) |
 | D-INVQR-03 | ¿Cámara en iPhone? | Lector del navegador (Chrome Android sí, Safari iOS no) | Sumar una librería JS de lectura (p. ej. ZXing) | App nativa | **B APROBADA** por el Owner el 2026-12-22 («quiero que el scanner sirva para un telegono iphon, o android»); lector del navegador cuando existe, ZXing si no |
-| D-INVQR-04 | ¿Quién escanea y quién aprueba? | Todo con `INVENTORY_ADJUST`, como el conteo físico | Escanear con un permiso nuevo o `INVENTORY_MOVE`, aprobar con `INVENTORY_ADJUST` | Exigir que apruebe otra persona | **A** |
-| D-INVQR-05 | ¿Productos con vencimiento en la sesión? | Se cuentan; se ajustan lote por lote en Conteo físico | La lectura pide el lote | Excluirlos de las sesiones | **A** |
-| D-INVQR-06 | ¿Eventos PI? | Auditoría + tablas hoy; outbox de D2 cuando exista (D-INV-07 A) | Tabla de eventos propia | Nada | **A** |
-| D-INVQR-07 | ¿Documento separado o capítulo de SSD-INV-001? | SSD-INV-QR-001 separado, referenciado desde SSD-INV-001 | Fusionarlo en SSD-INV-001 | — | **A** |
+| D-INVQR-04 | ¿Quién escanea y quién aprueba? | Todo con `INVENTORY_ADJUST`, como el conteo físico | Escanear con un permiso nuevo o `INVENTORY_MOVE`, aprobar con `INVENTORY_ADJUST` | Exigir que apruebe otra persona | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») |
+| D-INVQR-05 | ¿Productos con vencimiento en la sesión? | Se cuentan; se ajustan lote por lote en Conteo físico | La lectura pide el lote | Excluirlos de las sesiones | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») |
+| D-INVQR-06 | ¿Eventos PI? | Auditoría + tablas hoy; outbox de D2 cuando exista (D-INV-07 A) | Tabla de eventos propia | Nada | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») |
+| D-INVQR-07 | ¿Documento separado o capítulo de SSD-INV-001? | SSD-INV-QR-001 separado, referenciado desde SSD-INV-001 | Fusionarlo en SSD-INV-001 | — | **A APROBADA** por el Owner el 2026-12-23 («aprobá D-INVQR-01, 02 y 04 a 07 con la opción sugerida») |
 | D-INVQR-08 | ¿Dónde se usa el escáner? | Solo en el conteo de inventario (QR-V05) | Conteo + Ventas | Conteo + Ventas + Compras + Catálogo | **A APROBADA** por el Owner el 2026-12-22 («Conteo de inventario») |
 | D-INVQR-09 | ¿Qué pasa con un código que ningún producto tiene? | Ofrecer asociarlo a un producto y contarlo | Solo avisar «no encontrado» | Crear un producto nuevo con ese código | **A APROBADA** por el Owner el 2026-12-22 («Ofrecer asociarlo») |
 | D-INVQR-10 | ¿Cómo cuenta la cámara? | Un toque por lectura («Contar») | Automático, cada código visto suma | Automático con pausa larga entre lecturas | **A APROBADA** por el Owner el 2026-12-22 («Un toque por lectura») |
