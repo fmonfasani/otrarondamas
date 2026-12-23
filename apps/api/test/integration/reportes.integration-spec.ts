@@ -13,6 +13,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { signCustomerToken } from './helpers/customer-token.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalog.fixture';
+import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
 
 /**
  * OR-B4-065 (Owner, 2026-12-23) — «Reportar»: a buyer, a store's customer, a creator or a team
@@ -191,6 +192,8 @@ describe('Reportes', () => {
     await member('wapsell', hq.id, 'OWNER');
     await member('owner', shop.id, 'OWNER');
     await member('seller', shop.id, 'VENDEDOR');
+    // In `shadow` the audit trail asks for the legacy assignment.
+    await seedUsuarioPermissions(prisma, [team.owner.usuarioId], ['audit.leer']);
     const product = async (tag: string, businessId = shop.id) =>
       (await createStoreProduct(prisma, businessId, 'Rep', tag, suffix)).id;
     yerba = await product('A');
