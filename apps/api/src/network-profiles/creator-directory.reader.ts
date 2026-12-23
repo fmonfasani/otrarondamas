@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NETWORKS_ORDER } from './instagram-card';
 
 export const PAGE_SIZE = 20;
 
@@ -103,8 +104,8 @@ export class CreatorDirectoryReader {
           },
           CreatorRubro: { select: { Rubro: { select: { id: true, nombre: true } } } },
           CreatorSocialLink: {
-            select: { red: true, seguidoresDeclarados: true },
-            orderBy: { declaradoAt: 'asc' },
+            select: { red: true, seguidoresDeclarados: true, verificadoAt: true },
+            orderBy: NETWORKS_ORDER,
           },
           CreatorService: { where: { activo: true }, select: { precioDesde: true } },
         },

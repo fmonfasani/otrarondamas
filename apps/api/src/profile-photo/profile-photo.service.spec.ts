@@ -87,6 +87,16 @@ describe('profile photos from Google', () => {
     expect(removed.state.fotoKey).toBeNull();
   });
 
+  it('a connected Instagram always shows its photo of now', async () => {
+    download.mockResolvedValue(JPG);
+    const card = rows({ fotoKey: null, fotoPropia: false, fotoOrigenUrl: null });
+    await service.replaceFromInstagram(card, 'https://cdn.test/1');
+    const first = card.state.fotoKey;
+    await service.replaceFromInstagram(card, 'https://cdn.test/1');
+    expect(card.state.fotoKey).toMatch(/^perfiles\/user\/u1\/.+\.jpg$/);
+    expect(card.state.fotoKey).not.toBe(first);
+  });
+
   it('names a photo version from its file', () => {
     expect(photoVersion('perfiles/user/u1/0123456789abcdef.jpg')).toBe('0123456789ab');
     expect(photoVersion(null)).toBeNull();

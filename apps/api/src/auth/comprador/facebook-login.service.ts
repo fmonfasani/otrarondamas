@@ -9,7 +9,11 @@ import {
 } from '@nestjs/common';
 import { hit } from '../../common/rate-limit/rate-limit';
 import { EmailService } from '../../email/email.service';
-import { decryptSecret, encryptSecret } from '../../payments/mercadopago/mercadopago-crypto';
+import {
+  decryptSecret,
+  encryptSecret,
+  purposeKey,
+} from '../../payments/mercadopago/mercadopago-crypto';
 import { sameText } from '../store-google.service';
 import { CompradorService, escapeHtml, isEmail } from './comprador.service';
 
@@ -32,10 +36,7 @@ const DAY_MS = 24 * 3_600_000;
 const CODES_PER_DAY = 10;
 const TRIES_PER_CODE = 5;
 
-const ticketKey = () =>
-  createHmac('sha256', process.env.JWT_SECRET ?? '')
-    .update('facebook-alta')
-    .digest();
+const ticketKey = () => purposeKey('facebook-alta');
 
 const seal = (ticket: Omit<Ticket, 'exp'>) =>
   encryptSecret(JSON.stringify({ ...ticket, exp: Date.now() + TICKET_TTL_MS }), ticketKey());

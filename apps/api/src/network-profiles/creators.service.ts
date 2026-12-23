@@ -20,14 +20,15 @@ import type {
   PutSocialLinksDto,
   UpdateShowcaseDto,
 } from './creators.dto';
+import { NETWORKS_ORDER, OWN_INSTAGRAM_CARD, ownInstagramCard } from './instagram-card';
 
-const fail = (code: string, message: string, extra: Record<string, unknown> = {}) => ({
+export const fail = (code: string, message: string, extra: Record<string, unknown> = {}) => ({
   code,
   message,
   ...extra,
 });
 
-const isPrismaError = (error: unknown, code: string) =>
+export const isPrismaError = (error: unknown, code: string) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 
 /**
@@ -69,7 +70,8 @@ export class CreatorsService {
     return { db, showcase };
   }
 
-  private async editable(userId: string) {
+  /** The own showcase, to change it: 409 while Wapsell has it suspended. */
+  async editable(userId: string) {
     const found = await this.ensureCreator(userId);
     if (found.showcase.estado === 'SUSPENDIDO') {
       throw new ConflictException(
@@ -87,9 +89,17 @@ export class CreatorsService {
       include: {
         CreatorRubro: { select: { Rubro: { select: { id: true, nombre: true } } } },
         CreatorSocialLink: {
-          select: { id: true, red: true, url: true, seguidoresDeclarados: true, declaradoAt: true },
-          orderBy: { declaradoAt: 'asc' },
+          select: {
+            id: true,
+            red: true,
+            url: true,
+            seguidoresDeclarados: true,
+            declaradoAt: true,
+            verificadoAt: true,
+          },
+          orderBy: NETWORKS_ORDER,
         },
+        CreatorInstagram: { select: OWN_INSTAGRAM_CARD },
         CreatorService: { orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }] },
         CreatorPortfolioItem: { orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }] },
         CreatorBlock: { select: { comercioId: true, createdAt: true } },
@@ -113,6 +123,9 @@ export class CreatorsService {
       publicadoAt: s.publicadoAt,
       rubros: s.CreatorRubro.map((r) => r.Rubro),
       redes: s.CreatorSocialLink,
+      instagram: s.CreatorInstagram && ownInstagramCard(s.CreatorInstagram),
+      // OR-B4-061: the button waits for Meta's approval.
+      instagramDisponible: process.env.INSTAGRAM_CONNECT_ENABLED === '1',
       servicios,
       portfolio: s.CreatorPortfolioItem.map((p) => ({
         id: p.id,
@@ -162,10 +175,16 @@ export class CreatorsService {
     return this.showcase(userId);
   }
 
-  /** PUT /red/creador/redes — replaces the list (≤ 6); BR-CRE-006 per link. */
+  /**
+   * PUT /red/creador/redes — replaces the declared list (≤ 6); BR-CRE-006 per link. A connected
+   * Instagram is apart: it stays as Instagram gave it, and one typed here is left out.
+   */
   async putNetworks(userId: string, dto: PutSocialLinksDto, now = new Date()) {
     const { db } = await this.editable(userId);
-    const redes = dto.redes.map((r) => ({ ...r, url: r.url.trim() }));
+    const connected = await db.creatorInstagram.count({ where: { userId } });
+    const redes = dto.redes
+      .filter((r) => !connected || r.red !== 'INSTAGRAM')
+      .map((r) => ({ ...r, url: r.url.trim() }));
     const bad = redes.find((r) => !isAllowedNetworkUrl(r.red, r.url));
     if (bad) {
       throw new BadRequestException(
@@ -176,8 +195,9 @@ export class CreatorsService {
       throw new BadRequestException(fail('RED_REPETIDA', 'Hay un link repetido.'));
     }
     await db.$transaction(async (tx) => {
-      const before = await tx.creatorSocialLink.findMany({ where: { userId } });
-      await tx.creatorSocialLink.deleteMany({ where: { userId } });
+      const declared = { where: { userId, verificadoAt: null } };
+      const before = await tx.creatorSocialLink.findMany(declared);
+      await tx.creatorSocialLink.deleteMany(declared);
       if (redes.length) {
         await tx.creatorSocialLink.createMany({
           data: redes.map((r) => {

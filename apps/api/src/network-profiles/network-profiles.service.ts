@@ -244,7 +244,9 @@ export class NetworkProfilesService {
  * BR-PRF-008 — deleting the account anonymizes the person's network data, inside the deletion's
  * transaction (system client): the profile stays as an empty ANONIMIZADO shell (its User is
  * referenced with Restrict), its alias is reserved 90 days before anyone can take it, capabilities
- * go. Returns whether the person had a profile.
+ * go, and so does all their creator showcase had, the Instagram they connected included (only an
+ * empty BORRADOR row stays, which the favorites of businesses point to). Returns whether the
+ * person had a profile.
  */
 export async function anonymizeNetworkPerson(
   tx: Prisma.TransactionClient,
@@ -255,7 +257,24 @@ export async function anonymizeNetworkPerson(
     where: { userId },
     select: { alias: true },
   });
-  await tx.userCapability.deleteMany({ where: { userId } });
+  const mine = { where: { userId } };
+  await tx.userCapability.deleteMany(mine);
+  await tx.creatorInstagram.deleteMany(mine);
+  await tx.creatorSocialLink.deleteMany(mine);
+  await tx.creatorService.deleteMany(mine);
+  await tx.creatorPortfolioItem.deleteMany(mine);
+  await tx.creatorRubro.deleteMany(mine);
+  await tx.creatorBlock.deleteMany(mine);
+  await tx.creatorProfile.updateMany({
+    ...mine,
+    data: {
+      titular: '',
+      presentacion: '',
+      estado: 'BORRADOR',
+      aceptaPropuestas: false,
+      publicadoAt: null,
+    },
+  });
   if (!profile) return false;
   const placeholder = `borrado_${userId.replaceAll('-', '').slice(0, 20)}`;
   await tx.aliasHistorial.upsert({

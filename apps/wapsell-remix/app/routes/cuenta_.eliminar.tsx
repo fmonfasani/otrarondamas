@@ -57,7 +57,8 @@ export default function DeleteAccount() {
       </div>
       <p>
         <b>Se borra:</b> tu nombre, email, teléfono, direcciones, favoritos, tus mensajes en los
-        chats y tu forma de ingresar (contraseña, Google o Facebook), con la foto que nos dieron.
+        chats y tu forma de ingresar (contraseña, Google o Facebook), con la foto que nos dieron. Si
+        creás contenido, también tu perfil, tu vidriera y todo lo que trajo tu Instagram.
       </p>
       <p>
         <b>Queda en cada negocio, sin tus datos:</b> los pedidos y compras que ya hiciste, a nombre

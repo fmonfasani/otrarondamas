@@ -6,8 +6,9 @@ import {
   type MetaFunction,
 } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
-import { Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
+import { BadgeCheck, Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Page } from '~/utils/panel-list';
@@ -54,7 +55,8 @@ export interface CreatorRow {
   titular: string;
   aceptaPropuestas: boolean;
   rubros: { id: string; nombre: string }[];
-  redes: { red: string; seguidoresDeclarados: number | null }[];
+  /** `verificadoAt`: the number is Instagram's, not declared by the creator (OR-B4-061). */
+  redes: { red: string; seguidoresDeclarados: number | null; verificadoAt: string | null }[];
   precios: { desde: string; hasta: string } | null;
   favorito: boolean;
 }
@@ -75,7 +77,8 @@ interface Showcase {
     presentacion: string;
     aceptaPropuestas: boolean;
     rubros: { id: string; nombre: string }[];
-    redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string }[];
+    redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string; verificadoAt: string | null }[];
+    instagram: InstagramAccount | null;
     servicios: { titulo: string; descripcion: string; formato: string; precioDesde: string | null; plazoDias: number | null }[];
     portfolio: { url: string | null; titulo: string; marcaMencionada: string | null }[];
   };
@@ -84,6 +87,17 @@ interface Showcase {
 const pesos = (value: string) => `$ ${Number(value).toLocaleString('es-AR', { maximumFractionDigits: 0 })}`;
 const zonaText = (z: Zona) => [z?.localidad, z?.provincia].filter(Boolean).join(', ');
 const seguidores = (n: number | null) => (n == null ? '' : ` · ${n.toLocaleString('es-AR')}`);
+
+/** «Instagram · 15.200 ✓»: the mark says that the number comes from Instagram. */
+function Network({ r }: Readonly<{ r: CreatorRow['redes'][number] }>) {
+  return (
+    <span className="ws-network">
+      {REDES[r.red] ?? r.red}
+      {seguidores(r.seguidoresDeclarados)}
+      {r.verificadoAt && <BadgeCheck size={14} role="img" aria-label="según Instagram" />}
+    </span>
+  );
+}
 
 /** The panel's page shape, from the API's total (the API pages by 20). */
 export function pageOf<T>(rows: T[], total: number, page: number): Page<T> {
@@ -249,7 +263,7 @@ export default function CreadoresPage() {
                     <th scope="col">Creador</th>
                     <th scope="col">Rubros</th>
                     <th scope="col">Zona</th>
-                    <th scope="col">Redes (seguidores declarados)</th>
+                    <th scope="col">Redes (seguidores)</th>
                     <th scope="col" className="is-num">Precios</th>
                     <th scope="col"><span className="ws-sr-only">Acciones</span></th>
                   </tr>
@@ -270,7 +284,11 @@ export default function CreadoresPage() {
                       </td>
                       <td>{c.rubros.map((r) => r.nombre).join(', ')}</td>
                       <td>{zonaText(c.zona) || '—'}</td>
-                      <td>{c.redes.map((r) => `${REDES[r.red] ?? r.red}${seguidores(r.seguidoresDeclarados)}`).join(' · ')}</td>
+                      <td>
+                        {c.redes.map((r, i) => (
+                          <Network key={`${r.red}-${i}`} r={r} />
+                        ))}
+                      </td>
                       <td className="is-num">
                         {c.precios ? (c.precios.desde === c.precios.hasta ? pesos(c.precios.desde) : `${pesos(c.precios.desde)} – ${pesos(c.precios.hasta)}`) : 'A convenir'}
                       </td>
@@ -284,6 +302,11 @@ export default function CreadoresPage() {
                 </tbody>
               </table>
             </div>
+          )}
+          {rows.length > 0 && (
+            <p className="ws-page__lead ws-network-note">
+              <BadgeCheck size={14} aria-hidden="true" /> Seguidores según Instagram. Los demás los declara cada creador.
+            </p>
           )}
           <Pagination page={d.page} noun={d.page.total === 1 ? 'creador' : 'creadores'} />
         </section>
@@ -317,8 +340,9 @@ export default function CreadoresPage() {
 
             <div className="ws-context__group">
               <h3>Redes</h3>
+              {s.creador.instagram && <InstagramCard account={s.creador.instagram} photo={`/@/${s.alias}/instagram/foto`} />}
               <ul className="ws-batches">
-                {s.creador.redes.map((r) => (
+                {s.creador.redes.filter((r) => !r.verificadoAt).map((r) => (
                   <li key={r.url}>
                     <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">{REDES[r.red] ?? r.red}</a>
                     {r.seguidoresDeclarados != null && ` · ${r.seguidoresDeclarados.toLocaleString('es-AR')} seguidores declarados (${new Date(r.declaradoAt).toLocaleDateString('es-AR')})`}

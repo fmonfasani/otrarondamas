@@ -44,6 +44,13 @@ export default function Privacidad() {
           publicaciones, tus amigos ni tus mensajes, y no publicamos nada en tu nombre.
         </li>
         <li>
+          <b>Instagram de los creadores:</b> si creás contenido y conectás tu Instagram, recibimos tu
+          usuario, nombre, foto, biografía, sitio web, tipo de cuenta y cuántos seguidores, seguidos
+          y publicaciones tenés. Se muestran en tu vidriera de creador y los volvemos a leer una vez
+          por día para que estén al día. No leemos tus mensajes ni tus publicaciones, y no publicamos
+          nada en tu nombre.
+        </li>
+        <li>
           <b>Clientes de cada tienda:</b> nombre, email, teléfono, dirección de entrega, pedidos,
           compras, devoluciones y los mensajes que intercambian con el comercio.
         </li>
@@ -86,7 +93,7 @@ export default function Privacidad() {
           <b>Google</b> (solo si elegís ingresar con Google).
         </li>
         <li>
-          <b>Meta</b> (solo si elegís continuar con Facebook).
+          <b>Meta</b> (solo si elegís continuar con Facebook o conectar tu Instagram).
         </li>
       </ul>
       <p>
@@ -98,7 +105,8 @@ export default function Privacidad() {
       <p>
         Mientras la cuenta o el comercio estén activos y el tiempo que exijan las obligaciones
         legales. El registro de auditoría se conserva cinco años. Las copias de seguridad se
-        renuevan periódicamente.
+        renuevan periódicamente. Lo que trajo Instagram se borra cuando lo desconectás en Wapsell,
+        cuando quitás a Wapsell desde Instagram o cuando borrás tu cuenta.
       </p>
 
       <h2>6. Seguridad</h2>
@@ -110,9 +118,9 @@ export default function Privacidad() {
 
       <h2>7. Tus derechos</h2>
       <p>
-        Podés borrar tu cuenta para comprar, con los datos que nos dieron Google o Facebook, desde{' '}
-        <a href="/cuenta/eliminar">Eliminar mi cuenta</a>. También podés pedir acceso, rectificación,
-        actualización o supresión de tus datos escribiendo a{' '}
+        Podés borrar tu cuenta para comprar y crear contenido, con los datos que nos dieron Google,
+        Facebook o Instagram, desde <a href="/cuenta/eliminar">Eliminar mi cuenta</a>. También podés
+        pedir acceso, rectificación, actualización o supresión de tus datos escribiendo a{' '}
         <a href="mailto:admin@wapsell.com">admin@wapsell.com</a>. Si sos cliente de una tienda,
         también podés pedírselo directamente al comercio. Respondemos dentro de los plazos de la Ley
         25.326. La Agencia de Acceso a la Información Pública, órgano de control de la ley, atiende

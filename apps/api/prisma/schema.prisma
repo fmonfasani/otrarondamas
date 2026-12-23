@@ -3608,6 +3608,7 @@ model CreatorProfile {
   updatedAt            DateTime               @updatedAt
   User                 User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
   CreatorSocialLink    CreatorSocialLink[]
+  CreatorInstagram     CreatorInstagram?
   CreatorService       CreatorService[]
   CreatorPortfolioItem CreatorPortfolioItem[]
   CreatorRubro         CreatorRubro[]
@@ -3615,7 +3616,8 @@ model CreatorProfile {
   CreatorBookmark      CreatorBookmark[]
 }
 
-/// SSD-CRE-001 — a social network of the creator; followers are declared, never verified (D-CRE-05). Type P.
+/// SSD-CRE-001 — a social network of the creator; followers are declared, except those Instagram gives
+/// once it is connected (D-CRE-05 B, OR-B4-061). Type P.
 model CreatorSocialLink {
   id                   String         @id @default(uuid())
   userId               String
@@ -3625,10 +3627,39 @@ model CreatorSocialLink {
   url                  String
   seguidoresDeclarados Int?
   declaradoAt          DateTime       @default(now())
+  /// Set only by CreatorInstagram: the followers are what Instagram said that day.
+  verificadoAt         DateTime?
   CreatorProfile       CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
 
   @@unique([userId, red, url])
   @@index([userId])
+}
+
+/// OR-B4-061 — the professional Instagram a creator connected: what Instagram says of it, never
+/// typed. Disconnecting (here, in Instagram, or deleting the account) deletes the row. Type P.
+model CreatorInstagram {
+  userId         String         @id
+  /// The two ids Meta uses for the account; its deletion notice may carry either. Never shown.
+  instagramId    String         @unique
+  appUserId      String?        @unique
+  usuario        String
+  nombre         String         @default("")
+  biografia      String         @default("")
+  web            String?
+  /// As Instagram names it: BUSINESS | MEDIA_CREATOR.
+  tipo           String         @default("")
+  seguidores     Int?
+  seguidos       Int?
+  publicaciones  Int?
+  /// A stored copy (`perfiles/...`), never Instagram's link, which expires.
+  fotoKey        String?
+  /// Sealed (AES-256-GCM). Only to read these same data again.
+  tokenCifrado   String
+  /// In the past: Instagram wants the person to connect again.
+  tokenVenceAt   DateTime
+  conectadoAt    DateTime       @default(now())
+  actualizadoAt  DateTime
+  CreatorProfile CreatorProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
 }
 
 /// SSD-CRE-001 — what the creator offers, with an informative «from $» price (BR-CRE-004). Type P.

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { INSTAGRAM_CARD, NETWORKS_ORDER, instagramCard } from './instagram-card';
 
 /**
  * SSD-PRF-001 R-RED-009 — the read-only port for what crosses people: the public profile by
@@ -33,9 +34,16 @@ export class PublicProfileReader {
                 aceptaPropuestas: true,
                 CreatorRubro: { select: { Rubro: { select: { id: true, nombre: true } } } },
                 CreatorSocialLink: {
-                  select: { red: true, url: true, seguidoresDeclarados: true, declaradoAt: true },
-                  orderBy: { declaradoAt: 'asc' },
+                  select: {
+                    red: true,
+                    url: true,
+                    seguidoresDeclarados: true,
+                    declaradoAt: true,
+                    verificadoAt: true,
+                  },
+                  orderBy: NETWORKS_ORDER,
                 },
+                CreatorInstagram: { select: INSTAGRAM_CARD },
                 CreatorService: {
                   where: { activo: true },
                   select: {
@@ -63,7 +71,8 @@ export class PublicProfileReader {
     const insignias = profile.User.UserCapability.map((c) => c.tipo);
     const showcase = profile.User.CreatorProfile;
     // SSD-CRE-001 BR-CRE-001/010: only a PUBLICADO showcase of an ACTIVA creator. Blocks, ids and
-    // photo keys never leave; followers are shown as declared, with their date (BR-CRE-003).
+    // photo keys never leave; followers are shown as declared, or as Instagram gave them, with
+    // their date (BR-CRE-003).
     const creador =
       showcase?.estado === 'PUBLICADO' && insignias.includes('CREADOR')
         ? {
@@ -72,6 +81,7 @@ export class PublicProfileReader {
             aceptaPropuestas: showcase.aceptaPropuestas,
             rubros: showcase.CreatorRubro.map((r) => r.Rubro),
             redes: showcase.CreatorSocialLink,
+            instagram: showcase.CreatorInstagram && instagramCard(showcase.CreatorInstagram),
             servicios: showcase.CreatorService.map((x) => ({
               ...x,
               precioDesde: x.precioDesde?.toFixed(2) ?? null,
@@ -115,6 +125,48 @@ export class PublicProfileReader {
       reservedFor: reserved && reserved.liberaAt > now ? reserved.userId : null,
       storeId: store?.id ?? null,
     };
+  }
+
+  /** The photo of the Instagram connected to a showcase that anyone can see (same rule as above). */
+  async instagramPhoto(alias: string) {
+    const found = await this.prisma.creatorInstagram.findFirst({
+      where: {
+        CreatorProfile: {
+          estado: 'PUBLICADO',
+          User: {
+            NetworkProfile: { is: { alias, visibilidad: 'PUBLICO', estado: 'ACTIVO' } },
+            UserCapability: { some: { tipo: 'CREADOR', estado: 'ACTIVA' } },
+          },
+        },
+      },
+      select: { fotoKey: true },
+    });
+    return found?.fotoKey ?? null;
+  }
+
+  /** Who connected this Instagram, by either of Meta's two ids: only for Meta's own notices. */
+  async instagramOwner(metaId: string) {
+    const found = await this.prisma.creatorInstagram.findFirst({
+      where: { OR: [{ instagramId: metaId }, { appUserId: metaId }] },
+      select: { userId: true },
+    });
+    return found?.userId ?? null;
+  }
+
+  /** Whose Instagram was last read before `before` and can still be read, the oldest first. */
+  async instagramDue(before: Date, now: Date) {
+    const rows = await this.prisma.creatorInstagram.findMany({
+      where: {
+        actualizadoAt: { lt: before },
+        tokenVenceAt: { gt: now },
+        CreatorProfile: {
+          User: { UserCapability: { some: { tipo: 'CREADOR', estado: 'ACTIVA' } } },
+        },
+      },
+      select: { userId: true },
+      orderBy: { actualizadoAt: 'asc' },
+    });
+    return rows.map((r) => r.userId);
   }
 
   /** D-PRF-04 A: the store slug can be the alias of one of that store's owners. */
