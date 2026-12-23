@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router';
 import { Home, LayoutGrid, MessageCircle, ShoppingBag, ShoppingCart, Store, UserRound } from 'lucide-react';
+import { useCartSummary } from '~/hooks/useCartSummary';
 
 /**
  * App Cliente — root destinations, decision D01 of Wapsell_Cliente_02_Pantallas_UX_UI_v2 (Owner,
@@ -56,6 +57,7 @@ export function creatorTabOf(pathname: string): CreatorTab | null {
 
 export function CustomerNav() {
   const { pathname } = useLocation();
+  const { count } = useCartSummary();
   const creator = creatorTabOf(pathname);
   const active = creator ?? customerTabOf(pathname);
   if (!active) return null;
@@ -72,11 +74,22 @@ export function CustomerNav() {
               aria-current={id === active ? 'page' : undefined}
             >
               <Icon size={22} strokeWidth={id === active ? 2.4 : 1.8} aria-hidden="true" />
+              {id === 'carrito' && count > 0 ? <CartCount count={count} /> : null}
               <span>{label}</span>
             </Link>
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** How many products the cart has, from any store (OR-B4-063). */
+function CartCount({ count }: Readonly<{ count: number }>) {
+  return (
+    <span className="wc-nav__count">
+      {count > 99 ? '99+' : count}
+      <span className="wk-hidden"> {count === 1 ? 'producto' : 'productos'} en el</span>
+    </span>
   );
 }

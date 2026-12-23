@@ -9,6 +9,7 @@ import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
 import { contactText, inputDateTime, scheduledLabel, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
+import { rememberAdded } from '~/utils/cart-storage';
 import { trackP02 } from '~/utils/tiendas';
 import {
   EmojiButton,
@@ -123,7 +124,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return data({ store, customer: { nombre: customer.nombre }, chat, scheduled, polls, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-      throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
+      // `error`: the account page asks instead of coming in by itself, or the two would go in circles.
+      throw redirect(`/tienda/${slug}/cuenta?volver=${chatBack(request)}&error=sesion`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
     }
     return data({
       store,
@@ -300,6 +302,10 @@ export default function CustomerChat() {
   };
   const send = useFetcher<typeof action>();
   const cart = useFetcher<typeof action>();
+  // OR-B4-063: the number on the bar counts it too.
+  useEffect(() => {
+    if (cart.data?.ok && cart.data.added) rememberAdded(store.slug, { productoId: cart.data.added });
+  }, [cart.data, store.slug]);
   const upload = useFetcher<{ ok: boolean; message: string }>();
   const [menuOpen, setMenuOpen] = useState(false);
   // E6b: the store's profile sheet and «+ Productos».

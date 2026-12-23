@@ -41,6 +41,11 @@ export type CartLine = {
   presentacionId?: string | null;
   presentacion?: string | null;
   factor?: number;
+  /** Its photo and the name of its store, to show the line before the store answers. */
+  foto?: string | null;
+  tienda?: string;
+  /** Added with «+» without seeing the cart: these add to what the account already has. */
+  sumar?: boolean;
 };
 
 /** F1d — a presentation as the product page offers it. */
@@ -67,7 +72,8 @@ export type ServerCart = {
   }>;
 };
 
-const MAX_LINES = 50;
+/** Lines a store's cart holds, as the API checks them. */
+export const MAX_LINES = 50;
 
 /** Lines of the customer's cart on the server. */
 export function linesFromServer(cart: ServerCart | null | undefined): CartLine[] {
@@ -91,12 +97,16 @@ export function linesFromServer(cart: ServerCart | null | undefined): CartLine[]
 }
 
 /**
- * Cart after signing in: what was picked before signing in wins for the same product,
- * and anything else already saved in the account is kept.
+ * The cart of a store: what the account has saved, with what this browser holds on top. A line of
+ * the browser is the quantity the customer last saw, so it wins for the same product; one added
+ * with «+», without seeing the cart, adds to it (OR-B4-063).
  */
 export function mergeCarts(browser: CartLine[], server: CartLine[]): CartLine[] {
   const merged = new Map(server.map((line) => [lineKey(line), line]));
-  for (const line of browser) merged.set(lineKey(line), line);
+  for (const { sumar, ...line } of browser) {
+    const saved = sumar ? (merged.get(lineKey(line))?.cantidad ?? 0) : 0;
+    merged.set(lineKey(line), { ...line, cantidad: saved + line.cantidad });
+  }
   return [...merged.values()];
 }
 
@@ -111,11 +121,16 @@ export function withCatalogPrices(lines: CartLine[], products: StoreProduct[]): 
   });
 }
 
+/** One of this product, or one of the presentation when given, as a line of the cart. */
+export function newLine({ productoId, nombre, precio, foto }: StoreProduct, presentation?: StorePresentation | null): CartLine {
+  const line: CartLine = { productoId, nombre, precio, cantidad: 1, foto };
+  if (!presentation) return line;
+  return { ...line, precio: presentation.precio, presentacionId: presentation.presentacionId, presentacion: presentation.nombre, factor: presentation.factor };
+}
+
 /** Adds one unit, or one of the presentation when given; never past the product's stock. */
 export function addToCart(lines: CartLine[], product: StoreProduct, presentation?: StorePresentation | null): CartLine[] {
-  const fresh: CartLine = presentation
-    ? { productoId: product.productoId, nombre: product.nombre, precio: presentation.precio, cantidad: 1, presentacionId: presentation.presentacionId, presentacion: presentation.nombre, factor: presentation.factor }
-    : { productoId: product.productoId, nombre: product.nombre, precio: product.precio, cantidad: 1 };
+  const fresh = newLine(product, presentation);
   const key = lineKey(fresh);
   const usedElsewhere = lines.filter((line) => line.productoId === product.productoId && lineKey(line) !== key).reduce((sum, line) => sum + baseUnits(line), 0);
   const factor = fresh.factor ?? 1;
@@ -143,7 +158,7 @@ export type DraftLine = CartLine & {
   importe: number;
 };
 
-const FEW_LEFT = 5;
+export const FEW_LEFT = 5;
 
 export function draftLines(lines: CartLine[], products: StoreProduct[]): DraftLine[] {
   const byId = new Map(products.map((p) => [p.productoId, p]));
@@ -198,32 +213,25 @@ export function parseItems(raw: FormDataEntryValue | null): CartItemInput[] | nu
   return items;
 }
 
+/** The items of a cart as a form sends them; the other side of {@link parseItems}. */
+export const itemsJson = (lines: CartLine[]) =>
+  JSON.stringify(lines.map(({ productoId, cantidad, presentacionId }) => (presentacionId ? { productoId, cantidad, presentacionId } : { productoId, cantidad })));
+
+/** Saves the cart of a store in the account of the customer signed in there. */
+export async function saveStoreCart(slug: string, lines: CartLine[]) {
+  const response = await fetch(`/tienda/${encodeURIComponent(slug)}/carrito`, {
+    method: 'POST',
+    body: new URLSearchParams({ items: itemsJson(lines) }),
+    keepalive: true,
+  });
+  if (!response.ok) throw new Error(`Cart ${response.status}`);
+}
+
 /** Up to two initials for the store's mark ("Otra Ronda Más" → "OR"). */
 export function storeMark(nombre: string): string {
   const words = nombre.trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2);
   return letters.toUpperCase();
-}
-
-/** Browser storage key of the cart of one store (a visitor without an account). */
-export const cartStorageKey = (slug: string) => `wapsell-cart:${slug}`;
-
-export function readStoredCart(slug: string): CartLine[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem(cartStorageKey(slug)) ?? '[]');
-    return Array.isArray(value) ? (value as CartLine[]).filter((line) => line?.productoId && line.cantidad > 0) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function writeStoredCart(slug: string, lines: CartLine[]) {
-  try {
-    if (lines.length) window.localStorage.setItem(cartStorageKey(slug), JSON.stringify(lines));
-    else window.localStorage.removeItem(cartStorageKey(slug));
-  } catch {
-    // Private mode or blocked storage: the cart just lives in memory.
-  }
 }
 
 /** Order states after the Business confirmed it: from here it can be paid online (OR-B4-032). */

@@ -101,6 +101,9 @@
 .wx-fav { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--wx-muted); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); cursor: pointer; }
 .wx-fav.is-on { color: var(--status-danger-fg); }
 .wx-pcard.is-gone .wx-product { opacity: 0.6; }
+/* OR-B4-063 — «+» on the corner of the photo: a box as tall as the photo, so it lands there whatever the text below takes. */
+.wx-pcard__add { position: absolute; z-index: 2; top: 0; left: 0; right: 0; display: flex; align-items: flex-end; justify-content: flex-end; height: 140px; padding: 0 3px 1px 0; box-sizing: border-box; pointer-events: none; }
+.wx-pcard__add > * { pointer-events: auto; }
 .wx-gone { color: var(--wx-muted); font-size: 13px; font-weight: 600; }
 .wx-top__actions { display: flex; align-items: center; gap: 8px; }
 .wx-account--icon { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
@@ -158,16 +161,15 @@
 .wx-zone svg { flex: none; }
 .wx-zone svg:first-child { color: var(--wx-orange); }
 .wx-again { margin: 0; list-style: none; }
-.wx-again a { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 220px; height: 100%; min-height: 56px; padding: 8px 14px; border: 1px solid var(--wx-line); border-radius: 14px; background: var(--surface-card); color: var(--wx-ink); text-decoration: none; }
-.wx-again a > span { display: grid; min-width: 0; }
+.wx-again > li { display: flex; flex: none; align-items: center; gap: 4px; box-sizing: border-box; width: 240px; min-height: 60px; padding: 6px 6px 6px 14px; border: 1px solid var(--wx-line); border-radius: 14px; background: var(--surface-card); }
+.wx-again a { display: grid; flex: 1; align-content: center; min-width: 0; min-height: 46px; color: var(--wx-ink); text-decoration: none; }
 .wx-again b, .wx-again small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-again b { font-size: 14px; }
 .wx-again small { color: var(--wx-muted); font-size: 12.5px; }
-.wx-again svg { flex: none; color: var(--wx-orange); }
 /* The row of stores spans the grid; the products after it fill the gap it would leave before. */
 .wx-showcase { grid-auto-flow: row dense; transition: opacity 0.15s; }
 .wx-showcase.is-busy { opacity: 0.45; }
-.wx-showcase .wx-product__photo { height: auto; aspect-ratio: 1; }
+.wx-showcase .wx-product__photo, .wx-showcase .wx-pcard__add { height: auto; aspect-ratio: 1; }
 .wx-showcase__row { grid-column: 1 / -1; min-width: 0; margin: 0 -16px; padding-bottom: 14px; }
 .wx-loadmore { display: grid; justify-items: center; gap: 10px; padding: 22px 16px 0; color: var(--wx-muted); font-size: 13.5px; text-align: center; }
 .wx-loadmore p { margin: 0; }
@@ -201,7 +203,6 @@
 .wx-list__row { display: flex; flex: 1; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .wx-list__text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
 .wx-list__text small { color: var(--wx-muted); font-size: 12.5px; }
-.wx-list__add { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--wx-orange); color: var(--on-action-primary); }
 .wx-empty a { color: var(--wx-orange); font-weight: 700; }
 
 /* I06 «Tu zona». */

@@ -10,6 +10,7 @@ import { ProfilePhotoField } from '~/components/profile/ProfilePhotoField';
 import { getApiBaseUrl } from '~/services/api.server';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { buyerApi, buyerSignOutCookie, getBuyer } from '~/services/buyer-session.server';
+import { signOutCookie } from '~/services/customer-session.server';
 import { startChoiceCookie } from '~/utils/entrada';
 
 export const meta: MetaFunction = () => [{ title: 'Mi perfil · Wapsell' }];
@@ -107,6 +108,8 @@ export async function action({ request }: ActionFunctionArgs) {
     return data<PhotoResult>({ ok: true, message: 'Listo, guardamos tu foto.' });
   }
   const headers = new Headers({ 'Set-Cookie': await buyerSignOutCookie(request) });
+  // The store that was open came in with this account.
+  headers.append('Set-Cookie', await signOutCookie(request));
   headers.append('Set-Cookie', startChoiceCookie(null));
   return redirect('/inicio', { headers });
 }

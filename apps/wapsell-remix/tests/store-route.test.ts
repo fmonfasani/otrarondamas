@@ -3,6 +3,7 @@ import type { ActionFunctionArgs } from 'react-router';
 import { formBody, ok, runRoute, toResponse } from './helpers/route';
 import { action as storeAction, loader as storeLoader } from '../app/routes/_customer.tienda_.$slug';
 import { action as accountAction, afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
+import { action as cartAction } from '../app/routes/_customer.tienda_.$slug_.carrito';
 import { action as chatAction } from '../app/routes/_customer.tienda_.$slug_.chat';
 import { signInCookie } from '../app/services/customer-session.server';
 import { linesFromServer, mergeCarts, parseItems, storeMark, type CartLine } from '../app/utils/store';
@@ -92,12 +93,24 @@ describe('store routes', () => {
       .mockResolvedValueOnce(ok({ id: 'cart-1', CartItem: [] }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(ok({ id: 'item-1' }));
-    await post(storeAction, '/tienda/demo', [['intent', 'sync'], ['items', '[{"productoId":"p","cantidad":3}]']], await customerCookie());
+    const saved = await post(cartAction, '/tienda/demo/carrito', [['items', '[{"productoId":"p","cantidad":3}]']], await customerCookie());
+    expect(saved.status).toBe(200);
     expect(api.mock.calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual([
       'POST http://api.test/cart',
       'DELETE http://api.test/cart/cart-1',
       'POST http://api.test/cart/cart-1/items',
     ]);
+  });
+
+  it('saves nothing without an account in that store, or when the cart is not readable', async () => {
+    const items: Array<[string, string]> = [['items', '[{"productoId":"p","cantidad":3}]']];
+    expect((await post(cartAction, '/tienda/demo/carrito', items)).status).toBe(401);
+    expect((await post(cartAction, '/tienda/demo/carrito', items, await customerCookie('otra'))).status).toBe(401);
+    expect((await post(cartAction, '/tienda/demo/carrito', [['items', 'no json']], await customerCookie())).status).toBe(400);
+    expect(api).not.toHaveBeenCalled();
+    // The browser keeps its copy while the answer is not a 200.
+    api.mockResolvedValueOnce(new Response('{"message":"Sin stock"}', { status: 409 }));
+    expect((await post(cartAction, '/tienda/demo/carrito', items, await customerCookie())).status).toBe(409);
   });
 
   it('signs in through the store of the slug and returns to the cart', async () => {

@@ -158,7 +158,8 @@ describe('practical store routes', () => {
       { method: 'POST', body: new URLSearchParams({ cantidad: '2' }), headers: { Cookie: cookie } },
       { slug: 'demo', id: 'p1' },
     );
-    await expect(added.json()).resolves.toEqual({ ok: true, message: '' });
+    // What was added comes back, so the bar counts it (OR-B4-063).
+    await expect(added.json()).resolves.toEqual({ ok: true, message: '', added: { productoId: 'p1', presentacionId: null } });
     expect(api.mock.calls[1][0]).toBe('http://api.test/cart/cart-1/items');
     expect(api.mock.calls[1][1]?.body).toBe(JSON.stringify({ productoId: 'p1', cantidad: 2 }));
   });

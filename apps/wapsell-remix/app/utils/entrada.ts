@@ -24,6 +24,29 @@ export function startChoiceOf(cookieHeader: string | null): StartChoice | null {
 export const startChoiceCookie = (choice: StartChoice | null) =>
   `${START_COOKIE}=${choice ?? ''}; Path=/; Max-Age=${choice ? 60 * 60 * 24 * 365 : 0}; SameSite=Lax; Secure; HttpOnly`;
 
+/**
+ * OR-B4-063 — the customer place someone was going to when asked to sign in. Google, Facebook and
+ * the link of the email come back without it, so it waits half an hour in this browser, and
+ * /inicio, where they all end, goes on to it. Null (or any other place) forgets it.
+ */
+const RETURN_COOKIE = 'wapsell_volver';
+const isReturnPlace = (value: string) => CUSTOMER_PATH.test(value) && !value.startsWith('/inicio');
+
+export function returnPlaceCookie(place: string | null) {
+  const kept = place && isReturnPlace(place) ? encodeURIComponent(place) : '';
+  return `${RETURN_COOKIE}=${kept}; Path=/; Max-Age=${kept ? 60 * 30 : 0}; SameSite=Lax; Secure; HttpOnly`;
+}
+
+export function returnPlaceOf(cookieHeader: string | null): string | null {
+  const value = /(?:^|;\s*)wapsell_volver=([^;]+)/.exec(cookieHeader ?? '')?.[1] ?? '';
+  try {
+    const place = decodeURIComponent(value);
+    return isReturnPlace(place) ? place : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Where a customer goes after choosing «Comprar» (only their home or a store, nothing else). */
 export const buyerHome = (value: string | null | undefined) =>
   value && CUSTOMER_PATH.test(value) ? value : '/explorar';

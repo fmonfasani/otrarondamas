@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { AddButton } from '~/components/cart/AddButton';
 import { FavoriteButton } from './FavoriteButton';
 import { formatMoney } from '~/utils/format';
 import { productPhoto, storeCover, storeLine, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
@@ -64,8 +65,9 @@ export function StoreGrid({ stores }: Readonly<{ stores: ExplorerStore[] }>) {
 
 /**
  * A product of any store. `fav` adds the ♥ (step 3b): `on` when the buyer has it, `signedIn`
- * false sends the visitor to sign in first. The ♥ sits beside the link, never inside it. `eager`
- * is for the first ones on the screen, whose photo should not wait.
+ * false sends the visitor to sign in first. The «+» puts it in the cart from here (OR-B4-063). Both
+ * sit beside the link, never inside it. `eager` is for the first ones on the screen, whose photo
+ * should not wait.
  */
 export function ProductCard({
   product,
@@ -93,6 +95,9 @@ export function ProductCard({
         </small>
       </span>
       </Link>
+      <span className="wx-pcard__add">
+        <AddButton product={product} />
+      </span>
     </div>
   );
 }

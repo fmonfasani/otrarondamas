@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
-import { ChevronDown, Heart, MapPin, Plus, Tag } from 'lucide-react';
+import { ChevronDown, Heart, MapPin, Tag } from 'lucide-react';
+import { AddButton } from '~/components/cart/AddButton';
+import { formatMoney } from '~/utils/format';
 import { fold, loginTo, type ExplorerFound, type ExplorerSearchResult } from '~/utils/explorer';
 import { initials, showingHref, type Showing } from '~/utils/home';
 import { productLink, type FrequentProduct } from '~/utils/purchases';
@@ -48,7 +50,7 @@ export function HomeTop({ nombre, zona }: Readonly<{ nombre: string | null; zona
   );
 }
 
-/** «Todo», «Ofertas» and the categories: a tap changes the products below, on the same page. */
+/** The row that chooses: all, only offers, or one category. The products below change on the same page. */
 export function Picks({
   showing,
   categorias,
@@ -89,7 +91,7 @@ export function Picks({
   );
 }
 
-/** I05 — what the customer buys again and again; each one opens the product, at today's price. */
+/** I05 — what the customer buys again and again, at today's price: «+» puts it in the cart. */
 export function BuyAgain({ products }: Readonly<{ products: FrequentProduct[] }>) {
   if (products.length === 0) return null;
   return (
@@ -104,12 +106,13 @@ export function BuyAgain({ products }: Readonly<{ products: FrequentProduct[] }>
         {products.map((f) => (
           <li key={`${f.tienda.slug}-${f.productoId}`}>
             <Link to={productLink(f)} onClick={() => trackP02('home_recent_purchase_selected', { tipo: 'frecuente', origen: 'inicio' })}>
-              <span>
-                <b>{f.nombre}</b>
-                <small>{f.tienda.nombre}</small>
-              </span>
-              <Plus size={18} aria-hidden="true" />
+              <b>{f.nombre}</b>
+              <small>
+                {f.precio === null ? null : `${formatMoney(f.precio)} · `}
+                {f.tienda.nombre}
+              </small>
             </Link>
+            {f.precio === null ? null : <AddButton product={{ ...f, precio: f.precio }} />}
           </li>
         ))}
       </ul>

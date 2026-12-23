@@ -17,6 +17,9 @@ export type FrequentProduct = {
   veces: number;
   ultimaAt: string;
   disponible: boolean;
+  /** Today's; null when the store could not be read. */
+  precio: string | null;
+  foto: string | null;
 };
 export type Purchases = { recientes: RecentPurchase[]; frecuentes: FrequentProduct[] };
 export const EMPTY_PURCHASES: Purchases = { recientes: [], frecuentes: [] };

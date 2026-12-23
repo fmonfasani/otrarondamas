@@ -118,11 +118,12 @@ describe('Inicio, products first', () => {
 
   it('for someone signed in: what they buy again, their favorites and their profile', async () => {
     const session = (await buyerSignInCookie(new Request('http://app.test'), { accessToken: 'jwt', comprador: { nombre: 'Ana Pérez', email: 'ana@test' } })).split(';')[0];
-    const again = (n: number, disponible = true) => ({ productoId: `r${n}`, nombre: `Repetido ${n}`, tienda: { nombre: 'Almacén Lucía', slug: 'lucia' }, veces: 3, ultimaAt: '', disponible });
+    const again = (n: number, disponible = true) => ({ productoId: `r${n}`, nombre: `Repetido ${n}`, tienda: { nombre: 'Almacén Lucía', slug: 'lucia' }, veces: 3, ultimaAt: '', disponible, precio: '900.00', foto: null });
     answers['/auth/comprador/compras'] = () => reply({ recientes: [], frecuentes: [again(1), again(2, false)] });
     answers['/auth/comprador/favoritos/ids'] = () => reply({ ids: ['p1'] });
     const html = await page('/explorar', session);
     expect(html).toContain('href="/tienda/lucia/producto/r1"');
+    expect(html).toContain('aria-label="Agregar Repetido 1 al carrito"');
     expect(html).not.toContain('Repetido 2');
     expect(html).toContain('href="/para-vos"');
     expect(html).toContain('aria-label="Quitar Producto 1 de favoritos"');

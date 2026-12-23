@@ -11,7 +11,7 @@ import { AuthShell } from '~/components/auth/AuthShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
-import { buyerHome } from '~/utils/entrada';
+import { buyerHome, returnPlaceCookie } from '~/utils/entrada';
 
 export const meta: MetaFunction = () => [{ title: '¿Cómo querés entrar? · Wapsell' }];
 
@@ -44,7 +44,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // «Comprar en Wapsell» from the panel, already joined: straight to the stores.
   if (url.searchParams.get('como') === 'cliente' && link?.estado === 'unida') {
     const login = await apiRequest<BuyerLogin>(token, '/auth/comprador/vinculo/entrar', { method: 'POST' });
-    throw redirect(volver, { headers: { 'Set-Cookie': await buyerSignInCookie(request, login) } });
+    throw redirect(volver, { headers: await enteringAsCustomer(request, login) });
   }
   return data({
     nombre: String(me?.nombre ?? ''),
@@ -70,13 +70,20 @@ export async function action({ request }: ActionFunctionArgs) {
       intent === 'clave' ? '/auth/comprador/vinculo/clave' : intent === 'crear' ? '/auth/comprador/vinculo/crear' : '/auth/comprador/vinculo/entrar';
     const body = intent === 'clave' ? JSON.stringify({ password: String(form.get('password') ?? '') }) : undefined;
     const login = await apiRequest<BuyerLogin>(token, path, { method: 'POST', body });
-    const headers = new Headers({ 'Set-Cookie': await buyerSignInCookie(request, login) });
+    const headers = await enteringAsCustomer(request, login);
     headers.append('Set-Cookie', rememberChoice('cliente'));
     return redirect(volver, { headers });
   } catch (error) {
     if (error instanceof ApiError) return data({ error: error.message }, { status: error.status });
     throw error;
   }
+}
+
+/** The customer session; they go straight to where they were going, so nothing is left waiting. */
+async function enteringAsCustomer(request: Request, login: BuyerLogin) {
+  const headers = new Headers({ 'Set-Cookie': await buyerSignInCookie(request, login) });
+  headers.append('Set-Cookie', returnPlaceCookie(null));
+  return headers;
 }
 
 export default function Entrar() {

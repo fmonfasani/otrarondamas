@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { data, redirect, Link, useLoaderData, useSearchParams, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { ChevronRight, Plus, ShoppingBag } from 'lucide-react';
+import { ChevronRight, ShoppingBag } from 'lucide-react';
+import { AddButton } from '~/components/cart/AddButton';
 import { buyerApi, getBuyer } from '~/services/buyer-session.server';
 import { formatMoney } from '~/utils/format';
 import { orderStateLabel, orderTitle } from '~/utils/order-card';
-import { EMPTY_PURCHASES, PURCHASE_TABS, itemsSummary, orderLink, productLink, type Purchases } from '~/utils/purchases';
+import { EMPTY_PURCHASES, PURCHASE_TABS, itemsSummary, orderLink, productLink, type FrequentProduct, type Purchases } from '~/utils/purchases';
 import { trackP02 } from '~/utils/tiendas';
 import explorerStyles from '../styles/explorer.css?url';
 
@@ -13,8 +14,8 @@ export const meta: MetaFunction = () => [{ title: 'Mis compras · Wapsell' }];
 
 /**
  * App Cliente — «Mis compras» (Inicio I05): what the buyer buys often and their latest orders, in
- * every store (GET /auth/comprador/compras, read-only). «Repetir» opens the product as it is today,
- * so price and stock are the store's current ones; the old order is never copied into a cart.
+ * every store (GET /auth/comprador/compras, read-only). «+» puts a product in the cart as it is
+ * today, at the store's current price (OR-B4-063); the old order is never copied into a cart.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
@@ -61,23 +62,14 @@ export default function Page() {
             <ul className="wx-list">
               {compras.frecuentes.map((f) => (
                 <li key={`${f.tienda.slug}-${f.productoId}`}>
-                  <div className="wx-list__text">
-                    <strong>{f.nombre}</strong>
-                    <small>
-                      {f.tienda.nombre} · {f.veces} veces
-                      {f.disponible ? '' : ' · no disponible hoy'}
-                    </small>
-                  </div>
                   {f.disponible ? (
-                    <Link
-                      to={productLink(f)}
-                      className="wx-list__add"
-                      aria-label={`Volver a comprar ${f.nombre} en ${f.tienda.nombre}`}
-                      onClick={() => trackP02('home_recent_purchase_selected', { tipo: 'frecuente' })}
-                    >
-                      <Plus size={18} aria-hidden="true" />
+                    <Link to={productLink(f)} className="wx-list__row" onClick={() => trackP02('home_recent_purchase_selected', { tipo: 'frecuente' })}>
+                      <Frequent product={f} />
                     </Link>
-                  ) : null}
+                  ) : (
+                    <Frequent product={f} />
+                  )}
+                  {f.disponible && f.precio !== null ? <AddButton product={{ ...f, precio: f.precio }} /> : null}
                 </li>
               ))}
             </ul>
@@ -114,6 +106,19 @@ export default function Page() {
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+function Frequent({ product: { nombre, tienda, veces, disponible, precio } }: Readonly<{ product: FrequentProduct }>) {
+  return (
+    <div className="wx-list__text">
+      <strong>{nombre}</strong>
+      <small>
+        {tienda.nombre} · {veces} veces
+        {disponible ? '' : ' · no disponible hoy'}
+      </small>
+      {disponible && precio !== null ? <strong>{formatMoney(precio)}</strong> : null}
     </div>
   );
 }

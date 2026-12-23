@@ -19,7 +19,7 @@ import {
 } from '~/services/auth.server';
 import { deviceFrom } from '~/services/mfa.server';
 import { buyerApi, buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
-import { buyerHome, workDestination } from '~/utils/entrada';
+import { buyerHome, returnPlaceCookie, workDestination } from '~/utils/entrada';
 
 /** Where a buyer may be sent after signing in: their home or a store, nothing else. */
 function buyerDestination(redirectTo: string | null) {
@@ -31,17 +31,21 @@ export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getSession(request.headers.get('Cookie'));
+  const redirectTo = new URL(request.url).searchParams.get('redirectTo');
   if (session.get('jwt')) {
-    const redirectTo = new URL(request.url).searchParams.get('redirectTo');
     // Already in with the work account and going to a customer place: enter as a customer, or the
     // place would send them back here.
     return redirect(redirectTo ? workDestination(redirectTo, null) : '/panel');
   }
-  // Each one only once it is configured for this deployment.
-  return data({
-    google: process.env.GOOGLE_LOGIN_ENABLED === '1',
-    facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1',
-  });
+  return data(
+    {
+      // Each one only once it is configured for this deployment.
+      google: process.env.GOOGLE_LOGIN_ENABLED === '1',
+      facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1',
+    },
+    // For whoever goes on with Google, Facebook or a new account.
+    redirectTo ? { headers: { 'Set-Cookie': returnPlaceCookie(redirectTo) } } : undefined,
+  );
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -95,9 +99,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // ADR-IDN-008: the same entry signs in the universal buyer.
     const buyer = await buyerApi<BuyerLogin>('/login', { method: 'POST', body: { email, password } });
     if (buyer.ok) {
-      return redirect(buyerDestination(new URL(request.url).searchParams.get('redirectTo')), {
-        headers: { 'Set-Cookie': await buyerSignInCookie(request, buyer.data) },
-      });
+      const headers = new Headers({ 'Set-Cookie': await buyerSignInCookie(request, buyer.data) });
+      const redirectTo = new URL(request.url).searchParams.get('redirectTo');
+      // They go straight there: nothing is left waiting.
+      if (redirectTo) headers.append('Set-Cookie', returnPlaceCookie(null));
+      return redirect(buyerDestination(redirectTo), { headers });
     }
     return data({ error: 'El correo o la contraseña no son correctos.', email }, { status: 400 });
   }
