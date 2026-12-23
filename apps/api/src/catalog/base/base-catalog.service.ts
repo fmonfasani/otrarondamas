@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../../prisma/company-scoped-prisma.service';
 import { PAGE_SIZE, itemFields, shown, summary } from './base-catalog.shared';
+import { previewDestinations } from './base-catalog-equivalences';
 
 /**
  * F1e E1 — a business browses the published base catalogs through its own scoped client
@@ -42,6 +43,8 @@ export class BaseCatalogService {
             OR: [
               { nombre: { contains: q, mode: 'insensitive' } },
               { marca: { contains: q, mode: 'insensitive' } },
+              { fabricante: { contains: q, mode: 'insensitive' } },
+              { codigoFabricante: q },
               { gtin: q },
             ],
           }
@@ -79,6 +82,8 @@ export class BaseCatalogService {
       page,
       pageSize: PAGE_SIZE,
       items: rows.map((r) => ({ ...r, yaLoTenes: has(r) })),
+      // D-CATB-02: where this page's Wapsell categories would go in the business.
+      categorias: await previewDestinations(db, rows),
     };
   }
 }

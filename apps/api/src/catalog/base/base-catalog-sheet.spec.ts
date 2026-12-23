@@ -50,6 +50,39 @@ describe('base catalog sheet (F1e E1)', () => {
     expect(errores.map((e) => e.fila)).toEqual([2, 4, 5]);
   });
 
+  it("reads the maker, its code and the maker's own category next to Wapsell's (D-CATB)", () => {
+    const { items, errores } = parseBaseSheet(
+      sheetOf([
+        [
+          'Nombre',
+          'Categoría',
+          'Subcategoría',
+          'Fabricante',
+          'Código fabricante',
+          'Categoría del proveedor',
+          'Subcategoria proveedor',
+        ],
+        ['Bon o Bon', 'Golosinas', 'Bombones', 'Arcor', 'A-1234', 'Chocolates', 'Bocaditos'],
+        ['Caramelos', 'Golosinas', '', '', '', '', ''],
+      ]),
+    );
+    expect(errores).toEqual([]);
+    expect(items[0]).toMatchObject({
+      categoria: 'Golosinas',
+      subcategoria: 'Bombones',
+      fabricante: 'Arcor',
+      codigoFabricante: 'A-1234',
+      categoriaProveedor: 'Chocolates',
+      subcategoriaProveedor: 'Bocaditos',
+    });
+    expect(items[1]).toMatchObject({
+      fabricante: null,
+      codigoFabricante: null,
+      categoriaProveedor: null,
+      subcategoriaProveedor: null,
+    });
+  });
+
   it('asks for the required columns', () => {
     expect(parseBaseSheet(sheetOf([['Nombre'], ['A']])).errores[0].motivo).toMatch(/Categoría/);
   });
@@ -73,6 +106,10 @@ describe('base item identity across loads (F1e E4)', () => {
     contenido: null,
     categoria: 'G',
     subcategoria: null,
+    fabricante: null,
+    codigoFabricante: null,
+    categoriaProveedor: null,
+    subcategoriaProveedor: null,
     presentaciones: [],
     orden: 0,
   };

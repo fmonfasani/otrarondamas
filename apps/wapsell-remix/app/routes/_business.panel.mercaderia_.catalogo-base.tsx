@@ -4,7 +4,18 @@ import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { SectionTabs } from '~/components/panel/PageParts';
-import { adoptionItems, baseCatalogsFor, baseStoreTypes, catalogAbilities, type BaseCatalogSummary } from '~/utils/catalog';
+import {
+  adoptionChoices,
+  adoptionItems,
+  baseCatalogsFor,
+  baseStoreTypes,
+  catalogAbilities,
+  categoryOptions,
+  destinationLabel,
+  type BaseCatalogSummary,
+  type BaseDestination,
+  type Hierarchy,
+} from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
 
 export const meta: MetaFunction = () => [{ title: 'Catálogos base · Mercadería · Wapsell' }];
@@ -19,10 +30,22 @@ type BaseItem = {
   contenido: string | null;
   categoria: string;
   subcategoria: string | null;
+  fabricante: string | null;
+  codigoFabricante: string | null;
+  categoriaProveedor: string | null;
+  subcategoriaProveedor: string | null;
   presentaciones: Array<{ nombre: string; factor: number }>;
   yaLoTenes: boolean;
 };
-type ItemsPage = { catalogo: BaseCatalog; total: number; page: number; pageSize: number; items: BaseItem[] };
+type ItemsPage = {
+  catalogo: BaseCatalog;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: BaseItem[];
+  categorias: BaseDestination[];
+};
+type Supplier = { id: string; nombre: string };
 
 /**
  * F1e E2 (Owner 2026-12-11) — copy products from a Wapsell base catalog (a brand or a template per
@@ -36,7 +59,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const rubro = url.searchParams.get('rubro')?.trim().toLowerCase() || null;
   const q = url.searchParams.get('q')?.trim() ?? '';
   const page = Math.max(1, Number(url.searchParams.get('pagina')) || 1);
-  const [catalogs, items] = await Promise.all([
+  const [catalogs, items, suppliers, hierarchy] = await Promise.all([
     settle(apiRequest<BaseCatalog[]>(token, '/catalogo/base')),
     chosen
       ? settle(
@@ -46,8 +69,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
           ),
         )
       : null,
+    // D-CATB: the business's distributors and its own categories, for the copy form.
+    chosen ? settle(apiRequest<Supplier[]>(token, '/proveedores')) : null,
+    chosen ? settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')) : null,
   ]);
-  return data({ catalogs, items, chosen, q, rubro });
+  return data({ catalogs, items, chosen, q, rubro, suppliers, hierarchy });
 }
 
 type ActionData = { ok: boolean; message: string };
@@ -62,7 +88,7 @@ export async function action({ request }: ActionFunctionArgs) {
     const result = await apiRequest<{ copiados: number; omitidos: Array<{ nombre: string }> }>(
       token,
       `/catalogo/base/${encodeURIComponent(catalogId)}/adoptar`,
-      { method: 'POST', body: JSON.stringify({ items: parsed.items }) },
+      { method: 'POST', body: JSON.stringify({ items: parsed.items, ...adoptionChoices(form) }) },
     );
     const skipped = result.omitidos.length ? ` Ya tenías: ${result.omitidos.map((o) => o.nombre).join(', ')}.` : '';
     return data<ActionData>({
@@ -76,7 +102,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function BaseCatalogPage() {
-  const { catalogs, items, chosen, q, rubro } = useLoaderData<typeof loader>();
+  const { catalogs, items, chosen, q, rubro, suppliers, hierarchy } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = catalogAbilities(layout?.user.rol ?? '');
@@ -129,6 +155,7 @@ export default function BaseCatalogPage() {
               </Form>
               <Form method="post">
                 <input type="hidden" name="catalogoId" value={items.catalogo.id} />
+                <CopySettings categorias={items.categorias} suppliers={suppliers} hierarchy={hierarchy} />
                 <div className="ws-table-wrap">
                   <table className="ws-table ws-table--sheet">
                     <thead>
@@ -154,9 +181,22 @@ export default function BaseCatalogPage() {
                           </td>
                           <td>
                             <b>{item.nombre}{item.contenido ? ` ${item.contenido}` : ''}</b>
-                            <small className="ws-meta"> {[item.marca, item.gtin].filter(Boolean).join(' · ')}</small>
+                            <small className="ws-meta">
+                              {' '}
+                              {[item.marca, item.fabricante && item.fabricante !== item.marca ? `de ${item.fabricante}` : null, item.codigoFabricante, item.gtin]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </small>
                           </td>
-                          <td>{item.subcategoria ? `${item.categoria} › ${item.subcategoria}` : item.categoria}</td>
+                          <td>
+                            {item.subcategoria ? `${item.categoria} › ${item.subcategoria}` : item.categoria}
+                            {item.categoriaProveedor && (
+                              <small className="ws-meta">
+                                {' '}
+                                · Proveedor: {item.subcategoriaProveedor ? `${item.categoriaProveedor} › ${item.subcategoriaProveedor}` : item.categoriaProveedor}
+                              </small>
+                            )}
+                          </td>
                           <td>{item.presentaciones.map((p) => p.nombre).join(', ') || '—'}</td>
                           <td className="is-num">
                             <input className="ws-sheet-input" name={`costo-${item.id}`} inputMode="decimal" disabled={item.yaLoTenes} aria-label={`Costo de ${item.nombre}`} />
@@ -187,6 +227,77 @@ export default function BaseCatalogPage() {
             </section>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * D-CATB-01/02 (Owner 2026-12-23) — who the business buys these from (one of its Proveedores) and
+ * where each Wapsell category of the page goes among its own categories. What it chooses is
+ * remembered for the next copy.
+ */
+function CopySettings({
+  categorias,
+  suppliers,
+  hierarchy,
+}: Readonly<{ categorias: BaseDestination[]; suppliers: Supplier[] | null; hierarchy: Hierarchy | null }>) {
+  const options = hierarchy ? categoryOptions(hierarchy) : [];
+  return (
+    <div className="ws-form ws-base-catalogs__settings">
+      <label className="ws-field">
+        <span className="ws-field__label">¿A quién se lo comprás?</span>
+        <span className="ws-field__control">
+          <select name="proveedorId" defaultValue="">
+            <option value="">Todavía no lo sé</option>
+            {(suppliers ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nombre}
+              </option>
+            ))}
+          </select>
+        </span>
+        <small className="ws-meta">
+          {suppliers && suppliers.length === 0
+            ? 'No tenés proveedores cargados: los podés agregar en Compras.'
+            : 'Queda como su proveedor habitual en cada producto copiado.'}
+        </small>
+      </label>
+      {categorias.length > 0 && (
+        <fieldset className="ws-field">
+          <legend className="ws-field__label">¿Dónde van en tu Mercadería?</legend>
+          {categorias.map((c, i) => {
+            const current = c.familiaId && c.subfamiliaId ? `${c.familiaId}:${c.subfamiliaId}` : '';
+            const wapsell = c.subcategoria ? `${c.categoria} › ${c.subcategoria}` : c.categoria;
+            return (
+              <label key={`${c.categoria}|${c.subcategoria ?? ''}`} className="ws-form--inline">
+                <input type="hidden" name={`eq-cat-${i}`} value={c.categoria} />
+                <input type="hidden" name={`eq-sub-${i}`} value={c.subcategoria ?? ''} />
+                <span>{wapsell} →</span>
+                <span className="ws-field__control">
+                <select name={`eq-dest-${i}`} defaultValue={current} aria-label={`Dónde va ${wapsell}`}>
+                  {current ? (
+                    <option value={current}>{destinationLabel(c)}</option>
+                  ) : (
+                    <option value="">{destinationLabel(c)}</option>
+                  )}
+                  {options.map((group) => (
+                    <optgroup key={group.familia.id} label={group.familia.nombre}>
+                      {group.subcategories
+                        .filter((sub) => `${group.familia.id}:${sub.id}` !== current)
+                        .map((sub) => (
+                          <option key={sub.id} value={`${group.familia.id}:${sub.id}`}>
+                            {sub.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
       )}
     </div>
   );

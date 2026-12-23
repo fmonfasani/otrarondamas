@@ -7,6 +7,10 @@ import type { SheetCells } from '../import/xlsx';
  * order (case and accents do not matter):
  *
  * | GTIN | Nombre* | Marca | Unidad | Contenido | Categoría* | Subcategoría | Presentaciones |
+ * | Fabricante | Código fabricante | Categoría proveedor | Subcategoría proveedor |
+ *
+ * «Categoría»/«Subcategoría» are the Wapsell standard ones; «Categoría proveedor» is the maker's own,
+ * kept next to it (D-CATB-02). «Fabricante» and its code say who makes it (D-CATB-01).
  *
  * «Presentaciones»: «Pack x6 (6) 7790000000014; Caja x12 (12)» — name, units in brackets and,
  * optionally, its own GTIN. No prices: each business puts its own.
@@ -22,6 +26,10 @@ export type BaseItemRow = {
   contenido: string | null;
   categoria: string;
   subcategoria: string | null;
+  fabricante: string | null;
+  codigoFabricante: string | null;
+  categoriaProveedor: string | null;
+  subcategoriaProveedor: string | null;
   presentaciones: BasePresentation[];
   orden: number;
 };
@@ -48,6 +56,13 @@ const HEADERS: Record<string, keyof Omit<BaseItemRow, 'orden'>> = {
   categoria: 'categoria',
   subcategoria: 'subcategoria',
   presentaciones: 'presentaciones',
+  fabricante: 'fabricante',
+  'codigo fabricante': 'codigoFabricante',
+  'codigo del fabricante': 'codigoFabricante',
+  'categoria proveedor': 'categoriaProveedor',
+  'categoria del proveedor': 'categoriaProveedor',
+  'subcategoria proveedor': 'subcategoriaProveedor',
+  'subcategoria del proveedor': 'subcategoriaProveedor',
 };
 
 const UNITS: Record<string, UnidadBase> = {
@@ -162,6 +177,10 @@ export function parseBaseSheet(sheet: SheetCells | undefined): BaseSheetResult {
       contenido: cell('contenido').slice(0, 60) || null,
       categoria: categoria.slice(0, 80),
       subcategoria: cell('subcategoria').slice(0, 80) || null,
+      fabricante: cell('fabricante').slice(0, 120) || null,
+      codigoFabricante: cell('codigoFabricante').slice(0, 60) || null,
+      categoriaProveedor: cell('categoriaProveedor').slice(0, 120) || null,
+      subcategoriaProveedor: cell('subcategoriaProveedor').slice(0, 120) || null,
       presentaciones,
       orden: items.length,
     });

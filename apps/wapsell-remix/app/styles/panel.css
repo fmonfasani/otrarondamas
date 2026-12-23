@@ -1411,6 +1411,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-base-updates__diff { margin: var(--space-4) 0 0; padding-left: var(--space-16); color: var(--text-secondary); font-size: 13px; }
 .ws-base-catalogs__picker, .ws-base-catalogs__group { display: grid; gap: var(--space-8); }
 .ws-base-catalogs__picker { gap: var(--space-16); margin-bottom: var(--space-16); }
+.ws-base-catalogs__settings { display: grid; gap: var(--space-16); margin-bottom: var(--space-16); }
+.ws-base-catalogs__settings fieldset { display: grid; gap: var(--space-8); border: 0; padding: 0; margin: 0; }
 .ws-base-catalogs__group h2 { margin: 0; }
 
 /* ---------------------------------------------- Marco estándar v1.1 §3.2: listado + detalle 7/5.
