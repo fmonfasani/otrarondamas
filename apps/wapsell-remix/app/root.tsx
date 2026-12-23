@@ -26,13 +26,14 @@ export const links: LinksFunction = () => [
 /**
  * Login por rol (Owner, 2026-11-26): two installable apps from the same site. «Wapsell Negocios»
  * (the panel; keeps the original manifest, so installs already made stay the same) and «Wapsell»
- * (the customer: stores and their purchases, orange icon).
+ * (the customer: stores and their purchases, blue icon). Icons are kept by the service worker under
+ * their name, so a new drawing needs a new file name.
  */
 function appOf(pathname: string) {
   const business = pathname.startsWith("/panel");
   return business
     ? { manifest: "/manifest.webmanifest", icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png", title: "Wapsell Negocios" }
-    : { manifest: "/manifest-cliente.webmanifest", icon: "/icons/cliente-192.png", apple: "/icons/cliente-apple-touch-icon.png", title: "Wapsell" };
+    : { manifest: "/manifest-cliente.webmanifest", icon: "/icons/cliente-azul-192.png", apple: "/icons/cliente-azul-apple-touch-icon.png", title: "Wapsell" };
 }
 
 /** Registers the service worker that makes Wapsell installable (production only; see public/sw.js). */
