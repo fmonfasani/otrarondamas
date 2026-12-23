@@ -829,6 +829,10 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 @media (max-width: 1023px) { .ws-panel__main:has(.ws-inbox.has-selection) > .ws-dossier-notice { display: none; } }
 .ws-dossier-notice__form { display: inline; }
 .ws-dossier-notice__form button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+/* OR-B4-065 — «Reportar a este creador», folded at the end of the showcase. */
+.ws-creator-report { width: 100%; }
+.ws-creator-report summary { padding: var(--space-8) 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ws-creator-report[open] summary { margin-bottom: var(--space-8); }
 .ws-panel__menu-link { display: block; padding: var(--space-8) 0; color: inherit; font-size: 14px; text-decoration: none; }
 .ws-panel__menu-link:hover { text-decoration: underline; }
 
@@ -1512,8 +1516,3 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
   .ws-quick__attribute input:nth-child(2) { grid-column: 1; }
   .ws-quick__attribute button { grid-row: 1 / span 2; grid-column: 2; }
 }
-
-/* OR-B4-065 — «Reportar a este creador», folded at the end of the showcase. */
-.ws-creator-report { width: 100%; }
-.ws-creator-report summary { padding: var(--space-8) 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
-.ws-creator-report[open] summary { margin-bottom: var(--space-8); }
