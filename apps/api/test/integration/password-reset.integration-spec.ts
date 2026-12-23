@@ -1,17 +1,19 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import type { EmailService } from '../../src/email/email.service';
 import {
+  BUYER_RESET,
   PASSWORD_RESET_COOLDOWN_MS,
   PASSWORD_RESET_TTL_MS,
   PasswordResetService,
 } from '../../src/auth/password-reset.service';
 
 // Figma "Recuperar contraseña" → "Revisa tu correo" → "Nueva contraseña", against a real
-// database: single-use, expiring links that never reveal whether an account exists.
-describe('Password reset (staff)', () => {
+// database: single-use, expiring links that never reveal whether an account exists, for the work
+// account, the buyer account, or both when they share the email.
+describe('Password reset', () => {
   const tag = randomUUID().slice(0, 8);
   let prisma: PrismaService;
   let service: PasswordResetService;
@@ -72,6 +74,8 @@ describe('Password reset (staff)', () => {
   });
 
   afterAll(async () => {
+    // Their links go with them.
+    await prisma?.comprador.deleteMany({ where: { email: { contains: tag } } });
     if (empresaId) {
       await prisma.passwordResetToken.deleteMany({ where: { Usuario: { businessId: empresaId } } });
       await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
@@ -145,5 +149,129 @@ describe('Password reset (staff)', () => {
     await expect(service.resetPassword('x'.repeat(43), 'nueva-clave-456')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  describe('for a buyer', () => {
+    const minutes = (from: Date, n: number) => new Date(from.getTime() + n * 60_000);
+    const newBuyer = async (buyerEmail: string, confirmed = true) =>
+      prisma.comprador.create({
+        data: {
+          email: buyerEmail,
+          nombre: 'Lucía Pérez',
+          passwordHash: await bcrypt.hash('vieja-clave-123', 4),
+          emailVerificadoAt: confirmed ? new Date('2029-12-01T10:00:00Z') : null,
+        },
+      });
+    const signsInWith = async ({ id }: { id: string }, password: string) => {
+      const { passwordHash } = await prisma.comprador.findUniqueOrThrow({ where: { id } });
+      return bcrypt.compare(password, passwordHash as string);
+    };
+
+    it('sends a link however the email was typed, and it works once', async () => {
+      const t0 = new Date('2030-02-01T10:00:00Z');
+      const buyer = await newBuyer(`compra-${tag}@example.test`);
+      await service.requestReset(` Compra-${tag}@Example.test `, t0);
+      expect(sent.map((mail) => mail.to)).toEqual([buyer.email]);
+      const token = tokenFrom(sent[0].html);
+      const [stored] = await prisma.compradorToken.findMany({ where: { compradorId: buyer.id } });
+      expect(stored).toMatchObject({ tipo: BUYER_RESET, usedAt: null });
+      expect(stored.tokenHash).not.toContain(token);
+      expect(stored.expiresAt).toEqual(new Date(t0.getTime() + PASSWORD_RESET_TTL_MS));
+
+      await service.resetPassword(token, 'nueva-clave-456', minutes(t0, 5));
+      expect(await signsInWith(buyer, 'nueva-clave-456')).toBe(true);
+      await expect(
+        service.resetPassword(token, 'otra-clave-789', minutes(t0, 6)),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(await signsInWith(buyer, 'nueva-clave-456')).toBe(true);
+    });
+
+    it('waits a minute between links, and only the newest works', async () => {
+      const t0 = new Date('2030-02-02T10:00:00Z');
+      const buyer = await newBuyer(`apuro-${tag}@example.test`);
+      await service.requestReset(buyer.email, t0);
+      await service.requestReset(buyer.email, minutes(t0, 0.5));
+      expect(sent).toHaveLength(1);
+      await service.requestReset(buyer.email, minutes(t0, 2));
+      const [older, newer] = sent.map((mail) => tokenFrom(mail.html));
+      await expect(
+        service.resetPassword(older, 'nueva-clave-456', minutes(t0, 3)),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.resetPassword(newer, 'nueva-clave-456', minutes(t0, 3)),
+      ).resolves.toBeUndefined();
+    });
+
+    it('gives an account that never confirmed its email to whoever opens the link', async () => {
+      const t0 = new Date('2030-02-03T10:00:00Z');
+      const buyer = await newBuyer(`sin-confirmar-${tag}@example.test`, false);
+      const pending = await prisma.compradorToken.create({
+        data: {
+          compradorId: buyer.id,
+          tipo: 'VERIFICAR_EMAIL',
+          tokenHash: `pendiente-${tag}`,
+          expiresAt: minutes(t0, 600),
+        },
+      });
+      await service.requestReset(buyer.email, t0);
+      await service.resetPassword(tokenFrom(sent[0].html), 'nueva-clave-456', minutes(t0, 5));
+      expect(await prisma.comprador.findUnique({ where: { id: buyer.id } })).toMatchObject({
+        emailVerificadoAt: minutes(t0, 5),
+      });
+      expect(await signsInWith(buyer, 'nueva-clave-456')).toBe(true);
+      expect(await prisma.compradorToken.findUnique({ where: { id: pending.id } })).toMatchObject({
+        usedAt: minutes(t0, 5),
+      });
+    });
+
+    it('sends one link for the work and the buyer account of the same email', async () => {
+      const t0 = new Date('2030-02-04T10:00:00Z');
+      const buyer = await newBuyer(email);
+      await service.requestReset(email, t0);
+      expect(sent).toHaveLength(1);
+      await service.resetPassword(tokenFrom(sent[0].html), 'una-para-las-dos', minutes(t0, 5));
+      expect(await signsInWith(buyer, 'una-para-las-dos')).toBe(true);
+      const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId } });
+      expect(await bcrypt.compare('una-para-las-dos', usuario.passwordHash as string)).toBe(true);
+    });
+
+    it('reaches whoever was removed from a team, and only their account to buy', async () => {
+      const t0 = new Date('2030-02-05T10:00:00Z');
+      const buyer = await newBuyer(inactiveEmail);
+      await service.requestReset(inactiveEmail, t0);
+      expect(sent).toHaveLength(1);
+      await service.resetPassword(tokenFrom(sent[0].html), 'nueva-clave-456', minutes(t0, 5));
+      expect(await signsInWith(buyer, 'nueva-clave-456')).toBe(true);
+      expect(
+        await prisma.usuario.findUniqueOrThrow({ where: { email: inactiveEmail } }),
+      ).toMatchObject({ activo: false, passwordHash: null });
+    });
+
+    it('does nothing for a closed account, nor with another kind of link', async () => {
+      const t0 = new Date('2030-02-06T10:00:00Z');
+      const buyer = await newBuyer(`cerrada-${tag}@example.test`);
+      const other = randomUUID();
+      await prisma.compradorToken.create({
+        data: {
+          compradorId: buyer.id,
+          tipo: 'UNIR_CUENTA',
+          tokenHash: createHash('sha256').update(other).digest('hex'),
+          expiresAt: minutes(t0, 60),
+        },
+      });
+      await expect(service.resetPassword(other, 'nueva-clave-456', t0)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      await service.requestReset(buyer.email, t0);
+      const token = tokenFrom(sent[0].html);
+      await prisma.comprador.update({ where: { id: buyer.id }, data: { activo: false } });
+      await expect(
+        service.resetPassword(token, 'nueva-clave-456', minutes(t0, 5)),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await service.requestReset(buyer.email, minutes(t0, 10));
+      expect(sent).toHaveLength(1);
+      expect(await signsInWith(buyer, 'vieja-clave-123')).toBe(true);
+    });
   });
 });

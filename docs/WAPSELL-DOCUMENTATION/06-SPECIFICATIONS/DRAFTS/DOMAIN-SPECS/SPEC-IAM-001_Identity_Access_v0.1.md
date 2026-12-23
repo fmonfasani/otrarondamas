@@ -159,7 +159,7 @@ flowchart LR
 
 **P-IAM-03 Elegir negocio.** `GET /auth/memberships` y `POST /auth/switch-business/:businessId`.
 
-**P-IAM-04 Recuperar contraseña.** `POST /auth/password/forgot` responde siempre igual; link de un solo uso de 1 hora (`PASSWORD_RESET_TTL_MS`); `POST /auth/password/reset`. Cambiarla con sesión: `POST /auth/password/change`.
+**P-IAM-04 Recuperar contraseña.** `POST /auth/password/forgot` responde siempre igual; link de un solo uso de 1 hora (`PASSWORD_RESET_TTL_MS`); `POST /auth/password/reset`. Sirve para la cuenta de trabajo y la de comprador; con el mismo email en las dos, un solo link cambia ambas. En una cuenta de comprador sin confirmar, abrirlo también confirma el email. Cambiarla con sesión: `POST /auth/password/change`.
 
 **P-IAM-05 MFA del personal.** `/auth/mfa`: ver estado, iniciar, confirmar, generar 10 códigos de recuperación, desactivar; un USERS_MANAGE puede resetear el MFA de un miembro (`PATCH /auth/mfa/equipo/:membershipId/resetear`). Secreto cifrado AES-256-GCM, un paso TOTP nunca se acepta dos veces, 5 errores → 15 minutos de bloqueo.
 
@@ -195,7 +195,7 @@ flowchart LR
 | P-IAM-01 | Alta de negocio | Persona | — |
 | P-IAM-02 | Login del personal con MFA | Personal | `IAM-login-personal.bpmn` |
 | P-IAM-03 | Elegir negocio | Personal | `IAM-login-personal.bpmn` |
-| P-IAM-04 | Recuperar contraseña | Personal | — |
+| P-IAM-04 | Recuperar contraseña | Personal, comprador | — |
 | P-IAM-05 | MFA | Personal | `IAM-login-personal.bpmn` |
 | P-IAM-06 | Invitar y activar | OWNER/ADMIN, invitado | `IAM-equipo.bpmn` |
 | P-IAM-07 | Gestionar el equipo | OWNER/ADMIN | `IAM-equipo.bpmn` |
