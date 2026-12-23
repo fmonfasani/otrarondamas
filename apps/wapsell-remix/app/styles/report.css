@@ -1,0 +1,16 @@
+/* OR-B4-065 — «Reportar»: one question with rows easy to tap. Only Design System tokens. */
+.wr { max-width: 560px; }
+.wr__back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-secondary); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.wr form { display: grid; gap: 16px; }
+.wr__reasons { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); }
+.wr__reasons legend { float: left; box-sizing: border-box; width: 100%; padding: 14px 16px 10px; font-size: 16px; font-weight: 700; }
+.wr__reasons label { display: flex; clear: both; align-items: center; gap: 12px; min-height: 50px; padding: 4px 16px; border-top: 1px solid var(--border-default); font-size: 15px; cursor: pointer; }
+.wr__reasons label:has(input:checked) { background: var(--background-subtle); font-weight: 600; }
+.wr__reasons input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--action-primary); }
+.wr__more { display: grid; gap: 6px; font-size: 15px; font-weight: 700; }
+.wr__more small { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
+.wr__more textarea { box-sizing: border-box; width: 100%; min-height: 104px; padding: 12px 14px; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 16px; font-weight: 400; resize: vertical; }
+.wr__more textarea:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 1px; }
+.wr__note { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.wr__error { margin: 0; color: var(--status-danger-fg); font-size: 14.5px; font-weight: 600; }
+.wr .wc-button { min-height: 48px; font-size: 15.5px; }

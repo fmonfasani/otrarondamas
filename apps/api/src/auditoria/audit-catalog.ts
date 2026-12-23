@@ -218,6 +218,16 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PLATFORM_ROL_DISENADO: { tema: 'plataforma', nombre: 'Wapsell diseñó un rol' },
   PLATFORM_ROL_BAJA: { tema: 'plataforma', nombre: 'Wapsell dio de baja un rol' },
   PLATFORM_PEDIDO_ATENDIDO: { tema: 'plataforma', nombre: 'Wapsell atendió un pedido' },
+  PLATFORM_SUSPENDIO_TIENDA: { tema: 'plataforma', nombre: 'Wapsell suspendió la tienda' },
+  PLATFORM_SUSPENDIO_PRODUCTO: { tema: 'plataforma', nombre: 'Wapsell suspendió un producto' },
+  PLATFORM_LEVANTO_SUSPENSION_TIENDA: {
+    tema: 'plataforma',
+    nombre: 'Wapsell levantó la suspensión de la tienda',
+  },
+  PLATFORM_LEVANTO_SUSPENSION_PRODUCTO: {
+    tema: 'plataforma',
+    nombre: 'Wapsell levantó la suspensión de un producto',
+  },
   PEDIDO_WAPSELL_CREADO: { tema: 'plataforma', nombre: 'Hizo un pedido a Wapsell' },
 };
 

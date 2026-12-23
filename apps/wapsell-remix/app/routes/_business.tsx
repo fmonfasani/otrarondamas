@@ -31,6 +31,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     empresaNombre: user.empresaNombre ?? '',
     rol: user.rol ?? '',
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
+    suspension: user.suspension ?? null,
   };
   return data({ user: shellUser });
 }

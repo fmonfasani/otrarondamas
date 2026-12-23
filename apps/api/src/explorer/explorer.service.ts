@@ -20,6 +20,7 @@ import {
   type SearchRow,
   type Searchable,
 } from './explorer-search';
+import { STORE_ON } from '../moderation/suspension';
 
 /** Orders that count for «Más pedidos» (as in the store's best sellers: confirmed on). */
 const COUNTED: EstadoPedido[] = [
@@ -105,6 +106,12 @@ export class ExplorerService {
     private readonly searchLog: SearchLogService,
   ) {}
 
+  /** Something just left the stores, or came back (OR-B4-065): the next one who looks sees it. */
+  forget() {
+    this.cache = null;
+    this.index = null;
+  }
+
   async explore(now = Date.now()) {
     if (this.cache && now - this.cache.at < CACHE_MS) return this.cache.value;
     const value = await this.build(new Date(now));
@@ -114,7 +121,7 @@ export class ExplorerService {
 
   private async build(now: Date) {
     const rows = await this.prisma.empresa.findMany({
-      where: { interno: false },
+      where: { interno: false, ...STORE_ON },
       select: { id: true, nombre: true, slug: true, configuracion: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: MAX_BUSINESSES,

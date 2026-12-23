@@ -27,6 +27,8 @@ import type { GoogleProfile } from '../google.strategy';
 import type { FacebookProfile } from './facebook-login.service';
 import { Prisma } from '@prisma/client';
 import { anonymizeNetworkPerson } from '../../network-profiles/network-profiles.service';
+import { forgetPersonInReports } from '../../moderation/forget-person';
+import { assertTakesCustomers, STORE_ON } from '../../moderation/suspension';
 
 /** A buyer is a customer of at most this many stores in one answer. */
 const MAX_STORES = 100;
@@ -769,7 +771,7 @@ export class CompradorService {
   /** Businesses on Wapsell, for «comprá en tu negocio más cercano». Only public store data. */
   async businesses() {
     const rows = await this.prisma.empresa.findMany({
-      where: { interno: false },
+      where: { interno: false, ...STORE_ON },
       select: { nombre: true, slug: true, configuracion: true },
       orderBy: { nombre: 'asc' },
       take: 200,
@@ -845,6 +847,7 @@ export class CompradorService {
         include: { Empresa: true },
         orderBy: { createdAt: 'asc' },
       });
+      if (!sameEmail) await assertTakesCustomers(this.prisma, businessId);
       cliente = sameEmail
         ? await this.prisma.cliente.update({
             where: { id: sameEmail.id },
@@ -875,7 +878,8 @@ export class CompradorService {
    * Google Play account deletion (Owner, 2026-12-08: anonymize). The buyer account goes away;
    * each business keeps its orders and sales under «Cliente eliminado», so its cash and numbers
    * do not change. Gone: name, email, phone, addresses, delivery points, chats and logins, and
-   * what they showed and wrote as a creator, with the Instagram they connected (OR-B4-061).
+   * what they showed and wrote as a creator, with the Instagram they connected (OR-B4-061), and
+   * what they wrote in the reports they sent (OR-B4-065).
    * Kept: the fiscal data of the business's customer (CUIT, razón social, IVA), which issued
    * invoices may need. Refused while an order is still open, so no delivery loses its address.
    */
@@ -965,6 +969,7 @@ export class CompradorService {
       });
       await tx.compradorDireccion.deleteMany({ where: { compradorId: buyer.id } });
       await tx.compradorFavorito.deleteMany({ where: { compradorId: buyer.id } });
+      await forgetPersonInReports(tx, { compradorId: buyer.id, clienteIds, persons }, now);
       await tx.comprador.delete({ where: { id: buyer.id } });
       // SSD-IAM-002 BR-IAM2-009: their person-only User goes too. A User that works in a
       // Business stays (it is their staff account, with its own deletion rules).

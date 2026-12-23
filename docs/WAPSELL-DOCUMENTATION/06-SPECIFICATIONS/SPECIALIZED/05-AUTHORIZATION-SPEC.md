@@ -114,6 +114,7 @@ a separate scope that no Business Membership can hold:
 | `PLATFORM_BUSINESSES_VIEW` | See all Businesses (platform overview) |
 | `PLATFORM_BUSINESSES_MANAGE` | Create, suspend or configure a Business |
 | `PLATFORM_SUPPORT_ACCESS` | Time-boxed, audited support access to a Business |
+| `PLATFORM_MODERATE` | Read what people reported, suspend a store, a product or a creator, and lift it — OR-B4-065 |
 
 Who holds them and how they are granted: `OPEN` (Security spec); until then only the platform Owner.
 
@@ -301,6 +302,9 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `GET /platform-admin/businesses`, `GET /platform-admin/businesses/:id` (aggregates only; detail audited, `OR-B4-038`) | `PLATFORM_BUSINESSES_VIEW` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
 | `POST /platform-admin/businesses` (create a Business with its Owner; audited, `OR-B4-039`) | `PLATFORM_BUSINESSES_MANAGE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
 | `GET /platform-admin/health`, `GET /platform-admin/activity`, `GET /platform-admin/adoption`, `GET /platform-admin/audit` (aggregates only, `OR-B4-040`) | `PLATFORM_BUSINESSES_VIEW` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
+| `GET /platform-admin/reportes`, `GET …/reportes/:id/archivos/:archivoId`, `POST …/reportes/:id/suspender`, `POST …/reportes/descartar`, `POST …/reportes/:id/restituir` (`OR-B4-065`) | `PLATFORM_MODERATE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS`; suspending and lifting a store or a product is written in that Business's audit trail |
+| `POST /red/creadores/:alias/reportes` (`OR-B4-065`) | `CREATORS_VIEW` | — |
+| `POST /:businessSlug/tienda/reportes` (`OR-B4-065`) | `CUSTOMER_POLICY` | — |
 
 4. `RETURNS_VIEW` and `PURCHASES_VIEW` are added to the catalogue (38 permissions); see §4 (`OR-B4-025`).
 5. `POST /caja/arqueo` (cash count) is `CASH_CLOSE`, part of the closing procedure (accepted as declared).
@@ -334,3 +338,4 @@ divergences and an activation with immediate rollback — which the Owner approv
 | **0.3** | **2026-11-10** | **OR-B4-025:** `RETURNS_VIEW` and `PURCHASES_VIEW` added (38 permissions); product creation needs `PRICING_CHANGE`; pending-payment cancel is `PAYMENTS_REGISTER`; cash `Ingreso`/`Egreso` and `arqueo` accepted as declared; cut-over authorised subject to a prior plan. Stage status in §5.4. |
 | **0.5** | **2026-11-16** | **OR-B4-041:** `AUDIT_VIEW_ALL` is the Owner's alone (the Admin keeps `AUDIT_VIEW_OWN`); business audit endpoints added. |
 | **0.4** | **2026-11-13** | **OR-B4-035 rule 11:** `RETURNS_RECEIVE` added (40 permissions with `PAYMENTS_CONFIGURE` of OR-B4-033): Owner, Admin and Gestor de Stock receive and inspect returns; legacy `orders.process_returns` maps to it. |
+| **0.6** | **2026-12-23** | **OR-B4-065:** `PLATFORM_MODERATE` added to the platform scope (reports: read, suspend, dismiss, lift); endpoints for reporting. |

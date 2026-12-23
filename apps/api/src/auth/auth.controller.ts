@@ -168,6 +168,10 @@ export class AuthController {
       type: 'usuario' as const,
       // Profile photo (Owner, 2026-12-11): the version of the stored copy, or null.
       foto: await this.account.photoVersionOf(userRecord.id),
+      suspension: userRecord.Empresa.suspendidaAt && {
+        desde: userRecord.Empresa.suspendidaAt.toISOString(),
+        motivo: userRecord.Empresa.suspensionMotivo ?? '',
+      },
     };
   }
 

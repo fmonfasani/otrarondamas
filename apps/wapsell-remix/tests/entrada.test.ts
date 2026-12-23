@@ -42,7 +42,7 @@ describe('a customer home', () => {
 
 describe('buyerHome — every App Cliente place (P04 fix)', () => {
   it('brings the buyer back to the inbox, purchases, cart and the other customer pages', () => {
-    for (const path of ['/chats', '/compras?ver=recientes', '/carrito', '/tiendas?rubro=Kioscos', '/ofertas', '/para-vos', '/zona?volver=%2Fexplorar']) {
+    for (const path of ['/chats', '/compras?ver=recientes', '/carrito', '/tiendas?rubro=Kioscos', '/ofertas', '/para-vos', '/zona?volver=%2Fexplorar', '/reportar?tienda=demo']) {
       expect(buyerHome(path)).toBe(path);
     }
   });

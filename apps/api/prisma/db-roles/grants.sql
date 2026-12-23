@@ -46,3 +46,7 @@ REVOKE INSERT, UPDATE, DELETE ON "CatalogoBase", "CatalogoBaseItem" FROM wapsell
 -- SSD-CRE-001 niches (D-CRE-02 A): platform catalog. Inside the app it is only read; Wapsell
 -- changes it through migrations or the platform console (wapsell_system).
 REVOKE INSERT, UPDATE, DELETE ON "Rubro" FROM wapsell_app;
+
+-- OR-B4-065 «Reportar»: who reported what is Wapsell's alone. A business never reads it, not even
+-- the reports about itself.
+REVOKE ALL ON "Reporte" FROM wapsell_app;

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StoreCatalogService } from '../store/store-catalog.service';
+import { PUBLIC_PRODUCT, STORE_ON } from '../moderation/suspension';
 
 /** A buyer keeps at most this many favorites. */
 export const MAX_FAVORITES = 500;
@@ -45,7 +46,7 @@ export class FavoritesService {
   /** ♥ a published product of a real store (not the platform's internal business). */
   async add(compradorId: string, productoId: string) {
     const product = await this.prisma.producto.findFirst({
-      where: { id: productoId, activo: true, publicado: true, Empresa: { interno: false } },
+      where: { id: productoId, ...PUBLIC_PRODUCT, Empresa: { interno: false, ...STORE_ON } },
       select: { id: true },
     });
     if (!product) throw new NotFoundException('Ese producto no está publicado.');

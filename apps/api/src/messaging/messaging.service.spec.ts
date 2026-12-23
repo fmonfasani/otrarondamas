@@ -76,7 +76,9 @@ describe('MessagingService — M2/M3 messaging', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
     },
+    pedido: { count: jest.fn() },
     attachment: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     reaction: {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -92,6 +94,7 @@ describe('MessagingService — M2/M3 messaging', () => {
     prisma.membership.findMany.mockResolvedValue([]);
     prisma.cliente.findMany.mockResolvedValue([]);
     prisma.message.findFirst.mockResolvedValue(null);
+    prisma.conversationParticipant.findMany.mockResolvedValue([]);
     service = new MessagingService(prisma as unknown as any, businessContext as unknown as any);
   });
 
@@ -523,6 +526,7 @@ describe('MessagingService — M2/M3 messaging', () => {
       id: 'conversation-a',
       businessId: 'business-a',
       deletedAt: null,
+      Empresa: { suspendidaAt: null },
     });
     prisma.conversationParticipant.findFirst.mockResolvedValue({
       id: 'participant-a',
@@ -648,6 +652,7 @@ describe('MessagingService — M2/M3 messaging', () => {
       id: 'conversation-a',
       businessId: 'business-a',
       deletedAt: null,
+      Empresa: { suspendidaAt: null },
     });
     prisma.conversationParticipant.findFirst.mockResolvedValue({
       id: 'participant-a',
@@ -683,6 +688,7 @@ describe('MessagingService — M2/M3 messaging', () => {
       id: 'conversation-a',
       businessId: 'business-a',
       deletedAt: null,
+      Empresa: { suspendidaAt: null },
     });
     prisma.conversationParticipant.findFirst.mockResolvedValue({
       id: 'participant-a',
@@ -727,6 +733,7 @@ describe('MessagingService — M2/M3 messaging', () => {
       id: 'conversation-a',
       businessId: 'business-a',
       deletedAt: null,
+      Empresa: { suspendidaAt: null },
     });
     prisma.conversationParticipant.findFirst.mockResolvedValue({
       id: 'participant-customer',
@@ -766,6 +773,75 @@ describe('MessagingService — M2/M3 messaging', () => {
     );
     expect(prisma.message.create.mock.calls[0][0].data).not.toHaveProperty('customerId');
     expect(prisma.message.create.mock.calls[0][0].data).not.toHaveProperty('userId');
+  });
+
+  describe('a store Wapsell suspended (OR-B4-065)', () => {
+    const suspendidaAt = new Date('2026-12-23T10:00:00.000Z');
+    const write = () => service.createTextMessage(auth, 'conversation-a', 'client-1', 'Hola');
+
+    beforeEach(() => {
+      prisma.conversation.findFirst.mockResolvedValue({
+        id: 'conversation-a',
+        businessId: 'business-a',
+        deletedAt: null,
+        Empresa: { suspendidaAt },
+      });
+      prisma.conversationParticipant.findFirst.mockResolvedValue({
+        id: 'participant-a',
+        userId: 'user-a',
+        leftAt: null,
+        removedAt: null,
+      });
+      prisma.conversationParticipant.findMany.mockResolvedValue([{ customerId: 'customer-a' }]);
+      prisma.message.count.mockResolvedValue(0);
+      prisma.pedido.count.mockResolvedValue(0);
+      prisma.message.create.mockResolvedValue({ id: 'message-a' });
+    });
+
+    it('does not start: nothing in progress and no answer from the customer', async () => {
+      await expect(write()).rejects.toThrow('Tu tienda está suspendida');
+      expect(prisma.message.create).not.toHaveBeenCalled();
+      // Only what the customer wrote after the suspension counts as an answer.
+      expect(prisma.message.count.mock.calls[0][0].where.createdAt).toEqual({ gt: suspendidaAt });
+    });
+
+    it('goes on with someone who has an order in progress', async () => {
+      prisma.pedido.count.mockResolvedValue(1);
+      await write();
+      const { where } = prisma.pedido.count.mock.calls[0][0];
+      expect(where.clienteId).toEqual({ in: ['customer-a'] });
+      expect(where.estado.in).toContain('EN_CAMINO');
+      expect(where.estado.in).not.toContain('ENTREGADO');
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
+
+    it('answers someone who wrote after the suspension', async () => {
+      prisma.message.count.mockResolvedValue(1);
+      await write();
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
+
+    it('writes inside its own team', async () => {
+      prisma.conversationParticipant.findMany.mockResolvedValue([]);
+      await write();
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
+
+    it('is still written to by its customers', async () => {
+      businessContext.resolveForCustomer.mockResolvedValueOnce({
+        ...context,
+        customerId: 'customer-a',
+        userId: null,
+        actorType: 'CUSTOMER',
+      });
+      await service.createTextMessage(
+        { ...auth, id: 'customer-a', type: 'cliente' },
+        'conversation-a',
+        'client-1',
+        '¿Mi pedido?',
+      );
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
   });
 
   it('retrieves only messages created after the actor current participation period', async () => {

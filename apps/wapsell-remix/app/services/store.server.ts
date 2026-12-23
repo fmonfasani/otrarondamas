@@ -36,6 +36,8 @@ export const fetchStore = (slug: string) =>
   publicGet<{
     nombre: string;
     slug: string;
+    /** OR-B4-065: Wapsell suspended it; it shows no products and takes no new orders or customers. */
+    suspendida?: boolean;
     pagosOnline?: boolean;
     /** Ajustes del negocio: what customers can see; empty strings when not set. */
     contacto?: { telefono: string; direccion: string; horario: string; descripcion: string };

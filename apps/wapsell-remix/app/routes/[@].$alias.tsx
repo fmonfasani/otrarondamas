@@ -3,6 +3,7 @@ import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from 'react-
 import { AuthShell } from '~/components/auth/AuthShell';
 import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
 import { redApi } from '~/services/buyer-session.server';
+import { reportHref } from '~/utils/reportes';
 
 type PublicProfile = {
   alias: string;
@@ -148,6 +149,9 @@ export default function PerfilPublico() {
         {zona && <>{zona} · </>}En Wapsell desde {mes}/{anio}
       </p>
       {p.creador && <VidrieraCreador c={p.creador} alias={p.alias} />}
+      <p className="ws-switch-account">
+        <Link to={reportHref({ tipo: 'CREADOR', creador: p.alias })}>Reportar este perfil</Link>
+      </p>
     </AuthShell>
   );
 }

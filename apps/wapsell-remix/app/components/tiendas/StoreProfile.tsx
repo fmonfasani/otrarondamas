@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { Bike, Clock, CreditCard, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from 'lucide-react';
+import { ReportLink } from '~/components/customer/ReportLink';
+import { StoreHeader } from '~/components/store/StoreHeader';
+import type { Brand } from '~/utils/marca';
 import { trackP02 } from '~/utils/tiendas';
 import { ratingsHeadline, starsText, type StoreRatings } from '~/utils/ratings';
 
@@ -68,6 +71,7 @@ export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ st
           <a className="wc-button" href={`${base}/chat`}>
             <MessageCircle size={16} aria-hidden="true" /> Escribir a la tienda
           </a>
+          <ReportLink reported={{ tipo: 'TIENDA', tienda: store.slug }}>Reportar</ReportLink>
         </div>
       </div>
       <nav className="wt-ptabs" aria-label={`Secciones de ${store.nombre}`}>
@@ -81,6 +85,71 @@ export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ st
   );
 }
 
+/** Where the store is, when it opens and its phone: only what it loaded. */
+function ContactFacts({ contacto: c }: Readonly<Pick<ProfileStore, 'contacto'>>) {
+  return (
+    <>
+      {c?.direccion ? (
+        <li>
+          <MapPin size={18} aria-hidden="true" />
+          <span>
+            <b>Dirección</b> {c.direccion}
+          </span>
+        </li>
+      ) : null}
+      {c?.horario ? (
+        <li>
+          <Clock size={18} aria-hidden="true" />
+          <span>
+            <b>Horario</b> {c.horario}
+          </span>
+        </li>
+      ) : null}
+      {c?.telefono ? (
+        <li>
+          <Phone size={18} aria-hidden="true" />
+          <span>
+            <b>Teléfono</b> {c.telefono}
+          </span>
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * OR-B4-065 — a store Wapsell suspended: nothing to buy, and what someone who already bought there
+ * needs (the chat, their purchases, and where it is).
+ */
+export function SuspendedStore({ store, customerName }: Readonly<{ store: ProfileStore & { marca?: Brand }; customerName: string | null }>) {
+  return (
+    <main className="store-shell">
+      <StoreHeader store={store} customerName={customerName} />
+      <section className="wt-profile" aria-labelledby="wt-profile-name">
+        <div className="wt-profile__card">
+          <h1 id="wt-profile-name">{store.nombre}</h1>
+          <p className="wt-profile__desc">
+            Esta tienda está suspendida: no muestra sus productos ni toma pedidos nuevos. Si ya le compraste, podés escribirle y seguir tu pedido.
+          </p>
+          <div className="wt-profile__actions">
+            <a className="wc-button" href={`/tienda/${store.slug}/chat`}>
+              <MessageCircle size={16} aria-hidden="true" /> Escribir a la tienda
+            </a>
+            <Link className="wc-button wc-button--ghost" to="/compras">
+              Ver mis compras
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="wt-pinfo" aria-label={`Información de ${store.nombre}`}>
+        <ul>
+          <ContactFacts contacto={store.contacto} />
+        </ul>
+      </section>
+    </main>
+  );
+}
+
 /** Info tab: only what the store itself published, plus how it delivers and charges. */
 export function StoreInfo({ store }: Readonly<{ store: ProfileStore }>) {
   const c = store.contacto;
@@ -88,30 +157,7 @@ export function StoreInfo({ store }: Readonly<{ store: ProfileStore }>) {
   return (
     <section className="wt-pinfo" aria-label={`Información de ${store.nombre}`}>
       <ul>
-        {c?.direccion ? (
-          <li>
-            <MapPin size={18} aria-hidden="true" />
-            <span>
-              <b>Dirección</b> {c.direccion}
-            </span>
-          </li>
-        ) : null}
-        {c?.horario ? (
-          <li>
-            <Clock size={18} aria-hidden="true" />
-            <span>
-              <b>Horario</b> {c.horario}
-            </span>
-          </li>
-        ) : null}
-        {c?.telefono ? (
-          <li>
-            <Phone size={18} aria-hidden="true" />
-            <span>
-              <b>Teléfono</b> {c.telefono}
-            </span>
-          </li>
-        ) : null}
+        <ContactFacts contacto={c} />
         <li>
           <Bike size={18} aria-hidden="true" />
           <span>

@@ -9,7 +9,7 @@ export const meta: MetaFunction = () => [
 /** Términos y condiciones (base; to be reviewed by a lawyer). Required by Google sign-in. */
 export default function Terminos() {
   return (
-    <LegalPage title="Términos y condiciones" updated="17 de noviembre de 2026">
+    <LegalPage title="Términos y condiciones" updated="23 de diciembre de 2026">
       <p>
         Estos términos rigen el uso de Wapsell (app.wapsell.com y las tiendas de cada comercio). Al
         usar la plataforma aceptás estas condiciones.
@@ -37,10 +37,20 @@ export default function Terminos() {
       </ul>
 
       <h2>3. Uso aceptable</h2>
+      <p>No está permitido usar Wapsell para:</p>
+      <ul>
+        <li>Hacer actividades ilegales, vender productos prohibidos o engañar a otras personas.</li>
+        <li>Publicar o enviar contenido ofensivo, sexual, violento o que discrimine.</li>
+        <li>Acosar, amenazar o molestar a alguien.</li>
+        <li>Hacerse pasar por otra persona, otro comercio o una marca.</li>
+        <li>
+          Enviar spam, intentar acceder a datos de otros comercios o afectar el funcionamiento de la
+          plataforma.
+        </li>
+      </ul>
       <p>
-        No está permitido usar Wapsell para actividades ilegales, vender productos prohibidos,
-        enviar spam, intentar acceder a datos de otros comercios ni afectar el funcionamiento de la
-        plataforma.
+        Si ves algo así, tocá «Reportar» en la tienda, el producto, el chat o el perfil. Lo
+        revisamos, y a quien reportaste no le decimos quién fue.
       </p>
 
       <h2>4. Compras en las tiendas</h2>
@@ -73,8 +83,10 @@ export default function Terminos() {
 
       <h2>8. Suspensión</h2>
       <p>
-        Podemos suspender una cuenta que incumpla estos términos o ponga en riesgo la seguridad de
-        otros.
+        Podemos suspender una cuenta, una tienda, un producto o un perfil que incumpla estos
+        términos o ponga en riesgo la seguridad de otros. Cuando suspendemos una tienda, un producto
+        o un perfil, mandamos el motivo por email. Si creés que nos equivocamos, escribinos a{' '}
+        <a href="mailto:admin@wapsell.com">admin@wapsell.com</a>.
       </p>
 
       <h2>9. Ley aplicable</h2>

@@ -12,6 +12,7 @@ import { InstagramCard, type InstagramAccount } from '~/components/red/Instagram
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Page } from '~/utils/panel-list';
+import { DETAIL_MAX, reasonsOf } from '~/utils/reportes';
 import type { loader as businessLoader } from './_business';
 
 export const meta: MetaFunction = () => [{ title: 'Creadores · Wapsell' }];
@@ -145,6 +146,22 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
 
 type ActionData = { ok: boolean; message: string };
 
+/** OR-B4-065 «Reportar» — goes to Wapsell; the creator does not hear who did it. */
+async function reportCreator(token: string, alias: string, form: FormData) {
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  try {
+    const { repetido } = await apiRequest<{ repetido: boolean }>(token, `/red/creadores/${encodeURIComponent(alias)}/reportes`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo: text('motivo'), detalle: text('detalle') }),
+    });
+    const message = repetido ? 'Ya nos habías avisado de este creador y lo estamos revisando.' : 'Gracias por avisar. Lo vamos a revisar.';
+    return data<ActionData>({ ok: true, message });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return data<ActionData>({ ok: false, message: error.message }, { status: error.status });
+  }
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -152,6 +169,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const intent = form.get('intent');
   const save = intent === 'guardar';
   if (!alias) return data<ActionData>({ ok: false, message: 'Elegí un creador.' }, { status: 400 });
+  if (intent === 'reportar') return reportCreator(token, alias, form);
   if (intent === 'contactar') {
     // §7: opens the chat with the creator (or the one already open) and goes to Mensajes.
     try {
@@ -196,6 +214,44 @@ function FavoriteButton({ alias, favorito, busy }: Readonly<{ alias: string; fav
         {favorito ? 'Quitar de favoritos' : 'Guardar en favoritos'}
       </button>
     </Form>
+  );
+}
+
+/** Folded at the end of the showcase, for whoever sees it. */
+export function ReportCreator({ alias, busy }: Readonly<{ alias: string; busy: boolean }>) {
+  return (
+    <details className="ws-creator-report">
+      <summary>Reportar a este creador</summary>
+      <Form method="post" className="ws-form">
+        <input type="hidden" name="alias" value={alias} />
+        <input type="hidden" name="intent" value="reportar" />
+        <label className="ws-field">
+          <span className="ws-field__label">¿Qué pasa?</span>
+          <span className="ws-field__control">
+            <select name="motivo" required defaultValue="">
+              <option value="" disabled>
+                Elegí un motivo
+              </option>
+              {reasonsOf('CREADOR').map(({ code, label }) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label className="ws-field">
+          <span className="ws-field__label">Contanos qué pasó</span>
+          <span className="ws-field__control">
+            <textarea name="detalle" rows={3} maxLength={DETAIL_MAX} />
+          </span>
+          <span className="ws-field__hint">Le llega a Wapsell. El creador no se entera de quién lo reportó.</span>
+        </label>
+        <button className="ws-button ws-button--auto ws-button--outline" disabled={busy}>
+          Enviar reporte
+        </button>
+      </Form>
+    </details>
   );
 }
 
@@ -381,6 +437,7 @@ export default function CreadoresPage() {
                 <FavoriteButton alias={s.alias} favorito={s.favorito} busy={busy} />
               </div>
             )}
+            <ReportCreator key={`${s.alias}-${result?.ok}`} alias={s.alias} busy={busy} />
           </aside>
         )}
       </div>

@@ -74,6 +74,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
     expect(res.body).toEqual({
       nombre: companyA.nombre,
       slug: companyA.slug,
+      suspendida: false,
       // OR-B4-055: store A takes online payments (fake Mercado Pago connected).
       pagosOnline: true,
       // Ajustes del negocio: empty until the Owner fills them in.

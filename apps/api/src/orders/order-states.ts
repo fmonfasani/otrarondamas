@@ -35,6 +35,11 @@ export const NEXT_STATES: Readonly<Record<EstadoPedido, readonly EstadoPedido[]>
   RECHAZADO: [],
 };
 
+/** The states of an order in progress: some other state follows. */
+export const OPEN_STATES: readonly EstadoPedido[] = (
+  Object.keys(NEXT_STATES) as EstadoPedido[]
+).filter((state) => NEXT_STATES[state].length > 0);
+
 /** The states an order can be cancelled from: before its stock leaves, or after a failed delivery. */
 export const CANCELLABLE_STATES: readonly EstadoPedido[] = (
   Object.keys(NEXT_STATES) as EstadoPedido[]

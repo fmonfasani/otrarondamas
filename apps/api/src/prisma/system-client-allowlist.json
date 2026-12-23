@@ -49,6 +49,8 @@
     "messaging/creator-chat.service.ts",
     "messaging/messaging-alerts.service.ts",
     "messaging/messaging.service.ts",
+    "moderation/moderation.service.ts",
+    "moderation/reports.service.ts",
     "negocio/negocio.service.ts",
     "network-profiles/creator-directory.reader.ts",
     "network-profiles/public-profile.reader.ts",

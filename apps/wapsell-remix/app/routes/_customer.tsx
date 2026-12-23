@@ -1,4 +1,5 @@
-import { Outlet, useLoaderData, useLocation, type LoaderFunctionArgs } from 'react-router';
+import { SearchX } from 'lucide-react';
+import { isRouteErrorResponse, Link, Outlet, useLoaderData, useLocation, useRouteError, type LoaderFunctionArgs } from 'react-router';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 import { CartNotice } from '~/components/cart/CartNotice';
 import { CustomerNav, customerTabOf } from '~/components/customer/CustomerNav';
@@ -34,6 +35,28 @@ export default function CustomerLayout() {
       <Outlet />
       <CartNotice />
       <CustomerNav />
+    </div>
+  );
+}
+
+/** What someone opened is not there anymore (a product taken down, a store that left) or did not load. */
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const missing = isRouteErrorResponse(error) && error.status === 404;
+  return (
+    <div data-area="customer-experience" className="wc-app">
+      <main className="wc-page">
+        <section className="wc-empty">
+          <SearchX size={36} aria-hidden="true" />
+          <h1>{missing ? 'Esto ya no está' : 'No pudimos abrir esta página'}</h1>
+          <p>{missing ? 'Puede ser que lo hayan quitado o que el enlace esté mal.' : 'Probá de nuevo en unos minutos.'}</p>
+          <div className="wc-actions">
+            <Link className="wc-button" to="/explorar">
+              Ir al inicio
+            </Link>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

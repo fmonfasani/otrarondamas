@@ -297,6 +297,7 @@ export async function anonymizeNetworkPerson(
       fechaNacimiento: null,
       visibilidad: 'PRIVADO',
       estado: 'ANONIMIZADO',
+      suspensionMotivo: null,
       publicadoAt: null,
     },
   });

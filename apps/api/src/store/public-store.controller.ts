@@ -49,6 +49,7 @@ import { contactOf, storeSettingsOf } from '../negocio/negocio.service';
 import { deliveryOf, deliveryQuote, offeredDelivery } from '../negocio/envio';
 import { insideArgentina, locationOf, publicLocation } from '../negocio/ubicacion';
 import { CustomerReturnDto } from '../devoluciones/dto';
+import { STORE_ON, STORE_SUSPENDED } from '../moderation/suspension';
 
 /**
  * STORE-V1-02 — slug-scoped public Store surface.
@@ -106,22 +107,28 @@ export class PublicStoreController {
     const businessId = await this.companyId(businessSlug);
     const business = await this.prisma.empresa.findUnique({
       where: { id: businessId },
-      select: { nombre: true, slug: true, configuracion: true },
+      select: { nombre: true, slug: true, configuracion: true, suspendidaAt: true },
     });
     if (!business) throw new NotFoundException('Business no encontrado');
+    // OR-B4-065: of a suspended store only its name is left, and where to find it, for whoever has
+    // an order in progress there.
+    const suspendida = business.suspendidaAt !== null;
+    const contacto = contactOf(business.configuracion);
+    const shown = suspendida ? null : business.configuracion;
     // OR-B4-032: whether customers can pay confirmed orders online in this store.
-    const pagosOnline = await this.mercadoPago.takesOnlinePayments(businessId);
+    const pagosOnline = !suspendida && (await this.mercadoPago.takesOnlinePayments(businessId));
     return {
       nombre: business.nombre,
       slug: business.slug,
-      contacto: contactOf(business.configuracion),
+      suspendida,
+      contacto: suspendida ? { ...contacto, descripcion: '' } : contacto,
       pagosOnline,
       // OR-B4-054, fase 2b: how customers can receive orders.
-      entrega: offeredDelivery(business.configuracion),
+      entrega: offeredDelivery(shown),
       // Where the map opens: the same point Wapsell's map shows (a zone stays rounded).
-      centro: publicLocation(locationOf(business.configuracion)),
+      centro: publicLocation(locationOf(shown)),
       // Tu marca (2026-12-01): the store's palette and logo.
-      marca: publicBrand(brandOf(business.configuracion)),
+      marca: publicBrand(brandOf(shown)),
     };
   }
 
@@ -133,8 +140,8 @@ export class PublicStoreController {
   @Get('logo')
   async logo(@Param('businessSlug') businessSlug: string, @Res() res: Response) {
     const businessId = await this.companyId(businessSlug);
-    const business = await this.prisma.empresa.findUnique({
-      where: { id: businessId },
+    const business = await this.prisma.empresa.findFirst({
+      where: { id: businessId, ...STORE_ON },
       select: { configuracion: true },
     });
     const logo = brandOf(business?.configuracion ?? null).logo;
@@ -378,6 +385,9 @@ export class PublicStoreController {
     @Param('id', new ParseUUIDPipe()) checkoutId: string,
   ) {
     const { businessId, customerId } = await this.customerOf(user, businessSlug);
+    // OR-B4-065: a payment left halfway opens no order in a store suspended meanwhile.
+    const open = await this.prisma.empresa.count({ where: { id: businessId, ...STORE_ON } });
+    if (!open) throw new ConflictException(STORE_SUSPENDED);
     return this.checkout.checkoutPaymentUrl({
       businessId,
       customerId,

@@ -690,6 +690,8 @@ export default function CustomerChat() {
         {showProfile ? (
           <StoreProfile
             name={store.nombre}
+            slug={store.slug}
+            reportable={chat.messages.length > 0}
             profile={{ ...(store.contacto ?? { descripcion: '', horario: '', direccion: '', telefono: '' }), ...(chat.perfil ?? {}) }}
             onClose={() => setShowProfile(false)}
           />

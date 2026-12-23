@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { productSuspended } from '../moderation/suspension';
 
 /** Where a product stands in the store (OR-B4-046): active, published in the Catálogo, featured. */
 export type CatalogFlags = { activo: boolean; publicado: boolean; destacado: boolean };
@@ -6,13 +7,16 @@ export type CatalogFlags = { activo: boolean; publicado: boolean; destacado: boo
 /**
  * The flags a product ends with after a change. Only an active product is published and only a
  * published one is featured: deactivating takes it out of the store, unpublishing drops the
- * featured mark. Asking for the impossible (publishing an inactive product, featuring one that is
- * not published) is refused instead of silently ignored.
+ * featured mark. Asking for the impossible (publishing an inactive product or one Wapsell
+ * suspended, featuring one that is not published) is refused instead of silently ignored.
  */
 export function nextCatalogFlags(
-  current: CatalogFlags,
+  current: CatalogFlags & { suspendidoAt?: Date | null; suspensionMotivo?: string | null },
   change: Partial<CatalogFlags>,
 ): CatalogFlags {
+  if (current.suspendidoAt && change.publicado === true) {
+    throw new BadRequestException(productSuspended(current.suspensionMotivo));
+  }
   const activo = change.activo ?? current.activo;
   if (!activo && change.publicado === true) {
     throw new BadRequestException('Un producto inactivo no se publica en la tienda.');

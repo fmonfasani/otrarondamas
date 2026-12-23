@@ -20,6 +20,7 @@ import {
   tooBigMessage,
   voiceSeconds,
 } from './messaging.service';
+import { CREATOR_CANNOT_WRITE } from '../moderation/suspension';
 
 export const CREATOR_CHAT_PAGE = 50;
 /** Pinned chats on top of the creator's list, like the team's inbox. */
@@ -218,6 +219,11 @@ export class CreatorChatService {
     const p = await this.participation(userId, conversationId);
     const text = content.trim();
     if (!text) throw new BadRequestException('Escribí un mensaje.');
+    // OR-B4-065: a creator Wapsell suspended reads their chats, and does not write.
+    const suspended = await this.prisma.networkProfile.count({
+      where: { userId, estado: 'SUSPENDIDO' },
+    });
+    if (suspended) throw new ForbiddenException(CREATOR_CANNOT_WRITE);
     const findMine = (db: Prisma.TransactionClient) =>
       db.message.findFirst({
         where: {

@@ -49,6 +49,19 @@ describe('nextCatalogFlags (OR-B4-046)', () => {
     );
   });
 
+  it('refuses to publish a product Wapsell suspended, and says why (OR-B4-065)', () => {
+    const suspended = {
+      ...NEW_PRODUCT_FLAGS,
+      suspendidoAt: new Date('2026-12-23T10:00:00Z'),
+      suspensionMotivo: 'Es una réplica.',
+    };
+    expect(() => nextCatalogFlags(suspended, { publicado: true })).toThrow(
+      'Wapsell suspendió este producto y no se puede publicar. Motivo: Es una réplica.',
+    );
+    // The rest of the product can still be edited, and nothing of the suspension comes out.
+    expect(nextCatalogFlags(suspended, { publicado: false })).toEqual(NEW_PRODUCT_FLAGS);
+  });
+
   it('refuses to feature a product that is not published', () => {
     expect(() => nextCatalogFlags(NEW_PRODUCT_FLAGS, { destacado: true })).toThrow(
       'Solo un producto publicado en la tienda puede ser destacado.',

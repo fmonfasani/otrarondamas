@@ -31,6 +31,9 @@ export interface Product {
   publicado: boolean;
   /** First in the store. Only a published product is featured. */
   destacado: boolean;
+  /** OR-B4-065: Wapsell took it out of the store, and why; it cannot be published meanwhile. */
+  suspendidoAt?: string | null;
+  suspensionMotivo?: string | null;
   /** What the customer reads on the product page. */
   descripcion: string | null;
   /** OR-B4-046 rule 9: its lots carry an expiry date (FEFO); otherwise they leave in arrival order. */
@@ -217,8 +220,11 @@ export function matchesFilters(
 export const storeFilterOf = (value: string | null): StoreFilter =>
   value === 'publicados' || value === 'sin-publicar' ? value : null;
 
-/** What the Business reads after publishing or unpublishing many products at once. */
-export function publishMessage(updated: number, publicado: boolean) {
+/** OR-B4-065: the ones Wapsell suspended stay out of the store. */
+const heldBack = (count: number) =>
+  count === 1 ? '1 producto no se publicó porque Wapsell lo suspendió.' : `${count} productos no se publicaron porque Wapsell los suspendió.`;
+
+function published(updated: number, publicado: boolean) {
   if (updated === 0) {
     return publicado
       ? 'No había productos para publicar: ya estaban en la tienda o están inactivos.'
@@ -226,6 +232,12 @@ export function publishMessage(updated: number, publicado: boolean) {
   }
   const products = updated === 1 ? '1 producto' : `${updated} productos`;
   return publicado ? `Listo: ${products} en la tienda.` : `Listo: ${products} fuera de la tienda.`;
+}
+
+/** What the Business reads after publishing or unpublishing many products at once. */
+export function publishMessage(updated: number, publicado: boolean, suspended = 0) {
+  if (suspended === 0) return published(updated, publicado);
+  return updated === 0 ? heldBack(suspended) : `${published(updated, publicado)} ${heldBack(suspended)}`;
 }
 
 /** D10 (stage C1): an active product whose cost changed and whose price nobody reviewed yet. */

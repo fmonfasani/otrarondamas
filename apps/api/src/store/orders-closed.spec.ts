@@ -6,6 +6,7 @@ const business = (extra: object = {}) => ({
   cuitEstado: null,
   cuitExento: false,
   pedidosPausadosHasta: null,
+  suspendidaAt: null,
   ...extra,
 });
 
@@ -21,6 +22,16 @@ describe('ordersClosedReason', () => {
     expect(
       ordersClosedReason(business({ pedidosPausadosHasta: new Date('2026-12-23T18:30:00Z') }), now),
     ).toBe('El negocio no está tomando pedidos ahora. Probá de nuevo después de las 15:30.');
+  });
+
+  it('says that Wapsell suspended the store before anything else', () => {
+    const suspended = business({
+      suspendidaAt: new Date('2026-12-22T10:00:00Z'),
+      pedidosPausadosHasta: new Date('2026-12-23T18:30:00Z'),
+    });
+    expect(ordersClosedReason(suspended, now)).toBe(
+      'Esta tienda está suspendida y no toma pedidos nuevos.',
+    );
   });
 
   it('sends to the chat a store that never validated its CUIT', () => {

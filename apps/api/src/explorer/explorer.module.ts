@@ -46,5 +46,6 @@ import { SearchLogService } from './search-log.service';
     BuyerChatsService,
     BuyerPurchasesService,
   ],
+  exports: [ExplorerService],
 })
 export class ExplorerModule {}

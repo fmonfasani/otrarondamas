@@ -11,7 +11,7 @@ import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
 import checkoutStyles from '../styles/checkout.css?url';
 import tiendasStyles from '../styles/tiendas.css?url';
-import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews } from '~/components/tiendas/StoreProfile';
+import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews, SuspendedStore } from '~/components/tiendas/StoreProfile';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
@@ -141,7 +141,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 /** Each store starts with its own cart, also when going from one to another. */
 export default function StoreRoute() {
-  return <Store key={useLoaderData<typeof loader>().store.slug} />;
+  const { store, customer } = useLoaderData<typeof loader>();
+  if (store.suspendida) return <SuspendedStore store={store} customerName={customer?.nombre ?? null} />;
+  return <Store key={store.slug} />;
 }
 
 function Store() {

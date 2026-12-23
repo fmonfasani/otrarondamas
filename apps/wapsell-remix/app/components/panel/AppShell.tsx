@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
+import { MODERATION_CONTACT } from '~/utils/reportes';
 import { SectionTabsContext } from './PageParts';
 
 /** One screen of the panel (a tab inside a section). */
@@ -231,6 +232,8 @@ export interface ShellUser {
   rol: string;
   /** RF-17: whether to tell the person their dossier blocks them (see dossierStanding). */
   dossier?: 'ok' | 'pending' | 'relogin';
+  /** OR-B4-065: Wapsell suspended the store, and why. */
+  suspension?: { motivo: string } | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -352,6 +355,7 @@ export function AppShell({
           {footer.map(renderGroup)}
         </nav>
         <main className="ws-panel__main">
+          {user.suspension ? <SuspensionNotice motivo={user.suspension.motivo} /> : null}
           <DossierNotice standing={user.dossier ?? 'ok'} lang={lang} onDossierPage={pathname.endsWith('/mi-legajo')} />
           {/* A page with its own header (handle.pageHeader) places the tabs under it. */}
           {sectionTabs && !ownHeader ? sectionTabs : null}
@@ -423,6 +427,21 @@ export function PanelTabs({ tabs, current, label }: Readonly<{ tabs: NavItem[]; 
         );
       })}
     </nav>
+  );
+}
+
+/** OR-B4-065 — the store is suspended: why, what still works and where to answer. */
+function SuspensionNotice({ motivo }: Readonly<{ motivo: string }>) {
+  return (
+    <p className="ws-alert ws-dossier-notice" role="alert">
+      <b>Wapsell suspendió tu tienda.</b> No se ve y no toma pedidos ni clientes nuevos. Motivo: {motivo}
+      <br />
+      Podés terminar los pedidos en curso y responderles a tus clientes. Si creés que es un error, escribinos a{' '}
+      <a className="ws-link" href={`mailto:${MODERATION_CONTACT}`}>
+        {MODERATION_CONTACT}
+      </a>
+      .
+    </p>
   );
 }
 

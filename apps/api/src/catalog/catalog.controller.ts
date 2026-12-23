@@ -460,7 +460,7 @@ export class CatalogController {
    * OR-B4-046 — publish or unpublish many products at once: the ones picked in the list, or a
    * whole category. Only active products are published; unpublishing also drops «destacado».
    * Products already in the asked state are left alone, and each one that changes goes to the
-   * audit trail.
+   * audit trail. The ones Wapsell suspended are not published: `suspendidos` says how many.
    */
   @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
@@ -473,14 +473,20 @@ export class CatalogController {
     }
     const companyId = await this.resolveCompanyIdFromContext(user);
     const db = this.prismaFactory.forCompany(companyId);
-    const where: Prisma.ProductoWhereInput = {
+    const chosen: Prisma.ProductoWhereInput = {
       ...(byIds ? { id: { in: dto.ids } } : { familiaId: dto.familiaId }),
       publicado: !dto.publicado,
       ...(dto.publicado ? { activo: true } : {}),
     };
     return db.$transaction(async (tx) => {
-      const products = await tx.producto.findMany({ where, select: { id: true, nombre: true } });
-      if (products.length === 0) return { actualizados: 0 };
+      const products = await tx.producto.findMany({
+        where: { ...chosen, ...(dto.publicado ? { suspendidoAt: null } : {}) },
+        select: { id: true, nombre: true },
+      });
+      const suspendidos = dto.publicado
+        ? await tx.producto.count({ where: { ...chosen, suspendidoAt: { not: null } } })
+        : 0;
+      if (products.length === 0) return { actualizados: 0, suspendidos };
       await tx.producto.updateMany({
         where: { id: { in: products.map((p) => p.id) } },
         data: dto.publicado ? { publicado: true } : { publicado: false, destacado: false },
@@ -497,7 +503,7 @@ export class CatalogController {
           despues: { nombre: product.nombre, publicado: dto.publicado },
         })),
       );
-      return { actualizados: products.length };
+      return { actualizados: products.length, suspendidos };
     });
   }
 
