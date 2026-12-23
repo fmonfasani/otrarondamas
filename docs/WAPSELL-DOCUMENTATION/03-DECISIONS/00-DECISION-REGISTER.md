@@ -1217,6 +1217,12 @@ mandatory at sign-in for Owner/Admin, recovery codes); schema change "Sí, autor
   OR-B4-042); the `business:create` script keeps refusing a second Business in production.
 - **Schema:** new table `MfaFactor` (additive; applied by the deploy's non-destructive `prisma db push`).
 
+**Amendment — 2026-12-23 (testing pause):** Owner request (verbatim): "Quiero que en modo de pruebas dejar de poner doble
+factor despues lo dejamos opcional". While the date in `MFA_PAUSED_UNTIL` is ahead (at most 45 days), sign-in does not ask
+any staff account for the second factor, Wapsell platform administrators included. Factors already enrolled are kept and
+cannot be turned off meanwhile where they are mandatory. The pause ends by itself; without the variable nothing changes.
+Making the second factor optional after the tests is a separate change, still to be specified (for whom).
+
 ### OR-B4-045 — Public sign-up of a new Business — 2026-11-17
 
 **Status:** APPROVED — OWNER RULING. Owner request (verbatim): "Quiero que el view register sea similar al login, y que tena la
