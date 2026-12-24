@@ -1505,3 +1505,15 @@ is not allowed.
   What the store wrote while blocked never reaches them, not even afterwards; they cannot write to it or buy from it until they undo it.
 - **Terms:** offensive content, harassment and pretending to be someone else are not allowed.
 - Each part ships in its own change; this entry does not prove implementation.
+
+## 17. The Android apps — Owner decisions (2026-12-24)
+
+### OR-B4-066 — Two apps on Google Play, with these package names — 2026-12-24
+
+**Status:** APPROVED — OWNER RULING. Asked whether the package names were right, being permanent. Answer (verbatim): "si me parece bien".
+
+- **«Wapsell»** is `com.wapsell.app`: buyers, and creators in «Modo creador».
+- **«Wapsell Negocios»** is `com.wapsell.negocios`: the owner and the team of a business.
+- Both show the live site full screen (Trusted Web Activity, `apps/android`), so a change in the site reaches them without a new version.
+- The signing key is the Owner's. It is kept by the Owner and in the `google-play` environment of GitHub, never in the repository.
+- Google Play first, iOS afterwards. This entry does not prove publication.
