@@ -114,7 +114,7 @@ a separate scope that no Business Membership can hold:
 | `PLATFORM_BUSINESSES_VIEW` | See all Businesses (platform overview) |
 | `PLATFORM_BUSINESSES_MANAGE` | Create, suspend or configure a Business |
 | `PLATFORM_SUPPORT_ACCESS` | Time-boxed, audited support access to a Business |
-| `PLATFORM_MODERATE` | Read what people reported, suspend a store, a product or a creator, and lift it — OR-B4-065 |
+| `PLATFORM_MODERATE` | Read what people reported, suspend a store, a product, a creator or a customer, and lift it — OR-B4-065, OR-B4-067 |
 
 Who holds them and how they are granted: `OPEN` (Security spec); until then only the platform Owner.
 
@@ -305,6 +305,8 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `GET /platform-admin/reportes`, `GET …/reportes/:id/archivos/:archivoId`, `POST …/reportes/:id/suspender`, `POST …/reportes/descartar`, `POST …/reportes/:id/restituir` (`OR-B4-065`) | `PLATFORM_MODERATE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS`; suspending and lifting a store or a product is written in that Business's audit trail |
 | `POST /red/creadores/:alias/reportes` (`OR-B4-065`) | `CREATORS_VIEW` | — |
 | `POST /:businessSlug/tienda/reportes` (`OR-B4-065`) | `CUSTOMER_POLICY` | — |
+| `POST /messaging/conversations/:id/personas/:participantId/reportes` (`OR-B4-067`) | `MESSAGING_USE` | only who can read that chat; never someone of the team |
+| `PUT`, `DELETE /messaging/conversations/:id/personas/:participantId/bloqueo` (`OR-B4-067`) | `MESSAGING_USE` | only who attends that chat, or Owner/Admin; written in the audit trail |
 | `GET`, `PUT`, `DELETE /:businessSlug/tienda/bloqueo` (`OR-B4-065`) | `CUSTOMER_POLICY` | a customer of another store is denied. The buyer's own door, `/auth/comprador/bloqueos*`, takes the buyer session |
 
 4. `RETURNS_VIEW` and `PURCHASES_VIEW` are added to the catalogue (38 permissions); see §4 (`OR-B4-025`).
@@ -340,3 +342,4 @@ divergences and an activation with immediate rollback — which the Owner approv
 | **0.5** | **2026-11-16** | **OR-B4-041:** `AUDIT_VIEW_ALL` is the Owner's alone (the Admin keeps `AUDIT_VIEW_OWN`); business audit endpoints added. |
 | **0.4** | **2026-11-13** | **OR-B4-035 rule 11:** `RETURNS_RECEIVE` added (40 permissions with `PAYMENTS_CONFIGURE` of OR-B4-033): Owner, Admin and Gestor de Stock receive and inspect returns; legacy `orders.process_returns` maps to it. |
 | **0.6** | **2026-12-23** | **OR-B4-065:** `PLATFORM_MODERATE` added to the platform scope (reports: read, suspend, dismiss, lift); endpoints for reporting. |
+| **0.7** | **2026-12-24** | **OR-B4-067:** a business reports and blocks a person of a chat (`MESSAGING_USE`); `PLATFORM_MODERATE` also suspends a customer from writing. |

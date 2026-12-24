@@ -174,6 +174,8 @@ flowchart LR
 
 **P-MSG-08 Asignar y etiquetar.** `PUT /messaging/conversations/:id/asignado` y `DELETE` (`MESSAGING_MANAGE`), lista del equipo (`GET /messaging/equipo`). Etiquetas: crear, renombrar, borrar (`MESSAGING_MANAGE`, hasta 30) y ponerlas o sacarlas a un cliente (`MESSAGING_USE`).
 
+**P-MSG-08b Reportar y bloquear a una persona (OR-B4-067).** `PUT` y `DELETE /messaging/conversations/:id/personas/:participantId/bloqueo` y `POST …/reportes` (`MESSAGING_USE`), sobre un cliente o un creador del chat, nunca sobre alguien del equipo. Bloquea quien atiende el chat, o el dueño o un administrador; queda en auditoría. La persona bloqueada no puede escribir, reaccionar ni votar en ningún chat de ese comercio, y el equipo no puede escribirle; pedidos, compras y sus avisos siguen. Nadie le avisa.
+
 **P-MSG-09 Venta en el chat.** Asociaciones con historial (`:id/associations`, `history`); tarjeta de producto (`POST :id/products`); carrito del cliente (`GET :id/cart`, `PUT :id/cart/items` con `SALES_CREATE`); crear pedido (`POST :id/orders` con `ORDERS_MANAGE`). El cliente también manda productos desde la tienda (`POST productos`).
 
 **P-MSG-10 Encuestas.** Solo el equipo crea (hasta 10 opciones, simple o múltiple); todos votan; se muestran conteos, nunca quién votó; un creador cuenta como un votante más.
@@ -584,6 +586,7 @@ C4Component
 | `GET automaticos` / `PUT automaticos` | USE / MANAGE |
 | `PUT`/`DELETE conversations/:id/fijado`, `archivado`, `silencio` | USE |
 | `PUT`/`DELETE conversations/:id/asignado`, `GET equipo` | MANAGE |
+| `PUT`/`DELETE conversations/:id/personas/:participantId/bloqueo`, `POST …/reportes` | USE |
 | `GET etiquetas` / `POST`, `PATCH`, `DELETE etiquetas/:labelId` | USE / MANAGE |
 | `PUT`/`DELETE clientes/:customerId/etiquetas/:labelId` | USE |
 
