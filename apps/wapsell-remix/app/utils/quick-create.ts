@@ -64,6 +64,8 @@ export type QuickCreateBody = {
   atributos: Attribute[];
   codigo?: string;
   crearQr: boolean;
+  /** The base item whose suggestion filled the form: the API links the product to it (F1e E4). */
+  catalogoBaseItemId?: string;
 };
 
 /** A form value as text; a file (never expected here) reads as empty. */
@@ -124,6 +126,9 @@ export function quickCreatePayload(fields: Fields, hierarchy: Hierarchy): { ok: 
   const marca = text('marca');
   if (marca) body.marca = marca;
   if (codigo) body.codigo = codigo;
+  // Only with a code: the API links it while the base item still has that barcode.
+  const catalogoBaseItemId = text('catalogoBaseItemId');
+  if (codigo && UUID.test(catalogoBaseItemId)) body.catalogoBaseItemId = catalogoBaseItemId;
   return { ok: true, body };
 }
 
@@ -143,6 +148,7 @@ export type SuggestedCategory = { id: string | null; nombre: string; nueva: bool
 
 /** What the published base catalogs know about a code (SSD-CAT-ALTA-001 §24). */
 export type Suggestion = {
+  itemId: string;
   titulo: string;
   marca: string | null;
   categoria: SuggestedCategory | null;

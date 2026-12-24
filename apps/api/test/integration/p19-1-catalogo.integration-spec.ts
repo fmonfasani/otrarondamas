@@ -2,6 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { BaseCatalogAdminService } from '../../src/catalog/base/base-catalog-admin.service';
+import { gtinCheckDigit } from '../../src/catalog/gtin';
+import { writeXlsx } from '../../src/catalog/import/xlsx';
 import { spawnApi } from './helpers/api-server.fixture';
 import { FakeMercadoPago, placePaidOrder } from './helpers/mercadopago.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
@@ -186,6 +189,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     // Codes and QRs restrict deleting their product.
     await prisma.identificadorProducto.deleteMany({ where: { businessId: { in: companies } } });
     await deleteStoreCompanies(prisma, companies);
+    await prisma.catalogoBase.deleteMany({ where: { nombre: { startsWith: 'P19-1 ' } } });
     await prisma.$disconnect();
   });
 
@@ -429,6 +433,71 @@ describe('P19-1 — mercadería y catálogo', () => {
         nombre: made.body.producto.nombre,
       });
       await api('get', `${PATH}/codigo/${codigo}`, 'seller').expect(403);
+    });
+
+    // F1e E4: a product made from a base suggestion gets that base's updates, like a copied one.
+    it('links the product to the suggested base item, and only while the code still matches', async () => {
+      const admin = new BaseCatalogAdminService(prisma);
+      const ean = (n: number) => {
+        const digits = `78${String(suffix).slice(-8)}${n}${n}`;
+        return `${digits}${gtinCheckDigit(digits)}`;
+      };
+      const [linked, other] = [ean(1), ean(2)];
+      const sheet = (name: string) =>
+        ({
+          buffer: Buffer.from(
+            writeXlsx([
+              {
+                name: 'P',
+                rows: [
+                  ['GTIN', 'Nombre', 'Categoría'],
+                  [linked, name, 'Bebidas'],
+                  [other, 'P19-1 Otra', 'Bebidas'],
+                ],
+              },
+            ]),
+          ),
+          size: 1,
+        }) as Express.Multer.File;
+      const catalog = await admin.create({ nombre: `P19-1 Base ${suffix}`, tipo: 'MARCA' });
+      await admin.loadItems(catalog.id, sheet('P19-1 Gaseosa'));
+      await admin.update(catalog.id, { estado: 'PUBLICADO' });
+
+      const found = await api('get', `${PATH}/codigo/${linked}`, 'owner').expect(200);
+      const itemId = found.body.sugerencia.itemId as string;
+      const made = await api('post', PATH, 'owner')
+        .send(await body({ codigo: linked, crearQr: false, catalogoBaseItemId: itemId }))
+        .expect(201);
+      const product = await prisma.producto.findUniqueOrThrow({
+        where: { id: made.body.producto.id },
+        select: { catalogoBaseItemId: true, catalogoBaseVersion: true },
+      });
+      const { version } = await prisma.catalogoBase.findUniqueOrThrow({
+        where: { id: catalog.id },
+        select: { version: true },
+      });
+      expect(product).toEqual({ catalogoBaseItemId: itemId, catalogoBaseVersion: version });
+
+      // The suggestion was for another code: the product is created, without the link.
+      const loose = await api('post', PATH, 'owner')
+        .send(await body({ codigo: other, crearQr: false, catalogoBaseItemId: itemId }))
+        .expect(201);
+      expect(
+        await prisma.producto.findUniqueOrThrow({
+          where: { id: loose.body.producto.id },
+          select: { catalogoBaseItemId: true },
+        }),
+      ).toEqual({ catalogoBaseItemId: null });
+
+      // Wapsell renames the base product: the business sees the update for the linked one only.
+      await admin.loadItems(catalog.id, sheet('P19-1 Gaseosa Nueva'));
+      const pending = await api('get', '/catalogo/base/actualizaciones', 'owner').expect(200);
+      expect(pending.body).toEqual([
+        expect.objectContaining({
+          productoId: made.body.producto.id,
+          nuevo: expect.objectContaining({ nombre: 'P19-1 Gaseosa Nueva', codigoBarras: linked }),
+        }),
+      ]);
     });
   });
 });

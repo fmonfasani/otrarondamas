@@ -110,6 +110,7 @@ describe('P60 — alta rápida: sugerencia por código desde el catálogo base',
       problema: null,
       fuente: 'CATALOGO_BASE',
       sugerencia: {
+        itemId: expect.any(String),
         titulo: 'Gaseosa Cola P60 1,5 L',
         marca: 'Marca P60',
         unidadBase: 'UNIDAD',

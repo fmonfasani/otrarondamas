@@ -12,6 +12,8 @@ type SuggestedCategory = { id: string | null; nombre: string; nueva: boolean };
 
 /** SSD-CAT-ALTA-001 §24: what the quick create may fill in. Nothing is saved (BR-ALTA-002). */
 export type Suggestion = {
+  /** The base item it comes from: the quick create links the product to it (F1e E4). */
+  itemId: string;
   titulo: string;
   marca: string | null;
   categoria: SuggestedCategory | null;
@@ -104,6 +106,7 @@ export async function lookupCode(db: ScopedDb, raw: string): Promise<CodeLookup>
     problema: null,
     fuente: 'CATALOGO_BASE',
     sugerencia: {
+      itemId: item.id,
       titulo: baseProductName(item),
       marca: item.marca,
       categoria,
@@ -113,4 +116,26 @@ export async function lookupCode(db: ScopedDb, raw: string): Promise<CodeLookup>
       catalogo: item.Catalogo.nombre,
     },
   };
+}
+
+/** The base item a quick-created product is linked to, like a copied one (F1e E4). */
+export type BaseLink = { itemId: string; version: number; catalogo: string };
+
+/**
+ * The suggested base item, only while it still describes this product: same barcode (with or
+ * without leading zeros) and a published catalog. Otherwise the product is created unlinked.
+ */
+export async function baseLinkFor(
+  db: ScopedDb,
+  itemId: string | undefined,
+  barcode: string | undefined,
+): Promise<BaseLink | null> {
+  if (!itemId || !barcode) return null;
+  const item = await db.catalogoBaseItem.findFirst({
+    where: { id: itemId, gtin: { in: gtinVariants(barcode) }, Catalogo: { estado: 'PUBLICADO' } },
+    select: { id: true, Catalogo: { select: { version: true, nombre: true } } },
+  });
+  return item
+    ? { itemId: item.id, version: item.Catalogo.version, catalogo: item.Catalogo.nombre }
+    : null;
 }
