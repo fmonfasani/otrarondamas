@@ -6,6 +6,7 @@ import { ReportLink } from '~/components/customer/ReportLink';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
+import { hasBlocked } from '~/services/blocks.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { addToServerCart, fetchStore, fetchStoreProduct } from '~/services/store.server';
 import { addOne, readStoredCart, rememberAdded } from '~/utils/cart-storage';
@@ -34,14 +35,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const unavailable = () => {
     throw new Response('No pudimos cargar el producto.', { status: 503 });
   };
-  const [store, product, { customer, cookie }] = await Promise.all([
+  const who = whoIsIn(request, slug);
+  const [store, product, { customer, cookie }, blocked] = await Promise.all([
     fetchStore(slug).catch(unavailable),
     fetchStoreProduct(slug, params.id ?? '').catch(unavailable),
-    whoIsIn(request, slug),
+    who,
+    who.then((person) => hasBlocked(person, slug)),
   ]);
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
-  // OR-B4-065: a suspended store shows no products; its page says why.
-  if (store.suspendida) throw redirect(`/tienda/${slug}`);
+  // OR-B4-065: a suspended store, or one this person blocked, shows no products; its page says why.
+  if (store.suspendida || blocked) throw redirect(`/tienda/${slug}`, withCookie(cookie));
   if (!product) throw new Response('Producto no encontrado', { status: 404 });
   return data({ store, product, customer: customer ? { nombre: customer.nombre } : null }, withCookie(cookie));
 }

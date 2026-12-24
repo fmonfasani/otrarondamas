@@ -2,6 +2,7 @@ import { data, type ActionFunctionArgs, type ClientLoaderFunctionArgs, type Load
 import { Link, useFetcher, useLoaderData } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { CatalogControls } from '~/components/store/CatalogControls';
+import { BlockedStore } from '~/components/customer/Blocks';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { StoreSearch } from '~/components/store/StoreSearch';
 import { CheckoutDelivery, type DeliveryState } from '~/components/store/CheckoutDelivery';
@@ -14,6 +15,7 @@ import tiendasStyles from '../styles/tiendas.css?url';
 import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews, SuspendedStore } from '~/components/tiendas/StoreProfile';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
+import { hasBlocked } from '~/services/blocks.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, placeCustomerOrder } from '~/services/store.server';
 import { isSaving, saveAll, saveSoon } from '~/utils/cart-saver';
@@ -79,15 +81,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
 
   // P04-V05: the store's real ratings (header and Opiniones tab); a failed read shows none.
-  const [catalog, { customer, buyer, cookie }, ratings] = await Promise.all([
+  const who = whoIsIn(request, slug);
+  const [catalog, { customer, buyer, cookie }, ratings, blocked] = await Promise.all([
     fetchStoreCatalog(slug, query).then(
       (listing) => ({ listing, error: null as string | null }),
       () => ({ listing: EMPTY_LISTING, error: 'No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.' }),
     ),
-    whoIsIn(request, slug),
+    who,
     fetchStoreRatings(slug).catch(() => null),
+    who.then((person) => hasBlocked(person, slug)),
   ]);
-  const page = { store, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles() };
+  const page = { store, blocked, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles() };
 
   let savedCart: CartLine[] = [];
   if (customer) {
@@ -141,7 +145,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 /** Each store starts with its own cart, also when going from one to another. */
 export default function StoreRoute() {
-  const { store, customer } = useLoaderData<typeof loader>();
+  const { store, blocked, customer } = useLoaderData<typeof loader>();
+  if (blocked) return <BlockedStore store={store} customerName={customer?.nombre ?? null} />;
   if (store.suspendida) return <SuspendedStore store={store} customerName={customer?.nombre ?? null} />;
   return <Store key={store.slug} />;
 }

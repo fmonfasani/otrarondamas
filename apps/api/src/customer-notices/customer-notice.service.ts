@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ORDER_CARD_MIME } from '../messaging/message-serializer';
+import { blockersIn } from '../store-blocks/blocks';
 
 /** OR-B4-053 — the order a notice shows as a card in the chat (the card reads it live). */
 export type NoticeCard = { pedidoId: string; numero: number | null };
@@ -34,7 +35,8 @@ export class CustomerNoticeService {
 
   /**
    * Posts `text` in the customer's conversation. `key` makes it idempotent (one message per
-   * key); best effort: a failure is logged and never undoes what triggered it.
+   * key); best effort: a failure is logged and never undoes what triggered it. The notices of an
+   * order reach everybody; `unlessBlocked` is for what the store starts (OR-B4-065).
    */
   async notify(
     companyId: string,
@@ -42,9 +44,10 @@ export class CustomerNoticeService {
     key: string,
     text: string,
     card?: NoticeCard,
+    { unlessBlocked = false }: { unlessBlocked?: boolean } = {},
   ) {
     try {
-      const notice = await this.post(companyId, customerId, key, text, card);
+      const notice = await this.post(companyId, customerId, key, text, card, unlessBlocked);
       if (notice) this.posted?.(notice);
     } catch (error) {
       this.logger.warn(`No se pudo avisar al cliente (${key}): ${(error as Error).message}`);
@@ -56,7 +59,8 @@ export class CustomerNoticeService {
     customerId: string,
     clientMessageId: string,
     text: string,
-    card?: NoticeCard,
+    card: NoticeCard | undefined,
+    unlessBlocked: boolean,
   ): Promise<{ conversationId: string; messageId: string } | null> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -88,6 +92,9 @@ export class CustomerNoticeService {
             // Paquete 1 S3: its own kind; the chat shows it as a notice, never as a person's.
             type: 'SYSTEM',
             content: text,
+            ...(unlessBlocked
+              ? { retenidoPara: await blockersIn(tx, { conversationId, businessId }) }
+              : {}),
           },
         });
         if (card) {

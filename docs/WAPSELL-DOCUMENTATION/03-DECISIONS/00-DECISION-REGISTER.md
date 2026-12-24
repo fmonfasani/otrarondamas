@@ -1502,5 +1502,6 @@ is not allowed.
   told who did it.
 - **Bloquear:** the store can no longer write to that person, and its products stop appearing to them. If they have an order in
   progress, its notices keep arriving. The store is not told, and the person can undo it from their account.
+  What the store wrote while blocked never reaches them, not even afterwards; they cannot write to it or buy from it until they undo it.
 - **Terms:** offensive content, harassment and pretending to be someone else are not allowed.
 - Each part ships in its own change; this entry does not prove implementation.

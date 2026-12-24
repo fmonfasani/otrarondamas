@@ -200,6 +200,7 @@ export default function BuyerHome() {
         </button>
       </Form>
       <p className="ws-switch-account">
+        <Link to="/cuenta/bloqueadas">Tiendas bloqueadas</Link> ·{' '}
         <Link to="/cuenta/eliminar">Eliminar mi cuenta</Link>
       </p>
     </AuthShell>

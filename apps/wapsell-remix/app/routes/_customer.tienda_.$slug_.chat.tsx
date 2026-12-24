@@ -56,6 +56,7 @@ import {
   messageTime,
   shortText,
 } from '~/utils/messaging';
+import { BlockedBar } from '~/components/customer/Blocks';
 import { NoticeLine, OrderCard } from '~/components/chat/OrderCard';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import {
@@ -534,9 +535,13 @@ export default function CustomerChat() {
     input.click();
   };
 
+  const blocked = chat.bloqueada === true;
+  const recording = voice.state === 'recording';
   let status = 'Te responden por acá';
   let statusClass = '';
-  if (storeTyping) {
+  if (blocked) {
+    status = 'Bloqueada';
+  } else if (storeTyping) {
     status = 'escribiendo…';
     statusClass = ' is-typing';
   } else if (chat.tiendaEnLinea) {
@@ -591,7 +596,7 @@ export default function CustomerChat() {
                 {olderPage.state === 'idle' ? 'Ver mensajes anteriores' : 'Cargando…'}
               </button>
             ) : null}
-            {!error && chat.messages.length === 0 && !pending ? (
+            {!error && !blocked && chat.messages.length === 0 && !pending ? (
               <ChatEmpty title={`Escribile a ${store.nombre}`}>
                 Consultá por productos, envíos o tu pedido. Te responden por acá.
               </ChatEmpty>
@@ -662,10 +667,10 @@ export default function CustomerChat() {
           <MessageMenu
             preview={menuFor.eliminado ? '' : shortText(menuFor.content) || 'Foto o archivo'}
             myReaction={menuFor.reacciones?.find((r) => r.mia)?.emoji ?? null}
-            onReact={menuFor.eliminado ? null : (emoji) => react(menuFor.id, emoji)}
-            actions={customerActions(menuFor, { reply: startReply, edit: startEdit })}
+            onReact={menuFor.eliminado || blocked ? null : (emoji) => react(menuFor.id, emoji)}
+            actions={customerActions(menuFor, { reply: startReply, edit: startEdit }, blocked)}
             confirmDelete={
-              menuFor.mine && !menuFor.eliminado && canStillDelete(menuFor.createdAt)
+              !blocked && menuFor.mine && !menuFor.eliminado && canStillDelete(menuFor.createdAt)
                 ? () => act.submit({ intent: 'delete', messageId: menuFor.id }, { method: 'post' })
                 : null
             }
@@ -692,6 +697,7 @@ export default function CustomerChat() {
             name={store.nombre}
             slug={store.slug}
             reportable={chat.messages.length > 0}
+            blocked={blocked}
             profile={{ ...(store.contacto ?? { descripcion: '', horario: '', direccion: '', telefono: '' }), ...(chat.perfil ?? {}) }}
             onClose={() => setShowProfile(false)}
           />
@@ -700,10 +706,12 @@ export default function CustomerChat() {
         {fileProblem ? <output className="chat-error">{fileProblem}</output> : null}
         {voice.state === 'denied' ? <MicDenied /> : null}
         {upload.state !== 'idle' ? <output className="chat-sending">Enviando…</output> : null}
-        {voice.state === 'recording' || editing ? null : <QuickActions slug={store.slug} />}
-        {voice.state === 'recording' ? (
+        {blocked ? <BlockedBar tienda={store.slug} desde="chat" /> : null}
+        {blocked || recording || editing ? null : <QuickActions slug={store.slug} />}
+        {!blocked && recording ? (
           <RecorderBar seconds={voice.seconds} onCancel={() => voice.stop(false)} onSend={() => voice.stop(true)} />
-        ) : (
+        ) : null}
+        {blocked || recording ? null : (
         <send.Form
           method="post"
           className="chat-composer chat-composer--stacked"
@@ -1067,9 +1075,11 @@ function CustomerBubble({
 function customerActions(
   message: ChatMessage,
   { reply, edit }: { reply: (m: ChatMessage) => void; edit: (m: ChatMessage) => void },
+  blocked: boolean,
 ): MessageAction[] {
   if (message.eliminado) return [];
-  const actions: MessageAction[] = [{ key: 'reply', label: 'Responder', icon: <Reply size={18} aria-hidden="true" />, run: () => reply(message) }];
+  // OR-B4-065: nobody writes to a store they blocked.
+  const actions: MessageAction[] = blocked ? [] : [{ key: 'reply', label: 'Responder', icon: <Reply size={18} aria-hidden="true" />, run: () => reply(message) }];
   if (message.content) {
     actions.push({
       key: 'copy',
@@ -1082,7 +1092,7 @@ function customerActions(
       },
     });
   }
-  if (message.editable && canStillEdit(message.createdAt)) {
+  if (!blocked && message.editable && canStillEdit(message.createdAt)) {
     actions.push({ key: 'edit', label: 'Editar', icon: <Pencil size={18} aria-hidden="true" />, run: () => edit(message) });
   }
   return actions;

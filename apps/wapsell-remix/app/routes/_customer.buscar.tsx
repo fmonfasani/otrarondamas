@@ -33,13 +33,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (tab !== 'todo') page.set('tipo', tab);
   const buyer = await getBuyer(request);
   const [result, favs, explorer] = await Promise.all([
-    fetchExplorerSearch(apiParamsFor(params, tab)).catch(() => null),
+    fetchExplorerSearch(apiParamsFor(params, tab), buyer).catch(() => null),
     favoriteIds(buyer),
-    fetchExplorer().catch(() => null),
+    fetchExplorer(buyer).catch(() => null),
   ]);
   return data(
     { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: page.toString(), tab, buyer: buyer ? { nombre: buyer.nombre } : null, favs, popular: explorer?.tendencias?.terminos ?? [] },
-    { headers: { 'Cache-Control': 'private, max-age=30' } },
+    { headers: { 'Cache-Control': 'private, no-cache' } },
   );
 }
 

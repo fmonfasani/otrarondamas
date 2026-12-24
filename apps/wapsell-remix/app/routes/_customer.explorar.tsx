@@ -35,8 +35,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const zona = zoneOf(request.headers.get('Cookie'));
   const buyer = await getBuyer(request);
   const [found, explorer, favs, compras] = await Promise.all([
-    fetchExplorerSearch(showingQuery(showing, zona)).catch(() => null),
-    fetchExplorer().catch(() => null),
+    fetchExplorerSearch(showingQuery(showing, zona), buyer).catch(() => null),
+    fetchExplorer(buyer).catch(() => null),
     favoriteIds(buyer),
     buyer ? buyerApi<Purchases>('/compras', { jwt: buyer.jwt }).catch(() => null) : Promise.resolve(null),
   ]);

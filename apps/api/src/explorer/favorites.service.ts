@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { StoreCatalogService } from '../store/store-catalog.service';
 import { PUBLIC_PRODUCT, STORE_ON } from '../moderation/suspension';
+import { blocksOfBuyer } from '../store-blocks/blocks';
 
 /** A buyer keeps at most this many favorites. */
 export const MAX_FAVORITES = 500;
@@ -66,10 +67,16 @@ export class FavoritesService {
     return { favorito: false };
   }
 
-  /** The buyer's favorites, newest first, each at the store's price or «no disponible». */
+  /**
+   * The buyer's favorites, newest first, each at the store's price or «no disponible». Those of a
+   * store they blocked wait, unseen, until they unblock it (OR-B4-065).
+   */
   async list(compradorId: string): Promise<FavoriteProduct[]> {
     const rows = await this.prisma.compradorFavorito.findMany({
-      where: { compradorId },
+      where: {
+        compradorId,
+        Producto: { Empresa: { TiendaBloqueada: { none: blocksOfBuyer(compradorId) } } },
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         Producto: {

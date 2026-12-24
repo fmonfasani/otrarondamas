@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { blockStoreAsCreator, deleteBlockingCreators } from './helpers/store-block.fixture';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import { waitPort } from './helpers/store-catalog.fixture';
@@ -134,7 +135,7 @@ describe('SSD-CRE-001 — descubrimiento de creadores desde el panel', () => {
     await creator('privada', { visibilidad: 'PRIVADO' });
     await creator('pausada', { capacidad: 'PAUSADA' });
     const bloquea = await creator('bloquea');
-    await prisma.creatorBlock.create({ data: { userId: bloquea, comercioId: cafe } });
+    await blockStoreAsCreator(prisma, bloquea, cafe);
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));
   }, 120000);
@@ -144,7 +145,7 @@ describe('SSD-CRE-001 — descubrimiento de creadores desde el panel', () => {
     const users = Object.values(creators);
     const mine = { where: { userId: { in: users } } };
     await prisma.creatorBookmark.deleteMany({ where: { businessId: { in: businesses } } });
-    await prisma.creatorBlock.deleteMany(mine);
+    await deleteBlockingCreators(prisma, users);
     await prisma.creatorRubro.deleteMany(mine);
     await prisma.creatorSocialLink.deleteMany(mine);
     await prisma.creatorService.deleteMany(mine);

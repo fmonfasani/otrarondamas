@@ -10,10 +10,10 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
+import { bearer } from '../auth/comprador/bearer';
 import { CompradorService } from '../auth/comprador/comprador.service';
 import { CreatorsService } from './creators.service';
 import {
@@ -24,12 +24,6 @@ import {
   UpdateShowcaseDto,
 } from './creators.dto';
 
-export const bearer = (header: string | undefined) => {
-  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!token) throw new UnauthorizedException('Ingresá con tu cuenta.');
-  return token;
-};
-
 /**
  * SSD-CRE-001 §8.1 — the creator's showcase, from the App Cliente. Like /red/perfil, the person
  * comes from the buyer session joined to its User (SSD-IAM-002), never from the request.
@@ -39,7 +33,7 @@ export const bearer = (header: string | undefined) => {
  *   PUT  /red/creador/redes
  *   POST /red/creador/servicios · PUT|DELETE /:id
  *   POST /red/creador/portfolio (link) · DELETE /:id · PUT /orden
- *   POST|DELETE /red/creador/bloqueos/:businessId
+ * To block a business: /auth/comprador/bloqueos (OR-B4-065).
  */
 @ApiTags('red-creadores')
 @Controller('red')
@@ -141,24 +135,5 @@ export class CreatorsController {
     @Headers('authorization') authorization?: string,
   ) {
     return this.creators.deletePortfolio(await this.person(authorization), id);
-  }
-
-  @Public()
-  @Post('creador/bloqueos/:businessId')
-  @HttpCode(HttpStatus.OK)
-  async block(
-    @Param('businessId', ParseUUIDPipe) businessId: string,
-    @Headers('authorization') authorization?: string,
-  ) {
-    return this.creators.block(await this.person(authorization), businessId);
-  }
-
-  @Public()
-  @Delete('creador/bloqueos/:businessId')
-  async unblock(
-    @Param('businessId', ParseUUIDPipe) businessId: string,
-    @Headers('authorization') authorization?: string,
-  ) {
-    return this.creators.unblock(await this.person(authorization), businessId);
   }
 }

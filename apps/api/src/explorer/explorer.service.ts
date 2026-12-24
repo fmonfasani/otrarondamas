@@ -68,6 +68,15 @@ export type ExplorerStore = {
 type IndexedProduct = SearchRow & ExplorerProduct;
 type IndexedStore = { store: ExplorerStore; text: Searchable };
 
+/** The stores (slugs) a buyer blocked: they do not appear to them (OR-B4-065). */
+type Hidden = ReadonlySet<string>;
+const NONE: Hidden = new Set();
+
+const rubrosOf = (stores: ExplorerStore[]) =>
+  [...new Set(stores.map((n) => n.rubro).filter((x): x is string => Boolean(x)))].sort((a, b) =>
+    a.localeCompare(b, 'es'),
+  );
+
 export type ExplorerProduct = {
   productoId: string;
   nombre: string;
@@ -112,7 +121,27 @@ export class ExplorerService {
     this.index = null;
   }
 
-  async explore(now = Date.now()) {
+  /** One answer for everybody, less the stores each buyer blocked. */
+  async explore(now = Date.now(), hidden: Hidden = NONE) {
+    const value = await this.explorer(now);
+    if (hidden.size === 0) return value;
+    const store = (s: ExplorerStore) => !hidden.has(s.slug);
+    const product = (p: ExplorerProduct) => !hidden.has(p.tienda.slug);
+    const negocios = value.negocios.filter(store);
+    return {
+      ...value,
+      negocios,
+      rubros: rubrosOf(negocios),
+      carruseles: {
+        ofertas: value.carruseles.ofertas.filter(product),
+        masVendidos: value.carruseles.masVendidos.filter(product),
+        masPedidos: value.carruseles.masPedidos.filter(store),
+        nuevos: value.carruseles.nuevos.filter(store),
+      },
+    };
+  }
+
+  private async explorer(now: number) {
     if (this.cache && now - this.cache.at < CACHE_MS) return this.cache.value;
     const value = await this.build(new Date(now));
     this.cache = { at: now, value };
@@ -262,12 +291,9 @@ export class ExplorerService {
       .sort((a, b) => (created.get(b.slug) ?? 0) - (created.get(a.slug) ?? 0))
       .slice(0, CAROUSEL)
       .map((n) => n.slug);
-    const rubros = [
-      ...new Set(negocios.map((n) => n.rubro).filter((x): x is string => Boolean(x))),
-    ].sort((a, b) => a.localeCompare(b, 'es'));
     return {
       negocios: [...negocios].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
-      rubros,
+      rubros: rubrosOf(negocios),
       carruseles: {
         ofertas,
         masVendidos,
@@ -287,7 +313,7 @@ export class ExplorerService {
    */
   private async searchIndex(now: number) {
     if (this.index && now - this.index.at < CACHE_MS) return this.index;
-    const explorer = await this.explore(now);
+    const explorer = await this.explorer(now);
     const perStore = await Promise.all(
       explorer.negocios.map(async (store) => {
         const id = this.idBySlug.get(store.slug);
@@ -345,6 +371,18 @@ export class ExplorerService {
     return this.index;
   }
 
+  /** The search index as one buyer sees it. */
+  private async indexFor(now: number, hidden: Hidden) {
+    const index = await this.searchIndex(now);
+    if (hidden.size === 0) return index;
+    const products = index.products.filter((p) => !hidden.has(p.tienda.slug));
+    return {
+      products,
+      stores: index.stores.filter(({ store }) => !hidden.has(store.slug)),
+      trending: index.trending.filter((word) => products.some((p) => strictlyFound(word, p.text))),
+    };
+  }
+
   /** What the customer sees of a product found (never the units sold). */
   private shown(p: IndexedProduct): ExplorerProduct & { abiertoAhora: boolean | null } {
     return {
@@ -379,8 +417,8 @@ export class ExplorerService {
    * GET /explorar/buscar — products of every store, the stores found, filters and «¿Quisiste
    * decir…?». Without words and in the «variado» order it is what Inicio shows (OR-B4-062).
    */
-  async search(params: SearchParams, now = Date.now()) {
-    const index = await this.searchIndex(now);
+  async search(params: SearchParams, now = Date.now(), hidden: Hidden = NONE) {
+    const index = await this.indexFor(now, hidden);
     const found = search(index.products, { ...params, turno: Math.floor(now / DAY) });
     const q = params.q?.trim() ?? '';
     // Step 3b: a search that found something counts for «más buscados» (once, on its first page).
@@ -392,7 +430,7 @@ export class ExplorerService {
       pagina: found.pagina,
       paginas: found.paginas,
       negocios: q || params.rubro ? this.storesFound(index.stores, params, STORES_FOUND) : [],
-      facetas: { ...found.facetas, rubros: (await this.explore(now)).rubros },
+      facetas: { ...found.facetas, rubros: rubrosOf(index.stores.map((s) => s.store)) },
       sugerencia: q
         ? didYouMean(q, [...index.products.map((p) => p.text), ...index.stores.map((s) => s.text)])
         : null,
@@ -403,8 +441,8 @@ export class ExplorerService {
    * Step 3b — «Lo que más se busca»: the words people search most (only those that find
    * products) and the products those searches find. Never how many times.
    */
-  async trends(now = Date.now()) {
-    const index = await this.searchIndex(now);
+  async trends(now = Date.now(), hidden: Hidden = NONE) {
+    const index = await this.indexFor(now, hidden);
     const productos = index.products
       .filter((p) => p.buscados > 0)
       .sort((a, b) => b.buscados - a.buscados || b.vendidos - a.vendidos)
@@ -414,10 +452,10 @@ export class ExplorerService {
   }
 
   /** GET /explorar/sugerencias — while the customer types: products, stores and brands. */
-  async suggestions(q: string, now = Date.now()) {
+  async suggestions(q: string, now = Date.now(), hidden: Hidden = NONE) {
     const query = q.trim();
     if (plain(query).length < 2) return { q: query, productos: [], negocios: [], marcas: [] };
-    const index = await this.searchIndex(now);
+    const index = await this.indexFor(now, hidden);
     const found = search(index.products, { q: query });
     const brands = new Map<string, string>();
     for (const p of index.products) {

@@ -54,6 +54,13 @@ import {
   STORE_CANNOT_WRITE,
   STORE_ON,
 } from '../moderation/suspension';
+import {
+  YOU_BLOCKED_THIS_STORE,
+  blockersIn,
+  customerBlocks,
+  customersBlocking,
+  shownTo,
+} from '../store-blocks/blocks';
 
 /**
  * Read-only access to every conversation of the Business without being a participant
@@ -609,6 +616,7 @@ export class MessagingService {
               ...(canReadAllConversations(context)
                 ? {}
                 : { createdAt: { gte: participant.joinedAt } }),
+              ...shownTo(context.customerId),
             },
           });
           if (!parent) throw new NotFoundException('Mensaje de respuesta no encontrado');
@@ -648,6 +656,10 @@ export class MessagingService {
           select: { sequence: true },
         });
         const sequence = (last?.sequence ?? BigInt(0)) + BigInt(1);
+        // OR-B4-065: whoever blocked the store does not get what its team writes.
+        const retenidoPara = context.userId
+          ? await blockersIn(tx, { conversationId, businessId: context.businessId })
+          : [];
 
         try {
           return await tx.message.create({
@@ -660,6 +672,7 @@ export class MessagingService {
               type: 'TEXT',
               content,
               replyToMessageId,
+              retenidoPara,
             },
           });
         } catch (error) {
@@ -762,6 +775,7 @@ export class MessagingService {
           businessId: context.businessId,
           ...(joinedAt ? { createdAt: { gte: joinedAt } } : {}),
           ...(beforeSequence !== undefined ? { sequence: { lt: beforeSequence } } : {}),
+          ...shownTo(context.customerId),
         },
         orderBy: { sequence: 'desc' },
         take,
@@ -809,6 +823,7 @@ export class MessagingService {
             id: { in: quotedIds },
             businessId: context.businessId,
             ...(joinedAt ? { createdAt: { gte: joinedAt } } : {}),
+            ...shownTo(context.customerId),
           },
           select: {
             id: true,
@@ -893,7 +908,12 @@ export class MessagingService {
    * state.
    */
   private async withTicks<
-    T extends { authorUserId: string | null; authorCustomerId: string | null; createdAt: Date },
+    T extends {
+      authorUserId: string | null;
+      authorCustomerId: string | null;
+      createdAt: Date;
+      retenidoPara?: string[];
+    },
   >(
     messages: T[],
     conversationId: string,
@@ -933,7 +953,9 @@ export class MessagingService {
 
     return messages.map((message) => {
       if (!own(message)) return message;
-      if (others.length === 0) return { ...message, estado: 'enviado' as const };
+      // OR-B4-065: what somebody who blocked the store never gets stays with one tick.
+      if (others.length === 0 || message.retenidoPara?.length)
+        return { ...message, estado: 'enviado' as const };
       const reached = (at: Date | null | undefined) => Boolean(at && at >= message.createdAt);
       const read = others.every((o) => reached(o.ConversationReadState?.lastReadAt));
       const delivered =
@@ -968,6 +990,7 @@ export class MessagingService {
           AND m."deletedAt" IS NULL AND m."createdAt" >= p."joinedAt"
           AND NOT ((p."userId" IS NOT NULL AND m."authorUserId" IS NOT DISTINCT FROM p."userId")
                 OR (p."customerId" IS NOT NULL AND m."authorCustomerId" IS NOT DISTINCT FROM p."customerId"))
+          AND (p."customerId" IS NULL OR NOT p."customerId" = ANY(m."retenidoPara"))
         GROUP BY p.id, p."conversationId"
       ), moved AS (
         INSERT INTO "ConversationReadState" (id, "participantId", "businessId", "lastDeliveredAt", "updatedAt")
@@ -1021,6 +1044,7 @@ export class MessagingService {
         AND m."createdAt" > COALESCE(s."lastReadAt", '-infinity'::timestamp)
         AND NOT ((p."userId" IS NOT NULL AND m."authorUserId" IS NOT DISTINCT FROM p."userId")
               OR (p."customerId" IS NOT NULL AND m."authorCustomerId" IS NOT DISTINCT FROM p."customerId"))
+        AND (p."customerId" IS NULL OR NOT p."customerId" = ANY(m."retenidoPara"))
         -- E6b: what the store sent by itself is news for the customer, not for the team.
         AND NOT (p."userId" IS NOT NULL AND m."automatic")
       GROUP BY p."conversationId"`;
@@ -1057,6 +1081,7 @@ export class MessagingService {
         conversationId: { in: [...unread.keys()] },
         deletedAt: null,
         ...notThisActor(context, 'authorUserId', 'authorCustomerId'),
+        ...shownTo(context.customerId),
       },
       orderBy: { createdAt: 'desc' },
       select: {
@@ -1128,11 +1153,21 @@ export class MessagingService {
       throw new ForbiddenException('Pasaron más de 15 minutos: el mensaje ya no se puede editar');
     }
 
+    // OR-B4-065: an edit says something new too, so it is not for whoever blocked the store since.
+    const blockers = context.userId
+      ? await blockersIn(this.prisma, { conversationId, businessId: context.businessId })
+      : [];
     // E5: the old link's preview goes; the controller asks for the new one.
     const [updated] = await this.prisma.$transaction([
       this.prisma.message.update({
         where: { id: messageId },
-        data: { content, editedAt: new Date() },
+        data: {
+          content,
+          editedAt: new Date(),
+          ...(blockers.length > 0
+            ? { retenidoPara: [...new Set([...message.retenidoPara, ...blockers])] }
+            : {}),
+        },
       }),
       this.prisma.attachment.updateMany({
         where: {
@@ -1408,6 +1443,7 @@ export class MessagingService {
             type: 'TEXT',
             content: text,
             automatic: true,
+            retenidoPara: await blockersIn(tx, { conversationId, businessId }),
           },
           include: { Attachment: true },
         });
@@ -1517,7 +1553,8 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const conversationId = await this.findCustomerConversationId(this.prisma, context);
-    if (!conversationId) return { conversationId: null, messages: [] };
+    const bloqueada = await customerBlocks(this.prisma, context.businessId, context.customerId);
+    if (!conversationId) return { conversationId: null, bloqueada, messages: [] };
     // Paquete 1 F2: the customer pages by the id of the oldest message they have (a customer
     // never sees sequences).
     let beforeSequence: string | undefined;
@@ -1532,6 +1569,8 @@ export class MessagingService {
     const messages = await this.getMessages(auth, conversationId, { before: beforeSequence });
     return {
       conversationId,
+      // OR-B4-065: the customer blocked this store (their own choice, shown only to them).
+      bloqueada,
       // Paquete 1 F2: a full page — there may be older messages to load.
       hayMas: messages.length === MESSAGES_PAGE,
       messages: messages.map((m) => ({
@@ -1587,6 +1626,7 @@ export class MessagingService {
         businessId: context.businessId,
         deletedAt: null,
         ...notThisActor(context, 'authorUserId', 'authorCustomerId'),
+        ...shownTo(context.customerId),
       },
       orderBy: { sequence: 'desc' },
       select: { id: true },
@@ -1676,7 +1716,11 @@ export class MessagingService {
       await this.prisma.$transaction((tx) => this.assertActiveParticipant(tx, target, context));
     }
     const polls = await this.prisma.poll.findMany({
-      where: { businessId: context.businessId, conversationId: target },
+      where: {
+        businessId: context.businessId,
+        conversationId: target,
+        ...(context.customerId ? { Message: shownTo(context.customerId) } : {}),
+      },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
@@ -1703,7 +1747,11 @@ export class MessagingService {
     const chosen = [...new Set(optionIds)];
     return this.prisma.$transaction(async (tx) => {
       const poll = await tx.poll.findFirst({
-        where: { id: pollId, businessId: context.businessId },
+        where: {
+          id: pollId,
+          businessId: context.businessId,
+          ...(context.customerId ? { Message: shownTo(context.customerId) } : {}),
+        },
         select: {
           id: true,
           conversationId: true,
@@ -1898,6 +1946,8 @@ export class MessagingService {
         select: { id: true, nombre: true, email: true },
       });
       if (!customer) throw new ForbiddenException('El cliente ya no está activo');
+      if (await customerBlocks(this.prisma, row.businessId, customer.id))
+        throw new ForbiddenException(YOU_BLOCKED_THIS_STORE);
       return {
         id: customer.id,
         email: customer.email ?? '',
@@ -1962,6 +2012,7 @@ export class MessagingService {
         businessId: context.businessId,
         deletedAt: null,
         ...(joinedAt ? { createdAt: { gte: joinedAt } } : {}),
+        ...shownTo(context.customerId),
       },
       include: { Attachment: { where: { deletedAt: null } } },
     });
@@ -2179,6 +2230,9 @@ export class MessagingService {
   /** The store customer's conversation; without one, it is opened DIRECT with the Owner. */
   private async ensureCustomerConversation(context: BusinessContext): Promise<string> {
     const customerId = context.customerId as string;
+    // OR-B4-065: nobody writes to a store they blocked, which could not answer them.
+    if (await customerBlocks(this.prisma, context.businessId, customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
     return (
       (await this.findCustomerConversationId(this.prisma, context)) ??
       (await this.prisma.$transaction(
@@ -2315,7 +2369,11 @@ export class MessagingService {
       where: {
         id: attachmentId,
         deletedAt: null,
-        Message: { businessId: context.businessId, deletedAt: null },
+        Message: {
+          businessId: context.businessId,
+          deletedAt: null,
+          ...shownTo(context.customerId),
+        },
       },
       include: { Message: { select: { conversationId: true, createdAt: true } } },
     });
@@ -2586,16 +2644,25 @@ export class MessagingService {
     return { userIds: [...userIds], customerIds: [...customerIds] };
   }
 
+  /** OR-B4-065 — the customers whose presence the store does not get to see. */
+  presenceHiddenBy(businessId: string, customerIds: string[]): Promise<Set<string>> {
+    return customersBlocking(this.prisma, businessId, customerIds);
+  }
+
   /**
    * E2b — the actor left (every screen closed): remember when, for «últ. vez». Raw SQL so the
    * row's updatedAt does not move: leaving is not an edit of the membership or the customer.
+   * OR-B4-065: a store does not learn when someone who blocked it was here.
    */
   async recordLastSeen(context: BusinessContext, at: Date): Promise<void> {
     if (context.userId) {
       await this.prisma.$executeRaw`
         UPDATE "Membership" SET "lastSeenAt" = ${at}
         WHERE "userId" = ${context.userId} AND "businessId" = ${context.businessId}`;
-    } else if (context.customerId) {
+    } else if (
+      context.customerId &&
+      !(await customerBlocks(this.prisma, context.businessId, context.customerId))
+    ) {
       await this.prisma.$executeRaw`
         UPDATE "Cliente" SET "lastSeenAt" = ${at}
         WHERE id = ${context.customerId} AND "businessId" = ${context.businessId}`;
@@ -2692,7 +2759,11 @@ export class MessagingService {
       Promise.all(
         conversations.map((conversation) =>
           this.prisma.message.findFirst({
-            where: { conversationId: conversation.id, deletedAt: null },
+            where: {
+              conversationId: conversation.id,
+              deletedAt: null,
+              ...shownTo(context.customerId),
+            },
             orderBy: { sequence: 'desc' },
             select: {
               id: true,
@@ -3498,6 +3569,7 @@ export class MessagingService {
           conversationId,
           businessId: context.businessId,
           deletedAt: null,
+          ...shownTo(context.customerId),
         },
         select: { id: true, createdAt: true },
       });

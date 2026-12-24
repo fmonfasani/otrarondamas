@@ -138,6 +138,8 @@ export async function deleteOrderSales(prisma: PrismaService, companies: string[
 export async function deleteStoreCompanies(prisma: PrismaService, companies: string[]) {
   const scope = { where: { businessId: { in: companies } } };
   const catalogScope = { where: { businessId: { in: companies } } };
+  // OR-B4-065: a block restricts deleting the store it is about.
+  await prisma.tiendaBloqueada.deleteMany({ where: { comercioId: { in: companies } } });
   await deleteMessagingOf(prisma, companies);
   await deleteOrderSales(prisma, companies);
   // D-ORD-03: a paid checkout leaves a «Entró un pedido pagado» row, which restricts its business.

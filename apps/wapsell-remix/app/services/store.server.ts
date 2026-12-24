@@ -11,9 +11,9 @@ import type { QuotedMessage, ReactionChip } from '~/utils/messaging';
 
 const storePath = (slug: string, rest = '') => `/${encodeURIComponent(slug)}/tienda${rest}`;
 
-async function publicGet<T>(path: string): Promise<T | null> {
+async function publicGet<T>(path: string, jwt?: string): Promise<T | null> {
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) },
     signal: AbortSignal.timeout(8000),
   });
   if (response.status === 404) return null;
@@ -21,15 +21,18 @@ async function publicGet<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
+/** Who is looking: the API leaves out the stores they blocked (OR-B4-065). */
+type Looking = { jwt: string } | null;
+
 /** Marketplace — Wapsell's explorer (public, cached a minute by the API). */
-export const fetchExplorer = () => publicGet<import('~/utils/explorer').Explorer>('/explorar');
+export const fetchExplorer = (buyer: Looking) => publicGet<import('~/utils/explorer').Explorer>('/explorar', buyer?.jwt);
 
 /** Marketplace, step 3 — Wapsell's search across every store (params already filtered). */
-export const fetchExplorerSearch = (params: URLSearchParams) =>
-  publicGet<import('~/utils/explorer').ExplorerSearchResult>(`/explorar/buscar?${params.toString()}`);
+export const fetchExplorerSearch = (params: URLSearchParams, buyer: Looking) =>
+  publicGet<import('~/utils/explorer').ExplorerSearchResult>(`/explorar/buscar?${params.toString()}`, buyer?.jwt);
 
-export const fetchExplorerSuggestions = (q: string) =>
-  publicGet<import('~/utils/explorer').ExplorerSuggestions>(`/explorar/sugerencias?q=${encodeURIComponent(q)}`);
+export const fetchExplorerSuggestions = (q: string, buyer: Looking) =>
+  publicGet<import('~/utils/explorer').ExplorerSuggestions>(`/explorar/sugerencias?q=${encodeURIComponent(q)}`, buyer?.jwt);
 
 /** The store's public name; null when no Business has that slug. */
 export const fetchStore = (slug: string) =>
@@ -233,6 +236,8 @@ export type CustomerChat = {
   messages: ChatMessage[];
   /** E2b — someone of the store's team in this chat has a screen open. */
   tiendaEnLinea?: boolean;
+  /** OR-B4-065: the customer blocked the store; neither writes to the other. */
+  bloqueada?: boolean;
   /** Paquete 1 F2: a full page; older messages can be loaded. */
   hayMas?: boolean;
   /** E6b: the store's profile, and whether it is open now (null: no hours loaded). */

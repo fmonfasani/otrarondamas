@@ -107,19 +107,31 @@ export class MessagingController {
   }
 
   /** E2b — «en línea» for each participant, from the open realtime connections. */
-  private withPresence<
+  private async withPresence<
     T extends {
       businessId: string;
       participants: Array<{ userId: string | null; customerId: string | null }>;
     },
-  >(row: T): T {
-    return {
+  >(rows: T[]): Promise<T[]> {
+    if (rows.length === 0) return rows;
+    const online = rows.map((row) =>
+      row.participants.map((p) => this.messagingGateway.isOnline(row.businessId, p)),
+    );
+    // OR-B4-065: a customer who blocked the store does not show as «en línea».
+    const customers = rows.flatMap((row, r) =>
+      row.participants.flatMap((p, i) => (online[r][i] && p.customerId ? p.customerId : [])),
+    );
+    const hidden =
+      customers.length > 0
+        ? await this.messagingService.presenceHiddenBy(rows[0].businessId, customers)
+        : new Set<string>();
+    return rows.map((row, r) => ({
       ...row,
-      participants: row.participants.map((p) => ({
+      participants: row.participants.map((p, i) => ({
         ...p,
-        online: this.messagingGateway.isOnline(row.businessId, p),
+        online: online[r][i] && !hidden.has(p.customerId ?? ''),
       })),
-    };
+    }));
   }
 
   @CanonicalPermission('MESSAGING_USE')
@@ -127,7 +139,7 @@ export class MessagingController {
   async list(@CurrentUser() user: AuthenticatedUser) {
     const conversations = await this.messagingService.listConversations(user);
     await this.deliveredTo(user);
-    const rows = conversations.map((row) => this.withPresence(row));
+    const rows = await this.withPresence(conversations);
     return this.inbox ? this.inbox.decorate(user, rows) : rows;
   }
 
@@ -235,7 +247,7 @@ export class MessagingController {
   @CanonicalPermission('MESSAGING_USE')
   @Get(':id')
   async get(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    const row = this.withPresence(await this.messagingService.getConversation(user, id));
+    const [row] = await this.withPresence([await this.messagingService.getConversation(user, id)]);
     return this.inbox ? (await this.inbox.decorate(user, [row]))[0] : row;
   }
 

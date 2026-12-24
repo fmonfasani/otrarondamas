@@ -65,6 +65,10 @@ export default function Privacidad() {
           quién fue.
         </li>
         <li>
+          <b>Tiendas que bloqueás:</b> guardamos cuáles son, para que no te escriban ni te
+          aparezcan sus productos. La tienda no se entera, y podés desbloquearla cuando quieras.
+        </li>
+        <li>
           <b>Datos técnicos:</b> registros de acceso y de errores necesarios para la seguridad y el
           funcionamiento.
         </li>

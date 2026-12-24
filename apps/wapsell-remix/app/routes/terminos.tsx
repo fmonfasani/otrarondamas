@@ -50,7 +50,8 @@ export default function Terminos() {
       </ul>
       <p>
         Si ves algo así, tocá «Reportar» en la tienda, el producto, el chat o el perfil. Lo
-        revisamos, y a quien reportaste no le decimos quién fue.
+        revisamos, y a quien reportaste no le decimos quién fue. Y si no querés que una tienda te
+        escriba, tocá «Bloquear».
       </p>
 
       <h2>4. Compras en las tiendas</h2>

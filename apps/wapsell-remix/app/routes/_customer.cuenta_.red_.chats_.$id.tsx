@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData } from 'react-router';
-import { Archive, ArrowLeft, BellOff, Bell, Flag, Paperclip, Pin, SendHorizontal, Star } from 'lucide-react';
+import { Archive, ArrowLeft, Ban, BellOff, Bell, Flag, Paperclip, Pin, SendHorizontal, Star } from 'lucide-react';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { ReactionChips } from '~/components/chat/MessageActions';
 import { QUICK_REACTIONS } from '~/utils/messaging';
 import { useLiveSource, useLiveUpdates, useTabVisible } from '~/hooks/useLiveUpdates';
 import { inboxTime } from '~/utils/chat-inbox';
+import { BlockedBar } from '~/components/customer/Blocks';
+import { blockHref } from '~/utils/bloqueos';
 import { reportHref } from '~/utils/reportes';
 import {
   attachmentView,
@@ -26,7 +28,7 @@ export const links = () => [
 ];
 export const meta: MetaFunction<typeof loader> = ({ loaderData: d }) => [{ title: `${d?.negocio?.nombre ?? 'Chat'} · Wapsell` }];
 
-type Page = { negocio: { nombre: string; slug: string } | null; hayMas: boolean; mensajes: CreatorMessage[] };
+type Page = { negocio: { nombre: string; slug: string } | null; bloqueada?: boolean; hayMas: boolean; mensajes: CreatorMessage[] };
 type ActionResult = { ok: boolean; message: string; intent: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -60,6 +62,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       negocio: page.data.negocio,
       mensajes: page.data.mensajes,
       hayMas: page.data.hayMas,
+      bloqueada: page.data.bloqueada === true,
       older: query !== '',
       polls: polls.ok ? polls.data : [],
       prefs: { fijado: row?.fijado ?? false, archivado: row?.archivado ?? false, silenciadoHasta: row?.silenciadoHasta ?? null },
@@ -127,7 +130,7 @@ function Attachment({ chatId, file }: Readonly<{ chatId: string; file: { id: str
 }
 
 export default function CreatorChat() {
-  const { id, negocio, mensajes, hayMas, older, polls, prefs } = useLoaderData<typeof loader>();
+  const { id, negocio, mensajes, hayMas, bloqueada, older, polls, prefs } = useLoaderData<typeof loader>();
   const send = useFetcher<ActionResult>();
   const act = useFetcher<ActionResult>();
   const read = useFetcher();
@@ -181,7 +184,7 @@ export default function CreatorChat() {
           </Link>
           <div className="chat-head__who">
             <h1>{name}</h1>
-            <span className="chat-head__status">{muted ?? 'Negocio de Wapsell'}</span>
+            <span className="chat-head__status">{bloqueada ? 'Bloqueado' : (muted ?? 'Negocio de Wapsell')}</span>
           </div>
           <div className="chat-head__actions">
             <button type="button" className="chat-head__action" aria-pressed={prefs.fijado} aria-label={prefs.fijado ? 'Desfijar chat' : 'Fijar chat'} onClick={() => toggle('fijar', !prefs.fijado)}>
@@ -211,6 +214,11 @@ export default function CreatorChat() {
             {mensajes.length > 0 ? (
               <Link className="chat-head__action" to={reportHref({ tipo: 'CHAT', conversacionId: id })} aria-label="Reportar este chat">
                 <Flag size={16} aria-hidden="true" />
+              </Link>
+            ) : null}
+            {negocio && !bloqueada ? (
+              <Link className="chat-head__action" to={blockHref({ tienda: negocio.slug, desde: id })} aria-label="Bloquear a este negocio">
+                <Ban size={16} aria-hidden="true" />
               </Link>
             ) : null}
           </div>
@@ -243,14 +251,16 @@ export default function CreatorChat() {
                   <ReactionChips reactions={m.reacciones ?? []} onPick={(emoji) => react(m.id, emoji)} />
                   <div className="chat-bubble__foot">
                     <span className="chat-meta">
-                      <select className="wcr-react" aria-label="Reaccionar" value="" onChange={(e) => e.target.value && react(m.id, e.target.value)}>
-                        <option value="">☺</option>
-                        {QUICK_REACTIONS.map((emoji) => (
-                          <option key={emoji} value={emoji}>
-                            {emoji}
-                          </option>
-                        ))}
-                      </select>
+                      {bloqueada ? null : (
+                        <select className="wcr-react" aria-label="Reaccionar" value="" onChange={(e) => e.target.value && react(m.id, e.target.value)}>
+                          <option value="">☺</option>
+                          {QUICK_REACTIONS.map((emoji) => (
+                            <option key={emoji} value={emoji}>
+                              {emoji}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button type="button" className="wcr-star" aria-pressed={!!m.destacado} aria-label={m.destacado ? 'Quitar de destacados' : 'Destacar mensaje'} onClick={() => toggle('destacar', !m.destacado, { messageId: m.id })}>
                         <Star size={12} fill={m.destacado ? 'currentColor' : 'none'} aria-hidden="true" />
                       </button>
@@ -269,30 +279,33 @@ export default function CreatorChat() {
           </p>
         ) : null}
 
-        <send.Form method="post" className="chat-composer" ref={formRef}>
-          <input type="hidden" name="intent" value="enviar" />
-          <input type="hidden" name="clientMessageId" value={clientMessageId} />
-          <button type="button" className="chat-head__action" aria-label="Adjuntar archivo" disabled={sending} onClick={() => fileRef.current?.click()}>
-            <Paperclip size={18} aria-hidden="true" />
-          </button>
-          <textarea
-            name="content"
-            rows={1}
-            maxLength={4000}
-            required
-            placeholder="Escribí un mensaje"
-            aria-label="Mensaje"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-          />
-          <button type="submit" className="chat-head__action" aria-label="Enviar" disabled={sending}>
-            <SendHorizontal size={18} aria-hidden="true" />
-          </button>
-        </send.Form>
+        {bloqueada && negocio ? <BlockedBar tienda={negocio.slug} desde={id} /> : null}
+        {bloqueada ? null : (
+          <send.Form method="post" className="chat-composer" ref={formRef}>
+            <input type="hidden" name="intent" value="enviar" />
+            <input type="hidden" name="clientMessageId" value={clientMessageId} />
+            <button type="button" className="chat-head__action" aria-label="Adjuntar archivo" disabled={sending} onClick={() => fileRef.current?.click()}>
+              <Paperclip size={18} aria-hidden="true" />
+            </button>
+            <textarea
+              name="content"
+              rows={1}
+              maxLength={4000}
+              required
+              placeholder="Escribí un mensaje"
+              aria-label="Mensaje"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <button type="submit" className="chat-head__action" aria-label="Enviar" disabled={sending}>
+              <SendHorizontal size={18} aria-hidden="true" />
+            </button>
+          </send.Form>
+        )}
         <upload.Form method="post" encType="multipart/form-data" action={`/cuenta/red/chats/${id}/adjuntar`} hidden>
           <input
             ref={fileRef}

@@ -40,3 +40,5 @@
   .wcr-screen .chat-head__action select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 }
 .wcr-react { width: 22px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; appearance: none; text-align: center; }
+
+.wch-blocked { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--background-subtle); color: var(--text-secondary); font-size: 12px; font-weight: 600; }

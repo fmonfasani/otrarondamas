@@ -35,7 +35,7 @@ function locationLabel(located: boolean, locating: boolean) {
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
   const [explorer, favs, favourites] = await Promise.all([
-    fetchExplorer().catch(() => null),
+    fetchExplorer(buyer).catch(() => null),
     favoriteIds(buyer),
     buyer
       ? buyerApi<{ favoritos: FavoriteProduct[] }>('/favoritos', { jwt: buyer.jwt }).then((r) => (r.ok ? r.data.favoritos : []))
@@ -49,7 +49,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       favs,
       favourites: favourites.map((f) => ({ tienda: { slug: f.tienda.slug } })),
     },
-    { headers: { 'Cache-Control': 'private, max-age=30' } },
+    { headers: { 'Cache-Control': 'private, no-cache' } },
   );
 }
 

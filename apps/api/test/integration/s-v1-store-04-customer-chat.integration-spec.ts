@@ -121,7 +121,12 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
       .set('Authorization', customerAuth())
       .expect(200);
     // E6b: the store's profile shows even before the first message (nothing loaded here).
-    expect(res.body).toEqual({ conversationId: null, messages: [], perfil: NO_PROFILE });
+    expect(res.body).toEqual({
+      conversationId: null,
+      messages: [],
+      bloqueada: false,
+      perfil: NO_PROFILE,
+    });
   });
 
   it('opens a DIRECT conversation with the Owner on the first message', async () => {
@@ -209,7 +214,12 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
       .set('Authorization', `Bearer ${signCustomerToken(otherCustomer.id, companyA.id)}`)
       .expect(200);
     // E6b: the store's profile shows even before the first message (nothing loaded here).
-    expect(res.body).toEqual({ conversationId: null, messages: [], perfil: NO_PROFILE });
+    expect(res.body).toEqual({
+      conversationId: null,
+      messages: [],
+      bloqueada: false,
+      perfil: NO_PROFILE,
+    });
   });
 
   it('refuses the account in another store, staff tokens and no session', async () => {

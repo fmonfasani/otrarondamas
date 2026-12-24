@@ -19,10 +19,10 @@ export const meta: MetaFunction = () => [{ title: 'Ofertas · Wapsell' }];
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
-  const [explorer, favs] = await Promise.all([fetchExplorer().catch(() => null), favoriteIds(buyer)]);
+  const [explorer, favs] = await Promise.all([fetchExplorer(buyer).catch(() => null), favoriteIds(buyer)]);
   return data(
     { explorer: explorer ?? EMPTY_EXPLORER, failed: !explorer, signedIn: Boolean(buyer), favs },
-    { headers: { 'Cache-Control': 'private, max-age=30' } },
+    { headers: { 'Cache-Control': 'private, no-cache' } },
   );
 }
 

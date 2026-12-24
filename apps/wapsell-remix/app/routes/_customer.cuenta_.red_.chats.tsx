@@ -1,6 +1,7 @@
 import { data, redirect, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData } from 'react-router';
 import { Archive, BellOff, Check, MessageCircle, Pin, Search, Star } from 'lucide-react';
+import { BlockedChip } from '~/components/customer/Blocks';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
 import { inboxTime } from '~/utils/chat-inbox';
 import {
@@ -163,6 +164,7 @@ export default function CreatorChats() {
                       </span>
                     ) : null}
                   </span>
+                  {r.bloqueada ? <BlockedChip /> : null}
                 </span>
               </Link>
             </li>

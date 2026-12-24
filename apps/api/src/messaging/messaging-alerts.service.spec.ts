@@ -13,6 +13,7 @@ const send = jest.fn();
 // against the real stack in messaging-alerts.integration-spec.ts).
 describe('MessagingAlertsService — push', () => {
   const message = {
+    retenidoPara: [],
     businessId: 'business-a',
     conversationId: 'conversation-a',
     authorUserId: null,

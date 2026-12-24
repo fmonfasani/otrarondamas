@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service';
+import { shownTo } from '../store-blocks/blocks';
 import { EmailService } from '../email/email.service';
 import type { BusinessContext } from '../business-context/business-context.types';
 import { notificationPreview } from './messaging.service';
@@ -275,6 +276,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
         content: true,
         deletedAt: true,
         automatic: true,
+        retenidoPara: true,
         Attachment: { where: { deletedAt: null }, select: { mimeType: true, filename: true } },
       },
     });
@@ -308,7 +310,8 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     const customers = message.authorCustomerId
       ? []
       : participants
-          .filter((p) => p.customerId)
+          // OR-B4-065: nothing from a store they blocked.
+          .filter((p) => p.customerId && !message.retenidoPara.includes(p.customerId))
           .filter(away)
           .map((p) => p.customerId as string);
     if (staffAwake.length === 0 && customers.length === 0) return 0;
@@ -489,6 +492,13 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
           AND m."authorUserId" IS NOT NULL AND m."deletedAt" IS NULL
           AND m."createdAt" >= p."joinedAt"
           AND m."createdAt" > COALESCE(s."lastReadAt", '-infinity'::timestamp)
+          -- OR-B4-065: whoever blocked the store only hears about their order (the notices).
+          AND NOT p."customerId" = ANY(m."retenidoPara")
+          AND (m.type = 'SYSTEM' OR NOT EXISTS (
+            SELECT 1 FROM "TiendaBloqueada" b JOIN "Cliente" cl ON cl.id = p."customerId"
+            WHERE b."comercioId" = p."businessId"
+              AND (b."clienteId" = cl.id OR b."compradorId" = cl."compradorId")
+          ))
         GROUP BY p.id, p."businessId", p."customerId", p."conversationId", s."lastAlertedAt"
         HAVING min(m."createdAt") <= ${new Date(now.getTime() - alertAfterMs())}
            AND (s."lastAlertedAt" IS NULL OR s."lastAlertedAt" < min(m."createdAt"))
@@ -573,6 +583,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
           businessId: reply.businessId,
           deletedAt: null,
           authorUserId: { not: null },
+          ...shownTo(reply.customerId),
         },
         orderBy: { createdAt: 'desc' },
         select: {

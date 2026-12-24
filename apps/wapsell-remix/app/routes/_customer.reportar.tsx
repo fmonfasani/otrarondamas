@@ -1,12 +1,13 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { buyerSignOutCookie, getBuyer, personCall, redApi } from '~/services/buyer-session.server';
-import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
-import { whoIsIn, withCookie } from '~/services/store-entry.server';
+import { getBuyer, personCall, redApi } from '~/services/buyer-session.server';
+import { getStoreCustomer } from '~/services/customer-session.server';
+import { signInAgain, whoIsIn, withCookie } from '~/services/store-entry.server';
 import { fetchStore, fetchStoreProduct } from '~/services/store.server';
 import { loginTo } from '~/utils/explorer';
 import { placeOf } from '~/utils/request-place';
+import { BlockLink } from '~/components/customer/Blocks';
 import {
   DETAIL_MAX,
   REPORT_TITLES,
@@ -49,27 +50,22 @@ async function senderOf(request: Request, reported: Reported): Promise<{ jwt: st
   throw redirect(loginTo(placeOf(request)));
 }
 
-/** The session ended: out with it, and this same address asks to sign in. */
-async function signInAgain(request: Request) {
-  const headers = new Headers({ 'Set-Cookie': await buyerSignOutCookie(request) });
-  headers.append('Set-Cookie', await signOutCookie(request));
-  return redirect(placeOf(request), { headers });
-}
-
-/** What is being reported, by its name; or why it cannot be shown, as an HTTP status. */
-async function nameOf(reported: Reported, jwt: string): Promise<string | number> {
+/** What is being reported, by its name, and the store behind it; or why it cannot be shown, as an HTTP status. */
+async function nameOf(reported: Reported, jwt: string): Promise<{ nombre: string; tienda: string | null } | number> {
   if (reported.tipo === 'CREADOR') {
     const profile = await redApi<{ alias: string; nombreVisible: string }>(`/@/${encodeURIComponent(reported.creador)}`);
-    return profile.ok ? `${profile.data.nombreVisible} · @${profile.data.alias}` : profile.status;
+    return profile.ok ? { nombre: `${profile.data.nombreVisible} · @${profile.data.alias}`, tienda: null } : profile.status;
   }
   if ('conversacionId' in reported) {
-    const chat = await redApi<{ negocio: { nombre: string } | null }>(`/chats/${reported.conversacionId}/mensajes`, { jwt });
-    return chat.ok ? (chat.data.negocio?.nombre ?? 'Negocio de Wapsell') : chat.status;
+    const chat = await redApi<{ negocio: { nombre: string; slug: string } | null }>(`/chats/${reported.conversacionId}/mensajes`, { jwt });
+    return chat.ok ? { nombre: chat.data.negocio?.nombre ?? 'Negocio de Wapsell', tienda: chat.data.negocio?.slug ?? null } : chat.status;
   }
-  const store = await fetchStore(reported.tienda);
-  if (reported.tipo !== 'PRODUCTO') return store?.nombre ?? 404;
-  const product = await fetchStoreProduct(reported.tienda, reported.productoId);
-  return store && product ? `${product.nombre} · ${store.nombre}` : 404;
+  const { tienda } = reported;
+  const store = await fetchStore(tienda);
+  if (!store) return 404;
+  if (reported.tipo !== 'PRODUCTO') return { nombre: store.nombre, tienda };
+  const product = await fetchStoreProduct(tienda, reported.productoId);
+  return product ? { nombre: `${product.nombre} · ${store.nombre}`, tienda } : 404;
 }
 
 /**
@@ -80,10 +76,10 @@ async function nameOf(reported: Reported, jwt: string): Promise<string | number>
 export async function loader({ request }: LoaderFunctionArgs) {
   const reported = wanted(request);
   const { jwt, cookie } = await senderOf(request, reported);
-  const nombre = await nameOf(reported, jwt).catch(() => 503);
-  if (nombre === 401) throw await signInAgain(request);
-  if (typeof nombre === 'number') throw new Response('No pudimos abrir esta página.', { status: nombre });
-  return data({ reported, nombre }, { headers: { ...PRIVATE, ...withCookie(cookie)?.headers } });
+  const named = await nameOf(reported, jwt).catch(() => 503);
+  if (named === 401) throw await signInAgain(request);
+  if (typeof named === 'number') throw new Response('No pudimos abrir esta página.', { status: named });
+  return data({ reported, ...named }, { headers: { ...PRIVATE, ...withCookie(cookie)?.headers } });
 }
 
 type Answer = { sent: boolean; again: boolean; message: string };
@@ -103,8 +99,14 @@ export async function action({ request }: ActionFunctionArgs) {
   return data<Answer>({ sent: false, again: false, message: result.message }, { status: result.status });
 }
 
+/** «Bloquear», offered after the report, comes back to the same chat. */
+function blockedFrom(reported: Reported) {
+  if ('conversacionId' in reported) return reported.conversacionId;
+  return reported.tipo === 'CHAT' ? 'chat' : undefined;
+}
+
 export default function ReportPage() {
-  const { reported, nombre } = useLoaderData<typeof loader>();
+  const { reported, nombre, tienda } = useLoaderData<typeof loader>();
   const answer = useActionData<typeof action>();
   const sending = useNavigation().state !== 'idle';
   const { href, back } = reportedPlace(reported);
@@ -121,6 +123,11 @@ export default function ReportPage() {
               {back}
             </Link>
           </div>
+          {tienda ? (
+            <BlockLink tienda={tienda} desde={blockedFrom(reported)}>
+              Bloquear a esta tienda
+            </BlockLink>
+          ) : null}
         </section>
       </main>
     );

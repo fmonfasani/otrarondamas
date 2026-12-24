@@ -9,7 +9,7 @@ import { waitPort } from './helpers/store-catalog.fixture';
  * SSD-CRE-001 §8.1 — the creator's showcase through the API: only with CREADOR ACTIVA, links
  * checked by network, limits, publishing needs the public profile and the checklist, the public
  * page shows the showcase only while published, pausing the capability hides it, one person
- * cannot touch another's items, and blocking a business is silent. Real API and DB.
+ * cannot touch another's items. Real API and DB. (Blocking a business: bloqueos.integration-spec.ts.)
  */
 describe('SSD-CRE-001 — vidriera del creador por la API', () => {
   const PORT = '3495';
@@ -73,7 +73,6 @@ describe('SSD-CRE-001 — vidriera del creador por la API', () => {
     if (server && !server.killed) server.kill();
     const users = Object.values(people).map((p) => p.userId);
     const mine = { where: { userId: { in: users } } };
-    await prisma.creatorBlock.deleteMany(mine);
     await prisma.creatorRubro.deleteMany(mine);
     await prisma.creatorSocialLink.deleteMany(mine);
     await prisma.creatorService.deleteMany(mine);
@@ -202,16 +201,5 @@ describe('SSD-CRE-001 — vidriera del creador por la API', () => {
     const after = (await as('juana').get('/red/creador/vidriera').expect(200)).body;
     expect(after.servicios[0].titulo).toBe('Reel de 30 s');
     expect(after.portfolio).toHaveLength(1);
-  });
-
-  it('D-CRE-07: blocking a business is idempotent; an unknown business is 404', async () => {
-    await as('juana').post(`/red/creador/bloqueos/${comercio}`).expect(200);
-    const twice = await as('juana').post(`/red/creador/bloqueos/${comercio}`).expect(200);
-    expect(twice.body.bloqueos).toHaveLength(1);
-    await as('juana')
-      .post('/red/creador/bloqueos/00000000-0000-4000-8000-000000000000')
-      .expect(404);
-    const freed = await as('juana').del(`/red/creador/bloqueos/${comercio}`).expect(200);
-    expect(freed.body.bloqueos).toHaveLength(0);
   });
 });

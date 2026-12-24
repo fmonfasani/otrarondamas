@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { Bike, Clock, CreditCard, MapPin, MessageCircle, Phone, Star, Store as StoreIcon } from 'lucide-react';
+import { BlockLink } from '~/components/customer/Blocks';
 import { ReportLink } from '~/components/customer/ReportLink';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import type { Brand } from '~/utils/marca';
@@ -71,7 +72,10 @@ export function StoreProfileHeader({ store, tab, ratings = null }: Readonly<{ st
           <a className="wc-button" href={`${base}/chat`}>
             <MessageCircle size={16} aria-hidden="true" /> Escribir a la tienda
           </a>
-          <ReportLink reported={{ tipo: 'TIENDA', tienda: store.slug }}>Reportar</ReportLink>
+          <span className="wc-reports">
+            <ReportLink reported={{ tipo: 'TIENDA', tienda: store.slug }}>Reportar</ReportLink>
+            <BlockLink tienda={store.slug}>Bloquear</BlockLink>
+          </span>
         </div>
       </div>
       <nav className="wt-ptabs" aria-label={`Secciones de ${store.nombre}`}>

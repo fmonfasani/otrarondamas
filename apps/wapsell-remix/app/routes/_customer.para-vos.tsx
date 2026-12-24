@@ -25,7 +25,7 @@ const TABS = [
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
   const [explorer, favs, ids] = await Promise.all([
-    fetchExplorer().catch(() => null),
+    fetchExplorer(buyer).catch(() => null),
     buyer ? buyerApi<{ favoritos: FavoriteProduct[] }>('/favoritos', { jwt: buyer.jwt }).catch(() => null) : Promise.resolve(null),
     favoriteIds(buyer),
   ]);

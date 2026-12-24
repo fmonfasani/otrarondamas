@@ -4,7 +4,7 @@ import type { CartLineToday, CartPick } from '../store/store-catalog.service';
 import { BuyerCartService } from './buyer-cart.service';
 
 /** Two stores: the buyer is a wholesale customer of «almacen» and has never bought in «kiosco». */
-function setup({ online = true, paused = false } = {}) {
+function setup({ online = true, paused = false, blocked = [] as string[] } = {}) {
   const businesses: Record<string, { id: string; nombre: string }> = {
     almacen: { id: 'b-almacen', nombre: 'Almacén' },
     kiosco: { id: 'b-kiosco', nombre: 'Kiosco' },
@@ -88,6 +88,7 @@ function setup({ online = true, paused = false } = {}) {
       },
     } as never,
     { takesOnlinePayments: () => Promise.resolve(online) } as never,
+    { hiddenFrom: () => Promise.resolve(new Set(blocked)) } as never,
   );
   return { service, read, saved };
 }
@@ -172,5 +173,18 @@ describe('BuyerCartService (OR-B4-063)', () => {
       { publicOnly: false, wholesale: true },
       { publicOnly: true },
     ]);
+  });
+
+  it('keeps the cart of a store the buyer blocked, which cannot be paid (OR-B4-065)', async () => {
+    const { service } = setup({ blocked: ['almacen', 'kiosco'] });
+    const [saved] = await service.saved('comprador');
+    expect(saved).toMatchObject({ slug: 'almacen', bloqueada: true });
+    expect(saved.noCobra).toBe('Bloqueaste a esta tienda.');
+    expect(saved.lineas).toHaveLength(1);
+    const [left] = await service.save('comprador', [{ slug: 'kiosco', items: [item('chicle')] }]);
+    expect(left).toMatchObject({ slug: 'kiosco', bloqueada: true, guardado: false });
+    // A visitor has nobody blocked.
+    const [seen] = await service.price([{ slug: 'kiosco', items: [item('chicle')] }]);
+    expect(seen).toMatchObject({ bloqueada: false, noCobra: null });
   });
 });

@@ -21,6 +21,7 @@ import {
   voiceSeconds,
 } from './messaging.service';
 import { CREATOR_CANNOT_WRITE } from '../moderation/suspension';
+import { YOU_BLOCKED_THIS_STORE, personBlocks, shownTo } from '../store-blocks/blocks';
 
 export const CREATOR_CHAT_PAGE = 50;
 /** Pinned chats on top of the creator's list, like the team's inbox. */
@@ -93,6 +94,14 @@ export class CreatorChatService {
     );
     const now = Date.now();
     const unread = await this.unread(userId);
+    const blocked = new Set(
+      (
+        await this.prisma.tiendaBloqueada.findMany({
+          where: { Comprador: { userId } },
+          select: { comercioId: true },
+        })
+      ).map((row) => row.comercioId),
+    );
     const chats = await Promise.all(
       rows.map(async (p) => {
         const last = await this.prisma.message.findFirst({
@@ -101,6 +110,7 @@ export class CreatorChatService {
             businessId: p.businessId,
             deletedAt: null,
             createdAt: { gte: p.joinedAt },
+            ...shownTo(userId),
           },
           orderBy: { sequence: 'desc' },
           select: { type: true, content: true, createdAt: true, authorExternalUserId: true },
@@ -115,6 +125,7 @@ export class CreatorChatService {
             mio: last.authorExternalUserId === userId,
           },
           sinLeer: unread.get(p.conversationId) ?? 0,
+          bloqueada: blocked.has(p.businessId),
           actualizado: (last?.createdAt ?? p.Conversation.updatedAt).toISOString(),
           fijado: !!prefs.get(p.conversationId)?.pinnedAt,
           archivado: !!prefs.get(p.conversationId)?.archivedAt,
@@ -144,6 +155,7 @@ export class CreatorChatService {
         AND m."deletedAt" IS NULL AND m."createdAt" >= p."joinedAt"
         AND m."createdAt" > COALESCE(s."lastReadAt", '-infinity'::timestamp)
         AND m."authorExternalUserId" IS DISTINCT FROM ${userId}
+        AND NOT ${userId} = ANY(m."retenidoPara")
       GROUP BY p."conversationId"`;
     return new Map(rows.map((r) => [r.conversationId, Number(r.unread)]));
   }
@@ -156,11 +168,12 @@ export class CreatorChatService {
       if (!/^\d{1,18}$/.test(before)) throw new BadRequestException('Posición inválida');
       beforeSequence = BigInt(before);
     }
-    const [negocio, rows] = await Promise.all([
+    const [negocio, bloqueada, rows] = await Promise.all([
       this.prisma.empresa.findUnique({
         where: { id: p.businessId },
         select: { nombre: true, slug: true },
       }),
+      personBlocks(this.prisma, p.businessId, userId),
       this.prisma.message.findMany({
         where: {
           conversationId,
@@ -168,6 +181,7 @@ export class CreatorChatService {
           deletedAt: null,
           createdAt: { gte: p.joinedAt },
           ...(beforeSequence === undefined ? {} : { sequence: { lt: beforeSequence } }),
+          ...shownTo(userId),
         },
         orderBy: { sequence: 'desc' },
         take: CREATOR_CHAT_PAGE,
@@ -182,6 +196,7 @@ export class CreatorChatService {
     ]);
     return {
       negocio,
+      bloqueada,
       hayMas: rows.length === CREATOR_CHAT_PAGE,
       mensajes: rows.reverse().map((m) => {
         const wire = toMessageWire(m);
@@ -224,6 +239,9 @@ export class CreatorChatService {
       where: { userId, estado: 'SUSPENDIDO' },
     });
     if (suspended) throw new ForbiddenException(CREATOR_CANNOT_WRITE);
+    // OR-B4-065: nor to a business they blocked, which could not answer them.
+    if (await personBlocks(this.prisma, p.businessId, userId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
     const findMine = (db: Prisma.TransactionClient) =>
       db.message.findFirst({
         where: {
@@ -251,6 +269,7 @@ export class CreatorChatService {
               businessId: p.businessId,
               deletedAt: null,
               createdAt: { gte: p.joinedAt },
+              ...shownTo(userId),
             },
             select: { id: true },
           });
@@ -296,7 +315,7 @@ export class CreatorChatService {
   async markRead(userId: string, conversationId: string) {
     const p = await this.participation(userId, conversationId);
     const last = await this.prisma.message.findFirst({
-      where: { conversationId, businessId: p.businessId, deletedAt: null },
+      where: { conversationId, businessId: p.businessId, deletedAt: null, ...shownTo(userId) },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     });
@@ -314,7 +333,7 @@ export class CreatorChatService {
   }
 
   /** A message of this conversation the creator may see (from when they joined, not deleted). */
-  private async visibleMessage(p: Participation, messageId: string) {
+  private async visibleMessage(p: Participation, userId: string, messageId: string) {
     const message = await this.prisma.message.findFirst({
       where: {
         id: messageId,
@@ -322,6 +341,7 @@ export class CreatorChatService {
         businessId: p.businessId,
         deletedAt: null,
         createdAt: { gte: p.joinedAt },
+        ...shownTo(userId),
       },
       select: { id: true, type: true },
     });
@@ -338,7 +358,7 @@ export class CreatorChatService {
       });
       return { destacado: false };
     }
-    await this.visibleMessage(p, messageId);
+    await this.visibleMessage(p, userId, messageId);
     await this.prisma.messageStar.upsert({
       where: { messageId_externalUserId: { messageId, externalUserId: userId } },
       create: { messageId, externalUserId: userId, businessId: p.businessId },
@@ -352,7 +372,7 @@ export class CreatorChatService {
     const stars = await this.prisma.messageStar.findMany({
       where: {
         externalUserId: userId,
-        Message: { deletedAt: null, Conversation: { deletedAt: null } },
+        Message: { deletedAt: null, Conversation: { deletedAt: null }, ...shownTo(userId) },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -446,7 +466,7 @@ export class CreatorChatService {
       where: {
         conversationId,
         businessId: p.businessId,
-        Message: { deletedAt: null, createdAt: { gte: p.joinedAt } },
+        Message: { deletedAt: null, createdAt: { gte: p.joinedAt }, ...shownTo(userId) },
       },
       orderBy: { createdAt: 'desc' },
       select: {
@@ -480,7 +500,7 @@ export class CreatorChatService {
           id: pollId,
           conversationId,
           businessId: p.businessId,
-          Message: { deletedAt: null, createdAt: { gte: p.joinedAt } },
+          Message: { deletedAt: null, createdAt: { gte: p.joinedAt }, ...shownTo(userId) },
         },
         select: { id: true, messageId: true, multiple: true, Options: { select: { id: true } } },
       });
@@ -588,6 +608,7 @@ export class CreatorChatService {
           businessId: p.businessId,
           deletedAt: null,
           createdAt: { gte: p.joinedAt },
+          ...shownTo(userId),
         },
       },
     });
@@ -607,7 +628,7 @@ export class CreatorChatService {
    */
   async react(userId: string, conversationId: string, messageId: string, emoji: string | null) {
     const p = await this.participation(userId, conversationId);
-    const message = await this.visibleMessage(p, messageId);
+    const message = await this.visibleMessage(p, userId, messageId);
     if (message.type === 'SYSTEM')
       throw new ForbiddenException('Los avisos automáticos no llevan reacciones');
     if (emoji === null) {
