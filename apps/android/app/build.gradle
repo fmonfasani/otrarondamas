@@ -75,6 +75,12 @@ android {
     }
 }
 
+// app/gradle.lockfile holds the exact version of everything the apps carry.
+// After changing a dependency: gradle :app:dependencies --write-locks
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
 }

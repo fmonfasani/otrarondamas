@@ -37,20 +37,27 @@ jobs:
         name: Install Gradle
         working-directory: ${{ runner.temp }}
         run: |
-          curl -fsSL -o gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          curl -fsSL --proto '=https' --tlsv1.2 -o gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
           echo "${GRADLE_SHA256}  gradle.zip" | sha256sum -c -
           unzip -q gradle.zip
           echo "${RUNNER_TEMP}/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - name: Write the locks (once)
+        run: gradle --no-daemon --console=plain :app:dependencies --write-locks > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candados
+          path: apps/android/**/*.lockfile
       - name: Build and review
         run: gradle --no-daemon --console=plain assembleDebug lintClienteDebug lintNegociosDebug
       - name: What was built
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)"
           check() {
-            local info; info="$("$tools/aapt2" dump badging "$1")"
+            local apk="$1" package="$2" info
+            info="$("$tools/aapt2" dump badging "$apk")"
             grep -E "^(package|application-label:|targetSdk|minSdk)" <<< "$info"
-            grep -q "name='$2'" <<< "$info"
+            grep -q "name='$package'" <<< "$info"
             grep -q "targetSdkVersion:'36'" <<< "$info"
           }
           check app/build/outputs/apk/cliente/debug/app-cliente-debug.apk com.wapsell.app.prueba

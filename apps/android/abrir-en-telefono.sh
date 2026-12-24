@@ -4,14 +4,21 @@ set -Eeuo pipefail
 image='system-images;android-36;google_apis;x86_64'
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-mkdir -p fotos
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p fotos "$ANDROID_AVD_HOME"
 
 sudo chmod 666 /dev/kvm
-(yes || true) | sdkmanager --install "$image" emulator platform-tools > /dev/null
+(yes 2> /dev/null || true) | sdkmanager --install "$image" emulator platform-tools > /dev/null
 avdmanager create avd --force --name telefono --package "$image" --device pixel_6 <<< no
 emulator -avd telefono -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > fotos/emulador.log 2>&1 &
+phone=$!
 trap 'adb emu kill > /dev/null 2>&1 || true' EXIT
-timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+for _ in $(seq 150); do
+  kill -0 "$phone" 2> /dev/null || { cat fotos/emulador.log; echo '::error::The simulated phone did not start'; exit 1; }
+  [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+  sleep 2
+done
+adb shell pm path com.android.chrome
 adb shell settings put global window_animation_scale 0
 
 # Chrome without its welcome pages.
