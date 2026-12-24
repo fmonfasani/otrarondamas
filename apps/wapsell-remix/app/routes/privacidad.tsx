@@ -12,7 +12,7 @@ export const meta: MetaFunction = () => [
 /** Política de privacidad (base; to be reviewed by a lawyer). Required by Google and Meta. */
 export default function Privacidad() {
   return (
-    <LegalPage title="Política de privacidad" updated="23 de diciembre de 2026">
+    <LegalPage title="Política de privacidad" updated="24 de diciembre de 2026">
       <p>
         Wapsell es una plataforma para que comercios vendan, cobren y conversen con sus clientes.
         Esta política explica qué datos personales tratamos, para qué y cómo podés ejercer tus
@@ -67,6 +67,23 @@ export default function Privacidad() {
         <li>
           <b>Tiendas que bloqueás:</b> guardamos cuáles son, para que no te escriban ni te
           aparezcan sus productos. La tienda no se entera, y podés desbloquearla cuando quieras.
+        </li>
+        <li>
+          <b>Ubicación, solo si la permitís:</b> para mostrarte las tiendas cercanas la usamos en tu
+          teléfono, sin guardarla. Si guardás una dirección de entrega, guardamos el punto que
+          marcaste en el mapa, y lo ve la tienda a la que le comprás. Si repartís pedidos, mientras
+          llevás uno guardamos por dónde vas, con la pantalla de entregas abierta, para que la
+          tienda y quien compró vean el recorrido; se borra a los 30 días.
+        </li>
+        <li>
+          <b>Cámara, micrófono y archivos, solo si los usás:</b> guardamos las fotos, los audios y
+          los archivos que enviás en un chat, y las fotos que cargás de tus productos o de tu
+          perfil. Al escanear un código, la imagen de la cámara no sale de tu teléfono.
+        </li>
+        <li>
+          <b>Avisos, solo si los activás:</b> guardamos la dirección que tu navegador nos da para
+          mandarlos. Llegan a través del servicio de avisos de tu navegador (Google, Apple o
+          Mozilla).
         </li>
         <li>
           <b>Datos técnicos:</b> registros de acceso y de errores necesarios para la seguridad y el
