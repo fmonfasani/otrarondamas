@@ -35,6 +35,6 @@ describe('the privacy page', () => {
   it('names what the Android apps can use: place, camera, microphone and notices', () => {
     const router = createMemoryRouter([{ path: '/', element: <Privacidad /> }]);
     const text = renderToStaticMarkup(<RouterProvider router={router} />);
-    for (const word of ['Ubicación', 'Cámara, micrófono', 'Avisos', '30 días']) expect(text).toContain(word);
+    for (const word of ['Ubicación', 'Cámara, micrófono', 'Avisos', '30 días', 'Legajo', 'ARCA']) expect(text).toContain(word);
   });
 });

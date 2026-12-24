@@ -35,6 +35,12 @@ export default function Privacidad() {
           y, si se activa, la verificación en dos pasos.
         </li>
         <li>
+          <b>Legajo del equipo:</b> si trabajás en un negocio y completás tu legajo, guardamos lo que
+          cargues: DNI, teléfono, domicilio, los datos de tu vehículo y tus documentos. Con tu DNI
+          consultamos a ARCA para comprobar tu identidad, y guardamos tu nombre y tu CUIL. Lo ven el
+          dueño del negocio y las personas que autorice.
+        </li>
+        <li>
           <b>Ingreso con Google:</b> si elegís ingresar con Google, recibimos tu nombre, tu email y
           tu foto de perfil. No accedemos a tus correos, archivos ni contactos de Google.
         </li>
@@ -121,6 +127,9 @@ export default function Privacidad() {
         </li>
         <li>
           <b>Meta</b> (solo si elegís continuar con Facebook o conectar tu Instagram).
+        </li>
+        <li>
+          <b>ARCA</b> (solo si cargás tu DNI en el legajo de un negocio).
         </li>
       </ul>
       <p>
