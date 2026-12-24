@@ -15,7 +15,7 @@ phone=$!
 trap 'adb emu kill > /dev/null 2>&1 || true' EXIT
 for _ in $(seq 150); do
   kill -0 "$phone" 2> /dev/null || { cat fotos/emulador.log; echo '::error::The simulated phone did not start'; exit 1; }
-  [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+  [[ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" == 1 ]] && break
   sleep 2
 done
 adb shell pm path com.android.chrome
