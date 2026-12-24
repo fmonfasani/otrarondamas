@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-CAT-ALTA-001 |
 | Versión | 0.1 (esqueleto `ssd-modulo`, vistas con `panel-layout` marco v1.1) |
-| Estado | **DRAFT**. D-ALTA-01, 02, 05, 06, 09 y 10 **APROBADAS** (Owner, 2026-12-22). D-ALTA-03, 04, 07, 08 y 11 **PENDIENTES** (§37.2). Etapa 1 (sin IA) en implementación |
+| Estado | **DRAFT**. D-ALTA-01, 02, 05, 06, 09 y 10 **APROBADAS** (Owner, 2026-12-22). D-ALTA-04, 07, 08 y 11 **APROBADAS A** y D-ALTA-03 **APROBADA C** (Owner, 2026-12-23, §37.2). Etapa 1 (sin IA) en implementación |
 | Fecha | 2026-12-22 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 (P-CAT-01 «Crear producto») y usa SSD-INV-QR-001 (lector de códigos, identificadores, QR) |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Productos (hoy «Mercadería») |
@@ -24,6 +24,7 @@ Decisiones del Owner tomadas en la conversación (2026-12-22):
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-22 | Primer SSD: AS-IS del alta (P-CAT-01), recorrido de 5 pasos, fuentes de sugerencia (catálogo base, Open Food Facts, IA), lector de códigos y QR reutilizados, datos nuevos (atributos, uso de IA), vistas CAT-V01 (modificada) y CAT-V14 (nueva), PI, BPMN y decisiones D-ALTA-01..11 |
+| 0.1.1 | 2026-12-23 | El Owner aprueba D-ALTA-04, 07, 08 y 11 (A) y D-ALTA-03 (C: elegir el modelo con fotos reales). No quedan decisiones pendientes en §37.2 |
 
 ## 2. Resumen ejecutivo
 
@@ -132,8 +133,8 @@ Relaciones:
 | SSD-INV-QR-001: `CameraScanner`, `IdentificadorProducto`, `ensureQrs`, QR-V03 | Leer código, guardar código externo, generar QR, imprimir | EXISTENTE |
 | Fotos: `ProductPhotosService` (máx. 5 fotos, 5 MB) | Guardar la foto del paso 1 | EXISTENTE |
 | Facturación de Wapsell a sus negocios (planes, suscripción) | Cobrar la IA | **No existe** (no hay modelo de plan ni suscripción en `schema.prisma`). D-ALTA-07 |
-| Proveedor de IA (cuenta, clave, términos) | Sugerencia por foto | PENDIENTE (D-ALTA-03): lo contrata el Owner |
-| Open Food Facts (API pública, licencia ODbL) | Sugerencia por código | PENDIENTE (D-ALTA-11) |
+| Proveedor de IA (cuenta, clave, términos) | Sugerencia por foto | Se elige con el set de evaluación (D-ALTA-03 C); lo contrata el Owner |
+| Open Food Facts (API pública, licencia ODbL) | Sugerencia por código | APROBADA (D-ALTA-11 A); falta medir cobertura |
 | Process Platform D2 (outbox) | Eventos PI | PROPUESTO (D-CAT-02 A), no existe |
 
 ## 10. Glosario
@@ -691,15 +692,15 @@ journey
 |---|---|---|---|---|---|
 | D-ALTA-01 | ¿Quién pone la IA? | Wapsell contrata el proveedor y el comercio no configura nada | Cada comercio conecta su cuenta (OpenAI, Anthropic, OpenRouter) | A por defecto y la B para clientes grandes | **A APROBADA** por el Owner el 2026-12-22 («si, vamos con Wapsell pone la IA») |
 | D-ALTA-02 | ¿Cómo queda la pestaña? | Renombrar «Mercadería» a «Productos», primera del grupo, con el card grande antes de los KPIs | Sumar «Productos» además de «Mercadería» | Solo el card dentro de «Mercadería», sin cambiar pestañas | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
-| D-ALTA-03 | ¿Qué proveedor y modelo? | Anthropic, Claude Opus 5.5 (el más preciso; ~US$ 0,03 por foto) | Anthropic, Claude Haiku 5.5 (~US$ 0,001 por foto; menos preciso) | Elegir con el set de evaluación (§34) entre A y B antes de lanzar | PENDIENTE — sugerida **C** (decidir con fotos reales; A si no se evalúa) |
-| D-ALTA-04 | ¿En qué orden se buscan los datos? | Código primero (catálogo base → Open Food Facts) y la IA solo si falta algo | Siempre IA con la foto | Solo código, sin IA | PENDIENTE — sugerida **A** |
+| D-ALTA-03 | ¿Qué proveedor y modelo? | Anthropic, Claude Opus 5.5 (el más preciso; ~US$ 0,03 por foto) | Anthropic, Claude Haiku 5.5 (~US$ 0,001 por foto; menos preciso) | Elegir con el set de evaluación (§34) entre A y B antes de lanzar | **APROBADA C** (Owner, 2026-12-23: «si, aprobalas así y registralas en la spec»): el modelo se elige entre A y B con el set de evaluación (§34) antes de lanzar la IA |
+| D-ALTA-04 | ¿En qué orden se buscan los datos? | Código primero (catálogo base → Open Food Facts) y la IA solo si falta algo | Siempre IA con la foto | Solo código, sin IA | **APROBADA A** (Owner, 2026-12-23: «si, aprobalas así y registralas en la spec») |
 | D-ALTA-05 | ¿Cómo se guardan los atributos? | Lista libre nombre-valor en el producto (hasta 12) | Atributos fijos por categoría (tablas nuevas) | Solo en la descripción | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
 | D-ALTA-06 | ¿Se pide precio en el alta? | Sí: precio y costo en el paso 4, como exige hoy D-CAT-09 A | Guardar sin precio, oculto y «Precio a revisar» (cambia D-CAT-09 a B) | Precio opcional con 0 | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
-| D-ALTA-07 | ¿Cupo y cobro? | Cupo mensual incluido (200 lecturas) configurable por negocio desde la consola, sin cobro hasta que exista la facturación de Wapsell | Cobrar por uso desde el día 1 (requiere crear suscripciones y facturación) | Sin límite | PENDIENTE — sugerida **A** |
-| D-ALTA-08 | ¿Cuándo se envían fotos al proveedor? | Solo si el negocio activó «Sugerencias con IA» (se ofrece activarlo la primera vez, con el aviso) | Siempre, con aviso en Términos | Nunca sin confirmar cada foto | PENDIENTE — sugerida **A** |
+| D-ALTA-07 | ¿Cupo y cobro? | Cupo mensual incluido (200 lecturas) configurable por negocio desde la consola, sin cobro hasta que exista la facturación de Wapsell | Cobrar por uso desde el día 1 (requiere crear suscripciones y facturación) | Sin límite | **APROBADA A** (Owner, 2026-12-23: «si, aprobalas así y registralas en la spec») |
+| D-ALTA-08 | ¿Cuándo se envían fotos al proveedor? | Solo si el negocio activó «Sugerencias con IA» (se ofrece activarlo la primera vez, con el aviso) | Siempre, con aviso en Términos | Nunca sin confirmar cada foto | **APROBADA A** (Owner, 2026-12-23: «si, aprobalas así y registralas en la spec») |
 | D-ALTA-09 | ¿Categoría sugerida que no existe? | Proponer crearla en el mismo paso, con confirmación | Solo elegir entre las existentes | Crearla sin preguntar | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
 | D-ALTA-10 | ¿QR en el alta? | Interruptor: prendido si no tiene código de barras, apagado si tiene | Siempre crear QR | Nunca en el alta | **APROBADA A** (Owner, 2026-12-22: «si, apruebo las cinco») |
-| D-ALTA-11 | ¿Usamos Open Food Facts? | Sí, como segunda fuente por código, citando la fuente (licencia ODbL a revisar) | Solo el catálogo base | Contratar una base comercial (p. ej. GS1) | PENDIENTE — sugerida **A**, previa medición de cobertura con códigos reales |
+| D-ALTA-11 | ¿Usamos Open Food Facts? | Sí, como segunda fuente por código, citando la fuente (licencia ODbL a revisar) | Solo el catálogo base | Contratar una base comercial (p. ej. GS1) | **APROBADA A** (Owner, 2026-12-23: «si, aprobalas así y registralas en la spec»), previa medición de cobertura con códigos reales |
 
 ## 38. Matriz de trazabilidad
 
