@@ -15,4 +15,9 @@ export class QuickCreateDto extends CreateProductDto {
 
   @IsBoolean()
   crearQr: boolean;
+
+  // The base item whose suggestion filled the form: the product stays linked to it (F1e E4).
+  @IsOptional()
+  @IsUUID()
+  catalogoBaseItemId?: string;
 }

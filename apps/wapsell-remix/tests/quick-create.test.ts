@@ -130,9 +130,23 @@ describe('the address the wizard saves to', () => {
   });
 });
 
+// F1e E4: the product made from a base suggestion is sent with that base item.
+describe('the base item of the suggestion', () => {
+  const ITEM = '9d0c4f6e-2b1a-4c3d-8e5f-6a7b8c9d0e1f';
+  it('goes with the code, and never without one or when it is not an id', () => {
+    const withCode = quickCreatePayload(fields({ codigo: '7790001234567', catalogoBaseItemId: ITEM }), hierarchy);
+    expect(withCode.ok && withCode.body.catalogoBaseItemId).toBe(ITEM);
+    const noCode = quickCreatePayload(fields({ catalogoBaseItemId: ITEM }), hierarchy);
+    expect(noCode.ok && noCode.body.catalogoBaseItemId).toBeUndefined();
+    const notId = quickCreatePayload(fields({ codigo: '7790001234567', catalogoBaseItemId: 'x' }), hierarchy);
+    expect(notId.ok && notId.body.catalogoBaseItemId).toBeUndefined();
+  });
+});
+
 // D-ALTA-04 A: the code read fills what the published base catalogs know.
 describe('a suggestion from the base catalog', () => {
   const suggestion: Suggestion = {
+    itemId: '9d0c4f6e-2b1a-4c3d-8e5f-6a7b8c9d0e1f',
     titulo: 'Gaseosa Cola 1,5 L',
     marca: 'Marca',
     categoria: { id: 'f1', nombre: 'Bebidas', nueva: false },

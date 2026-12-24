@@ -34,7 +34,7 @@ import { ReviewSuggestedPriceDto } from './dto/review-suggested-price.dto';
 import { CatalogStructureService } from './catalog-structure.service';
 import { resolveCode } from './code-resolver';
 import { QuickCreateDto } from './dto/quick-create.dto';
-import { lookupCode } from './quick-create-suggestion';
+import { baseLinkFor, lookupCode, type BaseLink } from './quick-create-suggestion';
 import { cleanAttributes } from './product-attributes';
 import { LABEL, externalCodeOf, isGtinType, normalizeExternal } from './product-identifiers';
 import { ProductIdentificationService } from './product-identification.service';
@@ -214,6 +214,8 @@ export class CatalogController {
     if (made) return made;
 
     const { barcode, own } = await this.quickCode(db, dto.codigo);
+    // D-ALTA-04 A: a product made from a base suggestion gets that base's updates (F1e E4).
+    const base = await baseLinkFor(db, dto.catalogoBaseItemId, barcode);
 
     try {
       const product = await this.insertProduct(
@@ -224,6 +226,7 @@ export class CatalogController {
         {
           claveAlta: dto.claveIdempotencia,
           origen: 'ALTA_RAPIDA',
+          base,
           after: async (tx, productId) => {
             if (own) {
               await tx.identificadorProducto.create({
@@ -326,6 +329,7 @@ export class CatalogController {
     extra: {
       claveAlta?: string;
       origen?: 'ALTA_RAPIDA';
+      base?: BaseLink | null;
       after?: (tx: CompanyScopedTx, productId: string) => Promise<void>;
     } = {},
   ) {
@@ -369,6 +373,9 @@ export class CatalogController {
       descripcion: descriptionOf(dto.descripcion),
       ...(dto.atributos ? { atributos: attributesOf(dto.atributos) } : {}),
       claveAlta: extra.claveAlta,
+      ...(extra.base
+        ? { catalogoBaseItemId: extra.base.itemId, catalogoBaseVersion: extra.base.version }
+        : {}),
       // OR-B4-046 rule 9: whether its lots carry an expiry date.
       controlaVencimiento: dto.controlaVencimiento,
       stockMinimo: dto.stockMinimo,
@@ -396,6 +403,7 @@ export class CatalogController {
               descuentoPorcentaje: product.descuentoPorcentaje,
               publicado: product.publicado,
               ...(extra.origen ? { origen: extra.origen } : {}),
+              ...(extra.base ? { catalogoBase: extra.base.catalogo } : {}),
             },
           });
           await extra.after?.(tx, product.id);

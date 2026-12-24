@@ -350,6 +350,9 @@ export default function QuickCreatePage() {
     form.append('unidadBase', draft.unidadBase);
     form.append('atributos', JSON.stringify(draft.atributos.map(({ nombre, valor }) => ({ nombre, valor }))));
     form.append('codigo', draft.codigo);
+    // F1e E4: a product made from a base suggestion stays linked to it and gets its updates.
+    const baseItem = codeFound?.result.sugerencia?.itemId;
+    if (baseItem) form.append('catalogoBaseItemId', baseItem);
     form.append('crearQr', String(crearQr));
     form.append('costo', draft.costo);
     form.append('precioMinorista', draft.precioMinorista);
