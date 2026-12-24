@@ -14,6 +14,8 @@ import {
   type CartLineToday,
   type CartPick,
 } from '../store/store-catalog.service';
+import { CART_OF_BLOCKED } from '../store-blocks/blocks';
+import { StoreBlocksService } from '../store-blocks/store-blocks.service';
 import type { CartStoreDto } from './dto/cart.dto';
 
 /** One store of «Tu carrito»: its lines today and what the customer needs to know to pay there. */
@@ -27,6 +29,8 @@ export type CartStore = {
   noCobra: string | null;
   /** The cart is in the buyer's account; otherwise it only lives in their phone. */
   guardado: boolean;
+  /** The buyer blocked this store (OR-B4-065): the lines stay, and it cannot be paid. */
+  bloqueada: boolean;
   lineas: CartLineToday[];
 };
 
@@ -64,6 +68,7 @@ export class BuyerCartService {
     private readonly catalog: StoreCatalogService,
     private readonly carts: CartService,
     private readonly mercadoPago: MercadoPagoAccountService,
+    private readonly blocks: StoreBlocksService,
   ) {}
 
   /** What a phone holds, at today's price. Nothing is saved. */
@@ -88,7 +93,7 @@ export class BuyerCartService {
       }));
       tiendas.push(await this.customerStore(account, picks));
     }
-    return tiendas;
+    return this.withBlocks(compradorId, tiendas);
   }
 
   /**
@@ -115,7 +120,15 @@ export class BuyerCartService {
       );
       saved.push(shown);
     }
-    return saved;
+    return this.withBlocks(compradorId, saved);
+  }
+
+  private async withBlocks(compradorId: string, stores: CartStore[]): Promise<CartStore[]> {
+    if (stores.length === 0) return stores;
+    const blocked = await this.blocks.hiddenFrom(compradorId);
+    return stores.map((store) =>
+      blocked.has(store.slug) ? { ...store, bloqueada: true, noCobra: CART_OF_BLOCKED } : store,
+    );
   }
 
   private async customerStore(account: Account, picks: CartPick[]): Promise<CartStore> {
@@ -126,7 +139,7 @@ export class BuyerCartService {
         wholesale: account.esMayorista,
       }),
     ]);
-    return { ...store, guardado: true, lineas };
+    return { ...store, guardado: true, bloqueada: false, lineas };
   }
 
   /** Null when no store has that address (any more). */
@@ -140,7 +153,7 @@ export class BuyerCartService {
       this.storefront(context.businessId),
       this.catalog.cartLines(context.businessId, joined(items), { publicOnly: true }),
     ]);
-    return { ...store, guardado: false, lineas };
+    return { ...store, guardado: false, bloqueada: false, lineas };
   }
 
   private async storefront(businessId: string, now = new Date()) {

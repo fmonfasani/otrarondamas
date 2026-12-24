@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 import { Clock3, MapPin, Phone, Search, X } from 'lucide-react';
+import { BlockLink } from '~/components/customer/Blocks';
 import { ReportLink } from '~/components/customer/ReportLink';
 import type { Suggestions } from '~/utils/store-browse';
 import { formatMoney } from '~/utils/format';
@@ -27,15 +28,16 @@ export function openNowLabel(open: boolean | null | undefined): string | null {
 
 /**
  * The store's profile, in a sheet from the chat's header. Escape or ✕ close it. With `reportable`
- * (there is something written), also «Reportar» (OR-B4-065).
+ * (there is something written), also «Reportar»; and «Bloquear» (OR-B4-065).
  */
 export function StoreProfile({
   name,
   slug,
   profile,
   reportable,
+  blocked,
   onClose,
-}: Readonly<{ name: string; slug: string; profile: StoreProfileData; reportable: boolean; onClose: () => void }>) {
+}: Readonly<{ name: string; slug: string; profile: StoreProfileData; reportable: boolean; blocked: boolean; onClose: () => void }>) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => panel.current?.focus(), []);
   const open = openNowLabel(profile.abiertoAhora);
@@ -79,6 +81,11 @@ export function StoreProfile({
         </ul>
         {empty ? <p className="chat-profile__about">La tienda todavía no cargó sus datos.</p> : null}
         {reportable ? <ReportLink reported={{ tipo: 'CHAT', tienda: slug }}>Reportar esta conversación</ReportLink> : null}
+        {blocked ? null : (
+          <BlockLink tienda={slug} desde="chat">
+            Bloquear a esta tienda
+          </BlockLink>
+        )}
       </div>
     </div>
   );

@@ -71,6 +71,9 @@ export class OrderNoticeService {
       checkout.clienteId,
       `checkout-${checkout.id}-pagar`,
       `Tu pedido por ${money(amount)} está listo para pagar con Mercado Pago: ${url} — en cuanto se acredite el pago, lo recibimos.`,
+      undefined,
+      // The store built this one: it is not an order of the customer yet.
+      { unlessBlocked: true },
     );
   }
 

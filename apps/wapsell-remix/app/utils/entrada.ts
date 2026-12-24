@@ -5,7 +5,7 @@
 
 /** The customer app's own places (App Cliente): signing in brings the buyer back to any of them. */
 const CUSTOMER_PATH =
-  /^\/(inicio|cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona|reportar)(\/|\?|$)/;
+  /^\/(inicio|cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona|reportar|bloquear)(\/|\?|$)/;
 
 /** What the person chose the first time in the App Cliente (/inicio), and where each choice opens. */
 export const START_PLACES = { comprar: '/explorar', creador: '/cuenta/red', mirar: '/explorar' } as const;

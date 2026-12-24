@@ -292,6 +292,7 @@ model Cliente {
 
   ValoracionPedido ValoracionPedido[]
   Reporte          Reporte[]
+  TiendaBloqueada  TiendaBloqueada[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -777,6 +778,7 @@ model Empresa {
   CreatorBookmark         CreatorBookmark[]
   CreatorBlock            CreatorBlock[]
   Reporte                 Reporte[]
+  TiendaBloqueada         TiendaBloqueada[]
   /// SSD-INV-QR-001: product identification, label printing and inventory by scanning.
   IdentificadorProducto   IdentificadorProducto[]
   TrabajoImpresion        TrabajoImpresion[]
@@ -1015,6 +1017,9 @@ model Message {
   forwarded            Boolean              @default(false)
   /// E6b: the greeting or the away message the store sends by itself («Mensaje automático»).
   automatic            Boolean              @default(false)
+  /// OR-B4-065 «Bloquear»: who had blocked the store when it was sent (Cliente.id, or User.id of a
+  /// creator). They never see it, not even after unblocking; the store only sees it as sent.
+  retenidoPara         String[]             @default([])
   Attachment           Attachment[]
   Cliente              Cliente?             @relation(fields: [authorCustomerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Membership           Membership?          @relation(fields: [authorUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
@@ -2780,6 +2785,7 @@ model Comprador {
   Favoritos         CompradorFavorito[]
   Direcciones       CompradorDireccion[]
   Reporte           Reporte[]
+  TiendaBloqueada   TiendaBloqueada[]
 }
 
 /// OR-B4-054, fase 2b — the addresses a buyer saved («Casa», «Trabajo») to receive orders, in
@@ -3783,6 +3789,8 @@ model CreatorBookmark {
 
 /// SSD-CRE-001 (D-CRE-07 A) — the creator blocked a business; the business only sees 404. Type P:
 /// the column is `comercioId`, not `businessId`, because the row belongs to the person.
+/// Superseded by TiendaBloqueada (OR-B4-065), which holds everybody's blocks: nothing writes here
+/// any more. The table goes in a later migration.
 model CreatorBlock {
   userId         String
   comercioId     String
@@ -4062,4 +4070,23 @@ model Reporte {
   @@index([compradorId, createdAt])
   @@index([clienteId, createdAt])
   @@index([usuarioId, createdAt])
+}
+
+/// OR-B4-065 «Bloquear»: a person does not want to hear from a store. It belongs to the buyer
+/// (creators included: they are buyers too) or, without a Wapsell account, to the store's own
+/// customer. Platform table (type P), out of reach inside a business (db-roles/grants.sql): the
+/// store never learns of it. Unblocking deletes the row.
+model TiendaBloqueada {
+  id          String     @id @default(uuid())
+  comercioId  String
+  compradorId String?
+  clienteId   String?
+  createdAt   DateTime   @default(now())
+  Empresa     Empresa    @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  Comprador   Comprador? @relation(fields: [compradorId], references: [id], onDelete: Cascade)
+  Cliente     Cliente?   @relation(fields: [clienteId, comercioId], references: [id, businessId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([compradorId, comercioId])
+  @@unique([clienteId, comercioId])
+  @@index([comercioId])
 }

@@ -50,3 +50,6 @@ REVOKE INSERT, UPDATE, DELETE ON "Rubro" FROM wapsell_app;
 -- OR-B4-065 «Reportar»: who reported what is Wapsell's alone. A business never reads it, not even
 -- the reports about itself.
 REVOKE ALL ON "Reporte" FROM wapsell_app;
+
+-- OR-B4-065 «Bloquear»: a store never learns who blocked it.
+REVOKE ALL ON "TiendaBloqueada" FROM wapsell_app;

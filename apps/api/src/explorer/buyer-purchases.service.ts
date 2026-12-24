@@ -3,6 +3,7 @@ import { EstadoPedido } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { brandOf, publicBrand } from '../negocio/marca';
 import { StoreCatalogService } from '../store/store-catalog.service';
+import { blocksOfBuyer } from '../store-blocks/blocks';
 import { MAX_INBOX } from './buyer-chats.service';
 
 /** Orders read per store: enough for «recent» and to count what the customer buys again. */
@@ -68,16 +69,25 @@ export class BuyerPurchasesService {
         id: true,
         businessId: true,
         esMayorista: true,
-        Empresa: { select: { nombre: true, slug: true, configuracion: true } },
+        Empresa: {
+          select: {
+            nombre: true,
+            slug: true,
+            configuracion: true,
+            TiendaBloqueada: { where: blocksOfBuyer(compradorId), select: { id: true } },
+          },
+        },
       },
       take: MAX_INBOX,
     });
     const perStore = await Promise.all(accounts.map((a) => this.store(a)));
+    // OR-B4-065: a store they blocked keeps their purchases, and offers them nothing.
+    const offering = perStore.filter((_, i) => accounts[i].Empresa.TiendaBloqueada.length === 0);
     const recientes = perStore
       .flatMap((s) => s.recientes)
       .sort((a, b) => b.creadoAt.localeCompare(a.creadoAt))
       .slice(0, MAX_RECENT);
-    const frecuentes = perStore
+    const frecuentes = offering
       .flatMap((s) => s.frecuentes)
       .sort((a, b) => b.veces - a.veces || b.ultimaAt.localeCompare(a.ultimaAt))
       .slice(0, MAX_FREQUENT);

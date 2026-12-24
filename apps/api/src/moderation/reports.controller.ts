@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/auth.types';
+import { bearer } from '../auth/comprador/bearer';
 import { CompradorService } from '../auth/comprador/comprador.service';
 import { AllowCustomer } from '../auth/decorators/allow-customer.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -19,7 +20,6 @@ import {
   CUSTOMER_POLICY,
 } from '../authorization/canonical-permission.decorator';
 import { BusinessContextService } from '../business-context/business-context.service';
-import { bearer } from '../network-profiles/creators.controller';
 import { BuyerReportDto, ReportDto, StoreReportDto } from './moderation.dto';
 import { ReportsService, type Reported } from './reports.service';
 

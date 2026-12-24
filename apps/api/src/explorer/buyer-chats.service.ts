@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EstadoPedido } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { brandOf, publicBrand } from '../negocio/marca';
+import { blocksOfBuyer, shownTo } from '../store-blocks/blocks';
 
 /** A buyer is a customer of at most this many stores in the inbox. */
 export const MAX_INBOX = 100;
@@ -22,6 +23,8 @@ export type InboxRow = {
   tienda: { nombre: string; slug: string; marca: ReturnType<typeof publicBrand> };
   ultimo: { texto: string; mio: boolean; tipo: string; at: string } | null;
   noLeidos: number;
+  /** The buyer blocked this store (OR-B4-065). */
+  bloqueada: boolean;
   pedido: { id: string; numero: number | null; estado: EstadoPedido } | null;
 };
 
@@ -43,7 +46,14 @@ export class BuyerChatsService {
       select: {
         id: true,
         businessId: true,
-        Empresa: { select: { nombre: true, slug: true, configuracion: true } },
+        Empresa: {
+          select: {
+            nombre: true,
+            slug: true,
+            configuracion: true,
+            TiendaBloqueada: { where: blocksOfBuyer(compradorId), select: { id: true } },
+          },
+        },
       },
       take: MAX_INBOX,
     });
@@ -57,7 +67,12 @@ export class BuyerChatsService {
   private async row(account: {
     id: string;
     businessId: string;
-    Empresa: { nombre: string; slug: string | null; configuracion: unknown };
+    Empresa: {
+      nombre: string;
+      slug: string | null;
+      configuracion: unknown;
+      TiendaBloqueada: unknown[];
+    };
   }): Promise<{ row: InboxRow; sortAt: number } | null> {
     const businessId = account.businessId;
     const customerId = account.id;
@@ -78,7 +93,12 @@ export class BuyerChatsService {
     let noLeidos = 0;
     let sortAt = pedido?.updatedAt.getTime() ?? 0;
     if (participant) {
-      const where = { conversationId: participant.conversationId, businessId, deletedAt: null };
+      const where = {
+        conversationId: participant.conversationId,
+        businessId,
+        deletedAt: null,
+        ...shownTo(customerId),
+      };
       const last = await this.prisma.message.findFirst({
         where,
         select: { content: true, type: true, authorCustomerId: true, createdAt: true },
@@ -102,6 +122,9 @@ export class BuyerChatsService {
         },
       });
     }
+    const bloqueada = account.Empresa.TiendaBloqueada.length > 0;
+    // Nothing they can see there: it would be an empty chat they do not want.
+    if (bloqueada && !ultimo && !pedido) return null;
     const row: InboxRow = {
       tienda: {
         nombre: account.Empresa.nombre,
@@ -110,6 +133,7 @@ export class BuyerChatsService {
       },
       ultimo,
       noLeidos,
+      bloqueada,
       pedido: pedido ? { id: pedido.id, numero: pedido.numero, estado: pedido.estado } : null,
     };
     return { row, sortAt };

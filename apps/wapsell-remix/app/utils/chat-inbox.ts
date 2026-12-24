@@ -6,6 +6,8 @@ export type InboxRow = {
   ultimo: { texto: string; mio: boolean; tipo: string; at: string } | null;
   noLeidos: number;
   pedido: { id: string; numero: number | null; estado: string } | null;
+  /** OR-B4-065: the person blocked that store. */
+  bloqueada?: boolean;
 };
 
 export const INBOX_TABS = [

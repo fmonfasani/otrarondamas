@@ -1,5 +1,7 @@
-import { buyerApi, getBuyer, type Buyer } from './buyer-session.server';
-import { getStoreCustomer, signInCookie, type StoreCustomer } from './customer-session.server';
+import { redirect } from 'react-router';
+import { placeOf } from '~/utils/request-place';
+import { buyerApi, buyerSignOutCookie, getBuyer, type Buyer } from './buyer-session.server';
+import { getStoreCustomer, signInCookie, signOutCookie, type StoreCustomer } from './customer-session.server';
 
 type StoreLogin = { accessToken: string; cliente: { nombre: string; email: string } };
 
@@ -37,6 +39,13 @@ export async function whoIsIn(
     buyer: null,
     cookie: await signInCookie(request, slug, login),
   };
+}
+
+/** The session ended: out with it, and this same address asks to sign in. */
+export async function signInAgain(request: Request) {
+  const headers = new Headers({ 'Set-Cookie': await buyerSignOutCookie(request) });
+  headers.append('Set-Cookie', await signOutCookie(request));
+  return redirect(placeOf(request), { headers });
 }
 
 /** The answer's headers when a session was opened just now. */

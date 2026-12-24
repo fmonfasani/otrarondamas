@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { data, Link, useLoaderData, useNavigate, useSearchParams, type MetaFunction } from 'react-router';
+import { data, Link, useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Check, ChevronLeft, MapPin } from 'lucide-react';
+import { getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer } from '~/services/store.server';
 import { trackP02 } from '~/utils/tiendas';
 import { readZone, safeBack, saveZone, zonesOf, type Zone } from '~/utils/zone';
@@ -10,9 +11,9 @@ export const links = () => [{ rel: 'stylesheet', href: explorerStyles }];
 export const meta: MetaFunction = () => [{ title: 'Tu zona · Wapsell' }];
 
 /** Inicio I06 — choose the zone by hand: no GPS, saved only on this phone. */
-export async function loader() {
-  const explorer = await fetchExplorer().catch(() => null);
-  return data({ zonas: explorer ? zonesOf(explorer.negocios) : [], failed: !explorer }, { headers: { 'Cache-Control': 'private, max-age=60' } });
+export async function loader({ request }: LoaderFunctionArgs) {
+  const explorer = await fetchExplorer(await getBuyer(request)).catch(() => null);
+  return data({ zonas: explorer ? zonesOf(explorer.negocios) : [], failed: !explorer }, { headers: { 'Cache-Control': 'private, no-cache' } });
 }
 
 export default function ZonaPage() {

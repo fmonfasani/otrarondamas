@@ -29,6 +29,8 @@ export type CartStoreToday = {
   entrega: { envio: boolean; retiro: boolean };
   /** Why it cannot be paid online right now, in the customer's words. */
   noCobra: string | null;
+  /** OR-B4-065: the buyer blocked it. */
+  bloqueada?: boolean;
   /** It is in the buyer's account; otherwise it lives in this browser. */
   guardado: boolean;
   lineas: CartLineToday[];

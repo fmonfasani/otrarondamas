@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { blockedByPerson } from '../store-blocks/blocks';
 import { NETWORKS_ORDER } from './instagram-card';
 
 export const PAGE_SIZE = 20;
@@ -31,7 +32,7 @@ export class CreatorDirectoryReader {
   private visibleTo(businessId: string): Prisma.CreatorProfileWhereInput {
     return {
       estado: 'PUBLICADO',
-      CreatorBlock: { none: { comercioId: businessId } },
+      NOT: { User: blockedByPerson(businessId) },
       User: {
         NetworkProfile: { is: { visibilidad: 'PUBLICO', estado: 'ACTIVO' } },
         UserCapability: { some: { tipo: 'CREADOR', estado: 'ACTIVA' } },

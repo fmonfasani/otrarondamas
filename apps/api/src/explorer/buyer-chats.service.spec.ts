@@ -14,17 +14,27 @@ function fakePrisma() {
           {
             id: 'c-a',
             businessId: 'b-a',
-            Empresa: { nombre: 'Panadería', slug: 'panaderia', configuracion: {} },
+            Empresa: {
+              nombre: 'Panadería',
+              slug: 'panaderia',
+              configuracion: {},
+              TiendaBloqueada: [],
+            },
           },
           {
             id: 'c-b',
             businessId: 'b-b',
-            Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {} },
+            Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {}, TiendaBloqueada: [] },
           },
           {
             id: 'c-c',
             businessId: 'b-c',
-            Empresa: { nombre: 'Sin chat', slug: 'sin-chat', configuracion: {} },
+            Empresa: {
+              nombre: 'Sin chat',
+              slug: 'sin-chat',
+              configuracion: {},
+              TiendaBloqueada: [],
+            },
           },
         ]);
       },

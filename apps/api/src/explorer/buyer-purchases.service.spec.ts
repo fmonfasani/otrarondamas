@@ -62,13 +62,13 @@ function fakePrisma() {
             id: 'c-a',
             businessId: 'b-a',
             esMayorista: true,
-            Empresa: { nombre: 'Almacén', slug: 'almacen', configuracion: {} },
+            Empresa: { nombre: 'Almacén', slug: 'almacen', configuracion: {}, TiendaBloqueada: [] },
           },
           {
             id: 'c-b',
             businessId: 'b-b',
             esMayorista: false,
-            Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {} },
+            Empresa: { nombre: 'Kiosco', slug: 'kiosco', configuracion: {}, TiendaBloqueada: [] },
           },
         ]);
       },

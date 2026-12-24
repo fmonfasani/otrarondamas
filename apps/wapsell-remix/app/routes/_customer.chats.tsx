@@ -4,6 +4,7 @@ import { Form, Link, useLoaderData } from 'react-router';
 import { Check, MessageCircle, Search, ShoppingBag } from 'lucide-react';
 import { buyerApi, getBuyer } from '~/services/buyer-session.server';
 import { BrandMark } from '~/components/brand/BrandMark';
+import { BlockedChip } from '~/components/customer/Blocks';
 import { storeLogoUrl } from '~/utils/marca';
 import { orderStateLabel, orderTitle } from '~/utils/order-card';
 import { filterInbox, INBOX_TABS, inboxTabOf, inboxTime, previewOf, type InboxRow } from '~/utils/chat-inbox';
@@ -118,6 +119,7 @@ export default function Chats() {
                       </span>
                     ) : null}
                   </span>
+                  {r.bloqueada ? <BlockedChip /> : null}
                   {r.pedido ? (
                     <span className="wch-order">
                       <ShoppingBag size={13} aria-hidden="true" /> {orderTitle(r.pedido.numero)} · {orderStateLabel(r.pedido.estado)}

@@ -102,7 +102,6 @@ export class CreatorsService {
         CreatorInstagram: { select: OWN_INSTAGRAM_CARD },
         CreatorService: { orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }] },
         CreatorPortfolioItem: { orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }] },
-        CreatorBlock: { select: { comercioId: true, createdAt: true } },
       },
     });
     const servicios = s.CreatorService.map((x) => ({
@@ -134,7 +133,6 @@ export class CreatorsService {
         titulo: p.titulo,
         marcaMencionada: p.marcaMencionada,
       })),
-      bloqueos: s.CreatorBlock,
       faltan: missingToPublish({
         titular: s.titular,
         rubros: s.CreatorRubro.length,
@@ -373,24 +371,6 @@ export class CreatorsService {
       where: { userId, estado: 'PUBLICADO' },
       data: { estado: 'OCULTO' },
     });
-    return this.showcase(userId);
-  }
-
-  /** D-CRE-07 A: the business is never told; blocking twice is fine. */
-  async block(userId: string, comercioId: string) {
-    const { db } = await this.ensureCreator(userId);
-    try {
-      await db.creatorBlock.create({ data: { userId, comercioId } });
-    } catch (error) {
-      if (isPrismaError(error, 'P2003')) throw new NotFoundException();
-      if (!isPrismaError(error, 'P2002')) throw error;
-    }
-    return this.showcase(userId);
-  }
-
-  async unblock(userId: string, comercioId: string) {
-    const { db } = await this.ensureCreator(userId);
-    await db.creatorBlock.deleteMany({ where: { userId, comercioId } });
     return this.showcase(userId);
   }
 }

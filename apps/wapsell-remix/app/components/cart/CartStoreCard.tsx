@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
+import { UnblockButton } from '~/components/customer/Blocks';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { deliveryText, groupTotal, lineNotice, roomFor, type CartGroup, type CartLineShown } from '~/utils/cart';
 import { formatMoney } from '~/utils/format';
@@ -120,6 +121,14 @@ function CartStoreFoot({ group, payTo, leaving, onPay, onClear }: FootProps) {
         <button type="button" className="wc-button wc-button--ghost" onClick={onClear}>
           Quitar del carrito
         </button>
+      </div>
+    );
+  }
+  if (hoy?.bloqueada) {
+    return (
+      <div className="wk-store__foot">
+        <p>Bloqueaste a esta tienda. Desbloqueala para comprarle.</p>
+        <UnblockButton tienda={slug} desde="carrito" nombre={nombre} />
       </div>
     );
   }

@@ -969,6 +969,8 @@ export class CompradorService {
       });
       await tx.compradorDireccion.deleteMany({ where: { compradorId: buyer.id } });
       await tx.compradorFavorito.deleteMany({ where: { compradorId: buyer.id } });
+      // Their blocks as a buyer go with the account; these are of an old account of one store.
+      await tx.tiendaBloqueada.deleteMany({ where: { clienteId: { in: clienteIds } } });
       await forgetPersonInReports(tx, { compradorId: buyer.id, clienteIds, persons }, now);
       await tx.comprador.delete({ where: { id: buyer.id } });
       // SSD-IAM-002 BR-IAM2-009: their person-only User goes too. A User that works in a

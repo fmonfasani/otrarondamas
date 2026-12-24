@@ -16,6 +16,7 @@ import { BuyerPurchasesService } from './buyer-purchases.service';
 import { FavoritesController } from './favorites.controller';
 import { FavoritesService } from './favorites.service';
 import { SearchLogService } from './search-log.service';
+import { StoreBlocksModule } from '../store-blocks/store-blocks.module';
 
 /**
  * Marketplace (Owner, 2026-11-26): the explorer of stores and offers (step 2), its search
@@ -30,6 +31,7 @@ import { SearchLogService } from './search-log.service';
     BusinessContextModule,
     CartModule,
     MercadoPagoModule,
+    StoreBlocksModule,
   ],
   controllers: [
     ExplorerController,

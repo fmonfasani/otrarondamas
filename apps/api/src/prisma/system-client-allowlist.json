@@ -76,6 +76,7 @@
     "process-intelligence/process-check.cli.ts",
     "reports/reports.service.ts",
     "sms-notifications/sms-notifications.service.ts",
+    "store-blocks/store-blocks.service.ts",
     "store/addresses.service.ts",
     "store/public-store.controller.ts",
     "tenants/tenants.service.ts"

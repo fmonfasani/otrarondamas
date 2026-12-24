@@ -36,7 +36,7 @@ Dónde está hoy (verificado en `b4c55d9`):
 - **API del creador** (vidriera, redes, servicios, portfolio por link, bloqueos) y **perfil público** con el bloque `creador` (#596, `EXISTENTE`).
 - **App Cliente:** pantalla «Mi vidriera» (#597) y chat del creador con los negocios (#602, #604, #606), `EXISTENTE`.
 - **Panel:** Red › Creadores y Favoritos con el marco `panel-layout` (#598, #599) y «Contactar» (#601, #605), `EXISTENTE`.
-- **Lo que falta:** fotos en el portfolio, auditoría y eventos de proceso, pantalla de bloqueos, moderación en la consola, los KPIs que dependen de Atribución y la integración con SSD-ATR-001. Cada hueco queda como decisión (§37.2) o como incremento `PROPUESTO` (§36).
+- **Lo que falta:** fotos en el portfolio, auditoría y eventos de proceso, moderación en la consola, los KPIs que dependen de Atribución y la integración con SSD-ATR-001. Cada hueco queda como decisión (§37.2) o como incremento `PROPUESTO` (§36).
 
 ## 3. Contexto del negocio
 
@@ -155,7 +155,7 @@ flowchart LR
 | Instagram conectado | `CreatorInstagram`: la cuenta profesional que el creador conecta. Sus datos los da Instagram y nadie los escribe |
 | Toma propuestas | `aceptaPropuestas`: si es falso, el comercio ve la vidriera pero no puede contactar |
 | Favorito | `CreatorBookmark`: creador guardado por un negocio; el creador no se entera |
-| Bloqueo | `CreatorBlock`: el creador oculta su vidriera a un comercio; el comercio ve 404 |
+| Bloqueo | `TiendaBloqueada` (OR-B4-065; reemplaza a `CreatorBlock`): el comercio no ve la vidriera (404) ni puede escribirle al creador |
 | Persona de la Red | Un `User` que participa en el chat de un negocio sin ser empleado ni cliente (`externalUserId`) |
 
 ## 11. Procesos AS-IS
@@ -187,7 +187,7 @@ Verificado en `b4c55d9`.
 
 **P-CRE-06 Pausar la capacidad.** Al pausar CREADOR, la vidriera PUBLICADA pasa a OCULTA en la misma transacción. Reactivar no la republica.
 
-**P-CRE-07 Bloquear un comercio.** Existe en la API (`POST|DELETE /red/creador/bloqueos/:businessId`), sin pantalla en la App (D-CRE-11).
+**P-CRE-07 Bloquear un comercio.** «Bloquear» en la conversación abre `/bloquear`; se deshace ahí mismo o en «Tiendas bloqueadas» de la cuenta. Es el mismo bloqueo del comprador (OR-B4-065): lo que el comercio escribe mientras tanto no le llega nunca al creador, y el comercio no se entera.
 
 ## 12. Procesos TO-BE
 
@@ -197,7 +197,7 @@ Verificado en `b4c55d9`.
 | P-CRE-01 | El portfolio acepta fotos, con el pipeline existente y sin EXIF de ubicación | PENDIENTE (D-CRE-08) |
 | P-CRE-02 | KPIs sobre el total y no sobre la página; KPIs de Atribución cuando exista | PENDIENTE (D-CRE-10) |
 | P-CRE-03 | Contactar deja `AuditLog` del negocio (`CREADOR_CONTACTADO`) y evento `CreatorContacted` | PROPUESTO (D-CRE-09) |
-| P-CRE-07 | Lista de comercios bloqueados en «Mi vidriera» y «Bloquear» desde el chat | PENDIENTE (D-CRE-11) |
+| P-CRE-07 | «Bloquear» desde el chat y lista de tiendas bloqueadas en la cuenta | EXISTENTE (OR-B4-065) |
 | P-CRE-08 Moderar | Denuncia desde la vidriera, cola en la consola y suspensión con motivo | PENDIENTE (D-CRE-12) |
 | P-CRE-09 Proponer código | Desde el detalle del creador, abre el drawer ATR-V02 precargado | PROPUESTO (depende de ATR-001) |
 
@@ -385,7 +385,7 @@ classDiagram
 | `CreatorService` | P | RLS `persona` | EXISTENTE | `20261218050000_creadores_red` |
 | `CreatorPortfolioItem` | P | RLS `persona` | EXISTENTE | ídem |
 | `CreatorRubro` | P | RLS `persona` | EXISTENTE | ídem |
-| `CreatorBlock` | P (la columna es `comercioId`, no `businessId`) | RLS `persona` | EXISTENTE | ídem |
+| `CreatorBlock` | P (la columna es `comercioId`, no `businessId`) | RLS `persona` | REEMPLAZADO por `TiendaBloqueada` (OR-B4-065); sin uso | ídem |
 | `CreatorBookmark` | N | RLS `negocio` por `app.business_id` | EXISTENTE | ídem |
 | `Rubro` | Plataforma | Sin RLS, solo lectura para la app | EXISTENTE (15 filas cargadas) | ídem |
 | `ConversationParticipant.externalUserId` y columnas hermanas | N (filas del negocio) | RLS del negocio, sin cambios | EXISTENTE | `20261218070000/070100_mensajeria_persona_red`, `20261218080000_reacciones_persona_red` |
@@ -404,8 +404,8 @@ erDiagram
   CreatorProfile ||--o{ CreatorPortfolioItem : "portfolio"
   CreatorProfile ||--o{ CreatorRubro : "rubros"
   Rubro ||--o{ CreatorRubro : "clasifica"
-  CreatorProfile ||--o{ CreatorBlock : "bloquea"
-  Empresa ||--o{ CreatorBlock : "bloqueado"
+  Comprador ||--o{ TiendaBloqueada : "bloquea"
+  Empresa ||--o{ TiendaBloqueada : "bloqueado"
   Empresa ||--o{ CreatorBookmark : "favoritos"
   CreatorProfile ||--o{ CreatorBookmark : "guardado"
   User ||--o{ ConversationParticipant : "externalUserId"
@@ -636,7 +636,7 @@ Ningún id de persona sale de `CreatorDiscoveryService`: los negocios hablan de 
 | `POST /red/creador/portfolio` | `PortfolioLinkDto { url ≤500, titulo? ≤80, marcaMencionada? ≤80 }` | 400 `URL_NO_PERMITIDA`, 409 `LIMITE_PORTFOLIO` |
 | `PUT /red/creador/portfolio/orden` | `PortfolioOrderDto { ids ≤24 }` | 400 `ORDEN_INVALIDO` |
 | `DELETE /red/creador/portfolio/:id` | — | 404 |
-| `POST /red/creador/bloqueos/:businessId` · `DELETE` | — | 404 si el comercio no existe |
+| `PUT /auth/comprador/bloqueos/:slug` · `DELETE` · `GET` | — | 404 si el comercio no existe (OR-B4-065; reemplaza a `/red/creador/bloqueos/:businessId`) |
 
 ### 24.2 Comercio (panel) — EXISTENTE
 
@@ -666,7 +666,7 @@ v0.1 decía que el descubrimiento devolvía «si tiene código con este comercio
 | Método y ruta | Para qué | Depende de |
 |---|---|---|
 | `POST /red/creador/portfolio/foto` (multipart) | Foto del portfolio | D-CRE-08 |
-| `GET /red/creador/bloqueos` | Lista de comercios bloqueados (nombre del comercio, fecha) | D-CRE-11 |
+| `GET /auth/comprador/bloqueos` | Lista de tiendas bloqueadas (nombre, logo, fecha). EXISTENTE | OR-B4-065 |
 | `POST /red/creadores/:alias/denuncia` | Denunciar una vidriera | D-CRE-12 |
 | `GET /platform/red/creadores?estado` · `POST /platform/red/creadores/:userId/{suspender,reactivar}` | Moderación | D-CRE-12 |
 | `GET /red/creadores/kpis` | KPIs sobre el total del descubrimiento | D-CRE-10 |
@@ -720,7 +720,7 @@ flowchart TB
     CTA["Cuenta › Red"] --> V03["CRE-V03 Mi vidriera"]
     CTA --> V07["CRE-V07 Mis chats con negocios"]
     V07 --> V08["CRE-V08 Conversación"]
-    V03 --> V06b["CRE-V06 Bloqueados (PENDIENTE)"]
+    V03 --> V06b["CRE-V06 Tiendas bloqueadas"]
   end
   subgraph Publico["Red pública"]
     V05["CRE-V05 /@alias sección Creador"]
@@ -870,14 +870,14 @@ v0.1 separaba «Mi vidriera», «Editar vidriera», «Servicios» y «Portfolio�
 | Links | `rel="noopener noreferrer nofollow"` |
 | Pendiente | v0.1 pedía el botón «Soy un comercio, quiero contactarlo» que lleve al panel o al alta de negocio. No está implementado (`PROPUESTO`) |
 
-### CRE-V06 — Comercios bloqueados (App Cliente) — PENDIENTE (D-CRE-11)
+### CRE-V06 — Tiendas bloqueadas (App Cliente) — EXISTENTE (OR-B4-065)
 
 | Atributo | Especificación |
 |---|---|
 | Objetivo | Ver y deshacer bloqueos |
-| Entrada | Sección nueva en CRE-V03 y acción «Bloquear este comercio» en CRE-V08 |
+| Entrada | «Tiendas bloqueadas» en la cuenta (`/cuenta/bloqueadas`), la misma lista del comprador, y «Bloquear» en CRE-V08 |
 | Contenido | Nombre del comercio, fecha, Desbloquear |
-| Endpoints | `GET /red/creador/bloqueos` (PROPUESTO), `POST|DELETE /red/creador/bloqueos/:businessId` (EXISTENTE) |
+| Endpoints | `GET /auth/comprador/bloqueos`, `GET|PUT|DELETE /auth/comprador/bloqueos/:slug` (EXISTENTE) |
 | Criterios | El comercio bloqueado no recibe aviso; desbloquear lo vuelve a habilitar al instante |
 
 ### CRE-V07 — Mis chats con negocios (App Cliente)
@@ -1113,7 +1113,7 @@ Pendiente, en PRs chicos y separados:
 
 1. Auditoría y eventos (D-CRE-09): depende de `PersonAuditLog` (D-PRF-07) y del outbox de D2.
 2. Fotos del portfolio (D-CRE-08): verificar y, si falta, agregar el borrado de EXIF en el pipeline.
-3. Bloqueados en la App (D-CRE-11).
+3. Bloqueados en la App (D-CRE-11): hecho con OR-B4-065.
 4. KPIs del panel y filtros de zona (D-CRE-10).
 5. Moderación en la consola (D-CRE-12).
 6. Integración con ATR cuando exista.
@@ -1128,7 +1128,7 @@ Nota documental: el código y los PRs #600–#606 llaman «D-CRE-03 B (chat comp
 
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
-| R-CRE-01 | Spam de comercios a creadores | Creadores abandonan | Límite diario (EXISTENTE), bloqueo (API EXISTENTE, UI D-CRE-11), moderación (D-CRE-12) |
+| R-CRE-01 | Spam de comercios a creadores | Creadores abandonan | Límite diario (EXISTENTE), bloqueo (EXISTENTE), moderación (D-CRE-12) |
 | R-CRE-02 | Seguidores declarados falsos | Comercios engañados | Rótulo «declarado» con fecha y, en Instagram, los números que da Instagram (EXISTENTE) |
 | R-CRE-03 | Fotos con ubicación en el EXIF | Exposición del domicilio | No habilitar fotos hasta verificarlo (D-CRE-08) |
 | R-CRE-04 | Carrera en el límite de servicios | 13 servicios activos | Conteo dentro de transacción o CHECK diferido |
@@ -1172,7 +1172,7 @@ D-CRE-08..13: **PENDIENTES**. Cada una con tres opciones y una sugerida.
 | BR-CRE-005 | D-RED-07 | P-CRE-01 | `CreatorPortfolioItem` | `POST …/portfolio` | CRE-V03 | p53 (link), fotos PENDIENTE |
 | BR-CRE-006 | D-CRE-06 | P-CRE-01 | `CreatorSocialLink` | `PUT …/redes` | CRE-V03 | `creator-rules.spec.ts` |
 | BR-CRE-008 | v0.1 | P-CRE-03 | `CreatorProfile` | `POST …/contactar` | CRE-V01 | p56 |
-| BR-CRE-009 | D-CRE-07 | P-CRE-02, 03 | `CreatorBlock` | `GET|POST /red/creadores*` | CRE-V01 | p54, p56 |
+| BR-CRE-009 | D-CRE-07 | P-CRE-02, 03 | `TiendaBloqueada` | `GET|POST /red/creadores*` | CRE-V01 | p54, p56 |
 | BR-CRE-010/011 | R-RED-005/009, D-CASH-20 | P-CRE-02 | `CreatorProfile` | `GET /red/creadores` | CRE-V01 | p54 |
 | BR-CRE-012 | v0.1 | P-CRE-05 | `CreatorBookmark` | `…/favorito` | CRE-V02 | p52, p54 |
 | BR-CRE-013 | D-CRE-04 | P-CRE-03 | `ConversationAssociation` | `POST …/contactar` | CRE-V01 | p56 |

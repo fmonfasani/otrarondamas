@@ -340,6 +340,11 @@ export class MessagingGateway
     try {
       if (!this.namespace) return;
       const audience = await this.messagingService.presenceAudience(context);
+      // OR-B4-065: to a store they blocked, a customer is never here (and nobody knows since when).
+      const hidden =
+        context.customerId !== null &&
+        (await this.messagingService.presenceHiddenBy(context.businessId, [context.customerId]))
+          .size > 0;
       const own = actorRoom(context.businessId, context);
       const exceptOwn = own ? [own] : [];
       const staff = [
@@ -352,8 +357,8 @@ export class MessagingGateway
         .emit('presence.changed', {
           userId: context.userId,
           customerId: context.customerId,
-          online,
-          lastSeenAt: at ? at.toISOString() : null,
+          online: online && !hidden,
+          lastSeenAt: at && !hidden ? at.toISOString() : null,
         });
       if (context.userId && audience.customerIds.length > 0) {
         this.namespace
@@ -459,6 +464,7 @@ export class MessagingGateway
       'conversation.message.created',
       message.conversationId,
       toMessageWire(message),
+      message,
     );
     // E3: push to whoever of the conversation is away. Best-effort, never back to the caller.
     this.pushInBackground(message.id);
@@ -482,13 +488,20 @@ export class MessagingGateway
     conversationId: string;
     content: string | null;
     editedAt: Date | null;
+    businessId?: string;
+    retenidoPara?: string[];
   }): void {
-    this.publishToConversation('conversation.message.updated', message.conversationId, {
-      id: message.id,
-      conversationId: message.conversationId,
-      content: message.content,
-      editedAt: message.editedAt,
-    });
+    this.publishToConversation(
+      'conversation.message.updated',
+      message.conversationId,
+      {
+        id: message.id,
+        conversationId: message.conversationId,
+        content: message.content,
+        editedAt: message.editedAt,
+      },
+      message,
+    );
   }
 
   publishMessageDeleted(message: {
@@ -590,6 +603,8 @@ export class MessagingGateway
     conversationId: string,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     payload: any,
+    // OR-B4-065: what a store writes does not reach the open screen of who blocked it.
+    { businessId, retenidoPara = [] }: { businessId?: string; retenidoPara?: string[] } = {},
   ): void {
     try {
       if (!this.namespace) {
@@ -598,7 +613,9 @@ export class MessagingGateway
       }
       const room = `${CONVERSATION_ROOM_PREFIX}${conversationId}`;
       const recipientSockets = this.namespace.adapter.rooms.get(room)?.size ?? 0;
-      this.namespace.to(room).emit(eventName, payload);
+      const withheld = retenidoPara.map((id) => `actor:${businessId}:customer:${id}`);
+      const audience = this.namespace.to(room);
+      (withheld.length > 0 ? audience.except(withheld) : audience).emit(eventName, payload);
       this.publishInboxChanged(conversationId);
       this.logger.log(
         JSON.stringify({

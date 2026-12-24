@@ -9,6 +9,7 @@ import { brandOf } from '../negocio/marca';
 import { normalizeAlias } from '../network-profiles/profile-rules';
 import { PublicProfileReader } from '../network-profiles/public-profile.reader';
 import { PrismaService } from '../prisma/prisma.service';
+import { shownTo } from '../store-blocks/blocks';
 import type { ChatCopy, CreatorCopy, ProductCopy, ReportCopy, StoreCopy } from './report-copy';
 import { newReportEmail } from './report-emails';
 import { CHAT_COPY, REPORTS_PER_DAY, SUBJECT_OF, reasonOf, type Reason } from './report-rules';
@@ -204,8 +205,15 @@ export class ReportsService {
     });
     if (!place) throw gone('Ese chat ya no está.');
     const { businessId, conversationId } = place;
+    const own = 'customerId' in persona ? persona.customerId : persona.externalUserId;
     const messages = await this.prisma.message.findMany({
-      where: { conversationId, businessId, deletedAt: null, createdAt: { gte: place.joinedAt } },
+      where: {
+        conversationId,
+        businessId,
+        deletedAt: null,
+        createdAt: { gte: place.joinedAt },
+        ...shownTo(own),
+      },
       orderBy: { sequence: 'desc' },
       take: CHAT_COPY,
       select: {
@@ -221,7 +229,6 @@ export class ReportsService {
         },
       },
     });
-    const own = 'customerId' in persona ? persona.customerId : persona.externalUserId;
     const from = (m: (typeof messages)[number]): ChatCopy['mensajes'][number]['de'] => {
       if (m.type === 'SYSTEM') return 'AVISO';
       if (m.authorCustomerId === own || m.authorExternalUserId === own) return 'PERSONA';

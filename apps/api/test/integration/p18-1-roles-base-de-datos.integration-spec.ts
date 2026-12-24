@@ -85,6 +85,8 @@ type RoleRow = {
         'MfaFactor',
         // OR-B4-065: who reported what is Wapsell's alone.
         'Reporte',
+        // OR-B4-065: and who blocked a store, too.
+        'TiendaBloqueada',
       ].map(async (table) => {
         await expect(
           app.$queryRawUnsafe(`SELECT count(*)::int AS n FROM "${table}"`),

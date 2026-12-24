@@ -56,6 +56,9 @@ export interface SerializableMessage {
   respuesta?: ReplyPreview;
   reacciones?: ReactionGroup[];
   destacado?: boolean;
+  /** OR-B4-065 — who had blocked the store; only for the realtime rooms, never sent out. */
+  businessId?: string;
+  retenidoPara?: string[];
 }
 
 /** E4 — the quoted message, as the line above a reply shows it. */

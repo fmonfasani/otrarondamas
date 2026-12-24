@@ -62,4 +62,5 @@
 
 /* OR-B4-065 — «Reportar» on the store, the product and the chat. */
 .wc-report { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-secondary); font-family: Inter, system-ui, sans-serif; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.wc-reports { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0 20px; }
 .wc-report:hover { color: var(--text-primary); text-decoration: underline; }

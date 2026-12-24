@@ -13,6 +13,8 @@ export type CreatorChatRow = {
   fijado: boolean;
   archivado: boolean;
   silenciadoHasta: string | null;
+  /** OR-B4-065: the creator blocked that business. */
+  bloqueada?: boolean;
 };
 
 export type CreatorAttachment = { id: string; mimeType: string; filename: string };

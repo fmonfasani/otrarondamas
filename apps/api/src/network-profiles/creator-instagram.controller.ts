@@ -15,11 +15,11 @@ import {
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import { IsString, Length } from 'class-validator';
 import type { Response } from 'express';
+import { bearer } from '../auth/comprador/bearer';
 import { CompradorService } from '../auth/comprador/comprador.service';
 import { Public } from '../auth/decorators/public.decorator';
 import { sendPhoto } from '../catalog/product-photos.service';
 import { CreatorInstagramService } from './creator-instagram.service';
-import { bearer } from './creators.controller';
 
 export class InstagramCodeDto {
   @IsString() @Length(1, 2000) code!: string;

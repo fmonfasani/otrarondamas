@@ -305,6 +305,7 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `GET /platform-admin/reportes`, `GET …/reportes/:id/archivos/:archivoId`, `POST …/reportes/:id/suspender`, `POST …/reportes/descartar`, `POST …/reportes/:id/restituir` (`OR-B4-065`) | `PLATFORM_MODERATE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS`; suspending and lifting a store or a product is written in that Business's audit trail |
 | `POST /red/creadores/:alias/reportes` (`OR-B4-065`) | `CREATORS_VIEW` | — |
 | `POST /:businessSlug/tienda/reportes` (`OR-B4-065`) | `CUSTOMER_POLICY` | — |
+| `GET`, `PUT`, `DELETE /:businessSlug/tienda/bloqueo` (`OR-B4-065`) | `CUSTOMER_POLICY` | a customer of another store is denied. The buyer's own door, `/auth/comprador/bloqueos*`, takes the buyer session |
 
 4. `RETURNS_VIEW` and `PURCHASES_VIEW` are added to the catalogue (38 permissions); see §4 (`OR-B4-025`).
 5. `POST /caja/arqueo` (cash count) is `CASH_CLOSE`, part of the closing procedure (accepted as declared).

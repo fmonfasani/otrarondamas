@@ -31,11 +31,12 @@ export const meta: MetaFunction = () => [
  * customer's place only when tapped, never stores it, and orders the list by distance.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const [buyer, explorer] = await Promise.all([getBuyer(request), fetchExplorer().catch(() => null)]);
+  const buyer = await getBuyer(request);
+  const explorer = await fetchExplorer(buyer).catch(() => null);
   const e = explorer ?? EMPTY_EXPLORER;
   return data(
     { negocios: e.negocios.filter((n) => n.ubicacion), rubros: e.rubros, failed: !explorer, buyer: buyer ? { nombre: buyer.nombre } : null, tiles: mapTiles() },
-    { headers: { 'Cache-Control': 'private, max-age=30' } },
+    { headers: { 'Cache-Control': 'private, no-cache' } },
   );
 }
 

@@ -129,7 +129,7 @@ describe('Single Fetch response contracts', () => {
     const suggestions = await invoke(explorerSuggestionsLoader, '/explorar/sugerencias?q=mate');
     const quote = await invoke(deliveryQuoteLoader, '/tienda/demo/envio?lat=-34.6&lng=-58.4', { slug: 'demo' });
 
-    expect(suggestions.headers.get('Cache-Control')).toBe('private, max-age=30');
+    expect(suggestions.headers.get('Cache-Control')).toBe('private, no-cache');
     expect(quote.headers.get('Cache-Control')).toBe('private, max-age=60');
   });
 

@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { blockStoreAsCreator, deleteBlockingCreators } from './helpers/store-block.fixture';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import { waitPort } from './helpers/store-catalog.fixture';
@@ -139,7 +140,7 @@ describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
     await creator('juana');
     await creator('ocupada', { acepta: false });
     const bloquea = await creator('bloquea');
-    await prisma.creatorBlock.create({ data: { userId: bloquea, comercioId: cafe } });
+    await blockStoreAsCreator(prisma, bloquea, cafe);
     // «lleno» already contacted 20 creators today (D-CRE-04 A).
     const conversation = await prisma.conversation.create({
       data: { businessId: lleno, type: 'DIRECT' },
@@ -166,7 +167,7 @@ describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
     await prisma.conversationParticipant.deleteMany({ where });
     await prisma.message.deleteMany({ where });
     await prisma.conversation.deleteMany({ where });
-    await prisma.creatorBlock.deleteMany(mine);
+    await deleteBlockingCreators(prisma, users);
     await prisma.creatorRubro.deleteMany(mine);
     await prisma.creatorSocialLink.deleteMany(mine);
     await prisma.creatorService.deleteMany(mine);
