@@ -1509,3 +1509,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
   .ws-quick__attribute input:nth-child(2) { grid-column: 1; }
   .ws-quick__attribute button { grid-row: 1 / span 2; grid-column: 2; }
 }
+/* SSD-CAT-ALTA-001 D-ALTA-04 A: the code read in the quick create, and what it suggests. */
+.ws-quick__finder { display: grid; gap: var(--space-8); padding: var(--space-16); border: 1px dashed var(--border-default); border-radius: var(--radius-card); }
+.ws-quick__source { margin: 0; font-size: 14px; }
+.ws-quick__suggested { display: grid; gap: var(--space-8); padding: var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-card); }
+.ws-quick__suggested p { margin: 0; }

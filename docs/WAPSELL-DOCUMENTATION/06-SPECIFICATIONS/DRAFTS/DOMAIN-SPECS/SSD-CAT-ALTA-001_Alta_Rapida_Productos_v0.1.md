@@ -76,7 +76,7 @@ Con el escáner universal (SSD-INV-QR-001 v0.3), leer el código desde el celula
 | Pestaña de productos primera + card grande «Nuevo producto» | PROPUESTO (D-ALTA-02) |
 | Recorrido de 5 pasos (CAT-V14) | PROPUESTO |
 | Foto con la cámara del celular (o archivo en la compu) | PROPUESTO; guarda con `POST /catalogo/productos/:id/fotos` EXISTENTE |
-| Sugerencia por código: catálogo base | PROPUESTO sobre datos EXISTENTES (`CatalogoBaseItem.gtin`) |
+| Sugerencia por código: catálogo base | IMPLEMENTADO (2026-12-23, D-ALTA-04 A): `lookupCode` lee `CatalogoBaseItem.gtin` de los catálogos publicados; la categoría usa la equivalencia del negocio (D-CATB-02). Sin desplegar |
 | Sugerencia por código: Open Food Facts | PROPUESTO (D-ALTA-11) |
 | Sugerencia por foto con IA | PROPUESTO (D-ALTA-01 A aprobada; modelo D-ALTA-03) |
 | Atributos del producto (750 cc, bordó…) | PROPUESTO, dato nuevo (D-ALTA-05) |
@@ -201,7 +201,7 @@ BPMN: `CAT-ALTA-alta-rapida.bpmn`.
 
 | ID | Proceso | Actor | Endpoint | Vista |
 |---|---|---|---|---|
-| P-ALTA-01a | Buscar por código | Owner/Admin | `GET /catalogo/alta-rapida/codigo/:codigo` | CAT-V14 |
+| P-ALTA-01a | Buscar por código | Owner/Admin | `GET /catalogo/productos/alta-rapida/codigo/:codigo` | CAT-V14 |
 | P-ALTA-01b | Sugerir por foto (IA) | Owner/Admin, Sistema | `POST /catalogo/alta-rapida/sugerencia` | CAT-V14 |
 | P-ALTA-01c | Crear categoría sugerida | Owner/Admin | `POST /catalogo/jerarquia/categorias[/:id/subcategorias]` (EXISTENTE) | CAT-V14 |
 | P-ALTA-01d | Guardar el alta | Owner/Admin | `POST /catalogo/alta-rapida` | CAT-V14 |
@@ -389,7 +389,7 @@ Panel:
 
 | Endpoint | Cuerpo / respuesta | Permiso | Estado |
 |---|---|---|---|
-| `GET /catalogo/alta-rapida/codigo/:codigo` | → `{existente?: {id, nombre}, sugerencia?: Sugerencia, fuente}` | CATALOG_MANAGE + PRICING_CHANGE | PROPUESTO |
+| `GET /catalogo/productos/alta-rapida/codigo/:codigo` | → `{existente: {id, nombre} \| null, problema: string \| null, fuente: 'CATALOGO_BASE' \| 'NINGUNA', sugerencia: Sugerencia \| null}`; `Sugerencia` suma `catalogo` (nombre del catálogo, para citar la fuente) | CATALOG_MANAGE + PRICING_CHANGE | IMPLEMENTADO (catálogo base; Open Food Facts e IA, etapas siguientes) |
 | `POST /catalogo/alta-rapida/sugerencia` | multipart `foto` (≤ 5 MB), `codigo?` → `{fuente, sugerencia, cupo: {usadas, total}}` | ídem | PROPUESTO |
 | `POST /catalogo/alta-rapida` | multipart: `datos` JSON (`nombre, marca?, familiaId, subfamiliaId, unidadBase, costo, precioMinorista, atributos[], codigo?, crearQr, lecturaIaId?, camposAprobados[], camposCorregidos[], claveIdempotencia`) + `foto?` → `{producto, qr?, fotoGuardada}` | ídem | PROPUESTO |
 | `PATCH /platform-admin/negocios/:id/ia` | `{iaHabilitada?, cupoLecturasIA?}` | PLATFORM_BUSINESSES_MANAGE | PROPUESTO |

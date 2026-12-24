@@ -1,10 +1,11 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData } from 'react-router';
 import { ArrowLeft, ArrowRight, Camera, Check, Plus, Printer, QrCode, ScanLine, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { CameraScanner } from '~/components/panel/InventoryScan';
+import { StatusPill } from '~/components/panel/PageParts';
 import { shrink } from '~/components/panel/ProductPhotos';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { UNITS, catalogAbilities, categoryOptions, markupLabel, markupOf, type Hierarchy } from '~/utils/catalog';
@@ -14,10 +15,15 @@ import {
   MAX_ATTRIBUTES,
   QUICK_CREATE_PATH,
   QUICK_STEPS,
+  codeLookupPath,
+  fillFromSuggestion,
+  missingCategoryLabel,
   qrByDefault,
   quickCreatePayload,
   stepOfMessage,
   type Attribute,
+  type CodeLookup,
+  type MissingCategory,
   type QuickStep,
 } from '~/utils/quick-create';
 
@@ -41,6 +47,7 @@ type Saved = { producto: { id: string; nombre: string; codigoInterno: string }; 
 type ActionData =
   | { ok: true; intent: 'quickCreate'; saved: Saved }
   | { ok: true; intent: 'createCategory'; subfamiliaId: string; message: string }
+  | { ok: true; intent: 'lookupCode'; codigo: string; lookup: CodeLookup }
   | { ok: false; intent: string; message: string };
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -59,6 +66,17 @@ export async function action({ request }: ActionFunctionArgs) {
       });
       return data<ActionData>({ ok: true, intent, subfamiliaId: created.subfamilias[0]?.id ?? '', message: `Categoría «${nombre}» creada.` });
     }
+    // D-ALTA-04 A: the code read, looked up in the business and in the base catalogs.
+    if (intent === 'lookupCode') {
+      const codigo = String(form.get('codigo') ?? '').trim();
+      if (!codigo) return fail('Leé o escribí un código.');
+      const lookup = await apiRequest<CodeLookup>(token, codeLookupPath(codigo));
+      return data<ActionData>({ ok: true, intent, codigo, lookup });
+    }
+    // D-ALTA-09 A: the suggested category the business lacks, created when the person confirms.
+    if (intent === 'createSuggestedCategory') {
+      return data<ActionData>(await createSuggested(token, form));
+    }
     if (intent === 'quickCreate') {
       const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
       const built = quickCreatePayload(Object.fromEntries(form.entries()), hierarchy);
@@ -71,6 +89,36 @@ export async function action({ request }: ActionFunctionArgs) {
     if (error instanceof ApiError) return fail(error.message, error.status);
     throw error;
   }
+}
+
+const isGeneral = (name: string) => name.trim().toLowerCase() === 'general';
+
+/** Creates the suggested category (and its subcategory) and answers as a created category. */
+async function createSuggested(token: string, form: FormData): Promise<ActionData> {
+  const intent = 'createCategory';
+  const familia = String(form.get('familia') ?? '').trim();
+  const subcategoria = String(form.get('subcategoria') ?? '').trim();
+  let familiaId = String(form.get('familiaId') ?? '').trim();
+  let subfamiliaId = '';
+  if (!familiaId) {
+    if (!familia) return { ok: false, intent, message: 'Escribí el nombre de la categoría.' };
+    const created = await apiRequest<{ id: string; subfamilias: Array<{ id: string }> }>(token, '/catalogo/jerarquia/categorias', {
+      method: 'POST',
+      body: JSON.stringify({ nombre: familia }),
+    });
+    familiaId = created.id;
+    // A new category comes with its «General» subcategory.
+    if (isGeneral(subcategoria) || !subcategoria) subfamiliaId = created.subfamilias[0]?.id ?? '';
+  }
+  if (!subfamiliaId) {
+    const made = await apiRequest<{ id: string }>(token, `/catalogo/jerarquia/categorias/${encodeURIComponent(familiaId)}/subcategorias`, {
+      method: 'POST',
+      body: JSON.stringify({ nombre: subcategoria || 'General' }),
+    });
+    subfamiliaId = made.id;
+  }
+  const label = missingCategoryLabel({ familiaId, familia, subcategoria: subcategoria || 'General' });
+  return { ok: true, intent, subfamiliaId, message: `Categoría «${label}» creada.` };
 }
 
 /** An attribute row of the form; the id keeps each row stable while rows come and go. */
@@ -134,8 +182,9 @@ const amountOk = (value: string) => {
   return amount !== null && amount > 0;
 };
 
-/** What stops the step from moving on, or null. */
-function blocker(step: QuickStep, draft: Draft): string | null {
+/** What stops the step from moving on, or null; `codeIssue` is what the code lookup said. */
+function blocker(step: QuickStep, draft: Draft, codeIssue: string | null = null): string | null {
+  if (step === 'codigo' && codeIssue) return codeIssue;
   if (step === 'datos') {
     if (!draft.nombre.trim()) return 'Escribí el nombre del producto.';
     if (!draft.subfamiliaId) return 'Elegí una categoría.';
@@ -154,8 +203,16 @@ function blocker(step: QuickStep, draft: Draft): string | null {
 export default function QuickCreatePage() {
   const { hierarchy, available } = useLoaderData<typeof loader>();
   const save = useFetcher<ActionData>();
-  const categoryFetcher = useFetcher<ActionData>();
+  // A new key per product, so «Cargar otro» starts without the last product's answers.
+  const [round, setRound] = useState(0);
+  const categoryFetcher = useFetcher<ActionData>({ key: `quick-category-${round}` });
+  const lookup = useFetcher<ActionData>({ key: `quick-lookup-${round}` });
   const [step, setStep] = useState(0);
+  // What the last code lookup found, and how many fields it filled.
+  const [found, setFound] = useState<{ codigo: string; result: CodeLookup; filled: number } | null>(null);
+  const [missing, setMissing] = useState<MissingCategory | null>(null);
+  // A read from the scanner gun moves on by itself when there is nothing to review.
+  const advance = useRef(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -170,6 +227,10 @@ export default function QuickCreatePage() {
   const crearQr = draft.crearQr ?? qrByDefault(draft.codigo);
   const options = categoryOptions(hierarchy);
   const categoryName = options.flatMap((o) => o.subcategories).find((s) => s.id === draft.subfamiliaId)?.label ?? '';
+  const codeFound = found && found.codigo === draft.codigo.trim() ? found : null;
+  const codeIssue = codeFound?.result.existente
+    ? `Ese código ya es de «${codeFound.result.existente.nombre}».`
+    : (codeFound?.result.problema ?? null);
 
   useEffect(() => {
     if (!photo) {
@@ -184,8 +245,52 @@ export default function QuickCreatePage() {
   // The category just created is picked for the product.
   useEffect(() => {
     const answer = categoryFetcher.data;
-    if (answer?.ok && answer.intent === 'createCategory' && answer.subfamiliaId) set({ subfamiliaId: answer.subfamiliaId });
+    if (answer?.ok && answer.intent === 'createCategory' && answer.subfamiliaId) {
+      set({ subfamiliaId: answer.subfamiliaId });
+      setMissing(null);
+    }
   }, [categoryFetcher.data]);
+
+  // The code lookup answered: stop on a product the business has, or fill the empty fields.
+  useEffect(() => {
+    const answer = lookup.data;
+    if (!answer) return;
+    const moveOn = advance.current;
+    advance.current = false;
+    if (!answer.ok) {
+      setNotice(answer.message);
+      return;
+    }
+    if (answer.intent !== 'lookupCode') return;
+    const { codigo, lookup: result } = answer;
+    if (!result.sugerencia) {
+      setFound({ codigo, result, filled: 0 });
+      if (moveOn && !result.existente && !result.problema) next();
+      return;
+    }
+    const filled = fillFromSuggestion(draft, result.sugerencia);
+    setDraft((value) => ({
+      ...value,
+      ...filled.changes,
+      atributos: [...value.atributos, ...filled.atributos.map((item) => ({ ...newAttribute(), ...item }))],
+    }));
+    if (filled.missing) setMissing(filled.missing);
+    setFound({ codigo, result, filled: filled.count });
+    // CAT-V14: what a suggestion brought is reviewed in step 2 before saving (BR-ALTA-002).
+    if (filled.count > 0) {
+      setNotice(null);
+      setStep(QUICK_STEPS.findIndex((s) => s.key === 'datos'));
+    }
+    // Only a new answer fills the form.
+  }, [lookup.data]);
+
+  const findCode = (code: string, moveOn: boolean) => {
+    const codigo = code.trim();
+    if (!codigo) return;
+    advance.current = moveOn;
+    lookup.submit({ intent: 'lookupCode', codigo }, { method: 'post' });
+  };
+  const looking = lookup.state !== 'idle';
 
   // Saved: the photo goes up now, then the success screen.
   useEffect(() => {
@@ -216,11 +321,11 @@ export default function QuickCreatePage() {
     // Only a new answer starts the upload.
   }, [save.data]);
 
-  const next = () => {
-    const problem = blocker(current, draft);
+  function next() {
+    const problem = blocker(current, draft, codeIssue);
     setNotice(problem);
     if (!problem) setStep((value) => Math.min(value + 1, QUICK_STEPS.length - 1));
-  };
+  }
   const previous = () => {
     setNotice(null);
     setStep((value) => Math.max(value - 1, 0));
@@ -228,7 +333,7 @@ export default function QuickCreatePage() {
 
   const submit = () => {
     for (const [index, item] of QUICK_STEPS.entries()) {
-      const problem = blocker(item.key, draft);
+      const problem = blocker(item.key, draft, codeIssue);
       if (problem) {
         setNotice(problem);
         setStep(index);
@@ -258,6 +363,9 @@ export default function QuickCreatePage() {
     setPhoto(null);
     setDone(null);
     setNotice(null);
+    setFound(null);
+    setMissing(null);
+    setRound((value) => value + 1);
     setStep(0);
   };
 
@@ -337,9 +445,27 @@ export default function QuickCreatePage() {
           <PhotoStep photo={photo} preview={preview} onPhoto={setPhoto} />
         )}
         {current === 'datos' && (
-          <DataStep draft={draft} set={set} options={options} categoryFetcher={categoryFetcher} />
+          <DataStep
+            draft={draft}
+            set={set}
+            options={options}
+            categoryFetcher={categoryFetcher}
+            missing={missing}
+            onDismissMissing={() => setMissing(null)}
+            finder={<CodeFinder draft={draft} set={set} onFind={(code) => findCode(code, false)} looking={looking} found={codeFound} />}
+          />
         )}
-        {current === 'codigo' && <CodeStep draft={draft} set={set} crearQr={crearQr} onNext={next} />}
+        {current === 'codigo' && (
+          <CodeStep
+            draft={draft}
+            set={set}
+            crearQr={crearQr}
+            onNext={next}
+            onFind={findCode}
+            looked={codeFound !== null}
+            note={<LookupNote looking={looking} found={codeFound} />}
+          />
+        )}
         {current === 'precio' && <PriceStep draft={draft} set={set} />}
         {current === 'revisar' && (
           <ReviewStep draft={draft} preview={preview} categoryName={categoryName} crearQr={crearQr} />
@@ -413,13 +539,26 @@ function DataStep({
   set,
   options,
   categoryFetcher,
-}: Readonly<{ draft: Draft; set: (changes: Partial<Draft>) => void; options: ReturnType<typeof categoryOptions>; categoryFetcher: FetcherOf }>) {
+  missing,
+  onDismissMissing,
+  finder,
+}: Readonly<{
+  draft: Draft;
+  set: (changes: Partial<Draft>) => void;
+  options: ReturnType<typeof categoryOptions>;
+  categoryFetcher: FetcherOf;
+  missing: MissingCategory | null;
+  onDismissMissing: () => void;
+  finder: ReactNode;
+}>) {
   const [newCategory, setNewCategory] = useState(options.length === 0);
   const answer = categoryFetcher.data;
   useEffect(() => {
     if (answer?.ok && answer.intent === 'createCategory') setNewCategory(false);
   }, [answer]);
 
+  // D-ALTA-09 A: the suggested category comes first; choosing another one brings the usual fields.
+  const offerMissing = missing !== null && !draft.subfamiliaId;
   const changeAttribute = (id: number, changes: Partial<Attribute>) =>
     set({ atributos: draft.atributos.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
 
@@ -428,6 +567,7 @@ function DataStep({
       <h2 id="quick-step-title" className="ws-card__title">
         Datos del producto
       </h2>
+      {finder}
       <label className="ws-field">
         <span className="ws-field__label">Nombre</span>
         <span className="ws-field__control">
@@ -441,7 +581,26 @@ function DataStep({
         </span>
       </label>
 
-      {newCategory ? (
+      {offerMissing && (
+        <categoryFetcher.Form method="post" className="ws-quick__suggested">
+          <input type="hidden" name="intent" value="createSuggestedCategory" />
+          <input type="hidden" name="familiaId" value={missing.familiaId ?? ''} />
+          <input type="hidden" name="familia" value={missing.familia} />
+          <input type="hidden" name="subcategoria" value={missing.subcategoria} />
+          <p>
+            La categoría «{missingCategoryLabel(missing)}» no existe en tus productos. ¿La creamos?
+          </p>
+          <div className="ws-quick__actions">
+            <button className="ws-button ws-button--primary ws-button--auto" disabled={categoryFetcher.state !== 'idle'}>
+              Crearla
+            </button>
+            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={onDismissMissing}>
+              Elegir otra
+            </button>
+          </div>
+        </categoryFetcher.Form>
+      )}
+      {offerMissing ? null : newCategory ? (
         <categoryFetcher.Form method="post" className="ws-form ws-form--inline">
           <input type="hidden" name="intent" value="createCategory" />
           <label className="ws-field">
@@ -549,16 +708,28 @@ function CodeStep({
   set,
   crearQr,
   onNext,
-}: Readonly<{ draft: Draft; set: (changes: Partial<Draft>) => void; crearQr: boolean; onNext: () => void }>) {
+  onFind,
+  looked,
+  note,
+}: Readonly<{
+  draft: Draft;
+  set: (changes: Partial<Draft>) => void;
+  crearQr: boolean;
+  onNext: () => void;
+  onFind: (code: string, moveOn: boolean) => void;
+  looked: boolean;
+  note: ReactNode;
+}>) {
   const [camera, setCamera] = useState(false);
   const codeInput = useRef<HTMLInputElement>(null);
   // Ready for the scanner gun as soon as the step opens.
   useEffect(() => codeInput.current?.focus(), []);
-  // The scanner gun types the code and presses Enter: that moves on.
+  // The scanner gun types the code and presses Enter: the code is looked up first, then it moves on.
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      onNext();
+      if (draft.codigo.trim() && !looked) onFind(draft.codigo, true);
+      else onNext();
     }
   };
   return (
@@ -596,9 +767,11 @@ function CodeStep({
           onCode={(code) => {
             set({ codigo: code });
             setCamera(false);
+            onFind(code, false);
           }}
         />
       )}
+      {note}
       <label className="ws-check">
         <input type="checkbox" checked={crearQr} onChange={(e) => set({ crearQr: e.currentTarget.checked })} />
         <span>
@@ -609,6 +782,108 @@ function CodeStep({
         {draft.codigo ? 'Ya tiene código: el QR es opcional.' : 'Sin código propio, el QR es la forma de escanearlo después.'}
       </p>
     </>
+  );
+}
+
+/** CAT-V14: what the code lookup said, read aloud politely (no role=status). */
+function LookupNote({ looking, found }: Readonly<{ looking: boolean; found: { result: CodeLookup; filled: number } | null }>) {
+  if (looking) return <p className="ws-field__hint" aria-live="polite">Buscando el código…</p>;
+  if (!found) return null;
+  const { existente, problema, sugerencia } = found.result;
+  if (existente) {
+    return (
+      <p className="ws-alert" aria-live="polite">
+        Ya existe «{existente.nombre}» con ese código.{' '}
+        <Link className="ws-link" to={`${BACK}?p=${existente.id}`}>
+          Abrir producto
+        </Link>
+      </p>
+    );
+  }
+  if (problema) {
+    return (
+      <p className="ws-alert" aria-live="polite">
+        {problema}
+      </p>
+    );
+  }
+  if (!sugerencia) {
+    return (
+      <p className="ws-field__hint" aria-live="polite">
+        No está en los catálogos de Wapsell: completá los datos a mano.
+      </p>
+    );
+  }
+  return (
+    <p className="ws-quick__source" aria-live="polite">
+      <StatusPill tone="secondary">Del catálogo Wapsell</StatusPill>{' '}
+      {found.filled > 0
+        ? `Completamos ${found.filled === 1 ? 'un dato' : `${found.filled} datos`} con «${sugerencia.catalogo}». Revisalos antes de seguir.`
+        : `Está en «${sugerencia.catalogo}»; ya tenías esos datos cargados.`}
+    </p>
+  );
+}
+
+/** Step 2: read the code first and the base catalogs fill the data (D-ALTA-04 A). */
+function CodeFinder({
+  draft,
+  set,
+  onFind,
+  looking,
+  found,
+}: Readonly<{
+  draft: Draft;
+  set: (changes: Partial<Draft>) => void;
+  onFind: (code: string) => void;
+  looking: boolean;
+  found: { result: CodeLookup; filled: number } | null;
+}>) {
+  const [camera, setCamera] = useState(false);
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onFind(draft.codigo);
+    }
+  };
+  return (
+    <div className="ws-quick__finder">
+      <label className="ws-field">
+        <span className="ws-field__label">¿Tiene código de barras? Leelo y completamos los datos</span>
+        <span className="ws-field__control">
+          <input
+            value={draft.codigo}
+            onChange={(e) => set({ codigo: e.currentTarget.value })}
+            onKeyDown={onKey}
+            inputMode="text"
+            autoComplete="off"
+            placeholder="Código de barras (opcional)"
+          />
+        </span>
+      </label>
+      <div className="ws-quick__actions">
+        <button
+          type="button"
+          className="ws-button ws-button--outline ws-button--auto"
+          onClick={() => onFind(draft.codigo)}
+          disabled={looking || !draft.codigo.trim()}
+        >
+          Buscar
+        </button>
+        <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={() => setCamera((value) => !value)}>
+          <ScanLine size={16} aria-hidden="true" /> {camera ? 'Cerrar cámara' : 'Leer con la cámara'}
+        </button>
+      </div>
+      {camera && (
+        <CameraScanner
+          onCode={(code) => {
+            set({ codigo: code });
+            setCamera(false);
+            onFind(code);
+          }}
+        />
+      )}
+      <LookupNote looking={looking} found={found} />
+    </div>
   );
 }
 

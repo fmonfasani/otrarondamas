@@ -11,6 +11,7 @@ import { CatalogStructureService } from '../catalog-structure.service';
 import { GENERAL_NAME, GENERAL_PREFIX, nextInternalCode } from '../catalog-codes';
 import type { BasePresentation } from './base-catalog-sheet';
 import type { AdoptBaseItemsDto } from './base-catalog.dto';
+import { baseProductName } from './base-catalog.shared';
 import {
   equivalenceKey,
   keyText,
@@ -152,7 +153,7 @@ export class BaseCatalogAdoptService {
           const product = await tx.producto.create({
             data: {
               businessId: companyId,
-              nombre: item.contenido ? `${item.nombre} ${item.contenido}` : item.nombre,
+              nombre: baseProductName(item),
               codigoInterno,
               codigoBarras: item.gtin,
               marca: item.marca,
