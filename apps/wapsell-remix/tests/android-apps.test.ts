@@ -26,7 +26,12 @@ describe('the Android apps of the site', () => {
   it('answers JSON, with well written fingerprints only', async () => {
     const response = loader();
     expect(response.headers.get('content-type')).toContain('application/json');
-    for (const { target } of (await response.json()) as ReturnType<typeof androidAssetLinks>) {
+    const links = (await response.json()) as ReturnType<typeof androidAssetLinks>;
+    expect(links.map((link) => link.target.package_name)).toEqual([
+      'com.wapsell.app',
+      'com.wapsell.negocios',
+    ]);
+    for (const { target } of links) {
       for (const fingerprint of target.sha256_cert_fingerprints) {
         expect(fingerprint).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
       }
