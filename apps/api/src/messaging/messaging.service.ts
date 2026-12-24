@@ -61,6 +61,11 @@ import {
   customersBlocking,
   shownTo,
 } from '../store-blocks/blocks';
+import {
+  assertNotSilenced,
+  assertSomeoneCanAnswer,
+  customerSilenced,
+} from '../store-blocks/blocked-people';
 
 /**
  * Read-only access to every conversation of the Business without being a participant
@@ -645,6 +650,13 @@ export class MessagingService {
         if (existing) {
           return this.assertSameContentOrConflict(existing, content, replyToMessageId);
         }
+        // OR-B4-067: nobody writes across a block the team made, on either side.
+        if (context.customerId) {
+          const { businessId, customerId } = context;
+          assertNotSilenced(await customerSilenced(tx, businessId, customerId));
+        } else {
+          await assertSomeoneCanAnswer(tx, { conversationId, businessId: context.businessId });
+        }
         const suspendedAt = conversation.Empresa.suspendidaAt;
         if (suspendedAt && context.userId) {
           await this.assertSuspendedStoreMayWrite(tx, conversation, suspendedAt);
@@ -1152,6 +1164,7 @@ export class MessagingService {
     if (Date.now() - message.createdAt.getTime() > EDIT_WINDOW_MS) {
       throw new ForbiddenException('Pasaron más de 15 minutos: el mensaje ya no se puede editar');
     }
+    await this.assertCustomerMayWrite(context);
 
     // OR-B4-065: an edit says something new too, so it is not for whoever blocked the store since.
     const blockers = context.userId
@@ -1553,8 +1566,11 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const conversationId = await this.findCustomerConversationId(this.prisma, context);
-    const bloqueada = await customerBlocks(this.prisma, context.businessId, context.customerId);
-    if (!conversationId) return { conversationId: null, bloqueada, messages: [] };
+    const [bloqueada, sinEscribir] = await Promise.all([
+      customerBlocks(this.prisma, context.businessId, context.customerId),
+      customerSilenced(this.prisma, context.businessId, context.customerId),
+    ]);
+    if (!conversationId) return { conversationId: null, bloqueada, sinEscribir, messages: [] };
     // Paquete 1 F2: the customer pages by the id of the oldest message they have (a customer
     // never sees sequences).
     let beforeSequence: string | undefined;
@@ -1571,6 +1587,8 @@ export class MessagingService {
       conversationId,
       // OR-B4-065: the customer blocked this store (their own choice, shown only to them).
       bloqueada,
+      // OR-B4-067: why they cannot write here, or null; it goes instead of the box to write.
+      sinEscribir,
       // Paquete 1 F2: a full page — there may be older messages to load.
       hayMas: messages.length === MESSAGES_PAGE,
       messages: messages.map((m) => ({
@@ -1741,9 +1759,15 @@ export class MessagingService {
     return polls.map((poll) => pollView(poll, context));
   }
 
+  /** OR-B4-067 — a customer the team blocked, or Wapsell suspended, adds nothing to the chat. */
+  private async assertCustomerMayWrite({ businessId, customerId }: BusinessContext) {
+    if (customerId) assertNotSilenced(await customerSilenced(this.prisma, businessId, customerId));
+  }
+
   /** The viewer's choice in a poll (it replaces the previous one; none takes the vote back). */
   async votePoll(auth: AuthenticatedUser, pollId: string, optionIds: string[]) {
     const context = await this.resolveContext(auth);
+    await this.assertCustomerMayWrite(context);
     const chosen = [...new Set(optionIds)];
     return this.prisma.$transaction(async (tx) => {
       const poll = await tx.poll.findFirst({
@@ -2047,6 +2071,7 @@ export class MessagingService {
       });
     } else {
       if (!isReactionEmoji(emoji)) throw new BadRequestException('Elegí un emoji');
+      await this.assertCustomerMayWrite(context);
       await this.prisma.reaction.upsert({
         where: context.userId
           ? { messageId_userId: { messageId, userId: context.userId } }
@@ -2233,6 +2258,7 @@ export class MessagingService {
     // OR-B4-065: nobody writes to a store they blocked, which could not answer them.
     if (await customerBlocks(this.prisma, context.businessId, customerId))
       throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    await this.assertCustomerMayWrite(context);
     return (
       (await this.findCustomerConversationId(this.prisma, context)) ??
       (await this.prisma.$transaction(
@@ -2688,6 +2714,8 @@ export class MessagingService {
   ): Promise<{ context: BusinessContext; conversationId: string } | null> {
     const context = await this.resolveContext(auth);
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
+    // OR-B4-067: whoever cannot write is not «escribiendo…» either.
+    if (await customerSilenced(this.prisma, context.businessId, context.customerId)) return null;
     const conversationId = await this.findCustomerConversationId(this.prisma, context);
     return conversationId ? { context, conversationId } : null;
   }
@@ -2726,6 +2754,7 @@ export class MessagingService {
         })
       : [];
     const externals = new Map(externalProfiles.map((p) => [p.userId, p]));
+    const blockedPeople = await this.blockedAmong(context, externalIds);
     const userIds = [
       ...new Set(conversations.flatMap((c) => c.ConversationParticipant.map((p) => p.userId))),
     ].filter((id): id is string => Boolean(id));
@@ -2753,6 +2782,7 @@ export class MessagingService {
               nombre: true,
               lastSeenAt: true,
               Comprador: { select: { fotoKey: true } },
+              PersonaBloqueada: { select: { id: true }, take: 1 },
             },
           })
         : Promise.resolve([]),
@@ -2793,6 +2823,7 @@ export class MessagingService {
     const customerPhotos = new Map(
       customers.map((c) => [c.id, photoVersion(c.Comprador?.fotoKey ?? null)]),
     );
+    for (const c of customers) if (c.PersonaBloqueada?.length) blockedPeople.add(c.id);
     // Photos are for the panel: a customer sees the store's mark (Owner, 2026-12-11).
     const showPhotos = !context.customerId;
     const photoOf = (p: { userId: string | null; customerId: string | null }) =>
@@ -2826,6 +2857,10 @@ export class MessagingService {
           isAdmin: p.isAdmin,
           isViewer: p === viewer,
           photo: showPhotos ? photoOf(p) : null,
+          // OR-B4-067: the team blocked them (only the team reads it).
+          ...(!context.customerId && blockedPeople.has(p.customerId ?? p.externalUserId ?? '')
+            ? { bloqueado: true }
+            : {}),
           // E2b: «últ. vez» (staff screens only: customers never read this directory).
           lastSeenAt: p.customerId
             ? (customerSeen.get(p.customerId) ?? null)
@@ -2834,6 +2869,16 @@ export class MessagingService {
         lastMessage: visible ? last : null,
       };
     });
+  }
+
+  /** OR-B4-067 — which of these creators the business blocked. */
+  private async blockedAmong({ businessId }: BusinessContext, personIds: string[]) {
+    if (personIds.length === 0) return new Set<string>();
+    const rows = await this.prisma.personaBloqueada.findMany({
+      where: { businessId, personaId: { in: personIds } },
+      select: { personaId: true },
+    });
+    return new Set(rows.flatMap(({ personaId }) => personaId ?? []));
   }
 
   async listConversationAssociations(auth: AuthenticatedUser, conversationId: string) {

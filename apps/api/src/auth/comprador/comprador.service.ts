@@ -965,12 +965,18 @@ export class CompradorService {
           passwordHash: null,
           activo: false,
           compradorId: null,
+          suspendidoAt: null,
+          suspensionMotivo: null,
         },
       });
       await tx.compradorDireccion.deleteMany({ where: { compradorId: buyer.id } });
       await tx.compradorFavorito.deleteMany({ where: { compradorId: buyer.id } });
       // Their blocks as a buyer go with the account; these are of an old account of one store.
       await tx.tiendaBloqueada.deleteMany({ where: { clienteId: { in: clienteIds } } });
+      // OR-B4-067: nor is anyone left to stay blocked by a business.
+      await tx.personaBloqueada.deleteMany({
+        where: { OR: [{ clienteId: { in: clienteIds } }, { personaId: { in: persons } }] },
+      });
       await forgetPersonInReports(tx, { compradorId: buyer.id, clienteIds, persons }, now);
       await tx.comprador.delete({ where: { id: buyer.id } });
       // SSD-IAM-002 BR-IAM2-009: their person-only User goes too. A User that works in a

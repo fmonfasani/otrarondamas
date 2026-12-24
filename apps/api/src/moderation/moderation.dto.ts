@@ -8,7 +8,10 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-import { DETAIL_MAX, REPORT_KINDS, type ReportKind } from './report-rules';
+import { DETAIL_MAX } from './report-rules';
+
+/** A team reports a person from their chat by its own door. */
+const BUYER_KINDS = ['TIENDA', 'PRODUCTO', 'CHAT', 'CREADOR'] as const;
 
 /* eslint-disable indent */
 /** Every report: why, and what the person wants to add. */
@@ -22,7 +25,7 @@ export class ReportDto {
 
 /** What a buyer reports, named as the pages name it. */
 export class BuyerReportDto extends ReportDto {
-  @IsIn(REPORT_KINDS) tipo!: ReportKind;
+  @IsIn(BUYER_KINDS) tipo!: (typeof BUYER_KINDS)[number];
   /** The store's address, for a store or a product. */
   @IsOptional() @IsString() @MaxLength(80) tienda?: string;
   @IsOptional() @IsString() @MaxLength(60) productoId?: string;

@@ -21,6 +21,7 @@ import {
   voiceSeconds,
 } from './messaging.service';
 import { CREATOR_CANNOT_WRITE } from '../moderation/suspension';
+import { assertNotSilenced, creatorSilenced } from '../store-blocks/blocked-people';
 import { YOU_BLOCKED_THIS_STORE, personBlocks, shownTo } from '../store-blocks/blocks';
 
 export const CREATOR_CHAT_PAGE = 50;
@@ -168,12 +169,13 @@ export class CreatorChatService {
       if (!/^\d{1,18}$/.test(before)) throw new BadRequestException('Posición inválida');
       beforeSequence = BigInt(before);
     }
-    const [negocio, bloqueada, rows] = await Promise.all([
+    const [negocio, bloqueada, sinEscribir, rows] = await Promise.all([
       this.prisma.empresa.findUnique({
         where: { id: p.businessId },
         select: { nombre: true, slug: true },
       }),
       personBlocks(this.prisma, p.businessId, userId),
+      creatorSilenced(this.prisma, p.businessId, userId),
       this.prisma.message.findMany({
         where: {
           conversationId,
@@ -197,6 +199,8 @@ export class CreatorChatService {
     return {
       negocio,
       bloqueada,
+      // OR-B4-067: why they cannot write here, or null.
+      sinEscribir,
       hayMas: rows.length === CREATOR_CHAT_PAGE,
       mensajes: rows.reverse().map((m) => {
         const wire = toMessageWire(m);
@@ -242,6 +246,7 @@ export class CreatorChatService {
     // OR-B4-065: nor to a business they blocked, which could not answer them.
     if (await personBlocks(this.prisma, p.businessId, userId))
       throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    assertNotSilenced(await creatorSilenced(this.prisma, p.businessId, userId));
     const findMine = (db: Prisma.TransactionClient) =>
       db.message.findFirst({
         where: {
@@ -493,6 +498,7 @@ export class CreatorChatService {
   /** The creator's choice in a poll (replaces the previous one; none takes the vote back). */
   async vote(userId: string, conversationId: string, pollId: string, optionIds: string[]) {
     const p = await this.participation(userId, conversationId);
+    assertNotSilenced(await creatorSilenced(this.prisma, p.businessId, userId));
     const chosen = [...new Set(optionIds)];
     return this.prisma.$transaction(async (tx) => {
       const poll = await tx.poll.findFirst({
@@ -637,6 +643,7 @@ export class CreatorChatService {
       });
     } else {
       if (!isReactionEmoji(emoji)) throw new BadRequestException('Elegí un emoji');
+      assertNotSilenced(await creatorSilenced(this.prisma, p.businessId, userId));
       await this.prisma.reaction.upsert({
         where: { messageId_externalUserId: { messageId, externalUserId: userId } },
         create: { messageId, businessId: p.businessId, emoji, externalUserId: userId },

@@ -59,6 +59,7 @@ describe('MessagingService — M2/M3 messaging', () => {
     },
     cliente: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     messageReadReceipt: {
       findFirst: jest.fn(),
@@ -93,6 +94,9 @@ describe('MessagingService — M2/M3 messaging', () => {
     // Directory lookups (participant names, last message) default to "nothing found".
     prisma.membership.findMany.mockResolvedValue([]);
     prisma.cliente.findMany.mockResolvedValue([]);
+    // OR-B4-067: nobody is blocked unless a test says so.
+    prisma.conversationParticipant.count.mockResolvedValue(0);
+    prisma.cliente.findFirst.mockResolvedValue(null);
     prisma.message.findFirst.mockResolvedValue(null);
     prisma.conversationParticipant.findMany.mockResolvedValue([]);
     service = new MessagingService(prisma as unknown as any, businessContext as unknown as any);
@@ -840,6 +844,33 @@ describe('MessagingService — M2/M3 messaging', () => {
         'client-1',
         '¿Mi pedido?',
       );
+      expect(prisma.message.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('a person the team blocked (OR-B4-067)', () => {
+    const write = () => service.createTextMessage(auth, 'conversation-a', 'client-1', 'Hola');
+
+    beforeEach(() => {
+      prisma.conversation.findFirst.mockResolvedValue({
+        id: 'conversation-a',
+        businessId: 'business-a',
+        deletedAt: null,
+        Empresa: { suspendidaAt: null },
+      });
+      prisma.conversationParticipant.findFirst.mockResolvedValue({ id: 'participant-a' });
+      prisma.message.create.mockResolvedValue({ id: 'message-a' });
+    });
+
+    it('is not written to: they could not answer', async () => {
+      prisma.conversationParticipant.count.mockResolvedValue(1);
+      await expect(write()).rejects.toThrow('Desbloqueala');
+      expect(prisma.message.create).not.toHaveBeenCalled();
+    });
+
+    it('does not silence a group with other customers', async () => {
+      prisma.conversationParticipant.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+      await write();
       expect(prisma.message.create).toHaveBeenCalled();
     });
   });

@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -19,16 +20,19 @@ import {
   CanonicalPermission,
   CUSTOMER_POLICY,
 } from '../authorization/canonical-permission.decorator';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { BuyerReportDto, ReportDto, StoreReportDto } from './moderation.dto';
 import { ReportsService, type Reported } from './reports.service';
 
 /**
- * OR-B4-065 «Reportar» — the three doors, one per kind of session. The answer is always the same
+ * OR-B4-065 «Reportar» — the doors, by kind of session. The answer is always the same
  * («received»), and the reported one never hears of it.
  *   POST /auth/comprador/reportes         a buyer: a store, a product, a creator or a creator's chat
  *   POST /:slug/tienda/reportes           a store's customer: that store, its products, their chat
  *   POST /red/creadores/:alias/reportes   a team: a creator
+ *   POST /messaging/conversations/:id/personas/:participantId/reportes
+ *                                         a team: a customer or a creator, from their chat (OR-B4-067)
  */
 @ApiTags('reportes')
 @Controller()
@@ -94,5 +98,29 @@ export class ReportsController {
     @Body() dto: ReportDto,
   ) {
     return this.reports.report({ usuarioId: user.id }, { tipo: 'CREADOR', alias }, dto);
+  }
+
+  @CanonicalPermission('MESSAGING_USE')
+  @Post('messaging/conversations/:id/personas/:participantId/reportes')
+  @HttpCode(HttpStatus.OK)
+  async personInChat(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) conversationId: string,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+    @Body() dto: ReportDto,
+  ) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const { businessId, userId, role } = context;
+    if (!userId) throw new ForbiddenException('Solo para el equipo');
+    const team = {
+      businessId,
+      userId,
+      readsAll: hasCanonicalPermission(role, 'MESSAGING_MANAGE'),
+    };
+    return this.reports.report(
+      { usuarioId: user.id },
+      { tipo: 'PERSONA', team, conversationId, participantId },
+      dto,
+    );
   }
 }

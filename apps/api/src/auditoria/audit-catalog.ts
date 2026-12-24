@@ -200,6 +200,9 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PEDIDO_ASIGNADO: { tema: 'pedidos', nombre: 'Le dio un envío a un repartidor' },
   ENTREGA_NO_REALIZADA: { tema: 'pedidos', nombre: 'No pudo entregar un pedido' },
   REPARTIDOR_PAGADO: { tema: 'pedidos', nombre: 'Le pagó los envíos a un repartidor' },
+  // OR-B4-067: who of the team blocked a customer or a creator in the chats.
+  PERSONA_BLOQUEADA: { tema: 'negocio', nombre: 'Bloqueó a una persona en los chats' },
+  PERSONA_DESBLOQUEADA: { tema: 'negocio', nombre: 'Desbloqueó a una persona en los chats' },
   PAGO: { tema: 'ventas', nombre: 'Registró un pago' },
   REEMBOLSO: { tema: 'devoluciones', nombre: 'Hizo un reembolso' },
   REEMBOLSO_ENQUEUED: { tema: 'devoluciones', nombre: 'Pidió un reembolso online' },

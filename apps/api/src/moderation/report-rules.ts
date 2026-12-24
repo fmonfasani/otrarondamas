@@ -1,10 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 
 /**
  * OR-B4-065 «Reportar» — the rules that need no database: what can be reported, the reasons to
- * pick from in each case and what a report leads to suspend.
+ * pick from in each case and what a report leads to suspend. PERSONA (OR-B4-067) is whom a team
+ * reports from a chat: a customer or a creator.
  */
-export const REPORT_KINDS = ['TIENDA', 'PRODUCTO', 'CHAT', 'CREADOR'] as const;
+export const REPORT_KINDS = ['TIENDA', 'PRODUCTO', 'CHAT', 'CREADOR', 'PERSONA'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 /** The reasons, in the words of whoever reports (the web shows the same ones, utils/reportes.ts). */
@@ -24,6 +26,7 @@ export const REASONS_OF: Readonly<Record<ReportKind, readonly Reason[]>> = {
   PRODUCTO: ['PROHIBIDO', 'ESTAFA', 'OFENSIVO', 'SUPLANTACION', 'OTRO'],
   CHAT: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'OTRO'],
   CREADOR: ['OFENSIVO', 'SUPLANTACION', 'ACOSO', 'ESTAFA', 'OTRO'],
+  PERSONA: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'SUPLANTACION', 'OTRO'],
 };
 
 export const DETAIL_MAX = 1000;
@@ -54,26 +57,37 @@ export type ReportTarget = {
   comercioId: string | null;
   productoId: string | null;
   creadorId: string | null;
+  /** The customer a team reported, and the buyer they are when they have a Wapsell account. */
+  reportadoId: string | null;
+  Reportado: { compradorId: string | null } | null;
 };
 
-/** What Wapsell would suspend: a store (also for its chats), a product or a creator's profile. */
-export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR';
-export const SUBJECT_OF: Readonly<Record<ReportKind, Subject>> = {
-  TIENDA: 'TIENDA',
-  CHAT: 'TIENDA',
-  PRODUCTO: 'PRODUCTO',
-  CREADOR: 'CREADOR',
-};
+/**
+ * What Wapsell would suspend: a store (also for its chats), a product, a creator's profile or a
+ * customer, who can no longer write in any chat.
+ */
+export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CLIENTE';
 
+/** The same buyer in several stores is one person; without an account, that store's customer. */
 export function subjectOf(report: ReportTarget): { sobre: Subject; id: string } {
-  const sobre = SUBJECT_OF[report.tipo as ReportKind];
-  const id = { TIENDA: report.comercioId, PRODUCTO: report.productoId, CREADOR: report.creadorId };
-  return { sobre, id: id[sobre] as string };
+  if (report.creadorId) return { sobre: 'CREADOR', id: report.creadorId };
+  if (report.reportadoId)
+    return { sobre: 'CLIENTE', id: report.Reportado?.compradorId ?? report.reportadoId };
+  if (report.productoId) return { sobre: 'PRODUCTO', id: report.productoId };
+  return { sobre: 'TIENDA', id: report.comercioId as string };
 }
 
 /** The reports about the same subject: the store's and its chats' count together. */
-export function reportsAbout({ sobre, id }: { sobre: Subject; id: string }) {
+export function reportsAbout({
+  sobre,
+  id,
+}: {
+  sobre: Subject;
+  id: string;
+}): Prisma.ReporteWhereInput {
   if (sobre === 'PRODUCTO') return { tipo: 'PRODUCTO', productoId: id };
-  if (sobre === 'CREADOR') return { tipo: 'CREADOR', creadorId: id };
+  if (sobre === 'CREADOR') return { creadorId: id };
+  if (sobre === 'CLIENTE')
+    return { tipo: 'PERSONA', Reportado: { OR: [{ id }, { compradorId: id }] } };
   return { tipo: { in: ['TIENDA', 'CHAT'] }, comercioId: id };
 }

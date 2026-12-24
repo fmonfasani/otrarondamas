@@ -12,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { shownTo } from '../store-blocks/blocks';
 import type { ChatCopy, CreatorCopy, ProductCopy, ReportCopy, StoreCopy } from './report-copy';
 import { newReportEmail } from './report-emails';
-import { CHAT_COPY, REPORTS_PER_DAY, SUBJECT_OF, reasonOf, type Reason } from './report-rules';
+import { CHAT_COPY, REPORTS_PER_DAY, reasonOf, type Reason, type Subject } from './report-rules';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,14 +29,25 @@ export type Reported =
       persona:
         | { customerId: string; businessId: string }
         | { externalUserId: string; conversationId: string };
-    };
+    }
+  /** OR-B4-067: a customer or a creator, by whoever of the team reads their chat. */
+  | { tipo: 'PERSONA'; team: TeamReader; conversationId: string; participantId: string };
+
+/** Someone of a team; `readsAll` (Owner, Admin) also reads the chats they are not in. */
+export type TeamReader = { businessId: string; userId: string; readsAll: boolean };
 
 type Columns = Pick<
   Prisma.ReporteUncheckedCreateInput,
-  'comercioId' | 'productoId' | 'conversationId' | 'creadorId'
+  'comercioId' | 'productoId' | 'conversationId' | 'creadorId' | 'reportadoId'
 >;
-/** What was found: the columns of the report, its copy and its name in the email. */
-type Found = { columns: Columns; copy: ReportCopy; nombre: string; tienda: string | null };
+/** What was found: the columns of the report, what it is about, its copy and its name in the email. */
+type Found = {
+  columns: Columns;
+  sobre: Subject;
+  copy: ReportCopy;
+  nombre: string;
+  tienda: string | null;
+};
 
 const gone = (message: string) => new NotFoundException(message);
 
@@ -109,6 +120,7 @@ export class ReportsService {
     if (reported.tipo === 'TIENDA') return this.store(reported.businessId);
     if (reported.tipo === 'PRODUCTO') return this.product(reported);
     if (reported.tipo === 'CREADOR') return this.creator(reported.alias);
+    if (reported.tipo === 'PERSONA') return this.person(reported);
     return this.chat(reported.persona);
   }
 
@@ -124,7 +136,13 @@ export class ReportsService {
       logo:
         logo?.tipo === 'IMAGEN' ? { storageKey: logo.storageKey, mimeType: logo.mimeType } : null,
     };
-    return { columns: { comercioId: businessId }, copy, nombre: store.nombre, tienda: null };
+    return {
+      columns: { comercioId: businessId },
+      sobre: 'TIENDA',
+      copy,
+      nombre: store.nombre,
+      tienda: null,
+    };
   }
 
   private async product(reported: { businessId: string; productoId: string }): Promise<Found> {
@@ -153,6 +171,7 @@ export class ReportsService {
     };
     return {
       columns: { comercioId: reported.businessId, productoId: product.id },
+      sobre: 'PRODUCTO',
       copy,
       nombre: product.nombre,
       tienda: product.Empresa.nombre,
@@ -182,6 +201,7 @@ export class ReportsService {
     };
     return {
       columns: { creadorId: owner.userId },
+      sobre: 'CREADOR',
       copy,
       nombre: `@${profile.alias}`,
       tienda: null,
@@ -206,14 +226,71 @@ export class ReportsService {
     if (!place) throw gone('Ese chat ya no está.');
     const { businessId, conversationId } = place;
     const own = 'customerId' in persona ? persona.customerId : persona.externalUserId;
-    const messages = await this.prisma.message.findMany({
-      where: {
+    const seen = { createdAt: { gte: place.joinedAt }, ...shownTo(own) };
+    return {
+      columns: { comercioId: businessId, conversationId },
+      sobre: 'TIENDA',
+      copy: await this.newest({ conversationId, businessId, ...seen }, own),
+      nombre: place.Conversation.Empresa.nombre,
+      tienda: null,
+    };
+  }
+
+  /**
+   * OR-B4-067 — a customer or a creator of a chat of the team, with the newest messages that team
+   * member can read. Not in a chat of another business, nor in one they do not take part in.
+   */
+  private async person({
+    team: { businessId, userId, readsAll },
+    conversationId,
+    participantId,
+  }: Extract<Reported, { tipo: 'PERSONA' }>): Promise<Found> {
+    const [person, reader] = await Promise.all([
+      this.prisma.conversationParticipant.findFirst({
+        where: {
+          id: participantId,
+          conversationId,
+          businessId,
+          userId: null,
+          Conversation: { deletedAt: null },
+        },
+        select: {
+          customerId: true,
+          externalUserId: true,
+          Cliente: { select: { nombre: true } },
+          ExternalUser: { select: { NetworkProfile: { select: { alias: true } } } },
+          Conversation: { select: { Empresa: { select: { nombre: true } } } },
+        },
+      }),
+      this.prisma.conversationParticipant.findFirst({
+        where: { conversationId, businessId, userId, leftAt: null, removedAt: null },
+        select: { joinedAt: true },
+      }),
+    ]);
+    if (!person || !(reader || readsAll)) throw gone('Esa persona ya no está en este chat.');
+    const { customerId, externalUserId } = person;
+    const since = readsAll || !reader ? {} : { createdAt: { gte: reader.joinedAt } };
+    const alias = person.ExternalUser?.NetworkProfile?.alias;
+    return {
+      columns: {
+        comercioId: businessId,
         conversationId,
-        businessId,
-        deletedAt: null,
-        createdAt: { gte: place.joinedAt },
-        ...shownTo(own),
+        ...(customerId ? { reportadoId: customerId } : { creadorId: externalUserId }),
       },
+      sobre: customerId ? 'CLIENTE' : 'CREADOR',
+      copy: await this.newest(
+        { conversationId, businessId, ...since },
+        (customerId ?? externalUserId) as string,
+      ),
+      nombre: person.Cliente?.nombre ?? (alias ? `@${alias}` : 'un creador'),
+      tienda: person.Conversation.Empresa.nombre,
+    };
+  }
+
+  /** The newest messages of a chat, never the deleted ones; `own` is whose chat it is. */
+  private async newest(where: Prisma.MessageWhereInput, own: string): Promise<ChatCopy> {
+    const messages = await this.prisma.message.findMany({
+      where: { ...where, deletedAt: null },
       orderBy: { sequence: 'desc' },
       take: CHAT_COPY,
       select: {
@@ -234,7 +311,7 @@ export class ReportsService {
       if (m.authorCustomerId === own || m.authorExternalUserId === own) return 'PERSONA';
       return m.authorUserId ? 'TIENDA' : 'OTRA';
     };
-    const copy: ChatCopy = {
+    return {
       mensajes: messages.reverse().map((m) => ({
         de: from(m),
         texto: m.content,
@@ -246,21 +323,15 @@ export class ReportsService {
         })),
       })),
     };
-    return {
-      columns: { comercioId: businessId, conversationId },
-      copy,
-      nombre: place.Conversation.Empresa.nombre,
-      tienda: null,
-    };
   }
 
   private async tellWapsell(reported: Reported, found: Found, motivo: Reason, detalle: string) {
     const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
     const mail = newReportEmail({
-      sobre: SUBJECT_OF[reported.tipo],
+      sobre: found.sobre,
       nombre: found.nombre,
       tienda: found.tienda,
-      chat: reported.tipo === 'CHAT',
+      chat: reported.tipo === 'CHAT' || reported.tipo === 'PERSONA',
       motivo,
       detalle,
       link: `${base}/es/platform-admin/reportes`,

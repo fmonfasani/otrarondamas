@@ -100,6 +100,33 @@ export class MessagingInboxController {
     return this.inbox.setMuted(user, id, false);
   }
 
+  /** OR-B4-067 — a customer or a creator of the chat can no longer write to the business. */
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.react)
+  @Put('conversations/:id/personas/:participantId/bloqueo')
+  async block(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+  ) {
+    const result = await this.inbox.setBlocked(user, id, participantId, true);
+    this.tell(id);
+    return result;
+  }
+
+  @CanonicalPermission('MESSAGING_USE')
+  @RateLimit(LIMITS.react)
+  @Delete('conversations/:id/personas/:participantId/bloqueo')
+  async unblock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+  ) {
+    const result = await this.inbox.setBlocked(user, id, participantId, false);
+    this.tell(id);
+    return result;
+  }
+
   /** Owner/Admin give a customer chat to a team member. */
   @CanonicalPermission('MESSAGING_MANAGE')
   @RateLimit(LIMITS.react)

@@ -54,6 +54,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CustomerLabelAssignment',
   // Composer stage 2: messages programmed for later.
   'ScheduledMessage',
+  // OR-B4-067: the customers and creators this business blocked.
+  'PersonaBloqueada',
   // Composer stage 2: polls, their options and votes.
   'Poll',
   'PollOption',

@@ -246,6 +246,56 @@ export class MessagingInboxService {
     return { asignadoA: assignee?.userId ?? null, anterior: previous };
   }
 
+  /**
+   * OR-B4-067 «Bloquear» — a customer or a creator of this chat can no longer write to the
+   * business, in this chat or in another. Whoever of the team attends the chat may do it, and it is
+   * undone the same way; the audit trail keeps who did. Nobody tells that person.
+   */
+  async setBlocked(
+    auth: AuthenticatedUser,
+    conversationId: string,
+    participantId: string,
+    on: boolean,
+  ) {
+    const context = await this.staffContext(auth);
+    const { businessId } = context;
+    await this.visibleConversation(context, conversationId);
+    const db = this.prismaFactory.forCompany(businessId);
+    const person = await db.conversationParticipant.findFirst({
+      where: { id: participantId, conversationId, businessId, userId: null },
+      select: { customerId: true, externalUserId: true, Cliente: { select: { nombre: true } } },
+    });
+    if (!person) throw new NotFoundException('Esa persona no está en este chat');
+    const who = person.customerId
+      ? { clienteId: person.customerId }
+      : { personaId: person.externalUserId };
+    try {
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.personaBloqueada.deleteMany({ where: { businessId, ...who } });
+        if (on) await tx.personaBloqueada.create({ data: { businessId, ...who } });
+        if (on === count > 0) return;
+        await tx.auditLog.create({
+          data: {
+            businessId,
+            usuarioId: auth.id,
+            accion: on ? 'PERSONA_BLOQUEADA' : 'PERSONA_DESBLOQUEADA',
+            entidadAfectada: person.customerId ? 'Cliente' : 'Creador',
+            entidadId: person.customerId ?? person.externalUserId,
+            valoresPosteriores: {
+              bloqueado: on,
+              ...(person.Cliente ? { nombre: person.Cliente.nombre } : {}),
+            },
+          },
+        });
+      });
+    } catch (error) {
+      // Two taps at once: the other one blocked them.
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
+        throw error;
+    }
+    return { bloqueado: on };
+  }
+
   /** The team members a chat can be given to (active memberships of this Business). */
   async assignableTeam(auth: AuthenticatedUser) {
     const context = await this.managerContext(auth);
