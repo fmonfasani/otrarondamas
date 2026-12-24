@@ -23,6 +23,8 @@ export interface Participant {
   online?: boolean;
   /** E2b — when they last left («últ. vez»). */
   lastSeenAt?: string | null;
+  /** OR-B4-067: the business blocked this customer or creator. */
+  bloqueado?: boolean;
   /** Profile photo version (Owner, 2026-12-11); null: initials. Panel only. */
   photo?: string | null;
 }

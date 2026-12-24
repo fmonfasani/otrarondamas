@@ -25,7 +25,7 @@ export const headers = mergeRouteHeaders;
 const PATH = '/platform-admin/reportes';
 
 /**
- * OR-B4-065 — what people reported, together when it is about the same store, product or creator.
+ * OR-B4-065 — what people reported, together when it is about the same store, product, creator or customer.
  * Wapsell suspends it (the reported one reads the reason and never who reported) or dismisses the
  * reports, and can lift a suspension.
  */
@@ -150,7 +150,7 @@ function ReportRow({ report }: Readonly<{ report: Report }>) {
     <li className="grid gap-2 border-t border-[color:var(--border-default)] pt-4">
       <p className="font-semibold">
         {report.motivo}
-        {report.tipo === 'CHAT' ? <span className="font-normal"> · desde el chat</span> : null}
+        {report.tipo === 'CHAT' || report.tipo === 'PERSONA' ? <span className="font-normal"> · desde el chat</span> : null}
       </p>
       {report.detalle ? <p className="whitespace-pre-line">«{report.detalle}»</p> : null}
       <p className={soft}>
@@ -159,7 +159,7 @@ function ReportRow({ report }: Readonly<{ report: Report }>) {
       {answered ? <p className={soft}>{answered}</p> : null}
       <details>
         <summary className="cursor-pointer text-sm font-semibold">Ver lo que reportó</summary>
-        <ReportCopyView copy={report.contenido} files={`/${lang}${PATH}/${report.id}/archivos`} />
+        <ReportCopyView tipo={report.tipo} copy={report.contenido} files={`/${lang}${PATH}/${report.id}/archivos`} />
       </details>
     </li>
   );

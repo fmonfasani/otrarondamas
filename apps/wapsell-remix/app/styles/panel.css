@@ -1521,3 +1521,17 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-quick__source { margin: 0; font-size: 14px; }
 .ws-quick__suggested { display: grid; gap: var(--space-8); padding: var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-card); }
 .ws-quick__suggested p { margin: 0; }
+
+/* OR-B4-067 — reporting or blocking someone of a chat. */
+.ws-chatperson { max-width: 640px; }
+.ws-chatperson__what { display: grid; gap: var(--space-8); margin: 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.5; }
+.ws-chatperson__actions { display: flex; flex-wrap: wrap; gap: var(--space-12); }
+.ws-chatperson__who { gap: 0; margin: 0; list-style: none; }
+.ws-chatperson__who li { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.ws-chatperson__reasons { display: grid; margin: 0; padding: 0; border: 0; }
+.ws-chatperson__reasons legend { padding: 0 0 var(--space-8); font-weight: 600; }
+.ws-chatperson__reasons label { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: 15px; cursor: pointer; }
+.ws-chatperson__reasons input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--action-primary); }
+.ws-chatperson__note { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.ws-chatperson > .ws-back { align-self: flex-start; }
+@media (pointer: coarse) { .ws-inbox__chat .chat-head__action { justify-content: center; min-width: 44px; min-height: 44px; } }

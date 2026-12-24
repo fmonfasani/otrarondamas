@@ -57,6 +57,7 @@ import {
   shortText,
 } from '~/utils/messaging';
 import { BlockedBar } from '~/components/customer/Blocks';
+import { ClosedBar } from '~/components/chat/BlockedPerson';
 import { NoticeLine, OrderCard } from '~/components/chat/OrderCard';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import {
@@ -536,6 +537,8 @@ export default function CustomerChat() {
   };
 
   const blocked = chat.bloqueada === true;
+  // OR-B4-067: nor does whoever cannot write see the box, whatever the reason.
+  const closed = blocked || Boolean(chat.sinEscribir);
   const recording = voice.state === 'recording';
   let status = 'Te responden por acá';
   let statusClass = '';
@@ -596,7 +599,7 @@ export default function CustomerChat() {
                 {olderPage.state === 'idle' ? 'Ver mensajes anteriores' : 'Cargando…'}
               </button>
             ) : null}
-            {!error && !blocked && chat.messages.length === 0 && !pending ? (
+            {!error && !closed && chat.messages.length === 0 && !pending ? (
               <ChatEmpty title={`Escribile a ${store.nombre}`}>
                 Consultá por productos, envíos o tu pedido. Te responden por acá.
               </ChatEmpty>
@@ -667,8 +670,8 @@ export default function CustomerChat() {
           <MessageMenu
             preview={menuFor.eliminado ? '' : shortText(menuFor.content) || 'Foto o archivo'}
             myReaction={menuFor.reacciones?.find((r) => r.mia)?.emoji ?? null}
-            onReact={menuFor.eliminado || blocked ? null : (emoji) => react(menuFor.id, emoji)}
-            actions={customerActions(menuFor, { reply: startReply, edit: startEdit }, blocked)}
+            onReact={menuFor.eliminado || closed ? null : (emoji) => react(menuFor.id, emoji)}
+            actions={customerActions(menuFor, { reply: startReply, edit: startEdit }, closed)}
             confirmDelete={
               !blocked && menuFor.mine && !menuFor.eliminado && canStillDelete(menuFor.createdAt)
                 ? () => act.submit({ intent: 'delete', messageId: menuFor.id }, { method: 'post' })
@@ -707,11 +710,12 @@ export default function CustomerChat() {
         {voice.state === 'denied' ? <MicDenied /> : null}
         {upload.state !== 'idle' ? <output className="chat-sending">Enviando…</output> : null}
         {blocked ? <BlockedBar tienda={store.slug} desde="chat" /> : null}
-        {blocked || recording || editing ? null : <QuickActions slug={store.slug} />}
-        {!blocked && recording ? (
+        {!blocked && chat.sinEscribir ? <ClosedBar why={chat.sinEscribir} /> : null}
+        {closed || recording || editing ? null : <QuickActions slug={store.slug} />}
+        {!closed && recording ? (
           <RecorderBar seconds={voice.seconds} onCancel={() => voice.stop(false)} onSend={() => voice.stop(true)} />
         ) : null}
-        {blocked || recording ? null : (
+        {closed || recording ? null : (
         <send.Form
           method="post"
           className="chat-composer chat-composer--stacked"

@@ -238,6 +238,8 @@ export type CustomerChat = {
   tiendaEnLinea?: boolean;
   /** OR-B4-065: the customer blocked the store; neither writes to the other. */
   bloqueada?: boolean;
+  /** OR-B4-067: why they cannot write here (the store blocked them, or Wapsell suspended them). */
+  sinEscribir?: string | null;
   /** Paquete 1 F2: a full page; older messages can be loaded. */
   hayMas?: boolean;
   /** E6b: the store's profile, and whether it is open now (null: no hours loaded). */

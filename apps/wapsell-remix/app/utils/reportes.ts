@@ -14,16 +14,19 @@ export const REASONS = {
 } as const;
 export type Reason = keyof typeof REASONS;
 export type ReportKind = 'TIENDA' | 'PRODUCTO' | 'CHAT' | 'CREADOR';
+/** Whom a team reports from a chat has its own page, in the panel (OR-B4-067). */
+type AnyKind = ReportKind | 'PERSONA';
 
-const REASONS_OF: Readonly<Record<ReportKind, readonly Reason[]>> = {
+const REASONS_OF: Readonly<Record<AnyKind, readonly Reason[]>> = {
   TIENDA: ['ESTAFA', 'PROHIBIDO', 'SUPLANTACION', 'OFENSIVO', 'OTRO'],
   PRODUCTO: ['PROHIBIDO', 'ESTAFA', 'OFENSIVO', 'SUPLANTACION', 'OTRO'],
   CHAT: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'OTRO'],
   CREADOR: ['OFENSIVO', 'SUPLANTACION', 'ACOSO', 'ESTAFA', 'OTRO'],
+  PERSONA: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'SUPLANTACION', 'OTRO'],
 };
 
 /** The reasons to pick from, in the order they are offered. */
-export const reasonsOf = (kind: ReportKind) => REASONS_OF[kind].map((code) => ({ code, label: REASONS[code] }));
+export const reasonsOf = (kind: AnyKind) => REASONS_OF[kind].map((code) => ({ code, label: REASONS[code] }));
 
 /** Where the suspended one writes to if they think it is a mistake (as in the terms). */
 export const MODERATION_CONTACT = 'admin@wapsell.com';
