@@ -25,6 +25,7 @@ adb shell settings put global window_animation_scale 0
 adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
 
+failed=0
 for app in cliente:com.wapsell.app negocios:com.wapsell.negocios; do
   name="${app%%:*}"
   package="${app#*:}.prueba"
@@ -38,9 +39,11 @@ for app in cliente:com.wapsell.app negocios:com.wapsell.negocios; do
   adb logcat -d > "fotos/$name.log"
   if grep -E "FATAL EXCEPTION|Process: $package" "fotos/$name.log"; then
     echo "::error::$name closed by itself"
-    exit 1
+    failed=1
+    continue
   fi
   # Our own screen hands over to Chrome, which shows the site.
-  grep -q 'com.android.chrome' "fotos/$name.txt"
+  grep -q 'com.android.chrome' "fotos/$name.txt" || { echo "::error::$name does not show the site"; failed=1; }
   adb shell am force-stop com.android.chrome
 done
+exit "$failed"
