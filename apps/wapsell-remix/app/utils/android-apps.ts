@@ -5,9 +5,13 @@
  * The fingerprints are public; the keys are not here. Each app has two: the key it is uploaded with
  * and the one Google signs it with, which Play Console shows after the first upload.
  */
+/** The Owner's upload key, the same for both apps (`apps/android/crear-clave.ps1`). */
+const UPLOAD_KEY =
+  'B2:2A:3A:9D:5F:45:B0:11:25:38:54:7C:E0:70:BF:E5:04:0E:B0:5E:05:E5:46:9A:96:F6:48:B5:F9:C5:C2:D7';
+
 const APPS: { packageName: string; fingerprints: string[] }[] = [
-  { packageName: 'com.wapsell.app', fingerprints: [] },
-  { packageName: 'com.wapsell.negocios', fingerprints: [] },
+  { packageName: 'com.wapsell.app', fingerprints: [UPLOAD_KEY] },
+  { packageName: 'com.wapsell.negocios', fingerprints: [UPLOAD_KEY] },
 ];
 
 export function androidAssetLinks(apps = APPS) {
