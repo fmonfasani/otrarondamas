@@ -182,11 +182,11 @@ export async function action({ request }: ActionFunctionArgs) {
       const familiaId = String(form.get('familiaId') ?? '');
       if (!ids.length && !familiaId) return fail('Marcá al menos un producto.');
       if (ids.length > MAX_PICKED) return fail(`Se publican hasta ${MAX_PICKED} productos por vez.`);
-      const result = await apiRequest<{ actualizados: number }>(token, '/catalogo/productos/publicacion', {
+      const result = await apiRequest<{ actualizados: number; suspendidos?: number }>(token, '/catalogo/productos/publicacion', {
         method: 'POST',
         body: JSON.stringify(ids.length ? { ids, publicado } : { familiaId, publicado }),
       });
-      return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado) });
+      return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado, result.suspendidos) });
     }
     return fail('Acción desconocida.');
   } catch (error) {
@@ -570,6 +570,11 @@ export default function MercaderiaPage() {
                   <X size={18} aria-hidden="true" />
                 </Link>
               </div>
+              {editing?.suspendidoAt && (
+                <p className="ws-alert" role="alert">
+                  <b>Wapsell suspendió este producto.</b> No se ve en tu tienda y no se puede publicar. Motivo: {editing.suspensionMotivo}
+                </p>
+              )}
               <div className="ws-catalog__suggested-slot">
                 {!creating && editing && hasPriceToReview(editing) && (
                   <SuggestedPrice product={editing} canPrice={can.changePrices} busy={busy} />
@@ -625,6 +630,7 @@ export default function MercaderiaPage() {
 
 /** Where the product stands in the store: published (and featured) or not. */
 function StoreChip({ product }: { product: Product }) {
+  if (product.suspendidoAt) return <span className="ws-chip ws-chip--danger">Suspendido por Wapsell</span>;
   if (!product.activo) return <span className="ws-meta">—</span>;
   if (!product.publicado) return <span className="ws-chip ws-chip--muted">Sin publicar</span>;
   return (
@@ -754,24 +760,28 @@ function ProductForm({
 
 /**
  * OR-B4-046: what the store shows of the product. Each checkbox goes after a hidden "false", so
- * unticking it unpublishes; an inactive product cannot be published (the API refuses it too).
+ * unticking it unpublishes; an inactive product, or one Wapsell suspended (OR-B4-065), cannot be
+ * published (the API refuses it too).
  */
 function StoreFields({ product }: { product: Product | null }) {
+  const suspended = Boolean(product?.suspendidoAt);
   const inactive = product ? !product.activo : false;
+  const held = suspended || inactive;
+  const why = suspended ? 'Wapsell lo suspendió: por ahora no se puede publicar.' : 'Activá el producto para publicarlo.';
   return (
     <fieldset className="ws-new__group ws-catalog__store">
       <legend>En la tienda</legend>
       <input type="hidden" name="publicado" value="false" />
       <label className="ws-check">
-        <input type="checkbox" name="publicado" value="true" defaultChecked={product?.publicado ?? false} disabled={inactive} />
+        <input type="checkbox" name="publicado" value="true" defaultChecked={product?.publicado ?? false} disabled={held} />
         <span>
           <b>Publicado en la tienda</b>
-          <small>{inactive ? 'Activá el producto para publicarlo.' : 'Se ve y se puede pedir en tu tienda online.'}</small>
+          <small>{held ? why : 'Se ve y se puede pedir en tu tienda online.'}</small>
         </span>
       </label>
       <input type="hidden" name="destacado" value="false" />
       <label className="ws-check">
-        <input type="checkbox" name="destacado" value="true" defaultChecked={product?.destacado ?? false} disabled={inactive} />
+        <input type="checkbox" name="destacado" value="true" defaultChecked={product?.destacado ?? false} disabled={held} />
         <span>
           <b>Destacado</b>
           <small>Aparece primero en la tienda. Tiene que estar publicado.</small>

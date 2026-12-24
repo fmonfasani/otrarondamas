@@ -291,6 +291,7 @@ model Cliente {
   Comprador   Comprador? @relation(fields: [compradorId], references: [id])
 
   ValoracionPedido ValoracionPedido[]
+  Reporte          Reporte[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -367,6 +368,7 @@ model Conversation {
   Message                 Message[]
   ScheduledMessage        ScheduledMessage[]
   Poll                    Poll[]
+  Reporte                 Reporte[]
 
   @@unique([id, businessId])
   @@index([businessId, assignedUserId])
@@ -704,6 +706,11 @@ model Empresa {
   cuitValidadoAt          DateTime?
   /// OR-B4-058 rule 6: Businesses that existed before the rule never lose online orders for it.
   cuitExento              Boolean                   @default(false)
+  /// OR-B4-065: Wapsell suspended the store after a report. Its public store, products and new
+  /// orders stop; the panel and the orders in progress go on. Null: not suspended.
+  suspendidaAt            DateTime?
+  /// OR-B4-065: why, in plain words. The business reads it; it never says who reported.
+  suspensionMotivo        String?
   AuditLog                AuditLog[]
   Autorizacion            Autorizacion[]
   Caja                    Caja?
@@ -769,6 +776,7 @@ model Empresa {
   EquivalenciaCategoria   EquivalenciaCategoria[]
   CreatorBookmark         CreatorBookmark[]
   CreatorBlock            CreatorBlock[]
+  Reporte                 Reporte[]
   /// SSD-INV-QR-001: product identification, label printing and inventory by scanning.
   IdentificadorProducto   IdentificadorProducto[]
   TrabajoImpresion        TrabajoImpresion[]
@@ -1389,6 +1397,10 @@ model Producto {
   publicado               Boolean                   @default(false)
   /// Featured products go first in the store. Only a published product can be featured.
   destacado               Boolean                   @default(false)
+  /// OR-B4-065: Wapsell suspended this product after a report. It cannot be published until Wapsell
+  /// lifts it (CHECK Producto_suspendido). Null: not suspended.
+  suspendidoAt            DateTime?
+  suspensionMotivo        String?
   /// What the customer reads on the product page (OR-B4-046 rule 12).
   descripcion             String?
   /// SSD-CAT-ALTA-001 (D-ALTA-05 A): [{ nombre, valor }].
@@ -1429,6 +1441,7 @@ model Producto {
   OfertaProducto          OfertaProducto[]
 
   Favoritos             CompradorFavorito[]
+  Reporte               Reporte[]
   PropuestaCatalogoBase PropuestaCatalogoBase[]
   /// SSD-INV-QR-001: its Wapsell QR and extra codes, the labels printed, and inventory counts.
   IdentificadorProducto IdentificadorProducto[]
@@ -1846,6 +1859,8 @@ model User {
 
   UserCapability          UserCapability[]
   AliasHistorial          AliasHistorial[]
+  /// OR-B4-065: reports about this person's creator profile.
+  ReportesRecibidos       Reporte[]
   /// SSD-CRE-001 D-CRE-03 B: the person in businesses' chats as a person of the Red.
   MessagingParticipations ConversationParticipant[] @relation("ParticipantExternal")
   MessagingMessages       Message[]                 @relation("MessageExternalAuthor")
@@ -1912,6 +1927,9 @@ model Usuario {
   TrabajoImpresion                                 TrabajoImpresion[]
   SesionInventario                                 SesionInventario[]
   LecturaInventario                                LecturaInventario[]
+  /// OR-B4-065: reports this team member sent, and the ones they solved for Wapsell.
+  ReportesHechos                                   Reporte[]                @relation("Reporte_usuario")
+  ReportesResueltos                                Reporte[]                @relation("Reporte_resueltoPor")
 
   @@unique([businessId, id])
 }
@@ -2761,6 +2779,7 @@ model Comprador {
   Tokens            CompradorToken[]
   Favoritos         CompradorFavorito[]
   Direcciones       CompradorDireccion[]
+  Reporte           Reporte[]
 }
 
 /// OR-B4-054, fase 2b — the addresses a buyer saved («Casa», «Trabajo») to receive orders, in
@@ -3994,4 +4013,53 @@ model LecturaInventario {
 
   @@unique([businessId, claveIdempotencia])
   @@index([sesionId, createdAt])
+}
+
+/// OR-B4-065 «Reportar»: a person reports a store, a product, a chat with a store or a creator's
+/// profile, and Wapsell decides: suspend it or dismiss the report. Platform table (type P): the
+/// column is `comercioId`, not `businessId`, because the row is Wapsell's. Inside a business it is
+/// out of reach (db-roles/grants.sql) and nobody there learns who reported.
+model Reporte {
+  id             String        @id @default(uuid())
+  /// TIENDA | PRODUCTO | CHAT | CREADOR.
+  tipo           String
+  /// The store of a TIENDA, PRODUCTO or CHAT report.
+  comercioId     String?
+  productoId     String?
+  conversationId String?
+  /// The person whose creator profile was reported (CREADOR).
+  creadorId      String?
+  /// One of the reasons in moderation/report-rules.ts.
+  motivo         String
+  /// What the person wrote, 0-1000.
+  detalle        String        @default("")
+  /// A copy of what was reported as it was then, so a later edit does not hide it.
+  contenido      Json
+  /// Who reported: a buyer, a store's own customer or a team member. The buyer's id goes when
+  /// they delete their account.
+  compradorId    String?
+  clienteId      String?
+  usuarioId      String?
+  /// ABIERTO | SUSPENDIDO | DESCARTADO | RESTITUIDO.
+  estado         String        @default("ABIERTO")
+  /// The reason given when it was suspended (the reported one reads it), 0-500.
+  resolucion     String?
+  resueltoPorId  String?
+  resueltoAt     DateTime?
+  createdAt      DateTime      @default(now())
+  Empresa        Empresa?      @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  Producto       Producto?     @relation(fields: [comercioId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Conversation   Conversation? @relation(fields: [conversationId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Creador        User?         @relation(fields: [creadorId], references: [id], onDelete: Restrict)
+  Comprador      Comprador?    @relation(fields: [compradorId], references: [id], onDelete: SetNull)
+  Cliente        Cliente?      @relation(fields: [clienteId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario?      @relation("Reporte_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  ResueltoPor    Usuario?      @relation("Reporte_resueltoPor", fields: [resueltoPorId], references: [id], onDelete: Restrict)
+
+  @@index([estado, createdAt])
+  @@index([comercioId, estado])
+  @@index([creadorId, estado])
+  @@index([compradorId, createdAt])
+  @@index([clienteId, createdAt])
+  @@index([usuarioId, createdAt])
 }

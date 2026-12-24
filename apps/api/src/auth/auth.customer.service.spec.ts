@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthCustomerService } from './auth.customer.service';
@@ -14,15 +14,16 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
     nombre: 'Ana',
     fotoUrl: null,
   };
-  const setup = (existing: object | null, holder: object | null = null) => {
+  const setup = (existing: object | null, holder: object | null = null, suspended = false) => {
     const cliente = {
       findUnique: jest.fn().mockResolvedValue(holder),
       findFirst: jest.fn().mockResolvedValue(existing),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...existing, ...data })),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'new', ...data })),
     };
+    const empresa = { count: jest.fn().mockResolvedValue(suspended ? 1 : 0) };
     const service = new AuthCustomerService(
-      { cliente } as unknown as PrismaService,
+      { cliente, empresa } as unknown as PrismaService,
       {} as JwtService,
     );
     const issue = jest
@@ -99,6 +100,19 @@ describe('AuthCustomerService.loginWithGoogleInBusiness (ADR-IDN-007)', () => {
         }),
       }),
     );
+  });
+
+  it('OR-B4-065: a suspended store takes nobody new, and its customers still enter', async () => {
+    const newcomer = setup(null, null, true);
+    await expect(newcomer.service.loginWithGoogleInBusiness('biz', profile)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(newcomer.cliente.create).not.toHaveBeenCalled();
+
+    const known = { id: 'c1', activo: true, googleId: 'g-1', emailVerificadoAt: new Date() };
+    const customer = setup(known, null, true);
+    await customer.service.loginWithGoogleInBusiness('biz', profile);
+    expect(customer.issue).toHaveBeenCalled();
   });
 
   it('refuses a disabled account', async () => {

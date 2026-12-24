@@ -33,4 +33,10 @@
 .wcr-star { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .wcr-star[aria-pressed="true"] { color: var(--tone-yellow-fg); }
 .wcr-screen .chat-head__action select { border: 0; background: none; color: inherit; font: inherit; }
+@media (max-width: 650px) {
+  /* The bell alone opens the choices, so the business's name fits. */
+  .wcr-screen .chat-head__action:has(select) { position: relative; }
+  .wcr-screen .chat-head__action:has(select:focus-visible) { outline: 2px solid var(--action-primary); }
+  .wcr-screen .chat-head__action select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+}
 .wcr-react { width: 22px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; appearance: none; text-align: center; }

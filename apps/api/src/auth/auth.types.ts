@@ -84,6 +84,8 @@ export interface UserProfile extends AuthenticatedUser {
   fotoUrl: string | null;
   /** Profile photo (Owner, 2026-12-11): version of the stored copy, or null. */
   foto?: string | null;
+  /** OR-B4-065: Wapsell suspended the business's store, and why; null when it did not. */
+  suspension?: { desde: string; motivo: string } | null;
   metodoLogin: 'google' | 'password';
   createdAt: string;
   // Multi-business: list of companies the user has access to (fresh from DB)

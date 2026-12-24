@@ -9,6 +9,7 @@ import { JwtPayload, DossierStatus } from './auth.types';
 import { CustomerRegistrationDto } from './dto/customer-registration.dto';
 import { LoginDto } from './dto/login.dto';
 import { GoogleProfile } from './google.strategy';
+import { assertTakesCustomers } from '../moderation/suspension';
 
 /** 7A — the confirmation link of a store account lasts 3 days, like the buyer's. */
 const CONFIRM_TTL_MS = 3 * 24 * 3600 * 1000;
@@ -78,6 +79,8 @@ export class AuthCustomerService {
     if (existing?.emailVerificadoAt || (existing && !existing.passwordHash)) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);
     }
+
+    if (!existing) await assertTakesCustomers(this.prisma, companyId);
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const token = randomBytes(32).toString('base64url');
@@ -212,6 +215,7 @@ export class AuthCustomerService {
         });
       }
     } else {
+      await assertTakesCustomers(this.prisma, companyId);
       customer = await this.prisma.cliente.create({
         data: {
           businessId: companyId,

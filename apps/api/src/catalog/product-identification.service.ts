@@ -21,6 +21,7 @@ import {
   qrLabelCode,
   qrUrl,
 } from './product-identifiers';
+import { PUBLIC_PRODUCT } from '../moderation/suspension';
 
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
@@ -509,10 +510,10 @@ export class ProductIdentificationService {
   async publicTarget(companyId: string, token: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const qr = await db.identificadorProducto.findFirst({
-      where: { ...QR_ACTIVE, valor: token.toUpperCase() },
-      select: { Producto: { select: { id: true, activo: true, publicado: true } } },
+      where: { ...QR_ACTIVE, valor: token.toUpperCase(), Producto: PUBLIC_PRODUCT },
+      select: { productoId: true },
     });
-    if (!qr || !qr.Producto.activo || !qr.Producto.publicado) return { disponible: false as const };
-    return { disponible: true as const, productoId: qr.Producto.id };
+    if (!qr) return { disponible: false as const };
+    return { disponible: true as const, productoId: qr.productoId };
   }
 }

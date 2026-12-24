@@ -23,7 +23,7 @@
 .wc-page__lead { margin: 0 0 16px; color: var(--text-secondary); font-size: 14.5px; }
 .wc-empty { display: grid; justify-items: center; gap: 10px; margin: 32px auto; padding: 28px 20px; max-width: 440px; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); text-align: center; }
 .wc-empty svg { color: var(--action-primary); }
-.wc-empty h2 { margin: 0; font-size: 18px; }
+.wc-empty h1, .wc-empty h2 { margin: 0; font-size: 18px; }
 .wc-empty p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .wc-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--button-primary-bg); color: var(--button-primary-fg); font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .wc-button--ghost { border: 1px solid var(--border-default); background: var(--surface-card); color: var(--text-primary); }
@@ -59,3 +59,7 @@
   .wk-notice { left: 96px; bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .wk-notice__card { animation: none; } .wk-add__face { transition: none; } }
+
+/* OR-B4-065 — «Reportar» on the store, the product and the chat. */
+.wc-report { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-secondary); font-family: Inter, system-ui, sans-serif; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.wc-report:hover { color: var(--text-primary); text-decoration: underline; }

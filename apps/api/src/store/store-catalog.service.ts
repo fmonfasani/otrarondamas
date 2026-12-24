@@ -14,6 +14,7 @@ import { bestLinePrice } from '../offers/best-price';
 import { reservedByProduct } from '../inventory/reservations';
 import { unitListPrice } from '../catalog/presentations';
 import { fitToStock, type CartLineState } from './cart-stock';
+import { PUBLIC_PRODUCT } from '../moderation/suspension';
 
 /** Orders whose units count as sold: from confirmed on, and not cancelled or failed. */
 const SOLD_ORDER_STATES: EstadoPedido[] = [
@@ -97,7 +98,7 @@ export class StoreCatalogService {
     options: { hideOutOfStock: boolean; withSales: boolean },
   ): Promise<StoreRow[]> {
     const db = this.prismaFactory.forCompany(companyId);
-    const published = { activo: true, publicado: true };
+    const published = PUBLIC_PRODUCT;
     const since = new Date(Date.now() - BEST_SELLERS_DAYS * 24 * 60 * 60 * 1000);
     const [products, batches, photos, sales, orders] = await Promise.all([
       db.producto.findMany({
@@ -285,7 +286,7 @@ export class StoreCatalogService {
     const products = await db.producto.findMany({
       where: {
         id: { in: [...new Set(picks.map((p) => p.productoId))] },
-        ...(publicOnly ? { activo: true, publicado: true } : {}),
+        ...(publicOnly ? PUBLIC_PRODUCT : {}),
       },
       select: {
         id: true,
@@ -293,6 +294,7 @@ export class StoreCatalogService {
         unidadBase: true,
         activo: true,
         publicado: true,
+        suspendidoAt: true,
         familiaId: true,
         precioMinorista: true,
         precioMayorista: true,
@@ -349,7 +351,8 @@ export class StoreCatalogService {
         precioSinDescuento: reduced ? list.times(factor).toFixed(2) : null,
         stock: stock.get(product.id) ?? 0,
       };
-      return [{ line, sold: product.activo && (presentation?.activo ?? true) }];
+      const sold = product.activo && !product.suspendidoAt && (presentation?.activo ?? true);
+      return [{ line, sold }];
     });
     const fit = fitToStock(found.map(({ line, sold }) => ({ ...line, sold })));
     return found.map(({ line }, i) => ({ ...line, ...fit[i] }));
@@ -362,7 +365,7 @@ export class StoreCatalogService {
   async product(companyId: string, productId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const product = await db.producto.findFirst({
-      where: { id: productId, activo: true, publicado: true },
+      where: { id: productId, ...PUBLIC_PRODUCT },
       select: {
         id: true,
         nombre: true,

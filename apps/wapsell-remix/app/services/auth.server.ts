@@ -1,5 +1,6 @@
 import { REMEMBER_ME_MAX_AGE } from '../constants/auth';
 import { createCookieSessionStorage, redirect } from 'react-router';
+import { placeOf } from '../utils/request-place';
 import { getApiBaseUrl } from './api.server';
 
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -159,10 +160,8 @@ export function safeRedirectPath(value: unknown, fallback = '/panel'): string {
 
 /** Sends an anonymous or expired visitor to the login page, back to where they were going. */
 function loginRedirect(request: Request, clearSession: boolean, headers?: HeadersInit) {
-  const url = new URL(request.url);
-  const target = `${url.pathname}${url.search}`;
-  const lang = url.pathname.split('/')[1] === 'en' ? 'en' : 'es';
-  return redirect(`/${lang}/auth/login?redirectTo=${encodeURIComponent(target)}`, {
+  const lang = new URL(request.url).pathname.split('/')[1] === 'en' ? 'en' : 'es';
+  return redirect(`/${lang}/auth/login?redirectTo=${encodeURIComponent(placeOf(request))}`, {
     headers: clearSession ? headers : undefined,
   });
 }

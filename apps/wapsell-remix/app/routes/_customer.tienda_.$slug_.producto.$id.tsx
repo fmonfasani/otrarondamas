@@ -1,7 +1,8 @@
-import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useState } from 'react';
 import { announcePick } from '~/components/cart/CartNotice';
+import { ReportLink } from '~/components/customer/ReportLink';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -39,6 +40,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     whoIsIn(request, slug),
   ]);
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
+  // OR-B4-065: a suspended store shows no products; its page says why.
+  if (store.suspendida) throw redirect(`/tienda/${slug}`);
   if (!product) throw new Response('Producto no encontrado', { status: 404 });
   return data({ store, product, customer: customer ? { nombre: customer.nombre } : null }, withCookie(cookie));
 }
@@ -212,6 +215,7 @@ export default function ProductPage() {
                 <p>{product.descripcion}</p>
               </section>
             ) : null}
+            <ReportLink reported={{ tipo: 'PRODUCTO', tienda: store.slug, productoId: product.productoId }}>Reportar este producto</ReportLink>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 import { Clock3, MapPin, Phone, Search, X } from 'lucide-react';
+import { ReportLink } from '~/components/customer/ReportLink';
 import type { Suggestions } from '~/utils/store-browse';
 import { formatMoney } from '~/utils/format';
 
@@ -24,12 +25,17 @@ export function openNowLabel(open: boolean | null | undefined): string | null {
   return null;
 }
 
-/** The store's profile, in a sheet from the chat's header. Escape or ✕ close it. */
+/**
+ * The store's profile, in a sheet from the chat's header. Escape or ✕ close it. With `reportable`
+ * (there is something written), also «Reportar» (OR-B4-065).
+ */
 export function StoreProfile({
   name,
+  slug,
   profile,
+  reportable,
   onClose,
-}: Readonly<{ name: string; profile: StoreProfileData; onClose: () => void }>) {
+}: Readonly<{ name: string; slug: string; profile: StoreProfileData; reportable: boolean; onClose: () => void }>) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => panel.current?.focus(), []);
   const open = openNowLabel(profile.abiertoAhora);
@@ -72,6 +78,7 @@ export function StoreProfile({
           ) : null}
         </ul>
         {empty ? <p className="chat-profile__about">La tienda todavía no cargó sus datos.</p> : null}
+        {reportable ? <ReportLink reported={{ tipo: 'CHAT', tienda: slug }}>Reportar esta conversación</ReportLink> : null}
       </div>
     </div>
   );

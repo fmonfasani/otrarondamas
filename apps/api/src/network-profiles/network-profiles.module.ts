@@ -34,5 +34,7 @@ import { PublicProfileReader } from './public-profile.reader';
     CreatorDirectoryReader,
     CreatorDiscoveryService,
   ],
+  // OR-B4-065: a report copies the profile as anyone sees it.
+  exports: [PublicProfileReader],
 })
 export class NetworkProfilesModule {}

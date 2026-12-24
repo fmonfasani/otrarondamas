@@ -219,7 +219,12 @@ export class StoreService {
     // may also order what the Business shared in the chat (a chat checkout passes
     // catalogOnly: false), since the chat sells every active product.
     const products = await db.producto.findMany({
-      where: { id: { in: productIds }, activo: true, ...(catalogOnly ? { publicado: true } : {}) },
+      where: {
+        id: { in: productIds },
+        activo: true,
+        suspendidoAt: null,
+        ...(catalogOnly ? { publicado: true } : {}),
+      },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
     // F1c: the presentations asked for, active and of the same product (the scoped client only

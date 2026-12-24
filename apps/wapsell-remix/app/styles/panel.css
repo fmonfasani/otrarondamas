@@ -633,7 +633,7 @@
 .ws-bulkbar__count { font-size: 13px; }
 .ws-catalog__store { gap: var(--space-8); }
 .ws-catalog__store .ws-field__control { align-items: stretch; }
-.ws-catalog__store textarea { flex: 1 0 0; min-width: 1px; width: 100%; border: 0; outline: 0; padding: 0; background: transparent; resize: vertical; color: var(--text-primary); font: inherit; font-size: 14px; line-height: 1.45; }
+.ws-catalog__store textarea, .ws-field__control textarea { flex: 1 0 0; min-width: 1px; width: 100%; border: 0; outline: 0; padding: 0; background: transparent; resize: vertical; color: var(--text-primary); font: inherit; font-size: 14px; line-height: 1.45; }
 .ws-chip svg { vertical-align: -1px; }
 /* OR-B4-046 stage C1: markup, and the price to review after a new cost (D10). */
 .ws-catalog__markup { margin: calc(-1 * var(--space-4)) 0 0; font-size: 13px; color: var(--text-secondary); }
@@ -823,9 +823,16 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 }
 
 /* ---------------------------------------------- Legajo (RF-17) */
-.ws-dossier-notice { margin: var(--space-16) var(--space-16) 0; }
+.ws-panel .ws-dossier-notice { margin: 0 0 var(--space-24); }
+/* Over the inbox, which fills the screen: the notice takes its place at the top. On a phone, an open chat keeps the whole screen. */
+.ws-panel__main:has(.ws-inbox) > .ws-dossier-notice { margin: var(--space-12); }
+@media (max-width: 1023px) { .ws-panel__main:has(.ws-inbox.has-selection) > .ws-dossier-notice { display: none; } }
 .ws-dossier-notice__form { display: inline; }
 .ws-dossier-notice__form button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+/* OR-B4-065 — «Reportar a este creador», folded at the end of the showcase. */
+.ws-creator-report { width: 100%; }
+.ws-creator-report summary { padding: var(--space-8) 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ws-creator-report[open] summary { margin-bottom: var(--space-8); }
 .ws-panel__menu-link { display: block; padding: var(--space-8) 0; color: inherit; font-size: 14px; text-decoration: none; }
 .ws-panel__menu-link:hover { text-decoration: underline; }
 

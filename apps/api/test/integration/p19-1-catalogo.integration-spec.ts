@@ -261,7 +261,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [ids.C, ids.D], publicado: true })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 1 });
+    expect(res.body).toEqual({ actualizados: 1, suspendidos: 0 });
     expect((await flags(ids.C)).publicado).toBe(true);
     expect((await flags(ids.D)).publicado).toBe(false);
   });
@@ -270,7 +270,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [ids.A, ids.B, ids.C], publicado: false })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 3 });
+    expect(res.body).toEqual({ actualizados: 3, suspendidos: 0 });
     expect(await flags(ids.B)).toEqual({ activo: true, publicado: false, destacado: false });
     const trail = await auditOf(ids.B);
     expect(trail.at(-1)).toMatchObject({
@@ -286,14 +286,14 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'stock')
       .send({ familiaId, publicado: true })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 2 });
+    expect(res.body).toEqual({ actualizados: 2, suspendidos: 0 });
     for (const id of [ids.F, ids.G]) {
       expect((await auditOf(id)).map((a) => a.accion)).toEqual(['PRODUCTO_PUBLICADO']);
     }
     const again = await api('post', '/catalogo/productos/publicacion', 'stock')
       .send({ familiaId, publicado: true })
       .expect(200);
-    expect(again.body).toEqual({ actualizados: 0 });
+    expect(again.body).toEqual({ actualizados: 0, suspendidos: 0 });
   });
 
   it('asks for the products or a category, not both and not neither', async () => {
@@ -308,7 +308,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [otherProduct], publicado: false })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 0 });
+    expect(res.body).toEqual({ actualizados: 0, suspendidos: 0 });
     expect((await flags(otherProduct)).publicado).toBe(true);
   });
 

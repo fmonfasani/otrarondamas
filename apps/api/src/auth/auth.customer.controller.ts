@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   InternalServerErrorException,
   NotFoundException,
@@ -98,8 +99,8 @@ export class AuthCustomerController {
     try {
       return await this.authCustomerService.register(companyId, dto, slug);
     } catch (error: unknown) {
-      // Re-throw BadRequestException (email already exists, etc.)
-      if (error instanceof BadRequestException) {
+      // What the person can act on: the email already exists, the store is suspended…
+      if (error instanceof HttpException) {
         throw error;
       }
       // Prisma constraint violations or FK failures → 400 BadRequest

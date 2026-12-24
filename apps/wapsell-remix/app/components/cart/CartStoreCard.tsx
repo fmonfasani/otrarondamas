@@ -124,9 +124,10 @@ function CartStoreFoot({ group, payTo, leaving, onPay, onClear }: FootProps) {
     );
   }
   if (lineas.some((line) => line.estado !== 'OK')) {
+    const nothingLeft = lineas.every((line) => line.estado !== 'OK');
     return (
       <div className="wk-store__foot">
-        <p>Hay productos que hoy no se pueden comprar. Sacalos para seguir.</p>
+        <p>{(nothingLeft && hoy?.noCobra) || 'Hay productos que hoy no se pueden comprar. Sacalos para seguir.'}</p>
         <button type="button" className="wc-button" onClick={onClear}>
           Quitar lo que no hay
         </button>

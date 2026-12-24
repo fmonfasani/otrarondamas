@@ -113,6 +113,8 @@ export async function storeAuth(
     };
   }
   if (response.status === 404) return { ok: false, message: 'Esta tienda no existe.' };
+  // OR-B4-065: a suspended store takes no new customers, and the API says so in plain words.
+  if (response.status === 409 && typeof payload.message === 'string') return { ok: false, message: payload.message };
   return { ok: false, message: 'No pudimos completar el ingreso. Probá de nuevo en unos minutos.' };
 }
 

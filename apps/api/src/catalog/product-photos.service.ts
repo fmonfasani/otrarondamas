@@ -20,6 +20,7 @@ import {
   reorder,
   sniffPhoto,
 } from './product-photos';
+import { PUBLIC_PRODUCT } from '../moderation/suspension';
 
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
@@ -221,7 +222,7 @@ export class ProductPhotosService {
       where: {
         id: photoId,
         productoId: productId,
-        ...(options.publishedOnly ? { Producto: { activo: true, publicado: true } } : {}),
+        ...(options.publishedOnly ? { Producto: PUBLIC_PRODUCT } : {}),
       },
       select: { storageKey: true, mimeType: true },
     });

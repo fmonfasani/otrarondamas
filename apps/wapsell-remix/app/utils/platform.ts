@@ -204,4 +204,8 @@ export function monthChange(current: number, previous: number) {
 export const AUDIT_ACTIONS: Record<string, string> = {
   PLATFORM_VIEW: 'Abrió el negocio',
   PLATFORM_CREATE: 'Creó el negocio',
+  PLATFORM_SUSPENDIO_TIENDA: 'Suspendió la tienda',
+  PLATFORM_LEVANTO_SUSPENSION_TIENDA: 'Levantó la suspensión de la tienda',
+  PLATFORM_SUSPENDIO_PRODUCTO: 'Suspendió un producto',
+  PLATFORM_LEVANTO_SUSPENSION_PRODUCTO: 'Levantó la suspensión de un producto',
 };

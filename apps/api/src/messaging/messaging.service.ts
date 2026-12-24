@@ -47,6 +47,13 @@ import {
 import { contactOf } from '../negocio/negocio.service';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { OPEN_STATES } from '../orders/order-states';
+import {
+  PUBLIC_PRODUCT,
+  STORE_CANNOT_CONTACT,
+  STORE_CANNOT_WRITE,
+  STORE_ON,
+} from '../moderation/suspension';
 
 /**
  * Read-only access to every conversation of the Business without being a participant
@@ -510,6 +517,10 @@ export class MessagingService {
       });
     const found = await existing();
     if (found) return { conversationId: found.conversationId, nueva: false };
+    const open = await this.prisma.empresa.count({
+      where: { id: context.businessId, ...STORE_ON },
+    });
+    if (!open) throw new ForbiddenException(STORE_CANNOT_CONTACT);
     const recent = await this.prisma.conversationAssociation.count({
       where: {
         businessId: context.businessId,
@@ -582,6 +593,7 @@ export class MessagingService {
       async (tx) => {
         const conversation = await tx.conversation.findFirst({
           where: { id: conversationId, businessId: context.businessId, deletedAt: null },
+          include: { Empresa: { select: { suspendidaAt: true } } },
         });
         if (!conversation) throw new NotFoundException('Conversación no encontrada');
         const participant = await this.assertActiveParticipant(tx, conversationId, context);
@@ -624,6 +636,10 @@ export class MessagingService {
         );
         if (existing) {
           return this.assertSameContentOrConflict(existing, content, replyToMessageId);
+        }
+        const suspendedAt = conversation.Empresa.suspendidaAt;
+        if (suspendedAt && context.userId) {
+          await this.assertSuspendedStoreMayWrite(tx, conversation, suspendedAt);
         }
 
         const last = await tx.message.findFirst({
@@ -677,6 +693,36 @@ export class MessagingService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+  }
+
+  /**
+   * OR-B4-065 — the team of a suspended store answers, but does not start: outside the team it
+   * writes only to someone with an order in progress, or who wrote after the suspension.
+   */
+  private async assertSuspendedStoreMayWrite(
+    tx: Prisma.TransactionClient,
+    { id: conversationId, businessId }: { id: string; businessId: string },
+    suspendedAt: Date,
+  ) {
+    const outsiders = await tx.conversationParticipant.findMany({
+      where: { conversationId, businessId, userId: null },
+      select: { customerId: true },
+    });
+    if (outsiders.length === 0) return;
+    const wrote = await tx.message.count({
+      where: {
+        conversationId,
+        businessId,
+        deletedAt: null,
+        createdAt: { gt: suspendedAt },
+        OR: [{ authorCustomerId: { not: null } }, { authorExternalUserId: { not: null } }],
+      },
+    });
+    const customers = outsiders.flatMap(({ customerId }) => customerId ?? []);
+    const orders = await tx.pedido.count({
+      where: { businessId, clienteId: { in: customers }, estado: { in: [...OPEN_STATES] } },
+    });
+    if (wrote + orders === 0) throw new ForbiddenException(STORE_CANNOT_WRITE);
   }
 
   /**
@@ -1383,11 +1429,16 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     const business = await this.prisma.empresa.findUnique({
       where: { id: context.businessId },
-      select: { configuracion: true },
+      select: { configuracion: true, suspendidaAt: true },
     });
     const contact = contactOf(business?.configuracion ?? null);
     const { horario } = autoRepliesOf(business?.configuracion ?? null);
-    return { ...contact, abiertoAhora: isOpenAt(horario, new Date()) };
+    return {
+      ...contact,
+      // OR-B4-065: a suspended store keeps where to find it, not what it says about itself.
+      ...(business?.suspendidaAt ? { descripcion: '' } : {}),
+      abiertoAhora: isOpenAt(horario, new Date()),
+    };
   }
 
   /**
@@ -1402,7 +1453,7 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.customerId) throw new ForbiddenException('Solo para clientes');
     const product = await this.prisma.producto.findFirst({
-      where: { id: productoId, businessId: context.businessId, activo: true, publicado: true },
+      where: { id: productoId, businessId: context.businessId, ...PUBLIC_PRODUCT },
       select: { id: true, nombre: true, precioMinorista: true },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
@@ -2821,7 +2872,7 @@ export class MessagingService {
     const context = await this.resolveContext(auth);
     if (!context.userId) throw new ForbiddenException('Solo el equipo comparte productos');
     const product = await this.prisma.producto.findFirst({
-      where: { id: productoId, businessId: context.businessId, activo: true },
+      where: { id: productoId, businessId: context.businessId, activo: true, suspendidoAt: null },
       select: { id: true, nombre: true, precioMinorista: true },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');

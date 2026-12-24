@@ -182,8 +182,10 @@ function SignIn({
   store,
   google,
   buyerName,
-}: Readonly<{ store: { nombre: string; slug: string }; google: boolean; buyerName: string | null }>) {
+}: Readonly<{ store: { nombre: string; slug: string; suspendida?: boolean }; google: boolean; buyerName: string | null }>) {
   const result = useActionData<typeof action>();
+  // OR-B4-065: a suspended store takes no new customers; the ones it has still come in.
+  const closed = store.suspendida === true;
   const navigation = useNavigation();
   const [params] = useSearchParams();
   const busy = navigation.state !== 'idle';
@@ -195,11 +197,15 @@ function SignIn({
     <>
       <div className="account-intro">
         <span className="eyebrow">TIENDA {store.nombre.toUpperCase()}</span>
-        <h1>Ingresá para comprar.</h1>
-        <p>Con tu cuenta confirmás pedidos, tu carrito queda guardado y seguís tus compras.</p>
+        <h1>{closed ? 'Esta tienda está suspendida.' : 'Ingresá para comprar.'}</h1>
+        <p>
+          {closed
+            ? 'Por ahora no suma clientes nuevos. Si ya tenés una cuenta acá, ingresá para ver tus pedidos.'
+            : 'Con tu cuenta confirmás pedidos, tu carrito queda guardado y seguís tus compras.'}
+        </p>
       </div>
       <div className="entry">
-        {buyerName ? (
+        {buyerName && !closed ? (
           <a className="entry-google entry-buyer" href={`/tienda/${store.slug}/cuenta/comprador${back}`}>
             Continuar como {buyerName.split(' ')[0]}
           </a>
@@ -207,7 +213,7 @@ function SignIn({
         {params.get('error') === 'sesion' ? (
           <output className="form-error">Tu sesión en esta tienda terminó. Ingresá de nuevo.</output>
         ) : null}
-        {params.get('error') === 'comprador' ? (
+        {params.get('error') === 'comprador' && !closed ? (
           <output className="form-error">No pudimos entrar con tu cuenta de Wapsell. Probá de nuevo.</output>
         ) : null}
         {params.get('error') === 'confirmar' ? (
@@ -237,18 +243,20 @@ function SignIn({
               {result?.intent === 'login' ? <output className="form-error">{result.message}</output> : null}
               <button className="submit-order" type="submit" disabled={busy}>Ingresar</button>
             </Form>
-            <Form method="post" className="checkout-form account-card" aria-labelledby="register-title">
-              <h2 id="register-title">Soy nuevo</h2>
-              <input type="hidden" name="intent" value="register" />
-              <input type="hidden" name="volver" value={volver} />
-              <label>Nombre<input name="nombre" required minLength={2} autoComplete="name" /></label>
-              <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-              <label>Contraseña <span>(mínimo 8 caracteres)</span><input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
-              {result?.intent === 'register' ? (
-                <output className={'pending' in result && result.pending ? 'form-success' : 'form-error'}>{result.message}</output>
-              ) : null}
-              <button className="submit-order submit-order--dark" type="submit" disabled={busy}>Crear cuenta</button>
-            </Form>
+            {closed ? null : (
+              <Form method="post" className="checkout-form account-card" aria-labelledby="register-title">
+                <h2 id="register-title">Soy nuevo</h2>
+                <input type="hidden" name="intent" value="register" />
+                <input type="hidden" name="volver" value={volver} />
+                <label>Nombre<input name="nombre" required minLength={2} autoComplete="name" /></label>
+                <label>Email<input name="email" type="email" required autoComplete="email" /></label>
+                <label>Contraseña <span>(mínimo 8 caracteres)</span><input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
+                {result?.intent === 'register' ? (
+                  <output className={'pending' in result && result.pending ? 'form-success' : 'form-error'}>{result.message}</output>
+                ) : null}
+                <button className="submit-order submit-order--dark" type="submit" disabled={busy}>Crear cuenta</button>
+              </Form>
+            )}
           </div>
         </details>
         <nav className="entry-others" aria-label="Otros accesos">

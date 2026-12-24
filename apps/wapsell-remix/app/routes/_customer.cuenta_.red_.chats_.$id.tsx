@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData } from 'react-router';
-import { Archive, ArrowLeft, BellOff, Bell, Paperclip, Pin, SendHorizontal, Star } from 'lucide-react';
+import { Archive, ArrowLeft, BellOff, Bell, Flag, Paperclip, Pin, SendHorizontal, Star } from 'lucide-react';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { ReactionChips } from '~/components/chat/MessageActions';
 import { QUICK_REACTIONS } from '~/utils/messaging';
 import { useLiveSource, useLiveUpdates, useTabVisible } from '~/hooks/useLiveUpdates';
 import { inboxTime } from '~/utils/chat-inbox';
+import { reportHref } from '~/utils/reportes';
 import {
   attachmentView,
   MUTE_CHOICES,
@@ -207,6 +208,11 @@ export default function CreatorChat() {
                 </select>
               </label>
             )}
+            {mensajes.length > 0 ? (
+              <Link className="chat-head__action" to={reportHref({ tipo: 'CHAT', conversacionId: id })} aria-label="Reportar este chat">
+                <Flag size={16} aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         </header>
 

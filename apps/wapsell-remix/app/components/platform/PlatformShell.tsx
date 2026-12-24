@@ -8,6 +8,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/actividad', 'Actividad'],
   ['/uso', 'Uso de funciones'],
   ['/negocios', 'Negocios'],
+  ['/reportes', 'Reportes'],
   ['/desarrollo', 'Gestión de Desarrollo'],
   ['/auditoria', 'Auditoría'],
   ['/diseno', 'Diseño'],
@@ -15,7 +16,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/catalogos-base-propuestas', 'Propuestas'],
 ];
 
-/** Frame of Wapsell platform administration (OR-B4-020, OR-B4-038): read-only for now. */
+/** Frame of Wapsell platform administration (OR-B4-020, OR-B4-038). */
 export function PlatformShell({
   title,
   subtitle,
@@ -45,8 +46,9 @@ export function PlatformShell({
           <div className="mt-auto rounded-xl bg-[color:var(--background-default)] p-4">
             <p className="text-xs font-semibold text-[color:var(--text-secondary)]">Todo queda registrado</p>
             <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-              Totales por negocio, sin datos de sus clientes. Abrir o crear un negocio queda en
-              Auditoría; cada cambio de un ticket, en su historial.
+              Totales por negocio, sin datos de sus clientes; de un chat, solo lo que alguien
+              reportó. Abrir, crear o suspender un negocio queda en Auditoría; cada cambio de un
+              ticket, en su historial.
             </p>
           </div>
         </aside>
