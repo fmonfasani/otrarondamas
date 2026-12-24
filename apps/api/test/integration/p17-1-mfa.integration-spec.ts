@@ -165,9 +165,13 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     await enrol('admin');
     const { ticket } = (await login('admin').expect(200)).body;
     await request(BASE).post('/auth/mfa/verificar').send({ ticket, codigo: '000000' }).expect(401);
-    // The enrolment used the current step: it is not accepted again; the next one is, once.
-    const used = codeAt(secrets.admin, now());
-    const next = codeAt(secrets.admin, now() + 1);
+    // The step the enrolment used is not accepted again; the next one is, once. Read from the
+    // factor and not from the clock, which may have moved on to the next step meanwhile.
+    const { lastStep } = await prisma.mfaFactor.findUniqueOrThrow({
+      where: { usuarioId: people.admin.usuarioId },
+    });
+    const used = codeAt(secrets.admin, lastStep);
+    const next = codeAt(secrets.admin, lastStep + 1);
     if (used !== next) {
       await request(BASE).post('/auth/mfa/verificar').send({ ticket, codigo: used }).expect(401);
     }
