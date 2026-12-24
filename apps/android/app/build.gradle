@@ -1,0 +1,86 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Both apps show the live site: what is published there reaches them without a new version.
+def site = 'app.wapsell.com'
+def keyFile = System.getenv('ANDROID_KEYSTORE_FILE')
+
+android {
+    namespace = 'com.wapsell.android'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 36
+        // Google Play only takes a number higher than the last one it received.
+        versionCode = (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
+        versionName = "1.0.${versionCode}"
+        manifestPlaceholders = [site: site]
+        resValue 'string', 'asset_statements', """[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://${site}\\"}}]"""
+    }
+
+    buildFeatures {
+        resValues = true
+    }
+
+    // The package names can never change once uploaded (approved by the Owner, 2026-12-24).
+    flavorDimensions = ['app']
+    productFlavors {
+        cliente {
+            dimension = 'app'
+            applicationId = 'com.wapsell.app'
+            resValue 'string', 'start_url', "https://${site}/inicio?source=android"
+        }
+        negocios {
+            dimension = 'app'
+            applicationId = 'com.wapsell.negocios'
+            resValue 'string', 'start_url', "https://${site}/panel?source=android"
+        }
+    }
+
+    signingConfigs {
+        if (keyFile) {
+            subida {
+                storeFile = file(keyFile)
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // It lives next to the one from Google Play.
+            applicationIdSuffix = '.prueba'
+        }
+        release {
+            minifyEnabled = false
+            if (keyFile) {
+                signingConfig = signingConfigs.subida
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+        // The version is pinned on purpose; the picture of the launcher is made per density below.
+        disable 'GradleDependency', 'AndroidGradlePluginVersion', 'NewerVersionAvailable'
+    }
+}
+
+// app/gradle.lockfile holds the exact version of everything the apps carry.
+// After changing a dependency: gradle :app:dependencies --write-locks
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

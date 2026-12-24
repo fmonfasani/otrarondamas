@@ -1,0 +1,113 @@
+name: Android apps
+
+# The two apps for Google Play (apps/android). A pull request builds the test ones and opens them
+# in a simulated phone. The ones to upload are signed by hand from «Run workflow», on main.
+on:
+  pull_request:
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_VERSION: '9.9.4'
+  GRADLE_SHA256: 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b'
+  ANDROID_VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  prueba:
+    name: Build and open the test apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - &gradle
+        name: Install Gradle
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 -o gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          echo "${GRADLE_SHA256}  gradle.zip" | sha256sum -c -
+          unzip -q gradle.zip
+          echo "${RUNNER_TEMP}/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - name: Build and review
+        run: gradle --no-daemon --console=plain assembleDebug lintClienteDebug lintNegociosDebug
+      - name: What was built
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)"
+          check() {
+            local apk="$1" package="$2" info
+            info="$("$tools/aapt2" dump badging "$apk")"
+            grep -E "^(package|application-label:|targetSdk|minSdk)" <<< "$info"
+            grep -q "name='$package'" <<< "$info"
+            grep -q "targetSdkVersion:'36'" <<< "$info"
+          }
+          check app/build/outputs/apk/cliente/debug/app-cliente-debug.apk com.wapsell.app.prueba
+          check app/build/outputs/apk/negocios/debug/app-negocios-debug.apk com.wapsell.negocios.prueba
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apps-de-prueba
+          path: apps/android/app/build/outputs/apk/*/debug/*.apk
+          retention-days: 14
+      - name: Open them in a simulated phone
+        run: bash abrir-en-telefono.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: apps/android/fotos
+          if-no-files-found: ignore
+          retention-days: 14
+
+  firmar:
+    name: Sign the apps for Google Play
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: prueba
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Holds the signing key; only main reaches it.
+    environment: google-play
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - *gradle
+      - name: Build and sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: wapsell
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/subida.p12
+        run: |
+          test -n "$KEYSTORE" || { echo '::error::The signing key is not loaded yet.'; exit 1; }
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          base64 -d <<< "$KEYSTORE" > "$ANDROID_KEYSTORE_FILE"
+          gradle --no-daemon --console=plain bundleRelease assembleRelease
+      - name: Who signed them
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)"
+          for apk in app/build/outputs/apk/*/release/*.apk; do
+            "$tools/apksigner" verify --print-certs "$apk" | grep 'SHA-256 digest'
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apps-para-google-play
+          path: |
+            apps/android/app/build/outputs/bundle/*Release/*.aab
+            apps/android/app/build/outputs/apk/*/release/*.apk
+          retention-days: 14
