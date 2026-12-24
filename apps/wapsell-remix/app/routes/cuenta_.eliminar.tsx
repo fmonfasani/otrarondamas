@@ -67,6 +67,11 @@ export default function DeleteAccount() {
         negocio lo conserva por obligación fiscal.
       </p>
       <p>Si tenés un pedido en curso, esperá a que termine o cancelalo antes.</p>
+      <p>
+        <b>¿Es la cuenta con la que trabajás en un negocio (Wapsell Negocios)?</b> Pedinos que la
+        borremos escribiendo a <a href="mailto:admin@wapsell.com">admin@wapsell.com</a> desde el
+        email de la cuenta.
+      </p>
 
       {email ? (
         <Form method="post" className="ws-form">
