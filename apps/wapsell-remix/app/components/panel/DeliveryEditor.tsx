@@ -85,7 +85,7 @@ export function DeliveryEditor({ data }: Readonly<{ data: DeliveryPanel }>) {
       {data.puedeEditar ? (
         <div className="ws-location__actions">
           <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
-            {busy ? 'Guardando…' : 'Guardar envíos y retiro'}
+            {busy ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </div>
       ) : (
