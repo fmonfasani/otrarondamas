@@ -153,6 +153,9 @@ describe('Explorar — los negocios de Wapsell', () => {
       abiertoAhora: null,
       ofertas: 1,
     });
+    // Owner 2026-12-25: every store card shows the store's own logo; without one set, the
+    // card draws its initials on the default palette, never a product photo.
+    expect(almacen.marca).toMatchObject({ logo: null, paleta: { id: 'naranja' } });
     expect(res.body.rubros).toContain('Almacén');
   });
 

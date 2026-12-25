@@ -17,11 +17,11 @@ import {
   UtensilsCrossed,
   Wine,
 } from 'lucide-react';
+import { StoreLogo } from '~/components/brand/StoreLogo';
 import { OpenNow } from '~/components/explorer/ExplorerCards';
-import { fold, storeCover, storeLine, type ExplorerStore } from '~/utils/explorer';
+import { fold, storeLine, type ExplorerStore } from '~/utils/explorer';
 import { distanceLabel } from '~/utils/map';
 import { ratingsHeadline } from '~/utils/ratings';
-import { storeMark } from '~/utils/store';
 
 /** P02 components (Wapsell_Cliente_02 v2 · Componentes_por_contexto), on the Design System tokens. */
 
@@ -131,12 +131,11 @@ function DeliveryModes({ envio, retiro }: Readonly<{ envio: boolean; retiro: boo
  * it delivers. OR-B4-064: all real, and what the store does not have is not on the card.
  */
 export function StoreRowCard({ store, km }: Readonly<{ store: ExplorerStore; km: number | null }>) {
-  const cover = storeCover(store);
   const stars = store.valoracion ? ratingsHeadline({ promedio: store.valoracion.promedio, cantidad: store.valoracion.opiniones }) : null;
   return (
     <Link to={`/tienda/${store.slug}`} className="wt-card">
       <span className="wt-card__media">
-        {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="wx-store__mark">{storeMark(store.nombre)}</span>}
+        <StoreLogo store={store} size={64} />
       </span>
       <span className="wt-card__body">
         <b className="wt-card__name">{store.nombre}</b>
@@ -160,11 +159,10 @@ export function StoreRowCard({ store, km }: Readonly<{ store: ExplorerStore; km:
 
 /** Compact store tile for rails (favourites, most ordered). */
 export function StoreTile({ store }: Readonly<{ store: ExplorerStore }>) {
-  const cover = storeCover(store);
   return (
     <Link to={`/tienda/${store.slug}`} className="wt-tilecard">
       <span className="wt-tilecard__logo">
-        {cover ? <img src={cover} alt="" loading="lazy" /> : <span>{storeMark(store.nombre)}</span>}
+        <StoreLogo store={store} size={56} />
       </span>
       <b>{store.nombre}</b>
     </Link>
