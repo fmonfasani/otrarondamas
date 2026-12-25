@@ -1,5 +1,6 @@
 import { Form, useRevalidator } from 'react-router';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Camera } from 'lucide-react';
 import { MAX_PHOTOS, PHOTO_MAX_SIDE, panelPhotoSrc, type ProductPhoto } from '~/utils/catalog';
 
 const ACTION = '/panel/mercaderia/fotos';
@@ -60,11 +61,24 @@ export function ProductPhotos({ productId, photos, canEdit }: Readonly<{ product
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const room = MAX_PHOTOS - photos.length;
 
+  const camera = useRef<HTMLInputElement>(null);
+
   const upload = async (event: FormEvent<HTMLFormElement>) => {
     const input = event.currentTarget.elements.namedItem('archivo') as HTMLInputElement | null;
     const files = [...(input?.files ?? [])];
     if (!files.length) return;
     event.preventDefault();
+    await send(files, input);
+  };
+
+  /** A photo taken with the phone's camera goes up right away, like a chosen one. */
+  const takePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const files = [...(input.files ?? [])];
+    if (files.length) await send(files, input);
+  };
+
+  const send = async (files: File[], input: HTMLInputElement | null) => {
     setBusy(true);
     setNotice(null);
     let added = 0;
@@ -121,9 +135,16 @@ export function ProductPhotos({ productId, photos, canEdit }: Readonly<{ product
           <input type="hidden" name="intent" value="upload" />
           <input type="hidden" name="productoId" value={productId} />
           <input type="file" name="archivo" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Elegir fotos" />
-          <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
-            {busy ? 'Subiendo…' : 'Subir fotos'}
-          </button>
+          <div className="ws-photos__buttons">
+            <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
+              {busy ? 'Subiendo…' : 'Subir fotos'}
+            </button>
+            {/* Owner 2026-12-25: take the photo with the camera, not only choose a file. */}
+            <button className="ws-button ws-button--outline ws-button--auto" type="button" disabled={busy} onClick={() => camera.current?.click()}>
+              <Camera size={18} aria-hidden="true" /> Sacar foto
+            </button>
+            <input ref={camera} className="ws-sr-only" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true" onChange={takePhoto} />
+          </div>
           <small className="ws-field__hint">
             JPG, PNG o WebP. Hasta {MAX_PHOTOS} por producto: {room === 1 ? 'queda 1 lugar' : `quedan ${room} lugares`}.
           </small>
