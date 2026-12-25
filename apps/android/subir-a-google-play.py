@@ -10,11 +10,23 @@ Uses the Google Play Developer API with the service account key in GOOGLE_PLAY_S
 import json
 import os
 import sys
+from pathlib import Path
 
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 TRACK = "internal"
+PACKAGES = {"com.wapsell.app", "com.wapsell.negocios"}
+# Only the bundles Gradle builds in this folder are uploaded.
+BUNDLES = (Path(__file__).resolve().parent / "app" / "build" / "outputs" / "bundle").resolve()
+
+
+def checked_bundle(raw: str) -> Path:
+    """The .aab, only if it is one of the bundles built here (no other path is read)."""
+    path = Path(raw).resolve()
+    if path.suffix != ".aab" or not path.is_relative_to(BUNDLES) or not path.is_file():
+        raise SystemExit(f"No es un .aab armado en {BUNDLES}: {raw}")
+    return path
 
 
 def release_body(version_code: int, notes: str) -> dict:
@@ -43,7 +55,7 @@ def check(response, what: str):
     return response.json() if response.content else {}
 
 
-def upload(session, package: str, aab_path: str, notes: str) -> int:
+def upload(session, package: str, aab_path: Path, notes: str) -> int:
     edit = check(session.post(f"{API}/{package}/edits"), "abrir la edición")["id"]
     base = f"{API}/{package}/edits/{edit}"
     try:
@@ -75,7 +87,10 @@ def main(argv: list[str]) -> int:
     if len(argv) != 4:
         print(__doc__)
         return 2
-    package, aab_path, notes = argv[1:]
+    package, raw_path, notes = argv[1:]
+    if package not in PACKAGES:
+        raise SystemExit(f"Paquete desconocido: {package}")
+    aab_path = checked_bundle(raw_path)
     key = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "").strip()
     if not key:
         print("::notice::La llave de Google Play no está cargada: subí los .aab a mano.")

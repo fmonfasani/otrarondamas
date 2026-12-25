@@ -126,7 +126,7 @@ jobs:
             echo '::notice::La llave de Google Play no está cargada: los .aab quedan en «apps-para-google-play» para subirlos a mano.'
             exit 0
           fi
-          python3 -m pip install --quiet --disable-pip-version-check google-auth==2.63.7 requests==2.34.2
+          python3 -m pip install --quiet --disable-pip-version-check --only-binary :all: google-auth==2.63.7 requests==2.34.2
           # A merge commit says «Merge pull request #N from …»; its PR title is the next line.
           notes="$(awk 'NF { l[++n] = $0 } END { print (n > 1 && l[1] ~ /^Merge pull request/) ? l[2] : l[1] }' <<< "$NOTES")"
           python3 subir-a-google-play.py com.wapsell.app app/build/outputs/bundle/clienteRelease/*.aab "$notes"
