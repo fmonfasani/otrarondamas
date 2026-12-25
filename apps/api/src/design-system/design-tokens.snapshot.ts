@@ -88,7 +88,7 @@ export const BASELINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ['--radius-modal', '20px'],
   ['--radius-pill', '28px'],
   ['--radius-button', '999px'],
-  ['--font-sans', '\'Inter\', ui-sans-serif, system-ui, -apple-system, \'Segoe UI\', sans-serif'],
+  ['--font-sans', "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"],
   ['--metric-card-padding', '20px'],
   ['--metric-card-gap', 'var(--space-16)'],
   ['--metric-card-icon-size', '48px'],
