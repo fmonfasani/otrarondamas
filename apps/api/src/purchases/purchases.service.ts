@@ -67,6 +67,17 @@ export function supplierPaymentMethod(dto: {
  * OR-B4-052: the supplier's CUIT is kept as its 11 digits and its check digit is verified; an empty
  * one clears it. Fields that were not sent stay as they are.
  */
+/**
+ * The expected reception date arrives as the web's date field sends it ("2026-12-30", no time),
+ * which the DTO accepts as an ISO date but Prisma rejects for a DateTime column. Turned into a
+ * Date here; an empty value clears it.
+ */
+export function expectedReceptionDate(value: string | null | undefined): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value.trim() === '') return null;
+  return new Date(value);
+}
+
 function supplierTaxData(dto: { cuit?: string }): { cuit?: string | null } {
   if (dto.cuit === undefined) return {};
   const cuit = normalizeCuit(dto.cuit);
@@ -228,7 +239,7 @@ export class PurchasesService {
       usuarioId: userId,
       estado: 'BORRADOR',
       total,
-      fechaRecepcionEsperada: dto.fechaRecepcionEsperada,
+      fechaRecepcionEsperada: expectedReceptionDate(dto.fechaRecepcionEsperada),
       CompraItem: {
         create: items,
       },
@@ -360,7 +371,7 @@ export class PurchasesService {
         data: {
           ...(dto.proveedorId ? { proveedorId: dto.proveedorId } : {}),
           ...(dto.fechaRecepcionEsperada !== undefined
-            ? { fechaRecepcionEsperada: dto.fechaRecepcionEsperada }
+            ? { fechaRecepcionEsperada: expectedReceptionDate(dto.fechaRecepcionEsperada) }
             : {}),
           ...(lines ? { total: lines.total } : {}),
         },
