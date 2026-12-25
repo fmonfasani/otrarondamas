@@ -256,7 +256,7 @@ export default function Ajustes() {
           </fieldset>
           {notice('business')}
           {business.puedeEditar && (
-            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar datos</button>
+            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar cambios</button>
           )}
         </Form>
       </section>
@@ -299,7 +299,7 @@ export default function Ajustes() {
           </fieldset>
           {notice('payment-discounts')}
           {business.puedeEditarPrecios && (
-            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar descuentos</button>
+            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar cambios</button>
           )}
         </Form>
       </section>
@@ -325,7 +325,7 @@ export default function Ajustes() {
             </fieldset>
             {notice('discount-cap')}
             {editDiscountCap && (
-              <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar tope</button>
+              <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar cambios</button>
             )}
           </Form>
         </section>
@@ -359,8 +359,8 @@ export default function Ajustes() {
             </ol>
             <small className="ws-meta">Para borrar una, dejá vacíos su título y su texto. Se guardan hasta 50.</small>
             {notice('quick-replies')}
-            <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
-              Guardar respuestas
+            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
+              Guardar cambios
             </button>
           </Form>
         </section>
@@ -428,8 +428,8 @@ export default function Ajustes() {
               </table>
             </fieldset>
             {notice('auto-replies')}
-            <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
-              Guardar mensajes automáticos
+            <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
+              Guardar cambios
             </button>
           </Form>
         </section>
@@ -517,7 +517,7 @@ export default function Ajustes() {
                 <small className="ws-meta">Fuera de plazo solo el Owner o un administrador la registra, con un motivo.</small>
               </label>
               {notice('returns')}
-              <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>Guardar plazo</button>
+              <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar cambios</button>
             </Form>
           ) : (
             <p className="ws-meta">Se aceptan devoluciones hasta {plazoDias} días después de la venta.</p>

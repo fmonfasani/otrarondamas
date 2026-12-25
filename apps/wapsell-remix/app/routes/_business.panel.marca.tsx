@@ -25,7 +25,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return data(await apiRequest<BrandPanel>(token, '/negocio/marca'));
 }
 
-type ActionResult = { ok: boolean; message: string };
+type ActionResult = { ok: boolean; message: string; intent: string };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -37,9 +37,9 @@ export async function action({ request }: ActionFunctionArgs) {
         maxTotalSize: LOGO_UPLOAD_MAX_BYTES + 1024 * 1024,
       }).catch(() => null)
     : await request.formData();
-  const answer = (ok: boolean, message: string) => data<ActionResult>({ ok, message }, { status: ok ? 200 : 400 });
+  const intent = String(form?.get('intent') ?? 'upload');
+  const answer = (ok: boolean, message: string) => data<ActionResult>({ ok, message, intent }, { status: ok ? 200 : 400 });
   if (!form) return answer(false, 'El logo puede pesar hasta 2 MB.');
-  const intent = String(form.get('intent') ?? '');
   try {
     if (intent === 'upload') {
       const file = form.get('archivo');
@@ -101,6 +101,11 @@ export default function BrandPage() {
   const [shape, setShape] = useState<LogoShape>(generated?.forma ?? 'CIRCULO');
   const uploadedSrc = data.logo?.tipo === 'IMAGEN' ? panelLogoUrl(data.logo.version) : null;
   const disabled = !data.puedeEditar || busy;
+  // Each section says, under its own button, whether it was saved.
+  const notice = (...intents: string[]) =>
+    result && intents.includes(result.intent) ? (
+      <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>
+    ) : null;
 
   return (
     <div className="ws-page">
@@ -113,9 +118,6 @@ export default function BrandPage() {
       </div>
       <SectionTabs />
 
-      {result && (
-        <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>
-      )}
       {!data.puedeEditar && <p className="ws-meta">Solo el Owner cambia la marca del negocio.</p>}
 
       <div className="ws-brand">
@@ -142,10 +144,11 @@ export default function BrandPage() {
                 ))}
               </fieldset>
               {data.puedeEditar && (
-                <button className="ws-button ws-button--auto" type="submit" disabled={busy || paletteId === data.paleta.id}>
-                  Usar estos colores
+                <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
+                  Guardar cambios
                 </button>
               )}
+              {notice('palette')}
             </Form>
           </section>
 
@@ -162,7 +165,7 @@ export default function BrandPage() {
                 </span>
               </label>
               {data.puedeEditar && (
-                <button className="ws-button ws-button--auto" type="submit" disabled={busy}>Subir logo</button>
+                <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Subir logo</button>
               )}
             </Form>
 
@@ -194,11 +197,12 @@ export default function BrandPage() {
                 </div>
               </fieldset>
               {data.puedeEditar && (
-                <button className="ws-button ws-button--auto" type="submit" disabled={busy || !text.trim()}>
+                <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy || !text.trim()}>
                   Usar este logo
                 </button>
               )}
             </Form>
+            {notice('upload', 'generate', 'remove-logo')}
 
             {data.logo && data.puedeEditar && (
               <Form method="post">
@@ -230,8 +234,9 @@ export default function BrandPage() {
                 </label>
               </fieldset>
               {data.puedeEditar && (
-                <button className="ws-button ws-button--auto" type="submit" disabled={busy}>Guardar comprobantes</button>
+                <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Guardar cambios</button>
               )}
+              {notice('documents')}
             </Form>
             <p className="ws-meta">Facturas: llegan cuando Wapsell facture con ARCA; van a usar este mismo diseño.</p>
           </section>
