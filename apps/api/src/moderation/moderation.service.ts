@@ -36,6 +36,7 @@ const REPORT = {
   comercioId: true,
   productoId: true,
   creadorId: true,
+  reportadoId: true,
   motivo: true,
   detalle: true,
   contenido: true,
@@ -50,6 +51,16 @@ const REPORT = {
   },
   Comprador: { select: { nombre: true, email: true } },
   Cliente: { select: { nombre: true, email: true } },
+  Reportado: {
+    select: {
+      nombre: true,
+      email: true,
+      compradorId: true,
+      suspendidoAt: true,
+      suspensionMotivo: true,
+      Comprador: { select: { email: true, suspendidoAt: true, suspensionMotivo: true } },
+    },
+  },
   Usuario: { select: { nombre: true, email: true, Empresa: { select: { nombre: true } } } },
   ResueltoPor: { select: { nombre: true } },
 } satisfies Prisma.ReporteSelect;
@@ -77,6 +88,18 @@ function subjectToday(row: Row) {
       enlace: alias && `/@/${alias}`,
       suspendido: profile?.estado === 'SUSPENDIDO',
       motivo: profile?.suspensionMotivo ?? null,
+    };
+  }
+  if (row.Reportado) {
+    const { nombre, Comprador } = row.Reportado;
+    const suspended = Comprador?.suspendidoAt ? Comprador : row.Reportado;
+    return {
+      sobre,
+      nombre,
+      tienda: null,
+      enlace: null,
+      suspendido: suspended.suspendidoAt !== null,
+      motivo: suspended.suspensionMotivo,
     };
   }
   const store = row.Empresa as NonNullable<Row['Empresa']>;
@@ -125,7 +148,7 @@ const already = () => new ConflictException('Ese reporte ya se resolvió. Actual
 
 /**
  * OR-B4-065 — Wapsell's side of the reports: what was reported, together when it is about the same
- * store, product or creator, and the two answers, suspend or dismiss (and lifting a suspension).
+ * store, product, creator or customer, and the two answers, suspend or dismiss (and lifting a suspension).
  * The reported one reads the reason and never who reported: a business's audit trail and the
  * emails carry no name and no text of the reports. Platform-wide (system client, ADR-DAT-019
  * allowlist), only behind PlatformAdminGuard.
@@ -244,6 +267,8 @@ export class ModerationService {
           ...(at ? { publicado: false, destacado: false } : {}),
         },
       });
+    } else if (sobre === 'CLIENTE') {
+      await this.setCustomerSuspended(tx, id, { suspendidoAt: at, suspensionMotivo });
     } else {
       // The account may have been deleted meanwhile: an anonymous profile stays as it is.
       await tx.networkProfile.updateMany({
@@ -255,7 +280,25 @@ export class ModerationService {
     }
   }
 
-  /** The business's own audit trail (its Owner reads it). A creator has none: the report keeps it. */
+  /**
+   * OR-B4-067 — a buyer is suspended once, for the chats of every store; whoever has no Wapsell
+   * account, in the store where they are a customer. Lifting it clears both: they may have joined
+   * that customer to a new account meanwhile.
+   */
+  private async setCustomerSuspended(
+    tx: Prisma.TransactionClient,
+    id: string,
+    data: { suspendidoAt: Date | null; suspensionMotivo: string | null },
+  ) {
+    const { count } = await tx.comprador.updateMany({ where: { id }, data });
+    if (count > 0 && data.suspendidoAt) return;
+    await tx.cliente.updateMany({ where: { OR: [{ id }, { compradorId: id }] }, data });
+  }
+
+  /**
+   * The business's own audit trail (its Owner reads it). A person has none, and a business does not
+   * hear what became of whom it reported: the report keeps it.
+   */
   private async record(
     tx: Prisma.TransactionClient,
     adminId: string,
@@ -263,7 +306,7 @@ export class ModerationService {
     action: 'SUSPENDIO' | 'LEVANTO_SUSPENSION',
     why: string | null,
   ) {
-    if (!report.comercioId) return;
+    if (!report.comercioId || report.tipo === 'PERSONA') return;
     const product = report.tipo === 'PRODUCTO' ? report.Producto : null;
     await tx.auditLog.create({
       data: {
@@ -281,36 +324,38 @@ export class ModerationService {
     });
   }
 
-  /** The store's Owners, or the creator, hear it by email. A failed email changes nothing. */
+  /** The store's Owners, or the person, hear it by email. A failed email changes nothing. */
   private async tell(
     report: Row,
     write: (name: string, store: string | null) => { subject: string; html: string },
   ) {
     const { nombre, tienda } = subjectToday(report);
     const mail = write(nombre, tienda);
-    const people = report.comercioId
-      ? await this.prisma.user.findMany({
-          where: {
-            Membership: {
-              some: { businessId: report.comercioId, role: 'OWNER', status: 'ACTIVE' },
-            },
-          },
-          select: { email: true },
-        })
-      : await this.prisma.user.findMany({
-          where: {
-            id: report.creadorId as string,
-            NetworkProfile: { estado: { not: 'ANONIMIZADO' } },
-          },
-          select: { email: true },
-        });
-    for (const { email } of people) {
+    for (const email of await this.toTell(report)) {
       try {
         await this.email.send(email, mail.subject, mail.html);
       } catch (error) {
         this.logger.warn(`moderation email failed: ${(error as Error).message}`);
       }
     }
+  }
+
+  private async toTell(report: Row): Promise<string[]> {
+    if (report.Reportado) {
+      const { email, Comprador } = report.Reportado;
+      return [Comprador?.email ?? email ?? ''].filter(Boolean);
+    }
+    const people = await this.prisma.user.findMany({
+      where: report.creadorId
+        ? { id: report.creadorId, NetworkProfile: { estado: { not: 'ANONIMIZADO' } } }
+        : {
+            Membership: {
+              some: { businessId: report.comercioId as string, role: 'OWNER', status: 'ACTIVE' },
+            },
+          },
+      select: { email: true },
+    });
+    return people.map(({ email }) => email);
   }
 
   /** A file named in a report's copy, while the store or the person keeps it. */

@@ -125,6 +125,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
       conversationId: null,
       messages: [],
       bloqueada: false,
+      sinEscribir: null,
       perfil: NO_PROFILE,
     });
   });
@@ -218,6 +219,7 @@ describe('STORE-V1-04 — customer chat in a Business store', () => {
       conversationId: null,
       messages: [],
       bloqueada: false,
+      sinEscribir: null,
       perfil: NO_PROFILE,
     });
   });

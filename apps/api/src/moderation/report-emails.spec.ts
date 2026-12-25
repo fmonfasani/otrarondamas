@@ -41,6 +41,12 @@ describe('the emails of a report (OR-B4-065)', () => {
     expect(html).toContain('terminá los pedidos en curso');
   });
 
+  it('tells a customer that only the chats close (OR-B4-067)', () => {
+    const { subject, html } = suspendedEmail('CLIENTE', 'Ana', null, 'Insultó a un vendedor');
+    expect(subject).toBe('Wapsell suspendió la cuenta de Ana');
+    expect(html).toContain('podés seguir comprando');
+  });
+
   it('says what comes back when the suspension is lifted', () => {
     expect(liftedEmail('PRODUCTO', 'Yerba', 'Kiosco Sol').html).toContain('volver a publicarlo');
     expect(liftedEmail('CREADOR', '@lucia', null).html).toContain('Tu perfil quedó privado');

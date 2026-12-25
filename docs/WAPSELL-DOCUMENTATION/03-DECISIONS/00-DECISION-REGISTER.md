@@ -1517,3 +1517,23 @@ is not allowed.
 - Both show the live site full screen (Trusted Web Activity, `apps/android`), so a change in the site reaches them without a new version.
 - The signing key is the Owner's. It is kept by the Owner and in the `google-play` environment of GitHub, never in the repository.
 - Google Play first, iOS afterwards. This entry does not prove publication.
+
+### OR-B4-067 — A business reports and blocks a person — 2026-12-24
+
+**Status:** APPROVED — OWNER RULING. Asked: "¿Hago «Reportar» y «Bloquear» clientes en «Wapsell Negocios» de esa manera?". Answer
+(verbatim): "si, hacé Reportar y Bloquear clientes en Wapsell Negocios".
+
+What was approved, as it was put to the Owner:
+
+- Two buttons in the chat, «Reportar» and «Bloquear», the same way as in the buyer's app (OR-B4-065).
+- The report reaches Wapsell.
+- A blocked customer can no longer write to that business and is not notified. Their orders in progress go on as normal.
+
+How it is built (engineering choices within that ruling):
+
+- It covers whoever the business writes to from outside its team: customers and creators.
+- Whoever attends the chat, or the Owner or an Admin, can block and unblock. The audit trail keeps who did it.
+- The team cannot write to a blocked person either, until it unblocks them.
+- A blocked person who opens the chat sees that they cannot write there for now, never that they were blocked.
+- From the console Wapsell can suspend a reported customer: they cannot write to any store, and can still buy.
+- This entry does not prove implementation.

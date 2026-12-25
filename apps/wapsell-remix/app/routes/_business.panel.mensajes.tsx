@@ -16,12 +16,14 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
-import { Archive, ArchiveRestore, BellOff, ChevronDown, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
+import { Archive, ArchiveRestore, Ban, BellOff, ChevronDown, Flag, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
 import { ArrowLeft, Bell, Camera, ChartBar, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
 import { initials } from '~/components/panel/AppShell';
 import { formatMoney } from '~/utils/format';
 import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
+import { BlockedPersonBar, BlockedPersonMark } from '~/components/chat/BlockedPerson';
+import { everyoneBlocked, outsidersOf, personHref } from '~/utils/chat-people';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import {
@@ -626,6 +628,7 @@ export default function MessagesPage() {
                             <UserCheck size={12} aria-hidden="true" /> {conversation.asignadoA.nombre.split(' ')[0]}
                           </span>
                         ) : null}
+                        {everyoneBlocked(conversation) ? <BlockedPersonMark /> : null}
                         {isMuted(conversation) ? <BellOff size={14} className="ws-conv__icon" aria-label="Silenciado" /> : null}
                         {conversation.fijado ? <Pin size={14} className="ws-conv__icon" aria-label="Fijado" /> : null}
                         {unread > 0 ? (
@@ -815,7 +818,9 @@ function Thread({
 
   const pending =
     sender.state !== 'idle' && sender.formData?.get('intent') === 'send' ? String(sender.formData?.get('content') ?? '').trim() : '';
-  const canSend = conversation.viewerAccess.canSend;
+  // OR-B4-067: nobody writes to whoever the business blocked.
+  const blocked = everyoneBlocked(conversation);
+  const canSend = conversation.viewerAccess.canSend && !blocked;
   // Composer stage 2: the chat's polls, by the message that carries each.
   const { polls } = useLoaderData<typeof loader>();
   const pollOf = useMemo(() => new Map(polls.map((p) => [p.messageId, p])), [polls]);
@@ -925,10 +930,22 @@ function Thread({
             <span className="chat-head__status is-typing">{typingLabel(conversation, typing)}</span>
           ) : (
             <span className={`chat-head__status${online ? ' is-online' : ''}`}>
-              {contactStatus(conversation, presence) || conversationSubtitle(conversation)}
+              {blocked ? 'Bloqueaste a esta persona' : contactStatus(conversation, presence) || conversationSubtitle(conversation)}
             </span>
           )}
         </span>
+        {outsidersOf(conversation).length > 0 ? (
+          <div className="chat-head__actions">
+            <Link className="chat-head__action" to={personHref(conversation.id, 'reportar')} aria-label="Reportar">
+              <Flag size={16} aria-hidden="true" />
+            </Link>
+            {blocked ? null : (
+              <Link className="chat-head__action" to={personHref(conversation.id, 'bloquear')} aria-label="Bloquear">
+                <Ban size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        ) : null}
       </header>
 
       <div className="chat-wall-wrap">
@@ -1037,6 +1054,7 @@ function Thread({
       ) : null}
       {canSend && editing ? <ComposerContext kind="edit" who="" text={shortText(editing.content)} onClose={stopEdit} /> : null}
 
+      {blocked ? <BlockedPersonBar conversation={conversation} /> : null}
       {canSend ? (
         <Composer
           replyToId={replyTo?.id ?? null}
@@ -1054,7 +1072,8 @@ function Thread({
           customerName={customerName}
           lang={lang}
         />
-      ) : (
+      ) : null}
+      {canSend || blocked ? null : (
         <p className="ws-composer ws-composer--readonly">
           <Eye size={16} aria-hidden="true" /> Estás viendo esta conversación sin participar en ella. Solo lectura.
         </p>
@@ -2121,7 +2140,7 @@ function ForwardDialog({
   const [chosen, setChosen] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
   const [clientMessageId] = useState(newClientMessageId);
-  const targets = conversations.filter((c) => c.viewerAccess.canSend && matchesSearch(c, filter));
+  const targets = conversations.filter((c) => c.viewerAccess.canSend && !everyoneBlocked(c) && matchesSearch(c, filter));
   const done = forward.state === 'idle' && forward.data?.ok;
   useEffect(() => {
     const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose();

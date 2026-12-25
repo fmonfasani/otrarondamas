@@ -267,6 +267,9 @@ model Cliente {
   emailTokenHash          String?                   @unique
   emailTokenVenceAt       DateTime?
   razonSocial             String?
+  /// OR-B4-067 — Wapsell suspended this person from the chats, after a team's report. They still buy.
+  suspendidoAt            DateTime?
+  suspensionMotivo        String?
   Cart                    Cart[]
   CheckoutPedido          CheckoutPedido[]
   CustomerLabelAssignment CustomerLabelAssignment[]
@@ -291,8 +294,11 @@ model Cliente {
   Comprador   Comprador? @relation(fields: [compradorId], references: [id])
 
   ValoracionPedido ValoracionPedido[]
-  Reporte          Reporte[]
+  Reporte          Reporte[]          @relation("Reporte_cliente")
+  /// OR-B4-067 — reports a team made about this customer.
+  Reportado        Reporte[]          @relation("Reporte_reportado")
   TiendaBloqueada  TiendaBloqueada[]
+  PersonaBloqueada PersonaBloqueada[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -779,6 +785,7 @@ model Empresa {
   CreatorBlock            CreatorBlock[]
   Reporte                 Reporte[]
   TiendaBloqueada         TiendaBloqueada[]
+  PersonaBloqueada PersonaBloqueada[]
   /// SSD-INV-QR-001: product identification, label printing and inventory by scanning.
   IdentificadorProducto   IdentificadorProducto[]
   TrabajoImpresion        TrabajoImpresion[]
@@ -1874,6 +1881,8 @@ model User {
   MessagingPreferences    ConversationPreference[]  @relation("PreferenceExternal")
   MessagingPollVotes      PollVote[]                @relation("PollVoteExternal")
   MessagingReactions      Reaction[]                @relation("ReactionExternal")
+  /// OR-B4-067 — the businesses that blocked this person as a creator.
+  PersonaBloqueada PersonaBloqueada[]
 }
 
 model Usuario {
@@ -2777,6 +2786,9 @@ model Comprador {
   /// (confirmed with this account's password or an email link). With it, one login offers
   /// «comprar» or «trabajar». The buyer session never opens the panel.
   userId            String?              @unique
+  /// OR-B4-067 — Wapsell suspended this person from every chat. They still buy.
+  suspendidoAt      DateTime?
+  suspensionMotivo  String?
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   User              User?                @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -4029,14 +4041,16 @@ model LecturaInventario {
 /// out of reach (db-roles/grants.sql) and nobody there learns who reported.
 model Reporte {
   id             String        @id @default(uuid())
-  /// TIENDA | PRODUCTO | CHAT | CREADOR.
+  /// TIENDA | PRODUCTO | CHAT | CREADOR | PERSONA (whom a team reports from a chat).
   tipo           String
-  /// The store of a TIENDA, PRODUCTO or CHAT report.
+  /// The store of a TIENDA, PRODUCTO or CHAT report; the one that reports, in PERSONA.
   comercioId     String?
   productoId     String?
   conversationId String?
-  /// The person whose creator profile was reported (CREADOR).
+  /// The person whose creator profile was reported (CREADOR), or a creator in a chat (PERSONA).
   creadorId      String?
+  /// The customer a team reported (PERSONA).
+  reportadoId    String?
   /// One of the reasons in moderation/report-rules.ts.
   motivo         String
   /// What the person wrote, 0-1000.
@@ -4060,13 +4074,15 @@ model Reporte {
   Conversation   Conversation? @relation(fields: [conversationId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Creador        User?         @relation(fields: [creadorId], references: [id], onDelete: Restrict)
   Comprador      Comprador?    @relation(fields: [compradorId], references: [id], onDelete: SetNull)
-  Cliente        Cliente?      @relation(fields: [clienteId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Cliente        Cliente?      @relation("Reporte_cliente", fields: [clienteId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Reportado      Cliente?      @relation("Reporte_reportado", fields: [reportadoId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Usuario        Usuario?      @relation("Reporte_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
   ResueltoPor    Usuario?      @relation("Reporte_resueltoPor", fields: [resueltoPorId], references: [id], onDelete: Restrict)
 
   @@index([estado, createdAt])
   @@index([comercioId, estado])
   @@index([creadorId, estado])
+  @@index([reportadoId, estado])
   @@index([compradorId, createdAt])
   @@index([clienteId, createdAt])
   @@index([usuarioId, createdAt])
@@ -4089,4 +4105,21 @@ model TiendaBloqueada {
   @@unique([compradorId, comercioId])
   @@unique([clienteId, comercioId])
   @@index([comercioId])
+}
+
+/// OR-B4-067 «Bloquear» from the business's side: a customer of the business, or a creator (a
+/// person), who can no longer write to it. One of the two (CHECK in the migration).
+model PersonaBloqueada {
+  id         String   @id @default(uuid())
+  businessId String
+  clienteId  String?
+  personaId  String?
+  createdAt  DateTime @default(now())
+  Empresa    Empresa  @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  Cliente    Cliente? @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Persona    User?    @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@unique([clienteId, businessId])
+  @@unique([personaId, businessId])
+  @@index([businessId])
 }

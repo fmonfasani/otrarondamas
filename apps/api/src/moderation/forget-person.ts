@@ -4,8 +4,8 @@ import { withoutTheirWords, type ReportCopy } from './report-copy';
 /**
  * OR-B4-065 — a person deletes their account (CompradorService.deleteAccount, inside its
  * transaction). The reports they sent stay without what they wrote in them, and nobody can tell
- * they were theirs. The reports about them as a creator keep no copy of their profile, and the
- * open ones are closed: nothing is left to suspend.
+ * they were theirs. The reports about them, as a creator or as a customer, keep no copy of their
+ * profile nor of their chat, and the open ones are closed: nothing is left to suspend.
  */
 export async function forgetPersonInReports(
   tx: Prisma.TransactionClient,
@@ -28,7 +28,9 @@ export async function forgetPersonInReports(
   }
   await tx.reporte.updateMany({ where: sent, data: { detalle: '' } });
 
-  const about = { creadorId: { in: person.persons } };
+  const about = {
+    OR: [{ creadorId: { in: person.persons } }, { reportadoId: { in: person.clienteIds } }],
+  };
   await tx.reporte.updateMany({ where: about, data: { contenido: { borrado: true } } });
   await tx.reporte.updateMany({
     where: { ...about, estado: 'ABIERTO' },

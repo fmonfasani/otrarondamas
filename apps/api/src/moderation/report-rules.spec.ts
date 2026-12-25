@@ -14,6 +14,8 @@ const target = (tipo: string, extra: object = {}) => ({
   comercioId: null,
   productoId: null,
   creadorId: null,
+  reportadoId: null,
+  Reportado: null,
   ...extra,
 });
 
@@ -61,7 +63,22 @@ describe('«Reportar»: the rules (OR-B4-065)', () => {
     expect(product).toEqual({ sobre: 'PRODUCTO', id: 'p1' });
     expect(reportsAbout(product)).toEqual({ tipo: 'PRODUCTO', productoId: 'p1' });
     const creator = subjectOf(target('CREADOR', { creadorId: 'u1' }));
-    expect(reportsAbout(creator)).toEqual({ tipo: 'CREADOR', creadorId: 'u1' });
+    expect(reportsAbout(creator)).toEqual({ creadorId: 'u1' });
+  });
+
+  it('knows whom a team reported from a chat (OR-B4-067)', () => {
+    const inChat = { comercioId: 'e1', conversationId: 'c1' };
+    const creator = target('PERSONA', { ...inChat, creadorId: 'u1' });
+    expect(subjectOf(creator)).toEqual({ sobre: 'CREADOR', id: 'u1' });
+    const customer = (compradorId: string | null) =>
+      subjectOf(target('PERSONA', { ...inChat, reportadoId: 'k1', Reportado: { compradorId } }));
+    expect(customer(null)).toEqual({ sobre: 'CLIENTE', id: 'k1' });
+    // The same buyer in two stores is one person.
+    expect(customer('b1')).toEqual({ sobre: 'CLIENTE', id: 'b1' });
+    expect(reportsAbout(customer('b1'))).toEqual({
+      tipo: 'PERSONA',
+      Reportado: { OR: [{ id: 'b1' }, { compradorId: 'b1' }] },
+    });
   });
 
   it('asks Wapsell for a reason that explains the suspension', () => {

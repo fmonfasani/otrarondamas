@@ -17,10 +17,22 @@ export type LoyaltyLevel = 'NUEVO' | 'FRECUENTE' | 'VIP';
  * Staff-facing view of a Cliente: never the credentials a store customer signs in with
  * (`passwordHash`, `googleId`). Every response of this service goes through it.
  */
-export function toCustomerView<T extends { passwordHash?: unknown; googleId?: unknown }>(
-  customer: T,
-) {
-  const { passwordHash: _passwordHash, googleId: _googleId, ...view } = customer;
+export function toCustomerView<
+  T extends {
+    passwordHash?: unknown;
+    googleId?: unknown;
+    suspendidoAt?: unknown;
+    suspensionMotivo?: unknown;
+  },
+>(customer: T) {
+  const {
+    passwordHash: _passwordHash,
+    googleId: _googleId,
+    // OR-B4-067: between Wapsell and that person; the store does not read it.
+    suspendidoAt: _suspendidoAt,
+    suspensionMotivo: _suspensionMotivo,
+    ...view
+  } = customer;
   return view;
 }
 

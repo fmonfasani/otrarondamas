@@ -33,7 +33,10 @@ export type CreatorCopy = {
 
 export type ChatCopy = {
   mensajes: Array<{
-    /** PERSONA: whoever reported. TIENDA: the store's team. AVISO: the system. OTRA: someone else. */
+    /**
+     * PERSONA: the customer or the creator whose chat it is, who reports it (CHAT) or whom the team
+     * reports (PERSONA). TIENDA: the store's team. AVISO: the system. OTRA: someone else.
+     */
     de: 'PERSONA' | 'TIENDA' | 'AVISO' | 'OTRA';
     texto: string | null;
     fecha: string;
@@ -41,7 +44,7 @@ export type ChatCopy = {
   }>;
 };
 
-/** What is left of the profile of a creator who deleted their account. */
+/** What is left of what a person wrote, or of their profile, once they deleted their account. */
 export type GoneCopy = { borrado: true };
 
 export type ReportCopy = StoreCopy | ProductCopy | CreatorCopy | ChatCopy | GoneCopy;

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatDateTime, formatMoney } from '~/utils/format';
-import { AUTHORS, type ChatCopy, type CreatorCopy, type ProductCopy, type ReportCopy, type StoreCopy } from '~/utils/moderation';
+import { authorText, type ChatCopy, type CreatorCopy, type ProductCopy, type Report, type ReportCopy, type StoreCopy } from '~/utils/moderation';
 
 const photo = 'max-h-48 rounded-xl border border-[color:var(--border-default)] object-contain';
 const soft = 'text-sm text-[color:var(--text-secondary)]';
@@ -10,13 +10,13 @@ const GONE = 'Foto (si no se ve, ya la borraron)';
  * OR-B4-065 — what the person was looking at when they reported it, even if it was changed since.
  * `files` is where its photos and files are asked for.
  */
-export function ReportCopyView({ copy, files }: Readonly<{ copy: ReportCopy; files: string }>) {
-  return <div className="mt-2 grid gap-2 rounded-xl bg-[color:var(--background-default)] p-4 text-sm">{shown(copy, files)}</div>;
+export function ReportCopyView({ copy, files, tipo = 'CHAT' }: Readonly<{ copy: ReportCopy; files: string; tipo?: Report['tipo'] }>) {
+  return <div className="mt-2 grid gap-2 rounded-xl bg-[color:var(--background-default)] p-4 text-sm">{shown(copy, files, tipo)}</div>;
 }
 
-function shown(copy: ReportCopy, files: string): ReactNode {
-  if ('borrado' in copy) return <p>Esa persona borró su cuenta y con ella lo que había en su perfil.</p>;
-  if ('mensajes' in copy) return <Chat copy={copy} files={files} />;
+function shown(copy: ReportCopy, files: string, tipo: Report['tipo']): ReactNode {
+  if ('borrado' in copy) return <p>Esa persona borró su cuenta y con ella lo que se había reportado.</p>;
+  if ('mensajes' in copy) return <Chat copy={copy} files={files} tipo={tipo} />;
   if ('fotos' in copy) return <Product copy={copy} files={files} />;
   if ('alias' in copy) return <Creator copy={copy} />;
   return <Store copy={copy} files={files} />;
@@ -79,7 +79,7 @@ function Creator({ copy }: Readonly<{ copy: CreatorCopy }>) {
   );
 }
 
-function Chat({ copy, files }: Readonly<{ copy: ChatCopy; files: string }>) {
+function Chat({ copy, files, tipo }: Readonly<{ copy: ChatCopy; files: string; tipo: Report['tipo'] }>) {
   return (
     <>
       <p className={soft}>Los últimos mensajes, como estaban al reportarlo.</p>
@@ -88,7 +88,7 @@ function Chat({ copy, files }: Readonly<{ copy: ChatCopy; files: string }>) {
           // The copy never changes, so its place in the list names each message.
           <li key={`${message.fecha}-${index}`} className="grid gap-1">
             <span className={soft}>
-              <b>{AUTHORS[message.de]}</b> · {formatDateTime(message.fecha)}
+              <b>{authorText(message.de, tipo)}</b> · {formatDateTime(message.fecha)}
             </span>
             {message.texto ? <span className="whitespace-pre-line break-words">{message.texto}</span> : null}
             {message.archivos.map((file) => (

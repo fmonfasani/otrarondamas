@@ -9,6 +9,7 @@ import { QUICK_REACTIONS } from '~/utils/messaging';
 import { useLiveSource, useLiveUpdates, useTabVisible } from '~/hooks/useLiveUpdates';
 import { inboxTime } from '~/utils/chat-inbox';
 import { BlockedBar } from '~/components/customer/Blocks';
+import { ClosedBar } from '~/components/chat/BlockedPerson';
 import { blockHref } from '~/utils/bloqueos';
 import { reportHref } from '~/utils/reportes';
 import {
@@ -28,7 +29,7 @@ export const links = () => [
 ];
 export const meta: MetaFunction<typeof loader> = ({ loaderData: d }) => [{ title: `${d?.negocio?.nombre ?? 'Chat'} · Wapsell` }];
 
-type Page = { negocio: { nombre: string; slug: string } | null; bloqueada?: boolean; hayMas: boolean; mensajes: CreatorMessage[] };
+type Page = { negocio: { nombre: string; slug: string } | null; bloqueada?: boolean; sinEscribir?: string | null; hayMas: boolean; mensajes: CreatorMessage[] };
 type ActionResult = { ok: boolean; message: string; intent: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -63,6 +64,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       mensajes: page.data.mensajes,
       hayMas: page.data.hayMas,
       bloqueada: page.data.bloqueada === true,
+      sinEscribir: page.data.sinEscribir ?? null,
       older: query !== '',
       polls: polls.ok ? polls.data : [],
       prefs: { fijado: row?.fijado ?? false, archivado: row?.archivado ?? false, silenciadoHasta: row?.silenciadoHasta ?? null },
@@ -130,7 +132,7 @@ function Attachment({ chatId, file }: Readonly<{ chatId: string; file: { id: str
 }
 
 export default function CreatorChat() {
-  const { id, negocio, mensajes, hayMas, bloqueada, older, polls, prefs } = useLoaderData<typeof loader>();
+  const { id, negocio, mensajes, hayMas, bloqueada, sinEscribir, older, polls, prefs } = useLoaderData<typeof loader>();
   const send = useFetcher<ActionResult>();
   const act = useFetcher<ActionResult>();
   const read = useFetcher();
@@ -251,7 +253,7 @@ export default function CreatorChat() {
                   <ReactionChips reactions={m.reacciones ?? []} onPick={(emoji) => react(m.id, emoji)} />
                   <div className="chat-bubble__foot">
                     <span className="chat-meta">
-                      {bloqueada ? null : (
+                      {bloqueada || sinEscribir ? null : (
                         <select className="wcr-react" aria-label="Reaccionar" value="" onChange={(e) => e.target.value && react(m.id, e.target.value)}>
                           <option value="">☺</option>
                           {QUICK_REACTIONS.map((emoji) => (
@@ -280,7 +282,8 @@ export default function CreatorChat() {
         ) : null}
 
         {bloqueada && negocio ? <BlockedBar tienda={negocio.slug} desde={id} /> : null}
-        {bloqueada ? null : (
+        {!bloqueada && sinEscribir ? <ClosedBar why={sinEscribir} /> : null}
+        {bloqueada || sinEscribir ? null : (
           <send.Form method="post" className="chat-composer" ref={formRef}>
             <input type="hidden" name="intent" value="enviar" />
             <input type="hidden" name="clientMessageId" value={clientMessageId} />
