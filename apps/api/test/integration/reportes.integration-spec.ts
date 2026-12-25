@@ -202,6 +202,8 @@ describe('Reportes', () => {
     const storageKey = `${shop.id}/gorra.webp`;
     mkdirSync(path.join(storage, shop.id));
     writeFileSync(path.join(storage, storageKey), 'una foto');
+    // The gorra's own photo is the one reported (the fixture's stand-in photo goes).
+    await prisma.productoFoto.deleteMany({ where: { productoId: gorra } });
     photo = (
       await prisma.productoFoto.create({
         data: {
@@ -630,6 +632,7 @@ describe('Reportes', () => {
       expect((await publish([gorra, yerba]).expect(200)).body).toEqual({
         actualizados: 0,
         suspendidos: 1,
+        sinFoto: 0,
       });
       // Not even writing it straight in the database.
       await expect(
@@ -645,6 +648,7 @@ describe('Reportes', () => {
       expect((await publish([gorra]).expect(200)).body).toEqual({
         actualizados: 1,
         suspendidos: 0,
+        sinFoto: 0,
       });
       await http().get(`/${shop.slug}/tienda/productos/${gorra}`).expect(200);
       lastEmails();

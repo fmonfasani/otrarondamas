@@ -12,6 +12,7 @@ import { registerConfirmed } from './helpers/store-account.fixture';
 import {
   createStoreProduct,
   deleteStoreCompanies,
+  givePhoto,
   waitPort,
   deleteMessagingOf,
 } from './helpers/store-catalog.fixture';
@@ -75,7 +76,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     };
   }
 
-  const api = (method: 'get' | 'patch' | 'post', path: string, who: string) =>
+  const api = (method: 'get' | 'patch' | 'post' | 'delete', path: string, who: string) =>
     request(BASE)[method](path).set('Authorization', people[who].auth);
 
   const storeIds = async () =>
@@ -114,6 +115,8 @@ describe('P19-1 — mercadería y catálogo', () => {
       },
       select: { id: true },
     });
+    // Owner 2026-12-25: nothing is published without a photo.
+    await givePhoto(prisma, base.businessId, created.id);
     await prisma.lote.create({
       data: {
         businessId: base.businessId,
@@ -265,7 +268,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [ids.C, ids.D], publicado: true })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 1, suspendidos: 0 });
+    expect(res.body).toEqual({ actualizados: 1, suspendidos: 0, sinFoto: 0 });
     expect((await flags(ids.C)).publicado).toBe(true);
     expect((await flags(ids.D)).publicado).toBe(false);
   });
@@ -274,7 +277,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [ids.A, ids.B, ids.C], publicado: false })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 3, suspendidos: 0 });
+    expect(res.body).toEqual({ actualizados: 3, suspendidos: 0, sinFoto: 0 });
     expect(await flags(ids.B)).toEqual({ activo: true, publicado: false, destacado: false });
     const trail = await auditOf(ids.B);
     expect(trail.at(-1)).toMatchObject({
@@ -290,14 +293,14 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'stock')
       .send({ familiaId, publicado: true })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 2, suspendidos: 0 });
+    expect(res.body).toEqual({ actualizados: 2, suspendidos: 0, sinFoto: 0 });
     for (const id of [ids.F, ids.G]) {
       expect((await auditOf(id)).map((a) => a.accion)).toEqual(['PRODUCTO_PUBLICADO']);
     }
     const again = await api('post', '/catalogo/productos/publicacion', 'stock')
       .send({ familiaId, publicado: true })
       .expect(200);
-    expect(again.body).toEqual({ actualizados: 0, suspendidos: 0 });
+    expect(again.body).toEqual({ actualizados: 0, suspendidos: 0, sinFoto: 0 });
   });
 
   it('asks for the products or a category, not both and not neither', async () => {
@@ -312,7 +315,7 @@ describe('P19-1 — mercadería y catálogo', () => {
     const res = await api('post', '/catalogo/productos/publicacion', 'owner')
       .send({ ids: [otherProduct], publicado: false })
       .expect(200);
-    expect(res.body).toEqual({ actualizados: 0, suspendidos: 0 });
+    expect(res.body).toEqual({ actualizados: 0, suspendidos: 0, sinFoto: 0 });
     expect((await flags(otherProduct)).publicado).toBe(true);
   });
 
@@ -498,6 +501,53 @@ describe('P19-1 — mercadería y catálogo', () => {
           nuevo: expect.objectContaining({ nombre: 'P19-1 Gaseosa Nueva', codigoBarras: linked }),
         }),
       ]);
+    });
+  });
+
+  // Owner 2026-12-25: nothing is published without a photo, and nothing is shown without one.
+  describe('nothing is published or shown without a photo', () => {
+    it('refuses to publish it, leaves it out of a bulk publish, and allows it with a photo', async () => {
+      const id = await sibling(ids.F, 'SinFoto');
+      await prisma.productoFoto.deleteMany({ where: { productoId: id } });
+
+      const bulk = await api('post', '/catalogo/productos/publicacion', 'owner')
+        .send({ ids: [id], publicado: true })
+        .expect(200);
+      expect(bulk.body).toEqual({ actualizados: 0, suspendidos: 0, sinFoto: 1 });
+      const one = await api('patch', `/catalogo/productos/${id}`, 'owner').send({
+        publicado: true,
+      });
+      expect(one.status).toBe(400);
+      expect(one.body.message).toBe(
+        'Subí al menos una foto del producto antes de publicarlo en la tienda.',
+      );
+      expect((await flags(id)).publicado).toBe(false);
+
+      await givePhoto(prisma, shop.id, id);
+      await api('patch', `/catalogo/productos/${id}`, 'owner')
+        .send({ publicado: true })
+        .expect(200);
+      expect(await storeIds()).toContain(id);
+    });
+
+    it('keeps the only photo of a published product, and hides one published without photos', async () => {
+      const id = await sibling(ids.F, 'UnaFoto');
+      await api('patch', `/catalogo/productos/${id}`, 'owner')
+        .send({ publicado: true })
+        .expect(200);
+      const [photo] = await prisma.productoFoto.findMany({ where: { productoId: id } });
+      const removed = await api('delete', `/catalogo/productos/${id}/fotos/${photo.id}`, 'owner');
+      expect(removed.status).toBe(400);
+      expect(await prisma.productoFoto.count({ where: { productoId: id } })).toBe(1);
+
+      // One published before the rule (or by a bulk import) without photos stays out of sight.
+      await prisma.productoFoto.deleteMany({ where: { productoId: id } });
+      expect((await flags(id)).publicado).toBe(true);
+      expect(await storeIds()).not.toContain(id);
+      const listed = await api('get', '/catalogo/productos', 'owner').expect(200);
+      expect(listed.body.find((p: { id: string }) => p.id === id)._count).toEqual({
+        ProductoFoto: 0,
+      });
     });
   });
 });

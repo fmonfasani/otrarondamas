@@ -11,11 +11,20 @@ export type CatalogFlags = { activo: boolean; publicado: boolean; destacado: boo
  * suspended, featuring one that is not published) is refused instead of silently ignored.
  */
 export function nextCatalogFlags(
-  current: CatalogFlags & { suspendidoAt?: Date | null; suspensionMotivo?: string | null },
+  current: CatalogFlags & {
+    suspendidoAt?: Date | null;
+    suspensionMotivo?: string | null;
+    /** How many photos it has; when told, publishing one without photos is refused. */
+    fotos?: number;
+  },
   change: Partial<CatalogFlags>,
 ): CatalogFlags {
   if (current.suspendidoAt && change.publicado === true) {
     throw new BadRequestException(productSuspended(current.suspensionMotivo));
+  }
+  // Owner 2026-12-25: nothing is published without a photo.
+  if (change.publicado === true && !current.publicado && current.fotos === 0) {
+    throw new BadRequestException(NO_PHOTO_TO_PUBLISH);
   }
   const activo = change.activo ?? current.activo;
   if (!activo && change.publicado === true) {
@@ -31,3 +40,11 @@ export function nextCatalogFlags(
 
 /** A new product: active unless told otherwise, and outside the store until someone publishes it. */
 export const NEW_PRODUCT_FLAGS: CatalogFlags = { activo: true, publicado: false, destacado: false };
+
+/** Owner 2026-12-25: why a product without a photo is not published. */
+export const NO_PHOTO_TO_PUBLISH =
+  'Subí al menos una foto del producto antes de publicarlo en la tienda.';
+
+/** Owner 2026-12-25: why the only photo of a published product is not removed. */
+export const LAST_PHOTO_OF_PUBLISHED =
+  'Es la única foto y el producto está publicado: subí otra antes de sacarla, o despublicalo.';
