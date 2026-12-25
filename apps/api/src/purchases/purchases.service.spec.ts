@@ -1,6 +1,11 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { isCashMethod, PurchasesService, supplierPaymentMethod } from './purchases.service';
+import {
+  expectedReceptionDate,
+  isCashMethod,
+  PurchasesService,
+  supplierPaymentMethod,
+} from './purchases.service';
 
 describe('PurchasesService.receivePurchase', () => {
   const tx = {
@@ -332,5 +337,43 @@ describe('supplierPaymentMethod (D-PROC-07 / BR-PROC-033)', () => {
   it('answers null when no method was sent', () => {
     expect(supplierPaymentMethod({})).toBeNull();
     expect(supplierPaymentMethod({ medioPago: '  ' })).toBeNull();
+  });
+});
+
+describe('expected reception date of a purchase', () => {
+  it('turns the date field value into a Date, and an empty one into no date', () => {
+    expect(expectedReceptionDate('2026-12-30')).toEqual(new Date('2026-12-30T00:00:00.000Z'));
+    expect(expectedReceptionDate('')).toBeNull();
+    expect(expectedReceptionDate(null)).toBeNull();
+    expect(expectedReceptionDate(undefined)).toBeUndefined();
+  });
+
+  it('createPurchase saves the date as a Date, not as the text the web sent', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'compra-1' });
+    const db = {
+      proveedor: { findUnique: jest.fn().mockResolvedValue({ id: 'prov-1' }) },
+      producto: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'prod-1', nombre: 'Yerba', unidadBase: 'UNIDAD' }]),
+      },
+      presentacion: { findMany: jest.fn().mockResolvedValue([]) },
+      compra: { create },
+    };
+    const service = new PurchasesService({ forCompany: () => db } as never);
+
+    await service.createPurchase(
+      'shop-1',
+      {
+        proveedorId: 'prov-1',
+        fechaRecepcionEsperada: '2026-12-30',
+        items: [{ productoId: 'prod-1', cantidadPedida: 2, costoUnitario: 100 }],
+      } as never,
+      'user-1',
+    );
+
+    const saved = create.mock.calls[0][0].data.fechaRecepcionEsperada;
+    expect(saved).toBeInstanceOf(Date);
+    expect(saved.toISOString()).toBe('2026-12-30T00:00:00.000Z');
   });
 });
