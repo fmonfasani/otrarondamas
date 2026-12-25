@@ -1,9 +1,15 @@
 name: Android apps
 
 # The two apps for Google Play (apps/android). A pull request builds the test ones and opens them
-# in a simulated phone. The ones to upload are signed by hand from «Run workflow», on main.
+# in a simulated phone. A merge to main that changes them signs them and uploads them to the internal
+# testing track of Google Play (production stays manual). «Run workflow», on main, does the same.
 on:
   pull_request:
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
     paths:
       - 'apps/android/**'
       - '.github/workflows/android.yml'
@@ -73,7 +79,7 @@ jobs:
 
   firmar:
     name: Sign the apps for Google Play
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     needs: prueba
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -111,3 +117,17 @@ jobs:
             apps/android/app/build/outputs/bundle/*Release/*.aab
             apps/android/app/build/outputs/apk/*/release/*.apk
           retention-days: 14
+      - name: Upload to the internal testing of Google Play
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          NOTES: ${{ github.event.head_commit.message || 'Nueva versión' }}
+        run: |
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo '::notice::La llave de Google Play no está cargada: los .aab quedan en «apps-para-google-play» para subirlos a mano.'
+            exit 0
+          fi
+          python3 -m pip install --quiet --disable-pip-version-check --only-binary :all: google-auth==2.63.7 requests==2.34.2
+          # A merge commit says «Merge pull request #N from …»; its PR title is the next line.
+          notes="$(awk 'NF { l[++n] = $0 } END { print (n > 1 && l[1] ~ /^Merge pull request/) ? l[2] : l[1] }' <<< "$NOTES")"
+          python3 subir-a-google-play.py com.wapsell.app app/build/outputs/bundle/clienteRelease/*.aab "$notes"
+          python3 subir-a-google-play.py com.wapsell.negocios app/build/outputs/bundle/negociosRelease/*.aab "$notes"
