@@ -48,8 +48,14 @@ jobs:
           unzip -q gradle.zip
           echo "${RUNNER_TEMP}/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - name: Libraries already downloaded
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: &gradle-cache gradle-${{ runner.os }}-${{ env.GRADLE_VERSION }}-${{ hashFiles('apps/android/settings.gradle', 'apps/android/gradle.properties', 'apps/android/app/build.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-${{ env.GRADLE_VERSION }}-
       - name: Build and review
-        run: gradle --no-daemon --console=plain assembleDebug lintClienteDebug lintNegociosDebug
+        run: bash gradle-con-reintentos.sh assembleDebug lintClienteDebug lintNegociosDebug
       - name: What was built
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)"
@@ -93,6 +99,13 @@ jobs:
         with:
           persist-credentials: false
       - *gradle
+      # Only reads what the test job saved on main, so the job with the keys never writes the cache.
+      - name: Libraries already downloaded
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: *gradle-cache
+          restore-keys: gradle-${{ runner.os }}-${{ env.GRADLE_VERSION }}-
       - name: Build and sign
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -103,7 +116,7 @@ jobs:
           test -n "$KEYSTORE" || { echo '::error::The signing key is not loaded yet.'; exit 1; }
           trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
           base64 -d <<< "$KEYSTORE" > "$ANDROID_KEYSTORE_FILE"
-          gradle --no-daemon --console=plain bundleRelease assembleRelease
+          bash gradle-con-reintentos.sh bundleRelease assembleRelease
       - name: Who signed them
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/36.* | sort -V | tail -1)"
