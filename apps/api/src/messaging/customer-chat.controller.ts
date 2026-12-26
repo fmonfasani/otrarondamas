@@ -8,6 +8,7 @@ import {
   HttpCode,
   Logger,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -33,6 +34,8 @@ import {
 import { BusinessContextService } from '../business-context/business-context.service';
 import {
   CustomerEditMessageDto,
+  CustomerGroupDto,
+  CustomerGroupJoinDto,
   CustomerMessageDto,
   CustomerProductDto,
 } from './dto/customer-message.dto';
@@ -224,6 +227,132 @@ export class CustomerChatController {
         mine: true,
       },
     };
+  }
+
+  // ---- Owner 2026-12-26: the customer's own groups (up to 3 per store), joined by a link ----
+
+  /** GET /:slug/tienda/chat/grupos — the customer's groups in this store. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('grupos')
+  async groups(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.listCustomerGroups(user);
+  }
+
+  /** POST /:slug/tienda/chat/grupos — a new group, with the store in it and its link. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.conversations)
+  @Post('grupos')
+  async createGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Body() dto: CustomerGroupDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.createCustomerGroup(user, dto.nombre);
+  }
+
+  /** POST /:slug/tienda/chat/grupos/unirse — join the group of an invitation link. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.conversations)
+  @Post('grupos/unirse')
+  async joinGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Body() dto: CustomerGroupJoinDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const group = await this.messagingService.joinCustomerGroup(user, dto.codigo);
+    this.publishQuietly(() => this.messagingGateway.publishInboxChanged(group.id));
+    return group;
+  }
+
+  /** GET /:slug/tienda/chat/grupos/:groupId — its members and messages. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('grupos/:groupId')
+  async group(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Query('antes') before?: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.getCustomerGroup(user, groupId, before);
+  }
+
+  /** POST /:slug/tienda/chat/grupos/:groupId/mensajes — write in the group. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Post('grupos/:groupId/mensajes')
+  async sendToGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Body() dto: CustomerMessageDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const message = await this.messagingService.sendCustomerGroupMessage(
+      user,
+      groupId,
+      dto.clientMessageId,
+      dto.content,
+      dto.replyToMessageId,
+    );
+    this.publishQuietly(() => this.messagingGateway.publishMessageCreated(message));
+    return {
+      conversationId: message.conversationId,
+      message: {
+        id: message.id,
+        clientMessageId: message.clientMessageId,
+        content: message.content,
+        createdAt: message.createdAt,
+        mine: true,
+      },
+    };
+  }
+
+  /** POST /:slug/tienda/chat/grupos/:groupId/link — a new link (the old one stops working). */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.conversations)
+  @Post('grupos/:groupId/link')
+  async renewGroupLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.renewCustomerGroupLink(user, groupId);
+  }
+
+  /** POST /:slug/tienda/chat/grupos/:groupId/salir — leave a group someone else created. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.conversations)
+  @Post('grupos/:groupId/salir')
+  async leaveGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const result = await this.messagingService.leaveCustomerGroup(user, groupId);
+    this.publishQuietly(() => this.messagingGateway.publishInboxChanged(groupId));
+    return result;
+  }
+
+  /** DELETE /:slug/tienda/chat/grupos/:groupId — whoever created it deletes it. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.conversations)
+  @Delete('grupos/:groupId')
+  async deleteGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    return this.messagingService.deleteCustomerGroup(user, groupId);
   }
 
   /** E4 — the customer edits a message they wrote (text only, for 15 minutes). */

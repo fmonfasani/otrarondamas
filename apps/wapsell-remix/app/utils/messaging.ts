@@ -42,6 +42,9 @@ export interface MessagePreview {
 export interface Conversation {
   id: string;
   type: 'DIRECT' | 'GROUP';
+  /** Owner 2026-12-26: a group a store customer created — its name, and who created it. */
+  nombre?: string | null;
+  createdByCustomerId?: string | null;
   createdAt: string;
   updatedAt: string;
   viewerAccess: { canSend: boolean; mode: 'PARTICIPANT' | 'OWNER_READ_ONLY' };
@@ -404,6 +407,8 @@ export function creatorOf(conversation: Conversation): Participant | undefined {
 
 /** Inbox title: the customer if there is one, otherwise the other people by first name. */
 export function conversationTitle(conversation: Conversation): string {
+  // Owner 2026-12-26: a customers' group goes by the name its creator gave it.
+  if (conversation.createdByCustomerId && conversation.nombre) return conversation.nombre;
   const customer = customerOf(conversation);
   if (customer) return customer.name;
   const creator = creatorOf(conversation);
@@ -417,6 +422,10 @@ export function conversationTitle(conversation: Conversation): string {
 export function conversationSubtitle(conversation: Conversation): string {
   const customer = customerOf(conversation);
   const staff = conversation.participants.filter((p) => p.kind === 'STAFF');
+  if (conversation.createdByCustomerId) {
+    const customers = conversation.participants.filter((p) => p.kind === 'CUSTOMER').length;
+    return `Grupo de clientes · ${customers === 1 ? '1 cliente' : `${customers} clientes`}`;
+  }
   if (customer) {
     const team = staff.map((p) => (p.isViewer ? 'vos' : p.name.split(/\s+/)[0]));
     return `Cliente · Con ${team.join(', ') || 'nadie del equipo'}`;
