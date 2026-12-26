@@ -281,6 +281,12 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       },
     });
     if (!message || message.deletedAt) return 0;
+    // Owner 2026-12-26: in a customers' group, the other customers hear from each other too.
+    const group = await this.prisma.conversation.findUnique({
+      where: { id: message.conversationId },
+      select: { createdByCustomerId: true, nombre: true },
+    });
+    const customersGroup = Boolean(group?.createdByCustomerId);
 
     const participants = await this.prisma.conversationParticipant.findMany({
       where: {
@@ -307,13 +313,15 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     // E6a: whoever muted this chat hears nothing from it.
     const muted = await this.mutedIn(message.businessId, message.conversationId, staff);
     const staffAwake = staff.filter((id) => !muted.has(id));
-    const customers = message.authorCustomerId
-      ? []
-      : participants
-          // OR-B4-065: nothing from a store they blocked.
-          .filter((p) => p.customerId && !message.retenidoPara.includes(p.customerId))
-          .filter(away)
-          .map((p) => p.customerId as string);
+    const customers =
+      message.authorCustomerId && !customersGroup
+        ? []
+        : participants
+            // OR-B4-065: nothing from a store they blocked.
+            .filter((p) => p.customerId && !message.retenidoPara.includes(p.customerId))
+            .filter((p) => p.customerId !== message.authorCustomerId)
+            .filter(away)
+            .map((p) => p.customerId as string);
     if (staffAwake.length === 0 && customers.length === 0) return 0;
 
     const subscriptions = await this.prisma.pushSubscription.findMany({
@@ -339,7 +347,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
           select: { nombre: true, slug: true },
         })
       : null;
-    const forCustomer = business
+    let forCustomer = business
       ? JSON.stringify({
           title: business.nombre,
           body,
@@ -347,6 +355,23 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
           tag: `tienda-${message.businessId}`,
         })
       : '';
+    if (business && customersGroup) {
+      // The group's name; who wrote it before the text (a customer by name, or the store).
+      const who = message.authorCustomerId
+        ? ((
+            await this.prisma.cliente.findFirst({
+              where: { id: message.authorCustomerId, businessId: message.businessId },
+              select: { nombre: true },
+            })
+          )?.nombre ?? 'Cliente')
+        : business.nombre;
+      forCustomer = JSON.stringify({
+        title: group?.nombre ?? 'Grupo',
+        body: `${who}: ${body}`,
+        url: `/tienda/${business.slug}/chat/grupos/${message.conversationId}`,
+        tag: `grupo-${message.conversationId}`,
+      });
+    }
 
     let delivered = 0;
     for (const subscription of subscriptions) {

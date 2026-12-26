@@ -1,4 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -26,6 +30,16 @@ describe('P13-3 customer groups (integration)', () => {
   let beto: string;
   let caro: string;
   let foreign: string;
+  const storage = mkdtempSync(path.join(tmpdir(), 'p13-3-grupos-'));
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    randomBytes(64),
+  ]);
+  const binary = (r: NodeJS.ReadableStream, done: (e: Error | null, b: Buffer) => void) => {
+    const chunks: Buffer[] = [];
+    r.on('data', (c: Buffer) => chunks.push(c));
+    r.on('end', () => done(null, Buffer.concat(chunks)));
+  };
 
   const as = (customerId: string, businessId = store.id) =>
     `Bearer ${signCustomerToken(customerId, businessId)}`;
@@ -75,12 +89,13 @@ describe('P13-3 customer groups (integration)', () => {
     beto = await customer(store.id, 'Beto');
     caro = await customer(store.id, 'Caro');
     foreign = await customer(other.id, 'Dani');
-    server = spawnApi({ PORT });
+    server = spawnApi({ PORT, MESSAGING_STORAGE_DIR: storage });
     await waitPort(Number(PORT));
   }, 120000);
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
+    rmSync(storage, { recursive: true, force: true });
     await deleteMessagingOf(prisma, [store.id, other.id]);
     await prisma.membership.deleteMany({ where: { businessId: store.id } });
     await prisma.user.deleteMany({ where: { id: ownerUserId } });
@@ -218,6 +233,42 @@ describe('P13-3 customer groups (integration)', () => {
       .send({ clientMessageId: 'own-1', content: 'Hola tienda' })
       .expect(201);
     expect(sent.body.conversationId).not.toBe(group.id);
+  });
+
+  it('members send photos to the group and see them; nobody else gets them', async () => {
+    const sent = await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/adjuntos`)
+      .set('Authorization', as(beto))
+      .field('clientMessageId', 'g-foto')
+      .attach('archivo', png, { filename: 'cajas.png', contentType: 'image/png' })
+      .expect(201);
+    expect(sent.body.conversationId).toBe(group.id);
+    const forAna = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    const last = forAna.body.messages.at(-1);
+    expect(last.autor).toBe('Beto');
+    expect(last.adjuntos).toEqual([
+      expect.objectContaining({ tipo: 'imagen', id: expect.any(String) }),
+    ]);
+    const photo = await request(BASE)
+      .get(`${chat()}/adjuntos/${last.adjuntos[0].id}`)
+      .set('Authorization', as(ana))
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    expect(Buffer.compare(photo.body as Buffer, png)).toBe(0);
+    await request(BASE)
+      .get(`${chat()}/adjuntos/${last.adjuntos[0].id}`)
+      .set('Authorization', as(caro))
+      .expect(404);
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/adjuntos`)
+      .set('Authorization', as(caro))
+      .field('clientMessageId', 'x-foto')
+      .attach('archivo', png, { filename: 'x.png', contentType: 'image/png' })
+      .expect(404);
   });
 
   it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {
