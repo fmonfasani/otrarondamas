@@ -7,11 +7,12 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
 import { contactText, inputDateTime, scheduledLabel, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
 import { rememberAdded } from '~/utils/cart-storage';
 import { trackP02 } from '~/utils/tiendas';
 import {
+  ProductCardHead,
   EmojiButton,
   MessageMedia,
   MicButton,
@@ -41,7 +42,6 @@ import {
   sendCustomerProduct,
   type CustomerChat,
 } from '~/services/store.server';
-import { formatMoney } from '~/utils/format';
 import { storeMark } from '~/utils/store';
 import {
   CHAT_DOCUMENT_ACCEPT,
@@ -1047,16 +1047,7 @@ function CustomerBubble({
       )}
       {products.map((a) => (
         <span key={a.id} className="chat-product">
-          <span className="chat-product__name">
-            <Package size={16} aria-hidden="true" /> {a.nombre}
-          </span>
-          {a.precioFinal ? (
-            <span className="chat-product__price">
-              <s>{formatMoney(a.precio ?? '0')}</s> <b>{formatMoney(a.precioFinal)}</b>
-            </span>
-          ) : (
-            <span className="chat-product__price">{formatMoney(a.precio ?? '0')}</span>
-          )}
+          <ProductCardHead card={a} photo={a.imagen ? `/tienda/${slug}/chat/adjunto/${a.id}` : null} />
           {cart.state === 'idle' && cart.data?.ok && cart.data.added === a.productoId ? (
             <Link to={`/tienda/${slug}?carrito=1`}>Agregado · Ver mi pedido</Link>
           ) : (
