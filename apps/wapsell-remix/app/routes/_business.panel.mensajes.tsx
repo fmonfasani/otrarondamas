@@ -17,7 +17,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { Archive, ArchiveRestore, Ban, BellOff, ChevronDown, Flag, Pin, PinOff, Tag, UserCheck } from 'lucide-react';
-import { ArrowLeft, Bell, Camera, ChartBar, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Package, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, Camera, ChartBar, Clock, Copy, Eye, FileText, Forward, ImageIcon, MessageSquareText, Minus, Pencil, Plus, Reply, Search, SendHorizontal, ShoppingBag, SquarePen, Star, StarOff, Users, X } from 'lucide-react';
 import { initials } from '~/components/panel/AppShell';
 import { formatMoney } from '~/utils/format';
 import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
@@ -75,6 +75,7 @@ import { presenceKey, presenceLabel, typingLabel, type PresenceMap, type TypingS
 import { NoticeLine, OrderCard } from '~/components/chat/OrderCard';
 import { orderCardOf } from '~/utils/order-card';
 import {
+  ProductCardHead,
   EmojiButton,
   MessageMedia,
   MicButton,
@@ -1188,16 +1189,7 @@ function PanelBubble({
       {deleted ? <DeletedText mine={Boolean(author?.isViewer)} /> : null}
       {cards.map((card) => (
         <span key={card.id} className="chat-product">
-          <span className="chat-product__name">
-            <Package size={16} aria-hidden="true" /> {card.nombre}
-          </span>
-          {card.precioFinal ? (
-            <span className="chat-product__price">
-              <s>{formatMoney(card.precio)}</s> <b>{formatMoney(card.precioFinal)}</b>
-            </span>
-          ) : (
-            <span className="chat-product__price">{formatMoney(card.precio)}</span>
-          )}
+          <ProductCardHead card={card} photo={card.imagen ? panelFileUrl(card.id) : null} />
         </span>
       ))}
       {poll && !deleted ? (

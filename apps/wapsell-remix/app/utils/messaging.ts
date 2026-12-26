@@ -119,7 +119,8 @@ export function mutedLabel(until: string | null | undefined, now = Date.now()): 
 
 /** OR-B4-037 — what a message carries besides its text: a product card, or a photo or file. */
 export type Attachment =
-  | { tipo: 'producto'; id: string; productoId: string; nombre: string; precio: string; precioFinal?: string }
+  /** Owner 2026-12-25: `imagen` — the card's photo is this attachment's file. */
+  | { tipo: 'producto'; id: string; productoId: string; nombre: string; precio: string; precioFinal?: string; imagen?: boolean }
   | { tipo: 'imagen' | 'archivo'; id: string; nombre: string; mimeType: string; tamano: number }
   | { tipo: 'audio' | 'video'; id: string; nombre: string; mimeType: string; tamano: number; duracion: number | null }
   | LinkPreview

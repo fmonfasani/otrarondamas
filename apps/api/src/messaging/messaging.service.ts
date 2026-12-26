@@ -37,6 +37,7 @@ import {
   type ReplyPreview,
 } from './message-serializer';
 import { cleanFileName, isServableChatFile, sniffChatFile } from './chat-files';
+import { photoPath, photoStorageDir } from '../catalog/product-photos';
 import { LINK_PREVIEW_MIME, fetchLinkPreview, firstLink } from './link-preview';
 import {
   autoRepliesDue,
@@ -1531,22 +1532,7 @@ export class MessagingService {
       clientMessageId,
       `${product.nombre} · $ ${Number(precioFinal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     );
-    const existing = await this.prisma.attachment.findFirst({
-      where: { messageId: message.id, mimeType: PRODUCT_CARD_MIME },
-    });
-    if (!existing) {
-      await this.prisma.attachment.create({
-        data: {
-          businessId: context.businessId,
-          messageId: message.id,
-          storageKey: `producto:${product.id}`,
-          filename: product.nombre,
-          mimeType: PRODUCT_CARD_MIME,
-          sizeBytes: BigInt(0),
-          metadata: { productoId: product.id, nombre: product.nombre, precio, precioFinal },
-        },
-      });
-    }
+    await this.attachProductCard(context.businessId, message.id, product, precio, precioFinal);
     return this.prisma.message.findUniqueOrThrow({
       where: { id: message.id },
       include: { Attachment: true },
@@ -2324,6 +2310,69 @@ export class MessagingService {
     );
   }
 
+  /**
+   * The product card of a message, once (a retried send keeps the first). Owner 2026-12-25: the
+   * card always carries the product's photo. Its first photo is copied with the chat files, so
+   * the card keeps the photo it was shared with, and whoever reads the chat sees it even when the
+   * product is not published.
+   */
+  private async attachProductCard(
+    businessId: string,
+    messageId: string,
+    product: { id: string; nombre: string },
+    precio: string,
+    precioFinal: string,
+  ) {
+    const existing = await this.prisma.attachment.findFirst({
+      where: { messageId, mimeType: PRODUCT_CARD_MIME },
+    });
+    if (existing) return;
+    const photo = await this.copyProductPhoto(businessId, product.id);
+    await this.prisma.attachment.create({
+      data: {
+        businessId,
+        messageId,
+        storageKey: photo?.storageKey ?? `producto:${product.id}`,
+        filename: product.nombre,
+        mimeType: PRODUCT_CARD_MIME,
+        sizeBytes: BigInt(photo?.bytes ?? 0),
+        metadata: {
+          productoId: product.id,
+          nombre: product.nombre,
+          precio,
+          precioFinal,
+          ...(photo ? { imagenMime: photo.mimeType } : {}),
+        },
+      },
+    });
+  }
+
+  /** The product's first photo, copied with the chat files; null when there is none to copy. */
+  private async copyProductPhoto(businessId: string, productoId: string) {
+    const photosDir = photoStorageDir();
+    const chatDir = process.env.MESSAGING_STORAGE_DIR;
+    if (!photosDir || !chatDir) return null;
+    const first = await this.prisma.productoFoto.findFirst({
+      where: { businessId, productoId },
+      orderBy: { orden: 'asc' },
+      select: { storageKey: true },
+    });
+    const source = first ? photoPath(photosDir, first.storageKey) : null;
+    if (!source) return null;
+    try {
+      const bytes = await fs.readFile(source);
+      const kind = sniffChatFile(bytes);
+      if (kind?.type !== 'IMAGE') return null;
+      const storageKey = `${businessId}/${randomUUID()}.${kind.ext}`;
+      await fs.mkdir(path.join(chatDir, businessId), { recursive: true });
+      await fs.writeFile(path.join(chatDir, storageKey), bytes);
+      return { storageKey, mimeType: kind.mimeType, bytes: bytes.length };
+    } catch {
+      // A missing file leaves the card without a photo rather than failing the message.
+      return null;
+    }
+  }
+
   /** Where chat files live (a server volume, OR-B4-037); without it uploads are off. */
   private chatStorageDir() {
     const dir = process.env.MESSAGING_STORAGE_DIR;
@@ -2416,9 +2465,10 @@ export class MessagingService {
       },
       include: { Message: { select: { conversationId: true, createdAt: true } } },
     });
-    // Cards are data, not files; a link's preview hands back only its checked photo (E5).
+    // Cards are data, not files; a link's preview (E5) and a product card hand back only their
+    // checked photo.
     const linkPhoto =
-      attachment?.mimeType === LINK_PREVIEW_MIME
+      attachment?.mimeType === LINK_PREVIEW_MIME || attachment?.mimeType === PRODUCT_CARD_MIME
         ? ((attachment.metadata ?? {}) as { imagenMime?: string }).imagenMime
         : undefined;
     const servable = linkPhoto
@@ -2447,7 +2497,10 @@ export class MessagingService {
     return {
       // Absolute: res.sendFile refuses relative paths (a relative MESSAGING_STORAGE_DIR is fine).
       path: path.resolve(this.chatStorageDir(), attachment.storageKey),
-      filename: linkPhoto ? 'vista-previa' : attachment.filename,
+      filename:
+        linkPhoto && attachment.mimeType === LINK_PREVIEW_MIME
+          ? 'vista-previa'
+          : attachment.filename,
       mimeType: linkPhoto ?? attachment.mimeType,
     };
   }
@@ -3022,22 +3075,7 @@ export class MessagingService {
       clientMessageId,
       `${product.nombre} · $ ${Number(precioFinal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     );
-    const existing = await this.prisma.attachment.findFirst({
-      where: { messageId: message.id, mimeType: PRODUCT_CARD_MIME },
-    });
-    if (!existing) {
-      await this.prisma.attachment.create({
-        data: {
-          businessId: context.businessId,
-          messageId: message.id,
-          storageKey: `producto:${product.id}`,
-          filename: product.nombre,
-          mimeType: PRODUCT_CARD_MIME,
-          sizeBytes: BigInt(0),
-          metadata: { productoId: product.id, nombre: product.nombre, precio, precioFinal },
-        },
-      });
-    }
+    await this.attachProductCard(context.businessId, message.id, product, precio, precioFinal);
     return this.prisma.message.findUniqueOrThrow({
       where: { id: message.id },
       include: { Attachment: true },

@@ -1,4 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -24,6 +28,10 @@ describe('P13-1 — productos y carrito en la conversación', () => {
   let product: { id: string; nombre: string };
   let foreignProduct: { id: string; nombre: string };
   let conversationId: string;
+  // Chat files, and the product photos inside them (catalogo/), as on the server.
+  const storage = mkdtempSync(path.join(tmpdir(), 'p13-1-chat-'));
+  const png = () =>
+    Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(64)]);
 
   const customerAuth = () => `Bearer ${signCustomerToken(customer.id, company.id)}`;
 
@@ -86,7 +94,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
     });
     product = await createStoreProduct(prisma, company.id, 'P13-1', 'A', suffix);
     foreignProduct = await createStoreProduct(prisma, other.id, 'P13-1', 'B', suffix);
-    server = spawnApi({ PORT });
+    server = spawnApi({ PORT, MESSAGING_STORAGE_DIR: storage });
     await waitPort(Number(PORT));
 
     // The team attends the customer in a group (as from Clientes): Owner, Vendedor, Gestor.
@@ -113,6 +121,7 @@ describe('P13-1 — productos y carrito en la conversación', () => {
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
+    rmSync(storage, { recursive: true, force: true });
     const ids = [company.id, other.id];
     const scope = { where: { businessId: { in: ids } } };
     const catalogScope = { where: { businessId: { in: ids } } };
@@ -186,6 +195,60 @@ describe('P13-1 — productos y carrito en la conversación', () => {
         data: { descuentoPorcentaje: null },
       });
     }
+  });
+
+  // Owner 2026-12-25: the card always shows the product's photo. It is a copy kept with the chat
+  // files, so it is the photo the product had when it was shared.
+  it('the card carries the product’s photo, for the team and for the customer', async () => {
+    const photo = await prisma.productoFoto.findFirstOrThrow({ where: { productoId: product.id } });
+    const key = `${company.id}/p13-1-${suffix}.png`;
+    const bytes = png();
+    mkdirSync(path.join(storage, 'catalogo', company.id), { recursive: true });
+    writeFileSync(path.join(storage, 'catalogo', key), bytes);
+    await prisma.productoFoto.update({ where: { id: photo.id }, data: { storageKey: key } });
+
+    const res = await share(staff.vendedor.auth, product.id, 'p-foto').expect(201);
+    const card = res.body.adjuntos[0];
+    expect(card).toMatchObject({ tipo: 'producto', productoId: product.id, imagen: true });
+
+    const forTeam = await request(BASE)
+      .get(`/messaging/conversations/attachments/${card.id}`)
+      .set('Authorization', staff.owner.auth)
+      .buffer(true)
+      .parse((r, done) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect(forTeam.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(forTeam.body as Buffer, bytes)).toBe(0);
+
+    // A new photo of the product does not change the card already sent.
+    writeFileSync(path.join(storage, 'catalogo', key), png());
+    const forCustomer = await request(BASE)
+      .get(`/${company.slug}/tienda/chat/adjuntos/${card.id}`)
+      .set('Authorization', customerAuth())
+      .buffer(true)
+      .parse((r, done) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect(Buffer.compare(forCustomer.body as Buffer, bytes)).toBe(0);
+  });
+
+  it('a product without a photo still goes as a card, with no file behind it', async () => {
+    const bare = await createStoreProduct(prisma, company.id, 'P13-1', 'C', suffix);
+    await prisma.producto.update({ where: { id: bare.id }, data: { publicado: false } });
+    await prisma.productoFoto.deleteMany({ where: { productoId: bare.id } });
+    const res = await share(staff.vendedor.auth, bare.id, 'p-sin-foto').expect(201);
+    expect(res.body.adjuntos[0]).toMatchObject({ tipo: 'producto', imagen: false });
+    await request(BASE)
+      .get(`/messaging/conversations/attachments/${res.body.adjuntos[0].id}`)
+      .set('Authorization', staff.owner.auth)
+      .expect(404);
   });
 
   it('never shares another Business’s product', async () => {

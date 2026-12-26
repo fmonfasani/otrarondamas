@@ -76,6 +76,10 @@
 .chat-bubble .chat-product__name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
 .chat-bubble .chat-product__price { font-size: 13px; }
 .chat-bubble .chat-product__price s { color: var(--chat-meta); }
+.chat-bubble .chat-product__photo { display: block; width: 100%; max-width: 280px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--chat-theirs); }
+.chat-bubble .chat-product__price b { font-size: 15px; }
+/* The same light green as the store's offer label (DS 2.0, --offer-*). */
+.chat-bubble .chat-product__offer { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--offer-bg); color: var(--offer-ink); font-size: 12px; font-weight: 700; }
 .chat-bubble .chat-product a { font-size: 13px; font-weight: 600; text-decoration: underline; }
 .chat-bubble .chat-product .submit-order { margin: 2px 0 0; padding: 9px 14px; font-size: 13px; }
 
