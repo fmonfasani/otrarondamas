@@ -163,7 +163,12 @@ export class ExplorerService {
     const [published, covers, ordered, rated] = await Promise.all([
       this.prisma.producto.groupBy({
         by: ['businessId'],
-        where: { businessId: { in: ids }, activo: true, publicado: true },
+        where: {
+          businessId: { in: ids },
+          activo: true,
+          publicado: true,
+          ProductoFoto: { some: {} },
+        },
         _count: { _all: true },
       }),
       this.prisma.productoFoto.findMany({

@@ -7,7 +7,7 @@ import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-pris
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SalesService } from '../../src/sales/sales.service';
 import { StoreCatalogService } from '../../src/store/store-catalog.service';
-import { deleteOrderSales } from './helpers/store-catalog.fixture';
+import { deleteOrderSales, givePhoto } from './helpers/store-catalog.fixture';
 
 /**
  * OR-B4-049 (#165, #168), stage B3: confirming an order reserves its stock; the stock leaves the
@@ -61,6 +61,8 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
         publicado: true,
       },
     });
+    // Owner 2026-12-25: nothing is shown in the store without a photo.
+    await givePhoto(prisma, company, created.id);
     const lot = await prisma.lote.create({
       data: { businessId: company, productoId: created.id, numeroLote: `L-${name}`, cantidad },
     });
@@ -139,6 +141,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
     await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.lote.deleteMany({ where: { businessId: empresaId } });
+    await prisma.productoFoto.deleteMany({ where: { businessId: empresaId } });
     await prisma.producto.deleteMany({ where: { businessId: empresaId } });
     await prisma.subtipo.deleteMany({ where: { businessId: empresaId } });
     await prisma.tipo.deleteMany({ where: { businessId: empresaId } });

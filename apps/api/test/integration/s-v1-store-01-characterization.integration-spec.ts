@@ -7,6 +7,7 @@ import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
 import { registerConfirmed } from './helpers/store-account.fixture';
 import { FakeMercadoPago } from './helpers/mercadopago.fixture';
+import { givePhoto } from './helpers/store-catalog.fixture';
 
 // S-V1-STORE-01 — AS-IS CHARACTERIZATION of the public Store + Customer Auth.
 //
@@ -115,25 +116,31 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     tag: string,
     data: { precioMinorista: string; descuentoPorcentaje?: string; activo?: boolean },
   ) =>
-    prisma.producto.create({
-      data: {
-        businessId: companyId,
-        nombre: `S-V1-ST Prod ${tag} ${suffix}`,
-        codigoInterno: `STORE-${tag}-${suffix}`,
-        familiaId: hier.family.id,
-        subfamiliaId: hier.subfamily.id,
-        tipoId: hier.type.id,
-        subtipoId: hier.subtype.id,
-        unidadBase: 'UNIDAD',
-        costo: '10',
-        precioMinorista: data.precioMinorista,
-        descuentoPorcentaje: data.descuentoPorcentaje,
-        activo: data.activo ?? true,
-        // OR-B4-046 rule 13: an active product of an existing Business is in its store.
-        publicado: data.activo ?? true,
-      },
-      select: { id: true, nombre: true },
-    });
+    prisma.producto
+      .create({
+        data: {
+          businessId: companyId,
+          nombre: `S-V1-ST Prod ${tag} ${suffix}`,
+          codigoInterno: `STORE-${tag}-${suffix}`,
+          familiaId: hier.family.id,
+          subfamiliaId: hier.subfamily.id,
+          tipoId: hier.type.id,
+          subtipoId: hier.subtype.id,
+          unidadBase: 'UNIDAD',
+          costo: '10',
+          precioMinorista: data.precioMinorista,
+          descuentoPorcentaje: data.descuentoPorcentaje,
+          activo: data.activo ?? true,
+          // OR-B4-046 rule 13: an active product of an existing Business is in its store.
+          publicado: data.activo ?? true,
+        },
+        select: { id: true, nombre: true },
+      })
+      // Owner 2026-12-25: nothing is shown in the store without a photo.
+      .then(async (product) => {
+        await givePhoto(prisma, companyId, product.id);
+        return product;
+      });
 
   const orderBody = (
     emailAddress: string,
@@ -269,6 +276,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
     await prisma.cliente.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.productoFoto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.producto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.subtipo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.tipo.deleteMany({ where: { businessId: { in: companies } } });

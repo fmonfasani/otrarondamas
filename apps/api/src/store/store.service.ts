@@ -223,7 +223,8 @@ export class StoreService {
         id: { in: productIds },
         activo: true,
         suspendidoAt: null,
-        ...(catalogOnly ? { publicado: true } : {}),
+        // Owner 2026-12-25: the store does not sell a product shown without a photo.
+        ...(catalogOnly ? { publicado: true, ProductoFoto: { some: {} } } : {}),
       },
     });
     const productById = new Map(products.map((p) => [p.id, p]));

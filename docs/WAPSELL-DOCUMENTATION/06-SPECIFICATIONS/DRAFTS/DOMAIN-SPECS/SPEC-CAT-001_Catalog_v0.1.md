@@ -294,6 +294,7 @@ flowchart LR
 | BR-CAT-023 | Una propuesta viaja sin precio ni costo; una pendiente por producto | `base-catalog-proposals.service.ts` (F1e E5) | EXISTENTE |
 | BR-CAT-024 | Cambiar precio exige `PRICING_CHANGE` aunque se tenga `CATALOG_MANAGE` | `PRODUCT_UPDATE`, `PRESENTATION_WRITE` | EXISTENTE |
 | BR-CAT-025 | Tipo y Subtipo «General» se crean solos con prefijo `GEN` | `catalog-codes.ts` (OR-B4-028) | EXISTENTE |
+| BR-CAT-026 | Nada se publica en la tienda sin al menos una foto; la única foto de un producto publicado no se borra; uno publicado sin fotos (de antes de la regla, o importado) no se ve en la tienda ni en Explorar y el panel lo marca «Falta foto». No frena compartir en el chat ni las ofertas | `catalog-flags.ts` (`NO_PHOTO_TO_PUBLISH`), `product-photos.service.ts` (`LAST_PHOTO_OF_PUBLISHED`), `PUBLIC_PRODUCT` en `moderation/suspension.ts` (decisión del Owner del 2026-12-25) | EXISTENTE |
 
 ## 17. Validaciones y excepciones
 
@@ -1077,6 +1078,8 @@ UAT-CAT-001..010 de v0.1 se conservan. Nuevos:
 ### 37.2 Decisiones
 
 Heredadas: ADR-004, ADR-006, ADR-015; OR-B4-011, 028, 046, 051; decisiones del Owner del 2026-12-11 citadas como F1 y F1e (A verificar su registro).
+
+Decisión del Owner del 2026-12-25 (chat de trabajo): «no se puede publicar nada sin colocar una foto». Elegidas: los ya publicados sin foto **se ocultan** hasta tener una, y la regla alcanza solo a **publicar en la tienda** (BR-CAT-026).
 
 Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). La columna «Sugerida» queda como registro de lo que se propuso:
 

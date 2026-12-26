@@ -1,4 +1,5 @@
 import * as net from 'node:net';
+import type { PrismaClient } from '@prisma/client';
 import type { PrismaService } from '../../../src/prisma/prisma.service';
 
 /** Resolves once something listens on the local port (the spawned API). */
@@ -77,6 +78,7 @@ export async function createStoreProduct(
     },
     select: { id: true, nombre: true },
   });
+  await givePhoto(prisma, companyId, product.id);
   await prisma.lote.create({
     data: {
       businessId: companyId,
@@ -87,6 +89,27 @@ export async function createStoreProduct(
     },
   });
   return product;
+}
+
+/**
+ * Owner 2026-12-25: nothing is shown in the store without a photo, so a product a suite expects to
+ * see there gets one (a row is enough: the store only asks whether it has any).
+ */
+export async function givePhoto(
+  prisma: Pick<PrismaClient, 'productoFoto'>,
+  businessId: string,
+  productoId: string,
+) {
+  await prisma.productoFoto.create({
+    data: {
+      businessId,
+      productoId,
+      orden: 0,
+      storageKey: `test/${productoId}.webp`,
+      mimeType: 'image/webp',
+      sizeBytes: 1,
+    },
+  });
 }
 
 /** Removes everything the store suites create in these companies, then the companies. */

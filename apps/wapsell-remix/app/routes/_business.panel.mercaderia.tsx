@@ -182,11 +182,11 @@ export async function action({ request }: ActionFunctionArgs) {
       const familiaId = String(form.get('familiaId') ?? '');
       if (!ids.length && !familiaId) return fail('Marcá al menos un producto.');
       if (ids.length > MAX_PICKED) return fail(`Se publican hasta ${MAX_PICKED} productos por vez.`);
-      const result = await apiRequest<{ actualizados: number; suspendidos?: number }>(token, '/catalogo/productos/publicacion', {
+      const result = await apiRequest<{ actualizados: number; suspendidos?: number; sinFoto?: number }>(token, '/catalogo/productos/publicacion', {
         method: 'POST',
         body: JSON.stringify(ids.length ? { ids, publicado } : { familiaId, publicado }),
       });
-      return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado, result.suspendidos) });
+      return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado, result.suspendidos, result.sinFoto) });
     }
     return fail('Acción desconocida.');
   } catch (error) {
@@ -587,6 +587,7 @@ export default function MercaderiaPage() {
                 busy={busy}
                 canEdit={creating ? can.createProducts : can.editProducts}
                 canPrice={can.changePrices}
+                photoCount={creating ? 0 : data.photos.length}
                 defaultSubfamilia={category ? options.find((o) => o.familia.id === category)?.subcategories[0]?.id : undefined}
               />
               {!creating && editing && (
@@ -633,6 +634,8 @@ function StoreChip({ product }: { product: Product }) {
   if (product.suspendidoAt) return <span className="ws-chip ws-chip--danger">Suspendido por Wapsell</span>;
   if (!product.activo) return <span className="ws-meta">—</span>;
   if (!product.publicado) return <span className="ws-chip ws-chip--muted">Sin publicar</span>;
+  // Owner 2026-12-25: published without a photo, it is not seen in the store until it gets one.
+  if (product._count?.ProductoFoto === 0) return <span className="ws-chip ws-chip--warning">Falta foto</span>;
   return (
     <span className="ws-chip ws-chip--success">
       {product.destacado && <Star size={12} aria-hidden="true" />} {product.destacado ? 'Destacado' : 'En la tienda'}
@@ -662,6 +665,7 @@ function ProductForm({
   busy,
   canEdit,
   canPrice,
+  photoCount,
   defaultSubfamilia,
 }: {
   product: Product | null;
@@ -669,6 +673,8 @@ function ProductForm({
   busy: boolean;
   canEdit: boolean;
   canPrice: boolean;
+  /** Owner 2026-12-25: nothing is published without a photo. */
+  photoCount: number;
   defaultSubfamilia?: string;
 }) {
   const amount = (value: string | null | undefined) => (value === null || value === undefined ? '' : String(Number(value)).replace('.', ','));
@@ -747,7 +753,7 @@ function ProductForm({
             </p>
           )
         )}
-        <StoreFields product={product} />
+        <StoreFields product={product} photoCount={photoCount} />
         {canEdit && (
           <button className="ws-button ws-button--primary" disabled={busy}>
             {product ? 'Guardar cambios' : 'Crear producto'}
@@ -763,11 +769,14 @@ function ProductForm({
  * unticking it unpublishes; an inactive product, or one Wapsell suspended (OR-B4-065), cannot be
  * published (the API refuses it too).
  */
-function StoreFields({ product }: { product: Product | null }) {
+function StoreFields({ product, photoCount }: { product: Product | null; photoCount: number }) {
   const suspended = Boolean(product?.suspendidoAt);
   const inactive = product ? !product.activo : false;
-  const held = suspended || inactive;
-  const why = suspended ? 'Wapsell lo suspendió: por ahora no se puede publicar.' : 'Activá el producto para publicarlo.';
+  // Owner 2026-12-25: nothing is published without a photo (the API refuses it too).
+  const noPhoto = photoCount === 0 && !product?.publicado;
+  const held = suspended || inactive || noPhoto;
+  const why = storeFieldsHint({ suspended, inactive, isNew: !product });
+  const hiddenNoPhoto = Boolean(product?.publicado) && photoCount === 0;
   return (
     <fieldset className="ws-new__group ws-catalog__store">
       <legend>En la tienda</legend>
@@ -779,6 +788,11 @@ function StoreFields({ product }: { product: Product | null }) {
           <small>{held ? why : 'Se ve y se puede pedir en tu tienda online.'}</small>
         </span>
       </label>
+      {hiddenNoPhoto ? (
+        <p className="ws-alert" role="status">
+          <b>Falta foto:</b> está publicado pero no se ve en la tienda hasta que le subas una foto.
+        </p>
+      ) : null}
       <input type="hidden" name="destacado" value="false" />
       <label className="ws-check">
         <input type="checkbox" name="destacado" value="true" defaultChecked={product?.destacado ?? false} disabled={held} />
@@ -792,6 +806,13 @@ function StoreFields({ product }: { product: Product | null }) {
       </Field>
     </fieldset>
   );
+}
+
+/** Why «Publicado en la tienda» cannot be ticked, in the order the Business can fix it. */
+function storeFieldsHint({ suspended, inactive, isNew }: { suspended: boolean; inactive: boolean; isNew: boolean }) {
+  if (suspended) return 'Wapsell lo suspendió: por ahora no se puede publicar.';
+  if (inactive) return 'Activá el producto para publicarlo.';
+  return isNew ? 'Guardalo y subile una foto: después lo podés publicar.' : 'Subile al menos una foto para publicarlo.';
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {

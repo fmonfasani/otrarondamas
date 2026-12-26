@@ -139,6 +139,7 @@ describe('STORE-V1-05 — order from a conversation', () => {
     await prisma.cliente.deleteMany(scope);
     await prisma.movimientoStock.deleteMany(catalogScope);
     await prisma.lote.deleteMany(catalogScope);
+    await prisma.productoFoto.deleteMany(catalogScope);
     await prisma.producto.deleteMany(catalogScope);
     await prisma.subtipo.deleteMany(catalogScope);
     await prisma.tipo.deleteMany(catalogScope);

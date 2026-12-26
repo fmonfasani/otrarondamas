@@ -38,6 +38,8 @@ export interface Product {
   descripcion: string | null;
   /** OR-B4-046 rule 9: its lots carry an expiry date (FEFO); otherwise they leave in arrival order. */
   controlaVencimiento: boolean;
+  /** Owner 2026-12-25: how many photos it has (the list says «Falta foto» when published without one). */
+  _count?: { ProductoFoto: number };
 }
 
 /** Longest store description the API takes. */
@@ -234,10 +236,15 @@ function published(updated: number, publicado: boolean) {
   return publicado ? `Listo: ${products} en la tienda.` : `Listo: ${products} fuera de la tienda.`;
 }
 
+/** Owner 2026-12-25: the ones without a photo are not published. */
+const withoutPhoto = (count: number) =>
+  count === 1 ? '1 producto no se publicó porque no tiene foto.' : `${count} productos no se publicaron porque no tienen foto.`;
+
 /** What the Business reads after publishing or unpublishing many products at once. */
-export function publishMessage(updated: number, publicado: boolean, suspended = 0) {
-  if (suspended === 0) return published(updated, publicado);
-  return updated === 0 ? heldBack(suspended) : `${published(updated, publicado)} ${heldBack(suspended)}`;
+export function publishMessage(updated: number, publicado: boolean, suspended = 0, noPhoto = 0) {
+  const left = [suspended ? heldBack(suspended) : '', noPhoto ? withoutPhoto(noPhoto) : ''].filter(Boolean);
+  if (left.length === 0) return published(updated, publicado);
+  return updated === 0 ? left.join(' ') : `${published(updated, publicado)} ${left.join(' ')}`;
 }
 
 /** D10 (stage C1): an active product whose cost changed and whose price nobody reviewed yet. */

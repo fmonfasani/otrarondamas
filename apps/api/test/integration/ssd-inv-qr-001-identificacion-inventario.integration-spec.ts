@@ -7,6 +7,7 @@ import { InventorySessionsService } from '../../src/inventory/inventory-sessions
 import { COUNT_REASON, StockEntriesService } from '../../src/inventory/stock-entries.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { givePhoto } from './helpers/store-catalog.fixture';
 
 /**
  * SSD-INV-QR-001 — identificación QR, etiquetas e inventario por escaneo, against a real database
@@ -47,7 +48,7 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
     const subtipo = await prisma.subtipo.create({
       data: { businessId, tipoId: tipo.id, nombre: 'General', prefijo: 'GEN' },
     });
-    return (
+    const created = (
       await prisma.producto.create({
         data: {
           businessId,
@@ -64,6 +65,9 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
         },
       })
     ).id;
+    // Owner 2026-12-25: nothing is shown in the store without a photo.
+    if (extra.publicado) await givePhoto(prisma, businessId, created);
+    return created;
   }
 
   const stockOf = async (productoId: string) =>
@@ -142,6 +146,7 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
       await prisma.movimientoStock.deleteMany({ where: { businessId } });
       await prisma.lote.deleteMany({ where: { businessId } });
       await prisma.presentacion.deleteMany({ where: { businessId } });
+      await prisma.productoFoto.deleteMany({ where: { businessId } });
       await prisma.producto.deleteMany({ where: { businessId } });
       await prisma.subtipo.deleteMany({ where: { businessId } });
       await prisma.tipo.deleteMany({ where: { businessId } });

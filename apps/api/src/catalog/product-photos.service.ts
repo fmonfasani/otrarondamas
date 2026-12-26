@@ -21,6 +21,7 @@ import {
   sniffPhoto,
 } from './product-photos';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
+import { LAST_PHOTO_OF_PUBLISHED } from './catalog-flags';
 
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
@@ -68,7 +69,7 @@ export class ProductPhotosService {
   private async productOf(db: ScopedClient, productId: string) {
     const product = await db.producto.findFirst({
       where: { id: productId },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, publicado: true },
     });
     if (!product) throw new NotFoundException('Producto no encontrado');
     return product;
@@ -172,6 +173,10 @@ export class ProductPhotosService {
     const gone = photos.find((p) => p.id === photoId);
     if (!gone) throw new NotFoundException('Foto no encontrada');
     const rest = photos.filter((p) => p.id !== photoId);
+    // Owner 2026-12-25: a published product always has a photo.
+    if (product.publicado && rest.length === 0) {
+      throw new BadRequestException(LAST_PHOTO_OF_PUBLISHED);
+    }
     await db.$transaction(async (tx) => {
       await tx.productoFoto.delete({ where: { id: photoId } });
       for (const [orden, photo] of rest.entries()) {
