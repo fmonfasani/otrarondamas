@@ -1,8 +1,11 @@
 /** Pure helpers of Mi perfil and Ajustes. */
 import { MIN_PASSWORD_LENGTH } from '~/components/auth/PasswordField';
+import type { BusinessPlan } from './planes';
 
 export type Business = {
   nombre: string;
+  /** D-PLT-03: the Wapsell plan, to read; only Wapsell changes it. */
+  plan?: BusinessPlan;
   slug: string;
   telefono: string;
   direccion: string;

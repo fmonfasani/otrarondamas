@@ -12,6 +12,7 @@ import {
 } from '~/utils/settings';
 import { RETURN_WINDOW_DAYS, canManageReturns, windowDaysFrom } from '~/utils/returns';
 import { canSetDiscountCap, discountCapFrom } from '~/utils/sales';
+import { planLimits, planPrice } from '~/utils/planes';
 import QRCode from 'qrcode';
 import {
   LABEL_COLORS,
@@ -215,6 +216,23 @@ export default function Ajustes() {
         </div>
       </div>
       <SectionTabs />
+
+      {business.plan && (
+        <section className="ws-card" id="plan" aria-labelledby="plan-title">
+          <h2 id="plan-title" className="ws-card__title">Tu plan: {business.plan.nombre}</h2>
+          <p className="ws-meta">
+            {planPrice(business.plan)} · desde el {new Date(business.plan.desde).toLocaleDateString('es-AR')}
+          </p>
+          <ul className="ws-plan-limits">
+            {planLimits(business.plan).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="ws-meta">
+            Para cambiar de plan, escribinos desde <Link className="ws-link" to="/panel/pedidos-wapsell">Pedidos a Wapsell</Link>.
+          </p>
+        </section>
+      )}
 
       <section className="ws-card" aria-labelledby="business-title">
         <h2 id="business-title" className="ws-card__title">Datos del negocio</h2>

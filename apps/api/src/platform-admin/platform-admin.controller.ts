@@ -15,6 +15,7 @@ import {
 import { BusinessRolesDesignService } from './business-roles-design.service';
 import { CreateBusinessRoleDto, UpdateBusinessRoleDto } from './dto/business-role.dto';
 import { AnswerPedidoWapsellDto } from '../pedidos-wapsell/dto/pedido-wapsell.dto';
+import { ChangeBusinessPlanDto } from './dto/business-plan.dto';
 import {
   IsEmail,
   IsInt,
@@ -173,6 +174,17 @@ export class PlatformAdminController {
   @Get('businesses/:id')
   businessDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.platform.businessDetail(id, user.id);
+  }
+
+  /** D-PLT-03 — the Wapsell plan of a Business (audited in that Business's log). */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Patch('businesses/:id/plan')
+  changePlan(
+    @Param('id') id: string,
+    @Body() dto: ChangeBusinessPlanDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.platform.changePlan(id, dto.plan, user.id);
   }
 
   /** DSM-WAPSELL-001 Stage 2 — design tokens: definitions + published/draft values. */

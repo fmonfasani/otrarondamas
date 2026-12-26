@@ -100,8 +100,13 @@ export class NegocioController {
   @ApiOperation({ summary: 'The Business name and contact details' })
   async get(@CurrentUser() user: AuthenticatedUser) {
     const { companyId, role } = await this.context(user);
+    const [negocio, plan] = await Promise.all([
+      this.negocio.get(companyId),
+      this.negocio.plan(companyId),
+    ]);
     return {
-      ...(await this.negocio.get(companyId)),
+      ...negocio,
+      plan,
       puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
       puedeEditarPrecios: hasCanonicalPermission(role, 'PRICING_CHANGE'),
     };

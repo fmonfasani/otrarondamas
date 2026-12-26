@@ -4,6 +4,7 @@ import { Form, Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { activityLabel, numberText, type BusinessList } from '~/utils/platform';
+import { planName } from '~/utils/planes';
 import { formatMoney } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Negocios · Plataforma · Wapsell' }];
@@ -84,6 +85,7 @@ export default function PlatformBusinesses() {
                       </Link>
                       <span className="block text-xs text-[color:var(--text-secondary)]">
                         /tienda/{b.slug} · alta {new Date(b.createdAt).toLocaleDateString('es-AR')}
+                        {` · plan ${planName(b.plan)}`}
                         {b.cobraOnline ? ' · cobra online' : ''}
                       </span>
                     </td>
