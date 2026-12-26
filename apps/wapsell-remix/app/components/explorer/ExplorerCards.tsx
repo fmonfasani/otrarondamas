@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 import { AddButton } from '~/components/cart/AddButton';
 import { FavoriteButton } from './FavoriteButton';
+import { StoreLogo } from '~/components/brand/StoreLogo';
 import { formatMoney } from '~/utils/format';
-import { productPhoto, storeCover, storeLine, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
-import { storeMark } from '~/utils/store';
+import { productPhoto, storeLine, type ExplorerProduct, type ExplorerStore } from '~/utils/explorer';
 
 /** Marketplace — the explorer's cards (Explorar and /buscar). */
 
@@ -37,11 +37,10 @@ export function OpenNow({ open }: Readonly<{ open: boolean | null }>) {
 }
 
 export function StoreCard({ store, compact }: Readonly<{ store: ExplorerStore; compact?: boolean }>) {
-  const cover = storeCover(store);
   return (
     <Link to={`/tienda/${store.slug}`} className={`wx-store${compact ? ' wx-store--compact' : ''}`}>
       <span className="wx-store__cover">
-        {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="wx-store__mark">{storeMark(store.nombre)}</span>}
+        <StoreLogo store={store} size={compact ? 64 : 84} />
         {store.ofertas > 0 ? <span className="wx-badge">{store.ofertas === 1 ? '1 oferta' : `${store.ofertas} ofertas`}</span> : null}
       </span>
       <span className="wx-store__body">

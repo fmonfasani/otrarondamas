@@ -3,6 +3,7 @@ import { EstadoPedido } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { contactOf, storeSettingsOf } from '../negocio/negocio.service';
 import { deliveryOf } from '../negocio/envio';
+import { brandOf, publicBrand } from '../negocio/marca';
 import { locationOf, publicLocation, type PublicLocation } from '../negocio/ubicacion';
 import { autoRepliesOf, isOpenAt } from '../messaging/auto-replies';
 import { StoreCatalogService } from '../store/store-catalog.service';
@@ -62,6 +63,8 @@ export type ExplorerStore = {
   entrega: { envio: boolean; retiro: boolean };
   /** OR-B4-064: the stars of its delivered orders, as inside the store; null without any. */
   valoracion: { promedio: number; opiniones: number } | null;
+  /** Its brand (Owner 2026-12-25): store cards always show the store's own logo. */
+  marca: Pick<ReturnType<typeof publicBrand>, 'paleta' | 'logo'>;
 };
 
 /** A product in the search index: what the customer sees plus what the search needs. */
@@ -253,6 +256,7 @@ export class ExplorerService {
         typeof perfil[k] === 'string' && perfil[k] ? (perfil[k] as string) : null;
       const cover = coverOf.get(r.id);
       const { envio, retiro } = deliveryOf(r.configuracion);
+      const { paleta, logo } = publicBrand(brandOf(r.configuracion));
       return {
         nombre: r.nombre,
         slug: r.slug,
@@ -266,6 +270,7 @@ export class ExplorerService {
         ubicacion: publicLocation(locationOf(r.configuracion)),
         entrega: { envio, retiro },
         valoracion: ratings.get(r.id) ?? null,
+        marca: { paleta, logo },
       };
     });
     const bySlug = new Map(negocios.map((n) => [n.slug, n]));

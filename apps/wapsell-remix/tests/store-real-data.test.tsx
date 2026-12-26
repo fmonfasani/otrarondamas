@@ -29,14 +29,30 @@ describe('Only real data of a store', () => {
 
   it('says on its card how it delivers and its stars', () => {
     expect(card({ entrega: { envio: true, retiro: false }, valoracion: { promedio: 4.5, opiniones: 2 } })).toBe(
-      'Kiosco 24 4,5 · 2 opiniones Kiosco · Rosario Envío a domicilio',
+      'K2 Kiosco 24 4,5 · 2 opiniones Kiosco · Rosario Envío a domicilio',
     );
-    expect(card({ entrega: { envio: true, retiro: true }, valoracion: null })).toBe('Kiosco 24 Kiosco · Rosario Envío a domicilio Retiro');
+    expect(card({ entrega: { envio: true, retiro: true }, valoracion: null })).toBe('K2 Kiosco 24 Kiosco · Rosario Envío a domicilio Retiro');
   });
 
   it('fills nothing in when nobody rated it or the API does not say how it delivers', () => {
-    expect(card({ entrega: { envio: false, retiro: true } })).toBe('Kiosco 24 Kiosco · Rosario Retiro');
-    expect(card()).toBe('Kiosco 24 Kiosco · Rosario');
+    expect(card({ entrega: { envio: false, retiro: true } })).toBe('K2 Kiosco 24 Kiosco · Rosario Retiro');
+    expect(card()).toBe('K2 Kiosco 24 Kiosco · Rosario');
+  });
+
+  // Owner 2026-12-25: the card always shows the store's own logo (above, its initials «K2»
+  // on its palette when it set none), never a photo of one of its products.
+  it('shows the store logo it uploaded, never a product photo', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <StoreRowCard
+          store={store({ marca: { paleta: { id: 'azul', nombre: 'Azul', primario: '#1d3f8f', sobrePrimario: '#fff', suave: '#eef' }, logo: { tipo: 'IMAGEN', version: 'v7' } } })}
+          km={null}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain('src="/tienda/kiosco-24/logo?v=v7"');
+    expect(html).toContain('alt="Logo de Kiosco 24"');
+    expect(html).not.toContain('/foto/');
   });
 
   it('shows inside the store the same stars, or none', () => {
