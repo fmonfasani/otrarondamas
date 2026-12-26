@@ -331,4 +331,33 @@ describe('P1 Messaging HTTP (compiled stack + real PostgreSQL)', () => {
       .set('Authorization', `Bearer ${tokenFor(legacyUserB.id, companyB.id)}`)
       .expect(404);
   });
+
+  // D-PLT-03 (Owner 2026-12-26): the plan caps the Business's group chats; a new Business is
+  // in Negocio (3 groups). Direct chats never count.
+  it('lets a Business open as many group chats as its plan allows, and says how to get more', async () => {
+    const group = () =>
+      request(BASE)
+        .post('/messaging/conversations')
+        .set('Authorization', `Bearer ${tokenFor(legacyUser.id, company.id)}`)
+        .send({ type: 'GROUP', participantCustomerIds: [customer.id] });
+    const groups: string[] = [];
+    for (let i = 0; i < 3; i += 1) groups.push((await group().expect(201)).body.id);
+
+    const refused = await group().expect(409);
+    expect(refused.body.message).toBe(
+      'Tu plan Negocio incluye hasta 3 grupos de chat. Para sumar más, pedí un cambio de plan desde Pedidos a Wapsell.',
+    );
+    expect(
+      await prisma.conversation.count({ where: { businessId: company.id, type: 'GROUP' } }),
+    ).toBe(3);
+
+    // A deleted group frees its place.
+    await prisma.conversation.update({ where: { id: groups[0] }, data: { deletedAt: new Date() } });
+    await group().expect(201);
+    await group().expect(409);
+
+    // Cadena allows 6.
+    await prisma.empresa.update({ where: { id: company.id }, data: { plan: 'CADENA' } });
+    await group().expect(201);
+  });
 });

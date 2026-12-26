@@ -23,6 +23,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertWithinPlan } from '../negocio/plan-limits';
 import type { BusinessContext } from '../business-context/business-context.types';
 import { StoreService } from '../store/store.service';
 import { CartService } from '../cart/cart.service';
@@ -446,6 +447,18 @@ export class MessagingService {
           requestedUsers,
           requestedCustomers,
         );
+
+        // D-PLT-03: the Business's plan caps how many group chats it has open.
+        if (dto.type === ConversationTypeDto.GROUP) {
+          const groups = await tx.conversation.count({
+            where: {
+              businessId: context.businessId,
+              type: MessagingConversationType.GROUP,
+              deletedAt: null,
+            },
+          });
+          await assertWithinPlan(tx, context.businessId, 'gruposChat', groups);
+        }
 
         const conversation = await tx.conversation.create({
           data: {

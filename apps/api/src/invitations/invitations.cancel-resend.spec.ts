@@ -1,9 +1,11 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { InvitationsService } from './invitations.service';
 
 describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
   const prisma = {
-    invitacion: { findFirst: jest.fn(), updateMany: jest.fn() },
+    invitacion: { findFirst: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+    // D-PLT-03: the Owner alone; a new Business is in Negocio (2 people).
+    membership: { count: jest.fn() },
     usuario: { findUnique: jest.fn() },
     empresa: { findUnique: jest.fn().mockResolvedValue({ nombre: 'La Huerta' }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
@@ -24,6 +26,8 @@ describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.membership.count.mockResolvedValue(1);
+    prisma.invitacion.count.mockResolvedValue(0);
     service = new InvitationsService(prisma as never, email as never, {} as never, {} as never);
   });
 
@@ -90,6 +94,19 @@ describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
     await expect(service.resend('business-a', 'actor', 'inv-1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+    expect(prisma.invitacion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses resending when the team already fills the plan (D-PLT-03)', async () => {
+    prisma.invitacion.findFirst.mockResolvedValue(pending({ expiraEn: new Date(0) }));
+    prisma.usuario.findUnique.mockResolvedValue(null);
+    prisma.invitacion.count.mockResolvedValue(1);
+    await expect(service.resend('business-a', 'actor', 'inv-1')).rejects.toThrow(
+      new ConflictException(
+        'Tu plan Negocio incluye hasta 2 personas en el equipo. Para sumar más, pedí un cambio de plan desde Pedidos a Wapsell.',
+      ),
+    );
+    expect(prisma.invitacion.count.mock.calls[0][0].where.id).toEqual({ not: 'inv-1' });
     expect(prisma.invitacion.updateMany).not.toHaveBeenCalled();
   });
 });
