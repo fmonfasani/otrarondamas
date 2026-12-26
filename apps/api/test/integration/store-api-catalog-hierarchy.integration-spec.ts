@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { createOwnStoreEmpresa, type OwnStoreEmpresa } from './helpers/store-empresa.fixture';
+import { givePhoto } from './helpers/store-catalog.fixture';
 
 /**
  * C5A/C5B: Store API — the store's catalog and category tree, on the Business's own store
@@ -89,6 +90,8 @@ describe('Store API — Catalog and Hierarchy', () => {
     });
 
     testProductId = producto.id;
+    // Owner 2026-12-25: nothing is shown in the store without a photo.
+    await givePhoto(prisma, testCompanyId, producto.id);
 
     // Create stock (lote)
     await prisma.lote.create({
@@ -107,6 +110,7 @@ describe('Store API — Catalog and Hierarchy', () => {
     await prisma.pedido.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.lote.deleteMany({ where: { businessId: testCompanyId } });
+    await prisma.productoFoto.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.producto.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.subtipo.deleteMany({ where: { businessId: testCompanyId } });
     await prisma.tipo.deleteMany({ where: { businessId: testCompanyId } });

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from './catalog-flags';
+import { NEW_PRODUCT_FLAGS, NO_PHOTO_TO_PUBLISH, nextCatalogFlags } from './catalog-flags';
 
 describe('nextCatalogFlags (OR-B4-046)', () => {
   const published = { activo: true, publicado: true, destacado: true };
@@ -66,5 +66,36 @@ describe('nextCatalogFlags (OR-B4-046)', () => {
     expect(() => nextCatalogFlags(NEW_PRODUCT_FLAGS, { destacado: true })).toThrow(
       'Solo un producto publicado en la tienda puede ser destacado.',
     );
+  });
+});
+
+describe('nextCatalogFlags: nothing is published without a photo (Owner 2026-12-25)', () => {
+  const off = { activo: true, publicado: false, destacado: false };
+
+  it('refuses to publish a product with no photos, new or existing', () => {
+    expect(() => nextCatalogFlags({ ...NEW_PRODUCT_FLAGS, fotos: 0 }, { publicado: true })).toThrow(
+      NO_PHOTO_TO_PUBLISH,
+    );
+    expect(() => nextCatalogFlags({ ...off, fotos: 0 }, { publicado: true })).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('publishes it once it has a photo', () => {
+    expect(nextCatalogFlags({ ...off, fotos: 1 }, { publicado: true })).toEqual({
+      activo: true,
+      publicado: true,
+      destacado: false,
+    });
+  });
+
+  it('leaves alone a product already published and edits that do not publish', () => {
+    const on = { activo: true, publicado: true, destacado: false, fotos: 0 };
+    expect(nextCatalogFlags(on, { publicado: true }).publicado).toBe(true);
+    expect(nextCatalogFlags({ ...off, fotos: 0 }, { activo: true }).publicado).toBe(false);
+  });
+
+  it('does not check when the photos are not known (a bulk import publishes; the store hides it)', () => {
+    expect(nextCatalogFlags(off, { publicado: true }).publicado).toBe(true);
   });
 });

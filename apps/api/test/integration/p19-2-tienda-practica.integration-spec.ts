@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
-import { deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
+import { deleteStoreCompanies, givePhoto, waitPort } from './helpers/store-catalog.fixture';
 
 /**
  * OR-B4-047 — the practical store over the Catálogo: search without accents (name, brand, code),
@@ -109,6 +109,8 @@ describe('P19-2 — tienda práctica', () => {
       },
       select: { id: true },
     });
+    // Owner 2026-12-25: nothing is shown in the store without a photo.
+    await givePhoto(prisma, companyId, created.id);
     if (data.stock) {
       await prisma.lote.create({
         data: {

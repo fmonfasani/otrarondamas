@@ -163,7 +163,7 @@ describe('Carrito único', () => {
         presentacion: null,
         unidadBase: 'UNIDAD',
         factor: 1,
-        foto: null,
+        foto: expect.any(String),
         precio: '9.00',
         precioSinDescuento: '10.00',
         cantidad: 2,

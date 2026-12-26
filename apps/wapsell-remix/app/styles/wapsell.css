@@ -24,6 +24,14 @@
   /* Terracota 600 (OKLCH): the panel's primary button fill under white text, ≥4.5:1 (WCAG AA, tested). */
   --action-primary-600: color-mix(in oklch, var(--action-primary) 76%, #141413);
 
+  /* Offers (Owner 2026-12-25): soft green surface with dark green text (contrast ≥7:1),
+     the same in the explorer, the store and the product page. */
+  --offer-bg: #dcf3e2;
+  --offer-ink: #1b5e30;
+  /* DS 2.0 §2.4: a selected filter chip is blue (soft blue surface, muted blue text). */
+  --filter-on-bg: #e8eef2;
+  --filter-on-ink: #49677e;
+
   /* DS 2.0 §2.1 semantic roles (aliases of the anchors above; components use these). */
   --background-canvas: var(--background-default);
   --surface-default: var(--surface-card);

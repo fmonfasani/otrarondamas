@@ -15,6 +15,9 @@ export const STORE_ON = { suspendidaAt: null } satisfies Prisma.EmpresaWhereInpu
 export const PUBLIC_PRODUCT = {
   activo: true,
   publicado: true,
+  // Owner 2026-12-25: nothing is shown without a photo; a published product without one stays
+  // out of sight until it gets one.
+  ProductoFoto: { some: {} },
   Empresa: STORE_ON,
 } satisfies Prisma.ProductoWhereInput;
 

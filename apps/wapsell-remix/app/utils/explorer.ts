@@ -3,6 +3,8 @@
  * helpers (filter by rubro and text, the store's cover photo).
  */
 
+import type { BrandLogo, Palette } from './marca';
+
 export type ExplorerStore = {
   nombre: string;
   slug: string;
@@ -18,6 +20,8 @@ export type ExplorerStore = {
   /** OR-B4-064: how it delivers and what its customers said, only when the API says so. */
   entrega?: { envio: boolean; retiro: boolean };
   valoracion?: { promedio: number; opiniones: number } | null;
+  /** Owner 2026-12-25: the store's brand, so its cards show its own logo. */
+  marca?: { paleta: Palette; logo: BrandLogo | null };
 };
 
 export type ExplorerProduct = {

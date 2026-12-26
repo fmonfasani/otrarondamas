@@ -146,6 +146,8 @@ export class CatalogController {
     return db.producto.findMany({
       where,
       orderBy: { nombre: 'asc' },
+      // Owner 2026-12-25: the panel marks a published product without a photo («Falta foto»).
+      include: { _count: { select: { ProductoFoto: true } } },
       ...(search ? { take: 50 } : {}),
     });
   }
@@ -351,11 +353,15 @@ export class CatalogController {
     // confusing error.
     // OR-B4-046: a new product stays outside the store unless it is published.
     const codigoBarras = await this.checkedBarcode(db, dto.codigoBarras);
-    const flags = nextCatalogFlags(NEW_PRODUCT_FLAGS, {
-      activo: dto.activo,
-      publicado: dto.publicado,
-      destacado: dto.destacado,
-    });
+    // A new product has no photos yet, so it cannot be published at once (Owner 2026-12-25).
+    const flags = nextCatalogFlags(
+      { ...NEW_PRODUCT_FLAGS, fotos: 0 },
+      {
+        activo: dto.activo,
+        publicado: dto.publicado,
+        destacado: dto.destacado,
+      },
+    );
     // D-PLT-03: a published product takes a place of the plan.
     if (flags.publicado) await assertCanPublish(db, companyId);
     const data: Prisma.ProductoUncheckedCreateInput = {
@@ -453,11 +459,18 @@ export class CatalogController {
     }
     // OR-B4-046: deactivating or unpublishing takes the product out of the store and drops the
     // featured mark; publishing an inactive product is refused.
-    const flags = nextCatalogFlags(existing, {
-      activo: dto.activo,
-      publicado: dto.publicado,
-      destacado: dto.destacado,
-    });
+    const fotos =
+      dto.publicado === true && !existing.publicado
+        ? await db.productoFoto.count({ where: { productoId: id } })
+        : undefined;
+    const flags = nextCatalogFlags(
+      { ...existing, fotos },
+      {
+        activo: dto.activo,
+        publicado: dto.publicado,
+        destacado: dto.destacado,
+      },
+    );
     if (flags.publicado && !existing.publicado) await assertCanPublish(db, companyId);
     // A code that does not change is kept as it is (older codes may predate the GTIN rule).
     const barcodeChanges =
@@ -507,13 +520,22 @@ export class CatalogController {
     };
     return db.$transaction(async (tx) => {
       const products = await tx.producto.findMany({
-        where: { ...chosen, ...(dto.publicado ? { suspendidoAt: null } : {}) },
+        where: {
+          ...chosen,
+          ...(dto.publicado ? { suspendidoAt: null, ProductoFoto: { some: {} } } : {}),
+        },
         select: { id: true, nombre: true },
       });
       const suspendidos = dto.publicado
         ? await tx.producto.count({ where: { ...chosen, suspendidoAt: { not: null } } })
         : 0;
-      if (products.length === 0) return { actualizados: 0, suspendidos };
+      // Owner 2026-12-25: nothing is published without a photo; those are left out and counted.
+      const sinFoto = dto.publicado
+        ? await tx.producto.count({
+            where: { ...chosen, suspendidoAt: null, ProductoFoto: { none: {} } },
+          })
+        : 0;
+      if (products.length === 0) return { actualizados: 0, suspendidos, sinFoto };
       // D-PLT-03: all of them fit in the plan, or none is published.
       if (dto.publicado) await assertCanPublish(tx, companyId, products.length);
       await tx.producto.updateMany({
@@ -532,7 +554,7 @@ export class CatalogController {
           despues: { nombre: product.nombre, publicado: dto.publicado },
         })),
       );
-      return { actualizados: products.length, suspendidos };
+      return { actualizados: products.length, suspendidos, sinFoto };
     });
   }
 
