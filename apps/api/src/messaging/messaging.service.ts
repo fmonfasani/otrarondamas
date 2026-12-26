@@ -906,7 +906,13 @@ export class MessagingService {
         estado: true,
         total: true,
         PedidoItem: {
-          select: { cantidad: true, Producto: { select: { nombre: true } } },
+          select: {
+            cantidad: true,
+            productoId: true,
+            Producto: {
+              select: { nombre: true, ProductoFoto: { take: 1, select: { id: true } } },
+            },
+          },
           orderBy: { createdAt: 'asc' },
         },
       },
@@ -921,7 +927,12 @@ export class MessagingService {
         numero: order.numero,
         estado: order.estado,
         total: order.total.toFixed(2),
-        items: order.PedidoItem.map((i) => soldAs(i)),
+        // Owner 2026-12-25: each product with its photo (`foto`), served with ?producto=.
+        items: order.PedidoItem.map((i) => ({
+          ...soldAs(i),
+          productoId: i.productoId,
+          foto: i.Producto.ProductoFoto.length > 0,
+        })),
       };
     }
   }
@@ -2347,6 +2358,30 @@ export class MessagingService {
     });
   }
 
+  /** The first photo of a product of the order, only when the order has that product. */
+  private async orderItemPhoto(businessId: string, pedidoId: string, productoId: string) {
+    const item = await this.prisma.pedidoItem.findFirst({
+      where: { pedidoId, productoId, Pedido: { businessId } },
+      select: { id: true },
+    });
+    const photo = item
+      ? await this.prisma.productoFoto.findFirst({
+          where: { businessId, productoId },
+          orderBy: { orden: 'asc' },
+          select: { storageKey: true, mimeType: true },
+        })
+      : null;
+    const dir = photoStorageDir();
+    const full = photo && dir ? photoPath(dir, photo.storageKey) : null;
+    if (!photo || !full) throw new NotFoundException('Archivo no encontrado');
+    try {
+      await fs.access(full);
+    } catch {
+      throw new NotFoundException('Archivo no encontrado');
+    }
+    return { path: full, filename: 'producto', mimeType: photo.mimeType };
+  }
+
   /** The product's first photo, copied with the chat files; null when there is none to copy. */
   private async copyProductPhoto(businessId: string, productoId: string) {
     const photosDir = photoStorageDir();
@@ -2451,7 +2486,12 @@ export class MessagingService {
   }
 
   /** The file behind an attachment, for whoever may read its conversation. */
-  async getAttachmentFile(auth: AuthenticatedUser, attachmentId: string) {
+  /**
+   * A file of a conversation, for whoever may read it. With `productoId`, the photo of one of the
+   * products of an order card (Owner 2026-12-25: the cards in the chat always show the photo):
+   * the product's first photo now, for whoever reads the chat, published or not.
+   */
+  async getAttachmentFile(auth: AuthenticatedUser, attachmentId: string, productoId?: string) {
     const context = await this.resolveContext(auth);
     const attachment = await this.prisma.attachment.findFirst({
       where: {
@@ -2471,9 +2511,10 @@ export class MessagingService {
       attachment?.mimeType === LINK_PREVIEW_MIME || attachment?.mimeType === PRODUCT_CARD_MIME
         ? ((attachment.metadata ?? {}) as { imagenMime?: string }).imagenMime
         : undefined;
-    const servable = linkPhoto
+    let servable = linkPhoto
       ? linkPhoto.startsWith('image/')
       : !!attachment && isServableChatFile(attachment.mimeType);
+    if (productoId !== undefined) servable = attachment?.mimeType === ORDER_CARD_MIME;
     if (!attachment || !servable) {
       throw new NotFoundException('Archivo no encontrado');
     }
@@ -2493,6 +2534,10 @@ export class MessagingService {
       const participant = await this.assertActiveParticipant(this.prisma, conversationId, context);
       if (attachment.Message.createdAt < participant.joinedAt)
         throw new NotFoundException('Archivo no encontrado');
+    }
+    if (productoId !== undefined) {
+      const pedidoId = String((attachment.metadata as { pedidoId?: string })?.pedidoId ?? '');
+      return this.orderItemPhoto(context.businessId, pedidoId, productoId);
     }
     return {
       // Absolute: res.sendFile refuses relative paths (a relative MESSAGING_STORAGE_DIR is fine).

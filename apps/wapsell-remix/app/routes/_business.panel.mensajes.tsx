@@ -969,7 +969,7 @@ function Thread({
               // OR-B4-053: the order as one live card; the system's other notices as short lines.
               const orderCard = message.aviso ? orderCardOf(message) : null;
               if (orderCard) {
-                return <OrderCard key={message.id} card={orderCard} time={messageTime(message.createdAt)} href={`/panel/pedidos/${orderCard.pedidoId}`} />;
+                return <OrderCard key={message.id} card={orderCard} time={messageTime(message.createdAt)} href={`/panel/pedidos/${orderCard.pedidoId}`} photo={(productoId) => `${panelFileUrl(orderCard.id)}?producto=${encodeURIComponent(productoId)}`} />;
               }
               if (message.aviso) {
                 return <NoticeLine key={message.id} text={message.content ?? ''} time={messageTime(message.createdAt)} />;
