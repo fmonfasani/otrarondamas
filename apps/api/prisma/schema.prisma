@@ -718,6 +718,11 @@ model Empresa {
   suspendidaAt            DateTime?
   /// OR-B4-065: why, in plain words. The business reads it; it never says who reported.
   suspensionMotivo        String?
+  /// D-PLT-03 (Owner 2026-12-26): the Wapsell plan (src/negocio/planes.ts has prices and limits).
+  /// Only the platform changes it (PLATFORM_PLAN_CAMBIADO in the Business's audit log).
+  plan                    PlanWapsell               @default(NEGOCIO)
+  /// D-PLT-03: since when the Business has this plan.
+  planDesde               DateTime                  @default(now())
   AuditLog                AuditLog[]
   Autorizacion            Autorizacion[]
   Caja                    Caja?
@@ -4122,4 +4127,12 @@ model PersonaBloqueada {
   @@unique([clienteId, businessId])
   @@unique([personaId, businessId])
   @@index([businessId])
+}
+
+/// D-PLT-03 (Owner 2026-12-26): the four Wapsell plans, smallest first.
+enum PlanWapsell {
+  NEGOCIO
+  CADENA
+  FRANQUICIA
+  HOLDING
 }

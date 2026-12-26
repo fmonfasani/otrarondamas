@@ -1,4 +1,5 @@
 /** Shapes and helpers of Wapsell platform administration (OR-B4-038). */
+import type { BusinessPlan, PlanId, PlanInfo } from './planes';
 
 export type PlatformOverview = {
   generatedAt: string;
@@ -18,6 +19,8 @@ export type BusinessRow = {
   slug: string;
   createdAt: string;
   cobraOnline: boolean;
+  /** D-PLT-03. */
+  plan: PlanId;
   owner: { nombre: string; email: string } | null;
   equipo: number;
   productos: number;
@@ -29,7 +32,10 @@ export type BusinessRow = {
 
 export type BusinessList = { total: number; page: number; pageSize: number; items: BusinessRow[] };
 
-export type BusinessDetail = BusinessRow & {
+export type BusinessDetail = Omit<BusinessRow, 'plan'> & {
+  /** D-PLT-03: the Business's plan, and every plan to change it to. */
+  plan: BusinessPlan;
+  planes: PlanInfo[];
   telefono: string;
   direccion: string;
   equipoPorRol: Record<string, number>;

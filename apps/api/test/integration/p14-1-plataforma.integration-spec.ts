@@ -364,4 +364,66 @@ describe('P14-1 — administración de la plataforma', () => {
       });
     });
   });
+
+  // D-PLT-03 (Owner 2026-12-26): Negocio, Cadena, Franquicia and Holding.
+  describe('the Wapsell plan of a Business', () => {
+    const setPlan = (auth: string, plan: unknown, id = shopA.id) =>
+      request(BASE)
+        .patch(`/platform-admin/businesses/${id}/plan`)
+        .set('Authorization', auth)
+        .send({ plan });
+    const ownPlan = async (auth: string) =>
+      (await request(BASE).get('/negocio').set('Authorization', auth).expect(200)).body.plan;
+
+    it('starts a new Business in Negocio, and the platform sees it with the four plans', async () => {
+      const res = await get(`/businesses/${shopA.id}`, people.platform.auth).expect(200);
+      expect(res.body.plan).toMatchObject({
+        id: 'NEGOCIO',
+        nombre: 'Negocio',
+        precioMensual: 39000,
+      });
+      expect(res.body.planes.map((p: { id: string }) => p.id)).toEqual([
+        'NEGOCIO',
+        'CADENA',
+        'FRANQUICIA',
+        'HOLDING',
+      ]);
+      const list = await get(`/businesses?search=${shopA.slug}`, people.platform.auth).expect(200);
+      expect(list.body.items[0]).toMatchObject({ id: shopA.id, plan: 'NEGOCIO' });
+      expect(await ownPlan(people.ownerA.auth)).toMatchObject({ id: 'NEGOCIO' });
+    });
+
+    it('lets only Wapsell change it, audited in the Business, which reads its new plan', async () => {
+      for (const auth of [people.ownerA.auth, people.sellerA.auth]) {
+        await setPlan(auth, 'HOLDING').expect(403);
+      }
+      await setPlan(people.platform.auth, 'PREMIUM').expect(400);
+      await setPlan(people.platform.auth, 'CADENA', '00000000-0000-4000-8000-000000000000').expect(
+        404,
+      );
+
+      const res = await setPlan(people.platform.auth, 'FRANQUICIA').expect(200);
+      expect(res.body).toMatchObject({ id: 'FRANQUICIA', precioMensual: 499000 });
+      const audit = await prisma.auditLog.findFirst({
+        where: { businessId: shopA.id, accion: 'PLATFORM_PLAN_CAMBIADO' },
+      });
+      expect(audit).toMatchObject({
+        usuarioId: people.platform.usuarioId,
+        valoresAnteriores: { plan: 'NEGOCIO' },
+        valoresPosteriores: { plan: 'FRANQUICIA' },
+      });
+      expect(await ownPlan(people.ownerA.auth)).toMatchObject({
+        id: 'FRANQUICIA',
+        limites: { locales: 10, equipo: 15, gruposChat: 10 },
+      });
+
+      // The same plan again changes nothing and writes nothing.
+      await setPlan(people.platform.auth, 'FRANQUICIA').expect(200);
+      expect(
+        await prisma.auditLog.count({
+          where: { businessId: shopA.id, accion: 'PLATFORM_PLAN_CAMBIADO' },
+        }),
+      ).toBe(1);
+    });
+  });
 });

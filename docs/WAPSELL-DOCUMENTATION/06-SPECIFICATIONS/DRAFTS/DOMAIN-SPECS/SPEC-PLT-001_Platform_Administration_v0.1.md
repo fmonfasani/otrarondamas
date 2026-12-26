@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-PLT-001. El archivo conserva el nombre `SPEC-PLT-001_Platform_Administration_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
 | Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-PLT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-020, OR-B4-038 (primera etapa: solo lectura y agregados), OR-B4-039 (alta de negocios desde la plataforma), OR-B4-040 (salud, actividad, uso de funciones y auditoría de plataforma), OR-B4-042 (alta solo con MFA), OR-B4-060 C3 (Pedidos a Wapsell, Owner 2026-12-03), ADR-IDN-014 (negocio interno) |
+| Estado | **DRAFT**. Decisiones nuevas D-PLT-01..09 **PENDIENTES** (§37.2), salvo D-PLT-03, **APROBADA** por el Owner el 2026-12-26 con la opción B (planes modelados ya, §37.2). Heredadas como aprobadas: OR-B4-020, OR-B4-038 (primera etapa: solo lectura y agregados), OR-B4-039 (alta de negocios desde la plataforma), OR-B4-040 (salud, actividad, uso de funciones y auditoría de plataforma), OR-B4-042 (alta solo con MFA), OR-B4-060 C3 (Pedidos a Wapsell, Owner 2026-12-03), ADR-IDN-014 (negocio interno) |
 | Fecha | 2026-12-19 |
 | Dominio | Platform Administration |
 | Se usa en | **Plataforma** (`/:lang/platform-admin/*`, 28 rutas) y, del lado del negocio, Pedidos a Wapsell |
@@ -317,7 +317,7 @@ C4Component
 | Gestión de Desarrollo | `platform-admin/development/*` (6 controladores bajo `/platform-admin/desarrollo`) | EXISTENTE |
 | Pedidos a Wapsell | `pedidos-wapsell/*` | EXISTENTE |
 | Sistema de diseño | `design-system/*` | EXISTENTE |
-| Planes y suscripciones | — | PROPUESTO |
+| Planes y suscripciones | `Empresa.plan`, `negocio/planes.ts` | EXISTENTE (planes); suscripción y cobro PROPUESTOS |
 
 ## 24. APIs, DTOs y contratos
 
@@ -556,13 +556,28 @@ Nuevas, **PENDIENTES**:
 |---|---|---|---|---|---|
 | D-PLT-01 | ¿Entrar a la plataforma pide MFA? | Sí, para todo `/platform-admin` | Solo para escribir | Como hoy (solo para crear negocios) | **A** |
 | D-PLT-02 | ¿Cómo se da acceso al equipo? | Como hoy, lista de emails, mientras el equipo sea chico | Roles de plataforma en la base (lectura, soporte, administración) | — | **A** |
-| D-PLT-03 | ¿Planes y suscripciones? | Un plan único gratis hasta tener precios; las tablas se crean cuando se cobre | Modelarlos ya | — | **A** |
+| D-PLT-03 | ¿Planes y suscripciones? | Un plan único gratis hasta tener precios; las tablas se crean cuando se cobre | Modelarlos ya | — | **A** · **APROBADA B** por el Owner el 2026-12-26 (ver abajo) |
 | D-PLT-04 | ¿Soporte puede ver datos de un negocio? | No, como hoy, hasta que haga falta; si se abre, con motivo, alcance, aprobación del Owner y expiración | Abrir acceso temporal ya | — | **A** |
 | D-PLT-05 | ¿Dónde vive Gestión de Desarrollo? | Submódulo de Plataforma con su propia spec en `docs/` | Dominio aparte en el backlog | — | **A** |
 | D-PLT-06 | ¿Cómo se suspende un negocio? | Desde el detalle, con motivo y auditoría, como comando a TEN (D-TEN-01) | No se suspende | — | **A** |
 | D-PLT-07 | ¿Métricas al vuelo o guardadas? | Al vuelo, como hoy, mientras haya pocos negocios | Fotos diarias | — | **A** |
 | D-PLT-08 | ¿Quién factura la suscripción? | Billing con el CUIT de Wapsell desde el negocio interno | Un proveedor externo | — | **A** |
 | D-PLT-09 | ¿Se audita la publicación del diseño? | Sí, con una acción `PLATFORM_DISENO_PUBLICADO` en la auditoría de plataforma | No | — | **A** |
+
+**D-PLT-03, decisión del Owner del 2026-12-26** (chat de trabajo: «Quiero hacer 4 planes de wapsell… nombres bien LATAM», nombres y precios elegidos en la misma conversación). Cuatro planes; cada uno suma locales y servicios al anterior:
+
+| Plan | Precio por mes (IVA incluido) | Locales | Equipo | Productos publicados | Grupos de chat | Suma |
+|---|---|---|---|---|---|---|
+| Negocio | $39.000 | 1 | 2 | 300 | 3 | Tienda, chat, pedidos, catálogo base, Mercado Pago |
+| Cadena | $89.000 | Hasta 3 | 5 | 2.000 | 6 | Envíos y repartidores, mensajes programados, encuestas, reportes |
+| Franquicia | $499.000 | Hasta 10 | 15 | Sin límite | 10 | Roles a medida, stock por local, campañas por email |
+| Holding | A consultar | Sin límite | A medida | Sin límite | A medida | Soporte dedicado, integraciones |
+
+- **Modelo:** columna `Empresa.plan` (enum `PlanWapsell`) y `Empresa.planDesde`; precios y límites en `apps/api/src/negocio/planes.ts`. La tabla `Suscripcion` queda para cuando se cobre (D-PLT-08 sigue PENDIENTE).
+- **Quién lo cambia:** solo Wapsell, desde el detalle del negocio en la plataforma (`PATCH /platform-admin/businesses/:id/plan`, `PLATFORM_BUSINESSES_MANAGE`), auditado como `PLATFORM_PLAN_CAMBIADO` en el negocio. El negocio lo ve en Ajustes.
+- **Negocios existentes:** pasan a Cadena sin cargo hasta que se cobre; los nuevos empiezan en Negocio. Sin prueba gratis por ahora.
+- **«Locales»:** hoy cuenta las ubicaciones de stock (`Ubicacion`); vender desde varios locales no está construido.
+- **Límites:** definidos, todavía NO aplicados (siguiente paso). Los clientes del chat podrán crear hasta 3 grupos, sin plan.
 
 ## 38. Matriz de trazabilidad
 

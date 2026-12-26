@@ -1,7 +1,9 @@
 import { platformRequest } from '~/services/platform.server';
-import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Link, useLoaderData, useParams } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest } from '~/services/api.server';
+import { planLimits, planName, planPrice } from '~/utils/planes';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
@@ -18,8 +20,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ business, origin: new URL(request.url).origin });
 }
 
+type ActionData = { ok: boolean; message: string };
+
+/** D-PLT-03 — Wapsell gives the Business a plan (audited in the Business's log by the API). */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const plan = String(form.get('plan') ?? '');
+  const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
+  try {
+    await apiRequest(token, `/platform-admin/businesses/${encodeURIComponent(params.id ?? '')}/plan`, {
+      method: 'PATCH',
+      body: JSON.stringify({ plan }),
+    });
+    return answer(true, `Listo: el negocio pasó al plan ${planName(plan)}.`);
+  } catch (error) {
+    if (error instanceof ApiError) return answer(false, error.message, error.status);
+    throw error;
+  }
+}
+
 export default function PlatformBusiness() {
   const { business: b, origin } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const busy = useNavigation().state !== 'idle';
   const { lang = 'es' } = useParams();
   const store = `${origin}/tienda/${b.slug}`;
   const sold30 = b.ultimos30.mostrador.total + b.ultimos30.tienda.total;
@@ -78,6 +102,35 @@ export default function PlatformBusiness() {
           </dl>
         </section>
       </div>
+      <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm" aria-labelledby="plan-title">
+        <h2 id="plan-title" className="font-semibold">
+          Plan {b.plan.nombre}
+        </h2>
+        <p className="mt-1 text-sm text-[color:var(--text-secondary)]">
+          {planPrice(b.plan)} · desde el {new Date(b.plan.desde).toLocaleDateString('es-AR')} · {planLimits(b.plan).join(' · ')}
+        </p>
+        {result && (
+          <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'mt-3 text-sm text-[color:var(--status-success-strong)]' : 'mt-3 text-sm text-[color:var(--status-danger-strong)]'}>
+            {result.message}
+          </p>
+        )}
+        <Form method="post" className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-sm">
+            <span className="text-[color:var(--text-secondary)]">Cambiar a</span>
+            <select name="plan" defaultValue={b.plan.id} className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-2 text-sm">
+              {b.planes.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre} · {planPrice(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={busy} className="rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold">
+            Guardar plan
+          </button>
+        </Form>
+        <p className="mt-2 text-xs text-[color:var(--text-secondary)]">El cambio queda en la auditoría del negocio. Todavía no se cobra desde Wapsell.</p>
+      </section>
       <p className="text-xs text-[color:var(--text-secondary)]">
         Solo totales: los datos de los clientes de este negocio no se muestran en la plataforma. Esta consulta queda registrada en la
         auditoría del negocio.

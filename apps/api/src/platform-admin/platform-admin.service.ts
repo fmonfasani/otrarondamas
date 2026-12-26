@@ -6,7 +6,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { MembershipStatus, Prisma } from '@prisma/client';
+import { MembershipStatus, PlanWapsell, Prisma } from '@prisma/client';
+import { PLANES, planSummary } from '../negocio/planes';
 import { PrismaService } from '../prisma/prisma.service';
 import { ticketEstadoForPedido } from './development/ticket-states';
 import { notFoundPedido, validateAnswer } from '../pedidos-wapsell/pedidos-wapsell.service';
@@ -166,7 +167,14 @@ export class PlatformAdminService {
       this.prisma.empresa.count({ where }),
       this.prisma.empresa.findMany({
         where,
-        select: { id: true, nombre: true, slug: true, createdAt: true, configuracion: true },
+        select: {
+          id: true,
+          nombre: true,
+          slug: true,
+          createdAt: true,
+          configuracion: true,
+          plan: true,
+        },
         orderBy: { createdAt: 'desc' },
         take: PAGE_SIZE,
         skip: (page - 1) * PAGE_SIZE,
@@ -186,9 +194,42 @@ export class PlatformAdminService {
         slug: r.slug,
         createdAt: r.createdAt,
         cobraOnline: mercadoPagoConnected(r.configuracion),
+        plan: r.plan,
         ...stats.get(r.id)!,
       })),
     };
+  }
+
+  /**
+   * D-PLT-03 — Wapsell gives a Business a plan. Written to that Business's audit log, so its
+   * Owner sees the change. The internal Business has no plan to change.
+   */
+  async changePlan(businessId: string, plan: PlanWapsell, actorUsuarioId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: businessId },
+      select: { interno: true, plan: true, planDesde: true },
+    });
+    if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
+    if (business.plan === plan) return planSummary(plan, business.planDesde);
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.empresa.update({
+        where: { id: businessId },
+        data: { plan, planDesde: new Date() },
+        select: { plan: true, planDesde: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          businessId,
+          usuarioId: actorUsuarioId,
+          accion: 'PLATFORM_PLAN_CAMBIADO',
+          entidadAfectada: 'Empresa',
+          entidadId: businessId,
+          valoresAnteriores: { plan: business.plan },
+          valoresPosteriores: { plan },
+        },
+      });
+      return planSummary(changed.plan, changed.planDesde);
+    });
   }
 
   async businessDetail(businessId: string, viewerUsuarioId: string, now = new Date()) {
@@ -201,6 +242,8 @@ export class PlatformAdminService {
         createdAt: true,
         configuracion: true,
         interno: true,
+        plan: true,
+        planDesde: true,
       },
     });
     if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
@@ -243,6 +286,8 @@ export class PlatformAdminService {
       slug: business.slug,
       createdAt: business.createdAt,
       cobraOnline: mercadoPagoConnected(business.configuracion),
+      plan: planSummary(business.plan, business.planDesde),
+      planes: PLANES,
       telefono: typeof contact.telefono === 'string' ? contact.telefono : '',
       direccion: typeof contact.direccion === 'string' ? contact.direccion : '',
       ...stats.get(businessId)!,

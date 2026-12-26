@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { planSummary } from './planes';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { pricingSettingsOf, type PricingSettings } from './pricing-settings';
 import { locationOf, type StoreLocation } from './ubicacion';
@@ -101,6 +102,16 @@ export class NegocioService {
       ...storeSettingsOf(business.configuracion),
       ...pricingSettingsOf(business.configuracion),
     };
+  }
+
+  /** D-PLT-03 — the Business's Wapsell plan, to read: only Wapsell changes it. */
+  async plan(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { plan: true, planDesde: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    return planSummary(business.plan, business.planDesde);
   }
 
   /** OR-B4-051 rule 1: the payment-method discounts, kept in configuracion.precios, audited. */
