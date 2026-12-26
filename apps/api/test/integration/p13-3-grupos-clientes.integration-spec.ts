@@ -1,0 +1,341 @@
+import type { ChildProcess } from 'node:child_process';
+import request from 'supertest';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { spawnApi } from './helpers/api-server.fixture';
+import { signCustomerToken } from './helpers/customer-token.fixture';
+import { signStaffToken } from './helpers/staff-token.fixture';
+import { deleteMessagingOf, deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
+
+/**
+ * Owner 2026-12-26 — store customers create chat groups: up to 3 each, apart from the plan's
+ * groups; others join with the group's link (only customers of the same store); the store is
+ * always in; their chat with the store stays the same.
+ */
+describe('P13-3 customer groups (integration)', () => {
+  const PORT = '3531';
+  const BASE = `http://127.0.0.1:${PORT}`;
+  let prisma: PrismaService;
+  let server: ChildProcess;
+  let suffix: number;
+  let store: { id: string; slug: string };
+  let other: { id: string; slug: string };
+  let ownerUserId: string;
+  let ownerAuth: string;
+  let usuarioId: string;
+  let ana: string;
+  let beto: string;
+  let caro: string;
+  let foreign: string;
+
+  const as = (customerId: string, businessId = store.id) =>
+    `Bearer ${signCustomerToken(customerId, businessId)}`;
+  const chat = (slug = store.slug) => `/${slug}/tienda/chat`;
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    suffix = Date.now();
+    store = await prisma.empresa.create({
+      // The smallest plan: 3 team groups; customers' groups do not count there.
+      data: {
+        nombre: `P13-3 ${suffix}`,
+        slug: `p13-3-${suffix}`,
+        configuracion: {},
+        plan: 'NEGOCIO',
+      },
+      select: { id: true, slug: true },
+    });
+    other = await prisma.empresa.create({
+      data: { nombre: `P13-3 otra ${suffix}`, slug: `p13-3-otra-${suffix}`, configuracion: {} },
+      select: { id: true, slug: true },
+    });
+    const email = `p13-3-owner-${suffix}@example.test`;
+    const usuario = await prisma.usuario.create({
+      data: { businessId: store.id, nombre: 'Owner', email, activo: true, rol: 'OWNER' },
+      select: { id: true },
+    });
+    usuarioId = usuario.id;
+    const user = await prisma.user.create({
+      data: { email: `user-${email}`, nombre: 'Owner', usuarioId: usuario.id },
+      select: { id: true },
+    });
+    ownerUserId = user.id;
+    await prisma.membership.create({
+      data: { userId: user.id, businessId: store.id, role: 'OWNER', status: 'ACTIVE' },
+    });
+    ownerAuth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: 'Owner', businessId: store.id, permisos: [] })}`;
+    const customer = async (businessId: string, nombre: string) =>
+      (
+        await prisma.cliente.create({
+          data: { businessId, nombre, email: `p13-3-${nombre}-${suffix}@example.test` },
+          select: { id: true },
+        })
+      ).id;
+    ana = await customer(store.id, 'Ana');
+    beto = await customer(store.id, 'Beto');
+    caro = await customer(store.id, 'Caro');
+    foreign = await customer(other.id, 'Dani');
+    server = spawnApi({ PORT });
+    await waitPort(Number(PORT));
+  }, 120000);
+
+  afterAll(async () => {
+    if (server && !server.killed) server.kill();
+    await deleteMessagingOf(prisma, [store.id, other.id]);
+    await prisma.membership.deleteMany({ where: { businessId: store.id } });
+    await prisma.user.deleteMany({ where: { id: ownerUserId } });
+    await prisma.usuario.deleteMany({ where: { id: usuarioId } });
+    await deleteStoreCompanies(prisma, [store.id, other.id]);
+    await prisma.$disconnect();
+  });
+
+  let group: { id: string; codigo: string };
+
+  it('a customer creates a group with the store in it, and gets its link', async () => {
+    const created = await request(BASE)
+      .post(`${chat()}/grupos`)
+      .set('Authorization', as(ana))
+      .send({ nombre: '  Compra   del barrio ' })
+      .expect(201);
+    expect(created.body).toEqual({
+      id: expect.any(String),
+      nombre: 'Compra del barrio',
+      codigo: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
+    });
+    group = created.body;
+    const seen = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    expect(seen.body).toMatchObject({
+      nombre: 'Compra del barrio',
+      mio: true,
+      codigo: group.codigo,
+      miembros: [
+        { nombre: `P13-3 ${suffix}`, tienda: true, yo: false },
+        { nombre: 'Ana', tienda: false, yo: true },
+      ],
+      messages: [],
+    });
+    // The store's Owner is in it (a team group of the panel).
+    const owner = await prisma.conversationParticipant.findFirst({
+      where: { conversationId: group.id, userId: ownerUserId },
+    });
+    expect(owner?.isAdmin).toBe(true);
+  });
+
+  it('another customer of the store joins with the link and they talk; the store sees and answers', async () => {
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(beto))
+      .send({ codigo: group.codigo })
+      .expect(201)
+      .expect({ id: group.id, nombre: 'Compra del barrio' });
+    // Joining twice changes nothing.
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(beto))
+      .send({ codigo: group.codigo })
+      .expect(201);
+    expect(
+      await prisma.conversationParticipant.count({
+        where: { conversationId: group.id, customerId: beto },
+      }),
+    ).toBe(1);
+
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/mensajes`)
+      .set('Authorization', as(beto))
+      .send({ clientMessageId: 'g-1', content: '¿Pedimos 3 cajas?' })
+      .expect(201);
+    await request(BASE)
+      .post(`/messaging/conversations/${group.id}/messages`)
+      .set('Authorization', ownerAuth)
+      .send({ clientMessageId: 'g-2', content: 'Les hago precio' })
+      .expect(201);
+
+    const forAna = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    expect(
+      forAna.body.messages.map((m: { content: string; autor: string; mine: boolean }) => [
+        m.content,
+        m.autor,
+        m.mine,
+      ]),
+    ).toEqual([
+      ['¿Pedimos 3 cajas?', 'Beto', false],
+      ['Les hago precio', `P13-3 ${suffix}`, false],
+    ]);
+    // The store sees it in its inbox by its name, without the link code.
+    const inbox = await request(BASE)
+      .get('/messaging/conversations')
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    const inInbox = inbox.body.find((c: { id: string }) => c.id === group.id);
+    expect(inInbox).toMatchObject({ nombre: 'Compra del barrio', type: 'GROUP' });
+    expect(inInbox).not.toHaveProperty('inviteCode');
+    const detail = await request(BASE)
+      .get(`/messaging/conversations/${group.id}`)
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    expect(detail.body).not.toHaveProperty('inviteCode');
+    // Only who created it sees the link.
+    const forBeto = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(beto))
+      .expect(200);
+    expect(forBeto.body.mio).toBe(false);
+    expect(forBeto.body.codigo).toBeUndefined();
+    expect(JSON.stringify(forBeto.body)).not.toContain(ownerUserId);
+
+    const list = await request(BASE)
+      .get(`${chat()}/grupos`)
+      .set('Authorization', as(beto))
+      .expect(200);
+    expect(list.body).toEqual({
+      maximo: 3,
+      creados: 0,
+      grupos: [
+        {
+          id: group.id,
+          nombre: 'Compra del barrio',
+          mio: false,
+          miembros: 3,
+          ultimo: { texto: 'Les hago precio', createdAt: expect.any(String) },
+        },
+      ],
+    });
+  });
+
+  it('the group is apart from the customer chat with the store', async () => {
+    const own = await request(BASE).get(chat()).set('Authorization', as(beto)).expect(200);
+    expect(own.body.conversationId).toBeNull();
+    const sent = await request(BASE)
+      .post(`${chat()}/mensajes`)
+      .set('Authorization', as(beto))
+      .send({ clientMessageId: 'own-1', content: 'Hola tienda' })
+      .expect(201);
+    expect(sent.body.conversationId).not.toBe(group.id);
+  });
+
+  it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {
+    await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(caro))
+      .expect(404);
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/mensajes`)
+      .set('Authorization', as(caro))
+      .send({ clientMessageId: 'x', content: 'hola' })
+      .expect(404);
+    await request(BASE)
+      .post(`${chat(other.slug)}/grupos/unirse`)
+      .set('Authorization', as(foreign, other.id))
+      .send({ codigo: group.codigo })
+      .expect(404);
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(caro))
+      .send({ codigo: 'A'.repeat(22) })
+      .expect(404);
+  });
+
+  it('a new link replaces the old one; a member leaves, the creator deletes', async () => {
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/link`)
+      .set('Authorization', as(beto))
+      .expect(403);
+    const renewed = await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/link`)
+      .set('Authorization', as(ana))
+      .expect(201);
+    expect(renewed.body.codigo).not.toBe(group.codigo);
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(caro))
+      .send({ codigo: group.codigo })
+      .expect(404);
+    // Caro joins later: she reads only from then on.
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(caro))
+      .send({ codigo: renewed.body.codigo })
+      .expect(201);
+    const forCaro = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(caro))
+      .expect(200);
+    expect(forCaro.body.messages).toEqual([]);
+
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/salir`)
+      .set('Authorization', as(ana))
+      .expect(409);
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/salir`)
+      .set('Authorization', as(beto))
+      .expect(201);
+    await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(beto))
+      .expect(404);
+    await request(BASE)
+      .delete(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(caro))
+      .expect(403);
+    await request(BASE)
+      .delete(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(caro))
+      .expect(404);
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(beto))
+      .send({ codigo: renewed.body.codigo })
+      .expect(404);
+  });
+
+  it('up to 3 groups per customer, apart from the plan (deleting one frees a place)', async () => {
+    // The plan (Negocio: 3 team groups) is full; customers still create theirs.
+    for (let i = 0; i < 3; i++) {
+      await prisma.conversation.create({ data: { businessId: store.id, type: 'GROUP' } });
+    }
+    const made: string[] = [];
+    for (const nombre of ['Uno', 'Dos', 'Tres']) {
+      const r = await request(BASE)
+        .post(`${chat()}/grupos`)
+        .set('Authorization', as(caro))
+        .send({ nombre })
+        .expect(201);
+      made.push(r.body.id);
+    }
+    const fourth = await request(BASE)
+      .post(`${chat()}/grupos`)
+      .set('Authorization', as(caro))
+      .send({ nombre: 'Cuatro' })
+      .expect(409);
+    expect(fourth.body.message).toBe(
+      'Podés tener hasta 3 grupos en esta tienda. Borrá uno para crear otro.',
+    );
+    await request(BASE)
+      .delete(`${chat()}/grupos/${made[0]}`)
+      .set('Authorization', as(caro))
+      .expect(200);
+    await request(BASE)
+      .post(`${chat()}/grupos`)
+      .set('Authorization', as(caro))
+      .send({ nombre: 'Cuatro' })
+      .expect(201);
+    // And the team's own limit counts only the team's groups.
+    expect(
+      await prisma.conversation.count({
+        where: { businessId: store.id, type: 'GROUP', deletedAt: null, createdByCustomerId: null },
+      }),
+    ).toBe(3);
+  });
+});

@@ -7,7 +7,7 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound } from 'lucide-react';
+import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, Package, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound, Users } from 'lucide-react';
 import { contactText, inputDateTime, scheduledLabel, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
 import { rememberAdded } from '~/utils/cart-storage';
 import { trackP02 } from '~/utils/tiendas';
@@ -584,6 +584,11 @@ export default function CustomerChat() {
               <Info size={15} aria-hidden="true" />
               <span className="chat-only-wide">Info</span>
             </button>
+            {/* Owner 2026-12-26: the customer's own groups in this store. */}
+            <Link className="chat-head__action" to={`/tienda/${store.slug}/chat/grupos`} aria-label="Mis grupos">
+              <Users size={15} aria-hidden="true" />
+              <span className="chat-only-wide">Grupos</span>
+            </Link>
             <ReplyAlerts slug={store.slug} />
             <Link className="chat-head__action chat-only-mobile" to={`/tienda/${store.slug}?carrito=1`} aria-label="Mi pedido">
               <ShoppingBag size={15} aria-hidden="true" />

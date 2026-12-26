@@ -866,6 +866,15 @@ UAT-MSG-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-013, ADR-014; OR-B4-018, 027, 031, 037; etapas E1 a E6 y Composer del Owner (2026-11-26, 2026-12-10); D-CRE-03, D-CRE-04; D-UI-04 A.
 
+**Grupos de clientes (Owner, 2026-12-26, aprobado):** un cliente de una tienda arma grupos propios para hablar y comprar juntos.
+- Hasta **3 grupos creados por cliente en cada tienda**, contados aparte del límite de grupos del plan del negocio (D-PLT-03), que cuenta solo los grupos del equipo.
+- La tienda siempre está: el grupo se crea con el cliente y el Owner del negocio como administradores; el equipo lo ve en su bandeja con el nombre del grupo.
+- Los demás entran con el **link de invitación** del grupo. Abrirlo no une: el cliente entra con su cuenta de esa tienda (el token es por tienda) y confirma. Un cliente de otra tienda no puede usarlo. Leen desde que entran.
+- Solo quien lo creó ve el link, lo cambia (el anterior deja de servir) y borra el grupo; los demás salen. El equipo no recibe el código del link.
+- El chat del cliente con la tienda sigue aparte: los grupos de clientes no son «su» chat.
+- Rutas: `GET|POST /:slug/tienda/chat/grupos`, `POST …/grupos/unirse`, `GET …/grupos/:id`, `POST …/grupos/:id/mensajes`, `POST …/grupos/:id/link`, `POST …/grupos/:id/salir`, `DELETE …/grupos/:id`. Datos: `Conversation.createdByCustomerId`, `nombre`, `inviteCode` (migración `20261226020000_grupos_clientes`).
+- En los grupos, por ahora, solo texto: fotos, reacciones, encuestas y programados siguen en el chat con la tienda.
+
 Nuevas, **PENDIENTES**:
 
 | ID | Pregunta | A | B | C | Sugerida |

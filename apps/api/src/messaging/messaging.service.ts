@@ -19,7 +19,7 @@ import {
   MessagingConversationType,
   Prisma,
 } from '@prisma/client';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -90,6 +90,22 @@ export function canReadAllConversations(context: BusinessContext): boolean {
 }
 
 const MAX_GROUP_PARTICIPANTS = 50;
+
+/** Owner 2026-12-26: a store customer has up to 3 groups of their own in each store. */
+export const CUSTOMER_GROUPS_MAX = 3;
+const GROUP_NAME_MAX = 60;
+const NO_GROUP = 'Grupo no encontrado';
+/** The conversation without its link code (Owner 2026-12-26: only for the group's creator). */
+function withoutInviteCode<T extends { inviteCode?: string | null }>(
+  row: T,
+): Omit<T, 'inviteCode'> {
+  const shown: Partial<T> = { ...row };
+  delete shown.inviteCode;
+  return shown as Omit<T, 'inviteCode'>;
+}
+
+/** A new invitation link code: 128 random bits. */
+const newInviteCode = () => randomBytes(16).toString('base64url');
 
 /**
  * E2 — a Prisma filter for «rows of anyone but this actor». A plain `NOT: { userId: x }` also
@@ -455,6 +471,8 @@ export class MessagingService {
               businessId: context.businessId,
               type: MessagingConversationType.GROUP,
               deletedAt: null,
+              // Owner 2026-12-26: customers' groups count apart, not in the plan.
+              createdByCustomerId: null,
             },
           });
           await assertWithinPlan(tx, context.businessId, 'gruposChat', groups);
@@ -1604,41 +1622,7 @@ export class MessagingService {
       sinEscribir,
       // Paquete 1 F2: a full page — there may be older messages to load.
       hayMas: messages.length === MESSAGES_PAGE,
-      messages: messages.map((m) => ({
-        id: m.id,
-        clientMessageId: m.clientMessageId,
-        content: m.content,
-        createdAt: m.createdAt,
-        mine: m.authorCustomerId === context.customerId,
-        // E2: ticks of the customer's own messages.
-        ...(m.estado ? { estado: m.estado } : {}),
-        // OR-B4-037: product cards (and later photos) the team shared.
-        adjuntos: toMessageWire(m).adjuntos ?? [],
-        // OR-B4-053: an order or return update the system posted (a short centred line).
-        ...(toMessageWire(m).aviso ? { aviso: true } : {}),
-        // E4: deleted, edited, the quoted message and the reactions — never a staff id.
-        ...(m.deletedAt ? { eliminado: true } : {}),
-        ...(m.editedAt && !m.deletedAt ? { editado: true } : {}),
-        // Only typed text of their own can be edited (for 15 minutes; the screen checks the time).
-        ...(m.authorCustomerId === context.customerId && m.type === 'TEXT' && !m.forwarded
-          ? { editable: true }
-          : {}),
-        ...(m.forwarded ? { reenviado: true } : {}),
-        // E6b: the greeting or the away message the store sends by itself.
-        ...(m.automatic ? { automatico: true } : {}),
-        ...(m.respuesta
-          ? {
-              respuesta: {
-                id: m.respuesta.id,
-                mia: m.respuesta.mia,
-                tipo: m.respuesta.tipo,
-                texto: m.respuesta.texto,
-                ...(m.respuesta.eliminado ? { eliminado: true } : {}),
-              },
-            }
-          : {}),
-        reacciones: m.reacciones.map(({ emoji, cantidad, mia }) => ({ emoji, cantidad, mia })),
-      })),
+      messages: messages.map((m) => customerWire(m, context.customerId as string)),
     };
   }
 
@@ -2548,6 +2532,333 @@ export class MessagingService {
     };
   }
 
+  // ---- Owner 2026-12-26: groups store customers create (up to 3 each), joined by a link ----
+
+  private async customerOnly(auth: AuthenticatedUser) {
+    const context = await this.resolveContext(auth);
+    if (!context.customerId) throw new ForbiddenException('Solo para clientes');
+    return context as BusinessContext & { customerId: string };
+  }
+
+  /** A customer group the customer is in now; 404 otherwise (never says whether it exists). */
+  private async customerGroup(context: BusinessContext & { customerId: string }, groupId: string) {
+    const group = await this.prisma.conversation.findFirst({
+      where: {
+        id: groupId,
+        businessId: context.businessId,
+        deletedAt: null,
+        createdByCustomerId: { not: null },
+        ConversationParticipant: {
+          some: { customerId: context.customerId, leftAt: null, removedAt: null },
+        },
+      },
+      select: { id: true, nombre: true, createdByCustomerId: true, inviteCode: true },
+    });
+    if (!group) throw new NotFoundException(NO_GROUP);
+    return group;
+  }
+
+  /** The customer's groups in this store, newest activity first. */
+  async listCustomerGroups(auth: AuthenticatedUser) {
+    const context = await this.customerOnly(auth);
+    const groups = await this.prisma.conversation.findMany({
+      where: {
+        businessId: context.businessId,
+        deletedAt: null,
+        createdByCustomerId: { not: null },
+        ConversationParticipant: {
+          some: { customerId: context.customerId, leftAt: null, removedAt: null },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        nombre: true,
+        createdByCustomerId: true,
+        _count: {
+          select: { ConversationParticipant: { where: { leftAt: null, removedAt: null } } },
+        },
+        Message: {
+          where: { deletedAt: null, ...shownTo(context.customerId) },
+          orderBy: { sequence: 'desc' },
+          take: 1,
+          select: { content: true, createdAt: true },
+        },
+      },
+    });
+    const mine = groups.filter((g) => g.createdByCustomerId === context.customerId).length;
+    return {
+      maximo: CUSTOMER_GROUPS_MAX,
+      creados: mine,
+      grupos: groups.map((g) => ({
+        id: g.id,
+        nombre: g.nombre ?? 'Grupo',
+        mio: g.createdByCustomerId === context.customerId,
+        miembros: g._count.ConversationParticipant,
+        ultimo: g.Message[0]
+          ? { texto: g.Message[0].content ?? '', createdAt: g.Message[0].createdAt }
+          : null,
+      })),
+    };
+  }
+
+  /**
+   * A new group of the customer, with the store in it (its Owner, as in the customer's own
+   * chat) and its invitation link. Up to CUSTOMER_GROUPS_MAX not deleted, apart from the plan.
+   */
+  async createCustomerGroup(auth: AuthenticatedUser, nombre: string) {
+    const context = await this.customerOnly(auth);
+    const name = nombre.trim().replace(/\s+/g, ' ');
+    if (!name) throw new BadRequestException('Poné un nombre al grupo.');
+    if (name.length > GROUP_NAME_MAX)
+      throw new BadRequestException(`El nombre va hasta ${GROUP_NAME_MAX} letras.`);
+    if (await customerBlocks(this.prisma, context.businessId, context.customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    await this.assertCustomerMayWrite(context);
+    const group = await this.prisma.$transaction(
+      async (tx) => {
+        const created = await tx.conversation.count({
+          where: {
+            businessId: context.businessId,
+            createdByCustomerId: context.customerId,
+            deletedAt: null,
+          },
+        });
+        if (created >= CUSTOMER_GROUPS_MAX)
+          throw new ConflictException(
+            `Podés tener hasta ${CUSTOMER_GROUPS_MAX} grupos en esta tienda. Borrá uno para crear otro.`,
+          );
+        const owner = await tx.membership.findFirst({
+          where: {
+            businessId: context.businessId,
+            role: 'OWNER',
+            status: MembershipStatus.ACTIVE,
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { userId: true },
+        });
+        if (!owner) throw new ConflictException('El comercio todavía no puede recibir mensajes');
+        const conversation = await tx.conversation.create({
+          data: {
+            businessId: context.businessId,
+            type: MessagingConversationType.GROUP,
+            nombre: name,
+            createdByCustomerId: context.customerId,
+            inviteCode: newInviteCode(),
+          },
+          select: { id: true, nombre: true, inviteCode: true },
+        });
+        await tx.conversationParticipant.createMany({
+          data: [
+            {
+              conversationId: conversation.id,
+              businessId: context.businessId,
+              customerId: context.customerId,
+              isAdmin: true,
+            },
+            {
+              conversationId: conversation.id,
+              businessId: context.businessId,
+              userId: owner.userId,
+              isAdmin: true,
+            },
+          ],
+        });
+        return conversation;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    return { id: group.id, nombre: group.nombre, codigo: group.inviteCode };
+  }
+
+  /**
+   * A group as its member sees it: its members (customers by name, the store by its name;
+   * never a staff id) and its messages since they joined. Its creator also gets the link code.
+   */
+  async getCustomerGroup(auth: AuthenticatedUser, groupId: string, before?: string) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    const [members, store] = await Promise.all([
+      this.prisma.conversationParticipant.findMany({
+        where: {
+          conversationId: group.id,
+          businessId: context.businessId,
+          leftAt: null,
+          removedAt: null,
+        },
+        orderBy: { joinedAt: 'asc' },
+        select: { customerId: true, Cliente: { select: { nombre: true } } },
+      }),
+      this.prisma.empresa.findUnique({
+        where: { id: context.businessId },
+        select: { nombre: true },
+      }),
+    ]);
+    const storeName = store?.nombre ?? 'La tienda';
+    let beforeSequence: string | undefined;
+    if (before) {
+      const oldest = await this.prisma.message.findFirst({
+        where: { id: before, conversationId: group.id, businessId: context.businessId },
+        select: { sequence: true },
+      });
+      if (!oldest) throw new BadRequestException('Página inválida');
+      beforeSequence = oldest.sequence.toString();
+    }
+    const messages = await this.getMessages(auth, group.id, { before: beforeSequence });
+    const authors = new Map<string, string>();
+    const customerIds = [...new Set(messages.map((m) => m.authorCustomerId).filter(Boolean))];
+    if (customerIds.length) {
+      const named = await this.prisma.cliente.findMany({
+        where: { businessId: context.businessId, id: { in: customerIds as string[] } },
+        select: { id: true, nombre: true },
+      });
+      for (const c of named) authors.set(c.id, c.nombre);
+    }
+    const mio = group.createdByCustomerId === context.customerId;
+    return {
+      id: group.id,
+      nombre: group.nombre ?? 'Grupo',
+      mio,
+      ...(mio ? { codigo: group.inviteCode } : {}),
+      maximo: MAX_GROUP_PARTICIPANTS,
+      miembros: [
+        { nombre: storeName, tienda: true, yo: false },
+        ...members
+          .filter((p) => p.customerId)
+          .map((p) => ({
+            nombre: p.Cliente?.nombre ?? 'Cliente',
+            tienda: false,
+            yo: p.customerId === context.customerId,
+          })),
+      ],
+      hayMas: messages.length === MESSAGES_PAGE,
+      messages: messages.map((m) => ({
+        ...customerWire(m, context.customerId),
+        // Who wrote it: a customer by name, or the store (any of its team).
+        autor: m.authorCustomerId
+          ? (authors.get(m.authorCustomerId) ?? 'Cliente')
+          : m.authorUserId
+            ? storeName
+            : null,
+      })),
+    };
+  }
+
+  /** A text message in one of the customer's groups. */
+  async sendCustomerGroupMessage(
+    auth: AuthenticatedUser,
+    groupId: string,
+    clientMessageId: string,
+    content: string,
+    replyToMessageId?: string,
+  ) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (await customerBlocks(this.prisma, context.businessId, context.customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    return this.createTextMessage(auth, group.id, clientMessageId, content, replyToMessageId);
+  }
+
+  /**
+   * Joins the group of an invitation link. Only a customer of the same store (the token is per
+   * store); from now on (they do not read what was said before). Joining twice changes nothing.
+   */
+  async joinCustomerGroup(auth: AuthenticatedUser, codigo: string) {
+    const context = await this.customerOnly(auth);
+    const code = codigo.trim();
+    const invalid = new NotFoundException('El link no es válido o el grupo ya no existe.');
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) throw invalid;
+    if (await customerBlocks(this.prisma, context.businessId, context.customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    await this.assertCustomerMayWrite(context);
+    return this.prisma.$transaction(
+      async (tx) => {
+        const group = await tx.conversation.findFirst({
+          where: {
+            businessId: context.businessId,
+            inviteCode: code,
+            deletedAt: null,
+            createdByCustomerId: { not: null },
+          },
+          select: { id: true, nombre: true },
+        });
+        if (!group) throw invalid;
+        const already = await tx.conversationParticipant.findFirst({
+          where: {
+            conversationId: group.id,
+            businessId: context.businessId,
+            customerId: context.customerId,
+            leftAt: null,
+            removedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!already) {
+          const count = await tx.conversationParticipant.count({
+            where: { conversationId: group.id, leftAt: null, removedAt: null },
+          });
+          if (count >= MAX_GROUP_PARTICIPANTS)
+            throw new ConflictException(`El grupo ya tiene ${MAX_GROUP_PARTICIPANTS} personas.`);
+          await tx.conversationParticipant.create({
+            data: {
+              conversationId: group.id,
+              businessId: context.businessId,
+              customerId: context.customerId,
+            },
+          });
+        }
+        return { id: group.id, nombre: group.nombre ?? 'Grupo' };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  /** The customer leaves a group they joined (whoever created it deletes it instead). */
+  async leaveCustomerGroup(auth: AuthenticatedUser, groupId: string) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (group.createdByCustomerId === context.customerId)
+      throw new ConflictException('Creaste este grupo: si ya no lo querés, borralo.');
+    await this.prisma.conversationParticipant.updateMany({
+      where: {
+        conversationId: group.id,
+        businessId: context.businessId,
+        customerId: context.customerId,
+        leftAt: null,
+        removedAt: null,
+      },
+      data: { leftAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  /** Whoever created the group deletes it: it frees one of their places, and its link stops working. */
+  async deleteCustomerGroup(auth: AuthenticatedUser, groupId: string) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (group.createdByCustomerId !== context.customerId)
+      throw new ForbiddenException('Solo quien creó el grupo lo borra.');
+    await this.prisma.conversation.update({
+      where: { id: group.id },
+      data: { deletedAt: new Date(), inviteCode: null },
+    });
+    return { ok: true };
+  }
+
+  /** A new link for the group (the old one stops working); for whoever created it. */
+  async renewCustomerGroupLink(auth: AuthenticatedUser, groupId: string) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (group.createdByCustomerId !== context.customerId)
+      throw new ForbiddenException('Solo quien creó el grupo cambia el link.');
+    const updated = await this.prisma.conversation.update({
+      where: { id: group.id },
+      data: { inviteCode: newInviteCode() },
+      select: { inviteCode: true },
+    });
+    return { codigo: updated.inviteCode };
+  }
+
   private async findCustomerConversationId(
     tx: Prisma.TransactionClient | PrismaService,
     context: BusinessContext,
@@ -2556,6 +2867,8 @@ export class MessagingService {
       where: {
         businessId: context.businessId,
         deletedAt: null,
+        // Owner 2026-12-26: a customer's groups are apart from their chat with the store.
+        createdByCustomerId: null,
         ConversationParticipant: {
           some: {
             businessId: context.businessId,
@@ -2611,7 +2924,11 @@ export class MessagingService {
       this.unreadByConversation(context),
     ]);
     // E2: the inbox shows how many messages each conversation has unread.
-    return rows.map((row) => ({ ...row, unreadCount: unread.get(row.id) ?? 0 }));
+    // Owner 2026-12-26: a customer group's link code is only for whoever created it.
+    return rows.map((row) => ({
+      ...withoutInviteCode(row),
+      unreadCount: unread.get(row.id) ?? 0,
+    }));
   }
 
   async getConversation(auth: AuthenticatedUser, conversationId: string) {
@@ -4043,6 +4360,51 @@ export class MessagingService {
       mode: isActiveParticipant ? 'PARTICIPANT' : 'OWNER_READ_ONLY',
     };
 
-    return Object.assign(conversation, { viewerAccess });
+    // Owner 2026-12-26: a customer group's link code is only for whoever created it.
+    return Object.assign(withoutInviteCode(conversation), { viewerAccess });
   }
+}
+
+type CustomerChatMessage = Awaited<ReturnType<MessagingService['getMessages']>>[number];
+
+/**
+ * A message as a store customer gets it (their chat with the store and their groups): never a
+ * staff id or a sequence.
+ */
+function customerWire(m: CustomerChatMessage, customerId: string) {
+  return {
+    id: m.id,
+    clientMessageId: m.clientMessageId,
+    content: m.content,
+    createdAt: m.createdAt,
+    mine: m.authorCustomerId === customerId,
+    // E2: ticks of the customer's own messages.
+    ...(m.estado ? { estado: m.estado } : {}),
+    // OR-B4-037: product cards (and later photos) the team shared.
+    adjuntos: toMessageWire(m).adjuntos ?? [],
+    // OR-B4-053: an order or return update the system posted (a short centred line).
+    ...(toMessageWire(m).aviso ? { aviso: true } : {}),
+    // E4: deleted, edited, the quoted message and the reactions — never a staff id.
+    ...(m.deletedAt ? { eliminado: true } : {}),
+    ...(m.editedAt && !m.deletedAt ? { editado: true } : {}),
+    // Only typed text of their own can be edited (for 15 minutes; the screen checks the time).
+    ...(m.authorCustomerId === customerId && m.type === 'TEXT' && !m.forwarded
+      ? { editable: true }
+      : {}),
+    ...(m.forwarded ? { reenviado: true } : {}),
+    // E6b: the greeting or the away message the store sends by itself.
+    ...(m.automatic ? { automatico: true } : {}),
+    ...(m.respuesta
+      ? {
+          respuesta: {
+            id: m.respuesta.id,
+            mia: m.respuesta.mia,
+            tipo: m.respuesta.tipo,
+            texto: m.respuesta.texto,
+            ...(m.respuesta.eliminado ? { eliminado: true } : {}),
+          },
+        }
+      : {}),
+    reacciones: m.reacciones.map(({ emoji, cantidad, mia }) => ({ emoji, cantidad, mia })),
+  };
 }

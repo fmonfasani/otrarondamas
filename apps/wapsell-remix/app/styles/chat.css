@@ -452,3 +452,33 @@
 /* OR-B4-065 — in the chat with a store the person blocked, instead of the box to write. */
 .chat-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 14px; border-top: 1px solid var(--chat-line); background: var(--surface-card); text-align: center; font-size: 14px; }
 .chat-blocked p { margin: 0; }
+
+/* Owner 2026-12-26 — the customer's groups in a store: list, new group, join and its info. */
+.store-groups { display: grid; gap: 14px; width: min(560px, 100%); margin: 0 auto; padding: 16px; }
+.store-groups__head { display: flex; align-items: center; gap: 8px; }
+.store-groups__head h1 { margin: 0; font-size: 20px; }
+.store-groups__intro, .store-groups__empty, .store-groups__limit { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.store-groups__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.store-groups__list a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; color: inherit; text-decoration: none; }
+.store-groups__list a:hover { background: var(--surface-sunken); }
+.store-groups__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--status-info-bg); color: var(--status-info-strong); }
+.store-groups__icon--big { width: 64px; height: 64px; justify-self: center; }
+.store-groups__text { display: grid; flex: 1; min-width: 0; }
+.store-groups__text small { overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.store-groups__list time { color: var(--text-secondary); font-size: 12px; }
+.store-groups__new { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-card); }
+.store-groups__new label { font-weight: 700; }
+.store-groups__new small { color: var(--text-secondary); }
+.store-groups__row { display: flex; gap: 8px; }
+.store-groups__row input { flex: 1; min-width: 0; }
+.store-groups--join { justify-items: center; text-align: center; }
+.store-groups--join h1 { margin: 0; font-size: 20px; }
+.store-groups--join p { margin: 0; color: var(--text-secondary); }
+.store-group-info { display: grid; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-default); background: var(--surface-card); font-size: 14px; }
+.store-group-info ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.store-group-info small { color: var(--text-secondary); }
+.store-group-info__link { display: grid; gap: 6px; }
+.store-group-info__link p { margin: 0; }
+.store-group-info__link code { padding: 6px 8px; border-radius: 8px; background: var(--surface-sunken); font-size: 12px; overflow-wrap: anywhere; }
+.store-group-info__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.store-group-info__danger { color: var(--status-danger-strong); }

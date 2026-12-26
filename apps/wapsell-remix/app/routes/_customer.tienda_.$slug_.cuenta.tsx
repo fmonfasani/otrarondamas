@@ -1,4 +1,5 @@
 import { GoogleButton } from '~/components/auth/GoogleButton';
+import { groupBack } from '~/utils/customer-groups';
 import {
   data,
   redirect,
@@ -85,6 +86,9 @@ export function afterSignIn(slug: string, volver: string | null) {
   if (volver === 'carrito') return `/tienda/${slug}?carrito=1`;
   if (volver === 'chat') return `/tienda/${slug}/chat`;
   if (volver === 'chat-bandeja') return `/tienda/${slug}/chat?desde=chats`;
+  // Owner 2026-12-26: the customer's groups, and joining one with its link.
+  const group = groupBack(slug, volver);
+  if (group) return group;
   // OR-B4-055: the link to pay a checkout (sent in the chat) asked to sign in first.
   const checkout = checkoutToPay(volver);
   if (checkout) return `/tienda/${slug}/pagar/${checkout}`;
