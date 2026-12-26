@@ -50,6 +50,7 @@ import {
 } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { PRICE_HISTORY_READ, priceHistory } from './price-history';
+import { assertCanPublish } from '../negocio/plan-limits';
 
 type CompanyScopedTx = Parameters<
   Parameters<ReturnType<CompanyScopedPrismaService['forCompany']>['$transaction']>[0]
@@ -361,6 +362,8 @@ export class CatalogController {
         destacado: dto.destacado,
       },
     );
+    // D-PLT-03: a published product takes a place of the plan.
+    if (flags.publicado) await assertCanPublish(db, companyId);
     const data: Prisma.ProductoUncheckedCreateInput = {
       nombre: dto.nombre,
       codigoInterno: dto.codigoInterno?.trim() ?? '',
@@ -468,6 +471,7 @@ export class CatalogController {
         destacado: dto.destacado,
       },
     );
+    if (flags.publicado && !existing.publicado) await assertCanPublish(db, companyId);
     // A code that does not change is kept as it is (older codes may predate the GTIN rule).
     const barcodeChanges =
       dto.codigoBarras !== undefined && (dto.codigoBarras.trim() || null) !== existing.codigoBarras;
@@ -532,6 +536,8 @@ export class CatalogController {
           })
         : 0;
       if (products.length === 0) return { actualizados: 0, suspendidos, sinFoto };
+      // D-PLT-03: all of them fit in the plan, or none is published.
+      if (dto.publicado) await assertCanPublish(tx, companyId, products.length);
       await tx.producto.updateMany({
         where: { id: { in: products.map((p) => p.id) } },
         data: dto.publicado ? { publicado: true } : { publicado: false, destacado: false },

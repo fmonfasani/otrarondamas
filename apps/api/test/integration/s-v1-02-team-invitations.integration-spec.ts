@@ -41,7 +41,14 @@ describe('S-V1-02 — team invitations end to end', () => {
     await prisma.$connect();
     suffix = Date.now();
     company = await prisma.empresa.create({
-      data: { nombre: `S-V1-02 Team ${suffix}`, slug: `s-v1-02-team-${suffix}`, configuracion: {} },
+      // D-PLT-03: this suite grows a team past Negocio's 2 people; the plan's own limit has its
+      // test at the end.
+      data: {
+        nombre: `S-V1-02 Team ${suffix}`,
+        slug: `s-v1-02-team-${suffix}`,
+        configuracion: {},
+        plan: 'FRANQUICIA',
+      },
       select: { id: true },
     });
     legacyOwner = await prisma.usuario.create({
@@ -443,5 +450,47 @@ describe('S-V1-02 — team invitations end to end', () => {
       where: { businessId: company.id, accion: 'EQUIPO_DELEGACION_ROLES' },
     });
     expect(audits).toBe(2);
+  });
+
+  // D-PLT-03 (Owner 2026-12-26): the plan caps the team. Pending invitations hold a place, and an
+  // invitation sent before the plan was lowered cannot go past it.
+  it('stops inviting once the team and its pending invitations fill the plan', async () => {
+    const invite = (n: number) =>
+      request(BASE)
+        .post('/invitaciones')
+        .set('Authorization', ownerAuth())
+        .send({ email: `s-v1-02-plan-${n}-${suffix}@example.test`, rol: 'VENDEDOR' });
+    const team = await prisma.membership.count({
+      where: { businessId: company.id, status: { not: 'INACTIVE' } },
+    });
+    const waiting = await prisma.invitacion.count({
+      where: {
+        businessId: company.id,
+        rol: { not: 'PROVEEDOR' },
+        usadaEn: null,
+        expiraEn: { gt: new Date() },
+      },
+    });
+    // Franquicia: 15 people.
+    for (let n = team + waiting; n < 15; n += 1) await invite(n).expect(201);
+    const refused = await invite(99).expect(409);
+    expect(refused.body.message).toBe(
+      'Tu plan Franquicia incluye hasta 15 personas en el equipo. Para sumar más, pedí un cambio de plan desde Pedidos a Wapsell.',
+    );
+
+    // Lowered to Negocio, a pending invitation can no longer bring one more person in.
+    await prisma.empresa.update({ where: { id: company.id }, data: { plan: 'NEGOCIO' } });
+    const last = await prisma.invitacion.findFirstOrThrow({
+      where: { businessId: company.id, email: `s-v1-02-plan-14-${suffix}@example.test` },
+      select: { token: true },
+    });
+    const activation = await request(BASE)
+      .post('/invitaciones/activar')
+      .send({ token: last.token, nombre: 'Una más', password: randomUUID() })
+      .expect(409);
+    expect(activation.body.message).toContain('Tu plan Negocio incluye hasta 2 personas');
+    expect(
+      await prisma.usuario.count({ where: { email: `s-v1-02-plan-14-${suffix}@example.test` } }),
+    ).toBe(0);
   });
 });

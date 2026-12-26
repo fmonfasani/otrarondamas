@@ -6,9 +6,10 @@ import {
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { MembershipStatus } from '@prisma/client';
+import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { assertWithinPlan } from '../negocio/plan-limits';
 import { grantRefusal } from '../membership/role-grants';
 import { EmailService } from '../email/email.service';
 import { AuthService } from '../auth/auth.service';
@@ -76,6 +77,13 @@ export class InvitationsService {
     if (alreadyExists) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);
     }
+
+    await assertWithinPlan(
+      this.prisma,
+      companyId,
+      'equipo',
+      await this.teamPlaces(this.prisma, companyId, true),
+    );
 
     const expiresIn = await this.newInvitationExpiry(companyId, dto.email);
 
@@ -148,6 +156,32 @@ export class InvitationsService {
   }
 
   /**
+   * D-PLT-03: how many places of the plan's team the Business uses — people on the team (not
+   * removed) plus, when inviting, the invitations still waiting, except `exceptInvitationId`.
+   */
+  private async teamPlaces(
+    db: Pick<Prisma.TransactionClient, 'membership' | 'invitacion'>,
+    companyId: string,
+    withPending: boolean,
+    exceptInvitationId?: string,
+  ) {
+    const people = await db.membership.count({
+      where: { businessId: companyId, status: { not: MembershipStatus.INACTIVE } },
+    });
+    if (!withPending) return people;
+    const pending = await db.invitacion.count({
+      where: {
+        businessId: companyId,
+        rol: { not: 'PROVEEDOR' },
+        usadaEn: null,
+        expiraEn: { gt: new Date() },
+        ...(exceptInvitationId ? { id: { not: exceptInvitationId } } : {}),
+      },
+    });
+    return people + pending;
+  }
+
+  /**
    * OR-B4-060: cancels an invitation. Logical: the row stays and expires now, so its link stops
    * working; the audit trail says who cancelled it.
    */
@@ -182,6 +216,12 @@ export class InvitationsService {
     if (taken) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${invitation.email}`);
     }
+    await assertWithinPlan(
+      this.prisma,
+      companyId,
+      'equipo',
+      await this.teamPlaces(this.prisma, companyId, true, invitation.id),
+    );
     const expiresIn = new Date();
     expiresIn.setDate(expiresIn.getDate() + INVITATION_EXPIRATION_DAYS);
     const token = crypto.randomBytes(32).toString('hex');
@@ -244,6 +284,13 @@ export class InvitationsService {
     // through the canonical User + Membership (BusinessContext). Activating used to create
     // only the legacy Usuario, so the new person was refused everywhere.
     const user = await this.prisma.$transaction(async (tx) => {
+      // D-PLT-03: an invitation sent before the plan was lowered can't go past it.
+      await assertWithinPlan(
+        tx,
+        invitation.businessId,
+        'equipo',
+        await this.teamPlaces(tx, invitation.businessId, false),
+      );
       const usuario = await tx.usuario.create({
         data: {
           businessId: invitation.businessId,

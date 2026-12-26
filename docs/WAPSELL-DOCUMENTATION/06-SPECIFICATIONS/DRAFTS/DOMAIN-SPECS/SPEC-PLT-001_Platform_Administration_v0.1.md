@@ -577,7 +577,13 @@ Nuevas, **PENDIENTES**:
 - **Quién lo cambia:** solo Wapsell, desde el detalle del negocio en la plataforma (`PATCH /platform-admin/businesses/:id/plan`, `PLATFORM_BUSINESSES_MANAGE`), auditado como `PLATFORM_PLAN_CAMBIADO` en el negocio. El negocio lo ve en Ajustes.
 - **Negocios existentes:** pasan a Cadena sin cargo hasta que se cobre; los nuevos empiezan en Negocio. Sin prueba gratis por ahora.
 - **«Locales»:** hoy cuenta las ubicaciones de stock (`Ubicacion`); vender desde varios locales no está construido.
-- **Límites:** definidos, todavía NO aplicados (siguiente paso). Los clientes del chat podrán crear hasta 3 grupos, sin plan.
+- **Límites aplicados** (`apps/api/src/negocio/plan-limits.ts`). Al pasarse, la API responde 409 con «Tu plan X incluye hasta N …. Para sumar más, pedí un cambio de plan desde Pedidos a Wapsell.»
+  - **Grupos de chat:** al crear un grupo, cuentan los grupos del negocio no borrados. Los chats directos no cuentan.
+  - **Equipo:** al invitar y al reenviar, cuentan las personas del equipo (salvo las dadas de baja) y las invitaciones vigentes. Al activar una invitación se vuelve a controlar: una invitación mandada antes de bajar de plan no lo supera.
+  - **Productos publicados:** al crear, editar, publicar en bloque e importar desde Excel. En bloque se publican todos o ninguno; al importar, la fila que no entra queda con error.
+  - **Locales:** no hay nada que frenar todavía. Cada negocio tiene una sola ubicación (la principal) y no existe una forma de crear otra.
+  - Bajar de plan no saca nada: lo que ya existe queda; solo se frena lo nuevo.
+  - Los clientes del chat podrán crear hasta 3 grupos, sin plan. Hoy solo el negocio crea grupos; es un trabajo aparte.
 
 ## 38. Matriz de trazabilidad
 

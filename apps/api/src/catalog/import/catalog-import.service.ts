@@ -53,6 +53,7 @@ import {
   summarize,
 } from './product-import';
 import { type SheetCells, XlsxError, readXlsx, writeXlsx } from './xlsx';
+import { assertCanPublish } from '../../negocio/plan-limits';
 
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type ScopedTx = Parameters<Parameters<ScopedClient['$transaction']>[0]>[0];
@@ -800,7 +801,8 @@ export class CatalogImportService {
         return { ...base, resultado: 'ERROR', motivo: 'Ya no existe un producto con ese código.' };
       return { ...base, ...(await this.update(tx, companyId, userId, existing, change)) };
     } catch (error) {
-      if (error instanceof BadRequestException) {
+      // D-PLT-03: a row that doesn't fit in the plan is a row error too.
+      if (error instanceof BadRequestException || error instanceof ConflictException) {
         return { ...base, resultado: 'ERROR', motivo: error.message };
       }
       throw error;
@@ -817,6 +819,7 @@ export class CatalogImportService {
       activo: change.activo,
       publicado: change.publicado,
     });
+    if (flags.publicado) await assertCanPublish(tx, companyId);
     const product = await tx.producto.create({
       data: {
         businessId: companyId,
@@ -866,6 +869,7 @@ export class CatalogImportService {
       activo: change.activo,
       publicado: change.publicado,
     });
+    if (flags.publicado && !existing.publicado) await assertCanPublish(tx, companyId);
     // The code identifies the product; it is never changed by an import.
     const fields: Partial<ProductChange> = { ...change };
     delete fields.codigoInterno;
