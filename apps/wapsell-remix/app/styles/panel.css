@@ -970,6 +970,8 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-photos__actions button:disabled { opacity: .5; cursor: default; }
 .ws-photos__upload { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); }
 .ws-photos__upload input[type="file"] { max-width: 100%; font-size: 12px; }
+.ws-photos__buttons { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-photos__buttons .ws-button { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------------------------------------------- Conteo físico y carga inicial (OR-B4-046 D8) */
 .ws-page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
