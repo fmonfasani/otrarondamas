@@ -616,7 +616,7 @@ export default function CustomerChat() {
                     // OR-B4-053: the order as one live card; the system's other notices as short lines.
                     const orderCard = message.aviso ? orderCardOf(message) : null;
                     if (orderCard) {
-                      return <OrderCard key={message.id} card={orderCard} time={messageTime(message.createdAt)} href={`/tienda/${store.slug}/cuenta`} />;
+                      return <OrderCard key={message.id} card={orderCard} time={messageTime(message.createdAt)} href={`/tienda/${store.slug}/cuenta`} photo={(productoId) => `${fileUrl(orderCard.id)}?producto=${encodeURIComponent(productoId)}`} />;
                     }
                     if (message.aviso) {
                       return <NoticeLine key={message.id} text={message.content ?? ''} time={messageTime(message.createdAt)} />;

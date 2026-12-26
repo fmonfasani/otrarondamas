@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react';
 import { formatMoney } from '~/utils/format';
 import {
   ORDER_STEPS,
@@ -10,9 +11,15 @@ import {
 
 /**
  * OR-B4-053 — the order in the chat, as the customer and the team see it: its number, what it
- * has, the total and a bar with where it is. It reads the order live, so it never goes stale.
+ * has (each product with its photo, Owner 2026-12-25), the total and a bar with where it is. It
+ * reads the order live, so it never goes stale. `photo` gives the address of a product's photo.
  */
-export function OrderCard({ card, time, href }: Readonly<{ card: OrderCardData; time: string; href?: string }>) {
+export function OrderCard({
+  card,
+  time,
+  href,
+  photo,
+}: Readonly<{ card: OrderCardData; time: string; href?: string; photo?: (productoId: string) => string }>) {
   const step = orderStep(card.estado);
   const off = step === null;
   return (
@@ -25,6 +32,13 @@ export function OrderCard({ card, time, href }: Readonly<{ card: OrderCardData; 
         <ul className="order-card__items">
           {card.items.map((item) => (
             <li key={item.producto}>
+              {item.foto && item.productoId && photo ? (
+                <img className="order-card__thumb" src={photo(item.productoId)} alt="" loading="lazy" />
+              ) : (
+                <span className="order-card__thumb" aria-hidden="true">
+                  <Package size={16} />
+                </span>
+              )}
               <span>{item.producto}</span>
               <span>× {item.cantidad.toLocaleString('es-AR')}</span>
             </li>

@@ -7,5 +7,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
   const customer = await getStoreCustomer(request, slug);
   if (!customer) return new Response('Ingresá a tu cuenta', { status: 401 });
-  return proxyFile(customer.jwt, `/${encodeURIComponent(slug)}/tienda/chat/adjuntos/${encodeURIComponent(params.id ?? '')}`, request);
+  // Owner 2026-12-25: ?producto= asks for the photo of a product of an order card.
+  const producto = new URL(request.url).searchParams.get('producto');
+  const query = producto ? `?producto=${encodeURIComponent(producto)}` : '';
+  return proxyFile(customer.jwt, `/${encodeURIComponent(slug)}/tienda/chat/adjuntos/${encodeURIComponent(params.id ?? '')}${query}`, request);
 }
