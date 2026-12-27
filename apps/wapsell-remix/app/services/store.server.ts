@@ -372,6 +372,8 @@ export type CustomerGroup = {
   maximo: number;
   miembros: Array<{ nombre: string; tienda: boolean; yo: boolean }>;
   hayMas: boolean;
+  /** Owner 2026-12-27: the group's polls (counts and the viewer's votes, never who voted). */
+  encuestas: ChatPoll[];
   messages: CustomerGroupMessage[];
 };
 
@@ -399,6 +401,25 @@ export const sendCustomerGroupMessage = (
   apiRequest<{ conversationId: string; message: ChatMessage }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/mensajes`), {
     method: 'POST',
     body: JSON.stringify(replyToMessageId ? { clientMessageId, content, replyToMessageId } : { clientMessageId, content }),
+  });
+
+/** Owner 2026-12-27 — any member posts a poll in the group: the question and 2 to 10 options. */
+export const createCustomerGroupPoll = (
+  jwt: string,
+  slug: string,
+  id: string,
+  poll: { clientMessageId: string; question: string; options: string[]; multiple: boolean },
+) =>
+  apiRequest<{ conversationId: string; messageId: string; pollId: string }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/encuestas`), {
+    method: 'POST',
+    body: JSON.stringify(poll),
+  });
+
+/** …and votes in one (an empty choice takes the vote back). */
+export const voteInCustomerGroup = (jwt: string, slug: string, id: string, pollId: string, optionIds: string[]) =>
+  apiRequest<{ ok: true }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/encuestas/${encodeURIComponent(pollId)}/voto`), {
+    method: 'PUT',
+    body: JSON.stringify({ optionIds }),
   });
 
 /** Owner 2026-12-27 — react to a group message (null takes the reaction back). */

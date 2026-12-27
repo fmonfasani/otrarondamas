@@ -22,6 +22,7 @@ import { initials } from '~/components/panel/AppShell';
 import { formatMoney } from '~/utils/format';
 import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
+import { PollForm } from '~/components/chat/PollForm';
 import { BlockedPersonBar, BlockedPersonMark } from '~/components/chat/BlockedPerson';
 import { everyoneBlocked, outsidersOf, personHref } from '~/utils/chat-people';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -1345,7 +1346,7 @@ function Composer({
           ) : panel === 'carrito' && cart ? (
             <OrderBar conversation={conversation} cart={cart} lang={lang} canEdit={canEditCart} />
           ) : panel === 'encuesta' ? (
-            <PollTool conversationId={conversation.id} onDone={() => setPanel(null)} />
+            <PollForm fields={{ intent: 'poll-create', conversationId: conversation.id }} onDone={() => setPanel(null)} />
           ) : panel === 'programar' ? (
             <ScheduleTool conversationId={conversation.id} formRef={formRef} />
           ) : panel === 'respuestas' ? (
@@ -1489,61 +1490,6 @@ function Composer({
         )}
       </sender.Form>
     </div>
-  );
-}
-
-/**
- * Composer stage 2 — «Encuesta»: the question, 2 to 10 options and whether several can be chosen.
- * It goes to the chat as a message everyone can vote in.
- */
-function PollTool({ conversationId, onDone }: Readonly<{ conversationId: string; onDone: () => void }>) {
-  const poll = useFetcher<ActionData>();
-  const [options, setOptions] = useState(['', '']);
-  const [clientMessageId, setClientMessageId] = useState(() => crypto.randomUUID());
-  useEffect(() => {
-    if (poll.state !== 'idle' || !poll.data?.ok) return;
-    setOptions(['', '']);
-    setClientMessageId(crypto.randomUUID());
-    onDone();
-  }, [poll.state, poll.data, onDone]);
-  const filled = options.filter((o) => o.trim()).length;
-  return (
-    <poll.Form method="post" className="chat-poll-form">
-      <input type="hidden" name="intent" value="poll-create" />
-      <input type="hidden" name="conversationId" value={conversationId} />
-      <input type="hidden" name="clientMessageId" value={clientMessageId} />
-      <label className="chat-poll-form__field">
-        <span>Pregunta</span>
-        <input name="question" required maxLength={300} placeholder="¿Qué sabor preferís?" />
-      </label>
-      {options.map((value, index) => (
-        <label key={`opcion-${index + 1}`} className="chat-poll-form__field">
-          <span>Opción {index + 1}</span>
-          <input
-            name="option"
-            maxLength={100}
-            value={value}
-            onChange={(event) => setOptions((current) => current.map((o, i) => (i === index ? event.target.value : o)))}
-          />
-        </label>
-      ))}
-      {options.length < 10 ? (
-        <button type="button" className="ws-link-button" onClick={() => setOptions((current) => [...current, ''])}>
-          + Agregar opción
-        </button>
-      ) : null}
-      <label className="chat-poll-form__check">
-        <input type="checkbox" name="multiple" value="1" /> Se puede elegir más de una
-      </label>
-      {poll.data && !poll.data.ok ? (
-        <p className="chat-plan__error" role="alert">
-          {poll.data.message}
-        </p>
-      ) : null}
-      <button type="submit" className="chat-plan__go" disabled={filled < 2 || poll.state !== 'idle'}>
-        {poll.state === 'idle' ? 'Enviar encuesta' : 'Enviando…'}
-      </button>
-    </poll.Form>
   );
 }
 

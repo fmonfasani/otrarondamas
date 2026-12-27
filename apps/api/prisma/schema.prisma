@@ -277,6 +277,7 @@ model Cliente {
   ConversationParticipant ConversationParticipant[]
   /// Owner 2026-12-26: the chat groups this customer created in the store.
   GruposCreados           Conversation[]            @relation("ConversationCustomerCreator")
+  EncuestasCreadas        Poll[]                    @relation("PollCustomerCreator")
   CuentaCorriente         CuentaCorriente[]
   Deuda                   Deuda[]
   DevolucionCliente       DevolucionCliente[]
@@ -2352,8 +2353,11 @@ model Poll {
   messageId       String       @unique
   question        String
   multiple        Boolean      @default(false)
-  createdByUserId String
+  /// The team member who posted it, or (Owner 2026-12-27, customer groups) the customer (CHECK: exactly one).
+  createdByUserId String?
+  createdByCustomerId String?
   createdAt       DateTime     @default(now())
+  CreadoPorCliente Cliente?    @relation("PollCustomerCreator", fields: [createdByCustomerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Conversation    Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Message         Message      @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Options         PollOption[]
