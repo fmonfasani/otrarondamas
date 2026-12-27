@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { io, type Socket } from 'socket.io-client';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
@@ -46,6 +47,38 @@ describe('P13-3 customer groups (integration)', () => {
     `Bearer ${signCustomerToken(customerId, businessId)}`;
   const chat = (slug = store.slug) => `/${slug}/tienda/chat`;
   const compradores: string[] = [];
+
+  // Owner 2026-12-27: the group's screen hears at once, through each member's own socket.
+  const sockets: Socket[] = [];
+  const connect = (customerId: string) =>
+    new Promise<Socket>((resolve, reject) => {
+      const socket = io(`${BASE}/messaging`, {
+        auth: { token: signCustomerToken(customerId, store.id) },
+        transports: ['websocket'],
+        reconnection: false,
+        timeout: 5000,
+      });
+      sockets.push(socket);
+      socket.once('connect', () => resolve(socket));
+      socket.once('connect_error', reject);
+    });
+  const nextEvent = (socket: Socket, name: string, timeoutMs = 4000) =>
+    new Promise<Record<string, unknown>>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.off(name, handler);
+        reject(new Error(`timeout esperando ${name}`));
+      }, timeoutMs);
+      const handler = (payload: Record<string, unknown>) => {
+        clearTimeout(timer);
+        resolve(payload);
+      };
+      socket.once(name, handler);
+    });
+  const countEvents = (socket: Socket, name: string) => {
+    const received: Array<Record<string, unknown>> = [];
+    socket.on(name, (payload: Record<string, unknown>) => received.push(payload));
+    return received;
+  };
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -96,6 +129,7 @@ describe('P13-3 customer groups (integration)', () => {
   }, 120000);
 
   afterAll(async () => {
+    for (const socket of sockets) socket.disconnect();
     if (server && !server.killed) server.kill();
     rmSync(storage, { recursive: true, force: true });
     await deleteMessagingOf(prisma, [store.id, other.id]);

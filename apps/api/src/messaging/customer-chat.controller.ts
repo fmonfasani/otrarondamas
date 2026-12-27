@@ -314,6 +314,23 @@ export class CustomerChatController {
     };
   }
 
+  /** POST /:slug/tienda/chat/grupos/:groupId/escribiendo — the others see «escribiendo…». */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.typing)
+  @Post('grupos/:groupId/escribiendo')
+  @HttpCode(204)
+  async typingInGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<void> {
+    await this.assertStoreCustomer(user, businessSlug);
+    const found = await this.messagingService.customerGroupTypingActor(user, groupId);
+    if (found) {
+      await this.messagingGateway.publishTyping(found.conversationId, found.context, found.nombre);
+    }
+  }
+
   /** POST /:slug/tienda/chat/grupos/:groupId/encuestas — any member posts a poll in the group. */
   @CanonicalPermission(CUSTOMER_POLICY)
   @RateLimit(LIMITS.send)
