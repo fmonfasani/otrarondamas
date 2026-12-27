@@ -41,7 +41,7 @@ import {
 } from './dto/customer-message.dto';
 import { ReactionDto } from './dto/message-operations.dto';
 import { ScheduleMessageDto } from './dto/schedule-message.dto';
-import { PollVoteDto } from './dto/poll.dto';
+import { CreatePollDto, PollVoteDto } from './dto/poll.dto';
 import { MessagingGateway } from './messaging.gateway';
 import { MessagingService } from './messaging.service';
 import { MessagingAlertsService } from './messaging-alerts.service';
@@ -312,6 +312,48 @@ export class CustomerChatController {
         mine: true,
       },
     };
+  }
+
+  /** POST /:slug/tienda/chat/grupos/:groupId/encuestas — any member posts a poll in the group. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Post('grupos/:groupId/encuestas')
+  async createGroupPoll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Body() dto: CreatePollDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const { message, pollId } = await this.messagingService.createCustomerGroupPoll(
+      user,
+      groupId,
+      dto,
+    );
+    this.publishQuietly(() => this.messagingGateway.publishMessageCreated(message));
+    return { conversationId: message.conversationId, messageId: message.id, pollId };
+  }
+
+  /** PUT /:slug/tienda/chat/grupos/:groupId/encuestas/:pollId/voto — the member's vote. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.send)
+  @Put('grupos/:groupId/encuestas/:pollId/voto')
+  async voteInGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('pollId', ParseUUIDPipe) pollId: string,
+    @Body() dto: PollVoteDto,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const changed = await this.messagingService.voteInCustomerGroup(
+      user,
+      groupId,
+      pollId,
+      dto.optionIds,
+    );
+    this.publishQuietly(() => this.messagingGateway.publishMessageChanged(changed));
+    return { ok: true };
   }
 
   /** PUT /:slug/tienda/chat/grupos/:groupId/mensajes/:messageId/reaccion — react in the group. */

@@ -1673,6 +1673,21 @@ export class MessagingService {
     conversationId: string,
     input: { clientMessageId: string; question: string; options: string[]; multiple?: boolean },
   ) {
+    const context = await this.resolveContext(auth);
+    if (!context.userId) throw new ForbiddenException('Solo el negocio crea encuestas');
+    return this.postPoll(auth, context, conversationId, input, {
+      createdByUserId: context.userId,
+    });
+  }
+
+  /** The poll's message and its options, posted by a team member or (customer groups) a customer. */
+  private async postPoll(
+    auth: AuthenticatedUser,
+    context: BusinessContext,
+    conversationId: string,
+    input: { clientMessageId: string; question: string; options: string[]; multiple?: boolean },
+    creator: { createdByUserId: string } | { createdByCustomerId: string },
+  ) {
     const question = input.question.trim();
     const options = input.options.map((o) => o.trim()).filter(Boolean);
     if (!question) throw new BadRequestException('Escribí la pregunta.');
@@ -1680,8 +1695,6 @@ export class MessagingService {
       throw new BadRequestException(`La encuesta lleva de 2 a ${POLL_MAX_OPTIONS} opciones.`);
     if (new Set(options.map((o) => o.toLowerCase())).size !== options.length)
       throw new BadRequestException('Hay opciones repetidas.');
-    const context = await this.resolveContext(auth);
-    if (!context.userId) throw new ForbiddenException('Solo el negocio crea encuestas');
     const message = await this.createTextMessage(
       auth,
       conversationId,
@@ -1691,7 +1704,6 @@ export class MessagingService {
     const existing = await this.prisma.poll.findUnique({ where: { messageId: message.id } });
     if (existing) return { message, pollId: existing.id };
     const businessId = context.businessId;
-    const createdByUserId = context.userId;
     const poll = await this.prisma.$transaction(async (tx) => {
       const created = await tx.poll.create({
         data: {
@@ -1700,7 +1712,7 @@ export class MessagingService {
           messageId: message.id,
           question,
           multiple: Boolean(input.multiple),
-          createdByUserId,
+          ...creator,
         },
         select: { id: true },
       });
@@ -2802,7 +2814,11 @@ export class MessagingService {
       if (!oldest) throw new BadRequestException('Página inválida');
       beforeSequence = oldest.sequence.toString();
     }
-    const messages = await this.getMessages(auth, group.id, { before: beforeSequence });
+    const [messages, encuestas] = await Promise.all([
+      this.getMessages(auth, group.id, { before: beforeSequence }),
+      // Owner 2026-12-27: the group's polls (counts and the viewer's votes, never who voted).
+      this.listPolls(auth, group.id),
+    ]);
     // Names of whoever wrote, was quoted or reacted: customers by name, the store by its name.
     const authors = new Map<string, string>();
     const customerIds = [
@@ -2845,6 +2861,7 @@ export class MessagingService {
           })),
       ],
       hayMas: messages.length === MESSAGES_PAGE,
+      encuestas,
       messages: messages.map((m) => {
         const wire = customerWire(m, context.customerId);
         return {
@@ -2874,6 +2891,41 @@ export class MessagingService {
         };
       }),
     };
+  }
+
+  /**
+   * Owner 2026-12-27 — any member of a customers' group posts a poll (the team still creates
+   * them everywhere else); everyone in the group votes and sees counts, never who voted.
+   */
+  async createCustomerGroupPoll(
+    auth: AuthenticatedUser,
+    groupId: string,
+    input: { clientMessageId: string; question: string; options: string[]; multiple?: boolean },
+  ) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (await customerBlocks(this.prisma, context.businessId, context.customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    return this.postPoll(auth, context, group.id, input, {
+      createdByCustomerId: context.customerId,
+    });
+  }
+
+  /** A vote in a poll of one of the customer's groups (none takes it back). */
+  async voteInCustomerGroup(
+    auth: AuthenticatedUser,
+    groupId: string,
+    pollId: string,
+    optionIds: string[],
+  ) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    const poll = await this.prisma.poll.findFirst({
+      where: { id: pollId, conversationId: group.id, businessId: context.businessId },
+      select: { id: true },
+    });
+    if (!poll) throw new NotFoundException('Encuesta no encontrada');
+    return this.votePoll(auth, poll.id, optionIds);
   }
 
   /**

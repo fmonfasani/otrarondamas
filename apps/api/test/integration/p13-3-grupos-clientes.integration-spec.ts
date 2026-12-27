@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -357,6 +357,107 @@ describe('P13-3 customer groups (integration)', () => {
         .send({ emoji: '👍' })
         .expect(404);
     }
+  });
+
+  it('any member posts a poll; everyone votes and sees counts, never who voted', async () => {
+    // Too few options, repeated options: refused.
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/encuestas`)
+      .set('Authorization', as(beto))
+      .send({ clientMessageId: 'p-bad', question: '¿Qué día?', options: ['Sábado'] })
+      .expect(400);
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/encuestas`)
+      .set('Authorization', as(beto))
+      .send({ clientMessageId: 'p-dup', question: '¿Qué día?', options: ['Sábado', 'sábado'] })
+      .expect(400);
+    const created = await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/encuestas`)
+      .set('Authorization', as(beto))
+      .send({
+        clientMessageId: 'p-1',
+        question: '¿Qué día retiramos?',
+        options: ['Viernes', 'Sábado'],
+      })
+      .expect(201);
+    const pollId: string = created.body.pollId;
+    const stored = await prisma.poll.findUniqueOrThrow({ where: { id: pollId } });
+    expect(stored).toMatchObject({ createdByCustomerId: beto, createdByUserId: null });
+
+    const forAna = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    const poll = forAna.body.encuestas.find((p: { id: string }) => p.id === pollId);
+    expect(poll).toMatchObject({ pregunta: '¿Qué día retiramos?', multiple: false, votantes: 0 });
+    const [viernes, sabado] = poll.opciones.map((o: { id: string }) => o.id);
+    const asked = forAna.body.messages.find((m: { id: string }) => m.id === poll.messageId);
+    expect(asked).toMatchObject({ content: '📊 ¿Qué día retiramos?', autor: 'Beto', mine: false });
+
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${pollId}/voto`)
+      .set('Authorization', as(ana))
+      .send({ optionIds: [sabado] })
+      .expect(200);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${pollId}/voto`)
+      .set('Authorization', as(beto))
+      .send({ optionIds: [viernes, sabado] })
+      .expect(400);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${pollId}/voto`)
+      .set('Authorization', as(beto))
+      .send({ optionIds: [sabado] })
+      .expect(200);
+    // The store sees and votes it from its inbox, like its own polls.
+    const forStore = await request(BASE)
+      .get(`/messaging/conversations/${group.id}/polls`)
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    expect(forStore.body.find((p: { id: string }) => p.id === pollId)).toMatchObject({
+      votantes: 2,
+    });
+
+    const forBeto = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(beto))
+      .expect(200);
+    const counted = forBeto.body.encuestas.find((p: { id: string }) => p.id === pollId);
+    expect(counted.votantes).toBe(2);
+    expect(counted.misVotos).toEqual([sabado]);
+    expect(
+      counted.opciones.map((o: { texto: string; votos: number }) => [o.texto, o.votos]),
+    ).toEqual([
+      ['Viernes', 0],
+      ['Sábado', 2],
+    ]);
+    // Counts only: no voter, no creator.
+    expect(JSON.stringify(forBeto.body.encuestas)).not.toMatch(/voter|createdBy|Votes/);
+
+    // Taking the vote back.
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${pollId}/voto`)
+      .set('Authorization', as(ana))
+      .send({ optionIds: [] })
+      .expect(200);
+    expect(await prisma.pollVote.count({ where: { pollId } })).toBe(1);
+
+    // Nobody outside posts or votes; the group's route only takes the group's polls.
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/encuestas`)
+      .set('Authorization', as(caro))
+      .send({ clientMessageId: 'p-out', question: '¿Y yo?', options: ['Sí', 'No'] })
+      .expect(404);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${pollId}/voto`)
+      .set('Authorization', as(caro))
+      .send({ optionIds: [sabado] })
+      .expect(404);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/encuestas/${randomUUID()}/voto`)
+      .set('Authorization', as(ana))
+      .send({ optionIds: [] })
+      .expect(404);
   });
 
   it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {

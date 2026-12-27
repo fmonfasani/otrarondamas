@@ -1,9 +1,11 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData, useRevalidator, useSearchParams } from 'react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Copy, LogOut, Paperclip, RefreshCw, Reply, SendHorizontal, Share2, Trash2, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ChartBar, Copy, LogOut, Paperclip, RefreshCw, Reply, SendHorizontal, Share2, Trash2, Users, X } from 'lucide-react';
 import { Bubble, BubbleMeta, ChatAvatar, DayDivider } from '~/components/chat/ChatParts';
 import { MessageMedia, usePhotoViewer } from '~/components/chat/Media';
+import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
+import { PollForm } from '~/components/chat/PollForm';
 import {
   ComposerContext,
   DeletedText,
@@ -19,6 +21,7 @@ import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import {
+  createCustomerGroupPoll,
   deleteCustomerGroup,
   fetchCustomerGroup,
   fetchStore,
@@ -26,6 +29,7 @@ import {
   reactInCustomerGroup,
   renewCustomerGroupLink,
   sendCustomerGroupMessage,
+  voteInCustomerGroup,
   type CustomerGroupMessage,
 } from '~/services/store.server';
 import { groupInvitePath, membersLabel, reactedBy } from '~/utils/customer-groups';
@@ -78,6 +82,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await renewCustomerGroupLink(customer.jwt, slug, id);
       return data({ ok: true, message: 'Listo: el link anterior ya no sirve.' });
     }
+    // Owner 2026-12-27: any member posts a poll; everyone votes (counts only).
+    if (intent === 'poll') {
+      await createCustomerGroupPoll(customer.jwt, slug, id, {
+        clientMessageId: String(form.get('clientMessageId') ?? '') || crypto.randomUUID(),
+        question: String(form.get('question') ?? '').trim(),
+        options: form.getAll('option').map((o) => String(o).trim()).filter(Boolean),
+        multiple: form.get('multiple') === '1',
+      });
+      return data({ ok: true, message: '' });
+    }
+    if (intent === 'vote') {
+      await voteInCustomerGroup(customer.jwt, slug, id, String(form.get('pollId') ?? ''), form.getAll('optionId').map(String));
+      return data({ ok: true, message: '' });
+    }
     if (intent === 'react') {
       await reactInCustomerGroup(customer.jwt, slug, id, String(form.get('messageId') ?? ''), String(form.get('emoji') ?? '') || null);
       return data({ ok: true, message: '' });
@@ -129,8 +147,18 @@ export default function CustomerGroupPage() {
   const [menuFor, setMenuFor] = useState<CustomerGroupMessage | null>(null);
   const jumpTo = useJumpTo({ canLoadOlder: false, loading: false, loadOlder: () => undefined, loadedCount: group.messages.length });
   const whoWrote = (m: { mine?: boolean; mia?: boolean; autor: string | null }) => ((m.mine ?? m.mia) ? 'Vos' : (m.autor ?? store.nombre));
+  const closePoll = useCallback(() => setPolling(false), []);
   const reactTo = (messageId: string, emoji: string | null) =>
     react.submit({ intent: 'react', messageId, emoji: emoji ?? '' }, { method: 'post' });
+  const [polling, setPolling] = useState(false);
+  const pollOf = useMemo(() => new Map(group.encuestas.map((p) => [p.messageId, p])), [group.encuestas]);
+  const vote = (pollId: string, optionIds: string[]) => {
+    const form = new FormData();
+    form.append('intent', 'vote');
+    form.append('pollId', pollId);
+    for (const optionId of optionIds) form.append('optionId', optionId);
+    react.submit(form, { method: 'post' });
+  };
   const startReply = (message: CustomerGroupMessage) => {
     setReplyTo(message);
     boxRef.current?.focus();
@@ -267,6 +295,9 @@ export default function CustomerGroupPage() {
                       onReact={(emoji) => reactTo(message.id, emoji)}
                       onQuote={jumpTo}
                       onOpenPhoto={openPhoto}
+                      poll={pollOf.get(message.id) ?? null}
+                      onVote={vote}
+                      voting={react.state !== 'idle'}
                     />
                   ))}
                 </div>
@@ -287,6 +318,17 @@ export default function CustomerGroupPage() {
             onClose={() => setMenuFor(null)}
           />
         ) : null}
+        {polling ? (
+          <div className="store-group-poll" role="region" aria-label="Nueva encuesta">
+            <div className="store-group-poll__head">
+              <b>Nueva encuesta</b>
+              <button type="button" className="chat-context__close" aria-label="Cerrar" onClick={() => setPolling(false)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <PollForm fields={{ intent: 'poll' }} onDone={closePoll} />
+          </div>
+        ) : null}
         {replyTo ? (
           <ComposerContext kind="reply" who={whoWrote(replyTo)} text={shortText(replyTo.content) || 'Archivo'} onClose={() => setReplyTo(null)} />
         ) : null}
@@ -303,6 +345,15 @@ export default function CustomerGroupPage() {
             disabled={upload.state !== 'idle'}
           >
             <Paperclip size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="chat-round"
+            aria-label="Crear una encuesta"
+            aria-expanded={polling}
+            onClick={() => setPolling((open) => !open)}
+          >
+            <ChartBar size={20} aria-hidden="true" />
           </button>
           <textarea
             ref={boxRef}
@@ -361,6 +412,9 @@ function GroupBubble({
   onReact,
   onQuote,
   onOpenPhoto,
+  poll,
+  onVote,
+  voting,
 }: Readonly<{
   message: CustomerGroupMessage;
   run: { cont: boolean; tail: boolean };
@@ -370,12 +424,17 @@ function GroupBubble({
   onReact: (emoji: string | null) => void;
   onQuote: (messageId: string) => void;
   onOpenPhoto: (id: string) => void;
+  poll: ChatPoll | null;
+  onVote: (pollId: string, optionIds: string[]) => void;
+  voting: boolean;
 }>) {
   const press = usePressToOpen(onOpenMenu);
   const deleted = Boolean(message.eliminado);
   const files = deleted ? [] : mediaOf(message);
   let text: string | null = deleted ? null : message.content;
   if (!deleted && isFileName(message.content, files)) text = null;
+  // A poll shows as its card (the question is in it), not as the «📊 …» text.
+  if (poll) text = null;
   const quote = message.respuesta && !deleted ? message.respuesta : null;
   return (
     <Bubble
@@ -395,6 +454,7 @@ function GroupBubble({
         ) : null
       }
     >
+      {poll && !deleted ? <PollCard poll={poll} disabled={voting} onVote={(optionIds) => onVote(poll.id, optionIds)} /> : null}
       {files.length > 0 ? <MessageMedia items={files} fileUrl={fileUrl} mine={message.mine} onOpenPhoto={onOpenPhoto} /> : null}
       {deleted ? <DeletedText mine={message.mine} /> : null}
     </Bubble>
