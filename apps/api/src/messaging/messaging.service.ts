@@ -2803,15 +2803,30 @@ export class MessagingService {
       beforeSequence = oldest.sequence.toString();
     }
     const messages = await this.getMessages(auth, group.id, { before: beforeSequence });
+    // Names of whoever wrote, was quoted or reacted: customers by name, the store by its name.
     const authors = new Map<string, string>();
-    const customerIds = [...new Set(messages.map((m) => m.authorCustomerId).filter(Boolean))];
+    const customerIds = [
+      ...new Set(
+        messages
+          .flatMap((m) => [
+            m.authorCustomerId,
+            m.respuesta?.autorCustomerId,
+            ...m.reacciones.flatMap((r) => r.autores.map((a) => a.customerId)),
+          ])
+          .filter((id): id is string => !!id),
+      ),
+    ];
     if (customerIds.length) {
       const named = await this.prisma.cliente.findMany({
-        where: { businessId: context.businessId, id: { in: customerIds as string[] } },
+        where: { businessId: context.businessId, id: { in: customerIds } },
         select: { id: true, nombre: true },
       });
       for (const c of named) authors.set(c.id, c.nombre);
     }
+    const nameOf = (who: { userId: string | null; customerId: string | null }) => {
+      if (who.customerId) return authors.get(who.customerId) ?? 'Cliente';
+      return who.userId ? storeName : null;
+    };
     const mio = group.createdByCustomerId === context.customerId;
     return {
       id: group.id,
@@ -2830,16 +2845,50 @@ export class MessagingService {
           })),
       ],
       hayMas: messages.length === MESSAGES_PAGE,
-      messages: messages.map((m) => ({
-        ...customerWire(m, context.customerId),
-        // Who wrote it: a customer by name, or the store (any of its team).
-        autor: m.authorCustomerId
-          ? (authors.get(m.authorCustomerId) ?? 'Cliente')
-          : m.authorUserId
-            ? storeName
-            : null,
-      })),
+      messages: messages.map((m) => {
+        const wire = customerWire(m, context.customerId);
+        return {
+          ...wire,
+          // Who wrote it: a customer by name, or the store (any of its team).
+          autor: nameOf({ userId: m.authorUserId, customerId: m.authorCustomerId }),
+          // Owner 2026-12-27: in a group, the quote says whose it is and the reactions say who.
+          ...(wire.respuesta && m.respuesta
+            ? {
+                respuesta: {
+                  ...wire.respuesta,
+                  autor: nameOf({
+                    userId: m.respuesta.autorUserId,
+                    customerId: m.respuesta.autorCustomerId,
+                  }),
+                },
+              }
+            : {}),
+          reacciones: m.reacciones.map(({ emoji, cantidad, mia, autores }) => ({
+            emoji,
+            cantidad,
+            mia,
+            quienes: autores.map((a) =>
+              a.customerId === context.customerId ? 'Vos' : (nameOf(a) ?? 'Alguien'),
+            ),
+          })),
+        };
+      }),
     };
+  }
+
+  /**
+   * Owner 2026-12-27 — reacts to a message of one of the customer's groups (null takes it back):
+   * one reaction per person and message, like the store chat.
+   */
+  async reactInCustomerGroup(
+    auth: AuthenticatedUser,
+    groupId: string,
+    messageId: string,
+    emoji: string | null,
+  ) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    return this.reactToMessage(auth, group.id, messageId, emoji);
   }
 
   /** A photo, video, voice note or document in one of the customer's groups. */
