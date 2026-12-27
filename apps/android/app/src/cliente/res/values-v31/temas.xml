@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later show their own opening screen first: in the brand's blue, the icon's
+         blue background blends in and only the bubble shows, like the opening picture that follows. -->
+    <style name="Tema.Apertura" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/marca</item>
+    </style>
+</resources>
