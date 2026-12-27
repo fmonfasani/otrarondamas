@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -44,6 +45,7 @@ describe('P13-3 customer groups (integration)', () => {
   const as = (customerId: string, businessId = store.id) =>
     `Bearer ${signCustomerToken(customerId, businessId)}`;
   const chat = (slug = store.slug) => `/${slug}/tienda/chat`;
+  const compradores: string[] = [];
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -101,6 +103,7 @@ describe('P13-3 customer groups (integration)', () => {
     await prisma.user.deleteMany({ where: { id: ownerUserId } });
     await prisma.usuario.deleteMany({ where: { id: usuarioId } });
     await deleteStoreCompanies(prisma, [store.id, other.id]);
+    await prisma.comprador.deleteMany({ where: { id: { in: compradores } } });
     await prisma.$disconnect();
   });
 
@@ -458,6 +461,58 @@ describe('P13-3 customer groups (integration)', () => {
       .set('Authorization', as(ana))
       .send({ optionIds: [] })
       .expect(404);
+  });
+
+  // The buyer's «Chat» list shows each store's chat; a group joined later never takes its place.
+  it("the buyer's chat list shows the chat with the store, not a group joined after it", async () => {
+    const compradorId = (
+      await prisma.comprador.create({
+        data: {
+          email: `p13-3-dani-${suffix}@example.test`,
+          nombre: 'Dani',
+          emailVerificadoAt: new Date(),
+        },
+        select: { id: true },
+      })
+    ).id;
+    compradores.push(compradorId);
+    const dani = (
+      await prisma.cliente.create({
+        data: {
+          businessId: store.id,
+          nombre: 'Dani',
+          email: `p13-3-dani-${suffix}@example.test`,
+          compradorId,
+        },
+        select: { id: true },
+      })
+    ).id;
+    const buyer = `Bearer ${await new JwtService({ secret: process.env.JWT_SECRET }).signAsync({ sub: compradorId, typ: 'comprador' })}`;
+
+    await request(BASE)
+      .post(`${chat()}/mensajes`)
+      .set('Authorization', as(dani))
+      .send({ clientMessageId: 'dani-own-1', content: 'Hola tienda, soy Dani' })
+      .expect(201);
+    await request(BASE)
+      .post(`${chat()}/grupos/unirse`)
+      .set('Authorization', as(dani))
+      .send({ codigo: group.codigo })
+      .expect(201);
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/mensajes`)
+      .set('Authorization', as(ana))
+      .send({ clientMessageId: 'grp-after-dani', content: 'Esto es del grupo' })
+      .expect(201);
+
+    const { body } = await request(BASE)
+      .get('/auth/comprador/chats')
+      .set('Authorization', buyer)
+      .expect(200);
+    const row = (
+      body.chats as Array<{ tienda: { slug: string }; ultimo: { texto: string } | null }>
+    ).find((r) => r.tienda.slug === store.slug);
+    expect(row?.ultimo?.texto).toBe('Hola tienda, soy Dani');
   });
 
   it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {

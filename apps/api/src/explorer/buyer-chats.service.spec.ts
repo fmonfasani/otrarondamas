@@ -125,6 +125,13 @@ describe('BuyerChatsService — the buyer inbox (P04-V02)', () => {
     }
   });
 
+  it("reads only the chat with the store, never one of the customer's groups", async () => {
+    const { prisma, seen } = fakePrisma();
+    await new BuyerChatsService(prisma as never).inbox('buyer-1');
+    for (const s of seen.filter((x) => x.model === 'participant'))
+      expect(s.where.Conversation).toEqual({ deletedAt: null, createdByCustomerId: null });
+  });
+
   it('counts as unread only the store messages after the last read', async () => {
     const { prisma, seen } = fakePrisma();
     await new BuyerChatsService(prisma as never).inbox('buyer-1');
