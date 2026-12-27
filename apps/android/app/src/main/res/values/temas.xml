@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app draws nothing of its own: the site and the opening picture come from Chrome. -->
+    <style name="Tema.Apertura" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>
