@@ -77,8 +77,15 @@ export class BuyerChatsService {
     const businessId = account.businessId;
     const customerId = account.id;
     if (!account.Empresa.slug) return null;
+    // The chat with the store, never one of the customer's groups (Owner 2026-12-26: apart).
     const participant = await this.prisma.conversationParticipant.findFirst({
-      where: { businessId, customerId, leftAt: null, removedAt: null },
+      where: {
+        businessId,
+        customerId,
+        leftAt: null,
+        removedAt: null,
+        Conversation: { deletedAt: null, createdByCustomerId: null },
+      },
       select: { conversationId: true, ConversationReadState: { select: { lastReadAt: true } } },
       orderBy: { joinedAt: 'desc' },
     });
