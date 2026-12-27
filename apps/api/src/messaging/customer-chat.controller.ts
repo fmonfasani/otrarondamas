@@ -496,8 +496,13 @@ export class CustomerChatController {
     @Param('businessSlug') businessSlug: string,
     @Param('attachmentId') attachmentId: string,
     @Res() res: Response,
+    // Owner 2026-12-25: the photo of a product of an order card.
+    @Query('producto') productoId?: string,
   ) {
     await this.assertStoreCustomer(user, businessSlug);
-    sendChatFile(res, await this.messagingService.getAttachmentFile(user, attachmentId));
+    sendChatFile(
+      res,
+      await this.messagingService.getAttachmentFile(user, attachmentId, productoId),
+    );
   }
 }

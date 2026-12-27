@@ -1,4 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -30,6 +34,17 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
   let ownerUserId: string;
   let customer: { id: string };
   let product: { id: string };
+  // Chat files, and the product photos inside them (catalogo/), as on the server.
+  const storage = mkdtempSync(path.join(tmpdir(), 'p13-2-pedidos-'));
+  const photoBytes = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    randomBytes(64),
+  ]);
+  const binary = (r: NodeJS.ReadableStream, done: (e: Error | null, b: Buffer) => void) => {
+    const chunks: Buffer[] = [];
+    r.on('data', (c: Buffer) => chunks.push(c));
+    r.on('end', () => done(null, Buffer.concat(chunks)));
+  };
 
   const customerAuth = () => `Bearer ${signCustomerToken(customer.id, company.id)}`;
   const order = async (auth = customerAuth()) =>
@@ -82,15 +97,23 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
       select: { id: true },
     });
     product = await createStoreProduct(prisma, company.id, 'P13-2', 'A', suffix);
+    const key = `${company.id}/p13-2-${suffix}.png`;
+    mkdirSync(path.join(storage, 'catalogo', company.id), { recursive: true });
+    writeFileSync(path.join(storage, 'catalogo', key), photoBytes);
+    await prisma.productoFoto.updateMany({
+      where: { productoId: product.id },
+      data: { storageKey: key, mimeType: 'image/png' },
+    });
     await mp.start();
     await mp.connect(prisma, company.id);
-    server = spawnApi({ PORT, ...mp.env(BASE) });
+    server = spawnApi({ PORT, ...mp.env(BASE), MESSAGING_STORAGE_DIR: storage });
     await waitPort(Number(PORT));
   }, 120000);
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     await mp.close();
+    rmSync(storage, { recursive: true, force: true });
     await prisma.auditLog.deleteMany({ where: { businessId: company.id } });
     await deleteMessagingOf(prisma, [company.id]);
     await prisma.membership.deleteMany({ where: { businessId: company.id } });
@@ -147,9 +170,35 @@ describe('P13-2 — avisos de pedidos en el chat', () => {
         numero: 1,
         estado: 'RECIBIDO',
         total: placed.total.toFixed(2),
-        items: [{ producto: expect.any(String), cantidad: 1 }],
+        // Owner 2026-12-25: each product of the card with its photo.
+        items: [{ producto: expect.any(String), cantidad: 1, productoId: product.id, foto: true }],
       },
     ]);
+
+    // The photo comes from the card, for the customer and for the team; never a product that is
+    // not in the order.
+    const card = chat.body.messages[0].adjuntos[0];
+    const forCustomer = await request(BASE)
+      .get(`/${company.slug}/tienda/chat/adjuntos/${card.id}?producto=${product.id}`)
+      .set('Authorization', customerAuth())
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    expect(forCustomer.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(forCustomer.body as Buffer, photoBytes)).toBe(0);
+    await request(BASE)
+      .get(`/messaging/conversations/attachments/${card.id}?producto=${product.id}`)
+      .set('Authorization', owner.auth)
+      .expect(200);
+    await request(BASE)
+      .get(`/${company.slug}/tienda/chat/adjuntos/${card.id}?producto=${randomUUID()}`)
+      .set('Authorization', customerAuth())
+      .expect(404);
+    // Without ?producto= the order card is still data, not a file.
+    await request(BASE)
+      .get(`/${company.slug}/tienda/chat/adjuntos/${card.id}`)
+      .set('Authorization', customerAuth())
+      .expect(404);
   });
 
   it('tells it when the paid order is confirmed (the card follows), and a later order is always a new one — cancelled with the reason, once', async () => {

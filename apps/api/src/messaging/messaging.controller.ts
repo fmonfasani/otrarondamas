@@ -195,8 +195,13 @@ export class MessagingController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('attachmentId') attachmentId: string,
     @Res() res: Response,
+    // Owner 2026-12-25: the photo of a product of an order card.
+    @Query('producto') productoId?: string,
   ) {
-    sendChatFile(res, await this.messagingService.getAttachmentFile(user, attachmentId));
+    sendChatFile(
+      res,
+      await this.messagingService.getAttachmentFile(user, attachmentId, productoId),
+    );
   }
 
   /** OR-B4-037 — the Business's quick replies (everyone reads; Owner/Admin replace). */

@@ -115,7 +115,8 @@ export type OrderCardWire = {
   numero: number | null;
   estado: string | null;
   total: string | null;
-  items: Array<{ producto: string; cantidad: number }>;
+  /** Owner 2026-12-25: `foto` — the product's photo, from the card with `?producto=`. */
+  items: Array<{ producto: string; cantidad: number; productoId?: string; foto?: boolean }>;
 };
 
 export type AttachmentWire =
