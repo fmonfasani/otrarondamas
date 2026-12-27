@@ -345,3 +345,60 @@ export const requestCustomerReturn = (
     method: 'POST',
     body: JSON.stringify(body),
   });
+
+// ---- Owner 2026-12-26: the customer's own groups in a store (up to 3), joined by a link ----
+
+export type CustomerGroupSummary = {
+  id: string;
+  nombre: string;
+  mio: boolean;
+  miembros: number;
+  ultimo: { texto: string; createdAt: string } | null;
+};
+export type CustomerGroups = { maximo: number; creados: number; grupos: CustomerGroupSummary[] };
+export type CustomerGroupMessage = ChatMessage & { autor: string | null };
+export type CustomerGroup = {
+  id: string;
+  nombre: string;
+  mio: boolean;
+  /** Only for whoever created it: the code of its invitation link. */
+  codigo?: string;
+  maximo: number;
+  miembros: Array<{ nombre: string; tienda: boolean; yo: boolean }>;
+  hayMas: boolean;
+  messages: CustomerGroupMessage[];
+};
+
+const groupPath = (slug: string, rest = '') => storePath(slug, `/chat/grupos${rest}`);
+
+export const fetchCustomerGroups = (jwt: string, slug: string) => apiRequest<CustomerGroups>(jwt, groupPath(slug));
+
+export const createCustomerGroup = (jwt: string, slug: string, nombre: string) =>
+  apiRequest<{ id: string; nombre: string; codigo: string }>(jwt, groupPath(slug), {
+    method: 'POST',
+    body: JSON.stringify({ nombre }),
+  });
+
+export const fetchCustomerGroup = (jwt: string, slug: string, id: string) =>
+  apiRequest<CustomerGroup>(jwt, groupPath(slug, `/${encodeURIComponent(id)}`));
+
+export const sendCustomerGroupMessage = (jwt: string, slug: string, id: string, clientMessageId: string, content: string) =>
+  apiRequest<{ conversationId: string; message: ChatMessage }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/mensajes`), {
+    method: 'POST',
+    body: JSON.stringify({ clientMessageId, content }),
+  });
+
+export const joinCustomerGroup = (jwt: string, slug: string, codigo: string) =>
+  apiRequest<{ id: string; nombre: string }>(jwt, groupPath(slug, '/unirse'), {
+    method: 'POST',
+    body: JSON.stringify({ codigo }),
+  });
+
+export const renewCustomerGroupLink = (jwt: string, slug: string, id: string) =>
+  apiRequest<{ codigo: string }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/link`), { method: 'POST' });
+
+export const leaveCustomerGroup = (jwt: string, slug: string, id: string) =>
+  apiRequest<{ ok: true }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/salir`), { method: 'POST' });
+
+export const deleteCustomerGroup = (jwt: string, slug: string, id: string) =>
+  apiRequest<{ ok: true }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}`), { method: 'DELETE' });

@@ -275,6 +275,8 @@ model Cliente {
   CustomerLabelAssignment CustomerLabelAssignment[]
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   ConversationParticipant ConversationParticipant[]
+  /// Owner 2026-12-26: the chat groups this customer created in the store.
+  GruposCreados           Conversation[]            @relation("ConversationCustomerCreator")
   CuentaCorriente         CuentaCorriente[]
   Deuda                   Deuda[]
   DevolucionCliente       DevolucionCliente[]
@@ -367,6 +369,14 @@ model Conversation {
   /// E6 — the team member in charge of this chat (Owner/Admin assign it); null: nobody yet.
   assignedUserId          String?
   assignedAt              DateTime?
+  /// Owner 2026-12-26: a group a store customer created (up to 3 per customer and store, apart
+  /// from the plan's groups); null for the team's conversations and for the customer's own chat.
+  createdByCustomerId     String?
+  /// The name of a customer's group.
+  nombre                  String?
+  /// The code of the group's invitation link: a customer of the store who opens it joins.
+  inviteCode              String?                   @unique
+  CreadoPorCliente        Cliente?                  @relation("ConversationCustomerCreator", fields: [createdByCustomerId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   Assignee                Membership?               @relation("ConversationAssignee", fields: [assignedUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
   ConversationAssociation ConversationAssociation[]
@@ -379,6 +389,7 @@ model Conversation {
 
   @@unique([id, businessId])
   @@index([businessId, assignedUserId])
+  @@index([businessId, createdByCustomerId])
   @@index([businessId, deletedAt])
   @@index([businessId, updatedAt])
 }

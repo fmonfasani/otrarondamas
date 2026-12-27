@@ -578,7 +578,7 @@ Nuevas, **PENDIENTES**:
 - **Negocios existentes:** pasan a Cadena sin cargo hasta que se cobre; los nuevos empiezan en Negocio. Sin prueba gratis por ahora.
 - **«Locales»:** hoy cuenta las ubicaciones de stock (`Ubicacion`); vender desde varios locales no está construido.
 - **Límites aplicados** (`apps/api/src/negocio/plan-limits.ts`). Al pasarse, la API responde 409 con «Tu plan X incluye hasta N …. Para sumar más, pedí un cambio de plan desde Pedidos a Wapsell.»
-  - **Grupos de chat:** al crear un grupo, cuentan los grupos del negocio no borrados. Los chats directos no cuentan.
+  - **Grupos de chat:** al crear un grupo, cuentan los grupos del negocio no borrados. Los chats directos no cuentan, ni los grupos que arman los clientes (Owner, 2026-12-26: hasta 3 por cliente y tienda, aparte; SPEC-MSG-001 §37.2).
   - **Equipo:** al invitar y al reenviar, cuentan las personas del equipo (salvo las dadas de baja) y las invitaciones vigentes. Al activar una invitación se vuelve a controlar: una invitación mandada antes de bajar de plan no lo supera.
   - **Productos publicados:** al crear, editar, publicar en bloque e importar desde Excel. En bloque se publican todos o ninguno; al importar, la fila que no entra queda con error.
   - **Locales:** no hay nada que frenar todavía. Cada negocio tiene una sola ubicación (la principal) y no existe una forma de crear otra.

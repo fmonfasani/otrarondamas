@@ -25,6 +25,8 @@ describe('MessagingAlertsService — push', () => {
   };
   const prisma = {
     message: { findUnique: jest.fn() },
+    // Owner 2026-12-26: whether the chat is a customers' group (not in these cases).
+    conversation: { findUnique: jest.fn() },
     conversationParticipant: { findMany: jest.fn() },
     pushSubscription: { findMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
     // E6a: nobody muted the chat in these cases.
@@ -54,6 +56,7 @@ describe('MessagingAlertsService — push', () => {
     alerts.usePresence((_business, actor) => online.has(actor.userId ?? actor.customerId ?? ''));
     online.clear();
     prisma.message.findUnique.mockResolvedValue(message);
+    prisma.conversation.findUnique.mockResolvedValue({ createdByCustomerId: null, nombre: null });
     prisma.conversationParticipant.findMany.mockResolvedValue([
       { userId: 'owner' },
       { userId: 'seller' },
@@ -81,6 +84,54 @@ describe('MessagingAlertsService — push', () => {
   afterAll(() => {
     delete process.env.VAPID_PUBLIC_KEY;
     delete process.env.VAPID_PRIVATE_KEY;
+  });
+
+  // Owner 2026-12-26: a customers' group — the other customers hear too, with the group's name.
+  it('in a customers group, a customer message reaches the other customers (not its author) and opens the group', async () => {
+    prisma.conversation.findUnique.mockResolvedValue({
+      createdByCustomerId: 'customer-a',
+      nombre: 'Compra del barrio',
+    });
+    prisma.conversationParticipant.findMany.mockResolvedValue([
+      { userId: 'owner', customerId: null },
+      { userId: null, customerId: 'customer-a' },
+      { userId: null, customerId: 'customer-b' },
+    ]);
+    prisma.pushSubscription.findMany.mockImplementation(({ where }) =>
+      Promise.resolve(
+        [subscription('s-a', null, 'customer-a'), subscription('s-b', null, 'customer-b')].filter(
+          (s) => where.OR[1].customerId.in.includes(s.customerId),
+        ),
+      ),
+    );
+    expect(await alerts.pushNewMessage('m-g')).toBe(1);
+    const [target, payload] = send.mock.calls[0];
+    expect(target.endpoint).toContain('/s-b');
+    expect(JSON.parse(payload)).toEqual({
+      title: 'Compra del barrio',
+      body: 'María: hola, ¿tienen talle 40?',
+      url: '/tienda/sap-online/chat/grupos/conversation-a',
+      tag: 'grupo-conversation-a',
+    });
+  });
+
+  it('in a customers group, the store writes under its name', async () => {
+    prisma.message.findUnique.mockResolvedValue({
+      ...message,
+      authorUserId: 'owner',
+      authorCustomerId: null,
+      content: 'Les hago precio',
+    });
+    prisma.conversation.findUnique.mockResolvedValue({
+      createdByCustomerId: 'customer-a',
+      nombre: 'Compra del barrio',
+    });
+    prisma.conversationParticipant.findMany.mockResolvedValue([
+      { userId: 'owner', customerId: null },
+      { userId: null, customerId: 'customer-a' },
+    ]);
+    expect(await alerts.pushNewMessage('m-s')).toBe(1);
+    expect(JSON.parse(send.mock.calls[0][1]).body).toBe('SAP-ONLINE: Les hago precio');
   });
 
   it('pushes who wrote and a preview to every team member of the chat, and opens the chat on click', async () => {

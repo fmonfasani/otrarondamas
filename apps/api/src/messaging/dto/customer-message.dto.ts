@@ -36,3 +36,19 @@ export class CustomerProductDto {
   @IsUUID()
   productoId: string;
 }
+
+/** Owner 2026-12-26 — a group a store customer creates. */
+export class CustomerGroupDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  nombre!: string;
+}
+
+/** Owner 2026-12-26 — the code of a group's invitation link. */
+export class CustomerGroupJoinDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(64)
+  codigo!: string;
+}
