@@ -114,3 +114,8 @@ export function typingLabel(conversation: Pick<Conversation, 'type' | 'participa
   );
   return who ? `${who.name} está escribiendo…` : 'escribiendo…';
 }
+
+/** Owner 2026-12-27 — whether a signal is for this screen: all of them, or only its conversation. */
+export function concernsScreen(only: string | undefined, conversationId: unknown): boolean {
+  return !only || conversationId === only;
+}

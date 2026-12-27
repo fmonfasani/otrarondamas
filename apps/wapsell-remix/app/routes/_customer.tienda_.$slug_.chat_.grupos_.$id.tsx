@@ -1,8 +1,9 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Link, useFetcher, useLoaderData, useRevalidator, useSearchParams } from 'react-router';
+import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChartBar, Copy, LogOut, Paperclip, RefreshCw, Reply, SendHorizontal, Share2, Trash2, Users, X } from 'lucide-react';
-import { Bubble, BubbleMeta, ChatAvatar, DayDivider } from '~/components/chat/ChatParts';
+import { Bubble, BubbleMeta, ChatAvatar, DayDivider, TypingBubble } from '~/components/chat/ChatParts';
+import { useLiveSource, useLiveUpdates, useTypingNotifier } from '~/hooks/useLiveUpdates';
 import { MessageMedia, usePhotoViewer } from '~/components/chat/Media';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { PollForm } from '~/components/chat/PollForm';
@@ -135,7 +136,6 @@ export default function CustomerGroupPage() {
     [group.messages],
   );
   const { openPhoto, viewer } = usePhotoViewer(photos, fileUrl);
-  const revalidator = useRevalidator();
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [showInfo, setShowInfo] = useState(params.get('nuevo') === '1');
@@ -164,13 +164,12 @@ export default function CustomerGroupPage() {
     boxRef.current?.focus();
   };
 
-  // New messages from the others: a light refresh while the page is open.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && revalidator.state === 'idle') void revalidator.revalidate();
-    }, 8000);
-    return () => window.clearInterval(timer);
-  }, [revalidator]);
+  // Owner 2026-12-27: what the others write arrives at once through the store chat's stream
+  // (only this group's changes); without it, the page asks every few seconds.
+  const live = useLiveSource(`/tienda/${store.slug}/chat/eventos`);
+  const { typing } = useLiveUpdates(live, { paused: send.state !== 'idle', only: group.id });
+  const someoneTyping = group.id in typing;
+  const notifyTyping = useTypingNotifier(`/tienda/${store.slug}/chat/escribiendo`, group.id);
 
   useEffect(() => {
     wall.current?.scrollTo({ top: wall.current.scrollHeight });
@@ -303,6 +302,7 @@ export default function CustomerGroupPage() {
                 </div>
               );
             })}
+            {someoneTyping ? <TypingBubble label="Alguien está escribiendo…" /> : null}
           </div>
         </div>
 
@@ -363,7 +363,10 @@ export default function CustomerGroupPage() {
             rows={1}
             maxLength={MAX_LENGTH}
             value={draft}
-            onChange={(event) => setDraft(event.currentTarget.value)}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value);
+              if (event.currentTarget.value.trim()) notifyTyping();
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && replyTo) {
                 event.preventDefault();

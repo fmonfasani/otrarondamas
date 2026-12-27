@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import request from 'supertest';
+import { io, type Socket } from 'socket.io-client';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
@@ -44,6 +45,38 @@ describe('P13-3 customer groups (integration)', () => {
   const as = (customerId: string, businessId = store.id) =>
     `Bearer ${signCustomerToken(customerId, businessId)}`;
   const chat = (slug = store.slug) => `/${slug}/tienda/chat`;
+
+  // Owner 2026-12-27: the group's screen hears at once, through each member's own socket.
+  const sockets: Socket[] = [];
+  const connect = (customerId: string) =>
+    new Promise<Socket>((resolve, reject) => {
+      const socket = io(`${BASE}/messaging`, {
+        auth: { token: signCustomerToken(customerId, store.id) },
+        transports: ['websocket'],
+        reconnection: false,
+        timeout: 5000,
+      });
+      sockets.push(socket);
+      socket.once('connect', () => resolve(socket));
+      socket.once('connect_error', reject);
+    });
+  const nextEvent = (socket: Socket, name: string, timeoutMs = 4000) =>
+    new Promise<Record<string, unknown>>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.off(name, handler);
+        reject(new Error(`timeout esperando ${name}`));
+      }, timeoutMs);
+      const handler = (payload: Record<string, unknown>) => {
+        clearTimeout(timer);
+        resolve(payload);
+      };
+      socket.once(name, handler);
+    });
+  const countEvents = (socket: Socket, name: string) => {
+    const received: Array<Record<string, unknown>> = [];
+    socket.on(name, (payload: Record<string, unknown>) => received.push(payload));
+    return received;
+  };
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -94,6 +127,7 @@ describe('P13-3 customer groups (integration)', () => {
   }, 120000);
 
   afterAll(async () => {
+    for (const socket of sockets) socket.disconnect();
     if (server && !server.killed) server.kill();
     rmSync(storage, { recursive: true, force: true });
     await deleteMessagingOf(prisma, [store.id, other.id]);
@@ -458,6 +492,43 @@ describe('P13-3 customer groups (integration)', () => {
       .set('Authorization', as(ana))
       .send({ optionIds: [] })
       .expect(404);
+  });
+
+  it('members hear new messages and «escribiendo» at once; nobody outside does', async () => {
+    const [anaSocket, betoSocket, caroSocket] = await Promise.all([
+      connect(ana),
+      connect(beto),
+      connect(caro),
+    ]);
+    const outside = countEvents(caroSocket, 'inbox.changed');
+    const outsideTyping = countEvents(caroSocket, 'conversation.typing');
+    const echoed = countEvents(betoSocket, 'conversation.typing');
+
+    // «escribiendo…»: the others learn that someone writes in the group, never who.
+    const typing = nextEvent(anaSocket, 'conversation.typing');
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/escribiendo`)
+      .set('Authorization', as(beto))
+      .expect(204);
+    expect(await typing).toEqual({ conversationId: group.id });
+
+    const changed = nextEvent(anaSocket, 'inbox.changed');
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/mensajes`)
+      .set('Authorization', as(beto))
+      .send({ clientMessageId: 'live-1', content: 'Llego en 10' })
+      .expect(201);
+    expect(await changed).toEqual({ conversationId: group.id });
+
+    // Nobody outside is told, and the writer does not hear their own «escribiendo».
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/escribiendo`)
+      .set('Authorization', as(caro))
+      .expect(404);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(outside.filter((e) => e.conversationId === group.id)).toEqual([]);
+    expect(outsideTyping).toEqual([]);
+    expect(echoed).toEqual([]);
   });
 
   it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {

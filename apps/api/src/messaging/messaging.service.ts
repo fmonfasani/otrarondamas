@@ -3266,6 +3266,21 @@ export class MessagingService {
   }
 
   /**
+   * Owner 2026-12-27 — the member writing in one of their groups: the others see «escribiendo…»
+   * at once (customers only learn that someone writes, never who). 404 if not a member.
+   */
+  async customerGroupTypingActor(
+    auth: AuthenticatedUser,
+    groupId: string,
+  ): Promise<{ context: BusinessContext; conversationId: string } | null> {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    // OR-B4-067: whoever cannot write is not «escribiendo…» either.
+    if (await customerSilenced(this.prisma, context.businessId, context.customerId)) return null;
+    return { context, conversationId: group.id };
+  }
+
+  /**
    * Adds what an inbox needs to show a conversation, without changing the existing shape:
    * `participants` (display name, STAFF/CUSTOMER, Membership role, admin flag) and
    * `lastMessage` (preview). Names come from the conversation's own Business: staff via
