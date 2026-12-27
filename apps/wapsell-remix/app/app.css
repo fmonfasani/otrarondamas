@@ -353,8 +353,11 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: var(--background-defau
 .order-card__state { color: var(--status-info-strong); font-size: 12px; font-weight: 700; }
 .order-card--off .order-card__state { color: var(--status-danger-strong); }
 .order-card__items { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.order-card__items li { display: flex; justify-content: space-between; gap: 12px; }
-.order-card__items li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.order-card__items { gap: 8px; }
+.order-card__items li { display: flex; align-items: center; gap: 10px; }
+.order-card__items li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Owner 2026-12-25: each product of the order with its photo. */
+.order-card__thumb { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: var(--surface-sunken); color: var(--text-secondary); object-fit: cover; }
 .order-card__total { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-top: 8px; border-top: 1px solid var(--border-default); color: var(--text-secondary); font-size: 12px; }
 .order-card__total b { color: var(--text-primary); font-size: 15px; }
 .order-card__steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; }

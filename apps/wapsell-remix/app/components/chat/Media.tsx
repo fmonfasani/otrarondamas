@@ -1,5 +1,6 @@
 import { Fragment, createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileText, Mic, Pause, Play, Send, Smile, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FileText, Mic, Package, Pause, Play, Send, Smile, Trash2, X } from 'lucide-react';
+import { formatMoney } from '~/utils/format';
 import { parseChatText } from '~/utils/chat-format';
 import { EMOJI_GROUPS, fileSize, splitLinks, voiceTime, type ChatMedia } from '~/utils/messaging';
 
@@ -50,6 +51,40 @@ export function MessageMedia({
             );
         }
       })}
+    </>
+  );
+}
+
+/**
+ * A product shared in the chat, one look for the store and the panel: its photo (Owner
+ * 2026-12-25: a card always shows it), the name and what the customer pays, with the list price
+ * crossed out and «Oferta» when there is a discount. What can be done with it goes below.
+ */
+export function ProductCardHead({
+  card,
+  photo,
+}: Readonly<{
+  card: { nombre: string; precio?: string; precioFinal?: string };
+  photo: string | null;
+}>) {
+  return (
+    <>
+      {photo ? (
+        <img className="chat-product__photo" src={photo} alt={card.nombre} loading="lazy" />
+      ) : null}
+      <span className="chat-product__name">
+        {photo ? null : <Package size={16} aria-hidden="true" />} {card.nombre}
+      </span>
+      {card.precioFinal ? (
+        <span className="chat-product__price">
+          <b>{formatMoney(card.precioFinal)}</b> <s>{formatMoney(card.precio ?? '0')}</s>{' '}
+          <span className="chat-product__offer">Oferta</span>
+        </span>
+      ) : (
+        <span className="chat-product__price">
+          <b>{formatMoney(card.precio ?? '0')}</b>
+        </span>
+      )}
     </>
   );
 }

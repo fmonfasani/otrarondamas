@@ -9,7 +9,8 @@ export type OrderCardData = {
   numero: number | null;
   estado: string | null;
   total: string | null;
-  items: Array<{ producto: string; cantidad: number }>;
+  /** Owner 2026-12-25: `foto` — the product has a photo, read from the card with ?producto=. */
+  items: Array<{ producto: string; cantidad: number; productoId?: string; foto?: boolean }>;
 };
 
 /** The order card of a message, if it carries one. */

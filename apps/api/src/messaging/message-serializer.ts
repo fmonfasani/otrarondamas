@@ -115,7 +115,8 @@ export type OrderCardWire = {
   numero: number | null;
   estado: string | null;
   total: string | null;
-  items: Array<{ producto: string; cantidad: number }>;
+  /** Owner 2026-12-25: `foto` — the product's photo, from the card with `?producto=`. */
+  items: Array<{ producto: string; cantidad: number; productoId?: string; foto?: boolean }>;
 };
 
 export type AttachmentWire =
@@ -127,6 +128,8 @@ export type AttachmentWire =
       precio: string;
       /** OR-B4-053: what the customer pays today, when it is less than the list price. */
       precioFinal?: string;
+      /** Owner 2026-12-25: the card has the product's photo, served as this attachment's file. */
+      imagen: boolean;
     }
   | { tipo: 'imagen' | 'archivo'; id: string; nombre: string; mimeType: string; tamano: number }
   /** E5: a voice note (`duracion` in seconds) or a video, played in the chat. */
@@ -201,6 +204,7 @@ function toAttachmentWire(a: SerializableAttachment): AttachmentWire {
       nombre?: string;
       precio?: string;
       precioFinal?: string;
+      imagenMime?: string;
     };
     return {
       tipo: 'producto',
@@ -211,6 +215,7 @@ function toAttachmentWire(a: SerializableAttachment): AttachmentWire {
       ...(meta.precioFinal && Number(meta.precioFinal) !== Number(meta.precio)
         ? { precioFinal: String(meta.precioFinal) }
         : {}),
+      imagen: Boolean(meta.imagenMime),
     };
   }
   if (a.mimeType === ORDER_CARD_MIME) {
