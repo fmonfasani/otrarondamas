@@ -28,7 +28,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
   upload.append('archivo', file, file.name);
   try {
-    await apiUpload(customer.jwt, `/${encodeURIComponent(slug)}/tienda/chat/adjuntos`, upload);
+    // Owner 2026-12-26: `grupo` sends it to one of the customer's groups instead of the store chat.
+    const grupo = String(form.get('grupo') ?? '');
+    const target = /^[0-9a-f-]{36}$/i.test(grupo) ? `/grupos/${grupo}/adjuntos` : '/adjuntos';
+    await apiUpload(customer.jwt, `/${encodeURIComponent(slug)}/tienda/chat${target}`, upload);
     return data({ ok: true, message: '' });
   } catch (error) {
     if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });

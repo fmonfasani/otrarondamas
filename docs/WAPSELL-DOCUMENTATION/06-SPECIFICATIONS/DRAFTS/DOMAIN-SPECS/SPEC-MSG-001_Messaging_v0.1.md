@@ -873,7 +873,8 @@ Heredadas: ADR-013, ADR-014; OR-B4-018, 027, 031, 037; etapas E1 a E6 y Composer
 - Solo quien lo creó ve el link, lo cambia (el anterior deja de servir) y borra el grupo; los demás salen. El equipo no recibe el código del link.
 - El chat del cliente con la tienda sigue aparte: los grupos de clientes no son «su» chat.
 - Rutas: `GET|POST /:slug/tienda/chat/grupos`, `POST …/grupos/unirse`, `GET …/grupos/:id`, `POST …/grupos/:id/mensajes`, `POST …/grupos/:id/link`, `POST …/grupos/:id/salir`, `DELETE …/grupos/:id`. Datos: `Conversation.createdByCustomerId`, `nombre`, `inviteCode` (migración `20261226020000_grupos_clientes`).
-- En los grupos, por ahora, solo texto: fotos, reacciones, encuestas y programados siguen en el chat con la tienda.
+- En los grupos van texto y archivos (fotos, videos, notas de voz y documentos, con las mismas reglas que el chat con la tienda: `POST …/grupos/:id/adjuntos`). Reacciones, respuestas, encuestas y programados siguen solo en el chat con la tienda.
+- **Avisos push en los grupos:** a quien no tenga Wapsell abierto le llega el mensaje de los demás (clientes y tienda), nunca el propio. El aviso lleva el nombre del grupo como título y «Quién: texto» como cuerpo, y abre el grupo. Al equipo le llega como cualquier conversación, salvo que la haya silenciado.
 
 Nuevas, **PENDIENTES**:
 
