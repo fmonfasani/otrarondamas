@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { realtimeStream, type RealtimeSocket } from '../app/services/realtime.server';
 import { action as panelTyping } from '../app/routes/_business.panel.mensajes_.escribiendo';
+import { action as storeTyping } from '../app/routes/_customer.tienda_.$slug_.chat_.escribiendo';
+import { signInCookie } from '../app/services/customer-session.server';
 import {
+  concernsScreen,
+  groupTypingLabel,
   isConversationId,
   parseSignal,
   toTypingSignal,
@@ -89,6 +93,15 @@ describe('realtime bridge (realtime.server)', () => {
     const text = await customer.drain();
     expect(text).toContain('event: escribiendo\ndata: {"conversationId":"c-1"}\n\n');
     expect(text).not.toContain('u-1');
+    customer.abort.abort();
+  });
+
+  it('passes a store customer the name of who writes in their group, never an id', async () => {
+    const customer = open('cliente');
+    customer.socket.emit('conversation.typing', { conversationId: 'g-1', nombre: 'Beto', customerId: 'c-9' });
+    const text = await customer.drain();
+    expect(text).toContain('event: escribiendo\ndata: {"conversationId":"g-1","nombre":"Beto"}\n\n');
+    expect(text).not.toContain('c-9');
     customer.abort.abort();
   });
 
@@ -180,7 +193,63 @@ describe('«escribiendo» from the panel', () => {
   });
 });
 
+// Owner 2026-12-27 — the store customer writes in their chat with the store or in one of their groups.
+describe('«escribiendo» from the store', () => {
+  const api = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
+  beforeEach(() => {
+    process.env.API_BASE_URL = 'http://api.test';
+    api.mockReset();
+    api.mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => api(String(input), init)));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function post(pairs: Array<[string, string]>) {
+    const cookie = (
+      await signInCookie(new Request('http://app.test/'), 'demo', { accessToken: 'store-jwt', cliente: { nombre: 'Ana', email: 'ana@test' } })
+    ).split(';')[0];
+    return runRoute(storeTyping, {
+      request: new Request('http://app.test/tienda/demo/chat/escribiendo', {
+        method: 'POST',
+        body: new URLSearchParams(pairs),
+        headers: { Cookie: cookie },
+      }),
+      params: { slug: 'demo' },
+      context: {},
+    }) as Promise<Response>;
+  }
+
+  it('goes to the chat with the store, or to the group it names', async () => {
+    const group = '3f1c2a4e-1b2c-4d5e-8f90-1a2b3c4d5e6f';
+    expect((await post([])).status).toBe(204);
+    expect((await post([['conversationId', group]])).status).toBe(204);
+    expect(api.mock.calls.map(([url]) => url)).toEqual([
+      'http://api.test/demo/tienda/chat/escribiendo',
+      `http://api.test/demo/tienda/chat/grupos/${group}/escribiendo`,
+    ]);
+    expect(new Headers((api.mock.calls[1] as [string, RequestInit])[1].headers).get('Authorization')).toBe('Bearer store-jwt');
+  });
+
+  it('never builds a path from anything that is not a conversation id', async () => {
+    await post([['conversationId', '../../auth/me']]);
+    expect(api.mock.calls.map(([url]) => url)).toEqual(['http://api.test/demo/tienda/chat/escribiendo']);
+  });
+});
+
 describe('live helpers', () => {
+  it('names who writes in a customers\' group, or says «Alguien»', () => {
+    expect(groupTypingLabel(toTypingSignal({ conversationId: 'g-1', nombre: 'Beto' }) ?? undefined)).toBe('Beto está escribiendo…');
+    expect(groupTypingLabel(toTypingSignal({ conversationId: 'g-1' }) ?? undefined)).toBe('Alguien está escribiendo…');
+    expect(groupTypingLabel({ conversationId: 'g-1', nombre: '  ' })).toBe('Alguien está escribiendo…');
+  });
+
+  it('lets a group screen hear only its own conversation', () => {
+    expect(concernsScreen(undefined, 'c-1')).toBe(true);
+    expect(concernsScreen('g-1', 'g-1')).toBe(true);
+    expect(concernsScreen('g-1', 'c-1')).toBe(false);
+    expect(concernsScreen('g-1', undefined)).toBe(false);
+  });
+
   const conversation = {
     type: 'GROUP' as const,
     participants: [

@@ -46,13 +46,18 @@ function field(payload: unknown, key: string): string | null {
   return payload && typeof payload === 'object' ? idOrNull((payload as Record<string, unknown>)[key]) : null;
 }
 
-/** «escribiendo» as each viewer may see it (ids only; the screen knows the names). */
+/**
+ * «escribiendo» as each viewer may see it (ids only; the screen knows the names). Owner
+ * 2026-12-27: in a customers' group a customer also gets the writer's name, never an id.
+ */
 export function typingSignal(payload: unknown, viewer: Viewer) {
   const conversationId = field(payload, 'conversationId');
   if (!conversationId) return null;
-  return viewer === 'equipo'
-    ? { conversationId, userId: field(payload, 'userId'), customerId: field(payload, 'customerId') }
-    : { conversationId };
+  if (viewer === 'equipo') {
+    return { conversationId, userId: field(payload, 'userId'), customerId: field(payload, 'customerId') };
+  }
+  const nombre = field(payload, 'nombre');
+  return nombre ? { conversationId, nombre } : { conversationId };
 }
 
 /**

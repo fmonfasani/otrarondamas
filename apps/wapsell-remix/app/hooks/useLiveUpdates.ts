@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRevalidator } from 'react-router';
 import {
+  concernsScreen,
   parseSignal,
   POLL_MS,
   presenceKey,
@@ -72,9 +73,13 @@ export function useLiveSource(url: string | null): LiveSource {
  * Keeps a chat screen up to date at once: «cambio» reloads the page data, «escribiendo»
  * fills `typing`. Without the stream it falls back to asking every POLL_MS. Reloads wait
  * while `paused` (sending) and, unless `whenHidden`, while the tab is hidden; several
- * signals in a row cost at most one extra reload.
+ * signals in a row cost at most one extra reload. With `only`, a screen of one conversation
+ * (a customers' group) hears only that one: the stream also tells about the person's others.
  */
-export function useLiveUpdates(source: LiveSource, { paused, whenHidden = false }: { paused: boolean; whenHidden?: boolean }) {
+export function useLiveUpdates(
+  source: LiveSource,
+  { paused, whenHidden = false, only }: { paused: boolean; whenHidden?: boolean; only?: string },
+) {
   const revalidator = useRevalidator();
   const [typing, setTyping] = useState<TypingMap>({});
   // E2b: who came online or left since the page data was loaded.
@@ -113,12 +118,13 @@ export function useLiveUpdates(source: LiveSource, { paused, whenHidden = false 
     });
     const offChange = source.subscribe('cambio', (data) => {
       const conversationId = data?.conversationId;
+      if (!concernsScreen(only, conversationId)) return;
       if (typeof conversationId === 'string') setTyping((map) => withoutConversation(map, conversationId));
       reload();
     });
     const offTyping = source.subscribe('escribiendo', (data) => {
       const signal = toTypingSignal(data);
-      if (signal) setTyping((map) => withTyping(map, signal, Date.now()));
+      if (signal && concernsScreen(only, signal.conversationId)) setTyping((map) => withTyping(map, signal, Date.now()));
     });
     const offPresence = source.subscribe('presencia', (data) => {
       const signal = toPresenceSignal(data);
@@ -135,7 +141,7 @@ export function useLiveUpdates(source: LiveSource, { paused, whenHidden = false 
       offTyping();
       offPresence();
     };
-  }, [source, reload]);
+  }, [source, reload, only]);
 
   // Without the stream, ask every few seconds.
   useEffect(() => {
