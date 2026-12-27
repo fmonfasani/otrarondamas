@@ -326,7 +326,9 @@ export class CustomerChatController {
   ): Promise<void> {
     await this.assertStoreCustomer(user, businessSlug);
     const found = await this.messagingService.customerGroupTypingActor(user, groupId);
-    if (found) await this.messagingGateway.publishTyping(found.conversationId, found.context);
+    if (found) {
+      await this.messagingGateway.publishTyping(found.conversationId, found.context, found.nombre);
+    }
   }
 
   /** POST /:slug/tienda/chat/grupos/:groupId/encuestas — any member posts a poll in the group. */

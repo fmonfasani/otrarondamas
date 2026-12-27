@@ -504,13 +504,13 @@ describe('P13-3 customer groups (integration)', () => {
     const outsideTyping = countEvents(caroSocket, 'conversation.typing');
     const echoed = countEvents(betoSocket, 'conversation.typing');
 
-    // «escribiendo…»: the others learn that someone writes in the group, never who.
+    // «escribiendo…»: the others learn who writes, by name (as on the messages), never an id.
     const typing = nextEvent(anaSocket, 'conversation.typing');
     await request(BASE)
       .post(`${chat()}/grupos/${group.id}/escribiendo`)
       .set('Authorization', as(beto))
       .expect(204);
-    expect(await typing).toEqual({ conversationId: group.id });
+    expect(await typing).toEqual({ conversationId: group.id, nombre: 'Beto' });
 
     const changed = nextEvent(anaSocket, 'inbox.changed');
     await request(BASE)

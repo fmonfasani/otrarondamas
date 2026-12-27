@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChartBar, Copy, LogOut, Paperclip, RefreshCw, Reply, SendHorizontal, Share2, Trash2, Users, X } from 'lucide-react';
 import { Bubble, BubbleMeta, ChatAvatar, DayDivider, TypingBubble } from '~/components/chat/ChatParts';
 import { useLiveSource, useLiveUpdates, useTypingNotifier } from '~/hooks/useLiveUpdates';
+import { groupTypingLabel } from '~/utils/live';
 import { MessageMedia, usePhotoViewer } from '~/components/chat/Media';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { PollForm } from '~/components/chat/PollForm';
@@ -168,7 +169,7 @@ export default function CustomerGroupPage() {
   // (only this group's changes); without it, the page asks every few seconds.
   const live = useLiveSource(`/tienda/${store.slug}/chat/eventos`);
   const { typing } = useLiveUpdates(live, { paused: send.state !== 'idle', only: group.id });
-  const someoneTyping = group.id in typing;
+  const writing = typing[group.id];
   const notifyTyping = useTypingNotifier(`/tienda/${store.slug}/chat/escribiendo`, group.id);
 
   useEffect(() => {
@@ -302,7 +303,7 @@ export default function CustomerGroupPage() {
                 </div>
               );
             })}
-            {someoneTyping ? <TypingBubble label="Alguien está escribiendo…" /> : null}
+            {writing ? <TypingBubble label={groupTypingLabel(writing)} /> : null}
           </div>
         </div>
 

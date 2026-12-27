@@ -16,6 +16,8 @@ export interface TypingSignal {
   conversationId: string;
   userId?: string | null;
   customerId?: string | null;
+  /** Owner 2026-12-27 — in a customers' group, the writer's name (never an id). */
+  nombre?: string | null;
 }
 
 export type TypingMap = Record<string, TypingSignal & { until: number }>;
@@ -85,7 +87,15 @@ export function toTypingSignal(data: Record<string, unknown> | null): TypingSign
   const conversationId = data?.conversationId;
   if (typeof conversationId !== 'string' || !conversationId) return null;
   const text = (value: unknown) => (typeof value === 'string' ? value : null);
-  return { conversationId, userId: text(data?.userId), customerId: text(data?.customerId) };
+  const signal: TypingSignal = { conversationId, userId: text(data?.userId), customerId: text(data?.customerId) };
+  const nombre = text(data?.nombre);
+  return nombre ? { ...signal, nombre } : signal;
+}
+
+/** Owner 2026-12-27 — «Ana está escribiendo…» in a customers' group; «Alguien» without a name. */
+export function groupTypingLabel(signal: TypingSignal | undefined): string {
+  const nombre = signal?.nombre?.trim();
+  return `${nombre || 'Alguien'} está escribiendo…`;
 }
 
 export function withTyping(map: TypingMap, signal: TypingSignal, now: number): TypingMap {

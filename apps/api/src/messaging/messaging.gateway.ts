@@ -658,11 +658,13 @@ export class MessagingGateway
   /**
    * E1 — «escribiendo…»: to everyone who may read the conversation except the writer.
    * Staff learn who writes (the user or customer id, which their screen already knows by
-   * name); customers only learn that the store is writing.
+   * name); customers only learn that the store is writing. Owner 2026-12-27: in a customers'
+   * group, the other members also get the writer's name (`nombre`), never an id.
    */
   async publishTyping(
     conversationId: string,
     writer: { businessId: string; userId: string | null; customerId: string | null },
+    nombre?: string,
   ): Promise<void> {
     try {
       const audience = await this.inboxRooms(conversationId);
@@ -680,7 +682,7 @@ export class MessagingGateway
         this.namespace
           .to(audience.customers)
           .except(exceptOwn)
-          .emit('conversation.typing', { conversationId });
+          .emit('conversation.typing', nombre ? { conversationId, nombre } : { conversationId });
       }
     } catch (error) {
       this.logger.warn(

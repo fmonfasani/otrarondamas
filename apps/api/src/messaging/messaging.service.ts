@@ -3266,18 +3266,23 @@ export class MessagingService {
   }
 
   /**
-   * Owner 2026-12-27 — the member writing in one of their groups: the others see «escribiendo…»
-   * at once (customers only learn that someone writes, never who). 404 if not a member.
+   * Owner 2026-12-27 — the member writing in one of their groups: the others see «Ana está
+   * escribiendo…» at once. Members already see each other's names on the messages; the name
+   * travels, never the id. 404 if not a member.
    */
   async customerGroupTypingActor(
     auth: AuthenticatedUser,
     groupId: string,
-  ): Promise<{ context: BusinessContext; conversationId: string } | null> {
+  ): Promise<{ context: BusinessContext; conversationId: string; nombre: string } | null> {
     const context = await this.customerOnly(auth);
     const group = await this.customerGroup(context, groupId);
     // OR-B4-067: whoever cannot write is not «escribiendo…» either.
     if (await customerSilenced(this.prisma, context.businessId, context.customerId)) return null;
-    return { context, conversationId: group.id };
+    const writer = await this.prisma.cliente.findFirst({
+      where: { id: context.customerId, businessId: context.businessId },
+      select: { nombre: true },
+    });
+    return { context, conversationId: group.id, nombre: writer?.nombre ?? 'Cliente' };
   }
 
   /**

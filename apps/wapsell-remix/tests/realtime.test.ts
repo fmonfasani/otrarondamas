@@ -7,6 +7,7 @@ import { action as storeTyping } from '../app/routes/_customer.tienda_.$slug_.ch
 import { signInCookie } from '../app/services/customer-session.server';
 import {
   concernsScreen,
+  groupTypingLabel,
   isConversationId,
   parseSignal,
   toTypingSignal,
@@ -92,6 +93,15 @@ describe('realtime bridge (realtime.server)', () => {
     const text = await customer.drain();
     expect(text).toContain('event: escribiendo\ndata: {"conversationId":"c-1"}\n\n');
     expect(text).not.toContain('u-1');
+    customer.abort.abort();
+  });
+
+  it('passes a store customer the name of who writes in their group, never an id', async () => {
+    const customer = open('cliente');
+    customer.socket.emit('conversation.typing', { conversationId: 'g-1', nombre: 'Beto', customerId: 'c-9' });
+    const text = await customer.drain();
+    expect(text).toContain('event: escribiendo\ndata: {"conversationId":"g-1","nombre":"Beto"}\n\n');
+    expect(text).not.toContain('c-9');
     customer.abort.abort();
   });
 
@@ -227,6 +237,12 @@ describe('«escribiendo» from the store', () => {
 });
 
 describe('live helpers', () => {
+  it('names who writes in a customers\' group, or says «Alguien»', () => {
+    expect(groupTypingLabel(toTypingSignal({ conversationId: 'g-1', nombre: 'Beto' }) ?? undefined)).toBe('Beto está escribiendo…');
+    expect(groupTypingLabel(toTypingSignal({ conversationId: 'g-1' }) ?? undefined)).toBe('Alguien está escribiendo…');
+    expect(groupTypingLabel({ conversationId: 'g-1', nombre: '  ' })).toBe('Alguien está escribiendo…');
+  });
+
   it('lets a group screen hear only its own conversation', () => {
     expect(concernsScreen(undefined, 'c-1')).toBe(true);
     expect(concernsScreen('g-1', 'g-1')).toBe(true);
