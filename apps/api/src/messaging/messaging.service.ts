@@ -2744,6 +2744,22 @@ export class MessagingService {
     };
   }
 
+  /** A photo, video, voice note or document in one of the customer's groups. */
+  async sendCustomerGroupFile(
+    auth: AuthenticatedUser,
+    groupId: string,
+    clientMessageId: string,
+    file: { buffer: Buffer; originalname: string; size: number } | undefined,
+    caption?: string,
+    options: { voice?: boolean; durationSec?: number } = {},
+  ) {
+    const context = await this.customerOnly(auth);
+    const group = await this.customerGroup(context, groupId);
+    if (await customerBlocks(this.prisma, context.businessId, context.customerId))
+      throw new ConflictException(YOU_BLOCKED_THIS_STORE);
+    return this.sendAttachment(auth, group.id, clientMessageId, file, caption, options);
+  }
+
   /** A text message in one of the customer's groups. */
   async sendCustomerGroupMessage(
     auth: AuthenticatedUser,

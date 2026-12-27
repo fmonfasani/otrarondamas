@@ -314,6 +314,34 @@ export class CustomerChatController {
     };
   }
 
+  /** POST /:slug/tienda/chat/grupos/:groupId/adjuntos — a photo, video or file in the group. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.files)
+  @Post('grupos/:groupId/adjuntos')
+  @UseInterceptors(FileInterceptor('archivo', { limits: { fileSize: CHAT_UPLOAD_MAX_BYTES } }))
+  async sendFileToGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Body() dto: ChatFileDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const message = await this.messagingService.sendCustomerGroupFile(
+      user,
+      groupId,
+      dto.clientMessageId,
+      file,
+      dto.caption,
+      { voice: dto.voz === '1', durationSec: dto.duracion ? Number(dto.duracion) : undefined },
+    );
+    this.publishQuietly(() => this.messagingGateway.publishMessageCreated(message));
+    return {
+      conversationId: message.conversationId,
+      adjuntos: toMessageWire(message).adjuntos ?? [],
+    };
+  }
+
   /** POST /:slug/tienda/chat/grupos/:groupId/link — a new link (the old one stops working). */
   @CanonicalPermission(CUSTOMER_POLICY)
   @RateLimit(LIMITS.conversations)

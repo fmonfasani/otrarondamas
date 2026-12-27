@@ -1,8 +1,9 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData, useRevalidator, useSearchParams } from 'react-router';
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Copy, LogOut, RefreshCw, SendHorizontal, Share2, Trash2, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Copy, LogOut, Paperclip, RefreshCw, SendHorizontal, Share2, Trash2, Users } from 'lucide-react';
 import { Bubble, BubbleMeta, ChatAvatar, DayDivider } from '~/components/chat/ChatParts';
+import { MessageMedia, usePhotoViewer } from '~/components/chat/Media';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -15,7 +16,7 @@ import {
   sendCustomerGroupMessage,
 } from '~/services/store.server';
 import { groupInvitePath, membersLabel } from '~/utils/customer-groups';
-import { bubbleRuns, groupByDay, messageTime } from '~/utils/messaging';
+import { CHAT_PHOTO_OR_VIDEO_ACCEPT, bubbleRuns, fileTooBig, groupByDay, isFileName, mediaOf, messageTime } from '~/utils/messaging';
 
 /** Owner 2026-12-26 — one of the customer's groups: its members, its messages and its link. */
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
@@ -79,6 +80,19 @@ export default function CustomerGroupPage() {
   const [params] = useSearchParams();
   const send = useFetcher<typeof action>();
   const act = useFetcher<typeof action>();
+  // Owner 2026-12-26: photos and files in the group, through the store chat's upload route.
+  const upload = useFetcher<{ ok: boolean; message: string }>();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const fileUrl = (id: string) => `/tienda/${store.slug}/chat/adjunto/${id}`;
+  const photos = useMemo(
+    () =>
+      group.messages.flatMap((m) =>
+        m.eliminado ? [] : mediaOf(m).filter((a) => a.tipo === 'imagen').map((a) => ({ id: a.id, nombre: 'nombre' in a ? a.nombre : 'foto' })),
+      ),
+    [group.messages],
+  );
+  const { openPhoto, viewer } = usePhotoViewer(photos, fileUrl);
   const revalidator = useRevalidator();
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
@@ -202,18 +216,25 @@ export default function CustomerGroupPage() {
               return (
                 <div key={day.key} className="chat-day-group">
                   <DayDivider label={day.label} />
-                  {day.items.map((message, index) => (
-                    <Bubble
-                      key={message.id}
-                      id={message.id}
-                      mine={message.mine}
-                      run={runs[index]}
-                      author={message.mine || runs[index].cont ? null : message.autor}
-                      text={message.eliminado ? 'Se eliminó este mensaje' : message.content}
-                      deleted={Boolean(message.eliminado)}
-                      meta={<BubbleMeta time={messageTime(message.createdAt)} dateTime={message.createdAt} edited={Boolean(message.editado)} />}
-                    />
-                  ))}
+                  {day.items.map((message, index) => {
+                    const files = message.eliminado ? [] : mediaOf(message);
+                    let text: string | null = message.eliminado ? 'Se eliminó este mensaje' : message.content;
+                    if (!message.eliminado && isFileName(message.content, files)) text = null;
+                    return (
+                      <Bubble
+                        key={message.id}
+                        id={message.id}
+                        mine={message.mine}
+                        run={runs[index]}
+                        author={message.mine || runs[index].cont ? null : message.autor}
+                        text={text}
+                        deleted={Boolean(message.eliminado)}
+                        meta={<BubbleMeta time={messageTime(message.createdAt)} dateTime={message.createdAt} edited={Boolean(message.editado)} />}
+                      >
+                        {files.length > 0 ? <MessageMedia items={files} fileUrl={fileUrl} mine={message.mine} onOpenPhoto={openPhoto} /> : null}
+                      </Bubble>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -221,7 +242,19 @@ export default function CustomerGroupPage() {
         </div>
 
         {send.state === 'idle' && send.data && !send.data.ok ? <output className="chat-error">{send.data.message}</output> : null}
+        {upload.state !== 'idle' ? <output className="chat-sending">Enviando…</output> : null}
+        {fileProblem ? <output className="chat-error">{fileProblem}</output> : null}
+        {upload.state === 'idle' && upload.data && !upload.data.ok ? <output className="chat-error">{upload.data.message}</output> : null}
         <send.Form method="post" className="chat-composer">
+          <button
+            type="button"
+            className="chat-round"
+            aria-label="Mandar una foto o un archivo"
+            onClick={() => fileRef.current?.click()}
+            disabled={upload.state !== 'idle'}
+          >
+            <Paperclip size={20} aria-hidden="true" />
+          </button>
           <textarea
             name="content"
             aria-label="Mensaje"
@@ -241,6 +274,24 @@ export default function CustomerGroupPage() {
             <SendHorizontal size={20} aria-hidden="true" />
           </button>
         </send.Form>
+        {viewer}
+        <upload.Form method="post" encType="multipart/form-data" action={`/tienda/${store.slug}/chat/adjuntar`} hidden>
+          <input type="hidden" name="grupo" value={group.id} />
+          <input
+            ref={fileRef}
+            type="file"
+            name="archivo"
+            aria-label="Foto, video o archivo"
+            accept={`${CHAT_PHOTO_OR_VIDEO_ACCEPT},application/pdf`}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              const problem = file ? fileTooBig(file) : null;
+              setFileProblem(problem);
+              if (file && !problem) upload.submit(event.currentTarget.form);
+              event.currentTarget.value = '';
+            }}
+          />
+        </upload.Form>
       </section>
     </main>
   );
