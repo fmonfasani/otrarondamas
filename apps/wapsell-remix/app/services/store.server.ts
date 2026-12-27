@@ -356,7 +356,13 @@ export type CustomerGroupSummary = {
   ultimo: { texto: string; createdAt: string } | null;
 };
 export type CustomerGroups = { maximo: number; creados: number; grupos: CustomerGroupSummary[] };
-export type CustomerGroupMessage = ChatMessage & { autor: string | null };
+export type CustomerGroupMessage = Omit<ChatMessage, 'respuesta' | 'reacciones'> & {
+  autor: string | null;
+  /** Owner 2026-12-27: whose message the reply quotes (a customer, or the store). */
+  respuesta?: QuotedMessage & { autor: string | null };
+  /** …and who reacted with each emoji («Vos» for the viewer). */
+  reacciones?: Array<ReactionChip & { quienes: string[] }>;
+};
 export type CustomerGroup = {
   id: string;
   nombre: string;
@@ -382,11 +388,26 @@ export const createCustomerGroup = (jwt: string, slug: string, nombre: string) =
 export const fetchCustomerGroup = (jwt: string, slug: string, id: string) =>
   apiRequest<CustomerGroup>(jwt, groupPath(slug, `/${encodeURIComponent(id)}`));
 
-export const sendCustomerGroupMessage = (jwt: string, slug: string, id: string, clientMessageId: string, content: string) =>
+export const sendCustomerGroupMessage = (
+  jwt: string,
+  slug: string,
+  id: string,
+  clientMessageId: string,
+  content: string,
+  replyToMessageId?: string | null,
+) =>
   apiRequest<{ conversationId: string; message: ChatMessage }>(jwt, groupPath(slug, `/${encodeURIComponent(id)}/mensajes`), {
     method: 'POST',
-    body: JSON.stringify({ clientMessageId, content }),
+    body: JSON.stringify(replyToMessageId ? { clientMessageId, content, replyToMessageId } : { clientMessageId, content }),
   });
+
+/** Owner 2026-12-27 — react to a group message (null takes the reaction back). */
+export const reactInCustomerGroup = (jwt: string, slug: string, id: string, messageId: string, emoji: string | null) =>
+  apiRequest<{ id: string }>(
+    jwt,
+    groupPath(slug, `/${encodeURIComponent(id)}/mensajes/${encodeURIComponent(messageId)}/reaccion`),
+    emoji ? { method: 'PUT', body: JSON.stringify({ emoji }) } : { method: 'DELETE' },
+  );
 
 export const joinCustomerGroup = (jwt: string, slug: string, codigo: string) =>
   apiRequest<{ id: string; nombre: string }>(jwt, groupPath(slug, '/unirse'), {

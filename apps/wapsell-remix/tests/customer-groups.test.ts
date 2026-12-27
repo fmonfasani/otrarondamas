@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupBack, groupInvitePath, membersLabel } from '~/utils/customer-groups';
+import { groupBack, groupInvitePath, membersLabel, reactedBy } from '~/utils/customer-groups';
 import { conversationSubtitle, conversationTitle, type Conversation } from '~/utils/messaging';
 import { afterSignIn } from '~/routes/_customer.tienda_.$slug_.cuenta';
 
@@ -37,5 +37,18 @@ describe('customer groups', () => {
     expect(conversationSubtitle(group)).toBe('Grupo de clientes · 2 clientes');
     // A team group with customers keeps its title as before.
     expect(conversationTitle(base)).toBe('Ana Pérez');
+  });
+
+  it('says who reacted with each emoji', () => {
+    const message = {
+      reacciones: [
+        { emoji: '👍', cantidad: 2, mia: true, quienes: ['Ana', 'Vos'] },
+        { emoji: '❤️', cantidad: 1, mia: false, quienes: ['La tienda'] },
+      ],
+    };
+    expect(reactedBy(message, '👍')).toBe('Ana, Vos');
+    expect(reactedBy(message, '❤️')).toBe('La tienda');
+    expect(reactedBy(message, '😂')).toBe('');
+    expect(reactedBy({}, '👍')).toBe('');
   });
 });

@@ -1,9 +1,20 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useFetcher, useLoaderData, useRevalidator, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Copy, LogOut, Paperclip, RefreshCw, SendHorizontal, Share2, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Copy, LogOut, Paperclip, RefreshCw, Reply, SendHorizontal, Share2, Trash2, Users } from 'lucide-react';
 import { Bubble, BubbleMeta, ChatAvatar, DayDivider } from '~/components/chat/ChatParts';
 import { MessageMedia, usePhotoViewer } from '~/components/chat/Media';
+import {
+  ComposerContext,
+  DeletedText,
+  MenuButton,
+  MessageMenu,
+  QuoteLine,
+  ReactionChips,
+  useJumpTo,
+  usePressToOpen,
+  type MessageAction,
+} from '~/components/chat/MessageActions';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -12,11 +23,13 @@ import {
   fetchCustomerGroup,
   fetchStore,
   leaveCustomerGroup,
+  reactInCustomerGroup,
   renewCustomerGroupLink,
   sendCustomerGroupMessage,
+  type CustomerGroupMessage,
 } from '~/services/store.server';
-import { groupInvitePath, membersLabel } from '~/utils/customer-groups';
-import { CHAT_PHOTO_OR_VIDEO_ACCEPT, bubbleRuns, fileTooBig, groupByDay, isFileName, mediaOf, messageTime } from '~/utils/messaging';
+import { groupInvitePath, membersLabel, reactedBy } from '~/utils/customer-groups';
+import { CHAT_PHOTO_OR_VIDEO_ACCEPT, bubbleRuns, fileTooBig, groupByDay, isFileName, mediaOf, messageTime, shortText } from '~/utils/messaging';
 
 /** Owner 2026-12-26 — one of the customer's groups: its members, its messages and its link. */
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
@@ -65,9 +78,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await renewCustomerGroupLink(customer.jwt, slug, id);
       return data({ ok: true, message: 'Listo: el link anterior ya no sirve.' });
     }
+    if (intent === 'react') {
+      await reactInCustomerGroup(customer.jwt, slug, id, String(form.get('messageId') ?? ''), String(form.get('emoji') ?? '') || null);
+      return data({ ok: true, message: '' });
+    }
     const content = String(form.get('content') ?? '').trim();
     if (!content) return data({ ok: false, message: 'Escribí un mensaje.' }, { status: 400 });
-    await sendCustomerGroupMessage(customer.jwt, slug, id, String(form.get('clientMessageId') ?? '') || crypto.randomUUID(), content.slice(0, MAX_LENGTH));
+    await sendCustomerGroupMessage(
+      customer.jwt,
+      slug,
+      id,
+      String(form.get('clientMessageId') ?? '') || crypto.randomUUID(),
+      content.slice(0, MAX_LENGTH),
+      String(form.get('replyToMessageId') ?? '') || null,
+    );
     return data({ ok: true, message: '' });
   } catch (error) {
     if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
@@ -98,6 +122,19 @@ export default function CustomerGroupPage() {
   const [copied, setCopied] = useState(false);
   const [showInfo, setShowInfo] = useState(params.get('nuevo') === '1');
   const wall = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Owner 2026-12-27: reply quoting a message and react, like the store chat.
+  const react = useFetcher<typeof action>();
+  const [replyTo, setReplyTo] = useState<CustomerGroupMessage | null>(null);
+  const [menuFor, setMenuFor] = useState<CustomerGroupMessage | null>(null);
+  const jumpTo = useJumpTo({ canLoadOlder: false, loading: false, loadOlder: () => undefined, loadedCount: group.messages.length });
+  const whoWrote = (m: { mine?: boolean; mia?: boolean; autor: string | null }) => ((m.mine ?? m.mia) ? 'Vos' : (m.autor ?? store.nombre));
+  const reactTo = (messageId: string, emoji: string | null) =>
+    react.submit({ intent: 'react', messageId, emoji: emoji ?? '' }, { method: 'post' });
+  const startReply = (message: CustomerGroupMessage) => {
+    setReplyTo(message);
+    boxRef.current?.focus();
+  };
 
   // New messages from the others: a light refresh while the page is open.
   useEffect(() => {
@@ -112,7 +149,10 @@ export default function CustomerGroupPage() {
   }, [group.messages.length]);
 
   useEffect(() => {
-    if (send.state === 'idle' && send.data?.ok) setDraft('');
+    if (send.state === 'idle' && send.data?.ok) {
+      setDraft('');
+      setReplyTo(null);
+    }
   }, [send.state, send.data]);
 
   const share = async () => {
@@ -216,25 +256,19 @@ export default function CustomerGroupPage() {
               return (
                 <div key={day.key} className="chat-day-group">
                   <DayDivider label={day.label} />
-                  {day.items.map((message, index) => {
-                    const files = message.eliminado ? [] : mediaOf(message);
-                    let text: string | null = message.eliminado ? 'Se eliminó este mensaje' : message.content;
-                    if (!message.eliminado && isFileName(message.content, files)) text = null;
-                    return (
-                      <Bubble
-                        key={message.id}
-                        id={message.id}
-                        mine={message.mine}
-                        run={runs[index]}
-                        author={message.mine || runs[index].cont ? null : message.autor}
-                        text={text}
-                        deleted={Boolean(message.eliminado)}
-                        meta={<BubbleMeta time={messageTime(message.createdAt)} dateTime={message.createdAt} edited={Boolean(message.editado)} />}
-                      >
-                        {files.length > 0 ? <MessageMedia items={files} fileUrl={fileUrl} mine={message.mine} onOpenPhoto={openPhoto} /> : null}
-                      </Bubble>
-                    );
-                  })}
+                  {day.items.map((message, index) => (
+                    <GroupBubble
+                      key={message.id}
+                      message={message}
+                      run={runs[index]}
+                      fileUrl={fileUrl}
+                      quoteWho={message.respuesta ? whoWrote(message.respuesta) : ''}
+                      onOpenMenu={() => setMenuFor(message)}
+                      onReact={(emoji) => reactTo(message.id, emoji)}
+                      onQuote={jumpTo}
+                      onOpenPhoto={openPhoto}
+                    />
+                  ))}
                 </div>
               );
             })}
@@ -242,10 +276,25 @@ export default function CustomerGroupPage() {
         </div>
 
         {send.state === 'idle' && send.data && !send.data.ok ? <output className="chat-error">{send.data.message}</output> : null}
+        {react.state === 'idle' && react.data && !react.data.ok ? <output className="chat-error">{react.data.message}</output> : null}
+        {menuFor ? (
+          <MessageMenu
+            preview={menuFor.eliminado ? '' : shortText(menuFor.content) || 'Foto o archivo'}
+            myReaction={menuFor.reacciones?.find((r) => r.mia)?.emoji ?? null}
+            onReact={menuFor.eliminado ? null : (emoji) => reactTo(menuFor.id, emoji)}
+            actions={groupActions(menuFor, startReply)}
+            confirmDelete={null}
+            onClose={() => setMenuFor(null)}
+          />
+        ) : null}
+        {replyTo ? (
+          <ComposerContext kind="reply" who={whoWrote(replyTo)} text={shortText(replyTo.content) || 'Archivo'} onClose={() => setReplyTo(null)} />
+        ) : null}
         {upload.state !== 'idle' ? <output className="chat-sending">Enviando…</output> : null}
         {fileProblem ? <output className="chat-error">{fileProblem}</output> : null}
         {upload.state === 'idle' && upload.data && !upload.data.ok ? <output className="chat-error">{upload.data.message}</output> : null}
         <send.Form method="post" className="chat-composer">
+          <input type="hidden" name="replyToMessageId" value={replyTo?.id ?? ''} />
           <button
             type="button"
             className="chat-round"
@@ -256,6 +305,7 @@ export default function CustomerGroupPage() {
             <Paperclip size={20} aria-hidden="true" />
           </button>
           <textarea
+            ref={boxRef}
             name="content"
             aria-label="Mensaje"
             placeholder="Escribí un mensaje"
@@ -264,6 +314,10 @@ export default function CustomerGroupPage() {
             value={draft}
             onChange={(event) => setDraft(event.currentTarget.value)}
             onKeyDown={(event) => {
+              if (event.key === 'Escape' && replyTo) {
+                event.preventDefault();
+                setReplyTo(null);
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 if (draft.trim() && !sending) send.submit(event.currentTarget.form);
@@ -295,4 +349,73 @@ export default function CustomerGroupPage() {
       </section>
     </main>
   );
+}
+
+/** One message of the group: who wrote it, the quote it answers, its media and reactions. */
+function GroupBubble({
+  message,
+  run,
+  fileUrl,
+  quoteWho,
+  onOpenMenu,
+  onReact,
+  onQuote,
+  onOpenPhoto,
+}: Readonly<{
+  message: CustomerGroupMessage;
+  run: { cont: boolean; tail: boolean };
+  fileUrl: (id: string) => string;
+  quoteWho: string;
+  onOpenMenu: () => void;
+  onReact: (emoji: string | null) => void;
+  onQuote: (messageId: string) => void;
+  onOpenPhoto: (id: string) => void;
+}>) {
+  const press = usePressToOpen(onOpenMenu);
+  const deleted = Boolean(message.eliminado);
+  const files = deleted ? [] : mediaOf(message);
+  let text: string | null = deleted ? null : message.content;
+  if (!deleted && isFileName(message.content, files)) text = null;
+  const quote = message.respuesta && !deleted ? message.respuesta : null;
+  return (
+    <Bubble
+      id={message.id}
+      mine={message.mine}
+      run={run}
+      author={message.mine || run.cont ? null : message.autor}
+      text={text}
+      deleted={deleted}
+      press={press}
+      menu={<MenuButton onClick={onOpenMenu} />}
+      top={quote ? <QuoteLine who={quoteWho} quote={quote} mine={quote.mia} onOpen={() => onQuote(quote.id)} /> : null}
+      meta={<BubbleMeta time={messageTime(message.createdAt)} dateTime={message.createdAt} edited={Boolean(message.editado)} />}
+      reactions={
+        message.reacciones?.length && !deleted ? (
+          <ReactionChips reactions={message.reacciones} onPick={onReact} titleOf={(chip) => reactedBy(message, chip.emoji)} />
+        ) : null
+      }
+    >
+      {files.length > 0 ? <MessageMedia items={files} fileUrl={fileUrl} mine={message.mine} onOpenPhoto={onOpenPhoto} /> : null}
+      {deleted ? <DeletedText mine={message.mine} /> : null}
+    </Bubble>
+  );
+}
+
+/** What a member can do with a message: reply quoting it, and copy its text. */
+function groupActions(message: CustomerGroupMessage, reply: (m: CustomerGroupMessage) => void): MessageAction[] {
+  if (message.eliminado) return [];
+  const actions: MessageAction[] = [{ key: 'reply', label: 'Responder', icon: <Reply size={18} aria-hidden="true" />, run: () => reply(message) }];
+  if (message.content) {
+    actions.push({
+      key: 'copy',
+      label: 'Copiar',
+      icon: <Copy size={18} aria-hidden="true" />,
+      run: () => {
+        navigator.clipboard?.writeText(message.content ?? '').catch(() => {
+          // Nothing to do: the browser did not let us copy.
+        });
+      },
+    });
+  }
+  return actions;
 }

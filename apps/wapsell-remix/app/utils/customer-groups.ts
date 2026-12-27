@@ -12,3 +12,8 @@ export function groupBack(slug: string, volver: string | null): string | null {
 
 /** «3 personas» — the store counts as one more. */
 export const membersLabel = (count: number) => (count === 1 ? '1 persona' : `${count} personas`);
+
+/** Owner 2026-12-27 — «Ana, Vos»: who reacted with that emoji (the chip's tooltip). */
+export function reactedBy(message: { reacciones?: ReadonlyArray<{ emoji: string; quienes: string[] }> }, emoji: string): string {
+  return message.reacciones?.find((r) => r.emoji === emoji)?.quienes.join(', ') ?? '';
+}

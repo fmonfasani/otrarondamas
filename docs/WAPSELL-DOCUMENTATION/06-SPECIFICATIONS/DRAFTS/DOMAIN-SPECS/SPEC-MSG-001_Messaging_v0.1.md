@@ -875,6 +875,7 @@ Heredadas: ADR-013, ADR-014; OR-B4-018, 027, 031, 037; etapas E1 a E6 y Composer
 - Rutas: `GET|POST /:slug/tienda/chat/grupos`, `POST …/grupos/unirse`, `GET …/grupos/:id`, `POST …/grupos/:id/mensajes`, `POST …/grupos/:id/link`, `POST …/grupos/:id/salir`, `DELETE …/grupos/:id`. Datos: `Conversation.createdByCustomerId`, `nombre`, `inviteCode` (migración `20261226020000_grupos_clientes`).
 - En los grupos van texto y archivos (fotos, videos, notas de voz y documentos, con las mismas reglas que el chat con la tienda: `POST …/grupos/:id/adjuntos`). Reacciones, respuestas, encuestas y programados siguen solo en el chat con la tienda.
 - **Avisos push en los grupos:** a quien no tenga Wapsell abierto le llega el mensaje de los demás (clientes y tienda), nunca el propio. El aviso lleva el nombre del grupo como título y «Quién: texto» como cuerpo, y abre el grupo. Al equipo le llega como cualquier conversación, salvo que la haya silenciado.
+- **Reacciones y respuestas en los grupos (Owner, 2026-12-27):** cada integrante reacciona con un emoji (uno por persona y mensaje; otro lo reemplaza, el mismo lo quita) y responde citando un mensaje, como en su chat con la tienda. La cita dice de quién es («Vos», el nombre del cliente o el de la tienda) y cada reacción dice quién reaccionó. Nunca se muestran ids del equipo ni de los clientes. Quien no es integrante no puede reaccionar (404).
 
 Nuevas, **PENDIENTES**:
 

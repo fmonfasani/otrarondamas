@@ -271,6 +271,94 @@ describe('P13-3 customer groups (integration)', () => {
       .expect(404);
   });
 
+  it('members reply quoting a message and react; the group says whose and who', async () => {
+    const before = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(ana))
+      .expect(200);
+    const asked = before.body.messages.find(
+      (m: { content: string | null }) => m.content === '¿Pedimos 3 cajas?',
+    );
+    await request(BASE)
+      .post(`${chat()}/grupos/${group.id}/mensajes`)
+      .set('Authorization', as(ana))
+      .send({
+        clientMessageId: 'g-reply',
+        content: 'Dale, yo pago una',
+        replyToMessageId: asked.id,
+      })
+      .expect(201);
+    for (const [who, emoji] of [
+      [ana, '👍'],
+      [beto, '👍'],
+    ] as const) {
+      await request(BASE)
+        .put(`${chat()}/grupos/${group.id}/mensajes/${asked.id}/reaccion`)
+        .set('Authorization', as(who))
+        .send({ emoji })
+        .expect(200);
+    }
+    // Another emoji replaces Beto's; text is not a reaction.
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/mensajes/${asked.id}/reaccion`)
+      .set('Authorization', as(beto))
+      .send({ emoji: '❤️' })
+      .expect(200);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/mensajes/${asked.id}/reaccion`)
+      .set('Authorization', as(beto))
+      .send({ emoji: 'hola' })
+      .expect(400);
+
+    const forBeto = await request(BASE)
+      .get(`${chat()}/grupos/${group.id}`)
+      .set('Authorization', as(beto))
+      .expect(200);
+    const reacted = forBeto.body.messages.find((m: { id: string }) => m.id === asked.id);
+    expect(reacted.reacciones).toEqual(
+      expect.arrayContaining([
+        { emoji: '👍', cantidad: 1, mia: false, quienes: ['Ana'] },
+        { emoji: '❤️', cantidad: 1, mia: true, quienes: ['Vos'] },
+      ]),
+    );
+    const reply = forBeto.body.messages.find(
+      (m: { content: string | null }) => m.content === 'Dale, yo pago una',
+    );
+    expect(reply.autor).toBe('Ana');
+    expect(reply.respuesta).toMatchObject({
+      id: asked.id,
+      mia: true,
+      autor: 'Beto',
+      texto: '¿Pedimos 3 cajas?',
+    });
+    // Never a staff or customer id in what customers get.
+    expect(JSON.stringify(forBeto.body)).not.toMatch(/autorCustomerId|autorUserId|autores/);
+
+    // Taking it back; nobody outside reacts.
+    await request(BASE)
+      .delete(`${chat()}/grupos/${group.id}/mensajes/${asked.id}/reaccion`)
+      .set('Authorization', as(beto))
+      .expect(200);
+    expect(await prisma.reaction.count({ where: { messageId: asked.id } })).toBe(1);
+    await request(BASE)
+      .put(`${chat()}/grupos/${group.id}/mensajes/${asked.id}/reaccion`)
+      .set('Authorization', as(caro))
+      .send({ emoji: '👍' })
+      .expect(404);
+    // A message of another conversation cannot be reacted to through the group.
+    const own = await prisma.message.findFirst({
+      where: { conversationId: { not: group.id }, businessId: store.id },
+      select: { id: true },
+    });
+    if (own) {
+      await request(BASE)
+        .put(`${chat()}/grupos/${group.id}/mensajes/${own.id}/reaccion`)
+        .set('Authorization', as(ana))
+        .send({ emoji: '👍' })
+        .expect(404);
+    }
+  });
+
   it('nobody outside reads or writes it; a customer of another store cannot use the link', async () => {
     await request(BASE)
       .get(`${chat()}/grupos/${group.id}`)

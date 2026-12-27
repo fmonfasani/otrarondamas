@@ -314,6 +314,51 @@ export class CustomerChatController {
     };
   }
 
+  /** PUT /:slug/tienda/chat/grupos/:groupId/mensajes/:messageId/reaccion — react in the group. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.react)
+  @Put('grupos/:groupId/mensajes/:messageId/reaccion')
+  async reactInGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @Body() dto: ReactionDto,
+  ) {
+    return this.groupReaction(user, businessSlug, groupId, messageId, dto.emoji);
+  }
+
+  /** DELETE …/grupos/:groupId/mensajes/:messageId/reaccion — take the reaction back. */
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @RateLimit(LIMITS.react)
+  @Delete('grupos/:groupId/mensajes/:messageId/reaccion')
+  async unreactInGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ) {
+    return this.groupReaction(user, businessSlug, groupId, messageId, null);
+  }
+
+  private async groupReaction(
+    user: AuthenticatedUser,
+    businessSlug: string,
+    groupId: string,
+    messageId: string,
+    emoji: string | null,
+  ) {
+    await this.assertStoreCustomer(user, businessSlug);
+    const changed = await this.messagingService.reactInCustomerGroup(
+      user,
+      groupId,
+      messageId,
+      emoji,
+    );
+    this.publishQuietly(() => this.messagingGateway.publishMessageReaction(changed));
+    return { id: changed.id };
+  }
+
   /** POST /:slug/tienda/chat/grupos/:groupId/adjuntos — a photo, video or file in the group. */
   @CanonicalPermission(CUSTOMER_POLICY)
   @RateLimit(LIMITS.files)
