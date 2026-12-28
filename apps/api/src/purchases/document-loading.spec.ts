@@ -1,4 +1,4 @@
-import { searchWords, shortageOf } from './document-loading.service';
+import { costRuleOf, lineCost, searchWords, shortageOf } from './document-loading.service';
 import { sniffSheet } from './supplier-document-files.service';
 
 describe('SSD-PROC-DOC-001 E1 — carga de documentos (reglas puras)', () => {
@@ -28,5 +28,29 @@ describe('SSD-PROC-DOC-001 E1 — carga de documentos (reglas puras)', () => {
       ext: 'pdf',
     });
     expect(sniffSheet(Buffer.from('<html><script>'))).toBeNull();
+  });
+});
+
+describe('D-DOC-03 — el costo según la condición de IVA del negocio', () => {
+  it('a responsable inscripto keeps it net; anyone else, or no data, with IVA', () => {
+    expect(costRuleOf('Responsable Inscripto')).toBe('NETO');
+    expect(costRuleOf('RESPONSABLE_INSCRIPTO')).toBe('NETO');
+    expect(costRuleOf('RI')).toBe('NETO');
+    expect(costRuleOf('Monotributo')).toBe('CON_IVA');
+    expect(costRuleOf('Exento')).toBe('CON_IVA');
+    expect(costRuleOf(null)).toBe('CON_IVA');
+  });
+
+  it('converts a printed price into the cost kept and the price with IVA', () => {
+    const show = (v: { costo: { toString(): string }; bruto: { toString(): string } }) => [
+      v.costo.toString(),
+      v.bruto.toString(),
+    ];
+    // «A» invoice, net 100 at 21%: a monotributista keeps 121, an RI keeps 100.
+    expect(show(lineCost(100, 21, true, 'CON_IVA'))).toEqual(['121', '121']);
+    expect(show(lineCost(100, 21, true, 'NETO'))).toEqual(['100', '121']);
+    // «B» invoice, 121 with IVA: an RI keeps the net.
+    expect(show(lineCost(121, 21, false, 'NETO'))).toEqual(['100', '121']);
+    expect(show(lineCost(110.5, 10.5, false, 'CON_IVA'))).toEqual(['110.5', '110.5']);
   });
 });

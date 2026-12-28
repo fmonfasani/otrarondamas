@@ -71,6 +71,13 @@ export class SupplierDocumentsController {
     return this.documents.listAll(await this.companyOf(user));
   }
 
+  /** D-DOC-03: how this business keeps costs (with IVA or net), for the load form. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('compras/documentos/configuracion')
+  async loadSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.loading.settings(await this.companyOf(user));
+  }
+
   /** DOC-V02 (D-DOC-05): the header from the ARCA QR, its supplier and whether it was loaded. */
   @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')

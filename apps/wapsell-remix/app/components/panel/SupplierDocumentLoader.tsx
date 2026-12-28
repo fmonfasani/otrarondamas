@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher, useRevalidator } from 'react-router';
-import { PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Check, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { formatMoney } from '~/utils/format';
+import { UNITS, categoryOptions, type Hierarchy } from '~/utils/catalog';
 import {
+  IVA_RATES,
   LETTERS,
   draftShortage,
+  keptCost,
+  randomKey,
   draftTotal,
   emptyLine,
   headerFromQr,
   loadBodyFrom,
   type DraftHeader,
+  type CostRule,
   type DraftLine,
   type MatchedProduct,
+  type ProductToReview,
 } from '~/utils/document-loading';
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
@@ -35,6 +41,7 @@ const emptyHeader = (): DraftHeader => ({
   importe: '',
   cae: '',
   sinAutorizacion: false,
+  preciosSinIva: false,
   motivo: '',
   notas: '',
 });
@@ -54,17 +61,28 @@ export function SupplierDocumentLoader({
   products,
   recent,
   canEdit,
+  hierarchy,
+  costRule,
+  toReview,
 }: Readonly<{
   suppliers: Supplier[];
   purchases: Purchase[];
   products: Product[];
   recent: RecentDocument[];
   canEdit: boolean;
+  hierarchy: Hierarchy | null;
+  costRule: CostRule | null;
+  toReview: ProductToReview[];
 }>) {
   const qr = useFetcher<DocumentLoadingAnswer>();
   const matcher = useFetcher<DocumentLoadingAnswer>();
   const loader = useFetcher<DocumentLoadingAnswer>();
   const attacher = useFetcher<DocumentLoadingAnswer>();
+  const creator = useFetcher<DocumentLoadingAnswer>();
+  const reviewer = useFetcher<DocumentLoadingAnswer>();
+  const [made, setMade] = useState<Product[]>([]);
+  const [creating, setCreating] = useState<number | null>(null);
+  const [draft, setDraft] = useState({ nombre: '', subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
   const revalidator = useRevalidator();
   const [header, setHeader] = useState<DraftHeader>(emptyHeader);
   const [lines, setLines] = useState<DraftLine[]>([emptyLine(0)]);
@@ -78,13 +96,16 @@ export function SupplierDocumentLoader({
   const set = (patch: Partial<DraftHeader>) => setHeader((h) => ({ ...h, ...patch }));
   const setLine = (key: number, patch: Partial<DraftLine>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const product = (id: string) => products.find((p) => p.id === id);
+  const catalog = [...made.filter((m) => !products.some((p) => p.id === m.id)), ...products];
+  const product = (id: string) => catalog.find((p) => p.id === id);
+  const rule: CostRule = costRule ?? 'CON_IVA';
+  const categories = hierarchy ? categoryOptions(hierarchy) : [];
   const supplier = suppliers.find((s) => s.id === header.proveedorId);
   const openOrders = purchases.filter(
     (p) => p.Proveedor.id === header.proveedorId && (p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL'),
   );
-  const shortage = draftShortage(lines);
-  const linesTotal = draftTotal(lines);
+  const shortage = draftShortage(lines, header.preciosSinIva);
+  const linesTotal = draftTotal(lines, header.preciosSinIva);
   const total = Number(header.importe.replace(/\./g, '').replace(',', '.')) || 0;
   const busy = loader.state !== 'idle' || attacher.state !== 'idle';
 
@@ -174,6 +195,45 @@ export function SupplierDocumentLoader({
     if (answer.repetidaEn.length) setProblem(`Esa foto ya estaba en ${answer.repetidaEn.join(', ')}. Revisá que no sea el mismo documento.`);
     revalidator.revalidate();
   }, [attacher.data]);
+
+  // D-DOC-10: the new product goes to its line at once.
+  useEffect(() => {
+    const answer = creator.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'create') return;
+    const p = answer.producto;
+    setMade((all) => [{ ...p, costo: String(p.costo) }, ...all]);
+    setLine(Number(answer.linea), { productoId: p.id, sugerencias: [], via: null });
+    setCreating(null);
+    setProblem(null);
+    setDone(`Creaste «${p.nombre}», sin publicar: queda en «Nuevos para revisar».`);
+  }, [creator.data]);
+
+  const openCreate = (line: DraftLine) => {
+    setCreating(line.key);
+    setDraft({ nombre: line.descripcion.trim(), subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
+  };
+
+  const create = (line: DraftLine) => {
+    const cost = keptCost(line, header.preciosSinIva, rule);
+    if (cost === null || cost <= 0) return setProblem('Escribí el costo del renglón antes de crear el producto.');
+    creator.submit(
+      {
+        intent: 'create',
+        linea: String(line.key),
+        claveIdempotencia: randomKey(),
+        nombre: draft.nombre,
+        subfamiliaId: draft.subfamiliaId,
+        unidadBase: draft.unidadBase,
+        costo: String(cost).replace('.', ','),
+        precioMinorista: draft.precio,
+        controlaVencimiento: String(draft.vence),
+        crearQr: 'false',
+      },
+      { method: 'post', action: ACTION },
+    );
+  };
 
   const readQr = () => {
     if (qrText.trim().length < 10) return setProblem('Escaneá el QR de ARCA o pegá su enlace.');
@@ -341,6 +401,17 @@ export function SupplierDocumentLoader({
             <input type="checkbox" checked={header.sinAutorizacion} onChange={(e) => set({ sinAutorizacion: e.target.checked })} />
             <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
           </label>
+          <label className="ws-check">
+            <input type="checkbox" checked={header.preciosSinIva} onChange={(e) => set({ preciosSinIva: e.target.checked })} />
+            <span>
+              Los precios de los renglones son sin IVA (factura A)
+              <small>
+                {rule === 'NETO'
+                  ? 'Sos responsable inscripto: el costo se guarda neto, sin IVA.'
+                  : 'Según tu legajo, el costo se guarda con IVA: lo que te cuesta de verdad.'}
+              </small>
+            </span>
+          </label>
 
           <div className="ws-table-wrap">
             <table className="ws-table ws-table--doc-lines">
@@ -350,7 +421,8 @@ export function SupplierDocumentLoader({
                   <th scope="col">Descripción</th>
                   <th scope="col">Producto</th>
                   <th scope="col" className="is-num">Facturado</th>
-                  <th scope="col" className="is-num">Costo unit.</th>
+                  <th scope="col" className="is-num">{header.preciosSinIva ? 'Precio sin IVA' : 'Costo unit.'}</th>
+                  {header.preciosSinIva && <th scope="col">IVA</th>}
                   <th scope="col" className="is-num">Llegó</th>
                   <th scope="col">Vence</th>
                   <th scope="col" aria-label="Quitar" />
@@ -377,7 +449,7 @@ export function SupplierDocumentLoader({
                           }}
                         >
                           <option value="">Sin elegir</option>
-                          {products.map((p) => (
+                          {catalog.map((p) => (
                             <option key={p.id} value={p.id}>{p.nombre}</option>
                           ))}
                         </select>
@@ -398,13 +470,62 @@ export function SupplierDocumentLoader({
                             ))}
                           </span>
                         )}
+                        {!line.productoId && creating !== line.key && (line.descripcion.trim() || line.codigo.trim()) && (
+                          <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => openCreate(line)}>
+                            <PackagePlus size={14} aria-hidden="true" /> Crear producto
+                          </button>
+                        )}
+                        {creating === line.key && (
+                          <div className="ws-doc-load__create" role="group" aria-label="Producto nuevo">
+                            <input aria-label="Nombre del producto nuevo" value={draft.nombre} onChange={(e) => setDraft({ ...draft, nombre: e.target.value })} placeholder="Nombre" />
+                            <select aria-label="Categoría" value={draft.subfamiliaId} onChange={(e) => setDraft({ ...draft, subfamiliaId: e.target.value })}>
+                              <option value="">Categoría</option>
+                              {categories.map((c) => (
+                                <optgroup key={c.familia.id} label={c.familia.nombre}>
+                                  {c.subcategories.map((sub) => (
+                                    <option key={sub.id} value={sub.id}>{sub.label}</option>
+                                  ))}
+                                </optgroup>
+                              ))}
+                            </select>
+                            <select aria-label="Unidad" value={draft.unidadBase} onChange={(e) => setDraft({ ...draft, unidadBase: e.target.value })}>
+                              {UNITS.map((u) => (
+                                <option key={u.value} value={u.value}>{u.label}</option>
+                              ))}
+                            </select>
+                            <input aria-label="Precio de venta" value={draft.precio} onChange={(e) => setDraft({ ...draft, precio: e.target.value })} placeholder="Precio de venta" inputMode="decimal" />
+                            <label className="ws-doc-load__inline-check">
+                              <input type="checkbox" checked={draft.vence} onChange={(e) => setDraft({ ...draft, vence: e.target.checked })} /> Controla vencimiento
+                            </label>
+                            <span className="ws-form--inline">
+                              <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={() => create(line)} disabled={creator.state !== 'idle'}>
+                                <Check size={14} aria-hidden="true" /> Crear
+                              </button>
+                              <button type="button" className="ws-icon-button" aria-label="Cancelar" onClick={() => setCreating(null)}>
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="is-num">
                         <input aria-label={`Cantidad facturada del renglón ${index + 1}`} value={line.cantidad} onChange={(e) => setLine(line.key, { cantidad: e.target.value })} inputMode="decimal" />
                       </td>
                       <td className="is-num">
                         <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value })} inputMode="decimal" />
+                        {header.preciosSinIva && keptCost(line, true, rule) !== null && (
+                          <small className="ws-doc-load__kept">Se guarda {formatMoney(keptCost(line, true, rule) ?? 0)}</small>
+                        )}
                       </td>
+                      {header.preciosSinIva && (
+                        <td>
+                          <select aria-label={`IVA del renglón ${index + 1}`} value={line.alicuota} onChange={(e) => setLine(line.key, { alicuota: e.target.value })}>
+                            {IVA_RATES.map((r) => (
+                              <option key={r} value={r}>{r.replace('.', ',')}%</option>
+                            ))}
+                          </select>
+                        </td>
+                      )}
                       <td className="is-num">
                         <input aria-label={`Llegó del renglón ${index + 1}`} value={line.recibido} onChange={(e) => setLine(line.key, { recibido: e.target.value })} inputMode="decimal" placeholder="todo" />
                       </td>
@@ -439,7 +560,7 @@ export function SupplierDocumentLoader({
               <Search size={16} aria-hidden="true" /> Buscar productos
             </button>
             <Link className="ws-button ws-button--ghost ws-button--auto" to="/panel/mercaderia/nuevo" target="_blank" rel="noopener">
-              <PackagePlus size={16} aria-hidden="true" /> Crear producto
+              <PackagePlus size={16} aria-hidden="true" /> Alta completa en Mercadería
             </Link>
             <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => revalidator.revalidate()}>
               <RefreshCw size={16} aria-hidden="true" /> Actualizar productos
@@ -478,6 +599,47 @@ export function SupplierDocumentLoader({
           </button>
         </section>
       ) : null}
+
+      {toReview.length > 0 && (
+        <section className="ws-card" aria-labelledby="doc-review-title">
+          <h2 id="doc-review-title" className="ws-card__title">Nuevos para revisar</h2>
+          <p className="ws-page__lead">Productos creados desde facturas: no se publican hasta que les pongas foto y los revises.</p>
+          <div className="ws-table-wrap">
+            <table className="ws-table">
+              <thead>
+                <tr>
+                  <th scope="col">Producto</th>
+                  <th scope="col" className="is-num">Costo</th>
+                  <th scope="col" className="is-num">Precio</th>
+                  <th scope="col">Fotos</th>
+                  <th scope="col" aria-label="Acciones" />
+                </tr>
+              </thead>
+              <tbody>
+                {toReview.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <Link className="ws-link" to={`/panel/mercaderia?p=${p.id}`}>{p.nombre}</Link>
+                    </td>
+                    <td className="is-num">{formatMoney(p.costo)}</td>
+                    <td className="is-num">{formatMoney(p.precioMinorista)}</td>
+                    <td>{p._count.ProductoFoto === 0 ? <span className="ws-pill ws-pill--warning">Sin foto</span> : p._count.ProductoFoto}</td>
+                    <td>
+                      {canEdit && (
+                        <reviewer.Form method="post" action={ACTION}>
+                          <input type="hidden" name="intent" value="reviewed" />
+                          <input type="hidden" name="productoId" value={p.id} />
+                          <button className="ws-button ws-button--outline ws-button--auto" disabled={reviewer.state !== 'idle'}>Listo</button>
+                        </reviewer.Form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="ws-card" aria-labelledby="doc-recent-title">
         <h2 id="doc-recent-title" className="ws-card__title">Últimos documentos</h2>

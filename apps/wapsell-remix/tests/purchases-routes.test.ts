@@ -142,4 +142,32 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/documentos/cargar');
     expect(api.mock.calls[0][1]).toMatchObject({ method: 'POST', body });
   });
+
+  it('D-DOC-10: a line’s new product is made by the quick create, marked as made from a document', async () => {
+    const api = stubApi();
+    const hierarchy = {
+      familias: [{ id: 'f-1', nombre: 'Snacks', prefijo: 'SNK' }],
+      subfamilias: [{ id: 's-1', nombre: 'General', prefijo: 'GEN', familiaId: 'f-1' }],
+      tipos: [{ id: 't-1', nombre: 'General', prefijo: 'GEN', subfamiliaId: 's-1' }],
+      subtipos: [{ id: 'u-1', nombre: 'General', prefijo: 'GEN', tipoId: 't-1' }],
+    };
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/catalogo/jerarquia') ? hierarchy : { producto: { id: 'p-9', nombre: 'Takis', codigoInterno: 'SNK-1', costo: '70', controlaVencimiento: false } }),
+    );
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [
+      ['intent', 'create'],
+      ['linea', '3'],
+      ['claveIdempotencia', '8f6f0b8e-1d7a-4c51-9b51-0f3a2f8d1e11'],
+      ['nombre', 'Takis'],
+      ['subfamiliaId', 's-1'],
+      ['unidadBase', 'UNIDAD'],
+      ['costo', '70'],
+      ['precioMinorista', '120'],
+      ['controlaVencimiento', 'false'],
+      ['crearQr', 'false'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'create', linea: '3', producto: { id: 'p-9' } });
+    const sent = api.mock.calls.find((call) => String(call[0]).endsWith('/catalogo/productos/alta-rapida'));
+    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ desdeDocumento: true, familiaId: 'f-1', subtipoId: 'u-1', costo: 70, precioMinorista: 120 });
+  });
 });

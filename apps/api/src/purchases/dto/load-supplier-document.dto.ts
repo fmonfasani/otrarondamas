@@ -38,10 +38,15 @@ export class LoadDocumentLineDto {
   @Min(0.0001)
   cantidad: number;
 
-  /** Per base unit, as it is kept (D-DOC-03). */
+  /** Per base unit, as printed: with IVA, or without it when the document says so (D-DOC-03). */
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   costoUnitario: number;
+
+  /** The line's IVA rate in percent (21 when not said); it converts the printed price. */
+  @IsOptional()
+  @IsIn([0, 2.5, 5, 10.5, 21, 27])
+  alicuotaIva?: number;
 
   /** What arrived; the rest is a shortage (D-DOC-08). */
   @IsNumber({ maxDecimalPlaces: 4 })
@@ -65,6 +70,11 @@ export class LoadDocumentLineDto {
  * issued (D-DOC-09).
  */
 export class LoadSupplierDocumentDto {
+  /** D-DOC-03: the line prices are printed without IVA (an «A» invoice usually). */
+  @IsOptional()
+  @IsBoolean()
+  preciosSinIva?: boolean;
+
   @IsOptional()
   @IsString()
   compraId?: string;

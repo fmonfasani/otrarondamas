@@ -2,7 +2,9 @@ import { parseFormData } from '@remix-run/form-data-parser';
 import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
+import type { Hierarchy } from '~/utils/catalog';
 import type { MatchResult, QrReading } from '~/utils/document-loading';
+import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
 export const SHEET_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
@@ -20,6 +22,13 @@ export type DocumentLoadingAnswer =
       proveedorId: string;
     }
   | { ok: true; intent: 'attach'; hojas: number; repetidaEn: string[] }
+  | {
+      ok: true;
+      intent: 'create';
+      linea: string;
+      producto: { id: string; nombre: string; codigoInterno: string; costo: string; controlaVencimiento: boolean };
+    }
+  | { ok: true; intent: 'reviewed'; id: string }
   | { ok: false; message: string; code?: string };
 
 /**
@@ -92,6 +101,23 @@ export async function action({ request }: ActionFunctionArgs) {
           if (sheet.repetidaEn) repeated.push(sheet.repetidaEn);
         }
         return data<DocumentLoadingAnswer>({ ok: true, intent: 'attach', hojas: Math.min(files.length, MAX_SHEETS), repetidaEn: repeated });
+      }
+      // D-DOC-10: the product of a line, made with the quick create's rules (SSD-CAT-ALTA-001).
+      case 'create': {
+        const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
+        const built = quickCreatePayload(Object.fromEntries(form), hierarchy);
+        if (!built.ok) return fail(built.message);
+        const made = await apiRequest<{ producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>(
+          token,
+          QUICK_CREATE_PATH,
+          { method: 'POST', body: JSON.stringify({ ...built.body, desdeDocumento: true, controlaVencimiento: form.get('controlaVencimiento') === 'true' }) },
+        );
+        return data<DocumentLoadingAnswer>({ ok: true, intent: 'create', linea: text('linea'), producto: made.producto });
+      }
+      case 'reviewed': {
+        const id = text('productoId');
+        await apiRequest(token, `/catalogo/productos/${encodeURIComponent(id)}/revisado`, { method: 'POST' });
+        return data<DocumentLoadingAnswer>({ ok: true, intent: 'reviewed', id });
       }
       default:
         return fail('Acción desconocida.');
