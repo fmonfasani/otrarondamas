@@ -307,8 +307,10 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     dto: UploadDocumentDto,
     file: { buffer: Buffer; originalname: string; mimetype: string },
   ) {
-    const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
-    if (!ALLOWED_MIME.includes(file.mimetype)) {
+    // D-ORG-01 A: the type is read from the file's own bytes, never from what the browser says
+    // or the name's extension; the stored name takes the extension of what the file is.
+    const kind = file?.buffer ? dossierFileKind(file.buffer) : null;
+    if (!kind) {
       throw new BadRequestException('Formato de archivo no permitido — solo PDF, JPG o PNG.');
     }
 
@@ -317,8 +319,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Legajo no encontrado');
     }
 
-    const extension = path.extname(file.originalname) || '.bin';
-    const generatedName = `${crypto.randomUUID()}${extension}`;
+    const generatedName = `${crypto.randomUUID()}.${kind}`;
     const dossierDir = path.join(this.storageDir(), dossierId);
     await fs.mkdir(dossierDir, { recursive: true });
     const fullPath = path.join(dossierDir, generatedName);
@@ -414,4 +415,19 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
     const missing = requiredFields.filter((field) => !dossier[field]);
     return { completo: missing.length === 0, faltantes: missing };
   }
+}
+
+/** What a dossier document is, read from its first bytes: PDF, JPG or PNG; anything else, null. */
+export function dossierFileKind(buffer: Buffer): 'pdf' | 'jpg' | 'png' | null {
+  if (buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-') return 'pdf';
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'jpg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return 'png';
+  }
+  return null;
 }
