@@ -44,6 +44,7 @@ import { PerformanceModule } from './performance/performance.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { OrderEventsModule } from './orders/order-events.service';
 import { ExplorerModule } from './explorer/explorer.module';
+// import { SMSNotificationsModule } from './sms-notifications/sms-notifications.module'; // DEFERRED
 // import { SearchModule } from './search/search.module'; // TODO: Fix schema issues
 // import { AssetsModule } from './assets/assets.module'; // TODO: Enable after implementation
 // import { SeoModule } from './seo/seo.module'; // TODO: Fix service imports
@@ -110,6 +111,8 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     OrderEventsModule,
     // Marketplace (Owner, 2026-11-26): Wapsell's explorer of stores and offers.
     ExplorerModule,
+    // P8-3: SMS Notifications (OTP, alerts, transactional)
+    // SMSNotificationsModule, // DEFERRED: Twilio missing peer deps (scmp) - post-MVP
     // P14-1: Full-Text Search with Elasticsearch
     // SearchModule, // TODO: Fix Prisma schema issues and service imports
     // P12-1: CDN Infrastructure - Asset Management Service
