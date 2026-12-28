@@ -500,7 +500,7 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 
 | Etapa | Qué entrega | Depende de |
 |---|---|---|
-| E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001). **Implementado en el PR #712**, sin la foto adjunta (D-DOC-12 pasa a E1) | D-PROC-05, D-PROC-20, D-DOC-17 (aprobadas) |
+| E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001). **Implementado en el PR #715**, sin la foto adjunta (D-DOC-12 pasa a E1) | D-PROC-05, D-PROC-20, D-DOC-17 (aprobadas) |
 | E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
 | E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06) | D-DOC-05, 07; cliente de IA de SSD-CAT-ALTA-001; set de prueba |
 | E3 | Combos, documentos de pedido y notas de crédito sobre la cuenta | D-DOC-11, 14; D-PROC-06=A |
