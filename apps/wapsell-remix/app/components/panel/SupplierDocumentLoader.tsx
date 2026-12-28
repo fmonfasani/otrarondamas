@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher, useRevalidator } from 'react-router';
-import { Check, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { UNITS, categoryOptions, type Hierarchy } from '~/utils/catalog';
 import {
+  DOC_MAX_PHOTOS,
   IVA_RATES,
   LETTERS,
+  SHEET_PHOTO_MAX_SIDE,
+  addPhotos,
+  uploadProblem,
   draftShortage,
   keptCost,
   randomKey,
@@ -27,8 +31,24 @@ import {
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
 import { DocumentAiReader } from './DocumentAiReader';
+import { CameraScanner, type ScannerLabels } from './InventoryScan';
+import { shrink } from './ProductPhotos';
 
 const ACTION = '/panel/compras/documentos/carga';
+
+const QR_SCANNER: ScannerLabels = {
+  start: 'Escanear el QR con la cámara',
+  hint: 'Apuntá al QR de ARCA de la factura. Cuando lo lea, tocá «Usar».',
+  confirm: 'Usar',
+};
+
+/** A photo or PDF, reduced when it is a photo, to keep with the document. */
+async function lighter(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+  const blob = await shrink(file, SHEET_PHOTO_MAX_SIDE);
+  if (blob === file) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: blob.type || 'image/jpeg' });
+}
 
 type Product = Pick<MatchedProduct, 'id' | 'nombre' | 'codigoInterno' | 'controlaVencimiento'> & { costo: string };
 
@@ -97,8 +117,13 @@ export function SupplierDocumentLoader({
   const [nextKey, setNextKey] = useState(1);
   const [qrText, setQrText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [qrProblem, setQrProblem] = useState<string | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const files = useRef<HTMLInputElement>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [sending, setSending] = useState(false);
+  const camera = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const matchedKeys = useRef<number[]>([]);
 
   const set = (patch: Partial<DraftHeader>) => setHeader((h) => ({ ...h, ...patch }));
@@ -115,7 +140,17 @@ export function SupplierDocumentLoader({
   const shortage = draftShortage(lines, header.preciosSinIva);
   const linesTotal = draftTotal(lines, header.preciosSinIva);
   const total = parseArsNumber(header.importe) || 0;
-  const busy = loader.state !== 'idle' || attacher.state !== 'idle';
+  const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle';
+
+  /** The photos taken or chosen join the list, up to the limit; the input is emptied to take another. */
+  const pick = (input: HTMLInputElement | null) => {
+    const picked = Array.from(input?.files ?? []);
+    if (input) input.value = '';
+    if (picked.length === 0) return;
+    const added = addPhotos(photos, picked);
+    setPhotos(added.photos);
+    setPhotoProblem(added.dropped > 0 ? `Van hasta ${DOC_MAX_PHOTOS} fotos por documento: ${added.dropped === 1 ? 'una quedó afuera' : `${added.dropped} quedaron afuera`}.` : null);
+  };
 
   const addLine = (line?: Partial<DraftLine>) => {
     setLines((all) => [...all.filter((l) => l.productoId || l.codigo || l.descripcion || l.cantidad), { ...emptyLine(nextKey), ...line }]);
@@ -126,8 +161,9 @@ export function SupplierDocumentLoader({
   useEffect(() => {
     const answer = qr.data;
     if (!answer) return;
-    if (!answer.ok) return setProblem(answer.message);
+    if (!answer.ok) return setQrProblem(answer.message);
     if (answer.intent !== 'qr') return;
+    setQrProblem(null);
     const reading = answer.lectura;
     setHeader((h) => headerFromQr(h, reading));
     const warnings = [];
@@ -140,7 +176,7 @@ export function SupplierDocumentLoader({
     if (reading.encabezado.tipo !== 'FACTURA') {
       warnings.push('Es una nota de crédito o de débito: cargala desde la orden, en «Factura y deuda».');
     }
-    setProblem(warnings.length ? warnings.join(' ') : null);
+    setQrProblem(warnings.length ? warnings.join(' ') : null);
     setQrText('');
   }, [qr.data]);
 
@@ -178,15 +214,7 @@ export function SupplierDocumentLoader({
     const missing = Number(answer.faltante) > 0 ? ` Faltó mercadería por ${formatMoney(answer.faltante)}.` : '';
     setDone(`Cargaste ${answer.documento.etiqueta} en la ${purchaseNumberLabel(answer.compra)}. Queda a pagar ${owed}.${missing}`);
     setProblem(null);
-    const chosen = files.current?.files;
-    if (chosen && chosen.length > 0) {
-      const upload = new FormData();
-      upload.append('intent', 'attach');
-      upload.append('proveedorId', answer.proveedorId);
-      upload.append('documentoId', answer.documento.id);
-      for (const file of Array.from(chosen)) upload.append('archivo', file, file.name);
-      attacher.submit(upload, { method: 'post', action: ACTION, encType: 'multipart/form-data' });
-    }
+    if (photos.length > 0) void attach(answer.proveedorId, answer.documento.id, photos);
     setHeader(emptyHeader());
     setLines([emptyLine(nextKey)]);
     setNextKey((k) => k + 1);
@@ -198,7 +226,7 @@ export function SupplierDocumentLoader({
     if (!answer) return;
     if (!answer.ok) return setProblem(`El documento quedó cargado, pero la foto no: ${answer.message}`);
     if (answer.intent !== 'attach') return;
-    if (files.current) files.current.value = '';
+    setPhotos([]);
     const saved = answer.hojas === 1 ? 'Foto guardada.' : `${answer.hojas} fotos guardadas.`;
     setDone((d) => [d, saved].filter(Boolean).join(' '));
     if (answer.repetidaEn.length) setProblem(`Esa foto ya estaba en ${answer.repetidaEn.join(', ')}. Revisá que no sea el mismo documento.`);
@@ -255,10 +283,30 @@ export function SupplierDocumentLoader({
     );
   };
 
-  const readQr = () => {
-    if (qrText.trim().length < 10) return setProblem('Escaneá el QR de ARCA o pegá su enlace.');
+  /** D-DOC-12: the photos go once the document exists, reduced and in one upload under the proxy's limit. */
+  const attach = async (supplierId: string, documentId: string, chosen: File[]) => {
+    setSending(true);
+    try {
+      const ready = await Promise.all(chosen.map(lighter));
+      const tooBig = uploadProblem(ready.map((f) => f.size));
+      if (tooBig) return setProblem(`El documento quedó cargado, pero las fotos no: ${tooBig}`);
+      const upload = new FormData();
+      upload.append('intent', 'attach');
+      upload.append('proveedorId', supplierId);
+      upload.append('documentoId', documentId);
+      for (const file of ready) upload.append('archivo', file, file.name);
+      attacher.submit(upload, { method: 'post', action: ACTION, encType: 'multipart/form-data' });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const readQr = (text = qrText) => {
+    const link = text.trim();
+    if (link.length < 10) return setQrProblem('Escaneá el QR con la cámara, o pegá el enlace que tiene el QR.');
+    setQrProblem(null);
     setDone(null);
-    qr.submit({ intent: 'qr', texto: qrText.trim() }, { method: 'post', action: ACTION });
+    qr.submit({ intent: 'qr', texto: link }, { method: 'post', action: ACTION });
   };
 
   const match = () => {
@@ -298,8 +346,6 @@ export function SupplierDocumentLoader({
     setDone(null);
     const parsed = loadBodyFrom(header, lines, (id) => Boolean(product(id)?.controlaVencimiento));
     if (!parsed.ok) return setProblem(parsed.message);
-    const chosen = files.current?.files?.length ?? 0;
-    if (chosen > 5) return setProblem('Van hasta 5 fotos por documento.');
     setProblem(null);
     loader.submit(
       { intent: 'load', proveedorId: parsed.proveedorId, cuerpo: JSON.stringify(parsed.body) },
@@ -315,8 +361,8 @@ export function SupplierDocumentLoader({
             <h2 id="doc-load-title" className="ws-card__title">Cargar factura o remito</h2>
           </div>
           <p className="ws-page__lead">
-            Escaneá el QR de ARCA de la factura con el lector, o pegá su enlace: completa proveedor, número, fecha y total. Después
-            cargá los renglones y marcá lo que llegó.
+            Escaneá el QR de ARCA de la factura con la cámara o el lector, o pegá su enlace: completa proveedor, número, fecha y
+            total. Después cargá los renglones y marcá lo que llegó.
           </p>
 
           <div className="ws-form--inline">
@@ -337,10 +383,21 @@ export function SupplierDocumentLoader({
                 />
               </span>
             </label>
-            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={readQr} disabled={qr.state !== 'idle'}>
-              <QrCode size={16} aria-hidden="true" /> Leer QR
+            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={() => readQr()} disabled={qr.state !== 'idle'}>
+              <QrCode size={16} aria-hidden="true" /> Leer enlace
             </button>
           </div>
+          <CameraScanner
+            labels={QR_SCANNER}
+            stopAfterRead
+            disabled={qr.state !== 'idle'}
+            onCode={(code) => {
+              setQrText(code);
+              readQr(code);
+            }}
+          />
+          {qr.state !== 'idle' && <p className="ws-field__hint">Leyendo el QR…</p>}
+          {qrProblem && <p className="ws-alert" role="alert">{qrProblem}</p>}
 
           <div className="ws-doc-load__header">
             <label className="ws-field">
@@ -434,13 +491,58 @@ export function SupplierDocumentLoader({
           </label>
 
           <div className="ws-doc-load__photos">
-            <label className="ws-field">
-              <span className="ws-field__label">Fotos del documento (hasta 5, opcional)</span>
-              <span className="ws-field__control">
-                <input ref={files} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple />
-              </span>
-            </label>
-            <DocumentAiReader ai={ai} supplierId={header.proveedorId} files={files} onRead={fromReading} onProblem={setProblem} />
+            <div className="ws-field">
+              <span className="ws-field__label" id="doc-photos-label">Fotos del documento (hasta {DOC_MAX_PHOTOS}, opcional)</span>
+              <div className="ws-ident__actions" role="group" aria-labelledby="doc-photos-label">
+                <button
+                  type="button"
+                  className="ws-button ws-button--outline ws-button--auto"
+                  onClick={() => camera.current?.click()}
+                  disabled={busy || photos.length >= DOC_MAX_PHOTOS}
+                >
+                  <Camera size={16} aria-hidden="true" /> Sacar foto
+                </button>
+                <button
+                  type="button"
+                  className="ws-button ws-button--outline ws-button--auto"
+                  onClick={() => picker.current?.click()}
+                  disabled={busy || photos.length >= DOC_MAX_PHOTOS}
+                >
+                  <ImagePlus size={16} aria-hidden="true" /> Elegir fotos o PDF
+                </button>
+              </div>
+              <input ref={camera} className="ws-sr-only" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true" onChange={(e) => pick(e.currentTarget)} />
+              <input
+                ref={picker}
+                className="ws-sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                multiple
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => pick(e.currentTarget)}
+              />
+              {photos.length > 0 && (
+                <ul className="ws-doc-load__photo-list">
+                  {photos.map((file, index) => (
+                    <li key={`${file.name}-${file.lastModified}-${index}`}>
+                      <span>{file.name || `Foto ${index + 1}`}</span>
+                      <button
+                        type="button"
+                        className="ws-icon-button"
+                        aria-label={`Quitar ${file.name || `foto ${index + 1}`}`}
+                        onClick={() => setPhotos((all) => all.filter((_, i) => i !== index))}
+                        disabled={busy}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {photoProblem && <p className="ws-alert" role="alert">{photoProblem}</p>}
+            </div>
+            <DocumentAiReader ai={ai} supplierId={header.proveedorId} photos={photos} onRead={fromReading} onProblem={setProblem} />
           </div>
 
           <div className="ws-table-wrap">

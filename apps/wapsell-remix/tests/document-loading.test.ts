@@ -12,6 +12,10 @@ import {
   type DocumentReading,
   type DraftHeader,
   type QrReading,
+  DOC_MAX_PHOTOS,
+  DOC_UPLOAD_BUDGET_BYTES,
+  addPhotos,
+  uploadProblem,
 } from '~/utils/document-loading';
 
 const header: DraftHeader = {
@@ -141,3 +145,22 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
   });
 });
 
+
+describe('document photos taken on a phone', () => {
+  it('keeps adding photos up to the limit and says how many did not fit', () => {
+    expect(addPhotos(['a', 'b'], ['c'])).toEqual({ photos: ['a', 'b', 'c'], dropped: 0 });
+    expect(addPhotos(['a', 'b', 'c', 'd'], ['e', 'f', 'g'])).toEqual({ photos: ['a', 'b', 'c', 'd', 'e'], dropped: 2 });
+    expect(addPhotos(['a', 'b', 'c', 'd', 'e'], ['f'])).toEqual({ photos: ['a', 'b', 'c', 'd', 'e'], dropped: 1 });
+    expect(DOC_MAX_PHOTOS).toBe(5);
+  });
+
+  it('keeps one upload under the 10 MB the proxy accepts', () => {
+    const mb = 1024 * 1024;
+    expect(DOC_UPLOAD_BUDGET_BYTES).toBeLessThan(10 * mb);
+    expect(uploadProblem([800_000, 900_000, 700_000])).toBeNull();
+    // Three photos straight from a phone camera, about 4 MB each, did not fit in one upload.
+    expect(uploadProblem([4 * mb, 4 * mb, 4 * mb])).toBe(
+      'Las fotos pesan 12,0 MB y entran hasta 9,0 MB juntas. Sacá alguna, o subí el PDF más liviano.',
+    );
+  });
+});

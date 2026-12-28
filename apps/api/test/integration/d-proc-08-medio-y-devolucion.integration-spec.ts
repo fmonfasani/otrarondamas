@@ -205,4 +205,32 @@ describe('D-PROC-07/08 — medio de pago y devolución que baja el saldo', () =>
       .expect(201);
     expect((await purchaseRow(order.id)).saldo.toString()).toBe('0');
   });
+
+  it("DV-04: a return without a lot takes it from this order's lot (PROC-V13)", async () => {
+    const order = await receivedOrder(10, 100);
+    const lot = await lotOf(order.id);
+    const before = await prisma.lote.findUniqueOrThrow({ where: { id: lot } });
+    const res = await api('post', `/compras/${order.id}/devoluciones`)
+      .send({
+        motivo: 'Llegó roto',
+        items: [{ productoId: productId, cantidad: 2, costoUnitario: 100 }],
+      })
+      .expect(201);
+    expect(res.body.DevolucionProveedorItem[0].loteId).toBe(lot);
+    const after = await prisma.lote.findUniqueOrThrow({ where: { id: lot } });
+    expect(Number(before.cantidad) - Number(after.cantidad)).toBe(2);
+    expect((await purchaseRow(order.id)).saldo.toString()).toBe('800');
+  });
+
+  it("DV-05: a return of more than this order's lot holds is refused and changes nothing", async () => {
+    const order = await receivedOrder(3, 100);
+    await api('post', `/compras/${order.id}/devoluciones`)
+      .send({
+        motivo: 'Llegó roto',
+        items: [{ productoId: productId, cantidad: 4, costoUnitario: 100 }],
+      })
+      .expect(400);
+    expect(await prisma.devolucionProveedor.count({ where: { compraId: order.id } })).toBe(0);
+    expect((await purchaseRow(order.id)).saldo.toString()).toBe('300');
+  });
 });

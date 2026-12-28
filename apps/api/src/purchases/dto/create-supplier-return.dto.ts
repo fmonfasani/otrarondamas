@@ -16,9 +16,11 @@ export class CreateReturnItemDto {
   @IsNotEmpty()
   productoId: string;
 
+  // PROC-V13: without a lot, the service takes this purchase's lot that expires first and has stock.
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  loteId: string;
+  loteId?: string;
 
   @IsNumber()
   @Min(1)

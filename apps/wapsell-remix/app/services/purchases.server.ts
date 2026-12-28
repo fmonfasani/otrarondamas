@@ -3,7 +3,10 @@ import { data, redirect, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Hierarchy, Product } from '~/utils/catalog';
+import type { CashStatus } from '~/utils/cash';
 import type { AiStatus, CostRule, ProductToReview } from '~/utils/document-loading';
+import { paymentFrom, paymentMethodLabel, returnFrom, returnableLines, type SupplierPayment, type SupplierReturn } from '~/utils/supplier-payments';
+import { formatMoney } from '~/utils/format';
 import {
   purchaseItemsFrom,
   receiptItemsFrom,
@@ -47,7 +50,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // D-PROC-12 / PROC-V09: the suppliers of one product, side by side.
   const comparing = tab === 'comparar';
   const compareId = comparing ? url.searchParams.get('producto') : null;
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, comparison] = await Promise.all([
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
@@ -65,6 +68,10 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     loading ? settle(apiRequest<ProductToReview[]>(token, '/catalogo/productos/para-revisar')) : null,
     // E2 (D-ALTA-07/08): whether the lines can be read with AI, and the month's quota.
     loading ? settle(apiRequest<AiStatus>(token, '/negocio/ia')) : null,
+    // PROC-V12/V13: the open order's payments and returns, and whether the register is open (cash).
+    selectedId ? settle(apiRequest<SupplierPayment[]>(token, `/compras/${encodeURIComponent(selectedId)}/pagos`)) : null,
+    selectedId ? settle(apiRequest<SupplierReturn[]>(token, `/compras/${encodeURIComponent(selectedId)}/devoluciones`)) : null,
+    selectedId ? settle(apiRequest<CashStatus>(token, '/caja/estado')) : null,
     compareId ? settle(apiRequest<SupplierComparison>(token, `/productos/${encodeURIComponent(compareId)}/proveedores`)) : null,
   ]);
   return data({
@@ -87,6 +94,12 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     ai,
     // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
     receiptKey: randomUUID(),
+    payments: payments ?? [],
+    returns: returns ?? [],
+    // null when the register could not be read; then a cash payment is not blocked here (the API checks).
+    cashOpen: cash ? cash.caja.estado === 'ABIERTA' && cash.aperturaVigente !== null : null,
+    paymentKey: randomUUID(),
+    returnKey: randomUUID(),
     compareId,
     comparison,
     products: (products ?? []).map((p) => ({
@@ -112,6 +125,50 @@ async function createSupplierDocument(token: string, form: FormData) {
   });
   const due = (doc?.vencimiento ?? '').split('-').reverse().join('/');
   return data<PurchasesActionData>({ ok: true, message: `Cargaste: ${doc?.etiqueta ?? 'el documento'}. Vence el ${due}.` });
+}
+
+/** The API's codes, in words the person can act on. */
+const PAYMENT_PROBLEMS: Record<string, string> = {
+  CAJA_CERRADA: 'La caja está cerrada: abrila para pagar en efectivo, o elegí otro medio.',
+  IDEMPOTENCY_KEY_REUSED: 'Ese pago ya se registró en otra compra. Recargá la página y probá de nuevo.',
+};
+
+async function paySupplier(token: string, form: FormData, purchaseId: string) {
+  const purchase = await apiRequest<Purchase>(token, `/compras/${encodeURIComponent(purchaseId)}`);
+  const parsed = paymentFrom(form, Number(purchase.saldo ?? 0));
+  if (!parsed.ok) return data<PurchasesActionData>({ ok: false, message: parsed.message }, { status: 400 });
+  try {
+    await apiRequest(token, `/compras/${encodeURIComponent(purchaseId)}/pagos`, { method: 'POST', body: JSON.stringify(parsed.body) });
+  } catch (error) {
+    if (error instanceof ApiError && PAYMENT_PROBLEMS[error.message]) {
+      return data<PurchasesActionData>({ ok: false, message: PAYMENT_PROBLEMS[error.message] }, { status: error.status });
+    }
+    throw error;
+  }
+  const after = await settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(purchaseId)}`));
+  const left = after?.saldo !== undefined ? ` Queda a pagar ${formatMoney(after.saldo)}.` : '';
+  return data<PurchasesActionData>({
+    ok: true,
+    message: `Pagaste ${formatMoney(parsed.body.monto)} a ${purchase.Proveedor.nombre} en ${paymentMethodLabel(parsed.body.medio).toLowerCase()}.${left}`,
+  });
+}
+
+async function returnGoods(token: string, form: FormData, purchaseId: string) {
+  const id = encodeURIComponent(purchaseId);
+  const [purchase, returns] = await Promise.all([
+    apiRequest<Purchase>(token, `/compras/${id}`),
+    apiRequest<SupplierReturn[]>(token, `/compras/${id}/devoluciones`),
+  ]);
+  const parsed = returnFrom(form, returnableLines(purchase, returns ?? []));
+  if (!parsed.ok) return data<PurchasesActionData>({ ok: false, message: parsed.message }, { status: 400 });
+  const made = await apiRequest<SupplierReturn>(token, `/compras/${id}/devoluciones`, { method: 'POST', body: JSON.stringify(parsed.body) });
+  const after = await settle(apiRequest<Purchase>(token, `/compras/${id}`));
+  const units = parsed.body.items.reduce((sum, i) => sum + i.cantidad, 0);
+  const left = after?.saldo !== undefined ? ` Queda a pagar ${formatMoney(after.saldo)}.` : '';
+  return data<PurchasesActionData>({
+    ok: true,
+    message: `Devolviste ${units} ${units === 1 ? 'unidad' : 'unidades'} por ${formatMoney(made?.importe ?? 0)}.${left} Cuando llegue la nota de crédito del proveedor, cargala en esta compra.`,
+  });
 }
 
 export async function purchasesAction({ request }: ActionFunctionArgs) {
@@ -207,6 +264,10 @@ export async function purchasesAction({ request }: ActionFunctionArgs) {
       });
       return data<PurchasesActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
+    // PROC-V12 (D-PROC-04, 07, 13): pay the supplier; cash leaves the open register.
+    if (intent === 'pay') return await paySupplier(token, form, text('compraId'));
+    // PROC-V13 (D-PROC-08): goods back to the supplier; the saldo drops at the line's cost.
+    if (intent === 'returnGoods') return await returnGoods(token, form, text('compraId'));
     // D-PROC-05 / PROC-V11: the supplier's invoice, delivery note or note, applied to this order.
     if (intent === 'createDocument') return await createSupplierDocument(token, form);
     // D-PROC-09: cancel (draft, or issued with nothing received) or close with goods missing.
