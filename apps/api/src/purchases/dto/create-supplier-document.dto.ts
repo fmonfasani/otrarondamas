@@ -31,7 +31,27 @@ export class SupplierDocumentApplicationDto {
 }
 
 /** D-PROC-05 / PROC-V11: a document of the supplier, applied to one or more of its orders. */
-export class CreateSupplierDocumentDto {
+/** What the document charges besides the goods, and when its CAE expires (D-DOC-05). */
+export class SupplierDocumentTaxesDto {
+  /** When the CAE expires, as printed (D-DOC-05). */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  caeVencimiento?: string;
+
+  /** Internal taxes the document charges (impuestos internos): they go into the goods' cost. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  impuestosInternos?: number;
+
+  /** IVA, IIBB and other perceptions: they are owed, but they are not the goods' cost. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  percepciones?: number;
+}
+
+export class CreateSupplierDocumentDto extends SupplierDocumentTaxesDto {
   @IsIn(['FACTURA', 'REMITO', 'NOTA_CREDITO', 'NOTA_DEBITO'])
   tipo: 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO';
 
@@ -71,23 +91,6 @@ export class CreateSupplierDocumentDto {
   @IsOptional()
   @IsBoolean()
   sinAutorizacion?: boolean;
-
-  /** When the CAE expires, as printed (D-DOC-05). */
-  @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  caeVencimiento?: string;
-
-  /** Internal taxes the document charges (impuestos internos): they go into the goods' cost. */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  impuestosInternos?: number;
-
-  /** IVA, IIBB and other perceptions: they are owed, but they are not the goods' cost. */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  percepciones?: number;
 
   /** Why the amount differs from what was received (D-PROC-05). */
   @IsOptional()
