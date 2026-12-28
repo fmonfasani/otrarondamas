@@ -12,7 +12,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import { catalogAbilities } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Importar mercadería · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -188,19 +188,16 @@ export default function ImportGoodsPage() {
 
   const head = (
     <>
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Importar mercadería</h1>
-          <p className="ws-page__subtitle">
-            Cargá o actualizá muchos productos con un Excel. Primero revisás cada fila; nada cambia hasta que confirmes.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Importar mercadería"
+        lead="Cargá o actualizá muchos productos con un Excel. Primero revisás cada fila; nada cambia hasta que confirmes."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
     </>
   );
 

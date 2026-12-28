@@ -3,7 +3,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoader
 import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import {
   adoptionChoices,
   adoptionItems,
@@ -111,19 +111,16 @@ export default function BaseCatalogPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Catálogos base</h1>
-          <p className="ws-page__subtitle">
-            Productos ya cargados por Wapsell (marcas y plantillas por rubro). Elegí los que vendés, poné tu costo y tu precio, y se copian a tu Mercadería.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Catálogos base"
+        lead="Productos ya cargados por Wapsell (marcas y plantillas por rubro). Elegí los que vendés, poné tu costo y tu precio, y se copian a tu Mercadería."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
 
       {!(can.createProducts && can.changePrices) ? (
         <p className="ws-alert" role="alert">Copiar productos lo hace quien puede crear productos y poner precios (Owner o Administrador).</p>
