@@ -19,7 +19,7 @@ await jest.unstable_mockModule('../membership/membership.service', () => ({
 }));
 
 const { AuthController } = await import('./auth.controller');
-const { TeamAccountRemoved } = await import('./auth.google.service');
+const { GoogleAccountNotFound, TeamAccountRemoved } = await import('./auth.google.service');
 
 describe('AuthController GET /auth/google/callback', () => {
   /** Where the browser ends when the team account says `error`; `sell` = from «Vendé en Wapsell». */
@@ -49,6 +49,32 @@ describe('AuthController GET /auth/google/callback', () => {
     const { pathname, search } = new URL(String(redirect.mock.calls[0][0]));
     return pathname + search;
   };
+  /** The whole address, to see which site it goes to (SSD-IAM-003). */
+  const landsAt = async (error: Error, sell: boolean) => {
+    const none = {} as never;
+    const google = { loginWithGoogle: jest.fn().mockRejectedValue(error) } as never;
+    const flows = { isStoreState: () => sell, read: async () => ({ kind: 'vender' }) } as never;
+    const controller = new AuthController(
+      none,
+      google,
+      none,
+      none,
+      none,
+      none,
+      undefined,
+      undefined,
+      none,
+      flows,
+      none,
+      none,
+    );
+    const redirect = jest.fn();
+    await controller.googleCallback({ user: none, query: {}, headers: {} }, {
+      redirect,
+      clearCookie: jest.fn(),
+    } as never);
+    return new URL(String(redirect.mock.calls[0][0])).origin;
+  };
 
   it('whoever was removed from their team continues as a buyer', async () => {
     expect(await landsOn(new TeamAccountRemoved(), false)).toBe('/registro/google');
@@ -60,6 +86,41 @@ describe('AuthController GET /auth/google/callback', () => {
 
   it('any other failure asks to try again', async () => {
     expect(await landsOn(new Error('database'), false)).toBe('/es/auth/login?error=google');
+  });
+
+  // SSD-IAM-003: the team's sign-in comes back to Wapsell Negocios' site once it exists.
+  it('the team sign-in goes back to the business site; the buyer one stays on the customers site', async () => {
+    const saved = { ...process.env };
+    process.env.FRONTEND_URL = 'https://app.wapsell.com';
+    process.env.BUSINESS_WEB_URL = 'https://negocios.wapsell.com';
+    try {
+      expect(await landsAt(new Error('database'), false)).toBe('https://negocios.wapsell.com');
+      expect(await landsAt(new TeamAccountRemoved(), true)).toBe('https://negocios.wapsell.com');
+      // Removed from the team: told so on the business site (BR-IAM3-005), not sent on as a buyer.
+      expect(await landsAt(new TeamAccountRemoved(), false)).toBe('https://negocios.wapsell.com');
+      delete process.env.BUSINESS_WEB_URL;
+      expect(await landsAt(new Error('database'), false)).toBe('https://app.wapsell.com');
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  // SSD-IAM-003 (BR-IAM3-005): with the sites separated, the team's Google never goes on as a buyer.
+  it('with its own site, a Google that is not of a team is told to sign in on Wapsell, never as a buyer', async () => {
+    const saved = { ...process.env };
+    process.env.FRONTEND_URL = 'https://app.wapsell.com';
+    process.env.BUSINESS_WEB_URL = 'https://negocios.wapsell.com';
+    try {
+      expect(await landsOn(new GoogleAccountNotFound(), false)).toBe(
+        '/es/auth/login?error=cliente',
+      );
+      expect(await landsAt(new GoogleAccountNotFound(), false)).toBe(
+        'https://negocios.wapsell.com',
+      );
+      expect(await landsOn(new TeamAccountRemoved(), false)).toBe('/es/auth/login?error=baja');
+    } finally {
+      process.env = saved;
+    }
   });
 });
 

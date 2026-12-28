@@ -39,6 +39,7 @@ import { SignupService } from './signup.service';
 import {
   STORE_GOOGLE_COOKIE,
   StoreGoogleService,
+  businessAppUrl,
   webAppUrl,
   type StoreGoogleTarget,
 } from './store-google.service';
@@ -55,6 +56,7 @@ import {
   CanonicalPermission,
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
+import { separatedSites } from '../common/web-sites';
 
 const googleLogger = new Logger('GoogleSignIn');
 
@@ -103,7 +105,7 @@ export class AuthController {
   @Post('password/forgot')
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
-    await this.passwordReset.requestReset(dto.email);
+    await this.passwordReset.requestReset(dto.email, new Date(), dto.app);
     return { ok: true };
   }
 
@@ -273,16 +275,19 @@ export class AuthController {
   ) {
     const back = (path: string, params: Record<string, string>) =>
       res.redirect(webAppUrl(path, params));
+    // SSD-IAM-003: the team's sign-in comes back to Wapsell Negocios' site.
+    const team = (path: string, params: Record<string, string>) =>
+      res.redirect(businessAppUrl(path, params));
     // ADR-IDN-007/008: the store, the universal buyer and «Vendé en Wapsell» share this callback
     // and carry a signed `state` (the plain staff sign-in never sends one). Only the browser that
     // started the flow gets in.
     if (this.storeGoogle?.isStoreState(req.query.state)) {
       res.clearCookie(STORE_GOOGLE_COOKIE, { path: '/auth' });
       const target = await this.storeGoogle.read(req.query.state, req.headers.cookie);
-      await this.finishGoogleFlow(target, req.user, back);
+      await this.finishGoogleFlow(target, req.user, back, team);
       return;
     }
-    await this.staffGoogle(req.user, back, false);
+    await this.staffGoogle(req.user, back, false, team);
   }
 
   /** The store, buyer and «Vendé en Wapsell» flows named by a valid Google state. */
@@ -290,6 +295,7 @@ export class AuthController {
     target: StoreGoogleTarget | null,
     profile: GoogleProfile,
     back: (path: string, params: Record<string, string>) => void,
+    team: (path: string, params: Record<string, string>) => void,
   ) {
     if (target?.kind === 'store' && this.customers) {
       const store = `/tienda/${encodeURIComponent(target.slug)}/cuenta`;
@@ -317,7 +323,7 @@ export class AuthController {
       return;
     }
     if (target?.kind === 'vender') {
-      await this.staffGoogle(profile, back, true);
+      await this.staffGoogle(profile, back, true, team);
       return;
     }
     logGoogleFailure('estado', new Error('El inicio con Google no es de este navegador o venció.'));
@@ -334,6 +340,7 @@ export class AuthController {
     profile: GoogleProfile,
     back: (path: string, params: Record<string, string>) => void,
     fromSell: boolean,
+    team: (path: string, params: Record<string, string>) => void = back,
   ) {
     try {
       const session = await this.authGoogleService.loginWithGoogle(profile);
@@ -342,25 +349,44 @@ export class AuthController {
       const usuarioId = session.usuario.id;
       if (this.mfa && (await this.mfaPolicy?.requiresMfa(usuarioId))) {
         const step = (await this.mfa.isActive(usuarioId)) ? 'verificar' : 'activar';
-        back('/auth/google/callback', { mfa: step, ticket: await this.mfa.issueTicket(usuarioId) });
+        team('/auth/google/callback', { mfa: step, ticket: await this.mfa.issueTicket(usuarioId) });
         return;
       }
-      back('/auth/google/callback', { token: session.accessToken });
+      team('/auth/google/callback', { token: session.accessToken });
     } catch (error) {
-      const removed = error instanceof TeamAccountRemoved;
-      if (error instanceof GoogleAccountNotFound && fromSell && this.signup) {
-        back('/vender', { google: await this.signup.signupTicket(error.profile) });
+      await this.staffGoogleRefused(error, back, fromSell, team);
+    }
+  }
+
+  /** The Google account opened no work session: where the person goes instead. */
+  private async staffGoogleRefused(
+    error: unknown,
+    back: (path: string, params: Record<string, string>) => void,
+    fromSell: boolean,
+    team: (path: string, params: Record<string, string>) => void,
+  ) {
+    const removed = error instanceof TeamAccountRemoved;
+    const notFound = error instanceof GoogleAccountNotFound;
+    if (notFound && fromSell && this.signup) {
+      team('/vender', { google: await this.signup.signupTicket(error.profile) });
+      return;
+    }
+    if (!fromSell && (notFound || removed)) {
+      // SSD-IAM-003 (BR-IAM3-005): once Wapsell Negocios has its own site, the team's Google never
+      // goes on as a buyer; the person is told where buying signs in (or that they were removed).
+      if (separatedSites()) {
+        team('/es/auth/login', { error: removed ? 'baja' : 'cliente' });
         return;
       }
-      if ((error instanceof GoogleAccountNotFound || removed) && !fromSell && this.buyers) {
+      if (this.buyers) {
         // The buyer flow binds the browser before any buyer session is handed over.
         back('/registro/google', {});
         return;
       }
-      // The exact reason is not leaked to the browser (same criterion as password login), but it
-      // is logged for the team. Someone removed is told so: trying again would never work.
-      logGoogleFailure(fromSell ? 'vender' : 'personal', error);
-      back('/es/auth/login', { error: removed ? 'baja' : 'google' });
     }
+    // The exact reason is not leaked to the browser (same criterion as password login), but it
+    // is logged for the team. Someone removed is told so: trying again would never work.
+    logGoogleFailure(fromSell ? 'vender' : 'personal', error);
+    team('/es/auth/login', { error: removed ? 'baja' : 'google' });
   }
 }

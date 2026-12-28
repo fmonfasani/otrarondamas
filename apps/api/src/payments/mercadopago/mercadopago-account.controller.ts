@@ -21,6 +21,7 @@ import { BusinessContextService } from '../../business-context/business-context.
 import { hasCanonicalPermission } from '../../authorization/canonical-permissions';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
 import { MercadoPagoCheckoutService } from './mercadopago-checkout.service';
+import { businessWebUrl } from '../../common/web-sites';
 
 const DEFAULT_WEB_APP_URL = 'https://app.wapsell.com';
 
@@ -89,7 +90,11 @@ export class MercadoPagoAccountController {
     @Query('error') error: string | undefined,
     @Res() res: Response,
   ) {
-    const back = new URL('/panel/cobros', process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL);
+    // SSD-IAM-003: back to the panel, on Wapsell Negocios' site.
+    const back = new URL(
+      '/panel/cobros',
+      businessWebUrl(process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL),
+    );
     if (error) {
       back.searchParams.set('mp', 'cancelado');
       return res.redirect(back.toString());

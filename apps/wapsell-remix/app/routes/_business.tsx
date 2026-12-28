@@ -5,6 +5,7 @@ import { AppShell, type ShellUser } from '~/components/panel/AppShell';
 import { LiveContext, useLiveSource } from '~/hooks/useLiveUpdates';
 import { useUnreadAlerts } from '~/hooks/useUnreadAlerts';
 import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/auth.server';
+import { separated } from '~/services/sitio.server';
 import { ensurePushSubscription, TEAM_PUSH_SETTINGS } from '~/utils/push';
 import { AlertsOffer } from '~/components/alerts/AlertsOffer';
 import { dossierStanding } from '~/utils/team';
@@ -33,6 +34,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rol: user.rol ?? '',
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
     suspension: user.suspension ?? null,
+    comprar: !separated(),
   };
   return data({ user: shellUser });
 }

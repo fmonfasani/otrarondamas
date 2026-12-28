@@ -4,6 +4,7 @@ import { AuthShell } from '~/components/auth/AuthShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
+import { separated } from '~/services/sitio.server';
 
 export const meta: MetaFunction = () => [{ title: 'Unir tus cuentas · Wapsell' }];
 
@@ -13,6 +14,9 @@ export const meta: MetaFunction = () => [{ title: 'Unir tus cuentas · Wapsell' 
  * the work account and the email inbox are proven by the same person.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
+  // SSD-IAM-003 (D-IAM3-04): with its own site, Wapsell Negocios only opens the business; buying is
+  // the Wapsell app, with its own sign-in.
+  if (separated()) throw redirect('/panel');
   const token = await requireAuth(request);
   const link = new URL(request.url).searchParams.get('token') ?? '';
   try {

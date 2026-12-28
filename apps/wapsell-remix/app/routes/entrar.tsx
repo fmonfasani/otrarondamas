@@ -12,6 +12,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
 import { buyerHome, returnPlaceCookie } from '~/utils/entrada';
+import { separated } from '~/services/sitio.server';
 
 export const meta: MetaFunction = () => [{ title: '¿Cómo querés entrar? · Wapsell' }];
 
@@ -34,6 +35,9 @@ const rememberChoice = (value: 'cliente' | 'negocio') =>
  * the customer key alone never opens the panel.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
+  // SSD-IAM-003 (D-IAM3-04): with its own site, Wapsell Negocios only opens the business; buying is
+  // the Wapsell app, with its own sign-in.
+  if (separated()) throw redirect('/panel');
   const token = await requireAuth(request);
   const url = new URL(request.url);
   const [me, link] = await Promise.all([
@@ -56,6 +60,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  if (separated()) throw redirect('/panel');
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');

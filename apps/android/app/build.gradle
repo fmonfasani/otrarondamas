@@ -4,6 +4,17 @@ plugins {
 
 // Both apps show the live site: what is published there reaches them without a new version.
 def site = 'app.wapsell.com'
+// SSD-IAM-003 (Owner 2026-12-28): Wapsell Negocios gets its own site, so its session never mixes
+// with a customer's. It moves only once that site answers: the release that switches it is built
+// with WAPSELL_NEGOCIOS_SITE=negocios.wapsell.com (a host only); until then, the shared site.
+def negociosSite = System.getenv('WAPSELL_NEGOCIOS_SITE') ?: site
+if (!(negociosSite ==~ /[a-z0-9.-]+/)) {
+    throw new GradleException('WAPSELL_NEGOCIOS_SITE tiene que ser solo un host, como negocios.wapsell.com')
+}
+// The site an app may open as its own; the site publishes the same in /.well-known/assetlinks.json.
+def assetStatements = { host ->
+    """[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://${host}\\"}}]"""
+}
 def keyFile = System.getenv('ANDROID_KEYSTORE_FILE')
 
 android {
@@ -16,8 +27,6 @@ android {
         // Google Play only takes a number higher than the last one it received.
         versionCode = (System.getenv('ANDROID_VERSION_CODE') ?: '1').toInteger()
         versionName = "1.0.${versionCode}"
-        manifestPlaceholders = [site: site]
-        resValue 'string', 'asset_statements', """[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://${site}\\"}}]"""
     }
 
     buildFeatures {
@@ -30,12 +39,16 @@ android {
         cliente {
             dimension = 'app'
             applicationId = 'com.wapsell.app'
+            manifestPlaceholders = [site: site]
+            resValue 'string', 'asset_statements', assetStatements(site)
             resValue 'string', 'start_url', "https://${site}/inicio?source=android"
         }
         negocios {
             dimension = 'app'
             applicationId = 'com.wapsell.negocios'
-            resValue 'string', 'start_url', "https://${site}/panel?source=android"
+            manifestPlaceholders = [site: negociosSite]
+            resValue 'string', 'asset_statements', assetStatements(negociosSite)
+            resValue 'string', 'start_url', "https://${negociosSite}/panel?source=android"
         }
     }
 

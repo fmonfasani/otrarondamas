@@ -249,6 +249,8 @@ export interface ShellUser {
   dossier?: 'ok' | 'pending' | 'relogin';
   /** OR-B4-065: Wapsell suspended the store, and why. */
   suspension?: { motivo: string } | null;
+  /** SSD-IAM-003: false once Wapsell Negocios has its own site (buying is the other app). */
+  comprar?: boolean;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -349,10 +351,12 @@ export function AppShell({
               <Link to={`/panel/mi-legajo`} className="ws-panel__menu-link">
                 Mi legajo
               </Link>
-              {/* Login por rol: the same person, as a customer of every store. */}
-              <Link to="/entrar?como=cliente" className="ws-panel__menu-link">
-                Comprar en Wapsell
-              </Link>
+              {/* Login por rol: the same person, as a customer of every store (single site only). */}
+              {user.comprar !== false && (
+                <Link to="/entrar?como=cliente" className="ws-panel__menu-link">
+                  Comprar en Wapsell
+                </Link>
+              )}
               <Form method="post" action="/logout">
                 <button type="submit">
                   <LogOut size={16} aria-hidden="true" /> Cerrar sesión

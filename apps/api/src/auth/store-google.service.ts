@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Response } from 'express';
+import { businessWebUrl } from '../common/web-sites';
 
 /**
  * «Continuar con Google» outside the staff sign-in (ADR-IDN-007/008).
@@ -120,6 +121,18 @@ export function bindBrowser(res: Response, nonce: string) {
 export function webAppUrl(path: string, params: Record<string, string> = {}) {
   const web = process.env.FRONTEND_URL || process.env.WEB_APP_URL || 'https://app.wapsell.com';
   const url = new URL(path, web);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  return url.toString();
+}
+
+/** SSD-IAM-003 — the same, on Wapsell Negocios' site (the team's sign-in, «Vendé en Wapsell»). */
+export function businessAppUrl(path: string, params: Record<string, string> = {}) {
+  const url = new URL(
+    path,
+    businessWebUrl(
+      process.env.FRONTEND_URL || process.env.WEB_APP_URL || 'https://app.wapsell.com',
+    ),
+  );
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return url.toString();
 }

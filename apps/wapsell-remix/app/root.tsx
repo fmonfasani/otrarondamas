@@ -1,6 +1,7 @@
-import type { LinksFunction } from "react-router";
+import type { LinksFunction, MiddlewareFunction } from "react-router";
 import { mergeRouteHeaders } from "./utils/route-headers.server";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
+import { wrongSiteRedirect } from "./services/sitio.server";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, redirect, useLocation } from "react-router";
 import { useEffect } from "react";
 import interLatin from "./fonts/inter-latin.woff2";
 import styles from "./app.css?url";
@@ -8,6 +9,19 @@ import wapsellStyles from "./styles/wapsell.css?url";
 import chatStyles from "./styles/chat.css?url";
 
 export const headers = mergeRouteHeaders;
+
+/**
+ * SSD-IAM-003 (Owner 2026-12-28): one app, one session. Every page and data request is checked here,
+ * so a page of Wapsell Negocios never opens on Wapsell's site, nor the other way. Without
+ * BUSINESS_SITE_URL there is a single site and this lets everything through.
+ */
+export const middleware: MiddlewareFunction<Response>[] = [
+  ({ request }, next) => {
+    const elsewhere = wrongSiteRedirect(request);
+    if (elsewhere) throw redirect(elsewhere);
+    return next();
+  },
+];
 
 export const links: LinksFunction = () => [
   // Asked for right away: the styles that name it (app.css) take longer to arrive.

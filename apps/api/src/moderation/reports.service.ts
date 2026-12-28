@@ -13,6 +13,7 @@ import { shownTo } from '../store-blocks/blocks';
 import type { ChatCopy, CreatorCopy, ProductCopy, ReportCopy, StoreCopy } from './report-copy';
 import { newReportEmail } from './report-emails';
 import { CHAT_COPY, REPORTS_PER_DAY, reasonOf, type Reason, type Subject } from './report-rules';
+import { businessWebUrl } from '../common/web-sites';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -326,7 +327,8 @@ export class ReportsService {
   }
 
   private async tellWapsell(reported: Reported, found: Found, motivo: Reason, detalle: string) {
-    const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    // SSD-IAM-003: Wapsell's console is on the business site.
+    const base = businessWebUrl(process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL);
     const mail = newReportEmail({
       sobre: found.sobre,
       nombre: found.nombre,
