@@ -31,7 +31,11 @@ export function LoginForm() {
   const { lang = 'es' } = useParams();
   const [showPassword, setShowPassword] = useState(false);
   const isSubmitting = navigation.state === 'submitting';
-  const loaded = useLoaderData<{ google?: boolean; facebook?: boolean } | undefined>();
+  const loaded = useLoaderData<
+    { google?: boolean; facebook?: boolean; sitio?: 'negocios' | 'clientes' | null } | undefined
+  >();
+  // SSD-IAM-003: once each app has its own site, this page signs in only that app.
+  const sitio = loaded?.sitio ?? null;
   const [search] = useSearchParams();
   const outsideError = search.get('error');
 
@@ -45,28 +49,57 @@ export function LoginForm() {
           Wapsell.
         </h1>
         <p className="ws-intro__lead">
-          Para comprar en tus negocios favoritos o <strong>atender el tuyo.</strong>
+          {sitio === 'negocios' && (
+            <>
+              Para <strong>atender tu negocio</strong> con tu equipo.
+            </>
+          )}
+          {sitio === 'clientes' && (
+            <>
+              Para <strong>comprar en tus negocios favoritos.</strong>
+            </>
+          )}
+          {sitio === null && (
+            <>
+              Para comprar en tus negocios favoritos o <strong>atender el tuyo.</strong>
+            </>
+          )}
         </p>
       </div>
 
       {loaded?.google && (
         <>
-          <GoogleButton href="/auth/google" label="Ingresar con Google" />
+          {/* On Wapsell's site, Google signs in the buyer account (BR-IAM3-005). */}
+          <GoogleButton
+            href={sitio === 'clientes' ? '/registro/google' : '/auth/google'}
+            label="Ingresar con Google"
+          />
           {outsideError === 'google' && (
             <p className="ws-alert" role="alert">
               No pudimos ingresar con Google. Probá de nuevo o ingresá con tu email.
             </p>
           )}
+          {outsideError === 'cliente' && (
+            <p className="ws-alert" role="alert">
+              Ese Google no es de un equipo de negocio. Para comprar en tiendas, entrá en la app Wapsell.
+            </p>
+          )}
           {outsideError === 'baja' && (
             <p className="ws-alert" role="alert">
-              Con ese Google ya no tenés acceso al negocio donde trabajabas. Para abrir el tuyo, usá otro
-              email.
+              Con ese Google ya no tenés acceso al negocio donde trabajabas. Para abrir el tuyo, usá
+              otro email.
             </p>
           )}
         </>
       )}
       {loaded?.facebook && (
-        <FacebookButton note="Para comprar o crear contenido. Si atendés un negocio, entrá con Google o tu email." />
+        <FacebookButton
+          note={
+            sitio === 'clientes'
+              ? 'Para comprar o crear contenido.'
+              : 'Para comprar o crear contenido. Si atendés un negocio, entrá con Google o tu email.'
+          }
+        />
       )}
       {(loaded?.google || loaded?.facebook) && (
         <p className="ws-or" aria-hidden="true">
@@ -74,7 +107,13 @@ export function LoginForm() {
         </p>
       )}
 
-      <Form method="post" className="ws-form" noValidate={false} ref={retry.form} onSubmit={retry.onSubmit}>
+      <Form
+        method="post"
+        className="ws-form"
+        noValidate={false}
+        ref={retry.form}
+        onSubmit={retry.onSubmit}
+      >
         <label className="ws-field">
           <span className="ws-field__label">Correo electrónico</span>
           <span className="ws-field__control">
@@ -138,7 +177,15 @@ export function LoginForm() {
       </Form>
 
       <p className="ws-switch-account">
-        ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
+        {sitio === 'negocios' ? (
+          <>
+            ¿Todavía no tenés tu negocio en Wapsell? <Link to="/vender">Abrilo</Link>
+          </>
+        ) : (
+          <>
+            ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
+          </>
+        )}
       </p>
     </>
   );

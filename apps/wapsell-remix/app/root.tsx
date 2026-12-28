@@ -1,23 +1,38 @@
-import type { LinksFunction } from "react-router";
-import { mergeRouteHeaders } from "./utils/route-headers.server";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
-import { useEffect } from "react";
-import interLatin from "./fonts/inter-latin.woff2";
-import styles from "./app.css?url";
-import wapsellStyles from "./styles/wapsell.css?url";
-import chatStyles from "./styles/chat.css?url";
+import type { LinksFunction, MiddlewareFunction } from 'react-router';
+import { redirect } from 'react-router';
+import { wrongSiteRedirect } from './services/sitio.server';
+import { mergeRouteHeaders } from './utils/route-headers.server';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from 'react-router';
+import { useEffect } from 'react';
+import interLatin from './fonts/inter-latin.woff2';
+import styles from './app.css?url';
+import wapsellStyles from './styles/wapsell.css?url';
+import chatStyles from './styles/chat.css?url';
 
 export const headers = mergeRouteHeaders;
 
+/**
+ * SSD-IAM-003 (Owner 2026-12-28): one app, one session. Every page and data request is checked here,
+ * so a page of Wapsell Negocios never opens on Wapsell's site, nor the other way. Without
+ * BUSINESS_SITE_URL there is a single site and this lets everything through.
+ */
+export const middleware: MiddlewareFunction<Response>[] = [
+  async ({ request }, next) => {
+    const elsewhere = wrongSiteRedirect(request);
+    if (elsewhere) throw redirect(elsewhere);
+    return next();
+  },
+];
+
 export const links: LinksFunction = () => [
   // Asked for right away: the styles that name it (app.css) take longer to arrive.
-  { rel: "preload", as: "font", type: "font/woff2", href: interLatin, crossOrigin: "anonymous" },
-  { rel: "stylesheet", href: styles },
-  { rel: "stylesheet", href: wapsellStyles },
+  { rel: 'preload', as: 'font', type: 'font/woff2', href: interLatin, crossOrigin: 'anonymous' },
+  { rel: 'stylesheet', href: styles },
+  { rel: 'stylesheet', href: wapsellStyles },
   // DSM-WAPSELL-001: the published design tokens, right after the bundled ones (values only).
-  { rel: "stylesheet", href: "/design-tokens.css" },
+  { rel: 'stylesheet', href: '/design-tokens.css' },
   // Paquete 2: the chat's one look, for the store and the panel.
-  { rel: "stylesheet", href: chatStyles },
+  { rel: 'stylesheet', href: chatStyles },
 ];
 
 /**
@@ -27,17 +42,27 @@ export const links: LinksFunction = () => [
  * their name, so a new drawing needs a new file name.
  */
 function appOf(pathname: string) {
-  const business = pathname.startsWith("/panel");
+  const business = pathname.startsWith('/panel');
   return business
-    ? { manifest: "/manifest.webmanifest", icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png", title: "Wapsell Negocios" }
-    : { manifest: "/manifest-cliente.webmanifest", icon: "/icons/cliente-azul-192.png", apple: "/icons/cliente-azul-apple-touch-icon.png", title: "Wapsell" };
+    ? {
+        manifest: '/manifest.webmanifest',
+        icon: '/icons/icon-192.png',
+        apple: '/icons/apple-touch-icon.png',
+        title: 'Wapsell Negocios',
+      }
+    : {
+        manifest: '/manifest-cliente.webmanifest',
+        icon: '/icons/cliente-azul-192.png',
+        apple: '/icons/cliente-azul-apple-touch-icon.png',
+        title: 'Wapsell',
+      };
 }
 
 /** Registers the service worker that makes Wapsell installable (production only; see public/sw.js). */
 function useServiceWorker() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('/sw.js').catch(() => {
       // Not installable in this browser; the site works the same.
     });
   }, []);

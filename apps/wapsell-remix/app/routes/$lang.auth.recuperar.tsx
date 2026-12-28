@@ -3,6 +3,7 @@ import { Form, Link, useActionData, useNavigation, useParams } from 'react-route
 import { AuthShell } from '~/components/auth/AuthShell';
 import { requestPasswordReset } from '~/services/password.server';
 import { ArrowRight } from 'lucide-react';
+import { separated, sitioOf } from '~/services/sitio.server';
 
 export const meta: MetaFunction = () => [{ title: 'Recupera tu acceso · Wapsell' }];
 
@@ -26,7 +27,7 @@ export async function action({ request }: ActionFunctionArgs) {
       { status: 400 },
     );
   }
-  const result = await requestPasswordReset(email);
+  const result = await requestPasswordReset(email, separated() ? sitioOf(request) : null);
   if ('error' in result) {
     return resend
       ? data<ActionData>({ step: 'sent', email, resent: false, error: result.error }, { status: 503 })

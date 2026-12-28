@@ -44,16 +44,24 @@ export class PasswordResetService {
     private readonly email: EmailService,
   ) {}
 
-  /** Always resolves the same way, whether the account exists or not. */
-  async requestReset(rawEmail: string, now: Date = new Date()): Promise<void> {
+  /**
+   * Always resolves the same way, whether the account exists or not. With `app` (SSD-IAM-003,
+   * BR-IAM3-006) only that app's account gets the link: Wapsell Negocios the work account, Wapsell
+   * the buyer one.
+   */
+  async requestReset(
+    rawEmail: string,
+    now: Date = new Date(),
+    app?: 'negocios' | 'clientes',
+  ): Promise<void> {
     // Same lookups as the sign-in: the work account by its exact email, the buyer in lower case.
     const email = rawEmail.trim();
     const [usuario, comprador] = await Promise.all([
       this.prisma.usuario.findUnique({ where: { email }, select: ACCOUNT }),
       this.prisma.comprador.findUnique({ where: { email: email.toLowerCase() }, select: ACCOUNT }),
     ]);
-    const work = usuario?.activo ? usuario : null;
-    const buyer = comprador?.activo ? comprador : null;
+    const work = usuario?.activo && app !== 'clientes' ? usuario : null;
+    const buyer = comprador?.activo && app !== 'negocios' ? comprador : null;
     const person = work ?? buyer;
     if (!person || (await this.justAsked(work?.id, buyer?.id, now))) return;
 

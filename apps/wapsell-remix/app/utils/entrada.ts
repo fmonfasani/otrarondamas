@@ -7,8 +7,15 @@
 const CUSTOMER_PATH =
   /^\/(inicio|cuenta|tienda|tiendas|explorar|buscar|favoritos|mapa|chats|compras|carrito|ofertas|para-vos|zona|reportar|bloquear)(\/|\?|$)/;
 
+/** Whether a path is one of the customer app's own places. */
+export const isCustomerPlace = (path: string) => CUSTOMER_PATH.test(path);
+
 /** What the person chose the first time in the App Cliente (/inicio), and where each choice opens. */
-export const START_PLACES = { comprar: '/explorar', creador: '/cuenta/red', mirar: '/explorar' } as const;
+export const START_PLACES = {
+  comprar: '/explorar',
+  creador: '/cuenta/red',
+  mirar: '/explorar',
+} as const;
 export type StartChoice = keyof typeof START_PLACES;
 const START_COOKIE = 'wapsell_inicio';
 

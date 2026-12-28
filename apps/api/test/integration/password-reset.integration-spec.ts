@@ -235,6 +235,47 @@ describe('Password reset', () => {
       expect(await bcrypt.compare('una-para-las-dos', usuario.passwordHash as string)).toBe(true);
     });
 
+    // SSD-IAM-003 (BR-IAM3-006): each app's link changes only that app's account.
+    it('with the app that asks, changes only that app\'s account, linking to its own site', async () => {
+      const t0 = new Date('2030-02-07T10:00:00Z');
+      const both = `ambas-${tag}@example.test`;
+      const work = await prisma.usuario.create({
+        data: {
+          businessId: empresaId,
+          nombre: 'Ambas',
+          email: both,
+          rol: 'VENDEDOR',
+          activo: true,
+          passwordHash: await bcrypt.hash('vieja-clave-123', 4),
+        },
+      });
+      const buyer = await newBuyer(both);
+      const worksWith = async (password: string) =>
+        bcrypt.compare(
+          password,
+          (await prisma.usuario.findUniqueOrThrow({ where: { id: work.id } })).passwordHash as string,
+        );
+      const saved = process.env.BUSINESS_WEB_URL;
+      process.env.BUSINESS_WEB_URL = 'https://negocios.example.test';
+      try {
+        await service.requestReset(both, t0, 'negocios');
+        expect(sent[0].html).toContain('https://negocios.example.test/es/auth/nueva-contrasena');
+        await service.resetPassword(tokenFrom(sent[0].html), 'clave-negocio-1', minutes(t0, 5));
+        expect(await worksWith('clave-negocio-1')).toBe(true);
+        expect(await signsInWith(buyer, 'vieja-clave-123')).toBe(true);
+
+        sent.length = 0;
+        await service.requestReset(both, minutes(t0, 10), 'clientes');
+        expect(sent[0].html).not.toContain('negocios.example.test');
+        await service.resetPassword(tokenFrom(sent[0].html), 'clave-compra-2', minutes(t0, 15));
+        expect(await signsInWith(buyer, 'clave-compra-2')).toBe(true);
+        expect(await worksWith('clave-negocio-1')).toBe(true);
+      } finally {
+        if (saved === undefined) delete process.env.BUSINESS_WEB_URL;
+        else process.env.BUSINESS_WEB_URL = saved;
+      }
+    });
+
     it('reaches whoever was removed from a team, and only their account to buy', async () => {
       const t0 = new Date('2030-02-05T10:00:00Z');
       const buyer = await newBuyer(inactiveEmail);
