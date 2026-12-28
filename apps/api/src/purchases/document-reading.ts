@@ -12,7 +12,15 @@ export const MAX_READ_LINES = 120;
 export const READING_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['legible', 'preciosSinIva', 'total', 'encabezado', 'renglones'],
+  required: [
+    'legible',
+    'preciosSinIva',
+    'total',
+    'impuestosInternos',
+    'percepciones',
+    'encabezado',
+    'renglones',
+  ],
   properties: {
     legible: { type: 'boolean' },
     encabezado: {
@@ -29,6 +37,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
         'nombreEmisor',
         'cuitReceptor',
         'cae',
+        'caeVencimiento',
       ],
       properties: {
         tipo: {
@@ -46,10 +55,13 @@ export const READING_SCHEMA: Record<string, unknown> = {
         nombreEmisor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         cuitReceptor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         cae: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        caeVencimiento: { anyOf: [{ type: 'string' }, { type: 'null' }] },
       },
     },
     preciosSinIva: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
     total: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    impuestosInternos: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    percepciones: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     renglones: {
       type: 'array',
       items: {
@@ -63,6 +75,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
           'precioUnitario',
           'alicuotaIva',
           'importe',
+          'impuestoInterno',
         ],
         properties: {
           codigo: { anyOf: [{ type: 'string' }, { type: 'null' }] },
@@ -72,6 +85,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
           precioUnitario: { anyOf: [{ type: 'number' }, { type: 'null' }] },
           alicuotaIva: { anyOf: [{ type: 'number' }, { type: 'null' }] },
           importe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          impuestoInterno: { anyOf: [{ type: 'number' }, { type: 'null' }] },
         },
       },
     },
@@ -90,6 +104,7 @@ Para cada renglón devolvé:
 - precioUnitario: el precio unitario impreso, como número.
 - alicuotaIva: la alícuota de IVA del renglón si está impresa (21, 10.5, 27, 5, 2.5 o 0), si no null.
 - importe: el importe del renglón impreso, como número.
+- impuestoInterno: los impuestos internos del renglón si están impresos en el renglón (columna "Imp. Int." o "I.I."), como importe del renglón; si no, null.
 
 Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
 - tipo: FACTURA, REMITO, NOTA_CREDITO o NOTA_DEBITO.
@@ -100,15 +115,18 @@ Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
 - cuitEmisor: el CUIT de quien EMITE el comprobante (el vendedor, arriba, junto a su razón social), solo los 11 dígitos. NUNCA el CUIT del cliente o destinatario ("Señor/es", "Cliente", "Razón social del comprador").
 - nombreEmisor: la razón social o el nombre de quien emite, no el de una marca del logo.
 - cuitReceptor: el CUIT del cliente o destinatario, solo los 11 dígitos.
-- cae: el número de CAE o CAEA si está impreso.
+- cae: el número de CAE o CAEA si está impreso (14 dígitos).
+- caeVencimiento: la fecha de vencimiento del CAE como AAAA-MM-DD ("Fecha Vto. CAE").
 
 Además:
 - total: el total del comprobante, como número, o null si no se ve.
+- impuestosInternos: el total de impuestos internos del pie del comprobante, como número; 0 si figura en cero; null si no figura.
+- percepciones: la suma de todas las percepciones del pie (IVA, Ingresos Brutos, RG 5329 u otras), como número; 0 si figuran en cero; null si no figura ninguna.
 - preciosSinIva: true si los precios de los renglones son sin IVA (factura A o columna "neto"), false si incluyen IVA, null si no se sabe.
 - legible: false si la imagen no es un comprobante o no se pueden leer los renglones.
 
 Los números en Argentina usan coma decimal y punto de miles ("1.234,50" es 1234.5): devolvelos como número JSON.
-No inventes renglones ni valores: si algo no se lee, usá null. No incluyas subtotales, percepciones, descuentos generales ni el total como renglones.`;
+No inventes renglones ni valores: si algo no se lee, usá null. No incluyas subtotales, percepciones, impuestos internos, descuentos generales ni el total como renglones.`;
 
 export interface ReadLine {
   codigo: string | null;
@@ -118,6 +136,7 @@ export interface ReadLine {
   precioUnitario: number | null;
   alicuotaIva: number | null;
   importe: number | null;
+  impuestoInterno: number | null;
 }
 
 /** What the header says, checked: each value is null unless it fits (D-DOC-05, BR-DOC-001). */
@@ -132,6 +151,7 @@ export interface ReadHeader {
   nombreEmisor: string | null;
   cuitReceptor: string | null;
   cae: string | null;
+  caeVencimiento: string | null;
 }
 
 export interface Reading {
@@ -139,6 +159,8 @@ export interface Reading {
   encabezado: ReadHeader;
   preciosSinIva: boolean | null;
   total: number | null;
+  impuestosInternos: number | null;
+  percepciones: number | null;
   renglones: ReadLine[];
 }
 
@@ -185,6 +207,7 @@ export function cleanHeader(value: unknown): ReadHeader {
     nombreEmisor: text(h.nombreEmisor, 120) || null,
     cuitReceptor: cuitOf(h.cuitReceptor),
     cae: /^\d{14}$/.test(cae) ? cae : null,
+    caeVencimiento: day(h.caeVencimiento),
   };
 }
 
@@ -225,6 +248,7 @@ export function cleanReading(output: unknown): Reading {
       precioUnitario: amount(r.precioUnitario, 2),
       alicuotaIva: rate,
       importe: amount(r.importe, 2),
+      impuestoInterno: amount(r.impuestoInterno, 2),
     });
   }
   return {
@@ -232,6 +256,8 @@ export function cleanReading(output: unknown): Reading {
     encabezado: cleanHeader(raw.encabezado),
     preciosSinIva: typeof raw.preciosSinIva === 'boolean' ? raw.preciosSinIva : null,
     total: amount(raw.total, 2),
+    impuestosInternos: amount(raw.impuestosInternos, 2),
+    percepciones: amount(raw.percepciones, 2),
     renglones,
   };
 }

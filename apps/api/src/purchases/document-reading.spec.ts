@@ -12,6 +12,7 @@ const NO_HEADER = {
   nombreEmisor: null,
   cuitReceptor: null,
   cae: null,
+  caeVencimiento: null,
 };
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
@@ -50,6 +51,8 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       encabezado: NO_HEADER,
       preciosSinIva: true,
       total: 12345.68,
+      impuestosInternos: null,
+      percepciones: null,
       renglones: [
         {
           codigo: '4432',
@@ -59,6 +62,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
           precioUnitario: 1500.5,
           alicuotaIva: 21,
           importe: 4501.5,
+          impuestoInterno: null,
         },
         {
           codigo: null,
@@ -68,6 +72,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
           precioUnitario: null,
           alicuotaIva: null,
           importe: null,
+          impuestoInterno: null,
         },
       ],
     });
@@ -84,6 +89,8 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       encabezado: NO_HEADER,
       preciosSinIva: null,
       total: null,
+      impuestosInternos: null,
+      percepciones: null,
       renglones: [],
     });
     const many = Array.from({ length: MAX_READ_LINES + 10 }, (_, i) => ({
@@ -106,6 +113,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
         nombreEmisor: '  Junival   SRL ',
         cuitReceptor: '20-12345678-0',
         cae: 'CAE 7612 3456 7890 12',
+        caeVencimiento: '2026-08-01',
       }),
     ).toEqual({
       tipo: 'FACTURA',
@@ -120,6 +128,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       // A wrong check digit: a misread CUIT never finds a supplier.
       cuitReceptor: null,
       cae: '76123456789012',
+      caeVencimiento: '2026-08-01',
     });
     expect(
       cleanHeader({ tipo: 'TICKET', letra: 'Z', puntoVenta: 0, numero: 1.5, fecha: '10/12/26' }),

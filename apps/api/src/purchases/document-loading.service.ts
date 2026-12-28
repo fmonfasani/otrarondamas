@@ -102,10 +102,14 @@ export function lineCost(
   rate: number,
   printedWithoutIva: boolean,
   rule: CostRule,
+  internalTax = 0,
 ): { costo: Prisma.Decimal; bruto: Prisma.Decimal } {
   const factor = D(1).plus(D(rate).dividedBy(100));
-  const bruto = printedWithoutIva ? D(price).times(factor) : D(price);
-  const costo = rule === 'NETO' ? bruto.dividedBy(factor) : bruto;
+  const printed = printedWithoutIva ? D(price).times(factor) : D(price);
+  // Internal taxes are not recovered by anyone: they are cost under either rule, and IVA does
+  // not apply over them on the document.
+  const bruto = printed.plus(internalTax);
+  const costo = (rule === 'NETO' ? printed.dividedBy(factor) : printed).plus(internalTax);
   const four = (v: Prisma.Decimal) => v.toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
   return { costo: four(costo), bruto: four(bruto) };
 }
@@ -304,6 +308,7 @@ export class DocumentLoadingService {
         l.alicuotaIva ?? 21,
         !!dto.preciosSinIva,
         rule,
+        l.impuestoInterno ?? 0,
       );
       return { ...l, costoUnitario: costo.toNumber(), bruto: bruto.toNumber() };
     });
@@ -429,6 +434,10 @@ export class DocumentLoadingService {
       const shortageReason = faltante.isZero()
         ? null
         : `No llegó mercadería por $${faltante.toFixed(2)}`;
+      // Perceptions are owed with the document but are no goods' cost: they explain the difference.
+      const perceptionReason = dto.percepciones
+        ? `Percepciones por $${money(D(dto.percepciones)).toFixed(2)}`
+        : null;
       const document = await this.documents.createWithin(
         tx,
         companyId,
@@ -442,8 +451,12 @@ export class DocumentLoadingService {
           vencimiento: dto.vencimiento,
           importe: dto.importe,
           cae: dto.cae,
+          caeVencimiento: dto.caeVencimiento,
+          impuestosInternos: dto.impuestosInternos,
+          percepciones: dto.percepciones,
           sinAutorizacion: dto.sinAutorizacion,
-          motivo: [shortageReason, dto.motivo].filter(Boolean).join('. ') || undefined,
+          motivo:
+            [shortageReason, perceptionReason, dto.motivo].filter(Boolean).join('. ') || undefined,
           notas: dto.notas,
           compras: [{ compraId: purchase.id, importeAplicado: applied.toNumber() }],
         },

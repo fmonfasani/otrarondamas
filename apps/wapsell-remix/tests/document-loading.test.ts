@@ -20,6 +20,8 @@ import {
   DOC_MAX_PHOTOS,
   DOC_UPLOAD_BUDGET_BYTES,
   addPhotos,
+  internalTaxes,
+  keptCost,
   uploadProblem,
   quantityLabel,
   withFormat,
@@ -36,6 +38,9 @@ const header: DraftHeader = {
   vencimiento: '',
   importe: '1.000,00',
   cae: '',
+  caeVencimiento: '',
+  impuestosInternos: '',
+  percepciones: '',
   sinAutorizacion: false,
   preciosSinIva: false,
   motivo: '',
@@ -359,5 +364,85 @@ describe('document photos taken on a phone', () => {
     expect(uploadProblem([4 * mb, 4 * mb, 4 * mb])).toBe(
       'Las fotos pesan 12,0 MB y entran hasta 9,0 MB juntas. Sacá alguna, o subí el PDF más liviano.',
     );
+  });
+});
+
+describe('internal taxes and perceptions (Delinter «A»)', () => {
+  const delinter = { ...header, preciosSinIva: true, importe: '273.821,02', impuestosInternos: '28.197,30', percepciones: '' };
+  const brahma = line(1, { productoId: 'p-brahma', cantidad: '8', costo: '25374,35' });
+
+  it('spreads the foot total over the lines without their own, per unit', () => {
+    const taxes = internalTaxes(delinter, [brahma]);
+    expect(taxes.get(1)).toBeCloseTo(3524.6625, 4);
+  });
+
+  it('keeps the line printed one and spreads only what is left', () => {
+    const lines = [line(1, { cantidad: '2', costo: '100', impuestoInterno: '10' }), line(2, { cantidad: '4', costo: '50' })];
+    const taxes = internalTaxes({ impuestosInternos: '60' }, lines);
+    expect(taxes.get(1)).toBe(10);
+    expect(taxes.get(2)).toBe(10);
+  });
+
+  it('adds them to the cost kept, outside the IVA', () => {
+    expect(keptCost(brahma, true, 'CON_IVA', 3524.6625)).toBeCloseTo(34227.626, 4);
+    expect(keptCost(brahma, true, 'NETO', 3524.6625)).toBeCloseTo(28899.0125, 4);
+  });
+
+  it('sends each line its internal tax and the foot amounts', () => {
+    const result = loadBodyFrom({ ...delinter, percepciones: '1.000', cae: '76123456789012', caeVencimiento: '2026-08-01' }, [brahma], () => false);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.body).toMatchObject({
+      impuestosInternos: 28197.3,
+      percepciones: 1000,
+      cae: '76123456789012',
+      caeVencimiento: '2026-08-01',
+      renglones: [{ productoId: 'p-brahma', costoUnitario: 25374.35, impuestoInterno: 3524.6625 }],
+    });
+  });
+
+  it('does not send a CAE due date without a CAE, and checks the amounts', () => {
+    const noCae = loadBodyFrom({ ...delinter, caeVencimiento: '2026-08-01' }, [brahma], () => false);
+    if (!noCae.ok) throw new Error(noCae.message);
+    expect(noCae.body).not.toHaveProperty('caeVencimiento');
+    expect(loadBodyFrom({ ...delinter, percepciones: '-5' }, [brahma], () => false)).toEqual({
+      ok: false,
+      message: 'Revisá las percepciones.',
+    });
+  });
+});
+
+describe('the date read from the photo', () => {
+  const reading = {
+    preciosSinIva: true,
+    total: 273821.02,
+    impuestosInternos: 28197.3,
+    percepciones: 0,
+    encabezado: {
+      tipo: 'FACTURA' as const,
+      letra: 'A',
+      puntoVenta: 8,
+      numero: 10294,
+      fecha: '2026-12-07',
+      vencimiento: null,
+      cuitEmisor: null,
+      nombreEmisor: null,
+      cuitReceptor: null,
+      cae: '76123456789012',
+      caeVencimiento: '2026-12-17',
+    },
+    renglones: [],
+    lectura: { proveedor: 'anthropic', modelo: 'm', cupoRestante: 1 },
+  };
+
+  it('replaces today with the printed date when the number is blank or the same', () => {
+    const today = { ...header, numero: '', fecha: '2026-12-28', importe: '' };
+    expect(headerFromReading(today, reading)).toMatchObject({
+      fecha: '2026-12-07',
+      numero: '0008-00010294',
+      caeVencimiento: '2026-12-17',
+      impuestosInternos: '28197,3',
+    });
+    expect(headerFromReading({ ...today, numero: '8-10294' }, reading).fecha).toBe('2026-12-07');
+    expect(headerFromReading({ ...today, numero: '0001-00000001' }, reading).fecha).toBe('2026-12-28');
   });
 });

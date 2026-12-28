@@ -171,6 +171,44 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ desdeDocumento: true, familiaId: 'f-1', subtipoId: 'u-1', costo: 70, precioMinorista: 120 });
   });
 
+  it('a category and subcategory typed while making the product are made first (OR-B4-028)', async () => {
+    const api = stubApi();
+    const hierarchy = {
+      familias: [{ id: 'f-2', nombre: 'Cervezas', prefijo: 'CER' }],
+      subfamilias: [
+        { id: 's-2', nombre: 'General', prefijo: 'GEN', familiaId: 'f-2' },
+        { id: 's-3', nombre: 'Retornables', prefijo: 'RET', familiaId: 'f-2' },
+      ],
+      tipos: [{ id: 't-3', nombre: 'General', prefijo: 'GEN', subfamiliaId: 's-3' }],
+      subtipos: [{ id: 'u-3', nombre: 'General', prefijo: 'GEN', tipoId: 't-3' }],
+    };
+    api.mockImplementation(async (url: string) => {
+      if (url.endsWith('/catalogo/jerarquia')) return ok(hierarchy);
+      if (url.endsWith('/catalogo/categorias')) return ok({ id: 'f-2', subfamilias: [{ id: 's-2' }] });
+      if (url.endsWith('/catalogo/categorias/f-2/subcategorias')) return ok({ id: 's-3' });
+      return ok({ producto: { id: 'p-10', nombre: 'Brahma x12', codigoInterno: 'CER-1', costo: '34227', controlaVencimiento: false } });
+    });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [
+      ['intent', 'create'],
+      ['linea', '1'],
+      ['claveIdempotencia', '8f6f0b8e-1d7a-4c51-9b51-0f3a2f8d1e12'],
+      ['nombre', 'Brahma x12'],
+      ['subfamiliaId', ''],
+      ['nuevaCategoria', 'Cervezas'],
+      ['nuevaSubcategoria', 'Retornables'],
+      ['unidadBase', 'UNIDAD'],
+      ['costo', '34227'],
+      ['precioMinorista', '45000'],
+      ['controlaVencimiento', 'false'],
+      ['crearQr', 'false'],
+    ]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'create', categoriaNueva: 'Cervezas › Retornables' });
+    const urls = api.mock.calls.map((call) => String(call[0]));
+    expect(urls.indexOf('http://api.test/catalogo/categorias')).toBeLessThan(urls.indexOf('http://api.test/catalogo/categorias/f-2/subcategorias'));
+    const sent = api.mock.calls.find((call) => String(call[0]).endsWith('/catalogo/productos/alta-rapida'));
+    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ familiaId: 'f-2', subfamiliaId: 's-3', subtipoId: 'u-3' });
+  });
+
   it('E2: the documents tab asks whether AI is on; the photos are read for their supplier', async () => {
     const api = stubApi();
     api.mockImplementation(async (url: string) =>
