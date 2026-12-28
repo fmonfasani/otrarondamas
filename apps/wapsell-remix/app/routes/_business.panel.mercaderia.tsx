@@ -46,7 +46,7 @@ import {
   type ProductPhoto,
 } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
-import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
+import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Productos · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -229,8 +229,8 @@ export default function MercaderiaPage() {
 
   if (!data.available) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Productos</h1>
+      <div className="ws-page ws-page--wide">
+        <PageHeader eyebrow={layout?.user.empresaNombre} title="Productos" />
         <p className="ws-alert" role="alert">No pudimos cargar la mercadería. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -253,51 +253,52 @@ export default function MercaderiaPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Productos</h1>
-          <p className="ws-page__lead">
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Productos"
+        lead={
+          <>
             {data.total} {data.total === 1 ? 'producto' : 'productos'}
             {statusLabel ? ` ${statusLabel}` : ''}
             {categoryName ? ` en ${categoryName}` : ''}. Tu tienda muestra {data.published} de {data.activeCount}{' '}
             {data.activeCount === 1 ? 'producto activo' : 'productos activos'}.
-          </p>
-        </div>
-        <div className="ws-page__actions">
-          {hasCategories && data.activeCount > 0 && (
-            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/ofertas">
-              <Tag size={16} aria-hidden="true" /> Ofertas
-            </Link>
-          )}
-          {can.changePrices && hasCategories && data.activeCount > 0 && (
-            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/precios">
-              <Percent size={16} aria-hidden="true" /> Actualizar precios
-            </Link>
-          )}
-          {can.createProducts && data.activeCount > 0 && (
-            <a className="ws-button ws-button--outline ws-button--auto" href="/panel/mercaderia/exportar" download>
-              <Download size={16} aria-hidden="true" /> Exportar Excel
-            </a>
-          )}
-          {can.createProducts && can.changePrices && (
-            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/catalogo-base">
-              <Library size={16} aria-hidden="true" /> Catálogos base
-            </Link>
-          )}
-          {can.createProducts && hasCategories && (
-            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/importar">
-              <FileSpreadsheet size={16} aria-hidden="true" /> Importar Excel
-            </Link>
-          )}
-          {can.createProducts && hasCategories && (
-            <Link className="ws-button ws-button--outline ws-button--auto" to={hrefWith({ nuevo: '1', p: null })}>
-              <Plus size={16} aria-hidden="true" /> Carga manual
-            </Link>
-          )}
-        </div>
-      </div>
-      <SectionTabs />
+          </>
+        }
+        action={
+          <>
+            {hasCategories && data.activeCount > 0 && (
+              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/ofertas">
+                <Tag size={16} aria-hidden="true" /> Ofertas
+              </Link>
+            )}
+            {can.changePrices && hasCategories && data.activeCount > 0 && (
+              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/precios">
+                <Percent size={16} aria-hidden="true" /> Actualizar precios
+              </Link>
+            )}
+            {can.createProducts && data.activeCount > 0 && (
+              <a className="ws-button ws-button--outline ws-button--auto" href="/panel/mercaderia/exportar" download>
+                <Download size={16} aria-hidden="true" /> Exportar Excel
+              </a>
+            )}
+            {can.createProducts && can.changePrices && (
+              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/catalogo-base">
+                <Library size={16} aria-hidden="true" /> Catálogos base
+              </Link>
+            )}
+            {can.createProducts && hasCategories && (
+              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/importar">
+                <FileSpreadsheet size={16} aria-hidden="true" /> Importar Excel
+              </Link>
+            )}
+            {can.createProducts && hasCategories && (
+              <Link className="ws-button ws-button--outline ws-button--auto" to={hrefWith({ nuevo: '1', p: null })}>
+                <Plus size={16} aria-hidden="true" /> Carga manual
+              </Link>
+            )}
+          </>
+        }
+      />
       {/* SSD-CAT-ALTA-001 D-ALTA-02 A: the quick create comes first, before the numbers. */}
       {can.createProducts && (
         <Link className="ws-card ws-new-product" to="/panel/mercaderia/nuevo">
