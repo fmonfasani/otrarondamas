@@ -912,6 +912,8 @@ UAT-IAM-001..010 de v0.1 se conservan (flujo principal, sin permiso, otro negoci
 
 Heredadas: OR-B4-006, 008, 024..027, 033, 060; AUTH-04; D-RED-03; D-IAM2-01..06 (IAM-002 §13, sin cambios).
 
+**2026-12-28 — Una app, una sesión (SSD-IAM-003):** D-IAM3-01..04 aprobadas por el Owner. Cada app tiene su propio sitio, ingreso y sesión: Wapsell Negocios en `negocios.wapsell.com` (solo cuentas de trabajo) y Wapsell en `app.wapsell.com` (solo compradores). Reemplaza la parte de «Login por rol» (2026-11-26) que abría las dos cosas con una sola clave (IAM-V05) y el ingreso único de ADR-IDN-008. SSD-IAM-002 sigue vigente: una persona = un `User`.
+
 Nuevas, **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |

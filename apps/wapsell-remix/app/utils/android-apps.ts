@@ -31,8 +31,16 @@ const APPS: { packageName: string; fingerprints: string[] }[] = [
   { packageName: 'com.wapsell.negocios', fingerprints: [PLAY_KEY_NEGOCIOS, UPLOAD_KEY] },
 ];
 
-export function androidAssetLinks(apps = APPS) {
+/** SSD-IAM-003 — the app each site belongs to, once Wapsell Negocios has its own site. */
+export const SITE_APP = { clientes: 'com.wapsell.app', negocios: 'com.wapsell.negocios' } as const;
+
+/**
+ * The statements a site publishes. With the two sites separated, each one names only its own
+ * app: Wapsell Negocios never opens the customers' site as if it were its own, nor the other way.
+ */
+export function androidAssetLinks(apps = APPS, only?: string) {
   return apps
+    .filter((app) => !only || app.packageName === only)
     .filter((app) => app.fingerprints.length > 0)
     .map((app) => ({
       relation: ['delegate_permission/common.handle_all_urls'],

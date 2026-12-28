@@ -19,6 +19,7 @@ import { ActivateInvitationDto } from './dto/activate-invitation.dto';
 import { CreateWholesaleInvitationDto } from './dto/create-wholesale-invitation.dto';
 import { claimStaffUser } from '../auth/person';
 import { ActivateWholesaleInvitationDto } from './dto/activate-wholesale-invitation.dto';
+import { businessWebUrl } from '../common/web-sites';
 
 // The invitation stops being valid after 7 days — an old or leaked link
 // must not remain usable indefinitely. Fixed for now (not configurable via
@@ -126,7 +127,8 @@ export class InvitationsService {
    */
   private async sendInvitation(companyId: string, email: string, role: string, token: string) {
     // The panel's activation page. Same base URL as the password-reset link.
-    const activationLink = new URL('/es/auth/activar', webAppUrl());
+    // SSD-IAM-003: someone joining a team activates on Wapsell Negocios' site.
+    const activationLink = new URL('/es/auth/activar', businessWebUrl(webAppUrl()));
     activationLink.searchParams.set('token', token);
     const business = await this.prisma.empresa.findUnique({
       where: { id: companyId },

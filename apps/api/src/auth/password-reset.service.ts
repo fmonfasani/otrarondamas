@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { businessWebUrl } from '../common/web-sites';
 
 /** Lifetime of a recovery link. */
 export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -83,7 +84,9 @@ export class PasswordResetService {
       }
     });
 
-    const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    const customers = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    // SSD-IAM-003: a work account changes its password on Wapsell Negocios' site.
+    const base = work ? businessWebUrl(customers) : customers;
     const sent = await this.email.send(
       person.email,
       'Recupera tu acceso a Wapsell',
@@ -140,7 +143,10 @@ export class PasswordResetService {
         },
       }),
     ]);
-    const base = (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+    // SSD-IAM-003: the new business's owner starts on Wapsell Negocios' site.
+    const base = businessWebUrl(
+      (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, ''),
+    );
     const link = `${base}/es/auth/nueva-contrasena?token=${encodeURIComponent(token)}`;
     const sent = await this.email.send(
       usuario.email,

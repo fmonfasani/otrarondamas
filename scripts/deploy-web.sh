@@ -91,6 +91,12 @@ INTERNAL_API_URL="http://${API_CONTAINER}:3000" # NOSONAR (S5332) private Docker
   if docker exec "$API_CONTAINER" printenv FACEBOOK_LOGIN_ENABLED 2>/dev/null | grep -qx '1'; then
     printf 'FACEBOOK_LOGIN_ENABLED=1\n'
   fi
+  # SSD-IAM-003: Wapsell Negocios' own site. One switch for both: the API's BUSINESS_WEB_URL
+  # (an https origin only); without it, a single site as before.
+  BUSINESS_SITE="$(docker exec "$API_CONTAINER" printenv BUSINESS_WEB_URL 2>/dev/null || true)"
+  if [[ "$BUSINESS_SITE" =~ ^https://[a-z0-9.-]+$ ]]; then
+    printf 'BUSINESS_SITE_URL=%s\n' "$BUSINESS_SITE"
+  fi
 } > "$ENV_FILE"
 
 log "4/5 isolated boot test"

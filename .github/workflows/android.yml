@@ -26,6 +26,8 @@ env:
   GRADLE_VERSION: '9.9.4'
   GRADLE_SHA256: 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b'
   ANDROID_VERSION_CODE: ${{ github.run_number }}
+  # SSD-IAM-003: Wapsell Negocios' own site (repository variable); empty = the shared site.
+  WAPSELL_NEGOCIOS_SITE: ${{ vars.WAPSELL_NEGOCIOS_SITE }}
 
 jobs:
   prueba:

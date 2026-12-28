@@ -13,6 +13,7 @@ import { EmailService } from '../email/email.service';
 import type { BusinessContext } from '../business-context/business-context.types';
 import { notificationPreview } from './messaging.service';
 import { PerformanceCollector } from '../performance/performance.collector';
+import { businessWebUrl } from '../common/web-sites';
 
 /**
  * E3 (messaging like WhatsApp) — alerts that reach a team member with Wapsell closed.
@@ -686,7 +687,8 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       businessName: business?.nombre ?? 'tu negocio',
       unread: alert.unread,
       preview: notificationPreview(newest),
-      link: `${webAppUrl()}/panel/mensajes?c=${alert.conversationId}`,
+      // SSD-IAM-003: the panel is on Wapsell Negocios' site.
+      link: `${businessWebUrl(webAppUrl())}/panel/mensajes?c=${alert.conversationId}`,
       afterMinutes: minutes(alertAfterMs()),
     });
     return this.email.send(user.email, mail.subject, mail.html);
