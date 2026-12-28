@@ -3,7 +3,7 @@ import { useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { loadAuditPage } from '~/services/audit.server';
 import { auditQuery } from '~/utils/audit';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { AuditEntries, AuditPager } from '~/components/panel/AuditEntries';
 
 export const meta: MetaFunction = () => [{ title: 'Actividad · Mercadería · Wapsell' }];
@@ -25,18 +25,15 @@ export default function MercaderiaActividad() {
   const pageHref = (page: number) => `?${auditQuery(search, { page: String(page) })}`;
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">MERCADERÍA</p>
-          <h1 className="ws-page__title">Actividad</h1>
-          <p className="ws-page__lead">
-            {list?.todo
-              ? 'Qué cambió en la mercadería y quién lo hizo: productos, precios, categorías y packs.'
-              : 'Lo que cambiaste vos en la mercadería. El Owner ve los cambios de todo el equipo.'}
-          </p>
-        </div>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="MERCADERÍA"
+        title="Actividad"
+        lead={
+          list?.todo
+            ? 'Qué cambió en la mercadería y quién lo hizo: productos, precios, categorías y packs.'
+            : 'Lo que cambiaste vos en la mercadería. El Owner ve los cambios de todo el equipo.'
+        }
+      />
 
       {error && (
         <p className="ws-alert" role="alert">
