@@ -1,0 +1,136 @@
+name: E2E Compras
+
+# SSD-PROC-001 §37.3 step 8 (UAT-PROC-001): the purchase flow in the panel, end to end, with
+# Playwright. The job starts its own PostgreSQL, API and panel on this runner, with the same
+# database roles as production (ADR-DAT-019); it never reaches a shared or production database.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'apps/wapsell-remix/**'
+      - '.github/workflows/e2e-compras.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-compras-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compras:
+    name: E2E Compras (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_DB: otrarondamas
+          # The database lives only inside this job's runner, reachable from localhost alone.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5500:5432
+        options: >-
+          --health-cmd "pg_isready -U user -d otrarondamas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      GOOGLE_CLIENT_ID: e2e-ci-only-client-id
+      GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
+      AUTHZ_ENGINE_MODE: enforce
+      E2E_OWNER_EMAIL: dueno-e2e@example.test
+      E2E_BASE_URL: http://localhost:3400
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/wapsell-remix/package-lock.json
+
+      - name: Install API dependencies
+        run: npm ci --ignore-scripts --workspace=@otrarondamas/api --include-workspace-root
+      - name: Generate Prisma Client and build the API
+        run: |
+          npm run prisma:generate --workspace=@otrarondamas/api
+          npm run build --workspace=@otrarondamas/api
+      - name: Install panel dependencies and build the panel
+        working-directory: apps/wapsell-remix
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+
+      # Random passwords per run, masked in the logs (the database lives only for this job).
+      - name: Database roles, migrations and privileges
+        run: |
+          db="localhost:5500/otrarondamas?schema=public"
+          for role in owner app system; do
+            pw="$(openssl rand -hex 16)"
+            echo "::add-mask::$pw"
+            export "WAPSELL_${role^^}_PW=$pw"
+          done
+          owner_pw="$(openssl rand -hex 16)"
+          jwt="$(openssl rand -hex 32)"
+          google="$(openssl rand -hex 16)"
+          for value in "$owner_pw" "$jwt" "$google"; do echo "::add-mask::$value"; done
+          {
+            echo "JWT_SECRET=${jwt}"
+            echo "GOOGLE_CLIENT_SECRET=${google}"
+            echo "DATABASE_URL=postgresql://wapsell_app:${WAPSELL_APP_PW}@${db}"
+            echo "SYSTEM_DATABASE_URL=postgresql://wapsell_system:${WAPSELL_SYSTEM_PW}@${db}"
+            echo "OWNER_DATABASE_URL=postgresql://wapsell_owner:${WAPSELL_OWNER_PW}@${db}"
+            echo "E2E_OWNER_PASSWORD=${owner_pw}"
+          } >> "$GITHUB_ENV"
+          psql -h localhost -p 5500 -U user -d otrarondamas -v ON_ERROR_STOP=1 -f apps/api/prisma/db-roles/roles.sql
+          export DATABASE_URL="postgresql://wapsell_owner:${WAPSELL_OWNER_PW}@${db}"
+          ./node_modules/.bin/prisma migrate deploy --schema apps/api/prisma/schema.prisma
+          ./node_modules/.bin/prisma db execute --schema apps/api/prisma/schema.prisma --file apps/api/prisma/db-roles/grants.sql
+
+      - name: Seed the business the test starts from
+        working-directory: apps/api
+        run: node --loader ./esm-loader.mjs test/e2e/seed-compras.mjs
+
+      # The owner signs in with the password alone while the test runs: MFA_PAUSED_UNTIL is honoured
+      # up to 45 days ahead (OR-B4-044), and this job's API lives only for the job.
+      - name: Start the API and the panel
+        run: |
+          export MFA_PAUSED_UNTIL="$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)"
+          (cd apps/api && PORT=3300 nohup node --loader ./esm-loader.mjs dist/src/main.js > ../../api.log 2>&1 &)
+          (cd apps/wapsell-remix && API_BASE_URL=http://127.0.0.1:3300 SESSION_SECRET="$(openssl rand -hex 24)" PORT=3400 NODE_ENV=production nohup ./node_modules/.bin/react-router-serve ./build/server/index.js > ../../panel.log 2>&1 &)
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3300/health && curl -s -o /dev/null http://localhost:3400/; then exit 0; fi
+            sleep 2
+          done
+          echo "::error::The API or the panel did not start"; tail -50 api.log panel.log; exit 1
+
+      - name: Install Chromium for Playwright
+        working-directory: apps/wapsell-remix
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run the purchase flow
+        working-directory: apps/wapsell-remix
+        run: ./node_modules/.bin/playwright test -c playwright.compras.config.ts
+
+      - name: Server logs
+        if: failure()
+        run: tail -100 api.log panel.log
+
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-compras
+          path: |
+            apps/wapsell-remix/playwright-report-compras
+            apps/wapsell-remix/test-results
+          retention-days: 7
