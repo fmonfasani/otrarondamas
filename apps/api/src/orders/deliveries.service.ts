@@ -161,9 +161,10 @@ export class DeliveriesService {
         id: order.id,
         numero: order.numero,
         estado: order.estado,
-        // The customer's name and phone only while the courier carries it.
+        // The customer's name while the courier carries it; SSD-FUL-001 D-FUL-06 A: the phone
+        // only once they are on the way (EN_CAMINO), not while the order waits to leave.
         cliente: order.Cliente?.nombre ?? null,
-        telefono: order.Cliente?.telefono ?? null,
+        telefono: order.estado === 'EN_CAMINO' ? (order.Cliente?.telefono ?? null) : null,
         direccion: order.direccionEntrega,
         indicaciones: order.indicacionesEntrega,
         destino:

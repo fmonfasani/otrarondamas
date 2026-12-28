@@ -197,12 +197,13 @@ describe('P25 — repartidores', () => {
       recorrido: [],
     });
 
-    // Martín sees it with the customer's phone; never the code.
+    // Martín sees where it goes; the customer's phone only once he is on the way (D-FUL-06 A),
+    // never the code.
     const mine = await as('martin', 'get', '/entregas/mias').expect(200);
     const job = mine.body.entregas.find((e: { id: string }) => e.id === order.id);
     expect(job).toMatchObject({
       estado: 'ASIGNADO',
-      telefono: '341 555-0101',
+      telefono: null,
       direccion: 'Av. Pellegrini 1234',
       intentosRestantes: 5,
     });
@@ -249,6 +250,10 @@ describe('P25 — repartidores', () => {
       id: order.id,
       estado: 'EN_CAMINO',
     });
+    const onTheWay = (await as('martin', 'get', '/entregas/mias').expect(200)).body.entregas.find(
+      (e: { id: string }) => e.id === order.id,
+    );
+    expect(onTheWay).toMatchObject({ estado: 'EN_CAMINO', telefono: '341 555-0101' });
     expect(
       (await prisma.pedido.findUniqueOrThrow({ where: { id: order.id } })).salioAt,
     ).toBeTruthy();
