@@ -20,6 +20,8 @@ import type { LoadSupplierDocumentDto, MatchLineDto } from './dto/load-supplier-
 const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
 const money = (value: Prisma.Decimal) => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
+type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
+
 const PRODUCT_VIEW = {
   id: true,
   nombre: true,
@@ -27,6 +29,8 @@ const PRODUCT_VIEW = {
   costo: true,
   controlaVencimiento: true,
 } as const;
+
+type MatchedProduct = Prisma.ProductoGetPayload<{ select: typeof PRODUCT_VIEW }>;
 
 /** Words of a printed description worth searching by: three letters or more, no units. */
 export function searchWords(description: string): string[] {
@@ -148,71 +152,72 @@ export class DocumentLoadingService {
     const supplier = await db.proveedor.findUnique({ where: { id: supplierId } });
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const codes = [...new Set(lines.map((l) => l.codigo?.trim()).filter((c): c is string => !!c))];
-    const links = codes.length
-      ? await db.productoProveedor.findMany({
-          where: {
-            proveedorId: supplierId,
-            OR: codes.map((c) => ({
-              codigoProveedor: { equals: c, mode: 'insensitive' as const },
-            })),
-          },
-          select: { codigoProveedor: true, Producto: { select: PRODUCT_VIEW } },
-        })
-      : [];
-    const identifiers = codes.length
-      ? await db.identificadorProducto.findMany({
-          where: {
-            tipo: 'PROVEEDOR',
-            proveedorId: supplierId,
-            activo: true,
-            valor: { in: codes.map((c) => c.toUpperCase()) },
-          },
-          select: { valor: true, Producto: { select: PRODUCT_VIEW } },
-        })
-      : [];
-    const bySupplierCode = new Map<string, (typeof links)[number]['Producto']>();
-    for (const link of links)
-      bySupplierCode.set(link.codigoProveedor!.toUpperCase(), link.Producto);
-    for (const id of identifiers) bySupplierCode.set(id.valor.toUpperCase(), id.Producto);
-
+    const bySupplierCode = await this.supplierCodes(db, supplierId, codes);
     const result = [];
-    for (const line of lines) {
-      const code = line.codigo?.trim() ?? '';
-      const own = code ? bySupplierCode.get(code.toUpperCase()) : undefined;
-      if (own) {
-        result.push({ producto: own, via: 'CODIGO_PROVEEDOR' as const, sugerencias: [] });
-        continue;
-      }
-      if (code && classifyCode(code)?.kind === 'gtin') {
-        const found = await resolveCode(db, code).catch(() => null);
-        if (found) {
-          const product = await db.producto.findUnique({
-            where: { id: found.producto.id },
-            select: PRODUCT_VIEW,
-          });
-          if (product) {
-            result.push({ producto: product, via: 'CODIGO_BARRAS' as const, sugerencias: [] });
-            continue;
-          }
-        }
-      }
-      const words = searchWords(line.descripcion ?? '');
-      const sugerencias = words.length
-        ? await db.producto.findMany({
-            where: {
-              activo: true,
-              AND: words
-                .slice(0, 2)
-                .map((w) => ({ nombre: { contains: w, mode: 'insensitive' as const } })),
-            },
-            select: PRODUCT_VIEW,
-            take: 3,
-            orderBy: { nombre: 'asc' },
-          })
-        : [];
-      result.push({ producto: null, via: null, sugerencias });
-    }
+    for (const line of lines) result.push(await this.matchLine(db, bySupplierCode, line));
     return result;
+  }
+
+  /** The products this supplier calls by each code (its catalog and its identifiers). */
+  private async supplierCodes(db: ScopedClient, supplierId: string, codes: string[]) {
+    const bySupplierCode = new Map<string, MatchedProduct>();
+    if (codes.length === 0) return bySupplierCode;
+    const links = await db.productoProveedor.findMany({
+      where: {
+        proveedorId: supplierId,
+        OR: codes.map((c) => ({ codigoProveedor: { equals: c, mode: 'insensitive' as const } })),
+      },
+      select: { codigoProveedor: true, Producto: { select: PRODUCT_VIEW } },
+    });
+    const identifiers = await db.identificadorProducto.findMany({
+      where: {
+        tipo: 'PROVEEDOR',
+        proveedorId: supplierId,
+        activo: true,
+        valor: { in: codes.map((c) => c.toUpperCase()) },
+      },
+      select: { valor: true, Producto: { select: PRODUCT_VIEW } },
+    });
+    for (const link of links) {
+      if (link.codigoProveedor)
+        bySupplierCode.set(link.codigoProveedor.toUpperCase(), link.Producto);
+    }
+    for (const id of identifiers) bySupplierCode.set(id.valor.toUpperCase(), id.Producto);
+    return bySupplierCode;
+  }
+
+  /** One line: its supplier code, else a barcode, else up to 3 suggestions by name. */
+  private async matchLine(
+    db: ScopedClient,
+    bySupplierCode: Map<string, MatchedProduct>,
+    line: MatchLineDto,
+  ) {
+    const code = line.codigo?.trim() ?? '';
+    const own = code ? bySupplierCode.get(code.toUpperCase()) : undefined;
+    if (own) return { producto: own, via: 'CODIGO_PROVEEDOR' as const, sugerencias: [] };
+    const scanned = code ? await this.byBarcode(db, code) : null;
+    if (scanned) return { producto: scanned, via: 'CODIGO_BARRAS' as const, sugerencias: [] };
+    const words = searchWords(line.descripcion ?? '').slice(0, 2);
+    const sugerencias = words.length
+      ? await db.producto.findMany({
+          where: {
+            activo: true,
+            AND: words.map((w) => ({ nombre: { contains: w, mode: 'insensitive' as const } })),
+          },
+          select: PRODUCT_VIEW,
+          take: 3,
+          orderBy: { nombre: 'asc' },
+        })
+      : [];
+    return { producto: null, via: null, sugerencias };
+  }
+
+  /** A barcode (GTIN) read as the scanner reads it; anything else is not one. */
+  private async byBarcode(db: ScopedClient, code: string) {
+    if (classifyCode(code)?.kind !== 'gtin') return null;
+    const found = await resolveCode(db, code).catch(() => null);
+    if (!found) return null;
+    return db.producto.findUnique({ where: { id: found.producto.id }, select: PRODUCT_VIEW });
   }
 
   /**
