@@ -120,6 +120,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'LecturaIA',
   'ComboProveedor',
   'ComboProveedorComponente',
+  'FormatoProveedor',
   // INIT-019 PR 4, module 2: purchase and supplier return lines.
   'CompraItem',
   'DevolucionProveedorItem',

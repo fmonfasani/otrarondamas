@@ -3,7 +3,7 @@ import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import type { Hierarchy } from '~/utils/catalog';
-import type { AiStatus, DocumentReading, MatchedCombo, MatchResult, QrReading } from '~/utils/document-loading';
+import type { AiStatus, DocumentReading, MatchedCombo, MatchResult, QrReading, QuantityFormat, SupplierFormat } from '~/utils/document-loading';
 import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
@@ -20,6 +20,7 @@ export type DocumentLoadingAnswer =
       compra: { id: string; numero: number | null; estado: string; saldo: string };
       faltante: string;
       proveedorId: string;
+      formatoAprendido: QuantityFormat | null;
     }
   | { ok: true; intent: 'attach'; hojas: number; repetidaEn: string[] }
   | {
@@ -34,6 +35,7 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'order'; compra: { id: string; numero: number | null; estado: string } }
   | { ok: true; intent: 'combo'; linea: string; combo: MatchedCombo }
   | { ok: true; intent: 'comboBorrado'; comboId: string }
+  | { ok: true; intent: 'formato'; proveedorId: string; formato: SupplierFormat | null }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -74,6 +76,7 @@ async function loadDocument(token: string, form: Form): Promise<Answer> {
     compra: done.compra,
     faltante: String(done.faltante),
     proveedorId: text(form, 'proveedorId'),
+    formatoAprendido: done.formatoAprendido ?? null,
   };
 }
 
@@ -183,6 +186,24 @@ async function deleteCombo(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'comboBorrado', comboId };
 }
 
+const FORMATS = new Set(['UNIDADES', 'BULTOS_PUNTO_UNIDADES', 'COLUMNA_UNIDAD']);
+
+/**
+ * D-DOC-07 (DOC-V06): how the supplier writes its quantities. With `cantidad` it is set by hand
+ * (empty: learn it again at the next load); without it, it is only read.
+ */
+async function supplierFormat(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const path = `/proveedores/${supplierOf(form)}/formato`;
+  const change = form.has('cantidad');
+  const cantidad = text(form, 'cantidad');
+  if (change && cantidad && !FORMATS.has(cantidad)) return { ok: false, message: 'Elegí cómo vienen las cantidades.', status: 400 };
+  const answer = change
+    ? await apiRequest<{ formato: SupplierFormat | null }>(token, path, { method: 'PUT', body: JSON.stringify({ cantidad: cantidad || null }) })
+    : await apiRequest<{ formato: SupplierFormat | null }>(token, path);
+  return { ok: true, intent: 'formato', proveedorId: text(form, 'proveedorId'), formato: answer.formato };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -195,6 +216,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   order: createOrder,
   combo: saveCombo,
   comboBorrado: deleteCombo,
+  formato: supplierFormat,
 };
 
 /**

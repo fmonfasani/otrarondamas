@@ -19,6 +19,9 @@ import {
   DOC_UPLOAD_BUDGET_BYTES,
   addPhotos,
   uploadProblem,
+  quantityLabel,
+  withFormat,
+  type QuantityMeanings,
 } from '~/utils/document-loading';
 
 const header: DraftHeader = {
@@ -244,6 +247,58 @@ describe('D-DOC-11 — combos del proveedor', () => {
     expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], { productoId: '', cantidad: '1' }])).toMatchObject({ message: 'Producto 2: elegilo.' });
     expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], { productoId: 'cola', cantidad: '0' }])).toMatchObject({ message: 'Producto 2: escribí cuántos trae el combo.' });
     expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], parts[0]])).toMatchObject({ message: 'Un producto está dos veces: sumá las cantidades en uno.' });
+  });
+});
+
+describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
+  const junival: QuantityMeanings = {
+    UNIDADES: { bultos: 0, sueltas: 1, unidades: 1 },
+    BULTOS_PUNTO_UNIDADES: { bultos: 1, sueltas: 0, unidades: 24 },
+    COLUMNA_UNIDAD: { bultos: 0, sueltas: 1, unidades: 1 },
+  };
+
+  it('says a printed quantity in words (CA-V03-2)', () => {
+    expect(quantityLabel({ bultos: 0, sueltas: 3, unidades: 3 })).toBe('3 unidades');
+    expect(quantityLabel({ bultos: 0, sueltas: 1, unidades: 1 })).toBe('1 unidad');
+    expect(quantityLabel({ bultos: 1, sueltas: 0, unidades: 24 })).toBe('1 bulto = 24 unidades');
+    expect(quantityLabel({ bultos: 1, sueltas: 3, unidades: 27 })).toBe('1 bulto y 3 unidades = 27 unidades');
+    expect(quantityLabel({ bultos: 2, sueltas: 0, unidades: null })).toBe('2 bultos: falta cuántas trae el bulto');
+    expect(quantityLabel(null)).toBeNull();
+  });
+
+  it('a format chosen by hand changes the read lines only, blank when the line does not fit it', () => {
+    const read = { ...emptyLine(1), leido: '1.000', cantidad: '1', cantidades: junival, porBulto: 24 };
+    const typed = { ...emptyLine(2), cantidad: '7' };
+    const odd = { ...emptyLine(3), leido: '0 14', cantidad: '', cantidades: { ...junival, BULTOS_PUNTO_UNIDADES: null } };
+    const [a, b, c] = withFormat([read, typed, odd], 'BULTOS_PUNTO_UNIDADES');
+    expect(a.cantidad).toBe('24');
+    expect(b).toBe(typed);
+    expect(c.cantidad).toBe('');
+  });
+
+  it('a box price split by the API is the cost of the line, and it says so', () => {
+    const takis = { id: 'p-1', nombre: 'Agua', codigoInterno: 'A-1', costo: '50', controlaVencimiento: false };
+    const reading: DocumentReading = {
+      preciosSinIva: false,
+      total: 19082.02,
+      lectura: { proveedor: 'anthropic', modelo: 'claude-haiku-5-5', cupoRestante: 10 },
+      renglones: [
+        { codigo: 'D-1', descripcion: 'ANDES ROJA 1L X12', cantidadTexto: '0.006', cantidad: 6, costoUnitario: 3180.3367, precioPorBulto: true, porBulto: 12, precioUnitario: 38164.04, alicuotaIva: 21, importe: 19082.02, producto: takis, via: 'CODIGO_PROVEEDOR', sugerencias: [] },
+      ],
+    };
+    const [line] = linesFromReading(reading, 1);
+    expect(line).toMatchObject({ cantidad: '6', costo: '3180,3367', precioPorBulto: true, porBulto: 12 });
+  });
+
+  it('sends the printed quantity and the box so the API learns the format at confirmation', () => {
+    const line = { ...emptyLine(1), productoId: 'p-1', cantidad: '24', costo: '100', leido: '1.000', porBulto: 24 };
+    const typed = { ...emptyLine(2), productoId: 'p-2', cantidad: '3', costo: '10' };
+    const body = loadBodyFrom(header, [line, typed], () => false);
+    if (!body.ok) throw new Error(body.message);
+    const [first, second] = body.body.renglones as Array<Record<string, unknown>>;
+    expect(first).toMatchObject({ cantidad: 24, cantidadTexto: '1.000', porBulto: 24 });
+    expect(second).not.toHaveProperty('cantidadTexto');
+    expect(second).not.toHaveProperty('porBulto');
   });
 });
 

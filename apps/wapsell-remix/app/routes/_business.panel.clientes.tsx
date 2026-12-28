@@ -168,6 +168,13 @@ export async function action({ request }: ActionFunctionArgs) {
           : await apiRequest<Customer>(token, `/clientes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(parsed.body) });
       return redirect(`/panel/clientes?c=${saved.id}&guardado=1`);
     }
+    if (intent === 'active') {
+      // SSD-CUS-001 D-CUS-01 A: a low takes the customer out of the sale searches; their history stays.
+      const id = String(form.get('customerId') ?? '');
+      const activo = form.get('activo') === 'true';
+      await apiRequest(token, `/clientes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ activo }) });
+      return data<ActionData>({ ok: true, message: activo ? 'El cliente volvió a estar activo.' : 'Diste de baja al cliente. Su historial queda guardado.' });
+    }
     if (intent === 'message') {
       // Opens the existing direct conversation with this customer, or starts one.
       const customerId = String(form.get('customerId') ?? '');
@@ -291,6 +298,7 @@ export default function CustomersPage() {
                           <span className="ws-pills">
                             <StatusPill tone={level.tone}>{level.label}</StatusPill>
                             {customer.esMayorista ? <StatusPill tone="secondary">Mayorista</StatusPill> : null}
+                            {customer.activo === false ? <StatusPill tone="muted">De baja</StatusPill> : null}
                           </span>
                         </td>
                         <td>{new Date(customer.createdAt).toLocaleDateString('es-AR')}</td>
@@ -323,6 +331,7 @@ export default function CustomersPage() {
                 <p className="ws-meta">
                   <span className={`ws-chip ws-chip--${LEVELS[data.selected.nivel ?? 'NUEVO'].tone}`}>Cliente {LEVELS[data.selected.nivel ?? 'NUEVO'].label.toLowerCase()}</span>
                   {data.selected.esMayorista && <span className="ws-chip ws-chip--secondary">Mayorista</span>}
+                  {data.selected.activo === false && <span className="ws-chip ws-chip--muted">De baja</span>}
                   <span>Desde {formatDateTime(data.selected.createdAt)}</span>
                 </p>
                 <Form method="post">
@@ -372,6 +381,18 @@ export default function CustomersPage() {
                 {can.manage && <button className="ws-button ws-button--primary" disabled={busy}>{creating ? 'Crear cliente' : 'Guardar cambios'}</button>}
               </fieldset>
             </Form>
+
+            {!creating && data.selected && can.manage && (
+              <Form method="post" className="ws-form">
+                <input type="hidden" name="intent" value="active" />
+                <input type="hidden" name="customerId" value={data.selected.id} />
+                <input type="hidden" name="activo" value={data.selected.activo === false ? 'true' : 'false'} />
+                <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>
+                  {data.selected.activo === false ? 'Reactivar cliente' : 'Dar de baja'}
+                </button>
+                {data.selected.activo !== false && <small className="ws-field__hint">Deja de aparecer al vender. Sus ventas, pedidos y chats quedan guardados.</small>}
+              </Form>
+            )}
 
             {!creating && (
               <div className="ws-context__group">

@@ -773,6 +773,7 @@ model Empresa {
   LecturaIA               LecturaIA[]
   ComboProveedor          ComboProveedor[]
   ComboProveedorComponente ComboProveedorComponente[]
+  FormatoProveedor        FormatoProveedor[]
   PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
   PosicionRepartidor      PosicionRepartidor[]
@@ -1669,6 +1670,8 @@ model Proveedor {
   IdentificadorProducto IdentificadorProducto[]
   /// D-DOC-11: the combos it sells under one code, mapped once to their components.
   ComboProveedor        ComboProveedor[]
+  /// D-DOC-07: how it writes the quantities on its documents.
+  FormatoProveedor      FormatoProveedor?
   Empresa               Empresa                 @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, nombre])
@@ -1709,6 +1712,37 @@ model ComboProveedorComponente {
 
   @@unique([comboId, productoId])
   @@unique([businessId, id])
+}
+
+/// SSD-PROC-DOC-001 D-DOC-07: how a supplier writes the quantity of a line (`3.000` is 3 units at
+/// Fargo, `1.000` is one box at Junival). Learned at the first confirmed load that tells it, or set
+/// by hand in DOC-V06; a learned one never replaces one set by hand.
+model FormatoProveedor {
+  id          String          @id @default(uuid())
+  businessId  String
+  proveedorId String
+  cantidad    FormatoCantidad
+  origen      OrigenFormato
+  /// Up to 5 printed quantities with the units confirmed: {texto, unidades, porBulto}.
+  ejemplos    Json            @default("[]")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  Empresa     Empresa         @relation(fields: [businessId], references: [id])
+  Proveedor   Proveedor       @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, proveedorId])
+  @@unique([businessId, id])
+}
+
+enum FormatoCantidad {
+  UNIDADES
+  BULTOS_PUNTO_UNIDADES
+  COLUMNA_UNIDAD
+}
+
+enum OrigenFormato {
+  APRENDIDO
+  MANUAL
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a

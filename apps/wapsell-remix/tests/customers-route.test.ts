@@ -43,6 +43,17 @@ describe('customers route', () => {
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ nombre: 'Ana López', email: 'ana@ejemplo.com' });
   });
 
+  it('gives a customer a low and brings them back (D-CUS-01)', async () => {
+    api.mockResolvedValueOnce(ok({ id: 'c-1', activo: false }));
+    const low = await post([['intent', 'active'], ['customerId', 'c-1'], ['activo', 'false']]);
+    expect(api.mock.calls[0][0]).toContain('/clientes/c-1');
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ activo: false });
+    await expect(low.json()).resolves.toMatchObject({ ok: true, message: expect.stringContaining('Diste de baja') });
+    api.mockResolvedValueOnce(ok({ id: 'c-1', activo: true }));
+    await post([['intent', 'active'], ['customerId', 'c-1'], ['activo', 'true']]);
+    expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ activo: true });
+  });
+
   it('shows the API reason for a duplicate email', async () => {
     api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Ya existe un cliente con el email ana@ejemplo.com' }), { status: 400 }));
     const response = await post([['intent', 'create'], ['nombre', 'Ana'], ['email', 'ana@ejemplo.com']]);

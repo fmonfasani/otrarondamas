@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -39,8 +40,10 @@ import {
   MatchLinesDto,
   ReadQrDto,
   SupplierComboDto,
+  SupplierQuantityFormatDto,
 } from './dto/load-supplier-document.dto';
 import { SupplierCombosService } from './supplier-combos.service';
+import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 
 /**
  * D-PROC-05 / D-PROC-20 — the documents of each supplier (PROC-V11) and what is owed and when
@@ -58,6 +61,7 @@ export class SupplierDocumentsController {
     private readonly files: SupplierDocumentFilesService,
     private readonly reading: DocumentReadingService,
     private readonly combos: SupplierCombosService,
+    private readonly formats: SupplierQuantityFormatService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -161,6 +165,34 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.combos.remove(await this.companyOf(user), user.id, id, comboId);
+  }
+
+  /** DOC-V06 (D-DOC-07): how the supplier writes the quantities, or null while not known. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('proveedores/:id/formato')
+  async quantityFormat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { formato: await this.formats.get(await this.companyOf(user), id) };
+  }
+
+  /** DOC-V06: set it by hand, or `null` so the next confirmed load learns it again. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Put('proveedores/:id/formato')
+  async setQuantityFormat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SupplierQuantityFormatDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const formato = await this.formats.set(
+      await this.companyOf(user),
+      user.id,
+      id,
+      dto.cantidad ?? null,
+    );
+    return { formato };
   }
 
   /** DOC-V03 «Confirmar» (E1): order, reception, supplier codes and document in one step. */

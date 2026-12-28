@@ -62,6 +62,7 @@ interface SaleRow {
 interface Customer {
   id: string;
   nombre: string;
+  activo?: boolean;
 }
 interface CashStatus {
   aperturaVigente: unknown | null;
@@ -95,7 +96,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     yesterdayCount: yesterday?.total ?? null,
     // D-SAL-08: the API also answers how many live sales wait for their receipt.
     pendingReceipts: yesterday?.sinComprobante ?? null,
-    customers: customers ?? [],
+    // SSD-CUS-001 D-CUS-01 A: a customer given a low does not show up when selling.
+    customers: (customers ?? []).filter((c) => c.activo !== false),
     cashOpen: Boolean(cash?.aperturaVigente),
   });
 }

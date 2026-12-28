@@ -62,6 +62,20 @@ export class LoadDocumentLineDto {
   @IsString()
   @Length(1, 60)
   numeroLote?: string;
+
+  /** D-DOC-07: the quantity as printed («0.003»), to learn how the supplier writes it. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 30)
+  cantidadTexto?: string;
+
+  /** D-DOC-07: the units in the supplier's box the reading used, when it knew it. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  porBulto?: number;
 }
 
 /**
@@ -197,4 +211,11 @@ export class SupplierComboDto {
   @ValidateNested({ each: true })
   @Type(() => ComboComponentDto)
   componentes: ComboComponentDto[];
+}
+
+/** DOC-V06: how the supplier writes the quantities, set by hand; null learns it again. */
+export class SupplierQuantityFormatDto {
+  @IsOptional()
+  @IsIn(['UNIDADES', 'BULTOS_PUNTO_UNIDADES', 'COLUMNA_UNIDAD', null])
+  cantidad: 'UNIDADES' | 'BULTOS_PUNTO_UNIDADES' | 'COLUMNA_UNIDAD' | null;
 }
