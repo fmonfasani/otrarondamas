@@ -4,6 +4,7 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
+  useLoaderData,
 } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { LoginForm } from '~/components/auth/LoginForm';
@@ -21,6 +22,7 @@ import { deviceFrom } from '~/services/mfa.server';
 import { buyerApi, buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
 import { buyerHome, isCustomerPlace, returnPlaceCookie, workDestination } from '~/utils/entrada';
 import { separated, sitioOf, type Sitio } from '~/services/sitio.server';
+import { fromApp } from '~/services/modo-app.server';
 
 /** SSD-IAM-003: once the two apps have their own sites, this page signs in only this site's app. */
 const siteOf = (request: Request): Sitio | null => (separated() ? sitioOf(request) : null);
@@ -75,6 +77,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       // Facebook signs in buyers only: never on Wapsell Negocios' site.
       facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1' && sitio !== 'negocios',
       sitio,
+      // Inside the Android apps there is no «Volver a Wapsell» (the public landing).
+      app: fromApp(request),
     },
     // For whoever goes on with Google, Facebook or a new account.
     redirectTo ? { headers: { 'Set-Cookie': returnPlaceCookie(redirectTo) } } : undefined,
@@ -183,8 +187,9 @@ async function signInBuyerOnly(request: Request, email: string, password: string
 export const clientAction = guardedClientAction<typeof action>();
 
 export default function LoginPage() {
+  const { app } = useLoaderData<typeof loader>();
   return (
-    <AuthShell panel="compra">
+    <AuthShell panel="compra" back={!app}>
       <LoginForm />
     </AuthShell>
   );

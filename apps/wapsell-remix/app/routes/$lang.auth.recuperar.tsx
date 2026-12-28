@@ -1,9 +1,15 @@
-import { data, type ActionFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useNavigation, useParams } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { requestPasswordReset } from '~/services/password.server';
 import { ArrowRight } from 'lucide-react';
 import { separated, sitioOf } from '~/services/sitio.server';
+import { fromApp } from '~/services/modo-app.server';
+
+/** Inside the Android apps there is no «Volver a Wapsell» (the public landing). */
+export function loader({ request }: LoaderFunctionArgs) {
+  return { app: fromApp(request) };
+}
 
 export const meta: MetaFunction = () => [{ title: 'Recupera tu acceso · Wapsell' }];
 
@@ -37,6 +43,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function RecoverPasswordPage() {
+  const { app } = useLoaderData<typeof loader>();
   const data = useActionData<typeof action>();
   const navigation = useNavigation();
   const { lang = 'es' } = useParams();
@@ -45,7 +52,7 @@ export default function RecoverPasswordPage() {
 
   if (data?.step === 'sent') {
     return (
-      <AuthShell>
+      <AuthShell back={!app}>
         <div className="ws-state-symbol ws-state-symbol--success" aria-hidden="true">
           <img src="/brand/mail-check.svg" alt="" width={28} height={28} />
         </div>
@@ -92,7 +99,7 @@ export default function RecoverPasswordPage() {
   }
 
   return (
-    <AuthShell>
+    <AuthShell back={!app}>
       <div className="ws-state-symbol ws-state-symbol--secondary" aria-hidden="true">
         <img src="/brand/key-round.svg" alt="" width={28} height={28} />
       </div>

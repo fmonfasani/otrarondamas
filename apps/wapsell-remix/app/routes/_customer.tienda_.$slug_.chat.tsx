@@ -6,7 +6,7 @@ import {
   type MetaFunction,
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Bell, BellRing, Bold, Camera, Clock, Code, Contact, Copy, ImageIcon, Info, Italic, LayoutGrid, List, ListOrdered, PackageSearch, Paperclip, Pencil, Plus, Reply, SendHorizontal, ShoppingBag, ShoppingCart, Store, Strikethrough, Tag, Type, Underline, UserRound, Users } from 'lucide-react';
 import { contactText, inputDateTime, scheduledLabel, toggleList, toggleStyle, type ChatStyle, type Edit } from '~/utils/chat-format';
 import { rememberAdded } from '~/utils/cart-storage';
@@ -24,6 +24,7 @@ import {
 } from '~/components/chat/Media';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ProductAsk, StoreProfile, openNowLabel } from '~/components/chat/StoreChatExtras';
+import { ChatMenu } from '~/components/chat/ChatMenu';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import {
@@ -310,6 +311,7 @@ export default function CustomerChat() {
   }, [cart.data, store.slug]);
   const upload = useFetcher<{ ok: boolean; message: string }>();
   const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   // E6b: the store's profile sheet and «+ Productos».
   const [showProfile, setShowProfile] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -850,7 +852,7 @@ export default function CustomerChat() {
                   <Plus size={20} aria-hidden="true" />
                 </button>
                 {menuOpen ? (
-                  <div className="chat-menu" role="menu">
+                  <ChatMenu onClose={closeMenu}>
                     {touch ? (
                       <button
                         type="button"
@@ -929,7 +931,7 @@ export default function CustomerChat() {
                       </span>
                       Tienda
                     </Link>
-                  </div>
+                  </ChatMenu>
                 ) : null}
               </div>
               <span className="chat-composer__spacer" />

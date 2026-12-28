@@ -24,12 +24,14 @@ const PANEL_CLASS: Record<AuthPanel, string> = {
 /**
  * Layout of the auth screens — Figma "Ingresar a Wapsell · Web" (145:13208) and
  * "· Móvil" (145:13261). Web: dark brand panel + centered form. Mobile: dark logo,
- * "Volver a Wapsell", form and footer.
+ * "Volver a Wapsell", form and footer. Inside the Android apps (`back={false}`) there is no
+ * "Volver a Wapsell": the public landing it leads to is not part of the apps.
  */
 export function AuthShell({
   children,
   panel = 'negocio',
-}: Readonly<{ children: ReactNode; panel?: AuthPanel }>) {
+  back = true,
+}: Readonly<{ children: ReactNode; panel?: AuthPanel; back?: boolean }>) {
   return (
     <div className={PANEL_CLASS[panel]}>
       {panel === 'compra' && <ShoppingPanel />}
@@ -40,14 +42,16 @@ export function AuthShell({
       <main className="ws-auth__main">
         <div className="ws-auth__mobile-header">
           <Logo variant="dark" />
-          <a className="ws-auth__back" href="/">
-            <img src="/brand/arrow-left.svg" alt="" width={16} height={16} />
-            Volver a Wapsell
-          </a>
+          {back ? (
+            <a className="ws-auth__back" href="/">
+              <img src="/brand/arrow-left.svg" alt="" width={16} height={16} />
+              Volver a Wapsell
+            </a>
+          ) : null}
         </div>
 
         <nav className="ws-auth__utility" aria-label="Navegación">
-          <a href="/">← Volver a Wapsell</a>
+          {back ? <a href="/">← Volver a Wapsell</a> : <span />}
           <a href={SUPPORT_HREF}>¿Necesitas ayuda? ↗</a>
         </nav>
 
