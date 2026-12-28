@@ -22,13 +22,20 @@ const PLAY_KEY_NEGOCIOS =
 /** The one Play Console's own «JSON de Digital Asset Links» names for com.wapsell.app. */
 const PLAY_JSON_CLIENTE =
   '95:08:91:B6:34:B2:FD:E3:26:4F:08:F8:95:A3:A3:F8:CC:D2:AC:0A:CD:DC:99:1A:51:BE:7C:54:0C:3B:C9:40';
+/**
+ * The certificate Play delivers Wapsell Negocios with (Play Console › Firma de apps ›
+ * deployment_cert.der). The phones carry this one, not PLAY_KEY_NEGOCIOS: without it Negocios 1.0.29
+ * still showed the address bar on negocios.wapsell.com (Owner, 2026-12-28).
+ */
+const PLAY_DEPLOYMENT_NEGOCIOS =
+  'FF:0D:1D:57:67:56:4F:9E:77:26:52:63:B3:BE:81:C0:B8:EA:9C:56:52:71:2A:2A:9E:78:89:CE:AC:71:01:CA';
 
 const APPS: { packageName: string; fingerprints: string[] }[] = [
   {
     packageName: 'com.wapsell.app',
     fingerprints: [PLAY_KEY_CLIENTE, PLAY_JSON_CLIENTE, UPLOAD_KEY],
   },
-  { packageName: 'com.wapsell.negocios', fingerprints: [PLAY_KEY_NEGOCIOS, UPLOAD_KEY] },
+  { packageName: 'com.wapsell.negocios', fingerprints: [PLAY_KEY_NEGOCIOS, PLAY_DEPLOYMENT_NEGOCIOS, UPLOAD_KEY] },
 ];
 
 /** SSD-IAM-003 — the app each site belongs to, once Wapsell Negocios has its own site. */
