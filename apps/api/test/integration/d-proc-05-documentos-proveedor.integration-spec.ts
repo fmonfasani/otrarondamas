@@ -123,16 +123,19 @@ describe('D-PROC-05/20 — documentos del proveedor y «A pagar»', () => {
     Number((await prisma.compra.findUniqueOrThrow({ where: { id } })).saldo);
 
   let numero = 100;
-  const doc = (compras: Array<{ compraId: string; importeAplicado: number }>, extra = {}) => ({
-    tipo: 'FACTURA',
-    letra: 'A',
-    puntoVenta: 8,
-    numero: (numero += 1),
-    fecha: '2026-12-20',
-    importe: compras.reduce((s, c) => s + c.importeAplicado, 0),
-    compras,
-    ...extra,
-  });
+  const doc = (compras: Array<{ compraId: string; importeAplicado: number }>, extra = {}) => {
+    numero += 1;
+    return {
+      tipo: 'FACTURA',
+      letra: 'A',
+      puntoVenta: 8,
+      numero,
+      fecha: '2026-12-20',
+      importe: compras.reduce((s, c) => s + c.importeAplicado, 0),
+      compras,
+      ...extra,
+    };
+  };
 
   it('DP-01: an invoice equal to what was received keeps the debt and is due in the supplier days (CA-V11-2)', async () => {
     const order = await receivedOrder(10, 100, 10);
@@ -261,7 +264,7 @@ describe('D-PROC-05/20 — documentos del proveedor y «A pagar»', () => {
     const total = rows.reduce((s, r) => s + Number(r.saldo), 0);
     expect(Number(res.body.total)).toBeCloseTo(total, 2);
     expect(rows.every((r) => Number(r.saldo) > 0)).toBe(true);
-    const sorted = [...rows].map((r) => r.vencimiento).sort();
+    const sorted = [...rows].map((r) => r.vencimiento).sort((a, b) => a.localeCompare(b));
     expect(rows.map((r) => r.vencimiento)).toEqual(sorted);
     // The invoices dated 2026-12-20 with 30 days are due 2027-01-19.
     expect(rows.some((r) => r.vencimiento === '2027-01-19')).toBe(true);

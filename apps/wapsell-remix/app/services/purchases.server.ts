@@ -76,6 +76,18 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
 
 export type PurchasesActionData = { ok: boolean; message: string };
 
+/** PROC-V11: posts the document to its supplier; the message says when it is due. */
+async function createSupplierDocument(token: string, form: FormData) {
+  const parsed = supplierDocumentFrom(form);
+  if (!parsed.ok) return data<PurchasesActionData>({ ok: false, message: parsed.message }, { status: 400 });
+  const doc = await apiRequest<SupplierDocument>(token, `/proveedores/${encodeURIComponent(parsed.proveedorId)}/documentos`, {
+    method: 'POST',
+    body: JSON.stringify(parsed.body),
+  });
+  const due = (doc?.vencimiento ?? '').split('-').reverse().join('/');
+  return data<PurchasesActionData>({ ok: true, message: `Cargaste: ${doc?.etiqueta ?? 'el documento'}. Vence el ${due}.` });
+}
+
 export async function purchasesAction({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -170,15 +182,7 @@ export async function purchasesAction({ request }: ActionFunctionArgs) {
       return data<PurchasesActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
     // D-PROC-05 / PROC-V11: the supplier's invoice, delivery note or note, applied to this order.
-    if (intent === 'createDocument') {
-      const parsed = supplierDocumentFrom(form);
-      if (!parsed.ok) return fail(parsed.message);
-      const doc = await apiRequest<SupplierDocument>(token, `/proveedores/${encodeURIComponent(parsed.proveedorId)}/documentos`, {
-        method: 'POST',
-        body: JSON.stringify(parsed.body),
-      });
-      return data<PurchasesActionData>({ ok: true, message: `Cargaste: ${doc?.etiqueta ?? 'el documento'}. Vence el ${(doc?.vencimiento ?? '').split('-').reverse().join('/')}.` });
-    }
+    if (intent === 'createDocument') return await createSupplierDocument(token, form);
     // D-PROC-09: cancel (draft, or issued with nothing received) or close with goods missing.
     if (intent === 'cancel' || intent === 'close') {
       const motivo = text('motivo');

@@ -299,7 +299,10 @@ export function parseDocumentNumber(value: string): { puntoVenta: number; numero
 export function supplierDocumentFrom(form: FormData):
   | { ok: true; proveedorId: string; body: Record<string, unknown> }
   | { ok: false; message: string } {
-  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const text = (name: string) => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  };
   const tipo = text('tipo') as SupplierDocumentKind;
   if (!DOCUMENT_KINDS.some((k) => k.value === tipo)) return { ok: false, message: 'Elegí el tipo de documento.' };
   const number = parseDocumentNumber(text('numero'));

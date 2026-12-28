@@ -22,9 +22,23 @@ import {
 /** Order states a document can be applied to: issued, with or without receptions, or closed. */
 const DOCUMENTABLE = ['EMITIDA', 'RECEPCION_PARCIAL', 'RECIBIDA', 'CERRADA'] as const;
 /** Documents that charge the order, so their due date is the order's. */
-const CHARGES: SupplierDocumentKind[] = ['FACTURA', 'REMITO', 'NOTA_DEBITO'];
+const CHARGES = new Set<SupplierDocumentKind>(['FACTURA', 'REMITO', 'NOTA_DEBITO']);
 
 const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
+
+type CompanyScopedTx = Parameters<
+  Parameters<ReturnType<CompanyScopedPrismaService['forCompany']>['$transaction']>[0]
+>[0];
+
+/** What a document does to one order, worked out under its lock. */
+interface OrderPlan {
+  compraId: string;
+  importeAplicado: Prisma.Decimal;
+  cubre: Prisma.Decimal;
+  ajuste: Prisma.Decimal;
+  reemplaza: string[];
+  saldo: Prisma.Decimal;
+}
 
 /**
  * D-PROC-05 / D-PROC-20 (Owner, 2026-12-19) and D-DOC-13 / D-DOC-15 (Owner, 2026-12-28): the
@@ -109,85 +123,9 @@ export class SupplierDocumentsService {
 
         // Orders in a fixed order, so two documents over the same orders never deadlock.
         const sorted = [...dto.compras].sort((a, b) => a.compraId.localeCompare(b.compraId));
-        const plans: Array<{
-          compraId: string;
-          importeAplicado: Prisma.Decimal;
-          cubre: Prisma.Decimal;
-          ajuste: Prisma.Decimal;
-          reemplaza: string[];
-          saldo: Prisma.Decimal;
-        }> = [];
+        const plans: OrderPlan[] = [];
         for (const item of sorted) {
-          await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${item.compraId} FOR UPDATE`;
-          const purchase = await tx.compra.findUnique({
-            where: { id: item.compraId },
-            include: {
-              CompraItem: { select: { cantidadRecibida: true, costoUnitario: true } },
-              DevolucionProveedor: { select: { importe: true } },
-              DocumentoProveedorCompra: {
-                select: {
-                  id: true,
-                  importeAplicado: true,
-                  cubre: true,
-                  reemplazadaAt: true,
-                  DocumentoProveedor: { select: { tipo: true } },
-                },
-              },
-              _count: { select: { RecepcionCompra: true } },
-            },
-          });
-          if (!purchase || purchase.proveedorId !== supplierId) {
-            throw new NotFoundException('Compra no encontrada');
-          }
-          if (!(DOCUMENTABLE as readonly string[]).includes(purchase.estado)) {
-            throw new ConflictException(
-              'Solo se cargan documentos de órdenes emitidas (no de borradores ni canceladas).',
-            );
-          }
-          if (
-            (dto.tipo === 'FACTURA' || dto.tipo === 'REMITO') &&
-            !purchase._count.RecepcionCompra
-          ) {
-            throw new ConflictException({
-              message: 'Primero recibí la mercadería de esa orden y después cargá la factura.',
-              code: 'DOCUMENT_NOTHING_RECEIVED',
-            });
-          }
-          const recibido = purchase.CompraItem.reduce(
-            (sum, line) => sum.plus(D(line.cantidadRecibida).times(line.costoUnitario)),
-            D(0),
-          );
-          const plan = applySupplierDocument(dto.tipo, item.importeAplicado, {
-            recibido,
-            saldo: purchase.saldo,
-            cargos: purchase.DocumentoProveedorCompra.filter(
-              (a) =>
-                !a.reemplazadaAt &&
-                (a.DocumentoProveedor.tipo === 'FACTURA' || a.DocumentoProveedor.tipo === 'REMITO'),
-            ).map((a) => ({
-              id: a.id,
-              tipo: a.DocumentoProveedor.tipo,
-              importeAplicado: a.importeAplicado,
-              cubre: a.cubre,
-            })),
-            devuelto: purchase.DevolucionProveedor.reduce((s, r) => s.plus(r.importe ?? 0), D(0)),
-            devueltoCubierto: purchase.DocumentoProveedorCompra.filter(
-              (a) => a.DocumentoProveedor.tipo === 'NOTA_CREDITO',
-            ).reduce((s, a) => s.plus(a.cubre), D(0)),
-          });
-          const saldo = D(purchase.saldo).plus(plan.ajuste);
-          if (saldo.isNegative()) {
-            throw new ConflictException({
-              message: `Con este documento la orden quedaría a tu favor ($${saldo.negated().toFixed(2)}). Por ahora no se puede dejar saldo a favor.`,
-              code: 'DOCUMENT_EXCEEDS_BALANCE',
-            });
-          }
-          plans.push({
-            compraId: item.compraId,
-            importeAplicado: D(item.importeAplicado),
-            ...plan,
-            saldo,
-          });
+          plans.push(await this.planOrder(tx, companyId, supplierId, dto.tipo, item));
         }
         if (plans.some((p) => !p.ajuste.isZero()) && !dto.motivo) {
           throw new BadRequestException({
@@ -266,15 +204,92 @@ export class SupplierDocumentsService {
       });
     } catch (error) {
       // Two loads of the same document at once: the unique index lets one win.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002' &&
-        String((error.meta as { target?: unknown } | undefined)?.target ?? '').includes('numero')
-      ) {
+      if (isUniqueOnNumber(error)) {
         throw duplicateError(null);
       }
       throw error;
     }
+  }
+
+  /**
+   * Locks one order and works out what the document does to it (D-DOC-17). Refuses an order of
+   * another supplier, a draft or cancelled order, an invoice of an order with nothing received,
+   * and a result that would leave the order in the business's favour.
+   */
+  private async planOrder(
+    tx: CompanyScopedTx,
+    companyId: string,
+    supplierId: string,
+    tipo: SupplierDocumentKind,
+    item: { compraId: string; importeAplicado: number },
+  ): Promise<OrderPlan> {
+    await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${item.compraId} FOR UPDATE`;
+    const purchase = await tx.compra.findUnique({
+      where: { id: item.compraId },
+      include: {
+        CompraItem: { select: { cantidadRecibida: true, costoUnitario: true } },
+        DevolucionProveedor: { select: { importe: true } },
+        DocumentoProveedorCompra: {
+          select: {
+            id: true,
+            importeAplicado: true,
+            cubre: true,
+            reemplazadaAt: true,
+            DocumentoProveedor: { select: { tipo: true } },
+          },
+        },
+        _count: { select: { RecepcionCompra: true } },
+      },
+    });
+    if (purchase?.proveedorId !== supplierId) {
+      throw new NotFoundException('Compra no encontrada');
+    }
+    if (!(DOCUMENTABLE as readonly string[]).includes(purchase.estado)) {
+      throw new ConflictException(
+        'Solo se cargan documentos de órdenes emitidas (no de borradores ni canceladas).',
+      );
+    }
+    if ((tipo === 'FACTURA' || tipo === 'REMITO') && !purchase._count.RecepcionCompra) {
+      throw new ConflictException({
+        message: 'Primero recibí la mercadería de esa orden y después cargá la factura.',
+        code: 'DOCUMENT_NOTHING_RECEIVED',
+      });
+    }
+    const recibido = purchase.CompraItem.reduce(
+      (sum, line) => sum.plus(D(line.cantidadRecibida).times(line.costoUnitario)),
+      D(0),
+    );
+    const plan = applySupplierDocument(tipo, item.importeAplicado, {
+      recibido,
+      saldo: purchase.saldo,
+      cargos: purchase.DocumentoProveedorCompra.filter(
+        (a) =>
+          !a.reemplazadaAt &&
+          (a.DocumentoProveedor.tipo === 'FACTURA' || a.DocumentoProveedor.tipo === 'REMITO'),
+      ).map((a) => ({
+        id: a.id,
+        tipo: a.DocumentoProveedor.tipo,
+        importeAplicado: a.importeAplicado,
+        cubre: a.cubre,
+      })),
+      devuelto: purchase.DevolucionProveedor.reduce((s, r) => s.plus(r.importe ?? 0), D(0)),
+      devueltoCubierto: purchase.DocumentoProveedorCompra.filter(
+        (a) => a.DocumentoProveedor.tipo === 'NOTA_CREDITO',
+      ).reduce((s, a) => s.plus(a.cubre), D(0)),
+    });
+    const saldo = D(purchase.saldo).plus(plan.ajuste);
+    if (saldo.isNegative()) {
+      throw new ConflictException({
+        message: `Con este documento la orden quedaría a tu favor ($${saldo.negated().toFixed(2)}). Por ahora no se puede dejar saldo a favor.`,
+        code: 'DOCUMENT_EXCEEDS_BALANCE',
+      });
+    }
+    return {
+      compraId: item.compraId,
+      importeAplicado: D(item.importeAplicado),
+      ...plan,
+      saldo,
+    };
   }
 
   /**
@@ -306,15 +321,14 @@ export class SupplierDocumentsService {
     const today = argentinaDay(new Date());
     const rows = orders.map((order) => {
       const charges = order.DocumentoProveedorCompra.map((a) => a.DocumentoProveedor)
-        .filter((doc) => CHARGES.includes(doc.tipo))
+        .filter((doc) => CHARGES.has(doc.tipo))
         .sort((a, b) => a.vencimiento.getTime() - b.vencimiento.getTime());
       const first = charges[0];
       const received = order.RecepcionCompra[0]?.fechaRecepcion;
-      const due = first
-        ? first.vencimiento
-        : received
-          ? documentDueDate(calendarDay(argentinaDay(received)), order.Proveedor.plazoPagoDias)
-          : null;
+      let due: Date | null = first?.vencimiento ?? null;
+      if (!due && received) {
+        due = documentDueDate(calendarDay(argentinaDay(received)), order.Proveedor.plazoPagoDias);
+      }
       const dueDay = due ? argentinaDay(due) : today;
       return {
         compraId: order.id,
@@ -365,6 +379,16 @@ export class SupplierDocumentsService {
       })),
     };
   }
+}
+
+/** A unique-index violation (P2002) of the document number: two loads of it at once. */
+function isUniqueOnNumber(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = (error.meta as { target?: unknown } | undefined)?.target;
+  if (Array.isArray(target)) return target.includes('numero');
+  return typeof target === 'string' && target.includes('numero');
 }
 
 function duplicateError(at: Date | null) {

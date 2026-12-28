@@ -910,7 +910,7 @@ function SupplierDocuments({
             <span className="ws-field__control"><input name="cae" inputMode="numeric" maxLength={16} /></span>
           </label>
           <label className="ws-check">
-            <input type="checkbox" name="sinAutorizacion" /> Dice «SIN CAE» o no tiene el QR de ARCA
+            <input type="checkbox" name="sinAutorizacion" /> <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
           </label>
           <label className="ws-field">
             <span className="ws-field__label">{differs || tipo === 'NOTA_DEBITO' || tipo === 'NOTA_CREDITO' ? 'Motivo (precio, bonificación, flete…)' : 'Motivo (si el importe no coincide)'}</span>
