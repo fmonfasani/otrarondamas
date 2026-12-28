@@ -206,7 +206,7 @@ La actualización integral solo se declarará completa cuando:
 | 2026-12-28 | Revisión de fuentes rectoras | SOURCE-REGISTER, DOMAIN-MAP, DOMAIN-DEPENDENCIES, templates README | Conflictos y dependencias preservados |
 | 2026-12-28 | Actualización de baseline tras merge #728 | main `999c05eb` | Tracker actualizado; auditoría inicial `529a2ce` retenida como baseline histórico |
 | 2026-12-28 | Auditoría semántica P0 IAM/TEN/ORG | `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; PR #732 | Hallazgos principales registrados; remediación documental en revisión |
-| 2026-12-28 | Auditoría semántica P1 CAT/INV/PROC | `05-ASIS/P1-CAT-INV-PROC-INITIAL-AUDIT-2026-12-28.md`; PR #733 | Hallazgos principales registrados; remediación CAT/INV y validación completa PROC pendientes |
+| 2026-12-28 | Auditoría semántica P1 CAT/INV/PROC | `05-ASIS/P1-CAT-INV-PROC-INITIAL-AUDIT-2026-12-28.md`; PR #733/#734 | Hallazgos principales registrados; PR #733 corrige estados de Compras; PR #734 atiende UI Stock; remediación CAT/INV y validación completa PROC pendientes |
 | 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR #732 |
 | 2026-12-28 | Remediación documental P0 | IAM-001 v0.4, TEN-001 v0.3, ORG-001 v0.3 | PR #732 abierta, mergeable=true; checks CI pendientes al corte |
 | 2026-12-28 | CI IAM-002 v0.2 | PR #728 | Jest, B3, Lint/Type Check y B4 SUCCESS; PR abierta, no mergeada |
