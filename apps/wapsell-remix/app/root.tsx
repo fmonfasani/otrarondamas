@@ -1,8 +1,8 @@
-import type { LinksFunction, MiddlewareFunction } from "react-router";
+import type { LinksFunction, LoaderFunctionArgs, MiddlewareFunction } from "react-router";
 import { mergeRouteHeaders } from "./utils/route-headers.server";
-import { sitioOf, wrongSiteRedirect } from "./services/sitio.server";
+import { separated, sitioOf, wrongSiteRedirect, type Sitio } from "./services/sitio.server";
 import { appCookie, appHome, fromApp } from "./services/modo-app.server";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, redirect, useLocation } from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, redirect, useLocation, useRouteLoaderData } from "react-router";
 import { useEffect } from "react";
 import interLatin from "./fonts/inter-latin.woff2";
 import styles from "./app.css?url";
@@ -53,12 +53,22 @@ export const links: LinksFunction = () => [
  * (the customer: stores and their purchases, blue icon). Icons are kept by the service worker under
  * their name, so a new drawing needs a new file name.
  */
-function appOf(pathname: string) {
-  const business = pathname.startsWith("/panel");
+export function appOf(pathname: string, sitio: Sitio | null) {
+  // SSD-IAM-003 PR 3: with a site per app, the site says which app it is (also on its sign-in and
+  // shared pages); with a single site, the page does.
+  const business = sitio ? sitio === "negocios" : pathname.startsWith("/panel");
   return business
     ? { manifest: "/manifest.webmanifest", icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png", title: "Wapsell Negocios" }
     : { manifest: "/manifest-cliente.webmanifest", icon: "/icons/cliente-azul-192.png", apple: "/icons/cliente-azul-apple-touch-icon.png", title: "Wapsell" };
 }
+
+/** Which app's site this is, or null with a single site. */
+export function loader({ request }: LoaderFunctionArgs) {
+  return { sitio: separated() ? sitioOf(request) : null };
+}
+
+/** The site does not change while browsing it. */
+export const shouldRevalidate = () => false;
 
 /** Registers the service worker that makes Wapsell installable (production only; see public/sw.js). */
 function useServiceWorker() {
@@ -72,7 +82,8 @@ function useServiceWorker() {
 
 export default function App() {
   useServiceWorker();
-  const app = appOf(useLocation().pathname);
+  const sitio = useRouteLoaderData<typeof loader>("root")?.sitio ?? null;
+  const app = appOf(useLocation().pathname, sitio);
   return (
     <html lang="es">
       <head>

@@ -214,6 +214,65 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[0][0]).toBe('http://api.test/compras/documentos/leer');
   });
 
+  it('D-DOC-14: a supplier order or quote is created and issued as a purchase order', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/emitir') ? { id: 'c-9', numero: 41, estado: 'EMITIDA' } : { id: 'c-9', numero: null, estado: 'BORRADOR' }),
+    );
+    const cuerpo = JSON.stringify({ proveedorId: 'p-1', items: [{ productoId: 'x', cantidadPedida: 12, costoUnitario: 900 }] });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'order'], ['cuerpo', cuerpo]]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'order', compra: { id: 'c-9', numero: 41, estado: 'EMITIDA' } });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([
+      ['http://api.test/compras', 'POST'],
+      ['http://api.test/compras/c-9/emitir', 'POST'],
+    ]);
+    expect(api.mock.calls[0][1]?.body).toBe(cuerpo);
+  });
+
+  it('D-DOC-14: when issuing fails the order stays a draft and the page says so', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) =>
+      url.endsWith('/emitir')
+        ? new Response(JSON.stringify({ message: 'El proveedor está dado de baja.' }), { status: 409 })
+        : ok({ id: 'c-9', numero: null, estado: 'BORRADOR' }),
+    );
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'order'], ['cuerpo', '{}']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'La orden quedó en borrador: El proveedor está dado de baja.' });
+  });
+
+  it('D-DOC-11: a combo is saved for the supplier and matched again by its code', async () => {
+    const api = stubApi();
+    const combo = { id: 'cb-1', codigo: 'CMB-7', descripcion: 'Combo', componentes: [] };
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/emparejar') ? [{ producto: null, via: 'COMBO', sugerencias: [], combo }] : { id: 'cb-1' }),
+    );
+    const cuerpo = JSON.stringify({ codigo: 'CMB-7', descripcion: 'Combo', componentes: [] });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'combo'], ['proveedorId', 'p-1'], ['linea', '4'], ['cuerpo', cuerpo]]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'combo', linea: '4', combo: { id: 'cb-1' } });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([
+      ['http://api.test/proveedores/p-1/combos', 'POST'],
+      ['http://api.test/proveedores/p-1/documentos/emparejar', 'POST'],
+    ]);
+    expect(api.mock.calls[0][1]?.body).toBe(cuerpo);
+    expect(api.mock.calls[1][1]?.body).toBe(JSON.stringify({ renglones: [{ codigo: 'CMB-7' }] }));
+  });
+
+  it('D-DOC-11: a combo is deleted from the screen', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => ok({ id: 'cb-1' }));
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'comboBorrado'], ['proveedorId', 'p-1'], ['comboId', 'cb-1']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'comboBorrado', comboId: 'cb-1' });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([['http://api.test/proveedores/p-1/combos/cb-1', 'DELETE']]);
+  });
+
+  it('D-DOC-11: a code that already is a product of the supplier is not saved as a combo', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => new Response(JSON.stringify({ message: 'Ese código ya es de un producto.', code: 'COMBO_CODIGO_DE_PRODUCTO' }), { status: 409 }));
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'combo'], ['proveedorId', 'p-1'], ['cuerpo', '{"codigo":"C-2"}']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'Ese código ya es de un producto.' });
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
   it('D-ALTA-08: «Activar Sugerencias con IA» goes to the Owner’s switch', async () => {
     const api = stubApi();
     api.mockImplementation(async () => ok({ disponible: true, habilitada: true, cupo: 200, usadas: 0, puedeCambiar: true }));

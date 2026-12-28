@@ -111,6 +111,9 @@ export type AuditAction =
   | 'PROVEEDOR_EDITADO'
   | 'PROVEEDOR_BAJA'
   | 'PROVEEDOR_REACTIVADO'
+  // D-DOC-11: a supplier's combo mapped to its components.
+  | 'COMBO_PROVEEDOR_GUARDADO'
+  | 'COMBO_PROVEEDOR_BORRADO'
   // D-DOC-07: how the supplier writes the quantities.
   | 'PROVEEDOR_FORMATO'
   // D-PROC-17: purchase orders, receptions, payments and returns to suppliers.
@@ -174,6 +177,8 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PROVEEDOR_EDITADO: { tema: 'compras', nombre: 'Editó los datos de un proveedor' },
   PROVEEDOR_BAJA: { tema: 'compras', nombre: 'Dio de baja a un proveedor' },
   PROVEEDOR_REACTIVADO: { tema: 'compras', nombre: 'Reactivó a un proveedor' },
+  COMBO_PROVEEDOR_GUARDADO: { tema: 'compras', nombre: 'Armó o cambió un combo de un proveedor' },
+  COMBO_PROVEEDOR_BORRADO: { tema: 'compras', nombre: 'Borró un combo de un proveedor' },
   PROVEEDOR_FORMATO: { tema: 'compras', nombre: 'Cambió cómo escribe las cantidades un proveedor' },
   COMPRA_CREADA: { tema: 'compras', nombre: 'Armó una orden de compra' },
   COMPRA_EDITADA: { tema: 'compras', nombre: 'Editó una orden de compra en borrador' },

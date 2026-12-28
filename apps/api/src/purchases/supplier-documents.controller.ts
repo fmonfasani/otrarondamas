@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -38,8 +39,10 @@ import {
   LoadSupplierDocumentDto,
   MatchLinesDto,
   ReadQrDto,
+  SupplierComboDto,
   SupplierQuantityFormatDto,
 } from './dto/load-supplier-document.dto';
+import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 
 /**
@@ -57,6 +60,7 @@ export class SupplierDocumentsController {
     private readonly loading: DocumentLoadingService,
     private readonly files: SupplierDocumentFilesService,
     private readonly reading: DocumentReadingService,
+    private readonly combos: SupplierCombosService,
     private readonly formats: SupplierQuantityFormatService,
     private readonly businessContext: BusinessContextService,
   ) {}
@@ -150,6 +154,37 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.reading.read(await this.companyOf(user), user.id, id, files);
+  }
+
+  /** D-DOC-11: the supplier's combos and their components. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('proveedores/:id/combos')
+  async listCombos(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.combos.list(await this.companyOf(user), id);
+  }
+
+  /** D-DOC-11: maps a combo code once to its components (same code: replaces them). */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/combos')
+  @HttpCode(HttpStatus.OK)
+  async saveCombo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SupplierComboDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.combos.save(await this.companyOf(user), user.id, id, dto);
+  }
+
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Delete('proveedores/:id/combos/:comboId')
+  async removeCombo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('comboId', ParseUUIDPipe) comboId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.combos.remove(await this.companyOf(user), user.id, id, comboId);
   }
 
   /** DOC-V06 (D-DOC-07): how the supplier writes the quantities, or null while not known. */

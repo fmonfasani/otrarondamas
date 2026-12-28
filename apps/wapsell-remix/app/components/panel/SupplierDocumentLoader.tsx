@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher, useRevalidator } from 'react-router';
-import { Camera, Check, ImagePlus, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, Layers, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { UNITS, categoryOptions, type Hierarchy } from '~/utils/catalog';
 import {
@@ -9,6 +9,8 @@ import {
   LETTERS,
   SHEET_PHOTO_MAX_SIDE,
   addPhotos,
+  comboBodyFrom,
+  expandCombo,
   uploadProblem,
   draftShortage,
   keptCost,
@@ -22,10 +24,12 @@ import {
   looksLikeArcaQr,
   mergeReadLines,
   loadBodyFrom,
+  orderBodyFrom,
   QUANTITY_FORMATS,
   quantityLabel,
   withFormat,
   type AiStatus,
+  type ComboPart,
   type QuantityFormat,
   type SupplierFormat,
   type DocumentReading,
@@ -115,6 +119,10 @@ export function SupplierDocumentLoader({
   const attacher = useFetcher<DocumentLoadingAnswer>();
   const creator = useFetcher<DocumentLoadingAnswer>();
   const reviewer = useFetcher<DocumentLoadingAnswer>();
+  const orderer = useFetcher<DocumentLoadingAnswer>();
+  const comber = useFetcher<DocumentLoadingAnswer>();
+  const [comboing, setComboing] = useState<number | null>(null);
+  const [parts, setParts] = useState<ComboPart[]>([]);
   const former = useFetcher<DocumentLoadingAnswer>();
   const [format, setFormat] = useState<SupplierFormat | null>(null);
   const [made, setMade] = useState<Product[]>([]);
@@ -149,7 +157,8 @@ export function SupplierDocumentLoader({
   const shortage = draftShortage(lines, header.preciosSinIva);
   const linesTotal = draftTotal(lines, header.preciosSinIva);
   const total = parseArsNumber(header.importe) || 0;
-  const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle';
+  const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle' || orderer.state !== 'idle';
+  const order = header.tipo === 'PEDIDO';
 
   /** The photos taken or chosen join the list, up to the limit; the input is emptied to take another. */
   const pick = (input: HTMLInputElement | null) => {
@@ -205,23 +214,71 @@ export function SupplierDocumentLoader({
     if (!answer.ok) return setProblem(answer.message);
     if (answer.intent !== 'match') return;
     const keys = matchedKeys.current;
+    // D-DOC-11: a combo's line becomes its components, with keys after the last one used.
+    let key = nextKey;
     setLines((all) =>
-      all.map((line) => {
+      all.flatMap((line) => {
         const index = keys.indexOf(line.key);
         const result = index >= 0 ? answer.renglones[index] : undefined;
-        if (!result) return line;
+        if (!result) return [line];
+        if (result.combo) {
+          const split = expandCombo(line, result.combo, key);
+          key += split.length;
+          return split;
+        }
         const found = result.producto;
-        return {
+        return [
+          {
           ...line,
           productoId: found?.id ?? line.productoId,
           costo: line.costo || (found ? plain(found.costo) : ''),
           via: result.via,
           sugerencias: found ? [] : result.sugerencias,
-        };
+        },
+        ];
       }),
     );
+    const extra = answer.renglones.reduce((n, r) => n + (r.combo ? r.combo.componentes.length : 0), 0);
+    setNextKey((k) => k + extra);
   }, [matcher.data]);
 
+  // D-DOC-11: the combo was saved; its line becomes the products it brings.
+  useEffect(() => {
+    const answer = comber.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent === 'comboBorrado') {
+      const gone = lines.find((l) => l.deComboId === answer.comboId)?.deCombo ?? '';
+      setLines((all) => all.map((l) => (l.deComboId === answer.comboId ? { ...l, deCombo: undefined, deComboId: undefined } : l)));
+      setProblem(null);
+      return setDone(`Borraste el combo «${gone}»: la próxima vez ese código queda sin producto. Los renglones de este documento quedan como están.`);
+    }
+    if (answer.intent !== 'combo') return;
+    const combo = answer.combo;
+    const first = nextKey;
+    setLines((all) => all.flatMap((line) => (line.key === Number(answer.linea) ? expandCombo(line, combo, first) : [line])));
+    setNextKey((k) => k + combo.componentes.length);
+    setComboing(null);
+    setProblem(null);
+    setDone(`Guardaste el combo «${combo.codigo}»: la próxima vez se separa solo en sus productos.`);
+  }, [comber.data]);
+
+  // D-DOC-14: the order was created and issued; the invoice is compared with it later.
+  useEffect(() => {
+    const answer = orderer.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'order') return;
+    setDone(
+      `Creaste la ${purchaseNumberLabel(answer.compra)}, emitida. Cuando llegue la factura, elegila en «Orden de compra» para comparar lo pedido con lo facturado.`,
+    );
+    setProblem(null);
+    setPhotos([]);
+    setHeader(emptyHeader());
+    setLines([emptyLine(nextKey)]);
+    setNextKey((k) => k + 1);
+    revalidator.revalidate();
+  }, [orderer.data]);
   // D-DOC-07 (DOC-V06): how the chosen supplier writes its quantities.
   useEffect(() => {
     setFormat(null);
@@ -302,6 +359,27 @@ export function SupplierDocumentLoader({
     const found = reading.proveedor?.activo && !header.proveedorId ? ` de ${reading.proveedor.nombre}` : '';
     setDone(
       `Leímos la factura${found} y ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá el encabezado, las cantidades y los precios antes de confirmar.`,
+    );
+  };
+
+  const openCombo = (line: DraftLine) => {
+    setComboing(line.key);
+    setCreating(null);
+    setParts([
+      { productoId: '', cantidad: '1' },
+      { productoId: '', cantidad: '1' },
+    ]);
+  };
+
+  const setPart = (index: number, patch: Partial<ComboPart>) =>
+    setParts((all) => all.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+
+  const saveCombo = (line: DraftLine) => {
+    const built = comboBodyFrom(line, parts);
+    if (!built.ok) return setProblem(built.message);
+    comber.submit(
+      { intent: 'combo', proveedorId: header.proveedorId, linea: String(line.key), cuerpo: JSON.stringify(built.body) },
+      { method: 'post', action: ACTION },
     );
   };
 
@@ -391,6 +469,13 @@ export function SupplierDocumentLoader({
 
   const confirm = () => {
     setDone(null);
+    if (order) {
+      // D-DOC-14: a supplier's order or quote becomes an issued purchase order, nothing else.
+      const planned = orderBodyFrom(header, lines, rule);
+      if (!planned.ok) return setProblem(planned.message);
+      setProblem(null);
+      return orderer.submit({ intent: 'order', cuerpo: JSON.stringify(planned.body) }, { method: 'post', action: ACTION });
+    }
     const parsed = loadBodyFrom(header, lines, (id) => Boolean(product(id)?.controlaVencimiento));
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
@@ -480,6 +565,7 @@ export function SupplierDocumentLoader({
                 )}
               </label>
             )}
+            {!order && (
             <label className="ws-field">
               <span className="ws-field__label">Orden de compra</span>
               <span className="ws-field__control">
@@ -493,15 +579,19 @@ export function SupplierDocumentLoader({
                 </select>
               </span>
             </label>
+            )}
             <label className="ws-field">
               <span className="ws-field__label">Documento</span>
               <span className="ws-field__control">
-                <select value={header.tipo} onChange={(e) => set({ tipo: e.target.value as DraftHeader['tipo'] })}>
+                <select value={header.tipo} onChange={(e) => set({ tipo: e.target.value as DraftHeader['tipo'], compraId: '' })}>
                   <option value="FACTURA">Factura</option>
                   <option value="REMITO">Remito</option>
+                  <option value="PEDIDO">Pedido o presupuesto</option>
                 </select>
               </span>
             </label>
+            {!order && (
+            <>
             <label className="ws-field">
               <span className="ws-field__label">Letra</span>
               <span className="ws-field__control">
@@ -542,11 +632,20 @@ export function SupplierDocumentLoader({
                 <input value={header.cae} onChange={(e) => set({ cae: e.target.value })} inputMode="numeric" maxLength={14} />
               </span>
             </label>
+            </>
+            )}
           </div>
+          {order ? (
+            <p className="ws-field__hint">
+              Con un pedido o un presupuesto no entra nada al stock ni queda deuda: se crea la orden de compra emitida. Cuando llegue la
+              factura, elegila en «Orden de compra» para comparar lo pedido con lo facturado.
+            </p>
+          ) : (
           <label className="ws-check">
             <input type="checkbox" checked={header.sinAutorizacion} onChange={(e) => set({ sinAutorizacion: e.target.checked })} />
             <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
           </label>
+          )}
           <label className="ws-check">
             <input type="checkbox" checked={header.preciosSinIva} onChange={(e) => set({ preciosSinIva: e.target.checked })} />
             <span>
@@ -621,11 +720,11 @@ export function SupplierDocumentLoader({
                   <th scope="col">Código</th>
                   <th scope="col">Descripción</th>
                   <th scope="col">Producto</th>
-                  <th scope="col" className="is-num">Facturado</th>
+                  <th scope="col" className="is-num">{order ? 'Pedido' : 'Facturado'}</th>
                   <th scope="col" className="is-num">{header.preciosSinIva ? 'Precio sin IVA' : 'Costo unit.'}</th>
                   {header.preciosSinIva && <th scope="col">IVA</th>}
-                  <th scope="col" className="is-num">Llegó</th>
-                  <th scope="col">Vence</th>
+                  {!order && <th scope="col" className="is-num">Llegó</th>}
+                  {!order && <th scope="col">Vence</th>}
                   <th scope="col" aria-label="Quitar" />
                 </tr>
               </thead>
@@ -656,6 +755,23 @@ export function SupplierDocumentLoader({
                         </select>
                         {line.via === 'CODIGO_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su código</span>}
                         {line.via === 'CODIGO_BARRAS' && <span className="ws-pill ws-pill--success">Por código de barras</span>}
+                        {line.deCombo && (
+                          <span className="ws-pill">
+                            Del combo {line.deCombo}
+                            {line.deComboId && (
+                              <button
+                                type="button"
+                                className="ws-icon-button"
+                                aria-label={`Borrar el combo ${line.deCombo}`}
+                                title="Borrar el combo: la próxima vez el código queda sin producto"
+                                disabled={comber.state !== 'idle'}
+                                onClick={() => comber.submit({ intent: 'comboBorrado', proveedorId: header.proveedorId, comboId: line.deComboId ?? '' }, { method: 'post', action: ACTION })}
+                              >
+                                <Trash2 size={12} aria-hidden="true" />
+                              </button>
+                            )}
+                          </span>
+                        )}
                         {!line.productoId && line.sugerencias.length > 0 && (
                           <span className="ws-doc-load__suggest">
                             ¿Es?{' '}
@@ -675,6 +791,45 @@ export function SupplierDocumentLoader({
                           <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => openCreate(line)}>
                             <PackagePlus size={14} aria-hidden="true" /> Crear producto
                           </button>
+                        )}
+                        {!line.productoId && comboing !== line.key && hasSupplier && line.codigo.trim() && (
+                          <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => openCombo(line)}>
+                            <Layers size={14} aria-hidden="true" /> Es un combo
+                          </button>
+                        )}
+                        {comboing === line.key && (
+                          <div className="ws-doc-load__create" role="group" aria-label={`Combo ${line.codigo.trim()}`}>
+                            <small>Elegí los productos que trae un combo y cuántos de cada uno. El precio se reparte según el costo de cada uno.</small>
+                            {parts.map((part, i) => (
+                              <span key={i} className="ws-form--inline">
+                                <select aria-label={`Producto ${i + 1} del combo`} value={part.productoId} onChange={(e) => setPart(i, { productoId: e.target.value })}>
+                                  <option value="">Elegí el producto</option>
+                                  {catalog.map((p) => (
+                                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                                  ))}
+                                </select>
+                                <input aria-label={`Cantidad del producto ${i + 1} en el combo`} value={part.cantidad} onChange={(e) => setPart(i, { cantidad: e.target.value })} inputMode="decimal" />
+                                {parts.length > 2 && (
+                                  <button type="button" className="ws-icon-button" aria-label={`Quitar el producto ${i + 1}`} onClick={() => setParts((all) => all.filter((_, j) => j !== i))}>
+                                    <X size={16} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </span>
+                            ))}
+                            <span className="ws-form--inline">
+                              {parts.length < 20 && (
+                                <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => setParts((all) => [...all, { productoId: '', cantidad: '1' }])}>
+                                  <Plus size={14} aria-hidden="true" /> Otro producto
+                                </button>
+                              )}
+                              <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={() => saveCombo(line)} disabled={comber.state !== 'idle'}>
+                                <Check size={14} aria-hidden="true" /> Guardar combo
+                              </button>
+                              <button type="button" className="ws-icon-button" aria-label="Cancelar el combo" onClick={() => setComboing(null)}>
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </span>
+                          </div>
                         )}
                         {creating === line.key && (
                           <div className="ws-doc-load__create" role="group" aria-label="Producto nuevo">
@@ -738,9 +893,12 @@ export function SupplierDocumentLoader({
                           </select>
                         </td>
                       )}
+                      {!order && (
                       <td className="is-num">
                         <input aria-label={`Llegó del renglón ${index + 1}`} value={line.recibido} onChange={(e) => setLine(line.key, { recibido: e.target.value })} inputMode="decimal" placeholder="todo" />
                       </td>
+                      )}
+                      {!order && (
                       <td>
                         {chosen?.controlaVencimiento ? (
                           <input type="date" aria-label={`Vencimiento del renglón ${index + 1}`} value={line.vencimiento} onChange={(e) => setLine(line.key, { vencimiento: e.target.value })} />
@@ -748,6 +906,7 @@ export function SupplierDocumentLoader({
                           '—'
                         )}
                       </td>
+                      )}
                       <td>
                         <button
                           type="button"
@@ -779,6 +938,12 @@ export function SupplierDocumentLoader({
             </button>
           </div>
 
+          {order ? (
+          <dl className="ws-doc-load__sums">
+            <div><dt>Total del pedido</dt><dd><b>{formatMoney(linesTotal)}</b></dd></div>
+          </dl>
+          ) : (
+          <>
           <dl className="ws-doc-load__sums">
             <div><dt>Suma de los renglones</dt><dd>{formatMoney(linesTotal)}</dd></div>
             <div><dt>Total del documento</dt><dd>{formatMoney(total)}</dd></div>
@@ -797,10 +962,12 @@ export function SupplierDocumentLoader({
               <input value={header.motivo} onChange={(e) => set({ motivo: e.target.value })} maxLength={300} />
             </span>
           </label>
+          </>
+          )}
           {problem && <p className="ws-alert" role="alert">{problem}</p>}
           {done && <output className="ws-success-note">{done}</output>}
           <button type="button" className="ws-button ws-button--primary" onClick={confirm} disabled={busy}>
-            {busy ? 'Cargando…' : 'Confirmar: sumar al stock y registrar la deuda'}
+            {busy ? 'Cargando…' : order ? 'Crear la orden de compra emitida' : 'Confirmar: sumar al stock y registrar la deuda'}
           </button>
         </section>
       ) : null}
