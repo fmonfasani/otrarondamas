@@ -116,7 +116,8 @@ export type AuditAction =
   | 'COMPRA_RECIBIDA'
   | 'PAGO_PROVEEDOR'
   | 'DEVOLUCION_PROVEEDOR'
-  | 'DOCUMENTO_PROVEEDOR_CARGADO';
+  | 'DOCUMENTO_PROVEEDOR_CARGADO'
+  | 'DOCUMENTO_PROVEEDOR_ADJUNTO';
 
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -173,6 +174,10 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   DOCUMENTO_PROVEEDOR_CARGADO: {
     tema: 'compras',
     nombre: 'Cargó una factura, remito o nota de un proveedor',
+  },
+  DOCUMENTO_PROVEEDOR_ADJUNTO: {
+    tema: 'compras',
+    nombre: 'Adjuntó la foto de un documento de un proveedor',
   },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },

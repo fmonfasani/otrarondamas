@@ -12,6 +12,7 @@ import {
   supplierDocumentFrom,
   supplierProductPayload,
   type Payables,
+  type RecentDocument,
   type Purchase,
   type SuggestionGroup,
   type SupplierDocument,
@@ -19,8 +20,11 @@ import {
   type SupplierProduct,
 } from '~/utils/inventory';
 
-/** D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`, `/sugerencia`, `/a-pagar`). */
-export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar';
+/**
+ * D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`,
+ * `/sugerencia`, `/a-pagar`, `/documentos`).
+ */
+export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar' | 'documentos';
 
 export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   const url = new URL(request.url);
@@ -37,16 +41,19 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // OR-B4-052 (stage D1): a supplier's record and the products it provides; the purchase suggestion.
   const supplierId = tab === 'proveedores' ? url.searchParams.get('p') : null;
 
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables] = await Promise.all([
+  const loading = tab === 'documentos';
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
-    composing || selectedId || supplierId ? settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')) : null,
+    composing || selectedId || supplierId || loading ? settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')) : null,
     supplierId ? settle(apiRequest<SupplierProduct[]>(token, `/proveedores/${encodeURIComponent(supplierId)}/productos`)) : null,
     tab === 'sugerencia' ? settle(apiRequest<SuggestionGroup[]>(token, '/sugerencia-compra')) : null,
     // D-PROC-05: the documents of the open order; D-PROC-20: what is owed, by due date.
     selectedId ? settle(apiRequest<SupplierDocument[]>(token, `/compras/${encodeURIComponent(selectedId)}/documentos`)) : null,
     tab === 'a-pagar' ? settle(apiRequest<Payables>(token, '/compras/a-pagar')) : null,
+    // SSD-PROC-DOC-001 DOC-V01: the latest documents of every supplier.
+    loading ? settle(apiRequest<RecentDocument[]>(token, '/compras/documentos')) : null,
   ]);
   return data({
     available: purchases !== null && suppliers !== null,
@@ -61,6 +68,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     suggestion: suggestion ?? [],
     documents: documents ?? [],
     payables,
+    recentDocuments: recent ?? [],
     // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
     receiptKey: randomUUID(),
     products: (products ?? []).map((p) => ({

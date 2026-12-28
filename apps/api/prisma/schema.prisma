@@ -762,6 +762,7 @@ model Empresa {
   Pago                    Pago[]
   PagoProveedor           PagoProveedor[]
   DocumentoProveedor      DocumentoProveedor[]
+  DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
   PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
@@ -4199,10 +4200,32 @@ model DocumentoProveedor {
   Empresa                  Empresa                    @relation(fields: [businessId], references: [id])
   Proveedor                Proveedor                  @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario                  Usuario                    @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  DocumentoProveedorCompra DocumentoProveedorCompra[]
+  DocumentoProveedorCompra  DocumentoProveedorCompra[]
+  DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
 
   @@unique([businessId, id])
   @@unique([businessId, proveedorId, tipo, letra, puntoVenta, numero])
+}
+
+/// D-DOC-12: the photo of a supplier document (one per sheet), kept private, never published.
+model DocumentoProveedorAdjunto {
+  id                 String             @id @default(uuid())
+  businessId         String
+  documentoId        String
+  /// The sheet, from 0.
+  orden              Int
+  storageKey         String
+  mimeType           String
+  sizeBytes          Int
+  /// SHA-256 of the file: the same photo again warns (D-DOC-13).
+  hash               String
+  createdAt          DateTime           @default(now())
+  Empresa            Empresa            @relation(fields: [businessId], references: [id])
+  DocumentoProveedor DocumentoProveedor @relation(fields: [businessId, documentoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([documentoId, orden])
+  @@index([businessId, hash])
 }
 
 /// How much of a supplier document goes to one order, and how it changed what is owed on it.

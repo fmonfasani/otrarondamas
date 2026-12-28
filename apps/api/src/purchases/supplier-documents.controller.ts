@@ -8,8 +8,14 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import 'multer';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
@@ -19,6 +25,13 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { SupplierDocumentsService } from './supplier-documents.service';
 import { CreateSupplierDocumentDto } from './dto/create-supplier-document.dto';
+import { DocumentLoadingService } from './document-loading.service';
+import { SHEET_MAX_BYTES, SupplierDocumentFilesService } from './supplier-document-files.service';
+import {
+  LoadSupplierDocumentDto,
+  MatchLinesDto,
+  ReadQrDto,
+} from './dto/load-supplier-document.dto';
 
 /**
  * D-PROC-05 / D-PROC-20 — the documents of each supplier (PROC-V11) and what is owed and when
@@ -32,6 +45,8 @@ import { CreateSupplierDocumentDto } from './dto/create-supplier-document.dto';
 export class SupplierDocumentsController {
   constructor(
     private readonly documents: SupplierDocumentsService,
+    private readonly loading: DocumentLoadingService,
+    private readonly files: SupplierDocumentFilesService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -47,6 +62,48 @@ export class SupplierDocumentsController {
     @Query('proveedorId') supplierId?: string,
   ) {
     return this.documents.payables(await this.companyOf(user), supplierId || undefined);
+  }
+
+  /** DOC-V01: the latest documents of every supplier. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('compras/documentos')
+  async listAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.documents.listAll(await this.companyOf(user));
+  }
+
+  /** DOC-V02 (D-DOC-05): the header from the ARCA QR, its supplier and whether it was loaded. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/documentos/qr')
+  @HttpCode(HttpStatus.OK)
+  async readQr(@Body() dto: ReadQrDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.loading.readQr(await this.companyOf(user), dto.texto);
+  }
+
+  /** DOC-V03 (D-DOC-06): each line's product, by supplier code, barcode or name suggestion. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/documentos/emparejar')
+  @HttpCode(HttpStatus.OK)
+  async match(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MatchLinesDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loading.match(await this.companyOf(user), id, dto.renglones);
+  }
+
+  /** DOC-V03 «Confirmar» (E1): order, reception, supplier codes and document in one step. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/documentos/cargar')
+  @HttpCode(HttpStatus.CREATED)
+  async load(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LoadSupplierDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loading.load(await this.companyOf(user), id, dto, user.id);
   }
 
   @CanonicalPermission('PURCHASES_VIEW')
@@ -77,5 +134,54 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.documents.create(await this.companyOf(user), id, dto, user.id);
+  }
+
+  /** D-DOC-12: the sheets of a document, private to the Business. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('proveedores/:id/documentos/:documentoId/hojas')
+  async listSheets(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.files.list(await this.companyOf(user), id, documentId);
+  }
+
+  /** Adds a sheet (JPG, PNG, WebP or PDF, up to 10 MB, up to 5 per document). */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/documentos/:documentoId/hojas')
+  // A little above the limit, so a slightly bigger file gets the Business's own message.
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: SHEET_MAX_BYTES + 1024 * 1024, files: 1 } }),
+  )
+  async addSheet(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.files.add(await this.companyOf(user), user.id, id, documentId, file);
+  }
+
+  /** The file of a sheet: a photo is shown, a PDF is downloaded. Never cached by others. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('proveedores/:id/documentos/:documentoId/hojas/:hojaId')
+  async sheetFile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentId: string,
+    @Param('hojaId', ParseUUIDPipe) sheetId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const file = await this.files.file(await this.companyOf(user), id, documentId, sheetId);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Disposition',
+      file.mimeType === 'application/pdf' ? 'attachment; filename="documento.pdf"' : 'inline',
+    );
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.sendFile(file.path);
   }
 }

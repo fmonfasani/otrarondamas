@@ -725,141 +725,9 @@ export class PurchasesService {
       }
     }
     try {
-      return await db.$transaction(async (tx) => {
-        // One receipt at a time per purchase: status and pending quantities are read again under
-        // this lock, so the checks above are only a quick answer and these are the ones that count.
-        await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${purchaseId} FOR UPDATE`;
-        if (dto.idempotencyKey) {
-          const replay = await this.receptionReplay(tx, purchaseId, dto.idempotencyKey);
-          if (replay) return replay;
-        }
-        const current = await tx.compra.findUniqueOrThrow({
-          where: { id: purchaseId },
-          select: {
-            estado: true,
-            CompraItem: { select: { id: true, cantidadPedida: true, cantidadRecibida: true } },
-          },
-        });
-        if (current.estado !== 'EMITIDA' && current.estado !== 'RECEPCION_PARCIAL') {
-          throw new BadRequestException(
-            `No se puede recibir mercadería de una compra en estado ${current.estado}`,
-          );
-        }
-        const currentById = new Map(current.CompraItem.map((item) => [item.id, item]));
-        for (const receipt of dto.items) {
-          const item = currentById.get(receipt.compraItemId)!;
-          const pending = new Prisma.Decimal(item.cantidadPedida).minus(item.cantidadRecibida);
-          if (new Prisma.Decimal(receipt.cantidadRecibida).greaterThan(pending)) {
-            throw new BadRequestException(
-              `El item ${receipt.compraItemId} tiene ${pending.toString()} unidades pendientes, no se pueden recibir ${receipt.cantidadRecibida}`,
-            );
-          }
-        }
-
-        const receptionPayload: Prisma.RecepcionCompraUncheckedCreateInput = {
-          businessId: companyId,
-          compraId: purchaseId,
-          usuarioId: userId,
-          observaciones: dto.observaciones,
-          idempotencyKey: dto.idempotencyKey ?? null,
-        };
-        const reception = await tx.recepcionCompra.create({ data: receptionPayload });
-
-        // OR-B4-046 stage C1: the last cost, the average cost and, when the cost changed, a
-        // suggested price for a person to review (D10). Read before the new lots exist.
-        const costAudit = await applyEntryCosts(
-          tx,
-          dto.items.map((receipt) => {
-            const item = itemsById.get(receipt.compraItemId)!;
-            return {
-              productoId: item.productoId,
-              cantidad: receipt.cantidadRecibida,
-              costoUnitario: item.costoUnitario,
-            };
-          }),
-          'Compra',
-        );
-        if (costAudit.length > 0) await recordAuditMany(tx, companyId, userId, costAudit);
-        // OR-B4-052 (stage D1): the supplier's last cost and purchase date for each product; the
-        // first supplier of a product becomes its usual one.
-        await recordSupplierCosts(
-          tx,
-          companyId,
-          purchase.proveedorId,
-          dto.items.map((receipt) => itemsById.get(receipt.compraItemId)!),
-        );
-
-        for (const receipt of dto.items) {
-          const item = itemsById.get(receipt.compraItemId)!;
-
-          const batchPayload: Prisma.LoteUncheckedCreateInput = {
-            businessId: companyId,
-            productoId: item.productoId,
-            // Without a number, the reception names the lot (one line per product per reception).
-            numeroLote: receipt.numeroLote?.trim() || receptionLotNumber(reception),
-            vencimiento: receipt.vencimiento ? new Date(receipt.vencimiento) : null,
-            cantidad: receipt.cantidadRecibida,
-          };
-          const batch = await tx.lote.create({ data: batchPayload });
-
-          await tx.movimientoStock.create({
-            data: {
-              businessId: companyId,
-              productoId: item.productoId,
-              loteId: batch.id,
-              tipoMovimiento: 'Entrada',
-              cantidad: receipt.cantidadRecibida,
-              motivo: 'Compra',
-              referenciaId: purchaseId,
-              usuarioId: userId,
-              recepcionCompraId: reception.id,
-              // ADR-DAT-009: what enters keeps the cost of the purchase line.
-              costoUnitario: item.costoUnitario,
-            },
-          });
-
-          await tx.compraItem.update({
-            where: { id: item.id },
-            data: { cantidadRecibida: { increment: receipt.cantidadRecibida } },
-          });
-        }
-
-        // D-PROC-04: what arrived, at the line's cost, is now owed to the supplier.
-        const received = dto.items
-          .reduce((acc, receipt) => {
-            const item = itemsById.get(receipt.compraItemId)!;
-            return acc.plus(new Prisma.Decimal(receipt.cantidadRecibida).times(item.costoUnitario));
-          }, new Prisma.Decimal(0))
-          .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-
-        const newStatus = await this.calculateStatusAfterReception(tx, purchaseId);
-        await tx.compra.update({
-          where: { id: purchaseId },
-          data: { estado: newStatus, saldo: { increment: received } },
-        });
-        await recordAudit(tx, companyId, userId, {
-          accion: 'COMPRA_RECIBIDA',
-          entidad: 'RecepcionCompra',
-          entidadId: reception.id,
-          antes: { estado: purchase.estado },
-          despues: {
-            compraId: purchaseId,
-            estado: newStatus,
-            renglones: dto.items.length,
-            importe: received,
-          },
-        });
-
-        const saved = await tx.recepcionCompra.findUniqueOrThrow({
-          where: { id: reception.id },
-          include: { MovimientoStock: true },
-        });
-        // D10: how many products came with a cost that leaves a price to review.
-        const preciosARevisar = costAudit.filter(
-          (entry) => (entry.despues as { precioSugerido: number | null }).precioSugerido !== null,
-        ).length;
-        return { ...saved, preciosARevisar };
-      });
+      return await db.$transaction((tx) =>
+        this.receiveWithin(tx, companyId, purchase, itemsById, dto, userId),
+      );
     } catch (error) {
       // Two requests with the same key at once: the unique index lets one win; return it.
       if (dto.idempotencyKey && isUniqueOn(error, 'idempotencyKey')) {
@@ -875,6 +743,156 @@ export class PurchasesService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The receipt itself, inside the caller's transaction (D-PROC-04, D-PROC-13): it locks the
+   * purchase, checks status and pending quantities again under the lock, and writes the reception,
+   * costs, lots, movements, the saldo and the audit entry. Also used by the one-step load of a
+   * supplier document (SSD-PROC-DOC-001 E1), which receives in the same transaction it creates.
+   */
+  async receiveWithin(
+    tx: CompanyScopedTx,
+    companyId: string,
+    purchase: { id: string; estado: string; proveedorId: string },
+    itemsById: Map<string, { id: string; productoId: string; costoUnitario: Prisma.Decimal }>,
+    dto: ReceivePurchaseDto,
+    userId: string,
+  ) {
+    const purchaseId = purchase.id;
+    // One receipt at a time per purchase: status and pending quantities are read again under
+    // this lock, so the checks above are only a quick answer and these are the ones that count.
+    await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${purchaseId} FOR UPDATE`;
+    if (dto.idempotencyKey) {
+      const replay = await this.receptionReplay(tx, purchaseId, dto.idempotencyKey);
+      if (replay) return replay;
+    }
+    const current = await tx.compra.findUniqueOrThrow({
+      where: { id: purchaseId },
+      select: {
+        estado: true,
+        CompraItem: { select: { id: true, cantidadPedida: true, cantidadRecibida: true } },
+      },
+    });
+    if (current.estado !== 'EMITIDA' && current.estado !== 'RECEPCION_PARCIAL') {
+      throw new BadRequestException(
+        `No se puede recibir mercadería de una compra en estado ${current.estado}`,
+      );
+    }
+    const currentById = new Map(current.CompraItem.map((item) => [item.id, item]));
+    for (const receipt of dto.items) {
+      const item = currentById.get(receipt.compraItemId)!;
+      const pending = new Prisma.Decimal(item.cantidadPedida).minus(item.cantidadRecibida);
+      if (new Prisma.Decimal(receipt.cantidadRecibida).greaterThan(pending)) {
+        throw new BadRequestException(
+          `El item ${receipt.compraItemId} tiene ${pending.toString()} unidades pendientes, no se pueden recibir ${receipt.cantidadRecibida}`,
+        );
+      }
+    }
+
+    const receptionPayload: Prisma.RecepcionCompraUncheckedCreateInput = {
+      businessId: companyId,
+      compraId: purchaseId,
+      usuarioId: userId,
+      observaciones: dto.observaciones,
+      idempotencyKey: dto.idempotencyKey ?? null,
+    };
+    const reception = await tx.recepcionCompra.create({ data: receptionPayload });
+
+    // OR-B4-046 stage C1: the last cost, the average cost and, when the cost changed, a
+    // suggested price for a person to review (D10). Read before the new lots exist.
+    const costAudit = await applyEntryCosts(
+      tx,
+      dto.items.map((receipt) => {
+        const item = itemsById.get(receipt.compraItemId)!;
+        return {
+          productoId: item.productoId,
+          cantidad: receipt.cantidadRecibida,
+          costoUnitario: item.costoUnitario,
+        };
+      }),
+      'Compra',
+    );
+    if (costAudit.length > 0) await recordAuditMany(tx, companyId, userId, costAudit);
+    // OR-B4-052 (stage D1): the supplier's last cost and purchase date for each product; the
+    // first supplier of a product becomes its usual one.
+    await recordSupplierCosts(
+      tx,
+      companyId,
+      purchase.proveedorId,
+      dto.items.map((receipt) => itemsById.get(receipt.compraItemId)!),
+    );
+
+    for (const receipt of dto.items) {
+      const item = itemsById.get(receipt.compraItemId)!;
+
+      const batchPayload: Prisma.LoteUncheckedCreateInput = {
+        businessId: companyId,
+        productoId: item.productoId,
+        // Without a number, the reception names the lot (one line per product per reception).
+        numeroLote: receipt.numeroLote?.trim() || receptionLotNumber(reception),
+        vencimiento: receipt.vencimiento ? new Date(receipt.vencimiento) : null,
+        cantidad: receipt.cantidadRecibida,
+      };
+      const batch = await tx.lote.create({ data: batchPayload });
+
+      await tx.movimientoStock.create({
+        data: {
+          businessId: companyId,
+          productoId: item.productoId,
+          loteId: batch.id,
+          tipoMovimiento: 'Entrada',
+          cantidad: receipt.cantidadRecibida,
+          motivo: 'Compra',
+          referenciaId: purchaseId,
+          usuarioId: userId,
+          recepcionCompraId: reception.id,
+          // ADR-DAT-009: what enters keeps the cost of the purchase line.
+          costoUnitario: item.costoUnitario,
+        },
+      });
+
+      await tx.compraItem.update({
+        where: { id: item.id },
+        data: { cantidadRecibida: { increment: receipt.cantidadRecibida } },
+      });
+    }
+
+    // D-PROC-04: what arrived, at the line's cost, is now owed to the supplier.
+    const received = dto.items
+      .reduce((acc, receipt) => {
+        const item = itemsById.get(receipt.compraItemId)!;
+        return acc.plus(new Prisma.Decimal(receipt.cantidadRecibida).times(item.costoUnitario));
+      }, new Prisma.Decimal(0))
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+
+    const newStatus = await this.calculateStatusAfterReception(tx, purchaseId);
+    await tx.compra.update({
+      where: { id: purchaseId },
+      data: { estado: newStatus, saldo: { increment: received } },
+    });
+    await recordAudit(tx, companyId, userId, {
+      accion: 'COMPRA_RECIBIDA',
+      entidad: 'RecepcionCompra',
+      entidadId: reception.id,
+      antes: { estado: purchase.estado },
+      despues: {
+        compraId: purchaseId,
+        estado: newStatus,
+        renglones: dto.items.length,
+        importe: received,
+      },
+    });
+
+    const saved = await tx.recepcionCompra.findUniqueOrThrow({
+      where: { id: reception.id },
+      include: { MovimientoStock: true },
+    });
+    // D10: how many products came with a cost that leaves a price to review.
+    const preciosARevisar = costAudit.filter(
+      (entry) => (entry.despues as { precioSugerido: number | null }).precioSugerido !== null,
+    ).length;
+    return { ...saved, preciosARevisar };
   }
 
   /** The receipt already recorded with this key for this purchase, or null (D-PROC-13). */

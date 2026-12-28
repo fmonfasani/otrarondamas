@@ -1,0 +1,158 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+/* eslint-disable indent */
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** One line of the document, already matched to a product of the business (D-DOC-06). */
+export class LoadDocumentLineDto {
+  @IsString()
+  @IsNotEmpty()
+  productoId: string;
+
+  /** The supplier's code as printed; remembered for the next load (BR-DOC-009). */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  codigoProveedor?: string;
+
+  /** Invoiced, in base units. */
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  cantidad: number;
+
+  /** Per base unit, as it is kept (D-DOC-03). */
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  costoUnitario: number;
+
+  /** What arrived; the rest is a shortage (D-DOC-08). */
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  recibido: number;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  vencimiento?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  numeroLote?: string;
+}
+
+/**
+ * SSD-PROC-DOC-001 E1 (DOC-V03 «Confirmar»): an invoice or delivery note with its lines, loaded in
+ * one step. With `compraId` it completes that order; without it, the order is created already
+ * issued (D-DOC-09).
+ */
+export class LoadSupplierDocumentDto {
+  @IsOptional()
+  @IsString()
+  compraId?: string;
+
+  @IsIn(['FACTURA', 'REMITO'])
+  tipo: 'FACTURA' | 'REMITO';
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsIn(['A', 'B', 'C', 'M', 'E', 'X'])
+  letra: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(99999)
+  puntoVenta: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(99999999)
+  numero: number;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  fecha: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  vencimiento?: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  importe: number;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(/^\d{14}$/, { message: 'El CAE tiene 14 números.' })
+  cae?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  sinAutorizacion?: boolean;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(3, 200)
+  motivo?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(0, 500)
+  notas?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => LoadDocumentLineDto)
+  renglones: LoadDocumentLineDto[];
+}
+
+export class MatchLineDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(0, 60)
+  codigo?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(0, 200)
+  descripcion?: string;
+}
+
+/** D-DOC-06: lines to match, by the supplier's code (or a barcode) and the description. */
+export class MatchLinesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => MatchLineDto)
+  renglones: MatchLineDto[];
+}
+
+/** D-DOC-05: the text the camera or a scanner read from the ARCA QR. */
+export class ReadQrDto {
+  @IsString()
+  @Length(10, 2000)
+  texto: string;
+}

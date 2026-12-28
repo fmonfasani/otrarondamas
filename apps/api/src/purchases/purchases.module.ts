@@ -8,6 +8,8 @@ import { SupplierProductsController } from './supplier-products.controller';
 import { SupplierProductsService } from './supplier-products.service';
 import { SupplierDocumentsController } from './supplier-documents.controller';
 import { SupplierDocumentsService } from './supplier-documents.service';
+import { DocumentLoadingService } from './document-loading.service';
+import { SupplierDocumentFilesService } from './supplier-document-files.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule, InventoryModule],
@@ -15,6 +17,12 @@ import { SupplierDocumentsService } from './supplier-documents.service';
   // D-PROC-05 / D-PROC-20: supplier documents and what is owed; first, so `compras/a-pagar` is
   // matched before `compras/:id`.
   controllers: [SupplierDocumentsController, PurchasesController, SupplierProductsController],
-  providers: [PurchasesService, SupplierProductsService, SupplierDocumentsService],
+  providers: [
+    PurchasesService,
+    SupplierProductsService,
+    SupplierDocumentsService,
+    DocumentLoadingService,
+    SupplierDocumentFilesService,
+  ],
 })
 export class PurchasesModule {}

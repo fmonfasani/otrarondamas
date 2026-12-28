@@ -1540,3 +1540,15 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-chatperson__note { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .ws-chatperson > .ws-back { align-self: flex-start; }
 @media (pointer: coarse) { .ws-inbox__chat .chat-head__action { justify-content: center; min-width: 44px; min-height: 44px; } }
+
+/* SSD-PROC-DOC-001 E1 — Compras · Facturas y remitos: load a supplier document in one step. */
+.ws-doc-load { display: flex; flex-direction: column; gap: var(--space-16); }
+.ws-doc-load__qr { flex: 1 1 320px; }
+.ws-doc-load__header { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-12); }
+.ws-table--doc-lines input, .ws-table--doc-lines select { width: 100%; min-width: 72px; }
+.ws-table--doc-lines td:nth-child(3) { min-width: 220px; }
+.ws-doc-load__suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); font-size: 12px; }
+.ws-doc-load__sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-12); margin: 0; }
+.ws-doc-load__sums div { display: flex; flex-direction: column; gap: 2px; }
+.ws-doc-load__sums dt { font-size: 12px; color: var(--text-secondary); }
+.ws-doc-load__sums dd { margin: 0; font-size: 15px; }

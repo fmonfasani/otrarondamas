@@ -56,9 +56,9 @@ Analogía para el Owner: el documento es el **ticket de lo que el proveedor dice
 | Capacidad | Etapa | Estado |
 |---|---|---|
 | Documento del proveedor (factura, remito, NC, ND) ligado a compras | E0 = paso 6 de SPEC-PROC-001 | PROPUESTO (D-PROC-05, aprobada) |
-| Leer el QR de ARCA para el encabezado | E1 | PROPUESTO |
-| Cargar los renglones a mano con ayuda (emparejamiento, productos nuevos, comparación con el pedido) | E1 | PROPUESTO |
-| Marcar faltantes, rechazos y cantidades corregidas | E1 | PROPUESTO |
+| Leer el QR de ARCA para el encabezado | E1 | IMPLEMENTADO en la rama de la E1 (`arca-qr.ts`, `POST /compras/documentos/qr`) |
+| Cargar los renglones a mano con ayuda (emparejamiento, productos nuevos, comparación con el pedido) | E1 | IMPLEMENTADO en la rama de la E1, salvo DOC-V04: el producto nuevo se crea en Mercadería desde un enlace |
+| Marcar faltantes, rechazos y cantidades corregidas | E1 | IMPLEMENTADO en la rama de la E1: «Llegó» por renglón; un rechazo se carga como no llegado |
 | Leer los renglones de la foto con IA | E2 | PROPUESTO (D-DOC-05) |
 | Aprender cómo escribe cada proveedor (cantidades en bultos, columnas) | E2 | PROPUESTO (D-DOC-07) |
 | Combos del proveedor que entran como componentes | E3 | PROPUESTO (D-DOC-11) |
@@ -501,7 +501,7 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 | Etapa | Qué entrega | Depende de |
 |---|---|---|
 | E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001). **Implementado en el PR #715**, sin la foto adjunta (D-DOC-12 pasa a E1) | D-PROC-05, D-PROC-20, D-DOC-17 (aprobadas) |
-| E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
+| E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso. **Implementado en la rama `claude/compras-carga-documentos-e1-*`** (pestaña Compras · «Facturas y remitos»): QR de ARCA, emparejamiento por código del proveedor, código de barras o sugerencia por nombre, renglones traídos de la orden, confirmación en una transacción (crea la orden emitida si no había, recibe lo que llegó, aprende el código del proveedor y registra el documento con el faltante descontado) y la foto adjunta privada (D-DOC-12, hasta 5 hojas, aviso si la misma foto ya está en otro documento). **Falta**: DOC-V04 «Nuevos para revisar» (hoy el producto nuevo se crea en Mercadería desde un enlace), la pantalla de detalle DOC-V05 (hoy la lista con sus fotos), el costo según la condición de IVA (D-DOC-03: se guarda el costo tal como se escribe) y los textos de D-DOC-02 | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
 | E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06) | D-DOC-05, 07; cliente de IA de SSD-CAT-ALTA-001; set de prueba |
 | E3 | Combos, documentos de pedido y notas de crédito sobre la cuenta | D-DOC-11, 14; D-PROC-06=A |
 
