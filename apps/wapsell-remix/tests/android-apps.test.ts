@@ -52,6 +52,10 @@ describe('the Android apps of the site', () => {
     expect(keysOf('com.wapsell.negocios')).toContain(
       'F2:D9:E5:C2:6F:BA:12:87:05:2B:D2:8D:C0:65:D4:BA:0B:7C:7A:22:57:D5:DD:3F:49:AC:AB:BD:10:E2:EC:68',
     );
+    // What the phones actually carry: Play's deployment certificate for Negocios.
+    expect(keysOf('com.wapsell.negocios')).toContain(
+      'FF:0D:1D:57:67:56:4F:9E:77:26:52:63:B3:BE:81:C0:B8:EA:9C:56:52:71:2A:2A:9E:78:89:CE:AC:71:01:CA',
+    );
     for (const name of ['com.wapsell.app', 'com.wapsell.negocios']) {
       expect(keysOf(name)).toContain(
         'B2:2A:3A:9D:5F:45:B0:11:25:38:54:7C:E0:70:BF:E5:04:0E:B0:5E:05:E5:46:9A:96:F6:48:B5:F9:C5:C2:D7',
