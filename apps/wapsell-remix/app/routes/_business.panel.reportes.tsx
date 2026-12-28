@@ -5,7 +5,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
 import { PERIODS, barHeights, busyHours, dayLabel, hourLabel, methodName, periodFrom, variationText, type ReportSummary } from '~/utils/reports';
 import { CircleDollarSign, Receipt, RotateCcw, TrendingUp } from 'lucide-react';
-import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
+import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Reportes · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -39,16 +39,19 @@ export default function Reportes() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">REPORTES</p>
-          <h1 className="ws-page__title">Reportes</h1>
-          <p className="ws-page__lead">
-            Lo vendido en el mostrador y los pedidos de la tienda pagados o entregados, menos las devoluciones.
-          </p>
-        </div>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="REPORTES"
+        title="Reportes"
+        lead="Lo vendido en el mostrador y los pedidos de la tienda pagados o entregados, menos las devoluciones."
+        action={
+          report ? (
+            // D-RPT-04 A: the same period as CSV, for a spreadsheet.
+            <a className="ws-button ws-button--outline ws-button--auto" href={`/panel/reportes/exportar?${params.toString()}`} download>
+              Descargar CSV
+            </a>
+          ) : undefined
+        }
+      />
 
       <div className="ws-report-filters">
         <nav className="ws-inbox__filters" aria-label="Período">
