@@ -12,14 +12,15 @@ import { returnPlaceCookie, returnPlaceOf, workDestination } from '~/utils/entra
  *   ?token=…                   a session (accounts without a second factor)
  *   ?mfa=verificar|activar&ticket=…   OR-B4-044: the second step is still missing
  * The values leave the address right away: the session lives in the httpOnly cookie. It opens the
- * panel, or the customer place they were going to when asked to sign in (OR-B4-063).
+ * panel: the work key never opens a customer place (SSD-IAM-003 PR 3), so a place left waiting
+ * (OR-B4-063) is forgotten.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const fail = redirect('/es/auth/login?error=google');
   const session = await getSession(request.headers.get('Cookie'));
   const place = returnPlaceOf(request.headers.get('Cookie'));
-  const next = place ? workDestination(place, null) : '/panel';
+  const next = workDestination(place);
 
   const mfa = url.searchParams.get('mfa');
   const ticket = url.searchParams.get('ticket');

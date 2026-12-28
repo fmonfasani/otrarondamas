@@ -37,14 +37,14 @@ describe('sign in with Google', () => {
     expect((await getSession(res.headers.get('Set-Cookie'))).get('jwt')).toBe('jwt-1');
   });
 
-  // OR-B4-063: they also buy, and were asked to sign in on the way to pay their cart.
-  it('enters as a customer when that is where they were going', async () => {
+  // SSD-IAM-003 PR 3: the work key never opens the cart; the place left waiting is forgotten.
+  it('goes to the panel even if they were on the way to their cart', async () => {
     const waiting = returnPlaceCookie('/carrito').split(';')[0];
     const res = (await runRoute(callback, at('token=jwt-1', waiting))) as Response;
-    expect(res.headers.get('Location')).toBe('/entrar?como=cliente&volver=%2Fcarrito');
+    expect(res.headers.get('Location')).toBe('/panel');
     expect(res.headers.get('Set-Cookie')).toContain('wapsell_volver=; Path=/; Max-Age=0');
     const step = (await runRoute(callback, at('mfa=verificar&ticket=t-9', waiting))) as Response;
-    expect((await getSession(step.headers.get('Set-Cookie'))).get('mfaRedirect')).toBe('/entrar?como=cliente&volver=%2Fcarrito');
+    expect((await getSession(step.headers.get('Set-Cookie'))).get('mfaRedirect')).toBe('/panel');
   });
 
   it('goes back to sign in when something is missing', async () => {

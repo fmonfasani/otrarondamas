@@ -20,7 +20,7 @@ import {
 } from '~/services/auth.server';
 import { deviceFrom } from '~/services/mfa.server';
 import { buyerApi, buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
-import { buyerHome, isCustomerPlace, returnPlaceCookie, workDestination } from '~/utils/entrada';
+import { buyerHome, returnPlaceCookie, workDestination } from '~/utils/entrada';
 import { separated, sitioOf, type Sitio } from '~/services/sitio.server';
 import { fromApp } from '~/services/modo-app.server';
 
@@ -35,12 +35,6 @@ const WRONG: Record<Sitio | 'ambas', string> = {
   clientes:
     'El correo o la contraseña no son correctos. Si atendés un negocio, entrá en Wapsell Negocios.',
 };
-
-/** Where the team goes in on Wapsell Negocios' site: where they were going there, else the panel. */
-function teamDestination(redirectTo: string | null) {
-  const place = safeRedirectPath(redirectTo, '/panel');
-  return isCustomerPlace(place) ? '/panel' : place;
-}
 
 /** Where a buyer may be sent after signing in: their home or a store, nothing else. */
 function buyerDestination(redirectTo: string | null) {
@@ -64,12 +58,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const redirectTo = new URL(request.url).searchParams.get('redirectTo');
   const sitio = siteOf(request);
   // On Wapsell's site a work session is no session at all (BR-IAM3-003).
-  if (sitio === 'negocios' && session.get('jwt')) return redirect(teamDestination(redirectTo));
-  if (sitio === null && session.get('jwt')) {
-    // Already in with the work account and going to a customer place: enter as a customer, or the
-    // place would send them back here.
-    return redirect(redirectTo ? workDestination(redirectTo, null) : '/panel');
-  }
+  // Already in with the work account: the team's side (never a customer place, SSD-IAM-003 PR 3).
+  if (sitio !== 'clientes' && session.get('jwt')) return redirect(workDestination(redirectTo));
   return data(
     {
       // Each one only once it is configured for this deployment.
@@ -109,10 +99,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const result = await loginWithNestJS(email, password, await deviceFrom(request));
     const lang = params.lang ?? 'es';
     const asked = new URL(request.url).searchParams.get('redirectTo');
-    const redirectTo =
-      sitio === 'negocios'
-        ? teamDestination(asked)
-        : workDestination(asked, request.headers.get('Cookie'));
+    const redirectTo = workDestination(asked);
     if (isMfaStep(result)) return toSecondFactor(request, result, lang, remember, redirectTo);
     return redirect(redirectTo, {
       headers: { 'Set-Cookie': await commitApiSession(request, result, remember) },

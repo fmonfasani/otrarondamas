@@ -172,7 +172,7 @@ Google acredita identidad OAuth y el servicio busca/crea comprador por email seg
 6. joinBuyer actualiza solo si userId sigue null; conflictos unique se convierten en conflicto funcional.
 
 ### P-IAM2-06 — Unión desde trabajo
-El servicio laboral dispone de vinculo, entrar, clave, crear, mail y confirmar. Requiere sesión laboral activa y comprueba que Usuario siga activo. Disponibilidad de estas rutas en cada aplicación debe respetar SSD-IAM-003.
+**Retirado en SSD-IAM-003 PR 3 (D-IAM3-04):** las rutas `vinculo`, `entrar`, `clave`, `crear`, `mail` y `confirmar` ya no existen; la sesión de trabajo no abre ni une una sesión de comprador. La unión se hace desde la cuenta de comprador (P-IAM2 C3, `unir*`).
 
 ### P-IAM2-07 — Borrado de cuenta
 Comprador confirma la operación y, cuando tiene contraseña, debe probarla. Se rechaza la baja mientras existan pedidos abiertos. Si no existen, se anonimiza la información personal según reglas implementadas y se conserva lo requerido por registros comerciales.
@@ -417,12 +417,12 @@ Controlador: apps/api/src/auth/comprador/comprador.controller.ts, prefijo /auth/
 | POST | /unir/clave | Bearer comprador | Password laboral | EXISTENTE |
 | POST | /unir/mail | Bearer comprador | Solicita link | EXISTENTE |
 | POST | /unir/confirmar | Bearer comprador | Consume link | EXISTENTE |
-| GET | /vinculo | Sesión trabajo + permiso | Estado de vínculo | EXISTENTE; disponibilidad UI según IAM-003 |
-| POST | /vinculo/entrar | Sesión trabajo + permiso | Emite sesión comprador | EXISTENTE |
-| POST | /vinculo/clave | Sesión trabajo + permiso | Une por clave | EXISTENTE |
-| POST | /vinculo/crear | Sesión trabajo + permiso | Crea cuenta comprador unida | EXISTENTE |
-| POST | /vinculo/mail | Sesión trabajo + permiso | Solicita link | EXISTENTE |
-| POST | /vinculo/confirmar | Sesión trabajo + permiso | Consume link | EXISTENTE |
+| GET | /vinculo | Sesión trabajo + permiso | Estado de vínculo | RETIRADO (SSD-IAM-003 PR 3) |
+| POST | /vinculo/entrar | Sesión trabajo + permiso | Emite sesión comprador | RETIRADO (SSD-IAM-003 PR 3) |
+| POST | /vinculo/clave | Sesión trabajo + permiso | Une por clave | RETIRADO (SSD-IAM-003 PR 3) |
+| POST | /vinculo/crear | Sesión trabajo + permiso | Crea cuenta comprador unida | RETIRADO (SSD-IAM-003 PR 3) |
+| POST | /vinculo/mail | Sesión trabajo + permiso | Solicita link | RETIRADO (SSD-IAM-003 PR 3) |
+| POST | /vinculo/confirmar | Sesión trabajo + permiso | Consume link | RETIRADO (SSD-IAM-003 PR 3) |
 | GET | /negocios | Público | Negocios disponibles | EXISTENTE |
 | POST | /negocio/:businessSlug | Bearer comprador | Entra como Cliente de negocio | EXISTENTE |
 | POST | /eliminar-cuenta | Bearer comprador | Confirmación y baja | EXISTENTE |
