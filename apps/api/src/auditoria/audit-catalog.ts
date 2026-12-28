@@ -37,6 +37,9 @@ export type AuditAction =
   | 'NEGOCIO_LOGO'
   // D-ALTA-08: «Sugerencias con IA».
   | 'NEGOCIO_IA'
+  // D-INT-09 A: the Owner connects or disconnects the store's Mercado Pago account.
+  | 'MERCADOPAGO_CONECTADO'
+  | 'MERCADOPAGO_DESCONECTADO'
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
@@ -132,6 +135,8 @@ export type AuditAction =
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
   NEGOCIO_IA: { tema: 'negocio', nombre: 'Activó o desactivó las Sugerencias con IA' },
+  MERCADOPAGO_CONECTADO: { tema: 'negocio', nombre: 'Conectó Mercado Pago' },
+  MERCADOPAGO_DESCONECTADO: { tema: 'negocio', nombre: 'Desconectó Mercado Pago' },
   CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },
   PRODUCTO_PRECIO_CAMBIADO: { tema: 'precios', nombre: 'Cambió un precio' },
@@ -292,6 +297,11 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
     nombre: 'Wapsell levantó la suspensión de un producto',
   },
   PEDIDO_WAPSELL_CREADO: { tema: 'plataforma', nombre: 'Hizo un pedido a Wapsell' },
+  // D-PLT-09 A: the design system's changes, written since DSM Stage 3 under these names.
+  DESIGN_DRAFT_SAVE: { tema: 'plataforma', nombre: 'Wapsell guardó un borrador del diseño' },
+  DESIGN_DRAFT_DISCARD: { tema: 'plataforma', nombre: 'Wapsell descartó el borrador del diseño' },
+  DESIGN_PUBLISH: { tema: 'plataforma', nombre: 'Wapsell publicó el diseño' },
+  DESIGN_RESTORE: { tema: 'plataforma', nombre: 'Wapsell restauró una versión del diseño' },
 };
 
 /** Generic CREATE/UPDATE are read by what they touched. */
