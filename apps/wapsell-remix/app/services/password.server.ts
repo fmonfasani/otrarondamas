@@ -4,12 +4,16 @@ export const SERVICE_UNAVAILABLE = 'No pudimos conectarnos. Intenta de nuevo en 
 export const INVALID_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.';
 
 /** POST /auth/password/forgot — the API answers the same whether the account exists or not. */
-export async function requestPasswordReset(email: string): Promise<{ ok: true } | { error: string }> {
+export async function requestPasswordReset(
+  email: string,
+  app: 'negocios' | 'clientes' | null = null,
+): Promise<{ ok: true } | { error: string }> {
   try {
     const response = await fetch(`${getApiBaseUrl()}/auth/password/forgot`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      // SSD-IAM-003 (BR-IAM3-006): with the sites separated, the link is for this site's app only.
+      body: JSON.stringify(app ? { email, app } : { email }),
     });
     if (response.ok) return { ok: true };
     if (response.status === 400) return { error: 'Escribe un correo electrónico válido.' };

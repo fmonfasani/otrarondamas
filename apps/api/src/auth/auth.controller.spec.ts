@@ -19,7 +19,7 @@ await jest.unstable_mockModule('../membership/membership.service', () => ({
 }));
 
 const { AuthController } = await import('./auth.controller');
-const { TeamAccountRemoved } = await import('./auth.google.service');
+const { GoogleAccountNotFound, TeamAccountRemoved } = await import('./auth.google.service');
 
 describe('AuthController GET /auth/google/callback', () => {
   /** Where the browser ends when the team account says `error`; `sell` = from «Vendé en Wapsell». */
@@ -96,9 +96,28 @@ describe('AuthController GET /auth/google/callback', () => {
     try {
       expect(await landsAt(new Error('database'), false)).toBe('https://negocios.wapsell.com');
       expect(await landsAt(new TeamAccountRemoved(), true)).toBe('https://negocios.wapsell.com');
-      expect(await landsAt(new TeamAccountRemoved(), false)).toBe('https://app.wapsell.com');
+      // Removed from the team: told so on the business site (BR-IAM3-005), not sent on as a buyer.
+      expect(await landsAt(new TeamAccountRemoved(), false)).toBe('https://negocios.wapsell.com');
       delete process.env.BUSINESS_WEB_URL;
       expect(await landsAt(new Error('database'), false)).toBe('https://app.wapsell.com');
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  // SSD-IAM-003 (BR-IAM3-005): with the sites separated, the team's Google never goes on as a buyer.
+  it('with its own site, a Google that is not of a team is told to sign in on Wapsell, never as a buyer', async () => {
+    const saved = { ...process.env };
+    process.env.FRONTEND_URL = 'https://app.wapsell.com';
+    process.env.BUSINESS_WEB_URL = 'https://negocios.wapsell.com';
+    try {
+      expect(await landsOn(new GoogleAccountNotFound(), false)).toBe(
+        '/es/auth/login?error=cliente',
+      );
+      expect(await landsAt(new GoogleAccountNotFound(), false)).toBe(
+        'https://negocios.wapsell.com',
+      );
+      expect(await landsOn(new TeamAccountRemoved(), false)).toBe('/es/auth/login?error=baja');
     } finally {
       process.env = saved;
     }

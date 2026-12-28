@@ -14,6 +14,9 @@ export function withoutTrailingSlashes(address: string): string {
   return address.slice(0, end);
 }
 
+/** Whether Wapsell Negocios already has its own site (SSD-IAM-003). */
+export const separatedSites = () => (process.env.BUSINESS_WEB_URL ?? '').trim() !== '';
+
 export function businessWebUrl(fallback: string): string {
   const configured = (process.env.BUSINESS_WEB_URL ?? '').trim();
   if (!configured) return withoutTrailingSlashes(fallback);

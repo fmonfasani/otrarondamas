@@ -88,6 +88,12 @@ Decisión del Owner: **un dueño o colaborador no entra por la app de clientes, 
 
 Pruebas por PR: unitarias de la API, integración con Postgres (ingreso cruzado rechazado), rutas de la web por `Host`, y en el teléfono con tres casos: cliente en Negocios (rechazado), dueño en Wapsell (rechazado) y una persona con las dos cuentas (entra a cada una por separado).
 
+### 4.4 Cambios sobre reglas vigentes
+
+- BR-IAM-027 (quien fue dado de baja sigue como comprador con Google): con los sitios separados, en Wapsell Negocios ve «baja» y entra como comprador desde la app Wapsell (BR-IAM3-005).
+- IAM-V05 (`/entrar`, comprar o trabajar): con los sitios separados lleva directo al panel.
+- El manifiesto PWA del login y de las páginas comunes sigue eligiéndose por ruta (`root.tsx` `appOf`): en PR 3 se elige por sitio.
+
 ## 6. Riesgos
 
 | ID | Riesgo | Mitigación |
@@ -101,7 +107,7 @@ Pruebas por PR: unitarias de la API, integración con Postgres (ingreso cruzado 
 
 | PR | Estado |
 |---|---|
-| 1 — sitio de negocios | En revisión. API: `common/web-sites.ts` (`businessWebUrl`) en Google del personal, invitaciones, clave del personal y bienvenida, avisos por mail del panel, vuelta de MercadoPago y reportes de la consola. Web: `services/sitio.server.ts`, `assetlinks` por sitio. Infra: `infra/nginx/negocios.wapsell.com.conf`, `deploy-web.sh`, `build.gradle` y `android.yml`. Sin las variables, nada cambia |
-| 2 — ingreso por app | Pendiente |
+| 1 — sitio de negocios | En revisión (también acepta formularios de `negocios.wapsell.com`, `react-router.config.ts`). API: `common/web-sites.ts` (`businessWebUrl`) en Google del personal, invitaciones, clave del personal y bienvenida, avisos por mail del panel, vuelta de MercadoPago y reportes de la consola. Web: `services/sitio.server.ts`, `assetlinks` por sitio. Infra: `infra/nginx/negocios.wapsell.com.conf`, `deploy-web.sh`, `build.gradle` y `android.yml`. Sin las variables, nada cambia |
+| 2 — ingreso por app | En revisión. Web: control por página en `root.tsx` (`middleware`, `wrongSiteRedirect`) para pedidos de página y de datos; login de cada sitio (`$lang.auth.login.tsx`, sin cruce y con aviso de dónde entrar); Google del comprador en Wapsell; sin Facebook en Negocios; `/entrar` lleva al panel; sin «Comprar en Wapsell» en el panel. API: el Google del personal no sigue como comprador (`error=cliente`); recuperar la clave con `app`. Sin las variables, todo igual |
 | 3 — limpieza | Pendiente |
 

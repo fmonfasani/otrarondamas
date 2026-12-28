@@ -56,6 +56,7 @@ import {
   CanonicalPermission,
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
+import { separatedSites } from '../common/web-sites';
 
 const googleLogger = new Logger('GoogleSignIn');
 
@@ -104,7 +105,7 @@ export class AuthController {
   @Post('password/forgot')
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
-    await this.passwordReset.requestReset(dto.email);
+    await this.passwordReset.requestReset(dto.email, new Date(), dto.app);
     return { ok: true };
   }
 
@@ -358,7 +359,18 @@ export class AuthController {
         team('/vender', { google: await this.signup.signupTicket(error.profile) });
         return;
       }
-      if ((error instanceof GoogleAccountNotFound || removed) && !fromSell && this.buyers) {
+      // SSD-IAM-003 (BR-IAM3-005): once Wapsell Negocios has its own site, the team's Google never
+      // goes on as a buyer; the person is told where buying signs in.
+      if (error instanceof GoogleAccountNotFound && !fromSell && separatedSites()) {
+        team('/es/auth/login', { error: 'cliente' });
+        return;
+      }
+      if (
+        (error instanceof GoogleAccountNotFound || removed) &&
+        !fromSell &&
+        this.buyers &&
+        !separatedSites()
+      ) {
         // The buyer flow binds the browser before any buyer session is handed over.
         back('/registro/google', {});
         return;
