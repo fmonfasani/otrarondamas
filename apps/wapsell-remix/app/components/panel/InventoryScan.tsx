@@ -97,12 +97,27 @@ const PROBLEMS: Record<'inseguro' | 'sinCamara' | 'permiso', string> = {
   permiso: 'No pudimos usar la cámara. Revisá el permiso de cámara del navegador.',
 };
 
+/** The words of the scanner's buttons and hint; Inventory counts, other pages only use the code read. */
+export type ScannerLabels = { start: string; hint: string; confirm: string };
+
+const COUNT_LABELS: ScannerLabels = {
+  start: 'Escanear con la cámara',
+  hint: 'Apuntá al código. Cuando lo lea, tocá «Contar».',
+  confirm: 'Contar',
+};
+
 /**
  * SSD-INV-QR-001 §27 QR-V05: reads QR and barcodes with the phone's camera, on Android and on
  * iPhone. Each code seen waits for a tap on «Contar» (D-INVQR-10) before it goes to `onCode`, so a
  * code the camera catches by accident is not counted. The camera turns on only when asked.
+ * `stopAfterRead` turns it off once a code is used (a page that needs one code, like an invoice QR).
  */
-export function CameraScanner({ onCode, disabled }: Readonly<{ onCode: (code: string) => void; disabled?: boolean }>) {
+export function CameraScanner({
+  onCode,
+  disabled,
+  labels = COUNT_LABELS,
+  stopAfterRead = false,
+}: Readonly<{ onCode: (code: string) => void; disabled?: boolean; labels?: ScannerLabels; stopAfterRead?: boolean }>) {
   const video = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -127,7 +142,9 @@ export function CameraScanner({ onCode, disabled }: Readonly<{ onCode: (code: st
     setPending(null);
     if (!code) return;
     last.current = { code, at: Date.now() };
-    if (count) handler.current(code);
+    if (!count) return;
+    handler.current(code);
+    if (stopAfterRead) setOn(false);
   };
 
   useEffect(() => {
@@ -178,12 +195,12 @@ export function CameraScanner({ onCode, disabled }: Readonly<{ onCode: (code: st
           disabled={disabled}
         >
           {on ? <CameraOff size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
-          {on ? 'Apagar cámara' : 'Escanear con la cámara'}
+          {on ? 'Apagar cámara' : labels.start}
         </button>
       </div>
       {on ? <video ref={video} className="ws-scan__video" muted playsInline autoPlay aria-label="Vista de la cámara" /> : null}
       {on && starting ? <p className="ws-field__hint">Abriendo la cámara…</p> : null}
-      {on && !starting && !pending ? <p className="ws-field__hint">Apuntá al código. Cuando lo lea, tocá «Contar».</p> : null}
+      {on && !starting && !pending ? <p className="ws-field__hint">{labels.hint}</p> : null}
       {pending ? (
         <div className="ws-scan__pending" aria-live="polite">
           <p>
@@ -191,7 +208,7 @@ export function CameraScanner({ onCode, disabled }: Readonly<{ onCode: (code: st
           </p>
           <div className="ws-ident__actions">
             <button type="button" className="ws-button ws-button--primary" onClick={() => decide(true)} disabled={disabled}>
-              <Check size={16} aria-hidden="true" /> Contar
+              <Check size={16} aria-hidden="true" /> {labels.confirm}
             </button>
             <button type="button" className="ws-button ws-button--outline" onClick={() => decide(false)}>
               <X size={16} aria-hidden="true" /> Descartar

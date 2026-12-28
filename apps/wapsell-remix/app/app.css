@@ -37,7 +37,9 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; line-height: 1.5; }
+/* No minimum width: Android's larger text setting zooms the page, so a 360-px phone can lay it out
+   at about 280 px; a fixed minimum then pushed the whole panel past the screen's edge. */
+body { margin: 0; line-height: 1.5; }
 button, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }

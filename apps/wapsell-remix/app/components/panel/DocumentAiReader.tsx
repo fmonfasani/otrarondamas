@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
 import { Sparkles } from 'lucide-react';
 import { AI_PHOTO_MAX_SIDE, type AiStatus, type DocumentReading } from '~/utils/document-loading';
@@ -16,13 +16,13 @@ const MAX_SHEETS = 5;
 export function DocumentAiReader({
   ai,
   supplierId,
-  files,
+  photos,
   onRead,
   onProblem,
 }: Readonly<{
   ai: AiStatus | null;
   supplierId: string;
-  files: RefObject<HTMLInputElement | null>;
+  photos: readonly File[];
   onRead: (reading: DocumentReading) => void;
   onProblem: (message: string) => void;
 }>) {
@@ -80,7 +80,7 @@ export function DocumentAiReader({
 
   const read = async () => {
     if (!supplierId) return onProblem('Elegí el proveedor antes de leer la foto: así se encuentran sus códigos.');
-    const chosen = Array.from(files.current?.files ?? []);
+    const chosen = [...photos];
     if (chosen.length === 0) return onProblem('Elegí la foto o el PDF del documento.');
     if (chosen.length > MAX_SHEETS) return onProblem(`Van hasta ${MAX_SHEETS} hojas por documento.`);
     setPreparing(true);
