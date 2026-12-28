@@ -1,4 +1,4 @@
-import { businessWebUrl } from './web-sites';
+import { businessWebUrl, withoutTrailingSlashes } from './web-sites';
 
 // SSD-IAM-003 — the team's links go to the business site once it is configured.
 describe('businessWebUrl', () => {
@@ -23,5 +23,13 @@ describe('businessWebUrl', () => {
     process.env.BUSINESS_WEB_URL = 'http://negocios.wapsell.com';
     process.env.NODE_ENV = 'production';
     expect(() => businessWebUrl('https://app.wapsell.com')).toThrow('https');
+  });
+});
+
+describe('withoutTrailingSlashes', () => {
+  it('drops only the slashes at the end', () => {
+    expect(withoutTrailingSlashes('https://app.wapsell.com//')).toBe('https://app.wapsell.com');
+    expect(withoutTrailingSlashes('https://app.wapsell.com')).toBe('https://app.wapsell.com');
+    expect(withoutTrailingSlashes('///')).toBe('');
   });
 });

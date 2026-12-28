@@ -7,9 +7,16 @@
  * Without BUSINESS_WEB_URL nothing changes: the team's links keep the site they had
  * (BR-IAM3-008). Like FRONTEND_URL, it comes from the deployment, never from a request.
  */
+/** The address without the slashes at its end (no regular expression: nothing to backtrack). */
+export function withoutTrailingSlashes(address: string): string {
+  let end = address.length;
+  while (end > 0 && address[end - 1] === '/') end -= 1;
+  return address.slice(0, end);
+}
+
 export function businessWebUrl(fallback: string): string {
   const configured = (process.env.BUSINESS_WEB_URL ?? '').trim();
-  if (!configured) return fallback.replace(/\/+$/, '');
+  if (!configured) return withoutTrailingSlashes(fallback);
   let url: URL;
   try {
     url = new URL(configured);

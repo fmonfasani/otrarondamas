@@ -328,9 +328,7 @@ export class ReportsService {
 
   private async tellWapsell(reported: Reported, found: Found, motivo: Reason, detalle: string) {
     // SSD-IAM-003: Wapsell's console is on the business site.
-    const base = businessWebUrl(
-      (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, ''),
-    );
+    const base = businessWebUrl(process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL);
     const mail = newReportEmail({
       sobre: found.sobre,
       nombre: found.nombre,
