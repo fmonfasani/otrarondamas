@@ -70,6 +70,8 @@ export interface DraftLine {
   leido?: string;
   /** D-DOC-11: the combo this line came from («CMB-7»), shown beside it. */
   deCombo?: string;
+  /** D-DOC-11: that combo's id, to delete it from the screen. */
+  deComboId?: string;
 }
 
 export interface DraftHeader {
@@ -490,6 +492,7 @@ export function expandCombo(line: DraftLine, combo: MatchedCombo, firstKey: numb
     vencimiento: line.vencimiento,
     alicuota: line.alicuota,
     deCombo: combo.codigo,
+    deComboId: combo.id,
   }));
 }
 

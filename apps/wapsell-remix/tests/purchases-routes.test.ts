@@ -241,6 +241,14 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[1][1]?.body).toBe(JSON.stringify({ renglones: [{ codigo: 'CMB-7' }] }));
   });
 
+  it('D-DOC-11: a combo is deleted from the screen', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => ok({ id: 'cb-1' }));
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'comboBorrado'], ['proveedorId', 'p-1'], ['comboId', 'cb-1']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'comboBorrado', comboId: 'cb-1' });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([['http://api.test/proveedores/p-1/combos/cb-1', 'DELETE']]);
+  });
+
   it('D-DOC-11: a code that already is a product of the supplier is not saved as a combo', async () => {
     const api = stubApi();
     api.mockImplementation(async () => new Response(JSON.stringify({ message: 'Ese código ya es de un producto.', code: 'COMBO_CODIGO_DE_PRODUCTO' }), { status: 409 }));

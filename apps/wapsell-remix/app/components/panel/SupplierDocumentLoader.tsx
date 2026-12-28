@@ -229,6 +229,12 @@ export function SupplierDocumentLoader({
     const answer = comber.data;
     if (!answer) return;
     if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent === 'comboBorrado') {
+      const gone = lines.find((l) => l.deComboId === answer.comboId)?.deCombo ?? '';
+      setLines((all) => all.map((l) => (l.deComboId === answer.comboId ? { ...l, deCombo: undefined, deComboId: undefined } : l)));
+      setProblem(null);
+      return setDone(`Borraste el combo «${gone}»: la próxima vez ese código queda sin producto. Los renglones de este documento quedan como están.`);
+    }
     if (answer.intent !== 'combo') return;
     const combo = answer.combo;
     const first = nextKey;
@@ -681,7 +687,23 @@ export function SupplierDocumentLoader({
                         </select>
                         {line.via === 'CODIGO_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su código</span>}
                         {line.via === 'CODIGO_BARRAS' && <span className="ws-pill ws-pill--success">Por código de barras</span>}
-                        {line.deCombo && <span className="ws-pill">Del combo {line.deCombo}</span>}
+                        {line.deCombo && (
+                          <span className="ws-pill">
+                            Del combo {line.deCombo}
+                            {line.deComboId && (
+                              <button
+                                type="button"
+                                className="ws-icon-button"
+                                aria-label={`Borrar el combo ${line.deCombo}`}
+                                title="Borrar el combo: la próxima vez el código queda sin producto"
+                                disabled={comber.state !== 'idle'}
+                                onClick={() => comber.submit({ intent: 'comboBorrado', proveedorId: header.proveedorId, comboId: line.deComboId ?? '' }, { method: 'post', action: ACTION })}
+                              >
+                                <Trash2 size={12} aria-hidden="true" />
+                              </button>
+                            )}
+                          </span>
+                        )}
                         {!line.productoId && line.sugerencias.length > 0 && (
                           <span className="ws-doc-load__suggest">
                             ¿Es?{' '}

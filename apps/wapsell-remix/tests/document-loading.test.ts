@@ -198,9 +198,9 @@ describe('D-DOC-11 — combos del proveedor', () => {
   it('splits the combo price by each component’s current cost, keeping the total', () => {
     // Fernet 8000 + 2 colas of 1000: 80% and 20% of 12000.
     const parts = expandCombo(line, combo('8000', '1000'), 10);
-    expect(parts.map((p) => [p.key, p.productoId, p.cantidad, p.costo, p.codigo, p.deCombo])).toEqual([
-      [10, 'fernet', '2', '9600', '', 'CMB-7'],
-      [11, 'cola', '4', '1200', '', 'CMB-7'],
+    expect(parts.map((p) => [p.key, p.productoId, p.cantidad, p.costo, p.codigo, p.deCombo, p.deComboId])).toEqual([
+      [10, 'fernet', '2', '9600', '', 'CMB-7', 'cb-1'],
+      [11, 'cola', '4', '1200', '', 'CMB-7', 'cb-1'],
     ]);
     const total = parts.reduce((sum, p) => sum + Number(p.cantidad) * Number(p.costo.replace(',', '.')), 0);
     expect(total).toBe(24000);

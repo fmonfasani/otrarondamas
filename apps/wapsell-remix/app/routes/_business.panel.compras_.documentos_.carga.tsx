@@ -33,6 +33,7 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'ia'; ia: AiStatus }
   | { ok: true; intent: 'order'; compra: { id: string; numero: number | null; estado: string } }
   | { ok: true; intent: 'combo'; linea: string; combo: MatchedCombo }
+  | { ok: true; intent: 'comboBorrado'; comboId: string }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -174,6 +175,14 @@ async function saveCombo(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'combo', linea: text(form, 'linea'), combo: matched.combo };
 }
 
+/** D-DOC-11: a combo mapped by mistake is deleted; its code no longer splits. */
+async function deleteCombo(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const comboId = text(form, 'comboId');
+  await apiRequest(token, `/proveedores/${supplierOf(form)}/combos/${encodeURIComponent(comboId)}`, { method: 'DELETE' });
+  return { ok: true, intent: 'comboBorrado', comboId };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -185,6 +194,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   ia: toggleAi,
   order: createOrder,
   combo: saveCombo,
+  comboBorrado: deleteCombo,
 };
 
 /**
