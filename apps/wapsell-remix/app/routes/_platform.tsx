@@ -1,4 +1,5 @@
-import { PLATFORM_MFA_TEXT, PLATFORM_RESERVED_TEXT, platformRequest } from '~/services/platform.server';
+import { platformRequest } from '~/services/platform.server';
+import { PLATFORM_MFA_TEXT, PLATFORM_RESERVED_TEXT } from '~/utils/platform';
 import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
 import { data, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';

@@ -1,8 +1,6 @@
 import { ApiError, apiRequest } from './api.server';
+import { PLATFORM_MFA_TEXT, PLATFORM_RESERVED_TEXT } from '~/utils/platform';
 
-export const PLATFORM_RESERVED_TEXT = 'Esta sección es solo para el equipo administrador de Wapsell.';
-export const PLATFORM_MFA_TEXT =
-  'Para entrar a la plataforma tenés que pasar la verificación en dos pasos. Cerrá sesión y volvé a entrar con tu código.';
 const MFA_HINT = /verificación en dos pasos|MFA/;
 
 /** Platform data, or a clear refusal for anyone who is not a platform administrator. */

@@ -215,3 +215,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   PLATFORM_SUSPENDIO_PRODUCTO: 'Suspendió un producto',
   PLATFORM_LEVANTO_SUSPENSION_PRODUCTO: 'Levantó la suspensión de un producto',
 };
+
+/** Why the platform stays closed: not a platform administrator, or (D-PLT-01 A) no MFA. */
+export const PLATFORM_RESERVED_TEXT = 'Esta sección es solo para el equipo administrador de Wapsell.';
+export const PLATFORM_MFA_TEXT =
+  'Para entrar a la plataforma tenés que pasar la verificación en dos pasos. Cerrá sesión y volvé a entrar con tu código.';
