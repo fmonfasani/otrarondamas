@@ -55,6 +55,8 @@ export interface DraftLine {
   alicuota: string;
   sugerencias: MatchedProduct[];
   via: MatchResult['via'];
+  /** E2: the quantity as the AI read it on the paper («0.010»), shown next to the one kept. */
+  leido?: string;
 }
 
 export interface DraftHeader {
@@ -291,3 +293,99 @@ export function headerFromQr(header: DraftHeader, reading: QrReading): DraftHead
 export function randomKey() {
   return globalThis.crypto.randomUUID();
 }
+
+/** D-ALTA-07 / D-ALTA-08: whether this server has AI, the Owner turned it on, and the quota. */
+export interface AiStatus {
+  disponible: boolean;
+  habilitada: boolean;
+  cupo: number;
+  usadas: number;
+  proveedor: string | null;
+  modelo: string | null;
+  puedeCambiar: boolean;
+}
+
+/** E2 (D-DOC-05): one line the AI read, with its product or suggestions. */
+export interface ReadLine extends MatchResult {
+  codigo: string | null;
+  descripcion: string;
+  cantidadTexto: string;
+  cantidad: number | null;
+  precioUnitario: number | null;
+  alicuotaIva: number | null;
+  importe: number | null;
+}
+
+export interface DocumentReading {
+  preciosSinIva: boolean | null;
+  total: number | null;
+  renglones: ReadLine[];
+  lectura: { proveedor: string; modelo: string; cupoRestante: number };
+}
+
+const decimal = (value: number) => String(value).replace('.', ',');
+
+/**
+ * E2: the read lines as draft lines, keys from `firstKey`. The printed unit price is the cost; a
+ * quantity the AI was not sure of stays blank, with what it read beside it (R-DOC-01).
+ */
+export function linesFromReading(reading: DocumentReading, firstKey: number): DraftLine[] {
+  return reading.renglones.map((line, index) => {
+    const price = line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
+    return {
+      ...emptyLine(firstKey + index),
+      codigo: line.codigo ?? '',
+      descripcion: line.descripcion,
+      productoId: line.producto?.id ?? '',
+      cantidad: line.cantidad === null ? '' : decimal(line.cantidad),
+      costo: price === null ? '' : decimal(price),
+      alicuota: line.alicuotaIva === null ? '21' : String(line.alicuotaIva),
+      sugerencias: line.producto ? [] : line.sugerencias,
+      via: line.via,
+      leido: line.cantidadTexto,
+    };
+  });
+}
+
+/** E2: the header after a reading: the total and «sin IVA» only fill what is still blank. */
+export function headerFromReading(header: DraftHeader, reading: DocumentReading): DraftHeader {
+  const keep = header.importe.trim() !== '' || reading.total === null;
+  return {
+    ...header,
+    importe: keep ? header.importe : decimal(reading.total ?? 0),
+    preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
+  };
+}
+
+/** SSD-CAT-ALTA-001: the longest side of a photo sent to the AI (more pixels cost more, read no better). */
+export const AI_PHOTO_MAX_SIDE = 1568;
+
+const hasContent = (line: DraftLine) => Boolean(line.productoId || line.codigo.trim() || line.descripcion.trim() || line.cantidad.trim());
+
+/**
+ * E2: the read lines join what is already typed. A read line whose product is already in a line
+ * (from the order, D-DOC-09) updates that line instead of repeating the product; blank lines go.
+ */
+export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLine[] {
+  const merged = current.filter(hasContent);
+  for (const line of read) {
+    const same = line.productoId ? merged.findIndex((m) => m.productoId === line.productoId) : -1;
+    if (same < 0) {
+      merged.push(line);
+      continue;
+    }
+    const kept = merged[same];
+    merged[same] = {
+      ...kept,
+      codigo: line.codigo || kept.codigo,
+      descripcion: line.descripcion || kept.descripcion,
+      cantidad: line.cantidad || kept.cantidad,
+      costo: line.costo || kept.costo,
+      alicuota: line.alicuota,
+      via: line.via ?? kept.via,
+      leido: line.leido,
+    };
+  }
+  return merged;
+}
+

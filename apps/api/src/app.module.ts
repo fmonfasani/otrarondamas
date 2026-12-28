@@ -52,6 +52,7 @@ import { ExplorerModule } from './explorer/explorer.module';
 // import { AssetsModule } from './assets/assets.module'; // TODO: Enable after implementation
 // import { SeoModule } from './seo/seo.module'; // TODO: Fix service imports
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { AiModule } from './ai/ai.module';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { BusinessRolesShadow } from './authorization/business-roles';
 import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
@@ -101,6 +102,8 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     ReportsModule,
     AuditoriaModule,
     NegocioModule,
+    // D-ALTA-01 / D-DOC-05: the AI shared by every feature (provider and model by configuration).
+    AiModule,
     // P4-3: Audit Log Reporting API
     AuditModule,
     // P8-2: Email Notifications Module

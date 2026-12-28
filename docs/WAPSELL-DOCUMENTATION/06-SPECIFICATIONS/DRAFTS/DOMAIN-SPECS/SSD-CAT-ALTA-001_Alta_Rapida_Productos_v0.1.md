@@ -274,9 +274,9 @@ BPMN: `CAT-ALTA-alta-rapida.bpmn`.
 | Entidad / campo | Tipo | Estado |
 |---|---|---|
 | `Producto.atributos` | `Json` `[{nombre, valor}]`, default `[]` | PROPUESTO (D-ALTA-05 A) |
-| `LecturaEtiquetaIA` | tabla por negocio, append-only | PROPUESTO |
-| `Empresa.iaHabilitada` | `Boolean` default según D-ALTA-08 | PROPUESTO |
-| `Empresa.cupoLecturasIA` | `Int` default 200 (D-ALTA-07) | PROPUESTO |
+| `LecturaEtiquetaIA` | tabla por negocio, append-only | IMPLEMENTADA como `LecturaIA` con `uso = ETIQUETA` (un registro y un cupo para toda la IA; SSD-PROC-DOC-001 E2). El alta rápida todavía no la escribe |
+| `Empresa.iaHabilitada` | `Boolean` default según D-ALTA-08 | IMPLEMENTADO (default `false`; lo cambia el Owner en `PUT /negocio/ia`, SSD-PROC-DOC-001 E2) |
+| `Empresa.cupoLecturasIA` | `Int` default 200 (D-ALTA-07) | IMPLEMENTADO (mes calendario de Argentina; la consola de Wapsell para cambiarlo sigue PROPUESTA) |
 
 No se crean tablas para la sugerencia ni para Open Food Facts (sin caché en v0.1).
 

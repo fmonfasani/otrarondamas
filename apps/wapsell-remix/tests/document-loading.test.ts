@@ -4,8 +4,12 @@ import {
   draftTotal,
   emptyLine,
   headerFromQr,
+  headerFromReading,
+  linesFromReading,
+  mergeReadLines,
   loadBodyFrom,
   printedNumber,
+  type DocumentReading,
   type DraftHeader,
   type QrReading,
 } from '~/utils/document-loading';
@@ -103,3 +107,37 @@ describe('SSD-PROC-DOC-001 E1 — carga de documentos en el panel', () => {
     expect(parsed).toMatchObject({ ok: true, body: { preciosSinIva: true, renglones: [{ alicuotaIva: 10.5 }] } });
   });
 });
+
+describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
+  const takis = { id: 'p-1', nombre: 'Takis', codigoInterno: 'SNK-1', costo: '55', controlaVencimiento: false };
+  const reading: DocumentReading = {
+    preciosSinIva: true,
+    total: 1210.5,
+    lectura: { proveedor: 'anthropic', modelo: 'claude-haiku-5-5', cupoRestante: 10 },
+    renglones: [
+      { codigo: 'T-90', descripcion: 'TAKIS 56GR', cantidadTexto: '0.010', cantidad: null, precioUnitario: 60.5, alicuotaIva: 10.5, importe: 605, producto: takis, via: 'CODIGO_PROVEEDOR', sugerencias: [] },
+      { codigo: null, descripcion: 'Agua 2L', cantidadTexto: '6', cantidad: 6, precioUnitario: null, alicuotaIva: null, importe: null, producto: null, via: null, sugerencias: [takis] },
+    ],
+  };
+
+  it('turns the read lines into draft lines, leaving an unsure quantity blank with what was read', () => {
+    const [first, second] = linesFromReading(reading, 7);
+    expect(first).toMatchObject({ key: 7, codigo: 'T-90', productoId: 'p-1', cantidad: '', costo: '60,5', alicuota: '10.5', leido: '0.010', via: 'CODIGO_PROVEEDOR' });
+    expect(second).toMatchObject({ key: 8, codigo: '', productoId: '', cantidad: '6', costo: '', alicuota: '21', sugerencias: [takis] });
+  });
+
+  it('fills the total and «sin IVA» only when the header has no total yet', () => {
+    expect(headerFromReading({ ...header, importe: '' , preciosSinIva: false }, reading)).toMatchObject({ importe: '1210,5', preciosSinIva: true });
+    expect(headerFromReading({ ...header, importe: '999' }, reading).importe).toBe('999');
+    expect(headerFromReading(header, { ...reading, preciosSinIva: null }).preciosSinIva).toBe(header.preciosSinIva);
+  });
+
+  it('updates the order’s line of the same product instead of repeating it, and drops blank lines', () => {
+    const fromOrder = { ...emptyLine(1), productoId: 'p-1', cantidad: '12', costo: '55' };
+    const merged = mergeReadLines([emptyLine(0), fromOrder], linesFromReading(reading, 7));
+    expect(merged).toHaveLength(2);
+    expect(merged[0]).toMatchObject({ key: 1, productoId: 'p-1', cantidad: '12', costo: '60,5', codigo: 'T-90', leido: '0.010' });
+    expect(merged[1]).toMatchObject({ key: 8, descripcion: 'Agua 2L' });
+  });
+});
+

@@ -59,7 +59,7 @@ Analogía para el Owner: el documento es el **ticket de lo que el proveedor dice
 | Leer el QR de ARCA para el encabezado | E1 | IMPLEMENTADO en el PR #717 (`arca-qr.ts`, `POST /compras/documentos/qr`) |
 | Cargar los renglones a mano con ayuda (emparejamiento, productos nuevos, comparación con el pedido) | E1 | IMPLEMENTADO en el PR #717; crear el producto en el renglón y DOC-V04 en el PR #718 |
 | Marcar faltantes, rechazos y cantidades corregidas | E1 | IMPLEMENTADO en el PR #717: «Llegó» por renglón; un rechazo se carga como no llegado |
-| Leer los renglones de la foto con IA | E2 | PROPUESTO (D-DOC-05) |
+| Leer los renglones de la foto con IA | E2 | IMPLEMENTADO en el PR de la E2 (rama `claude/compras-carga-documentos-e2-1798435458`): «Leer renglones con IA» en DOC-V03, con «Sugerencias con IA» y cupo; falta medir el modelo con las fotos reales (D-ALTA-03) |
 | Aprender cómo escribe cada proveedor (cantidades en bultos, columnas) | E2 | PROPUESTO (D-DOC-07) |
 | Combos del proveedor que entran como componentes | E3 | PROPUESTO (D-DOC-11) |
 | Documentos de pedido (nota de pedido, presupuesto, pedido en imagen) como orden de compra | E3 | PROPUESTO (D-DOC-14) |
@@ -120,7 +120,7 @@ flowchart LR
 | Catálogo | Alta rápida (`POST /catalogo/productos/alta-rapida`, `catalog.controller.ts:212`), identificador del proveedor (`IdentificadorProducto` tipo `PROVEEDOR` con `proveedorId`, `schema.prisma`) | EXISTENTE |
 | Inventario | La recepción crea lotes y movimientos (`purchases.service.ts`, `receivePurchase`) | EXISTENTE |
 | Costos | `applyEntryCosts` (último costo, promedio, precio a revisar; `catalog/product-cost.ts`) | EXISTENTE |
-| IA | Cliente de IA del alta rápida | PROPUESTO en SSD-CAT-ALTA-001: **no hay cliente de IA en `apps/api/src`** (búsqueda del 2026-12-28) |
+| IA | Cliente de IA compartido (`apps/api/src/ai/`: `AiService`, `AnthropicProvider`, `AiReadingsService`) | IMPLEMENTADO en la E2: proveedor y modelo por configuración (`AI_PROVIDER`, `AI_MODEL`, `ANTHROPIC_API_KEY`), «Sugerencias con IA» por negocio (D-ALTA-08), cupo mensual (D-ALTA-07) y registro `LecturaIA`. El alta rápida (SSD-CAT-ALTA-001) todavía no lo usa |
 | Archivos | Almacenamiento de las fotos de producto (`catalog/product-photos.service.ts`) | EXISTENTE, se reutiliza para la foto del documento (D-DOC-12) |
 | Auditoría | `recordAudit` (`auditoria/audit-catalog.ts`), tema «Compras y proveedores» | EXISTENTE (PR #712) |
 
@@ -502,7 +502,7 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 |---|---|---|
 | E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001). **Implementado en el PR #715**, sin la foto adjunta (D-DOC-12 pasa a E1) | D-PROC-05, D-PROC-20, D-DOC-17 (aprobadas) |
 | E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso. **Implementado en el PR #717** (pestaña Compras · «Facturas y remitos»): QR de ARCA, emparejamiento por código del proveedor, código de barras o sugerencia por nombre, renglones traídos de la orden, confirmación en una transacción (crea la orden emitida si no había, recibe lo que llegó, aprende el código del proveedor y registra el documento con el faltante descontado) y la foto adjunta privada (D-DOC-12, hasta 5 hojas, aviso si la misma foto ya está en otro documento). **PR #718**: producto nuevo creado en el mismo renglón con el alta rápida, sin publicar y en DOC-V04 «Nuevos para revisar» (D-DOC-10), y costo según la condición de IVA del legajo del Owner (D-DOC-03: responsable inscripto neto, el resto con IVA; precios sin IVA con alícuota por renglón). **Falta**: la pantalla de detalle DOC-V05 (hoy la lista con sus fotos) y los textos de D-DOC-02 | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
-| E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06) | D-DOC-05, 07; cliente de IA de SSD-CAT-ALTA-001; set de prueba |
+| E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06). **Implementado (PR de la E2)**: cliente de IA compartido y cambiable de proveedor (`src/ai`), «Sugerencias con IA» que activa solo el Owner (auditado `NEGOCIO_IA`), cupo mensual por negocio (`Empresa.cupoLecturasIA`, 200, mes calendario de Argentina), registro de solo agregar `LecturaIA` (tiempo agotado o error del proveedor no consumen cupo; una respuesta inútil sí), `POST /proveedores/:id/documentos/leer` (hasta 5 hojas, fotos reducidas a 1568 px en el navegador) que devuelve los renglones emparejados como en E1, y la pantalla que los suma al borrador (si el producto ya estaba por la orden, actualiza ese renglón) mostrando la cantidad leída cuando no es clara. **Implementación**: un solo registro `LecturaIA` con `uso` (DOCUMENTO_PROVEEDOR, ETIQUETA) en lugar de `LecturaEtiquetaIA` de SSD-CAT-ALTA-001 §19, para que el cupo sea uno por negocio. `LecturaDocumento` (borrador guardado) sigue PROPUESTO: la lectura vive en la pantalla hasta confirmar. **Falta**: el formato por proveedor (D-DOC-07, DOC-V06) y medir Haiku 5.5 contra Sonnet 5.6 con las fotos reales (D-ALTA-03) | D-DOC-05, 07; D-ALTA-01, 03, 07, 08 |
 | E3 | Combos, documentos de pedido y notas de crédito sobre la cuenta | D-DOC-11, 14; D-PROC-06=A |
 
 ## 38. Matriz de trazabilidad

@@ -35,6 +35,8 @@ export type AuditAction =
   | 'NEGOCIO_ENVIOS'
   | 'NEGOCIO_MARCA'
   | 'NEGOCIO_LOGO'
+  // D-ALTA-08: «Sugerencias con IA».
+  | 'NEGOCIO_IA'
   | 'CLIENTE_MAYORISTA'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
@@ -121,6 +123,7 @@ export type AuditAction =
 
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
+  NEGOCIO_IA: { tema: 'negocio', nombre: 'Activó o desactivó las Sugerencias con IA' },
   CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },
   PRODUCTO_PRECIO_CAMBIADO: { tema: 'precios', nombre: 'Cambió un precio' },
