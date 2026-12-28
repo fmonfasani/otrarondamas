@@ -46,6 +46,18 @@ export function toCustomerView<
  * another separate module, this one only covers the customer's basic data
  * (name, email, phone, address).
  */
+/**
+ * Phase 3 of the Loyalty roadmap: the level from the number of confirmed purchases (sales plus
+ * orders). The thresholds come from the environment (10 for VIP, 3 for FRECUENTE by default).
+ */
+export function levelOf(totalPurchases: number): LoyaltyLevel {
+  const vipThreshold = Number(process.env.FIDELIZACION_UMBRAL_VIP ?? 10);
+  const frequentThreshold = Number(process.env.FIDELIZACION_UMBRAL_FRECUENTE ?? 3);
+  if (totalPurchases >= vipThreshold) return 'VIP';
+  if (totalPurchases >= frequentThreshold) return 'FRECUENTE';
+  return 'NUEVO';
+}
+
 @Injectable()
 export class CustomersService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
@@ -71,16 +83,40 @@ export class CustomersService {
       orderBy: { nombre: 'asc' },
       ...(search ? { take: 50 } : {}),
     });
-    // Phase 3: one level per listed customer. N+1 queries acceptable here —
-    // search already limits to 50 results, and without search it is the same
-    // criterion as consolidatedStock() (there is no pagination yet in any
-    // listing of the project).
-    return Promise.all(
-      customers.map(async (c) => ({
-        ...toCustomerView(c),
-        nivel: await this.calculateLevel(companyId, c.id),
-      })),
+    // SSD-CUS-001 D-CUS-09 A: the level of every listed customer in two grouped counts, instead
+    // of two counts per customer (the sale screen loads the whole list).
+    const purchases = await this.purchasesOf(
+      companyId,
+      customers.map((c) => c.id),
     );
+    return customers.map((c) => ({
+      ...toCustomerView(c),
+      nivel: levelOf(purchases.get(c.id) ?? 0),
+    }));
+  }
+
+  /** Confirmed sales plus confirmed orders per customer, in one grouped count each. */
+  private async purchasesOf(companyId: string, ids: string[]): Promise<Map<string, number>> {
+    const totals = new Map<string, number>();
+    if (ids.length === 0) return totals;
+    const db = this.prismaFactory.forCompany(companyId);
+    const [sales, orders] = await Promise.all([
+      db.venta.groupBy({
+        by: ['clienteId'],
+        where: { clienteId: { in: ids }, estado: 'CONFIRMADA' },
+        _count: { _all: true },
+      }),
+      db.pedido.groupBy({
+        by: ['clienteId'],
+        where: { clienteId: { in: ids }, estado: 'CONFIRMADO' },
+        _count: { _all: true },
+      }),
+    ]);
+    for (const row of [...sales, ...orders]) {
+      if (!row.clienteId) continue;
+      totals.set(row.clienteId, (totals.get(row.clienteId) ?? 0) + row._count._all);
+    }
+    return totals;
   }
 
   async get(companyId: string, id: string) {
@@ -108,18 +144,7 @@ export class CustomersService {
       db.venta.count({ where: { clienteId: customerId, estado: 'CONFIRMADA' } }),
       db.pedido.count({ where: { clienteId: customerId, estado: 'CONFIRMADO' } }),
     ]);
-    const totalPurchases = confirmedSales + confirmedOrders;
-
-    const vipThreshold = Number(process.env.FIDELIZACION_UMBRAL_VIP ?? 10);
-    const frequentThreshold = Number(process.env.FIDELIZACION_UMBRAL_FRECUENTE ?? 3);
-
-    if (totalPurchases >= vipThreshold) {
-      return 'VIP';
-    }
-    if (totalPurchases >= frequentThreshold) {
-      return 'FRECUENTE';
-    }
-    return 'NUEVO';
+    return levelOf(confirmedSales + confirmedOrders);
   }
 
   async create(companyId: string, dto: CreateCustomerDto, userId?: string) {
@@ -160,6 +185,15 @@ export class CustomersService {
       const updated = await tx.cliente.update({ where: { id }, data: dto });
       if (updated.esMayorista !== existing.esMayorista) {
         await this.auditWholesale(tx, companyId, userId, updated, existing.esMayorista);
+      }
+      if (updated.activo !== existing.activo) {
+        await recordAudit(tx, companyId, userId ?? null, {
+          accion: updated.activo ? 'CLIENTE_REACTIVADO' : 'CLIENTE_BAJA',
+          entidad: 'Cliente',
+          entidadId: updated.id,
+          antes: { nombre: existing.nombre, activo: existing.activo },
+          despues: { nombre: updated.nombre, activo: updated.activo },
+        });
       }
       return toCustomerView(updated);
     });
