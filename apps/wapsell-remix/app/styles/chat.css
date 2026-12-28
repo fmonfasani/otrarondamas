@@ -489,3 +489,13 @@
 /* Owner 2026-12-27: «Nueva encuesta» above the group's composer. */
 .store-group-poll { max-height: 45vh; overflow-y: auto; padding: 8px 16px 4px; border-top: 1px solid var(--border-default); background: var(--surface-card); }
 .store-group-poll__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 14px; }
+
+/* Owner 2026-12-28 — «Activá los avisos», al primer uso (panel and «Chat»). */
+.ws-alerts-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border-default); border-radius: 14px; background: var(--surface-card); color: var(--text-primary); }
+.ws-alerts-offer p { flex: 1 1 220px; margin: 0; font-size: 14px; line-height: 1.4; }
+.ws-alerts-offer__icon { flex: none; color: var(--action-primary); }
+.ws-alerts-offer__actions { display: flex; gap: 8px; margin-left: auto; }
+.ws-alerts-offer__yes, .ws-alerts-offer__no, .ws-alerts-offer__small { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ws-alerts-offer__yes { border: 0; background: var(--button-primary-bg); color: var(--button-primary-fg); }
+.ws-alerts-offer__no, .ws-alerts-offer__small { border: 1px solid var(--border-default); background: transparent; color: var(--text-primary); }
+.ws-alerts-offer__yes:focus-visible, .ws-alerts-offer__no:focus-visible, .ws-alerts-offer__small:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }

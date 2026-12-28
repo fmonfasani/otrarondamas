@@ -31,7 +31,7 @@ describe('MessagingAlertsService — push', () => {
     pushSubscription: { findMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
     // E6a: nobody muted the chat in these cases.
     conversationPreference: { findMany: jest.fn().mockResolvedValue([]) },
-    cliente: { findFirst: jest.fn() },
+    cliente: { findFirst: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn() },
     empresa: { findUnique: jest.fn() },
   };
@@ -216,6 +216,48 @@ describe('MessagingAlertsService — push', () => {
     online.add('customer-a');
     expect(await alerts.pushNewMessage('m-3')).toBe(0);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  // Owner 2026-12-28: one «Activar avisos» for all the buyer's stores.
+  it('reaches a buyer through the browser they turned on in another store, once per browser', async () => {
+    prisma.message.findUnique.mockResolvedValue({
+      ...message,
+      authorCustomerId: null,
+      authorUserId: 'owner',
+      content: 'Ya tenemos tu talle',
+    });
+    prisma.conversationParticipant.findMany.mockResolvedValue([
+      { userId: 'owner', customerId: null },
+      { userId: null, customerId: 'customer-a' },
+    ]);
+    // customer-a is a Wapsell buyer who is also customer-b in another store.
+    prisma.cliente.findMany
+      .mockResolvedValueOnce([{ compradorId: 'buyer-1' }])
+      .mockResolvedValueOnce([{ id: 'customer-a' }, { id: 'customer-b' }]);
+    prisma.pushSubscription.findMany
+      .mockResolvedValueOnce([subscription('s-customer', null, 'customer-a')])
+      .mockResolvedValueOnce([
+        // the same browser, saved in the other store: not twice
+        subscription('s-customer', null, 'customer-b'),
+        // a second browser, turned on only in the other store
+        subscription('s-phone', null, 'customer-b'),
+      ]);
+    expect(await alerts.pushNewMessage('m-1')).toBe(2);
+    expect(prisma.pushSubscription.findMany).toHaveBeenLastCalledWith({
+      where: { userId: null, customerId: { in: ['customer-b'] } },
+    });
+    const targets = send.mock.calls.map(([target]) => target.endpoint);
+    expect(targets).toEqual([
+      expect.stringContaining('s-customer'),
+      expect.stringContaining('s-phone'),
+    ]);
+    // Both open this store's chat, with this store's name.
+    for (const [, payload] of send.mock.calls) {
+      expect(JSON.parse(payload)).toMatchObject({
+        title: 'SAP-ONLINE',
+        url: '/tienda/sap-online/chat',
+      });
+    }
   });
 
   it('only ever posts to the real push services (S2)', async () => {

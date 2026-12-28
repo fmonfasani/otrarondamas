@@ -4,6 +4,7 @@ import * as net from 'net';
 import request from 'supertest';
 import { io, Socket } from 'socket.io-client';
 import webpush from 'web-push';
+import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 
@@ -27,6 +28,9 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
   let customerId: string;
   let conversationId: string;
   const sockets: Socket[] = [];
+  // Owner 2026-12-28: a Wapsell buyer who is a customer of this store and of another one.
+  let buyerId: string | undefined;
+  let otherBusinessId: string | undefined;
 
   const b64url = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url');
   const sign = (payload: Record<string, unknown>) => {
@@ -206,6 +210,12 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
       await prisma.usuario.deleteMany({ where: { id: owner?.legacyId } });
       await prisma.empresa.deleteMany({ where: { id: businessId } });
     }
+    if (prisma && otherBusinessId) {
+      await prisma.pushSubscription.deleteMany({ where: { businessId: otherBusinessId } });
+      await prisma.cliente.deleteMany({ where: { businessId: otherBusinessId } });
+      await prisma.empresa.deleteMany({ where: { id: otherBusinessId } });
+    }
+    if (prisma && buyerId) await prisma.comprador.deleteMany({ where: { id: buyerId } });
     await prisma?.$disconnect();
   });
 
@@ -248,6 +258,105 @@ describe('E3 messaging alerts (compiled stack + real PostgreSQL)', () => {
       .send({ endpoint: subscription.endpoint })
       .expect(204);
     expect(await prisma.pushSubscription.count({ where: { businessId } })).toBe(0);
+  });
+
+  // Owner 2026-12-28: one «Activar avisos» for all the buyer's stores.
+  it("turns a buyer's avisos on and off for all their stores at once, from their own session only", async () => {
+    buyerId = (
+      await prisma.comprador.create({
+        data: {
+          email: `e3-buyer-${suffix}@example.test`,
+          nombre: 'E3 buyer',
+          emailVerificadoAt: new Date(),
+        },
+        select: { id: true },
+      })
+    ).id;
+    otherBusinessId = (
+      await prisma.empresa.create({
+        data: { nombre: `E3 Otra ${suffix}`, slug: `e3-otra-${suffix}`, configuracion: {} },
+        select: { id: true },
+      })
+    ).id;
+    await prisma.cliente.update({ where: { id: customerId }, data: { compradorId: buyerId } });
+    await prisma.cliente.create({
+      data: { businessId: otherBusinessId, nombre: 'E3 buyer', compradorId: buyerId },
+    });
+    const buyer = `Bearer ${await new JwtService({ secret: process.env.JWT_SECRET }).signAsync({ sub: buyerId, typ: 'comprador' })}`;
+    const browser = {
+      endpoint: `https://push.example.test/buyer-${suffix}`,
+      keys: { p256dh: vapid.publicKey, auth: 'c2VjcmV0LWF1dGgtMTY' },
+    };
+    const rows = () =>
+      prisma.pushSubscription.findMany({
+        where: { endpoint: browser.endpoint },
+        select: { businessId: true, userId: true, customerId: true },
+        orderBy: { businessId: 'asc' },
+      });
+
+    await request(BASE).get('/auth/comprador/avisos').expect(401);
+    await request(BASE).post('/auth/comprador/avisos').send(browser).expect(401);
+    // A store's session is not a buyer's.
+    await request(BASE)
+      .post('/auth/comprador/avisos')
+      .set('Authorization', bearer(customerToken()))
+      .send(browser)
+      .expect(401);
+
+    const settings = await request(BASE)
+      .get('/auth/comprador/avisos')
+      .set('Authorization', buyer)
+      .expect(200);
+    expect(settings.body).toEqual({ enabled: true, publicKey: vapid.publicKey, tiendas: 2 });
+
+    const on = await request(BASE)
+      .post('/auth/comprador/avisos')
+      .set('Authorization', buyer)
+      .send(browser)
+      .expect(201);
+    expect(on.body).toEqual({ tiendas: 2 });
+    expect(await rows()).toEqual(
+      expect.arrayContaining([
+        { businessId, userId: null, customerId },
+        expect.objectContaining({ businessId: otherBusinessId, userId: null }),
+      ]),
+    );
+    expect(await rows()).toHaveLength(2);
+
+    // Turning it off inside one store turns it off in all of them.
+    await request(BASE)
+      .delete(`/${slug}/tienda/chat/avisos`)
+      .set('Authorization', bearer(customerToken()))
+      .send({ endpoint: browser.endpoint })
+      .expect(204);
+    expect(await rows()).toHaveLength(0);
+
+    // A store where this phone is the owner's keeps it for the owner.
+    await request(BASE)
+      .post('/messaging/conversations/push/subscriptions')
+      .set('Authorization', bearer(ownerToken()))
+      .send(browser)
+      .expect(204);
+    const again = await request(BASE)
+      .post('/auth/comprador/avisos')
+      .set('Authorization', buyer)
+      .send(browser)
+      .expect(201);
+    expect(again.body).toEqual({ tiendas: 1 });
+    expect(await rows()).toEqual(
+      expect.arrayContaining([
+        { businessId, userId: owner.userId, customerId: null },
+        expect.objectContaining({ businessId: otherBusinessId, userId: null }),
+      ]),
+    );
+
+    await request(BASE)
+      .delete('/auth/comprador/avisos')
+      .set('Authorization', buyer)
+      .send({ endpoint: browser.endpoint })
+      .expect(204);
+    expect(await rows()).toEqual([{ businessId, userId: owner.userId, customerId: null }]);
+    await prisma.pushSubscription.deleteMany({ where: { endpoint: browser.endpoint } });
   });
 
   it('marks one e-mail per run of unread customer messages, and a new one only after reading', async () => {

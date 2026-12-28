@@ -254,6 +254,97 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
         ...(owner.userId ? { userId: owner.userId } : { customerId: owner.customerId }),
       },
     });
+    // Owner 2026-12-28: one switch for all the buyer's stores, so turning it off is for all too.
+    if (!owner.userId && owner.customerId) {
+      const siblings = await this.buyerSiblings([owner.customerId]);
+      if (siblings.length > 0) {
+        await this.prisma.pushSubscription.deleteMany({
+          where: { endpoint, userId: null, customerId: { in: siblings } },
+        });
+      }
+    }
+  }
+
+  /**
+   * Owner 2026-12-28 — a Wapsell buyer's store accounts (Cliente.compradorId): every store
+   * where they are a customer, active, never the internal business.
+   */
+  private buyerAccounts(compradorId: string) {
+    return this.prisma.cliente.findMany({
+      where: { compradorId, activo: true, Empresa: { interno: false } },
+      select: { id: true, businessId: true },
+    });
+  }
+
+  /**
+   * Owner 2026-12-28 — the other store accounts of the buyers behind these customers. One
+   * «Activar avisos» is for all of a buyer's stores: a browser subscribed in one store hears
+   * from the others too. Customers without a Wapsell account (one store only) have none.
+   */
+  private async buyerSiblings(customerIds: string[]): Promise<string[]> {
+    if (customerIds.length === 0) return [];
+    const own = await this.prisma.cliente.findMany({
+      where: { id: { in: customerIds }, compradorId: { not: null } },
+      select: { compradorId: true },
+    });
+    const buyers = [...new Set(own.map((c) => c.compradorId as string))];
+    if (buyers.length === 0) return [];
+    const all = await this.prisma.cliente.findMany({
+      where: { compradorId: { in: buyers }, activo: true },
+      select: { id: true },
+    });
+    return all.map((c) => c.id).filter((id) => !customerIds.includes(id));
+  }
+
+  /** Owner 2026-12-28 — whether push is on, and in how many stores the buyer is a customer. */
+  async buyerPushSettings(compradorId: string) {
+    return { ...this.pushSettings(), tiendas: (await this.buyerAccounts(compradorId)).length };
+  }
+
+  /**
+   * Owner 2026-12-28 — «Activar avisos» from the buyer's «Chat»: this browser hears from every
+   * store where they are a customer. A store where this browser is already a team member's
+   * keeps it (the owner of a store who is also a customer of it, on one phone).
+   */
+  async subscribeBuyer(
+    compradorId: string,
+    subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+  ): Promise<number> {
+    if (!isPushService(subscription.endpoint)) {
+      throw new BadRequestException('Ese navegador no usa un servicio de avisos conocido');
+    }
+    const accounts = await this.buyerAccounts(compradorId);
+    const staffHere = new Set(
+      (
+        await this.prisma.pushSubscription.findMany({
+          where: {
+            endpoint: subscription.endpoint,
+            userId: { not: null },
+            businessId: { in: accounts.map((a) => a.businessId) },
+          },
+          select: { businessId: true },
+        })
+      ).map((s) => s.businessId),
+    );
+    let stores = 0;
+    for (const account of accounts) {
+      if (staffHere.has(account.businessId)) continue;
+      await this.subscribe(
+        { businessId: account.businessId, userId: null, customerId: account.id },
+        subscription,
+      );
+      stores += 1;
+    }
+    return stores;
+  }
+
+  /** Owner 2026-12-28 — «Desactivar avisos» from the buyer's «Chat»: for all their stores. */
+  async unsubscribeBuyer(compradorId: string, endpoint: string): Promise<void> {
+    const accounts = await this.buyerAccounts(compradorId);
+    if (accounts.length === 0) return;
+    await this.prisma.pushSubscription.deleteMany({
+      where: { endpoint, userId: null, customerId: { in: accounts.map((a) => a.id) } },
+    });
   }
 
   /**
@@ -324,11 +415,27 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
             .map((p) => p.customerId as string);
     if (staffAwake.length === 0 && customers.length === 0) return 0;
 
-    const subscriptions = await this.prisma.pushSubscription.findMany({
+    const own = await this.prisma.pushSubscription.findMany({
       where: {
         businessId: message.businessId,
         OR: [{ userId: { in: staffAwake } }, { customerId: { in: customers } }],
       },
+    });
+    // Owner 2026-12-28: a buyer who turned avisos on in any of their stores hears from this one.
+    const siblings = await this.buyerSiblings(customers);
+    const elsewhere =
+      siblings.length > 0
+        ? await this.prisma.pushSubscription.findMany({
+            where: { userId: null, customerId: { in: siblings } },
+          })
+        : [];
+    // One notice per browser: a buyer's browser is saved once per store; this store's row first.
+    const seen = new Set<string>();
+    const subscriptions = [...own, ...elsewhere].filter((s) => {
+      const key = `${s.userId ? 'u' : 'c'}:${s.endpoint}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
     if (subscriptions.length === 0) return 0;
 

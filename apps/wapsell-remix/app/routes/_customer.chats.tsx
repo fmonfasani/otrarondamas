@@ -9,6 +9,8 @@ import { storeLogoUrl } from '~/utils/marca';
 import { orderStateLabel, orderTitle } from '~/utils/order-card';
 import { filterInbox, INBOX_TABS, inboxTabOf, inboxTime, previewOf, type InboxRow } from '~/utils/chat-inbox';
 import { trackP02 } from '~/utils/tiendas';
+import { BUYER_PUSH_SETTINGS, ensurePushSubscription } from '~/utils/push';
+import { AlertsOffer } from '~/components/alerts/AlertsOffer';
 import chatsStyles from '../styles/chats.css?url';
 
 export const links = () => [{ rel: 'stylesheet', href: chatsStyles }];
@@ -39,6 +41,10 @@ export default function Chats() {
   const { chats, failed, tab, q } = useLoaderData<typeof loader>();
   const rows = filterInbox(chats, tab, q);
   useEffect(() => trackP02('chat_opened', { conversaciones: chats.length }), [chats.length]);
+  // Owner 2026-12-28: once allowed, stores the buyer joined later hear this browser too.
+  useEffect(() => {
+    void ensurePushSubscription(BUYER_PUSH_SETTINGS);
+  }, []);
   const tabHref = (key: string) => {
     const p = new URLSearchParams();
     if (key !== 'todos') p.set('tab', key);
@@ -50,6 +56,12 @@ export default function Chats() {
   return (
     <main className="wc-page wch">
       <h1 className="wc-page__title">Chat</h1>
+      {chats.length > 0 ? (
+        <AlertsOffer
+          settingsUrl={BUYER_PUSH_SETTINGS}
+          text="Activá los avisos y te avisamos cuando una tienda te responda, aunque Wapsell esté cerrado."
+        />
+      ) : null}
       <Form method="get" role="search" className="wch-search">
         <Search size={18} aria-hidden="true" />
         {tab === 'todos' ? null : <input type="hidden" name="tab" value={tab} />}

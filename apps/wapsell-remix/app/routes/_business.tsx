@@ -5,7 +5,8 @@ import { AppShell, type ShellUser } from '~/components/panel/AppShell';
 import { LiveContext, useLiveSource } from '~/hooks/useLiveUpdates';
 import { useUnreadAlerts } from '~/hooks/useUnreadAlerts';
 import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/auth.server';
-import { ensurePushSubscription } from '~/utils/push';
+import { ensurePushSubscription, TEAM_PUSH_SETTINGS } from '~/utils/push';
+import { AlertsOffer } from '~/components/alerts/AlertsOffer';
 import { dossierStanding } from '~/utils/team';
 import { playChime, unlockSound } from '~/utils/chime';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
@@ -61,6 +62,12 @@ export default function BusinessLayout() {
   return (
     <LiveContext.Provider value={live}>
       <AppShell user={user} lang={lang} unread={unread.total}>
+        {/* Owner 2026-12-28: offered the first time; after that, from Mensajes. */}
+        <AlertsOffer
+          quiet
+          settingsUrl={TEAM_PUSH_SETTINGS}
+          text="Activá los avisos para enterarte al instante cuando un cliente te escribe, aunque Wapsell esté cerrado."
+        />
         <Outlet />
       </AppShell>
     </LiveContext.Provider>
