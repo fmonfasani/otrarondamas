@@ -188,6 +188,9 @@ export default function CourierPage() {
                 <span className="wc-courier__muted">
                   Teléfono: <a href={`tel:${job.telefono.replace(/[^\d+]/g, '')}`}>{job.telefono}</a>
                 </span>
+              ) : job.estado === 'ASIGNADO' ? (
+                // D-FUL-06 A: the customer's phone shows once the courier is on the way.
+                <span className="wc-courier__muted">El teléfono del cliente aparece cuando salís.</span>
               ) : null}
             </div>
 
