@@ -37,4 +37,23 @@ describe('the Android apps of the site', () => {
       }
     }
   });
+
+  // Play signs what it installs with its own key: each app must name it (or Android opens the
+  // app's notifications and links outside it).
+  it('names the key Play signs each app with, and the upload key', async () => {
+    const links = (await loader().json()) as ReturnType<typeof androidAssetLinks>;
+    const keysOf = (name: string) =>
+      links.find((link) => link.target.package_name === name)?.target.sha256_cert_fingerprints ?? [];
+    expect(keysOf('com.wapsell.app')).toContain(
+      'C0:3C:C2:03:16:D0:35:6E:86:81:BF:E7:74:AF:FA:DA:77:F3:60:78:D1:4E:5C:61:09:42:49:31:7D:37:90:A2',
+    );
+    expect(keysOf('com.wapsell.negocios')).toContain(
+      'F2:D9:E5:C2:6F:BA:12:87:05:2B:D2:8D:C0:65:D4:BA:0B:7C:7A:22:57:D5:DD:3F:49:AC:AB:BD:10:E2:EC:68',
+    );
+    for (const name of ['com.wapsell.app', 'com.wapsell.negocios']) {
+      expect(keysOf(name)).toContain(
+        'B2:2A:3A:9D:5F:45:B0:11:25:38:54:7C:E0:70:BF:E5:04:0E:B0:5E:05:E5:46:9A:96:F6:48:B5:F9:C5:C2:D7',
+      );
+    }
+  });
 });
