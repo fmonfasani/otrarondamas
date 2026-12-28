@@ -30,8 +30,9 @@ jobs:
         image: postgres:15-alpine
         env:
           POSTGRES_USER: user
-          POSTGRES_PASSWORD: password
           POSTGRES_DB: otrarondamas
+          # The database lives only inside this job's runner, reachable from localhost alone.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5500:5432
         options: >-
@@ -40,9 +41,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      JWT_SECRET: e2e-ci-only-jwt-secret
       GOOGLE_CLIENT_ID: e2e-ci-only-client-id
-      GOOGLE_CLIENT_SECRET: e2e-ci-only-client-secret
       GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
       AUTHZ_ENGINE_MODE: enforce
       E2E_OWNER_EMAIL: dueno-e2e@example.test
@@ -73,8 +72,6 @@ jobs:
 
       # Random passwords per run, masked in the logs (the database lives only for this job).
       - name: Database roles, migrations and privileges
-        env:
-          PGPASSWORD: password
         run: |
           db="localhost:5500/otrarondamas?schema=public"
           for role in owner app system; do
@@ -83,8 +80,12 @@ jobs:
             export "WAPSELL_${role^^}_PW=$pw"
           done
           owner_pw="$(openssl rand -hex 16)"
-          echo "::add-mask::$owner_pw"
+          jwt="$(openssl rand -hex 32)"
+          google="$(openssl rand -hex 16)"
+          for value in "$owner_pw" "$jwt" "$google"; do echo "::add-mask::$value"; done
           {
+            echo "JWT_SECRET=${jwt}"
+            echo "GOOGLE_CLIENT_SECRET=${google}"
             echo "DATABASE_URL=postgresql://wapsell_app:${WAPSELL_APP_PW}@${db}"
             echo "SYSTEM_DATABASE_URL=postgresql://wapsell_system:${WAPSELL_SYSTEM_PW}@${db}"
             echo "OWNER_DATABASE_URL=postgresql://wapsell_owner:${WAPSELL_OWNER_PW}@${db}"
