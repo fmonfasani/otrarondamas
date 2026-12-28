@@ -118,12 +118,13 @@ async function markReviewed(token: string, form: Form): Promise<Answer> {
 
 /** E2 (D-DOC-05): the lines of the chosen sheets, read with «Sugerencias con IA». */
 async function readSheets(token: string, form: Form): Promise<Answer> {
-  if (!supplierOf(form)) return needSupplier;
   const files = form.getAll('archivo').filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { ok: false, message: 'Elegí la foto o el PDF del documento.', status: 400 };
   const upload = new FormData();
   for (const file of files.slice(0, MAX_SHEETS)) upload.append('hojas', file, file.name || 'hoja.jpg');
-  const lectura = await apiUpload<DocumentReading>(token, `/proveedores/${supplierOf(form)}/documentos/leer`, upload);
+  // D-DOC-05: without a supplier chosen, the photo says who it is (the issuer's CUIT).
+  const path = supplierOf(form) ? `/proveedores/${supplierOf(form)}/documentos/leer` : '/compras/documentos/leer';
+  const lectura = await apiUpload<DocumentReading>(token, path, upload);
   return { ok: true, intent: 'read', lectura };
 }
 

@@ -9,8 +9,8 @@ const ACTION = '/panel/compras/documentos/carga';
 const MAX_SHEETS = 5;
 
 /**
- * SSD-PROC-DOC-001 E2 (D-DOC-05) with SSD-CAT-ALTA-001 D-ALTA-07/08: «Leer renglones con IA» from
- * the chosen photos. Shows nothing when the server has no AI; offers the Owner to turn it on, with
+ * SSD-PROC-DOC-001 E2 (D-DOC-05) with SSD-CAT-ALTA-001 D-ALTA-07/08: «Leer la factura con IA» from
+ * the chosen photos: header and lines; without a supplier chosen, the photo says which one it is. Shows nothing when the server has no AI; offers the Owner to turn it on, with
  * the notice of where the photos go; and says how many readings are left this month.
  */
 export function DocumentAiReader({
@@ -79,14 +79,13 @@ export function DocumentAiReader({
   const busy = preparing || reader.state !== 'idle';
 
   const read = async () => {
-    if (!supplierId) return onProblem('Elegí el proveedor antes de leer la foto: así se encuentran sus códigos.');
     const chosen = [...photos];
     if (chosen.length === 0) return onProblem('Elegí la foto o el PDF del documento.');
     if (chosen.length > MAX_SHEETS) return onProblem(`Van hasta ${MAX_SHEETS} hojas por documento.`);
     setPreparing(true);
     const upload = new FormData();
     upload.append('intent', 'read');
-    upload.append('proveedorId', supplierId);
+    if (supplierId) upload.append('proveedorId', supplierId);
     for (const file of chosen) {
       const sheet = file.type === 'application/pdf' ? file : await shrink(file, AI_PHOTO_MAX_SIDE);
       upload.append('archivo', sheet, file.name);
@@ -98,7 +97,7 @@ export function DocumentAiReader({
   return (
     <div className="ws-doc-load__ai">
       <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={read} disabled={busy || left === 0}>
-        <Sparkles size={16} aria-hidden="true" /> {busy ? 'Leyendo la foto…' : 'Leer renglones con IA'}
+        <Sparkles size={16} aria-hidden="true" /> {busy ? 'Leyendo la foto…' : 'Leer la factura con IA'}
       </button>
       <small>
         {left === 0 ? 'Ya usaste las lecturas de este mes: cargá los renglones a mano.' : `Quedan ${left} de ${status.cupo} lecturas este mes.`}

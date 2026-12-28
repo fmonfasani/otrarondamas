@@ -198,6 +198,22 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(sent.getAll('hojas')).toHaveLength(1);
   });
 
+  it('D-DOC-05: without a supplier chosen the whole document is read and the photo says who it is', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => ok({ preciosSinIva: true, total: 1210, renglones: [], proveedor: { id: 'p-1' }, lectura: { proveedor: 'anthropic', modelo: 'm', cupoRestante: 1 } }));
+    const form = new FormData();
+    form.append('intent', 'read');
+    form.append('archivo', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], 'factura.jpg', { type: 'image/jpeg' }));
+    const request = new Request('http://app.test/panel/compras/documentos/carga', {
+      method: 'POST',
+      body: form,
+      headers: { Cookie: await sessionCookie() },
+    });
+    const response = toResponse(await runRoute(loadingAction as never, { request, params: { lang: 'es' }, context: {} }));
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'read', lectura: { proveedor: { id: 'p-1' } } });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/compras/documentos/leer');
+  });
+
   it('D-ALTA-08: «Activar Sugerencias con IA» goes to the Owner’s switch', async () => {
     const api = stubApi();
     api.mockImplementation(async () => ok({ disponible: true, habilitada: true, cupo: 200, usadas: 0, puedeCambiar: true }));

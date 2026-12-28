@@ -3,7 +3,7 @@ import { Camera, CameraOff, Check, X } from 'lucide-react';
 
 /** The browser's own barcode reader (Chrome on Android, desktop Chrome/Edge); absent on iPhone. */
 type Detected = { rawValue: string };
-type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<Detected[]> };
+type BarcodeDetectorLike = { detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<Detected[]> };
 type BarcodeDetectorCtor = {
   new (options: { formats: string[] }): BarcodeDetectorLike;
   getSupportedFormats?: () => Promise<string[]>;
@@ -42,7 +42,22 @@ async function nativeFormats(): Promise<string[] | null> {
   }
 }
 
-const CAMERA: MediaStreamConstraints = { video: { facingMode: 'environment' }, audio: false };
+/**
+ * The back camera at a good resolution: without asking, phones give 640×480, too little for the
+ * dense QR of an invoice, which then never reads.
+ */
+const CAMERA: MediaStreamConstraints = {
+  video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+  audio: false,
+};
+
+/** Continuous autofocus where the camera offers it (Chrome on Android); elsewhere nothing changes. */
+async function keepFocus(stream: MediaStream | null) {
+  const track = stream?.getVideoTracks()[0];
+  const modes = (track?.getCapabilities?.() as { focusMode?: string[] } | undefined)?.focusMode ?? [];
+  if (!track || !modes.includes('continuous')) return;
+  await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
+}
 
 /** Starts reading with the browser's reader; returns how to stop it. */
 async function startNative(video: HTMLVideoElement, seen: (code: string) => void): Promise<() => void> {
@@ -50,6 +65,7 @@ async function startNative(video: HTMLVideoElement, seen: (code: string) => void
   const detector = new Detector({ formats: FORMATS });
   const stream = await navigator.mediaDevices.getUserMedia(CAMERA);
   video.srcObject = stream;
+  await keepFocus(stream);
   await video.play();
   const timer = setInterval(async () => {
     if (video.readyState < 2) return;
@@ -88,7 +104,52 @@ async function startLibrary(video: HTMLVideoElement, seen: (code: string) => voi
     const code = result?.getText().trim();
     if (code) seen(code);
   });
+  await keepFocus(video.srcObject instanceof MediaStream ? video.srcObject : null);
   return () => controls.stop();
+}
+
+/** The longest side the photo is read at: a QR read from a 12 MP photo takes too long on a phone. */
+const PHOTO_SIDES = [2000, 1200];
+
+/**
+ * D-DOC-05: the QR inside a photo of the document. The phone's camera app focuses far better than
+ * the live video, so a photo of the invoice is the other way to read its ARCA QR. Null when there
+ * is none or it does not read.
+ */
+export async function readQrFromPhoto(file: File): Promise<string | null> {
+  if (typeof createImageBitmap !== 'function' || !file.type.startsWith('image/')) return null;
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return null;
+  try {
+    const native = (await nativeFormats())?.includes('qr_code');
+    for (const side of PHOTO_SIDES) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const code = native ? await nativeQr(canvas) : await libraryQr(canvas);
+      if (code) return code;
+    }
+    return null;
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function nativeQr(canvas: HTMLCanvasElement): Promise<string | null> {
+  const Detector = detectorClass() as BarcodeDetectorCtor;
+  const found = await new Detector({ formats: ['qr_code'] }).detect(canvas).catch(() => []);
+  return found[0]?.rawValue?.trim() || null;
+}
+
+async function libraryQr(canvas: HTMLCanvasElement): Promise<string | null> {
+  const { BrowserQRCodeReader } = await import('@zxing/browser');
+  try {
+    return new BrowserQRCodeReader().decodeFromCanvas(canvas).getText().trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 const PROBLEMS: Record<'inseguro' | 'sinCamara' | 'permiso', string> = {

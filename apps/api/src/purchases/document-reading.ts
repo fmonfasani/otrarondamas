@@ -1,3 +1,5 @@
+import { isValidCuit } from './cuit';
+
 /**
  * SSD-PROC-DOC-001 D-DOC-05 (E2): what the AI is asked when it reads the lines of a supplier's
  * invoice or delivery note, and how its answer is checked before anyone sees it. Pure functions:
@@ -10,9 +12,42 @@ export const MAX_READ_LINES = 120;
 export const READING_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['legible', 'preciosSinIva', 'total', 'renglones'],
+  required: ['legible', 'preciosSinIva', 'total', 'encabezado', 'renglones'],
   properties: {
     legible: { type: 'boolean' },
+    encabezado: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'tipo',
+        'letra',
+        'puntoVenta',
+        'numero',
+        'fecha',
+        'vencimiento',
+        'cuitEmisor',
+        'nombreEmisor',
+        'cuitReceptor',
+        'cae',
+      ],
+      properties: {
+        tipo: {
+          anyOf: [
+            { type: 'string', enum: ['FACTURA', 'REMITO', 'NOTA_CREDITO', 'NOTA_DEBITO'] },
+            { type: 'null' },
+          ],
+        },
+        letra: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        puntoVenta: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        numero: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        fecha: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        vencimiento: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        cuitEmisor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        nombreEmisor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        cuitReceptor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        cae: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+      },
+    },
     preciosSinIva: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
     total: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     renglones: {
@@ -56,6 +91,17 @@ Para cada renglón devolvé:
 - alicuotaIva: la alícuota de IVA del renglón si está impresa (21, 10.5, 27, 5, 2.5 o 0), si no null.
 - importe: el importe del renglón impreso, como número.
 
+Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
+- tipo: FACTURA, REMITO, NOTA_CREDITO o NOTA_DEBITO.
+- letra: la letra del comprobante (A, B, C, M, E o X; un remito sin valor fiscal es X).
+- puntoVenta y numero: los dos números del comprobante ("0005-00089818" es puntoVenta 5, numero 89818).
+- fecha: la fecha de emisión como AAAA-MM-DD ("10/12/26" es 2026-12-10).
+- vencimiento: la fecha de vencimiento del pago como AAAA-MM-DD, si está impresa.
+- cuitEmisor: el CUIT de quien EMITE el comprobante (el vendedor, arriba, junto a su razón social), solo los 11 dígitos. NUNCA el CUIT del cliente o destinatario ("Señor/es", "Cliente", "Razón social del comprador").
+- nombreEmisor: la razón social o el nombre de quien emite, no el de una marca del logo.
+- cuitReceptor: el CUIT del cliente o destinatario, solo los 11 dígitos.
+- cae: el número de CAE o CAEA si está impreso.
+
 Además:
 - total: el total del comprobante, como número, o null si no se ve.
 - preciosSinIva: true si los precios de los renglones son sin IVA (factura A o columna "neto"), false si incluyen IVA, null si no se sabe.
@@ -74,14 +120,73 @@ export interface ReadLine {
   importe: number | null;
 }
 
+/** What the header says, checked: each value is null unless it fits (D-DOC-05, BR-DOC-001). */
+export interface ReadHeader {
+  tipo: 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | null;
+  letra: string | null;
+  puntoVenta: number | null;
+  numero: number | null;
+  fecha: string | null;
+  vencimiento: string | null;
+  cuitEmisor: string | null;
+  nombreEmisor: string | null;
+  cuitReceptor: string | null;
+  cae: string | null;
+}
+
 export interface Reading {
   legible: boolean;
+  encabezado: ReadHeader;
   preciosSinIva: boolean | null;
   total: number | null;
   renglones: ReadLine[];
 }
 
 const IVA_RATES = new Set([0, 2.5, 5, 10.5, 21, 27]);
+const KINDS = new Set(['FACTURA', 'REMITO', 'NOTA_CREDITO', 'NOTA_DEBITO']);
+const LETTERS = new Set(['A', 'B', 'C', 'M', 'E', 'X']);
+
+/** A whole number in range, or null. */
+function whole(value: unknown, max: number): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max
+    ? value
+    : null;
+}
+
+/** A real calendar day as AAAA-MM-DD between 2000 and 2100, or null. */
+function day(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  const year = Number(value.slice(0, 4));
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return year >= 2000 && year <= 2100 ? value : null;
+}
+
+/** A CUIT only when its check digit is right: a misread one never finds a supplier. */
+function cuitOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const digits = value.replace(/\D/g, '');
+  return isValidCuit(digits) ? digits : null;
+}
+
+/** The header, checked. */
+export function cleanHeader(value: unknown): ReadHeader {
+  const h = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const letra = typeof h.letra === 'string' ? h.letra.trim().toUpperCase() : '';
+  const cae = typeof h.cae === 'string' ? h.cae.replace(/\D/g, '') : '';
+  return {
+    tipo: typeof h.tipo === 'string' && KINDS.has(h.tipo) ? (h.tipo as ReadHeader['tipo']) : null,
+    letra: LETTERS.has(letra) ? letra : null,
+    puntoVenta: whole(h.puntoVenta, 99999),
+    numero: whole(h.numero, 99999999),
+    fecha: day(h.fecha),
+    vencimiento: day(h.vencimiento),
+    cuitEmisor: cuitOf(h.cuitEmisor),
+    nombreEmisor: text(h.nombreEmisor, 120) || null,
+    cuitReceptor: cuitOf(h.cuitReceptor),
+    cae: /^\d{14}$/.test(cae) ? cae : null,
+  };
+}
 
 function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -124,6 +229,7 @@ export function cleanReading(output: unknown): Reading {
   }
   return {
     legible: raw.legible !== false && renglones.length > 0,
+    encabezado: cleanHeader(raw.encabezado),
     preciosSinIva: typeof raw.preciosSinIva === 'boolean' ? raw.preciosSinIva : null,
     total: amount(raw.total, 2),
     renglones,

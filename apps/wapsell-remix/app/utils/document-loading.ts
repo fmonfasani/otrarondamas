@@ -358,9 +358,30 @@ export interface ReadLine extends MatchResult {
   importe: number | null;
 }
 
+/** D-DOC-05: the header as the AI read it from the photo; each value only when it fits. */
+export interface ReadHeader {
+  tipo: 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | null;
+  letra: string | null;
+  puntoVenta: number | null;
+  numero: number | null;
+  fecha: string | null;
+  vencimiento: string | null;
+  cuitEmisor: string | null;
+  nombreEmisor: string | null;
+  cuitReceptor: string | null;
+  cae: string | null;
+}
+
+type SupplierSeen = { id: string; nombre: string; activo: boolean };
+
 export interface DocumentReading {
   preciosSinIva: boolean | null;
   total: number | null;
+  /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
+  encabezado?: ReadHeader;
+  proveedor?: SupplierSeen | null;
+  parecidos?: SupplierSeen[];
+  repetido?: { id: string; fecha: string } | null;
   formato?: Pick<SupplierFormat, 'cantidad' | 'origen'> | null;
   renglones: ReadLine[];
   lectura: { proveedor: string; modelo: string; cupoRestante: number };
@@ -396,11 +417,47 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
 /** E2: the header after a reading: the total and «sin IVA» only fill what is still blank. */
 export function headerFromReading(header: DraftHeader, reading: DocumentReading): DraftHeader {
   const keep = header.importe.trim() !== '' || reading.total === null;
+  const e = reading.encabezado;
+  const blank = (value: string) => value.trim() === '';
+  const supplier = reading.proveedor?.activo ? reading.proveedor.id : '';
+  const kind = e?.tipo === 'FACTURA' || e?.tipo === 'REMITO' ? e.tipo : null;
   return {
     ...header,
+    // D-DOC-05: what the QR would give, read from the photo; it only fills what is still blank.
+    proveedorId: header.proveedorId || supplier,
+    tipo: blank(header.numero) && kind ? kind : header.tipo,
+    letra: blank(header.numero) && e?.letra ? e.letra : header.letra,
+    numero:
+      blank(header.numero) && e?.puntoVenta && e.numero ? printedNumber(e.puntoVenta, e.numero) : header.numero,
+    fecha: blank(header.numero) && e?.fecha ? e.fecha : header.fecha,
+    vencimiento: blank(header.vencimiento) && e?.vencimiento ? e.vencimiento : header.vencimiento,
+    cae: blank(header.cae) && e?.cae ? e.cae : header.cae,
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
   };
+}
+
+/** D-DOC-05: what the person needs to know about the header read from the photo, or null. */
+export function readingWarnings(header: DraftHeader, reading: DocumentReading): string | null {
+  const e = reading.encabezado;
+  const warnings: string[] = [];
+  if (!header.proveedorId && e) {
+    if (reading.proveedor && !reading.proveedor.activo) {
+      warnings.push(`El proveedor ${reading.proveedor.nombre} está dado de baja: activalo en Proveedores o elegí otro.`);
+    } else if (e.cuitEmisor) {
+      warnings.push(`El CUIT ${e.cuitEmisor} no está en tus proveedores: agregalo en Proveedores con ese CUIT, o elegí el proveedor a mano.`);
+    } else if (reading.parecidos?.length) {
+      warnings.push(`No se ve el CUIT del proveedor. ¿Es ${reading.parecidos.map((p) => p.nombre).join(' o ')}? Elegilo arriba.`);
+    } else {
+      warnings.push('No se ve el CUIT del proveedor: elegilo arriba.');
+    }
+    warnings.push('Después tocá «Buscar productos» para emparejar los renglones con sus códigos.');
+  }
+  if (e?.tipo === 'NOTA_CREDITO' || e?.tipo === 'NOTA_DEBITO') {
+    warnings.push('Es una nota de crédito o de débito: cargala desde la orden, en «Factura y deuda».');
+  }
+  if (reading.repetido) warnings.push(`Ya cargaste este documento el ${reading.repetido.fecha.split('-').reverse().join('/')}.`);
+  return warnings.length ? warnings.join(' ') : null;
 }
 
 const units = (n: number) => `${decimal(n)} ${n === 1 ? 'unidad' : 'unidades'}`;
@@ -488,4 +545,18 @@ export function uploadProblem(sizes: readonly number[], budget = DOC_UPLOAD_BUDG
   if (total <= budget) return null;
   const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
   return `Las fotos pesan ${mb(total)} MB y entran hasta ${mb(budget)} MB juntas. Sacá alguna, o subí el PDF más liviano.`;
+}
+
+/**
+ * D-DOC-05: whether a code read from a photo looks like the ARCA QR of an invoice (a link to
+ * afip.gob.ar or arca.gob.ar with its data). Other QR codes on the paper are left alone; the API
+ * checks the real one again.
+ */
+export function looksLikeArcaQr(code: string): boolean {
+  try {
+    const url = new URL(code.trim());
+    return /(^|\.)(afip|arca)\.gob\.ar$/i.test(url.hostname) && Boolean(url.searchParams.get('p'));
+  } catch {
+    return false;
+  }
 }

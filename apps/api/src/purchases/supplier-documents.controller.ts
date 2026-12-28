@@ -115,6 +115,26 @@ export class SupplierDocumentsController {
    * DOC-V03 with «Sugerencias con IA» (E2, D-DOC-05): the lines read from the photos, each with
    * its product or suggestions. Saves nothing but the reading's log; the quota applies (D-ALTA-07).
    */
+  /**
+   * D-DOC-05: the whole document from its photos, without choosing the supplier first (the ARCA QR
+   * is not always readable): header, supplier by the issuer's CUIT, and lines.
+   */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/documentos/leer')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FilesInterceptor('hojas', MAX_SHEETS + 1, {
+      limits: { fileSize: SHEET_MAX_BYTES + 1024 * 1024 },
+    }),
+  )
+  async readAny(
+    @UploadedFiles() files: Express.Multer.File[],
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.reading.read(await this.companyOf(user), user.id, null, files);
+  }
+
   @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos/leer')

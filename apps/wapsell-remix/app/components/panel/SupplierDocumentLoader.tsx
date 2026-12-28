@@ -17,7 +17,9 @@ import {
   emptyLine,
   headerFromQr,
   headerFromReading,
+  readingWarnings,
   linesFromReading,
+  looksLikeArcaQr,
   mergeReadLines,
   loadBodyFrom,
   QUANTITY_FORMATS,
@@ -36,14 +38,14 @@ import {
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
 import { DocumentAiReader } from './DocumentAiReader';
-import { CameraScanner, type ScannerLabels } from './InventoryScan';
+import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
 
 const ACTION = '/panel/compras/documentos/carga';
 
 const QR_SCANNER: ScannerLabels = {
   start: 'Escanear el QR con la cámara',
-  hint: 'Apuntá al QR de ARCA de la factura. Cuando lo lea, tocá «Usar».',
+  hint: 'Apuntá al QR de ARCA de la factura. Cuando lo lea, tocá «Usar». Si no hace foco, sacale una foto a la factura: el QR se lee de la foto.',
   confirm: 'Usar',
 };
 
@@ -157,6 +159,15 @@ export function SupplierDocumentLoader({
     const added = addPhotos(photos, picked);
     setPhotos(added.photos);
     setPhotoProblem(added.dropped > 0 ? `Van hasta ${DOC_MAX_PHOTOS} fotos por documento: ${added.dropped === 1 ? 'una quedó afuera' : `${added.dropped} quedaron afuera`}.` : null);
+    if (!header.numero.trim()) void qrFromPhotos(picked);
+  };
+
+  /** D-DOC-05: the invoice's ARCA QR read from the photos, when the live camera could not focus on it. */
+  const qrFromPhotos = async (picked: File[]) => {
+    for (const file of picked) {
+      const code = await readQrFromPhoto(file).catch(() => null);
+      if (code && looksLikeArcaQr(code)) return readQr(code);
+    }
   };
 
   const addLine = (line?: Partial<DraftLine>) => {
@@ -283,8 +294,15 @@ export function SupplierDocumentLoader({
     setHeader((h) => headerFromReading(h, reading));
     if (reading.formato) setFormat((f) => (f && f.cantidad === reading.formato!.cantidad ? f : { ...reading.formato! }));
     const unsure = read.filter((l) => !l.cantidad).length;
-    setProblem(unsure > 0 ? `En ${unsure === 1 ? 'un renglón' : `${unsure} renglones`} la cantidad no es clara: escribila mirando lo leído.` : null);
-    setDone(`Leímos ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá cantidades y precios antes de confirmar.`);
+    const notes = [
+      readingWarnings(headerFromReading(header, reading), reading),
+      unsure > 0 ? `En ${unsure === 1 ? 'un renglón' : `${unsure} renglones`} la cantidad no es clara: escribila mirando lo leído.` : null,
+    ].filter(Boolean);
+    setProblem(notes.length ? notes.join(' ') : null);
+    const found = reading.proveedor?.activo && !header.proveedorId ? ` de ${reading.proveedor.nombre}` : '';
+    setDone(
+      `Leímos la factura${found} y ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá el encabezado, las cantidades y los precios antes de confirmar.`,
+    );
   };
 
   const openCreate = (line: DraftLine) => {
