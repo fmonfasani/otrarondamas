@@ -389,3 +389,27 @@ export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLi
   return merged;
 }
 
+
+/** At most this many photos (sheets) per document, as the upload route already allows (MAX_SHEETS). */
+export const DOC_MAX_PHOTOS = 5;
+/** The longest side of a sheet photo kept with the document: still readable, far lighter than the camera's. */
+export const SHEET_PHOTO_MAX_SIDE = 2000;
+/**
+ * The most one upload may weigh. The proxy in front of the panel refuses requests over 10 MB
+ * (infra/nginx/negocios.wapsell.com.conf), so the photos go reduced and under this mark.
+ */
+export const DOC_UPLOAD_BUDGET_BYTES = 9 * 1024 * 1024;
+
+/** The photos chosen so far plus the new ones, up to the limit; says how many did not fit. */
+export function addPhotos<T>(current: readonly T[], picked: readonly T[], max = DOC_MAX_PHOTOS): { photos: T[]; dropped: number } {
+  const room = Math.max(max - current.length, 0);
+  return { photos: [...current, ...picked.slice(0, room)], dropped: Math.max(picked.length - room, 0) };
+}
+
+/** Why the photos cannot go in one upload, or null when they fit. */
+export function uploadProblem(sizes: readonly number[], budget = DOC_UPLOAD_BUDGET_BYTES): string | null {
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total <= budget) return null;
+  const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
+  return `Las fotos pesan ${mb(total)} MB y entran hasta ${mb(budget)} MB juntas. Sacá alguna, o subí el PDF más liviano.`;
+}
