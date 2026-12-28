@@ -1,4 +1,4 @@
-import { platformRequest } from '~/services/platform.server';
+import { PLATFORM_MFA_TEXT, PLATFORM_RESERVED_TEXT, platformRequest } from '~/services/platform.server';
 import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
 import { data, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
@@ -36,7 +36,9 @@ export function ErrorBoundary() {
         </h1>
         <p className="mt-2 text-sm text-[color:var(--text-secondary)]">
           {denied
-            ? 'Esta sección es solo para el equipo administrador de Wapsell.'
+            ? isRouteErrorResponse(error) && error.data === PLATFORM_MFA_TEXT
+              ? PLATFORM_MFA_TEXT
+              : PLATFORM_RESERVED_TEXT
             : missing
               ? 'Ese negocio no existe.'
               : 'Probá de nuevo en unos minutos.'}
