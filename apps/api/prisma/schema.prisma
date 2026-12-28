@@ -249,7 +249,6 @@ model Cliente {
   email                   String?
   telefono                String?
   direccion               String?
-  limiteCredito           Decimal?                  @db.Decimal(18, 2)
   activo                  Boolean                   @default(true)
   /// E2b — when this customer last left the store chat («últ. vez», seen by the team only).
   lastSeenAt              DateTime?

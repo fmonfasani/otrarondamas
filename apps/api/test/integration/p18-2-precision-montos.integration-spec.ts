@@ -14,7 +14,6 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
   let system: PrismaService;
   let app: PrismaClient;
   let empresaId: string;
-  const clienteIds: string[] = [];
 
   beforeAll(async () => {
     system = new PrismaService();
@@ -31,9 +30,6 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
   });
 
   afterAll(async () => {
-    if (clienteIds.length > 0) {
-      await system.cliente.deleteMany({ where: { id: { in: clienteIds } } });
-    }
     await Promise.all([system?.$disconnect(), app?.$disconnect()]);
   });
 
@@ -77,20 +73,18 @@ describe('P18-2 — precisión de montos (ADR-DAT-017)', () => {
   });
 
   it('the database rounds an amount half away from zero when it saves it', async () => {
-    const saved = await Promise.all(
-      ['1234.565', '1234.564', '0.005'].map((limiteCredito, i) =>
-        // As the API writes: wapsell_app with the business fixed for row-level security (INIT-019 PR 5).
-        forCompanyWithRls(app, empresaId).cliente.create({
-          data: { businessId: empresaId, nombre: `P18-2 cliente ${i}`, limiteCredito },
-          select: { id: true, limiteCredito: true },
-        }),
-      ),
-    );
-    clienteIds.push(...saved.map(({ id }) => id));
-    expect(saved.map(({ limiteCredito }) => limiteCredito?.toFixed(2))).toEqual([
-      '1234.57',
-      '1234.56',
-      '0.01',
-    ]);
+    // The business's own cash register (created with it), one amount at a time. D-CUS-08 A
+    // dropped Cliente.limiteCredito, the column this check used before.
+    const saved: string[] = [];
+    for (const fondoFijo of ['1234.565', '1234.564', '0.005']) {
+      // As the API writes: wapsell_app with the business fixed for row-level security (INIT-019 PR 5).
+      const caja = await forCompanyWithRls(app, empresaId).caja.update({
+        where: { businessId: empresaId },
+        data: { fondoFijo },
+        select: { fondoFijo: true },
+      });
+      saved.push(caja.fondoFijo.toFixed(2));
+    }
+    expect(saved).toEqual(['1234.57', '1234.56', '0.01']);
   });
 });
