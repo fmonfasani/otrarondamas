@@ -14,7 +14,7 @@
 | Se usa en | **Panel**: Equipo y Mi legajo |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (membresías, invitaciones, roles), ARCA (padrón A13), CASH (PIN de caja), CUS (legajo del mayorista), Auditoría |
-| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
+| Baseline de código revisado | `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28 (post merge PR #728; reconciliación selectiva, no certifica todas las secciones) |
 | BPMN | [`SSD-ORG-001-bpmn/`](SSD-ORG-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (legajo por rol, documentos sensibles, verificación de identidad con ARCA, aprobación y rechazo, bloqueo de operación con legajo pendiente, pantalla Equipo), 2 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-ORG-01..09` |
 | 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se actualiza baseline, se distingue la cadencia del worker ARCA de la ventana de reintento y se revalida el alcance de ApprovedDossierGuard. No modifica código ni schema |
+| 0.4 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`); la evidencia de código sigue sin cambios en este merge documental. No modifica código ni schema |
 
 ## 2. Resumen ejecutivo
 
@@ -29,7 +30,7 @@ Organización responde tres preguntas: **quién trabaja en el negocio**, **si su
 
 Analogía: es la carpeta de personal. Cada persona que entra deja sus datos y sus constancias; el dueño los revisa, aprueba o devuelve con un motivo; hasta que no aprueba, la persona puede entrar al sistema pero no vender ni tocar la caja.
 
-Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28):
+Dónde está hoy (reconciliación documental contra `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28):
 - **Legajo por rol** (`Legajo`): OWNER con CUIT, razón social y condición frente al IVA; VENDEDOR, ADMIN y GESTOR_DE_STOCK con DNI, teléfono y dirección; REPARTIDOR además con datos del vehículo y licencia. Los mismos campos sirven al legajo del cliente mayorista (`clienteId`).
 - **Documentos sensibles** (antecedentes penales y constancia de CUIL) para el personal, con vencimiento, guardados en el disco del servidor fuera del webroot, servidos solo autenticados con `USERS_MANAGE`.
 - **Identidad con ARCA** (OR-B4-059): el DNI del colaborador se verifica contra el padrón A13; el worker corre cada 5 minutos por defecto y cada expediente pendiente respeta una ventana de reintento de 15 minutos.
