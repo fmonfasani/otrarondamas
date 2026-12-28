@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-ORG-001. El archivo conserva el nombre `SPEC-ORG-001_Organization_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (reconciliación AS-IS y expediente) — sucede a 0.2 |
-| Estado | **DRAFT**. Decisiones nuevas D-ORG-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-001, ADR-014, OR-B4-006, OR-B4-027, OR-B4-059 (verificación de identidad con ARCA), OR-B4-060 (rechazo con motivo), RF-17 (legajo por rol, `docs/spec-login-roles.md`), la decisión de guardar documentos en el disco del servidor fuera del webroot y D-UI-05 A (pantallas de formulario) |
+| Versión | 0.5 (decisiones aprobadas) — sucede a 0.4 |
+| Estado | **DRAFT**. Decisiones nuevas D-ORG-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-001, ADR-014, OR-B4-006, OR-B4-027, OR-B4-059 (verificación de identidad con ARCA), OR-B4-060 (rechazo con motivo), RF-17 (legajo por rol, `docs/spec-login-roles.md`), la decisión de guardar documentos en el disco del servidor fuera del webroot y D-UI-05 A (pantallas de formulario) |
 | Fecha | 2026-12-28 |
 | Dominio | Organization |
 | Se usa en | **Panel**: Equipo y Mi legajo |
@@ -23,6 +23,7 @@
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (legajo por rol, documentos sensibles, verificación de identidad con ARCA, aprobación y rechazo, bloqueo de operación con legajo pendiente, pantalla Equipo), 2 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-ORG-01..09` |
 | 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se actualiza baseline, se distingue la cadencia del worker ARCA de la ventana de reintento y se revalida el alcance de ApprovedDossierGuard. No modifica código ni schema |
 | 0.4 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`); la evidencia de código sigue sin cambios en este merge documental. No modifica código ni schema |
+| 0.5 | 2026-12-28 | El Owner aprueba D-ORG con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -129,7 +130,7 @@ flowchart LR
 | CUS | Legajo del mayorista | EXISTENTE |
 | Disco del servidor | `LEGAJO_STORAGE_DIR`, obligatorio | EXISTENTE (D-ORG-07) |
 | Auditoría | `LEGAJO_APROBADO`, `LEGAJO_RECHAZADO` | EXISTENTE |
-| Process Platform D2 | Outbox | PENDIENTE (D-ORG-09) |
+| Process Platform D2 | Outbox | PROPUESTO (D-ORG-09 A, aprobada 2026-12-28) |
 
 ## 10. Glosario
 
@@ -168,15 +169,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-ORG-02 | Tipo de archivo leído de los bytes | PENDIENTE (D-ORG-01) |
-| P-ORG-02, 04 | Vencimiento de documentos controlado | PENDIENTE (D-ORG-02) |
-| P-ORG-04 | Aprobación en una transacción y sin autoaprobación | PENDIENTE (D-ORG-03) |
-| P-ORG-03, 04 | Identidad como requisito o como dato | PENDIENTE (D-ORG-04) |
-| Equipos | Equipos y puestos de v0.1 | PENDIENTE (D-ORG-05) |
-| Datos | Un legajo o dos (personal y mayorista) | PENDIENTE (D-ORG-06) |
-| Documentos | Copias, retención y borrado | PENDIENTE (D-ORG-07) |
-| P-ORG-07 | Bloqueo por defecto | PENDIENTE (D-ORG-08) |
-| Todos | Eventos por outbox | PENDIENTE (D-ORG-09) |
+| P-ORG-02 | Tipo de archivo leído de los bytes | PROPUESTO (D-ORG-01 A, aprobada 2026-12-28) |
+| P-ORG-02, 04 | Vencimiento de documentos controlado | PROPUESTO (D-ORG-02 A, aprobada 2026-12-28) |
+| P-ORG-04 | Aprobación en una transacción y sin autoaprobación | PROPUESTO (D-ORG-03 A, aprobada 2026-12-28) |
+| P-ORG-03, 04 | Identidad como requisito o como dato | PROPUESTO (D-ORG-04 A, aprobada 2026-12-28) |
+| Equipos | Equipos y puestos de v0.1 | PROPUESTO (D-ORG-05 A, aprobada 2026-12-28) |
+| Datos | Un legajo o dos (personal y mayorista) | PROPUESTO (D-ORG-06 A, aprobada 2026-12-28) |
+| Documentos | Copias, retención y borrado | PROPUESTO (D-ORG-07 A, aprobada 2026-12-28) |
+| P-ORG-07 | Bloqueo por defecto | PROPUESTO (D-ORG-08 A, aprobada 2026-12-28) |
+| Todos | Eventos por outbox | PROPUESTO (D-ORG-09 A, aprobada 2026-12-28) |
 | Mi legajo | Marco `panel-layout` según D-UI-05 A | PROPUESTO |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -232,7 +233,7 @@ flowchart LR
 | BR-ORG-013 | Si ARCA no responde, se reintenta cada 15 minutos | `IDENTITY_RETRY_MS` | EXISTENTE |
 | BR-ORG-014 | Los mayoristas no pasan por la verificación de identidad | Regla D1 | EXISTENTE |
 | BR-ORG-015 | Aprobar y rechazar se auditan | `LEGAJO_APROBADO`, `LEGAJO_RECHAZADO` | EXISTENTE |
-| BR-ORG-016 | Un documento vencido no cuenta como presentado | — | PENDIENTE (D-ORG-02) |
+| BR-ORG-016 | Un documento vencido no cuenta como presentado | — | PROPUESTO (D-ORG-02 A, aprobada 2026-12-28) |
 
 ## 17. Validaciones y excepciones
 
@@ -675,19 +676,19 @@ UAT-ORG-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-001, ADR-014; OR-B4-006, 027, 059, 060; RF-17; almacenamiento en el disco del servidor fuera del webroot; D-UI-05 A.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-ORG-01 | ¿Cómo se valida el tipo de documento? | Leer los primeros bytes, como fotos y adjuntos | Como hoy (tipo del navegador) | Además, convertir todo a PDF | **A** |
-| D-ORG-02 | ¿Se controla el vencimiento de los documentos? | Aviso 30 días antes al colaborador y al dueño; un vencido no cuenta para aprobar | Solo aviso | No | **A** |
-| D-ORG-03 | ¿La aprobación corre en una transacción? | Sí, estado, legajo y auditoría juntos; y nadie aprueba su propio legajo | Solo la transacción | Como hoy | **A** |
-| D-ORG-04 | ¿La identidad no verificada impide aprobar? | No: se muestra el resultado y decide el dueño | Sí, salvo que el dueño confirme a mano con motivo | Sí, siempre | **A** (ARCA puede no responder) |
-| D-ORG-05 | ¿Equipos y puestos, como pedía v0.1? | No por ahora: el equipo es el conjunto de membresías | Equipos dentro del negocio (por ejemplo, mostrador y depósito) | Puestos con horario | **A** |
-| D-ORG-06 | ¿El legajo del personal y el del mayorista comparten tabla? | Sí, como hoy | Separar el legajo del mayorista en CUS | Una tabla con tipo explícito | **A** (funciona; revisar si crecen los campos) |
-| D-ORG-07 | ¿Copias, retención y borrado de documentos? | Copia de seguridad cifrada del directorio; borrar documentos N meses después de la baja; con legales | Solo copia de seguridad | Mover a almacenamiento externo cifrado | **A** |
-| D-ORG-08 | ¿Cómo se aplica el bloqueo por legajo? | Guardia por defecto en todo endpoint de negocio, con lista de exentos y un test de cobertura como el de permisos | Como hoy, controlador por controlador | Dentro del motor de autorización | **A** |
-| D-ORG-09 | ¿Cómo llegan los hechos del legajo a PI? | Eventos de §25 por el outbox de D2, sin datos personales | Solo auditoría | Nada | **A** |
+| D-ORG-01 | ¿Cómo se valida el tipo de documento? | Leer los primeros bytes, como fotos y adjuntos | Como hoy (tipo del navegador) | Además, convertir todo a PDF | **A — APROBADA 2026-12-28** |
+| D-ORG-02 | ¿Se controla el vencimiento de los documentos? | Aviso 30 días antes al colaborador y al dueño; un vencido no cuenta para aprobar | Solo aviso | No | **A — APROBADA 2026-12-28** |
+| D-ORG-03 | ¿La aprobación corre en una transacción? | Sí, estado, legajo y auditoría juntos; y nadie aprueba su propio legajo | Solo la transacción | Como hoy | **A — APROBADA 2026-12-28** |
+| D-ORG-04 | ¿La identidad no verificada impide aprobar? | No: se muestra el resultado y decide el dueño | Sí, salvo que el dueño confirme a mano con motivo | Sí, siempre | **A — APROBADA 2026-12-28** (ARCA puede no responder) |
+| D-ORG-05 | ¿Equipos y puestos, como pedía v0.1? | No por ahora: el equipo es el conjunto de membresías | Equipos dentro del negocio (por ejemplo, mostrador y depósito) | Puestos con horario | **A — APROBADA 2026-12-28** |
+| D-ORG-06 | ¿El legajo del personal y el del mayorista comparten tabla? | Sí, como hoy | Separar el legajo del mayorista en CUS | Una tabla con tipo explícito | **A — APROBADA 2026-12-28** (funciona; revisar si crecen los campos) |
+| D-ORG-07 | ¿Copias, retención y borrado de documentos? | Copia de seguridad cifrada del directorio; borrar documentos N meses después de la baja; con legales | Solo copia de seguridad | Mover a almacenamiento externo cifrado | **A — APROBADA 2026-12-28** |
+| D-ORG-08 | ¿Cómo se aplica el bloqueo por legajo? | Guardia por defecto en todo endpoint de negocio, con lista de exentos y un test de cobertura como el de permisos | Como hoy, controlador por controlador | Dentro del motor de autorización | **A — APROBADA 2026-12-28** |
+| D-ORG-09 | ¿Cómo llegan los hechos del legajo a PI? | Eventos de §25 por el outbox de D2, sin datos personales | Solo auditoría | Nada | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

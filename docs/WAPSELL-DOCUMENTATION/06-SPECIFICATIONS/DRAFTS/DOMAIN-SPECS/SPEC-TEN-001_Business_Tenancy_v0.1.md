@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-TEN-001. El archivo conserva el nombre `SPEC-TEN-001_Business_Tenancy_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (reconciliación AS-IS y tenancy) — sucede a 0.2 |
-| Estado | **DRAFT**. Decisiones nuevas D-TEN-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-009, OR-B4-042 y OR-B4-044 (alta de negocios desde la plataforma solo con MFA), OR-B4-045 (alta pública de un negocio propio), OR-B4-046 regla 3 (ocultar sin stock), OR-B4-051 regla 1 (descuentos por medio de pago), OR-B4-054 (envío y retiro), ADR-IDN-014 (negocio interno de Wapsell), ADR-DAT-019 (cliente del sistema), `businessId` siempre (Owner, 2026-12-13) |
+| Versión | 0.5 (decisiones aprobadas) — sucede a 0.4 |
+| Estado | **DRAFT**. Decisiones nuevas D-TEN-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: OR-B4-009, OR-B4-042 y OR-B4-044 (alta de negocios desde la plataforma solo con MFA), OR-B4-045 (alta pública de un negocio propio), OR-B4-046 regla 3 (ocultar sin stock), OR-B4-051 regla 1 (descuentos por medio de pago), OR-B4-054 (envío y retiro), ADR-IDN-014 (negocio interno de Wapsell), ADR-DAT-019 (cliente del sistema), `businessId` siempre (Owner, 2026-12-13) |
 | Fecha | 2026-12-28 |
 | Dominio | Business & Tenancy |
 | Se usa en | **Panel** (Ajustes, Tu marca) y, por debajo, en toda la API (contexto del negocio) |
@@ -23,6 +23,7 @@
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida general, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
 | 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se documentan los campos de suspensión por moderación OR-B4-065, el límite de BusinessContext V1 y la coexistencia del selector legacy basado en UserEmpresa. No modifica código ni schema |
 | 0.4 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`); la evidencia de código sigue sin cambios en este merge documental. No modifica código ni schema |
+| 0.5 | 2026-12-28 | El Owner aprueba D-TEN con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 03 B, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -590,19 +591,19 @@ Acciones auditadas: `NEGOCIO_REGISTRADO`, `NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`,
 
 Heredadas: OR-B4-009, 042, 044, 045, 046, 051, 054; ADR-IDN-014; ADR-DAT-019; `businessId` siempre.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-TEN-01 | ¿El negocio tiene estado de ciclo de vida? | Sí: `ACTIVO`, `SUSPENDIDO`, `CERRADO`, comandado por la plataforma; suspendido = panel en solo lectura y tienda sin pedidos | Derivarlo de las membresías | Como hoy, sin estado | **A** |
-| D-TEN-02 | ¿Qué pasa al cerrar? | Solo lectura durante la retención legal y después anonimizar | Borrar | No se cierra | **A** (plazo a confirmar con el contador) |
-| D-TEN-03 | ¿Una persona puede tener dos negocios? | Sí, con selector y el negocio en la sesión | No en V1, como hoy | — | **B** (por ahora) |
-| D-TEN-04 | ¿Cómo se ordena `configuracion`? | JSON con esquema validado por clave, número de versión y escritura solo de la clave que cambia | Columnas o tablas propias | Como hoy | **A** |
-| D-TEN-05 | ¿Horario de atención estructurado? | Opcional por día y franja; la tienda avisa que está cerrada y no abre el checkout | Texto libre como hoy | — | **A** |
-| D-TEN-06 | ¿Qué hacemos con `handle` y `BusinessMiddleware`? | Retirarlos: el slug es el único identificador público | Usar `handle` para algo | Dejarlos | **A** |
-| D-TEN-07 | ¿Y `/tenants/my-empresas`? | Retirarlo; si D-TEN-03 pasa a A, el selector lo reemplaza | Dejarlo | — | **A** |
-| D-TEN-08 | ¿Zona horaria y moneda por negocio? | No por ahora: Argentina y pesos fijos, escrito como invariante | Campos por negocio con Argentina y pesos por defecto | — | **A** |
-| D-TEN-09 | ¿Eventos del negocio? | `BusinessCreated`, `Suspended`, `Reactivated`, `Closed`, `SettingsChanged` por el outbox de D2 | Solo auditoría, como hoy | — | **A** |
+| D-TEN-01 | ¿El negocio tiene estado de ciclo de vida? | Sí: `ACTIVO`, `SUSPENDIDO`, `CERRADO`, comandado por la plataforma; suspendido = panel en solo lectura y tienda sin pedidos | Derivarlo de las membresías | Como hoy, sin estado | **A — APROBADA 2026-12-28** |
+| D-TEN-02 | ¿Qué pasa al cerrar? | Solo lectura durante la retención legal y después anonimizar | Borrar | No se cierra | **A — APROBADA 2026-12-28** (plazo a confirmar con el contador) |
+| D-TEN-03 | ¿Una persona puede tener dos negocios? | Sí, con selector y el negocio en la sesión | No en V1, como hoy | — | **B — APROBADA 2026-12-28** (por ahora) |
+| D-TEN-04 | ¿Cómo se ordena `configuracion`? | JSON con esquema validado por clave, número de versión y escritura solo de la clave que cambia | Columnas o tablas propias | Como hoy | **A — APROBADA 2026-12-28** |
+| D-TEN-05 | ¿Horario de atención estructurado? | Opcional por día y franja; la tienda avisa que está cerrada y no abre el checkout | Texto libre como hoy | — | **A — APROBADA 2026-12-28** |
+| D-TEN-06 | ¿Qué hacemos con `handle` y `BusinessMiddleware`? | Retirarlos: el slug es el único identificador público | Usar `handle` para algo | Dejarlos | **A — APROBADA 2026-12-28** |
+| D-TEN-07 | ¿Y `/tenants/my-empresas`? | Retirarlo; si D-TEN-03 pasa a A, el selector lo reemplaza | Dejarlo | — | **A — APROBADA 2026-12-28** |
+| D-TEN-08 | ¿Zona horaria y moneda por negocio? | No por ahora: Argentina y pesos fijos, escrito como invariante | Campos por negocio con Argentina y pesos por defecto | — | **A — APROBADA 2026-12-28** |
+| D-TEN-09 | ¿Eventos del negocio? | `BusinessCreated`, `Suspended`, `Reactivated`, `Closed`, `SettingsChanged` por el outbox de D2 | Solo auditoría, como hoy | — | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

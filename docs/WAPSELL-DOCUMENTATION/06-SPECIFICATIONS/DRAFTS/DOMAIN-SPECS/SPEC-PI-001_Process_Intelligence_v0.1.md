@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-PI-001. El archivo conserva el nombre `SPEC-PI-001_Process_Intelligence_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-PI-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-013 (contrato de evento de proceso), ADR-014 (capacidades compartidas; el runtime no ejecuta operaciones críticas solo), D3 de Process Platform (se construye en `otrarondamas`, 2026-12-08), D-SAL-11 **C** (2026-12-15: outbox de D2 y, mientras tanto, reconstrucción desde tablas), D-CASH-20 **C** (2026-12-15: alertas sobre turnos, nunca puntajes sobre personas). Siguen abiertas fuera de este SSD: D1 (enmienda de schema) y D2 (motor BPMN y su outbox) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-PI-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-013 (contrato de evento de proceso), ADR-014 (capacidades compartidas; el runtime no ejecuta operaciones críticas solo), D3 de Process Platform (se construye en `otrarondamas`, 2026-12-08), D-SAL-11 **C** (2026-12-15: outbox de D2 y, mientras tanto, reconstrucción desde tablas), D-CASH-20 **C** (2026-12-15: alertas sobre turnos, nunca puntajes sobre personas). Siguen abiertas fuera de este SSD: D1 (enmienda de schema) y D2 (motor BPMN y su outbox) |
 | Fecha | 2026-12-19 |
 | Dominio | Process Intelligence |
 | Se usa en | **Plataforma** (hoy, un comando de solo lectura) y, propuesto, **Panel** del negocio (D-PI-02) |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (ProcessEvent, ProcessCase, ProcessMetric, BottleneckFinding, Recommendation) |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (cuatro event logs reconstruidos desde tablas, invariantes INV-1, 2, 3, 4 y 7, comando de control de solo lectura, CSV para herramientas de Process Mining), 4 vistas propuestas, Mermaid, 2 BPMN y decisiones `D-PI-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-PI con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -73,7 +74,7 @@ El dueño de un comercio chico no quiere tableros con fórmulas: quiere saber si
 |---|---|---|---|
 | Owner de la plataforma | Corre el control y lee el JSON y los CSV | Acceso al servidor y a la base (no hay permiso de aplicación) | EXISTENTE |
 | Dueño o administrador del negocio | Ve sus procesos y hallazgos | `REPORTS_VIEW` (existe en el catálogo canónico) | PROPUESTO (D-PI-02, D-PI-07) |
-| Quien aprueba una recomendación | Acepta o descarta | `RECOMMENDATION_APPROVE` (propuesto en v0.1, no existe) | PENDIENTE (D-PI-07) |
+| Quien aprueba una recomendación | Acepta o descarta | `RECOMMENDATION_APPROVE` (propuesto en v0.1, no existe) | PROPUESTO (D-PI-07 A, aprobada 2026-12-28) |
 | Dominios emisores | Escriben sus hechos | — | EXISTENTE (tablas) / PROPUESTO (outbox) |
 | Herramienta externa de Process Mining | Importa el CSV | — | EXISTENTE (formato) |
 
@@ -274,7 +275,7 @@ classDiagram
   BusinessReport ..> OrderEvent : cuenta
 ```
 
-Las clases de arriba son tipos de TypeScript, **no tablas** (EXISTENTE). Los agregados de v0.1 (`ProcessCase`, `ProcessVariant`, `ProcessMetric`, `AnomalyFinding`, `Recommendation`) quedan PENDIENTES de D-PI-04.
+Las clases de arriba son tipos de TypeScript, **no tablas** (EXISTENTE). Los agregados de v0.1 (`ProcessCase`, `ProcessVariant`, `ProcessMetric`, `AnomalyFinding`, `Recommendation`) quedan DESCARTADOS por ahora (D-PI-04 A, aprobada 2026-12-28: se calcula al vuelo hasta que el volumen lo pida).
 
 ## 19. Modelo de datos conceptual y lógico
 
@@ -655,19 +656,19 @@ Sin montos ni texto libre en logs (BR-PI-003). Retención de eventos: 5 años co
 
 Heredadas: ADR-013, ADR-014, D3 (2026-12-08), D-SAL-11 C, D-CASH-20 C.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-PI-01 | ¿Cómo corre el control de integridad? | Tarea programada en el servidor, semanal y de solo lectura, que guarda el JSON y avisa al Owner si termina en 1 | Endpoint de Plataforma que lo corre a pedido | Como hoy, a mano | **A** |
-| D-PI-02 | ¿Qué ve el dueño del negocio? | Nada en el panel hasta que haya volumen; primero PI-V04 en Plataforma | PI-V01..V03 ahora, con aviso de muestra chica | Solo PI-V01 con conteos | **A** (con 7 pedidos en producción, según la auditoría del 2026-12-07, no hay qué mostrar) |
-| D-PI-03 | ¿De dónde salen los eventos? | Seguir reconstruyendo desde tablas y pasar al `ProcessOutbox` cuando D2 exista, con dos semanas en paralelo | Tabla de eventos propia de PI | Kafka | **A** (como D-SAL-11 C) |
-| D-PI-04 | ¿Se crean las entidades de v0.1 (caso, variante, métrica, hallazgo)? | No: calcular al vuelo hasta que el volumen lo pida | Materializar solo métricas diarias | Crear las tablas de v0.1 | **A** |
-| D-PI-05 | ¿Cuándo se habilitan Markov, ML o HMM? | Con 500 pedidos cerrados en 3 meses o más, por proceso (A2.5 #4) | 200 casos por negocio | Sin umbral | **A** |
-| D-PI-06 | ¿Cómo son las recomendaciones? | Solo sugerencias explicadas; una persona acepta o descarta; nada se ejecuta solo y nada es sobre personas | Acciones automáticas de bajo riesgo | Sin recomendaciones | **A** |
-| D-PI-07 | ¿Qué permisos usa PI? | `REPORTS_VIEW` para ver; el rol de plataforma para PI-V04; el permiso de aprobar se define cuando existan recomendaciones | Los tres permisos nuevos de v0.1 ahora | Solo el dueño | **A** |
-| D-PI-08 | ¿Qué huecos del log se cierran? | La auditoría de la creación del pedido (I-06, cambio en ORD); los intentos rechazados y la hora aproximada quedan como límite documentado | Cerrar todos | Ninguno | **A** |
-| D-PI-09 | ¿Cómo entran los procesos de la Red (adenda PI, M36)? | En este SSD: cada módulo agrega su log y su bandera al comando, y se suma al catálogo de §13 | Una adenda aparte | Esperar al outbox | **A** |
+| D-PI-01 | ¿Cómo corre el control de integridad? | Tarea programada en el servidor, semanal y de solo lectura, que guarda el JSON y avisa al Owner si termina en 1 | Endpoint de Plataforma que lo corre a pedido | Como hoy, a mano | **A — APROBADA 2026-12-28** |
+| D-PI-02 | ¿Qué ve el dueño del negocio? | Nada en el panel hasta que haya volumen; primero PI-V04 en Plataforma | PI-V01..V03 ahora, con aviso de muestra chica | Solo PI-V01 con conteos | **A — APROBADA 2026-12-28** (con 7 pedidos en producción, según la auditoría del 2026-12-07, no hay qué mostrar) |
+| D-PI-03 | ¿De dónde salen los eventos? | Seguir reconstruyendo desde tablas y pasar al `ProcessOutbox` cuando D2 exista, con dos semanas en paralelo | Tabla de eventos propia de PI | Kafka | **A — APROBADA 2026-12-28** (como D-SAL-11 C) |
+| D-PI-04 | ¿Se crean las entidades de v0.1 (caso, variante, métrica, hallazgo)? | No: calcular al vuelo hasta que el volumen lo pida | Materializar solo métricas diarias | Crear las tablas de v0.1 | **A — APROBADA 2026-12-28** |
+| D-PI-05 | ¿Cuándo se habilitan Markov, ML o HMM? | Con 500 pedidos cerrados en 3 meses o más, por proceso (A2.5 #4) | 200 casos por negocio | Sin umbral | **A — APROBADA 2026-12-28** |
+| D-PI-06 | ¿Cómo son las recomendaciones? | Solo sugerencias explicadas; una persona acepta o descarta; nada se ejecuta solo y nada es sobre personas | Acciones automáticas de bajo riesgo | Sin recomendaciones | **A — APROBADA 2026-12-28** |
+| D-PI-07 | ¿Qué permisos usa PI? | `REPORTS_VIEW` para ver; el rol de plataforma para PI-V04; el permiso de aprobar se define cuando existan recomendaciones | Los tres permisos nuevos de v0.1 ahora | Solo el dueño | **A — APROBADA 2026-12-28** |
+| D-PI-08 | ¿Qué huecos del log se cierran? | La auditoría de la creación del pedido (I-06, cambio en ORD); los intentos rechazados y la hora aproximada quedan como límite documentado | Cerrar todos | Ninguno | **A — APROBADA 2026-12-28** |
+| D-PI-09 | ¿Cómo entran los procesos de la Red (adenda PI, M36)? | En este SSD: cada módulo agrega su log y su bandera al comando, y se suma al catálogo de §13 | Una adenda aparte | Esperar al outbox | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 
