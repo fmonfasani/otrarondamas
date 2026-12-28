@@ -12,7 +12,9 @@ const askedByApp = (request: Request) =>
   new URL(request.url).searchParams.get('source') === 'android';
 
 const rememberedApp = (request: Request) =>
-  new RegExp(`(?:^|;\\s*)${COOKIE}=android(?:;|$)`).test(request.headers.get('Cookie') ?? '');
+  (request.headers.get('Cookie') ?? '')
+    .split(';')
+    .some((pair) => pair.trim() === `${COOKIE}=android`);
 
 /** The request comes from one of the Android apps. */
 export function fromApp(request: Request): boolean {
