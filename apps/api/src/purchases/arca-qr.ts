@@ -59,7 +59,7 @@ function payloadOf(text: string): string | null {
     encoded = url.searchParams.get('p') ?? '';
   }
   if (!encoded) return null;
-  const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+  const base64 = encoded.replaceAll('-', '+').replaceAll('_', '/').replace(/\s/g, '');
   try {
     return Buffer.from(base64, 'base64').toString('utf8');
   } catch {
@@ -95,8 +95,7 @@ export function parseArcaQr(text: string): ArcaQrHeader | null {
   const fecha = typeof data.fecha === 'string' ? data.fecha.trim() : '';
   const cae = digits(data.codAut);
   if (
-    !cuit ||
-    cuit.length !== 11 ||
+    cuit?.length !== 11 ||
     !tipo ||
     !letra ||
     !Number.isInteger(puntoVenta) ||

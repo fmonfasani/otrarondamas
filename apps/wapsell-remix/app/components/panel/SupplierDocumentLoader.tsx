@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher, useRevalidator } from 'react-router';
 import { PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { formatMoney } from '~/utils/format';
+import { formatMoney, parseArsNumber } from '~/utils/format';
 import {
   LETTERS,
   draftShortage,
@@ -79,13 +79,13 @@ export function SupplierDocumentLoader({
   const setLine = (key: number, patch: Partial<DraftLine>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const product = (id: string) => products.find((p) => p.id === id);
-  const supplier = suppliers.find((s) => s.id === header.proveedorId);
+  const hasSupplier = suppliers.some((s) => s.id === header.proveedorId);
   const openOrders = purchases.filter(
     (p) => p.Proveedor.id === header.proveedorId && (p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL'),
   );
   const shortage = draftShortage(lines);
   const linesTotal = draftTotal(lines);
-  const total = Number(header.importe.replace(/\./g, '').replace(',', '.')) || 0;
+  const total = parseArsNumber(header.importe) || 0;
   const busy = loader.state !== 'idle' || attacher.state !== 'idle';
 
   const addLine = (line?: Partial<DraftLine>) => {
@@ -170,7 +170,8 @@ export function SupplierDocumentLoader({
     if (!answer.ok) return setProblem(`El documento quedó cargado, pero la foto no: ${answer.message}`);
     if (answer.intent !== 'attach') return;
     if (files.current) files.current.value = '';
-    setDone((d) => `${d ?? ''} ${answer.hojas === 1 ? 'Foto guardada.' : `${answer.hojas} fotos guardadas.`}`);
+    const saved = answer.hojas === 1 ? 'Foto guardada.' : `${answer.hojas} fotos guardadas.`;
+    setDone((d) => [d, saved].filter(Boolean).join(' '));
     if (answer.repetidaEn.length) setProblem(`Esa foto ya estaba en ${answer.repetidaEn.join(', ')}. Revisá que no sea el mismo documento.`);
     revalidator.revalidate();
   }, [attacher.data]);
@@ -277,7 +278,7 @@ export function SupplierDocumentLoader({
             <label className="ws-field">
               <span className="ws-field__label">Orden de compra</span>
               <span className="ws-field__control">
-                <select value={header.compraId} onChange={(e) => fromOrder(e.target.value)} disabled={!supplier}>
+                <select value={header.compraId} onChange={(e) => fromOrder(e.target.value)} disabled={!hasSupplier}>
                   <option value="">Sin orden: se crea al confirmar</option>
                   {openOrders.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -453,10 +454,10 @@ export function SupplierDocumentLoader({
             <div><dt>Queda a pagar</dt><dd><b>{formatMoney(Math.max(total - shortage, 0))}</b></dd></div>
           </dl>
           {total > 0 && Math.abs(linesTotal - total) >= 1 && (
-            <p className="ws-alert" role="status">
+            <output className="ws-alert">
               Los renglones suman {formatMoney(linesTotal)} y el documento dice {formatMoney(total)}. Revisá los costos o escribí el motivo
               (impuestos, descuentos, flete).
-            </p>
+            </output>
           )}
           <label className="ws-field">
             <span className="ws-field__label">Motivo de la diferencia (opcional)</span>
@@ -472,7 +473,7 @@ export function SupplierDocumentLoader({
           </label>
 
           {problem && <p className="ws-alert" role="alert">{problem}</p>}
-          {done && <p className="ws-success-note" role="status">{done}</p>}
+          {done && <output className="ws-success-note">{done}</output>}
           <button type="button" className="ws-button ws-button--primary" onClick={confirm} disabled={busy}>
             {busy ? 'Cargando…' : 'Confirmar: sumar al stock y registrar la deuda'}
           </button>

@@ -271,7 +271,8 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(res.body.compra).toMatchObject({ id: created.body.id, estado: 'RECIBIDA' });
     expect(Number(res.body.compra.saldo)).toBe(400);
     const items = await prisma.compraItem.findMany({ where: { compraId: created.body.id } });
-    expect(items.map((i) => i.productoId).sort()).toEqual([chips, soda].sort());
+    const byText = (a: string, b: string) => a.localeCompare(b);
+    expect(items.map((i) => i.productoId).sort(byText)).toEqual([chips, soda].sort(byText));
   });
 
   it('DL-07: what arrived cannot exceed what was invoiced, and an order of another supplier is not found', async () => {

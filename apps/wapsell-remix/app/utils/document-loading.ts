@@ -118,6 +118,56 @@ export function draftTotal(lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'co
   return Math.round(total * 100) / 100;
 }
 
+type Problem = { ok: false; message: string };
+type LineBody = { productoId: string; codigoProveedor?: string; cantidad: number; costoUnitario: number; recibido: number; vencimiento?: string };
+
+/** A typed amount that is a number and not below `min` (`strict`: above it). */
+function amount(value: string | null, min: number, strict: boolean): number | null {
+  const n = parseArsNumber(value);
+  if (n === null || Number.isNaN(n)) return null;
+  return n > min || (!strict && n === min) ? n : null;
+}
+
+/** The header's fields, or what to fix first. */
+function headerFields(header: DraftHeader) {
+  if (!header.proveedorId) return { ok: false as const, message: 'Elegí el proveedor.' };
+  const number = parseDocumentNumber(header.numero);
+  if (!number) return { ok: false as const, message: 'Escribí el número como figura, por ejemplo 0008-00010294.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(header.fecha)) return { ok: false as const, message: 'Elegí la fecha del documento.' };
+  const importe = amount(header.importe, 0, false);
+  if (importe === null) return { ok: false as const, message: 'Escribí el total del documento.' };
+  const cae = header.cae.replace(/\D/g, '');
+  if (cae && cae.length !== 14) return { ok: false as const, message: 'El CAE tiene 14 números.' };
+  const motivo = header.motivo.trim();
+  if (motivo && motivo.length < 3) return { ok: false as const, message: 'El motivo necesita al menos 3 letras.' };
+  return { ok: true as const, number, importe, cae, motivo };
+}
+
+/** One line's body, or what to fix in it (`n` is its number on screen). */
+function lineBody(line: DraftLine, n: number, controlsExpiry: (productId: string) => boolean): LineBody | Problem {
+  const fix = (what: string): Problem => ({ ok: false, message: `Renglón ${n}: ${what}` });
+  if (!line.productoId) return fix('elegí el producto o crealo.');
+  const cantidad = amount(line.cantidad, 0, true);
+  if (cantidad === null) return fix('escribí la cantidad facturada.');
+  const costo = amount(line.costo, 0, false);
+  if (costo === null) return fix('escribí el costo por unidad.');
+  const recibido = amount(line.recibido.trim() === '' ? line.cantidad : line.recibido, 0, false);
+  if (recibido === null) return fix('escribí cuánto llegó.');
+  if (recibido > cantidad) return fix('llegó más de lo facturado.');
+  if (recibido > 0 && controlsExpiry(line.productoId) && !line.vencimiento) {
+    return fix('ese producto controla vencimiento, indicá la fecha.');
+  }
+  const codigo = line.codigo.trim();
+  return {
+    productoId: line.productoId,
+    ...(codigo ? { codigoProveedor: codigo } : {}),
+    cantidad,
+    costoUnitario: costo,
+    recibido,
+    ...(line.vencimiento && recibido > 0 ? { vencimiento: line.vencimiento } : {}),
+  };
+}
+
 /**
  * The body of `POST /proveedores/:id/documentos/cargar`, or what to fix first. Lines without
  * anything typed are skipped; a line with a product needs quantity and cost.
@@ -126,52 +176,16 @@ export function loadBodyFrom(
   header: DraftHeader,
   lines: ReadonlyArray<DraftLine>,
   controlsExpiry: (productId: string) => boolean,
-):
-  | { ok: true; proveedorId: string; body: Record<string, unknown> }
-  | { ok: false; message: string } {
-  if (!header.proveedorId) return { ok: false, message: 'Elegí el proveedor.' };
-  const number = parseDocumentNumber(header.numero);
-  if (!number) return { ok: false, message: 'Escribí el número como figura, por ejemplo 0008-00010294.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(header.fecha)) return { ok: false, message: 'Elegí la fecha del documento.' };
-  const importe = parseArsNumber(header.importe);
-  if (importe === null || Number.isNaN(importe) || importe < 0) {
-    return { ok: false, message: 'Escribí el total del documento.' };
-  }
-  const cae = header.cae.replace(/\D/g, '');
-  if (cae && cae.length !== 14) return { ok: false, message: 'El CAE tiene 14 números.' };
-  const motivo = header.motivo.trim();
-  if (motivo && motivo.length < 3) return { ok: false, message: 'El motivo necesita al menos 3 letras.' };
-
+): { ok: true; proveedorId: string; body: Record<string, unknown> } | Problem {
+  const fields = headerFields(header);
+  if (!fields.ok) return fields;
   const typed = lines.filter((l) => l.productoId || l.codigo.trim() || l.descripcion.trim() || l.cantidad.trim());
   if (typed.length === 0) return { ok: false, message: 'Agregá los renglones del documento.' };
-  const renglones = [];
+  const renglones: LineBody[] = [];
   for (const [index, line] of typed.entries()) {
-    const n = index + 1;
-    if (!line.productoId) return { ok: false, message: `Renglón ${n}: elegí el producto o crealo.` };
-    const cantidad = parseArsNumber(line.cantidad);
-    if (cantidad === null || Number.isNaN(cantidad) || cantidad <= 0) {
-      return { ok: false, message: `Renglón ${n}: escribí la cantidad facturada.` };
-    }
-    const costo = parseArsNumber(line.costo);
-    if (costo === null || Number.isNaN(costo) || costo < 0) {
-      return { ok: false, message: `Renglón ${n}: escribí el costo por unidad.` };
-    }
-    const recibido = receivedOf(line);
-    if (recibido === null || Number.isNaN(recibido) || recibido < 0) {
-      return { ok: false, message: `Renglón ${n}: escribí cuánto llegó.` };
-    }
-    if (recibido > cantidad) return { ok: false, message: `Renglón ${n}: llegó más de lo facturado.` };
-    if (recibido > 0 && controlsExpiry(line.productoId) && !line.vencimiento) {
-      return { ok: false, message: `Renglón ${n}: ese producto controla vencimiento, indicá la fecha.` };
-    }
-    renglones.push({
-      productoId: line.productoId,
-      ...(line.codigo.trim() ? { codigoProveedor: line.codigo.trim() } : {}),
-      cantidad,
-      costoUnitario: costo,
-      recibido,
-      ...(line.vencimiento && recibido > 0 ? { vencimiento: line.vencimiento } : {}),
-    });
+    const body = lineBody(line, index + 1, controlsExpiry);
+    if ('ok' in body) return body;
+    renglones.push(body);
   }
   if (new Set(renglones.map((r) => r.productoId)).size !== renglones.length) {
     return { ok: false, message: 'Un producto está en dos renglones: juntalos en uno.' };
@@ -179,6 +193,8 @@ export function loadBodyFrom(
   if (!renglones.some((r) => r.recibido > 0)) {
     return { ok: false, message: 'Marcá lo que llegó: no hay nada para sumar al stock.' };
   }
+  const { number, importe, cae, motivo } = fields;
+  const notas = header.notas.trim();
   return {
     ok: true,
     proveedorId: header.proveedorId,
@@ -193,7 +209,7 @@ export function loadBodyFrom(
       ...(cae ? { cae } : {}),
       sinAutorizacion: header.sinAutorizacion,
       ...(motivo ? { motivo } : {}),
-      ...(header.notas.trim() ? { notas: header.notas.trim() } : {}),
+      ...(notas ? { notas } : {}),
       renglones,
     },
   };
