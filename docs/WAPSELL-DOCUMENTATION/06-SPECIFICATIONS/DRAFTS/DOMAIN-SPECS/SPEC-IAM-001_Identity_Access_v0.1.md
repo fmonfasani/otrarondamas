@@ -12,10 +12,10 @@
 | Fecha | 2026-12-28 |
 | Dominio | Identity & Access |
 | Se usa en | **Ambos** y **Plataforma**: login del personal, alta de negocio, MFA, invitaciones, equipo y roles en el panel; cuenta del comprador en la App Cliente; roles por negocio en la consola |
-| Se complementa con | **SSD-IAM-002** mantiene el detalle de identidad única del comprador y sus decisiones D-IAM2. SSD-IAM-003 mantiene la decisión de separación por app. IAM-002 v0.2 está en revisión en PR #728; esta SPEC conserva las reglas transversales y remite al detalle, sin duplicarlo ni declarar absorbido/eliminado el documento complementario |
+| Se complementa con | **SSD-IAM-002** mantiene el detalle de identidad única del comprador y sus decisiones D-IAM2. SSD-IAM-003 mantiene la decisión de separación por app. IAM-002 v0.2 fue mergeada en PR #728 (2026-12-28) y forma parte de main; esta SPEC conserva las reglas transversales y remite al detalle, sin duplicarlo ni declarar absorbido/eliminado el documento complementario |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | TEN (negocio), ORG (legajo), Auditoría |
-| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
+| Baseline de código revisado | `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28 (post merge PR #728; reconciliación selectiva, no certifica todas las secciones) |
 | BPMN | [`SSD-IAM-001-bpmn/`](SSD-IAM-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
@@ -24,6 +24,7 @@
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (cuatro identidades, sesiones, MFA, equipo, motor de autorización), 9 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-IAM-01..07`. Absorbe SSD-IAM-002 |
 | 0.3 | 2026-12-21 | El Owner aprueba D-IAM-01..07 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC): todas A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía |
 | 0.4 | 2026-12-28 | Reconciliación contra main `529a2ce`: se actualiza la jerarquía IAM-001/IAM-002/IAM-003, se documenta el estado aprobado pero condicionado de separación por app y se distingue Membership del flujo legacy UserEmpresa. No modifica código ni contratos |
+| 0.5 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`) y se refleja que SSD-IAM-002 v0.2 ya está integrada en main. No modifica código ni contratos |
 
 ## 2. Resumen ejecutivo
 
