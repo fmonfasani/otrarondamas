@@ -1,0 +1,95 @@
+# Weekly process integrity check — SPEC-PI-001 D-PI-01 A
+#
+# What it does (on the production host, over SSH; never on pull-request events):
+#   1. Runs the read-only check `process-check.cli` inside the running `wapsell-api` container,
+#      with the API's own database connection. Every query is a read through the RLS-scoped
+#      client; it never writes to the database.
+#   2. Keeps its JSON report (one object per Business) on the host, in
+#      /opt/wapsell/process-checks/process-check-<UTC timestamp>.json, mode 600, for 12 weeks.
+#      The report holds business data, so it is never printed to these logs nor uploaded.
+#   3. Ends red when the check ends in 1 (an invariant failed) or 2 (the check itself failed):
+#      GitHub then notifies the repository owner of the failed run, and Slack gets a notice.
+#
+# Read a report on the host: sudo cat /opt/wapsell/process-checks/<file>.json | jq
+# On demand: Actions -> Process integrity check -> Run workflow.
+
+name: Process integrity check
+
+on:
+  schedule:
+    # Mondays at 06:00 UTC (03:00 Argentina), after the Sunday backup and restore drill.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-process-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_OPS }}
+      SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+    steps:
+      # The SSH action is privileged: keep its credentials out of pull-request runs.
+      - name: Run the read-only check on production
+        if: github.event_name != 'pull_request'
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_SSH_PORT }}
+          script: |
+            set -Euo pipefail
+            umask 077
+
+            API_CONTAINER="wapsell-api"
+            REPORT_DIR="/opt/wapsell/process-checks"
+            TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+            REPORT="${REPORT_DIR}/process-check-${TIMESTAMP}.json"
+
+            docker inspect "${API_CONTAINER}" >/dev/null || exit 2
+            install -d -m 700 "${REPORT_DIR}" || exit 2
+
+            # stdout is the report; stderr (errors only) stays in the run's log.
+            docker exec "${API_CONTAINER}" node --loader ./apps/api/esm-loader.mjs \
+              apps/api/dist/src/process-intelligence/process-check.cli.js > "${REPORT}"
+            STATUS=$?
+            chmod 600 "${REPORT}"
+
+            echo "Report: ${REPORT} ($(wc -c < "${REPORT}") bytes), exit code ${STATUS}"
+
+            # Retain 12 weeks. Only files created by this workflow are eligible.
+            find "${REPORT_DIR}" -maxdepth 1 -type f \
+              -name 'process-check-*.json' -mtime +84 -delete
+
+            case "${STATUS}" in
+              0) echo "Every invariant holds." ;;
+              1) echo "::error::At least one invariant failed. Read the report on the host."; exit 1 ;;
+              *) echo "::error::The check could not finish (exit ${STATUS})."; exit "${STATUS}" ;;
+            esac
+
+      - name: Notify a failed check
+        if: failure() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
+        with:
+          payload: |
+            {
+              "text": "Process integrity check failed",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Process integrity check failed* (an invariant failed or the check could not finish)\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Inspect logs>"
+                }
+              }]
+            }

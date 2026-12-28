@@ -18,6 +18,7 @@ The current CI/CD implementation is Docker/Compose based and deploys Wapsell to 
 | `deploy.yml` | Exact-SHA pre-deployment gates and Hetzner deployment |
 | `post-merge-verification.yml` | Nightly/manual full API regression |
 | `backup.yml` | Production PostgreSQL backup and isolated restore drill |
+| `process-check.yml` | Weekly read-only process integrity check on production (SPEC-PI-001 D-PI-01) |
 | `ci-failure-diagnostic.yml` | Workflow failure log retrieval and classification |
 | `wapsell-issue-autodev.yml` | Issue-driven development automation; not a release gate |
 
