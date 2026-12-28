@@ -354,31 +354,39 @@ export class AuthController {
       }
       team('/auth/google/callback', { token: session.accessToken });
     } catch (error) {
-      const removed = error instanceof TeamAccountRemoved;
-      if (error instanceof GoogleAccountNotFound && fromSell && this.signup) {
-        team('/vender', { google: await this.signup.signupTicket(error.profile) });
-        return;
-      }
+      await this.staffGoogleRefused(error, back, fromSell, team);
+    }
+  }
+
+  /** The Google account opened no work session: where the person goes instead. */
+  private async staffGoogleRefused(
+    error: unknown,
+    back: (path: string, params: Record<string, string>) => void,
+    fromSell: boolean,
+    team: (path: string, params: Record<string, string>) => void,
+  ) {
+    const removed = error instanceof TeamAccountRemoved;
+    const notFound = error instanceof GoogleAccountNotFound;
+    if (notFound && fromSell && this.signup) {
+      team('/vender', { google: await this.signup.signupTicket(error.profile) });
+      return;
+    }
+    if (!fromSell && (notFound || removed)) {
       // SSD-IAM-003 (BR-IAM3-005): once Wapsell Negocios has its own site, the team's Google never
-      // goes on as a buyer; the person is told where buying signs in.
-      if (error instanceof GoogleAccountNotFound && !fromSell && separatedSites()) {
-        team('/es/auth/login', { error: 'cliente' });
+      // goes on as a buyer; the person is told where buying signs in (or that they were removed).
+      if (separatedSites()) {
+        team('/es/auth/login', { error: removed ? 'baja' : 'cliente' });
         return;
       }
-      if (
-        (error instanceof GoogleAccountNotFound || removed) &&
-        !fromSell &&
-        this.buyers &&
-        !separatedSites()
-      ) {
+      if (this.buyers) {
         // The buyer flow binds the browser before any buyer session is handed over.
         back('/registro/google', {});
         return;
       }
-      // The exact reason is not leaked to the browser (same criterion as password login), but it
-      // is logged for the team. Someone removed is told so: trying again would never work.
-      logGoogleFailure(fromSell ? 'vender' : 'personal', error);
-      team('/es/auth/login', { error: removed ? 'baja' : 'google' });
     }
+    // The exact reason is not leaked to the browser (same criterion as password login), but it
+    // is logged for the team. Someone removed is told so: trying again would never work.
+    logGoogleFailure(fromSell ? 'vender' : 'personal', error);
+    team('/es/auth/login', { error: removed ? 'baja' : 'google' });
   }
 }
