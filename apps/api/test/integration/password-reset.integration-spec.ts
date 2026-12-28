@@ -236,7 +236,7 @@ describe('Password reset', () => {
     });
 
     // SSD-IAM-003 (BR-IAM3-006): each app's link changes only that app's account.
-    it('with the app that asks, changes only that app\'s account, linking to its own site', async () => {
+    it("with the app that asks, changes only that app's account, linking to its own site", async () => {
       const t0 = new Date('2030-02-07T10:00:00Z');
       const both = `ambas-${tag}@example.test`;
       const work = await prisma.usuario.create({
@@ -253,7 +253,8 @@ describe('Password reset', () => {
       const worksWith = async (password: string) =>
         bcrypt.compare(
           password,
-          (await prisma.usuario.findUniqueOrThrow({ where: { id: work.id } })).passwordHash as string,
+          (await prisma.usuario.findUniqueOrThrow({ where: { id: work.id } }))
+            .passwordHash as string,
         );
       const saved = process.env.BUSINESS_WEB_URL;
       process.env.BUSINESS_WEB_URL = 'https://negocios.example.test';
