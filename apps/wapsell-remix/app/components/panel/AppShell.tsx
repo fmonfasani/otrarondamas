@@ -40,6 +40,7 @@ import {
   ScanLine,
   ShieldCheck,
   LifeBuoy,
+  ListChecks,
   Heart,
   Sparkles,
 } from 'lucide-react';
@@ -129,7 +130,18 @@ function allGroups(): NavGroup[] {
         { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
         { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: STOCK },
         { to: `${base}/mercaderia/actividad`, label: 'Actividad', icon: History, roles: STOCK },
+      ],
+    },
+    {
+      // D-PROC-02 (Owner, 2026-12-19; confirmed 2026-12-28): Compras is its own module, apart from
+      // the inventory; suppliers and their catalogs live inside it.
+      key: 'compras',
+      label: 'Compras',
+      icon: Truck,
+      tabs: [
         { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: STOCK },
+        { to: `${base}/compras/proveedores`, label: 'Proveedores', icon: Users, roles: STOCK },
+        { to: `${base}/compras/sugerencia`, label: 'Sugerencia', icon: ListChecks, roles: STOCK },
       ],
     },
     {
