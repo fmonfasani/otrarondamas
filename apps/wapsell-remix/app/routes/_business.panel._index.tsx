@@ -5,7 +5,7 @@ import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
-import type { Product } from '~/utils/catalog';
+import { missingPhoto, type Product } from '~/utils/catalog';
 import type { DeliveryPanel } from '~/utils/envios';
 import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import type { loader as businessLoader } from './_business';
@@ -79,6 +79,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // OR-B4-058: from day 60 without a validated CUIT the Owner is warned; after 90 days the
     // store takes no online orders.
     cuitNotice: cuit && (cuit.avisar || cuit.limitado) ? { limitado: cuit.limitado, dias: cuit.diasRestantes } : null,
+    // Owner 2026-12-28: warn about published products that the store hides for lack of a photo.
+    missingPhotos: products ? products.filter(missingPhoto).length : 0,
   });
 }
 
@@ -120,6 +122,15 @@ export default function DashboardHome() {
             ? 'Tu tienda no está tomando pedidos online porque el CUIT del negocio no está validado. '
             : `Te quedan ${data.cuitNotice.dias} ${data.cuitNotice.dias === 1 ? 'día' : 'días'} para validar el CUIT del negocio. Después, la tienda deja de tomar pedidos online. `}
           <Link to={`${base}/cobros`}>Validar el CUIT</Link>
+        </p>
+      ) : null}
+
+      {data.missingPhotos > 0 ? (
+        <p className="ws-alert" role="status">
+          {data.missingPhotos === 1
+            ? '1 producto está publicado pero no se ve en tu tienda porque le falta la foto. '
+            : `${data.missingPhotos} productos están publicados pero no se ven en tu tienda porque les falta la foto. `}
+          <Link to={`${base}/mercaderia?tienda=falta-foto`}>Agregar las fotos</Link>
         </p>
       ) : null}
 

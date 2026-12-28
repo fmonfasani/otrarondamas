@@ -39,6 +39,7 @@ import {
   photosNotice,
   publishMessage,
   storeFilterOf,
+  missingPhoto,
   type Hierarchy,
   type Product,
   type ProductPhoto,
@@ -95,6 +96,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     activeCount: active.length,
     published,
     toReview: active.filter(hasPriceToReview).length,
+    missingPhotos: active.filter(missingPhoto).length,
     countByCategory,
     selected,
     selectedId,
@@ -347,6 +349,15 @@ export default function MercaderiaPage() {
         </section>
       )}
 
+      {data.missingPhotos > 0 && store !== 'falta-foto' && (
+        <p className="ws-alert" role="status">
+          {data.missingPhotos === 1
+            ? '1 producto está publicado pero no se ve en tu tienda porque le falta la foto. '
+            : `${data.missingPhotos} productos están publicados pero no se ven en tu tienda porque les falta la foto. `}
+          <Link to={hrefWith({ tienda: 'falta-foto', p: null, nuevo: null })}>Ver cuáles</Link>
+        </p>
+      )}
+
       {can.changePrices && data.toReview > 0 && searchParams.get('precio') !== 'revisar' && (
         <section className="ws-card ws-catalog__review" aria-labelledby="price-review">
           <h2 id="price-review" className="ws-card__title">
@@ -434,6 +445,9 @@ export default function MercaderiaPage() {
                     [null, 'Con y sin tienda'],
                     ['publicados', 'En la tienda'],
                     ['sin-publicar', 'Sin publicar'],
+                    ...(data.missingPhotos > 0 || store === 'falta-foto'
+                      ? ([['falta-foto', `Falta foto (${data.missingPhotos})`]] as const)
+                      : []),
                   ] as const
                 ).map(([value, label]) => (
                   <Link key={label} className={`ws-chip ${store === value ? 'ws-chip--secondary' : ''}`} to={hrefWith({ tienda: value })}>

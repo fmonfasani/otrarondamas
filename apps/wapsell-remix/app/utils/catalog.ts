@@ -203,8 +203,15 @@ export function productPayload(
   return { ok: true, body };
 }
 
-/** Store filter of the list: in the store, outside it, or both (null). */
-export type StoreFilter = 'publicados' | 'sin-publicar' | null;
+/** Store filter of the list: in the store, outside it, published but not seen for lack of a photo, or all (null). */
+export type StoreFilter = 'publicados' | 'sin-publicar' | 'falta-foto' | null;
+
+/**
+ * Owner 2026-12-25: a published product without a photo is not seen in the store. The panel warns
+ * about these (Owner 2026-12-28: "solo que le avise") and nothing changes by itself.
+ */
+export const missingPhoto = (product: Product) =>
+  product.activo && product.publicado && !product.suspendidoAt && product._count?.ProductoFoto === 0;
 
 export function matchesFilters(
   product: Product,
@@ -216,11 +223,12 @@ export function matchesFilters(
   if (filters.status === 'inactivos' && product.activo) return false;
   if (filters.store === 'publicados' && !product.publicado) return false;
   if (filters.store === 'sin-publicar' && product.publicado) return false;
+  if (filters.store === 'falta-foto' && !missingPhoto(product)) return false;
   return true;
 }
 
 export const storeFilterOf = (value: string | null): StoreFilter =>
-  value === 'publicados' || value === 'sin-publicar' ? value : null;
+  value === 'publicados' || value === 'sin-publicar' || value === 'falta-foto' ? value : null;
 
 /** OR-B4-065: the ones Wapsell suspended stay out of the store. */
 const heldBack = (count: number) =>
