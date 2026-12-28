@@ -22,6 +22,7 @@ import { formatMoney, parseArsNumber } from '~/utils/format';
 import { ProductPhotos } from '~/components/panel/ProductPhotos';
 import { ProductPresentations } from '~/components/panel/ProductPresentations';
 import { PriceHistory } from '~/components/panel/PriceHistory';
+import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
@@ -349,13 +350,8 @@ export default function MercaderiaPage() {
         </section>
       )}
 
-      {data.missingPhotos > 0 && store !== 'falta-foto' && (
-        <p className="ws-alert" role="status">
-          {data.missingPhotos === 1
-            ? '1 producto está publicado pero no se ve en tu tienda porque le falta la foto. '
-            : `${data.missingPhotos} productos están publicados pero no se ven en tu tienda porque les falta la foto. `}
-          <Link to={hrefWith({ tienda: 'falta-foto', p: null, nuevo: null })}>Ver cuáles</Link>
-        </p>
+      {store !== 'falta-foto' && (
+        <MissingPhotosNotice count={data.missingPhotos} to={hrefWith({ tienda: 'falta-foto', p: null, nuevo: null })} action="Ver cuáles" />
       )}
 
       {can.changePrices && data.toReview > 0 && searchParams.get('precio') !== 'revisar' && (

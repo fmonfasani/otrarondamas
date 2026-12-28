@@ -6,6 +6,7 @@ import { apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
 import { missingPhoto, type Product } from '~/utils/catalog';
+import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import type { DeliveryPanel } from '~/utils/envios';
 import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import type { loader as businessLoader } from './_business';
@@ -125,14 +126,7 @@ export default function DashboardHome() {
         </p>
       ) : null}
 
-      {data.missingPhotos > 0 ? (
-        <p className="ws-alert" role="status">
-          {data.missingPhotos === 1
-            ? '1 producto está publicado pero no se ve en tu tienda porque le falta la foto. '
-            : `${data.missingPhotos} productos están publicados pero no se ven en tu tienda porque les falta la foto. `}
-          <Link to={`${base}/mercaderia?tienda=falta-foto`}>Agregar las fotos</Link>
-        </p>
-      ) : null}
+      <MissingPhotosNotice count={data.missingPhotos} to={`${base}/mercaderia?tienda=falta-foto`} action="Agregar las fotos" />
 
       {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 
