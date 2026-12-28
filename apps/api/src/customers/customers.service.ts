@@ -95,26 +95,28 @@ export class CustomersService {
     }));
   }
 
-  /** Confirmed sales plus confirmed orders per customer, in one grouped count each. */
+  /**
+   * Confirmed sales plus confirmed orders per customer, in one query each. It reads only the
+   * customer of each one with findMany: the company scope (company-scope.extension.ts) filters
+   * findMany by business and rejects groupBy, which has no tenant handling defined.
+   */
   private async purchasesOf(companyId: string, ids: string[]): Promise<Map<string, number>> {
     const totals = new Map<string, number>();
     if (ids.length === 0) return totals;
     const db = this.prismaFactory.forCompany(companyId);
     const [sales, orders] = await Promise.all([
-      db.venta.groupBy({
-        by: ['clienteId'],
+      db.venta.findMany({
         where: { clienteId: { in: ids }, estado: 'CONFIRMADA' },
-        _count: { _all: true },
+        select: { clienteId: true },
       }),
-      db.pedido.groupBy({
-        by: ['clienteId'],
+      db.pedido.findMany({
         where: { clienteId: { in: ids }, estado: 'CONFIRMADO' },
-        _count: { _all: true },
+        select: { clienteId: true },
       }),
     ]);
-    for (const row of [...sales, ...orders]) {
-      if (!row.clienteId) continue;
-      totals.set(row.clienteId, (totals.get(row.clienteId) ?? 0) + row._count._all);
+    for (const { clienteId } of [...sales, ...orders]) {
+      if (!clienteId) continue;
+      totals.set(clienteId, (totals.get(clienteId) ?? 0) + 1);
     }
     return totals;
   }

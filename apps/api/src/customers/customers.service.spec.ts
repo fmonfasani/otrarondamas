@@ -17,8 +17,8 @@ describe('CustomersService — staff view never exposes customer credentials', (
       create: jest.fn().mockResolvedValue(stored),
       update: jest.fn().mockResolvedValue(stored),
     },
-    venta: { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) },
-    pedido: { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) },
+    venta: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+    pedido: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { create: jest.fn() },
     // OR-B4-051: create and update run in a transaction (the wholesale mark is audited with them).
     $transaction: jest.fn((callback: (tx: unknown) => unknown) => callback(db)),
@@ -55,7 +55,7 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
     expect(levelOf(10)).toBe('VIP');
   });
 
-  it('lists every level with two grouped counts, not two counts per customer', async () => {
+  it('lists every level with one query for sales and one for orders, not two per customer', async () => {
     const rows = [
       { id: 'a', businessId: 'b', nombre: 'Ana' },
       { id: 'b', businessId: 'b', nombre: 'Beto' },
@@ -65,14 +65,18 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
       cliente: { findMany: jest.fn().mockResolvedValue(rows) },
       venta: {
         count: jest.fn(),
-        groupBy: jest.fn().mockResolvedValue([
-          { clienteId: 'a', _count: { _all: 8 } },
-          { clienteId: 'b', _count: { _all: 2 } },
-        ]),
+        // 8 sales of Ana and 2 of Beto: one row per confirmed sale.
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            ...Array.from({ length: 8 }, () => ({ clienteId: 'a' })),
+            { clienteId: 'b' },
+            { clienteId: 'b' },
+          ]),
       },
       pedido: {
         count: jest.fn(),
-        groupBy: jest.fn().mockResolvedValue([{ clienteId: 'a', _count: { _all: 2 } }]),
+        findMany: jest.fn().mockResolvedValue([{ clienteId: 'a' }, { clienteId: 'a' }]),
       },
     };
     const service = new CustomersService({ forCompany: () => db } as never);
@@ -82,8 +86,10 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
       ['b', 'NUEVO'],
       ['c', 'NUEVO'],
     ]);
-    expect(db.venta.groupBy).toHaveBeenCalledTimes(1);
-    expect(db.pedido.groupBy).toHaveBeenCalledTimes(1);
+    expect(db.venta.findMany).toHaveBeenCalledTimes(1);
+    expect(db.pedido.findMany).toHaveBeenCalledTimes(1);
+    // groupBy has no tenant handling in the company scope: the listing must not use it.
+    expect(db.venta).not.toHaveProperty('groupBy');
     expect(db.venta.count).not.toHaveBeenCalled();
   });
 
