@@ -1570,3 +1570,11 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-purchase-money__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .ws-purchase-money__list li { display: flex; justify-content: space-between; gap: var(--space-12); min-width: 0; }
 .ws-purchase-money__list span { overflow-wrap: anywhere; color: var(--text-secondary); }
+/* D-PROC-12 / PROC-V09: a product's suppliers, one card each (reads the same on a phone). */
+.ws-compare { display: flex; flex-direction: column; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.ws-compare__row { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-compare__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.ws-compare__price { margin: 0; font-size: 16px; font-weight: 600; }
+.ws-compare__price small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.ws-compare__order { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); }
+.ws-compare__order .ws-field { flex: 0 1 140px; }

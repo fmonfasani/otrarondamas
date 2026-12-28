@@ -34,6 +34,19 @@ export function purchaseQuantity(
 const presentationSelect = { select: { id: true, nombre: true, factorConversion: true } } as const;
 
 /**
+ * D-PROC-12: the other supplier's offer when it is cheaper per base unit than the usual supplier's
+ * cost, or when the usual one has no cost; null otherwise. Prices are per base unit.
+ */
+export function cheaperThan(
+  offer: { proveedor: { id: string; nombre: string }; costo: number } | undefined,
+  usualCost: number | null,
+): { proveedor: { id: string; nombre: string }; costoUnidadBase: number } | null {
+  if (!offer) return null;
+  if (usualCost !== null && offer.costo >= usualCost) return null;
+  return { proveedor: offer.proveedor, costoUnidadBase: offer.costo };
+}
+
+/**
  * OR-B4-052 (stage D1) — the products each supplier provides (its code, last cost, last purchase and
  * whether it is the usual supplier), and the purchase suggestion: the products under their minimum
  * stock, grouped by their usual supplier, ready to become a draft purchase. Everything is read and
@@ -84,6 +97,67 @@ export class SupplierProductsService {
       multiplo: toNumber(link.multiplo),
       listaFecha: link.listaFecha?.toISOString() ?? null,
     }));
+  }
+
+  /**
+   * D-PROC-12 / PROC-V09: every supplier of a product, to choose where to buy. The cost is compared
+   * per base unit (a box of 12 at $1.200 is $100 each); suppliers without a cost go last. The
+   * decision stays with the person: nothing here changes the usual supplier.
+   */
+  async compare(companyId: string, productId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await db.producto.findFirst({
+      where: { id: productId },
+      select: { id: true, nombre: true, codigoInterno: true, costo: true, stockMinimo: true },
+    });
+    if (!product) throw new NotFoundException('Producto no encontrado');
+    const [links, stock] = await Promise.all([
+      db.productoProveedor.findMany({
+        where: { productoId: productId },
+        include: {
+          Proveedor: { select: { id: true, nombre: true, activo: true, plazoPagoDias: true } },
+          Presentacion: presentationSelect,
+        },
+      }),
+      db.lote.aggregate({ where: { productoId: productId }, _sum: { cantidad: true } }),
+    ]);
+    const rows = links.map((link) => {
+      const factor = link.Presentacion?.factorConversion.toNumber() ?? 1;
+      const base = toNumber(link.costoUnitario);
+      return {
+        proveedorId: link.proveedorId,
+        proveedor: link.Proveedor.nombre,
+        activo: link.Proveedor.activo,
+        plazoPagoDias: link.Proveedor.plazoPagoDias,
+        codigoProveedor: link.codigoProveedor,
+        habitual: link.habitual,
+        presentacion: link.Presentacion ? { nombre: link.Presentacion.nombre, factor } : null,
+        costoUnidadBase: base,
+        costoCaja: base === null ? null : Math.round(base * factor * 100) / 100,
+        pedidoMinimo: toNumber(link.pedidoMinimo),
+        multiplo: toNumber(link.multiplo),
+        listaFecha: link.listaFecha?.toISOString() ?? null,
+        ultimaCompra: link.ultimaCompra?.toISOString() ?? null,
+      };
+    });
+    rows.sort((a, b) => {
+      if (a.activo !== b.activo) return a.activo ? -1 : 1;
+      if (a.costoUnidadBase === null)
+        return b.costoUnidadBase === null ? a.proveedor.localeCompare(b.proveedor) : 1;
+      if (b.costoUnidadBase === null) return -1;
+      return a.costoUnidadBase - b.costoUnidadBase || a.proveedor.localeCompare(b.proveedor);
+    });
+    return {
+      producto: {
+        id: product.id,
+        nombre: product.nombre,
+        codigoInterno: product.codigoInterno,
+        costo: toNumber(product.costo),
+        stockMinimo: toNumber(product.stockMinimo),
+        stock: toNumber(stock._sum.cantidad) ?? 0,
+      },
+      proveedores: rows,
+    };
   }
 
   /** Links a product to the supplier (or changes the link); marking it usual unmarks the previous one. */
@@ -183,6 +257,31 @@ export class SupplierProductsService {
         },
       }),
     ]);
+    // D-PROC-12: an active supplier that lists the product cheaper per base unit than the usual one.
+    const offers = await db.productoProveedor.findMany({
+      where: {
+        productoId: { in: ids },
+        habitual: false,
+        costoUnitario: { not: null },
+        Proveedor: { activo: true },
+      },
+      select: {
+        productoId: true,
+        costoUnitario: true,
+        Proveedor: { select: { id: true, nombre: true } },
+      },
+    });
+    const cheapestOf = new Map<
+      string,
+      { proveedor: { id: string; nombre: string }; costo: number }
+    >();
+    for (const offer of offers) {
+      const cost = toNumber(offer.costoUnitario);
+      if (cost === null) continue;
+      const best = cheapestOf.get(offer.productoId);
+      if (!best || cost < best.costo)
+        cheapestOf.set(offer.productoId, { proveedor: offer.Proveedor, costo: cost });
+    }
     const costOf = new Map(products.map((p) => [p.id, p.costo]));
     const usualOf = new Map(links.map((link) => [link.productoId, link]));
     const groups = new Map<
@@ -211,6 +310,10 @@ export class SupplierProductsService {
         ),
         unidadCompra: link?.Presentacion ? { nombre: link.Presentacion.nombre, factor } : null,
         costoUnitario: baseCost === null ? null : Math.round(baseCost * factor * 100) / 100,
+        masBarato: cheaperThan(
+          cheapestOf.get(row.productoId),
+          link ? toNumber(link.costoUnitario) : null,
+        ),
       });
     }
     // Suppliers by name, and the products without a usual supplier last.

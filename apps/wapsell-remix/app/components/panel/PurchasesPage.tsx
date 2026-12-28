@@ -31,6 +31,8 @@ import {
   receivedValue,
   type Payables,
   type SupplierDocument,
+  type SupplierComparison,
+  overCheapest,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
@@ -182,6 +184,14 @@ export function PurchasesPage() {
           costRule={data.costRule}
           toReview={data.toReview}
           ai={data.ai}
+        />
+      ) : tab === 'comparar' ? (
+        <SupplierComparisonView
+          products={data.products}
+          productId={data.compareId}
+          comparison={data.comparison}
+          canEdit={can.purchases}
+          busy={busy}
         />
       ) : tab === 'sugerencia' ? (
         <Suggestion groups={data.suggestion} canEdit={can.purchases} busy={busy} />
@@ -829,6 +839,12 @@ function Suggestion({ groups, canEdit, busy }: { groups: SuggestionGroup[]; canE
                         <span className="ws-sheet__name">
                           <b>{p.nombre}</b>
                           <small>{[p.codigoInterno, p.codigoProveedor ? `su código ${p.codigoProveedor}` : null].filter(Boolean).join(' · ')}</small>
+                          {p.masBarato && (
+                            <small>
+                              {p.masBarato.proveedor.nombre} lo tiene a {formatMoney(p.masBarato.costoUnidadBase)} la unidad.{' '}
+                              <Link to={`/panel/compras/comparar?producto=${p.productoId}`}>Comparar</Link>
+                            </small>
+                          )}
                         </span>
                         <input type="hidden" name="productoId" value={p.productoId} />
                       </td>
@@ -961,7 +977,123 @@ function SupplierDocuments({
   );
 }
 
-/** D-PROC-20 / PROC-V14: what is owed to suppliers, overdue first. */
+/**
+ * D-PROC-12 / PROC-V09: a product's suppliers side by side, cheapest per base unit first, so a
+ * person chooses where to buy. Marking the usual supplier and drafting an order are the only actions.
+ */
+function SupplierComparisonView({
+  products,
+  productId,
+  comparison,
+  canEdit,
+  busy,
+}: Readonly<{
+  products: Array<{ id: string; nombre: string; codigoInterno: string }>;
+  productId: string | null;
+  comparison: SupplierComparison | null;
+  canEdit: boolean;
+  busy: boolean;
+}>) {
+  const sorted = [...products].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const cheapest = comparison?.proveedores.find((p) => p.activo && p.costoUnidadBase !== null)?.costoUnidadBase ?? null;
+  return (
+    <>
+      <section className="ws-card" aria-labelledby="compare-title">
+        <h2 id="compare-title" className="ws-card__title">Comparar proveedores</h2>
+        <p className="ws-page__lead">Elegí un producto para ver lo que te cobra cada proveedor por unidad, de la más barata a la más cara.</p>
+        <Form method="get" className="ws-form">
+          <label className="ws-field">
+            <span className="ws-field__label">Producto</span>
+            <span className="ws-field__control">
+              <select name="producto" defaultValue={productId ?? ''} required>
+                <option value="" disabled>Elegí un producto</option>
+                {sorted.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+            </span>
+          </label>
+          <button className="ws-button ws-button--outline ws-button--auto">Comparar</button>
+        </Form>
+      </section>
+
+      {productId && !comparison && <p className="ws-alert" role="alert">No pudimos cargar los proveedores de ese producto.</p>}
+
+      {comparison && (
+        <section className="ws-card" aria-labelledby="compare-product">
+          <h2 id="compare-product" className="ws-card__title">{comparison.producto.nombre}</h2>
+          <p className="ws-meta">
+            <span>En stock {comparison.producto.stock}</span>
+            {comparison.producto.stockMinimo !== null && <span>Mínimo {comparison.producto.stockMinimo}</span>}
+            {comparison.producto.costo !== null && <span>Costo promedio {formatMoney(comparison.producto.costo)}</span>}
+          </p>
+          {comparison.proveedores.length === 0 ? (
+            <div className="ws-empty">
+              <b>Ningún proveedor tiene este producto.</b>
+              Sumalo a un proveedor en <Link to="/panel/compras/proveedores">Proveedores</Link>.
+            </div>
+          ) : (
+            <ul className="ws-compare">
+              {comparison.proveedores.map((row) => {
+                const over = row.activo ? overCheapest(row.costoUnidadBase, cheapest) : null;
+                return (
+                  <li key={row.proveedorId} className="ws-compare__row">
+                    <div className="ws-compare__head">
+                      <b>{row.proveedor}</b>
+                      {row.habitual && <span className="ws-chip ws-chip--success">Habitual</span>}
+                      {!row.activo && <span className="ws-pill ws-pill--warning">Dado de baja</span>}
+                      {listIsOld(row.listaFecha, new Date()) && <span className="ws-pill ws-pill--warning">Lista vieja</span>}
+                    </div>
+                    <p className="ws-compare__price">
+                      {row.costoUnidadBase === null ? 'Sin costo cargado' : `${formatMoney(row.costoUnidadBase)} la unidad`}
+                      {row.activo && row.costoUnidadBase !== null && row.costoUnidadBase === cheapest && <small> · el más barato</small>}
+                      {over !== null && <small> · {over}% más caro</small>}
+                    </p>
+                    <p className="ws-meta">
+                      {row.presentacion && row.costoCaja !== null && (
+                        <span>{row.presentacion.nombre} ({row.presentacion.factor} u.) a {formatMoney(row.costoCaja)}</span>
+                      )}
+                      {orderRule(row) && <span>{orderRule(row)}</span>}
+                      {row.codigoProveedor && <span>Su código {row.codigoProveedor}</span>}
+                      <span>Lista {row.listaFecha ? listDateLabel(row.listaFecha) : 'sin fecha'}</span>
+                      <span>Última compra {row.ultimaCompra ? formatDateTime(row.ultimaCompra) : 'nunca'}</span>
+                      {row.plazoPagoDias !== null && <span>{paymentTerms(row.plazoPagoDias)}</span>}
+                    </p>
+                    {canEdit && row.activo && (
+                      <div className="ws-ident__actions">
+                        {!row.habitual && (
+                          <Form method="post">
+                            <input type="hidden" name="intent" value="saveSupplierProduct" />
+                            <input type="hidden" name="proveedorId" value={row.proveedorId} />
+                            <input type="hidden" name="productoId" value={comparison.producto.id} />
+                            <input type="hidden" name="codigoProveedor" value={row.codigoProveedor ?? ''} />
+                            <input type="hidden" name="habitual" value="true" />
+                            <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Hacerlo habitual</button>
+                          </Form>
+                        )}
+                        <Form method="post" className="ws-compare__order">
+                          <input type="hidden" name="intent" value="draftFromSuggestion" />
+                          <input type="hidden" name="proveedorId" value={row.proveedorId} />
+                          <input type="hidden" name="productoId" value={comparison.producto.id} />
+                          <label className="ws-field">
+                            <span className="ws-field__label">{row.presentacion ? `Pedir (${row.presentacion.nombre})` : 'Pedir'}</span>
+                            <span className="ws-field__control">
+                              <input name="cantidad" inputMode="decimal" defaultValue={row.pedidoMinimo ?? 1} aria-label={`Cantidad a pedir a ${row.proveedor}`} />
+                            </span>
+                          </label>
+                          <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Armar orden</button>
+                        </Form>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
 /**
  * PROC-V12 (D-PROC-04, 07, 13): pay what the order owes. The amount starts at what is owed; a cheque
  * or a transfer needs its number; cash leaves the open register, so with it closed «Pagar» stays off.
@@ -1168,6 +1300,7 @@ function SupplierReturns({
   );
 }
 
+/** D-PROC-20 / PROC-V14: what is owed to suppliers, overdue first. */
 function PayablesView({ payables }: Readonly<{ payables: Payables | null }>) {
   if (!payables) {
     return <p className="ws-alert" role="alert">No pudimos cargar lo que hay que pagar.</p>;

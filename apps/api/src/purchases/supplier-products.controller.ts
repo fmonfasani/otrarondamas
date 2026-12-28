@@ -68,6 +68,13 @@ export class SupplierProductsController {
     return this.supplierProducts.remove(await this.companyOf(user), id, productoId);
   }
 
+  // D-PROC-12 / PROC-V09: the suppliers of a product, cheapest per base unit first.
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('productos/:id/proveedores')
+  async compare(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.supplierProducts.compare(await this.companyOf(user), id);
+  }
+
   @CanonicalPermission('PURCHASES_VIEW')
   @Get('sugerencia-compra')
   async suggestion(@CurrentUser() user: AuthenticatedUser) {
