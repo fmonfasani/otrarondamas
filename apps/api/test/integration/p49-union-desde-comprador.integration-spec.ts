@@ -168,6 +168,11 @@ describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
       .expect(200);
     expect(await joinedTo('google')).toBe(people.google.userId);
     expect(await joinedTo('otro')).toBeNull();
+    // Joined or not, the buyer session never opens the panel (BR-IAM-007).
+    await request(BASE)
+      .get('/messaging/conversations')
+      .set('Authorization', people.google.auth)
+      .expect(401);
     await request(BASE)
       .post('/auth/comprador/unir/confirmar')
       .set('Authorization', people.google.auth)
@@ -203,10 +208,11 @@ describe('SSD-IAM-002 C3 — unir desde la sesión de comprador', () => {
       businessId: company.id,
       permisos: [],
     });
+    // SSD-IAM-003 PR 3: the work session never opens a buyer session (the route is gone).
     await request(BASE)
       .post('/auth/comprador/vinculo/entrar')
       .set('Authorization', `Bearer ${work}`)
-      .expect(403);
+      .expect(404);
   });
 
   it('a work account that never proved the email cannot be joined', async () => {

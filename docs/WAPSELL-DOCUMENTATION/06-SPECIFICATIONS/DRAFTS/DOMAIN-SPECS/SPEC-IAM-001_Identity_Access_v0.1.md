@@ -173,7 +173,7 @@ flowchart LR
 
 **P-IAM-08 Cuenta del comprador.** `/entrar`, `/registro` (App) → `/auth/comprador/registro | verificar | login | google`. El registro responde igual exista o no el email (no revela cuentas). Con Facebook (OR-B4-061), la primera vez se confirma el email con un código de 6 números y después entra directo. Sesión de 30 días. Foto, negocios donde compró, entrar como cliente de un negocio (`negocio/:businessSlug`; con `{ existente: true }` solo si ya lo es, y así su tienda se abre con la sesión puesta, OR-B4-063), borrar la cuenta con anonimización.
 
-**P-IAM-09 Unir cuentas (IAM-002).** Desde la cuenta de trabajo: `GET /auth/comprador/vinculo` y `vinculo/{entrar,clave,crear,mail,confirmar}`. Desde la cuenta de comprador: `GET /auth/comprador/unir` y `unir/{clave,mail,confirmar}` (`_customer.cuenta_.unir.tsx`, `entrar.unir.tsx`). Prueba con la contraseña de la otra cuenta, link de 30 minutos o Google; 5 intentos cada 15 minutos. Los compradores verificados reciben su `User` al iniciar sesión si nadie más tiene ese email.
+**P-IAM-09 Unir cuentas (IAM-002).** Solo desde la cuenta de comprador: `GET /auth/comprador/unir` y `unir/{clave,mail,confirmar}` (`_customer.cuenta_.unir.tsx`). Las rutas desde la cuenta de trabajo (`vinculo*`) se borraron en SSD-IAM-003 PR 3 (D-IAM3-04). Prueba con la contraseña de la otra cuenta, link de 30 minutos o Google; 5 intentos cada 15 minutos. Los compradores verificados reciben su `User` al iniciar sesión si nadie más tiene ese email.
 
 **P-IAM-10 Cuenta de cliente por tienda.** `/auth/cliente/negocio/:businessSlug/registro | confirmar | login | google` con límite de 5 altas y 8 ingresos cada 5 minutos por cuenta. Convive con la cuenta universal (D-IAM-03).
 
@@ -764,7 +764,7 @@ Pide el email; responde siempre igual; el link vence en 1 hora y sirve una vez.
 
 ### IAM-V05 — Entrar: comprar o trabajar
 
-`entrar.tsx`: con las dos cuentas unidas ofrece «comprar» o «trabajar» y recuerda la elección; si no están unidas, ofrece unirlas con la contraseña, un mail o creando la cuenta.
+`entrar.tsx`: desde SSD-IAM-003 PR 3 lleva al panel (ya no ofrece «comprar» ni une cuentas; comprar es la app Wapsell con su propio ingreso).
 
 ### IAM-V06 — Mi perfil (panel)
 

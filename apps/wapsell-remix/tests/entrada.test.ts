@@ -1,28 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { buyerHome, workDestination } from '~/utils/entrada';
 
-// Login por rol — where each person goes after signing in with the work key.
+// SSD-IAM-003 PR 3 — after the work key, always the team's side (never a customer place).
 describe('after the work key', () => {
-  it('asks «¿Cómo querés entrar?» the first time', () => {
-    expect(workDestination(null, null)).toBe('/entrar');
+  it('goes to the panel', () => {
+    expect(workDestination(null)).toBe('/panel');
   });
 
-  it('goes where the last choice was', () => {
-    expect(workDestination(null, 'a=1; wapsell_entrada=negocio')).toBe('/panel');
-    expect(workDestination(null, 'wapsell_entrada=cliente')).toBe('/entrar?como=cliente');
-  });
-
-  it('enters as a customer when the person was going to a store', () => {
-    expect(workDestination('/tienda/almacen-lucia/chat', 'wapsell_entrada=negocio')).toBe(
-      '/entrar?como=cliente&volver=%2Ftienda%2Falmacen-lucia%2Fchat',
-    );
-    expect(workDestination('/cuenta', null)).toBe('/entrar?como=cliente&volver=%2Fcuenta');
+  it('never opens a customer place: the person enters Wapsell with its own sign-in', () => {
+    expect(workDestination('/tienda/almacen-lucia/chat')).toBe('/panel');
+    expect(workDestination('/cuenta')).toBe('/panel');
+    expect(workDestination('/carrito')).toBe('/panel');
   });
 
   it('goes to what was asked inside the site, never elsewhere', () => {
-    expect(workDestination('/panel/pedidos', null)).toBe('/panel/pedidos');
-    expect(workDestination('//evil.example', null)).toBe('/entrar');
-    expect(workDestination('https://evil.example', null)).toBe('/entrar');
+    expect(workDestination('/panel/pedidos')).toBe('/panel/pedidos');
+    expect(workDestination('//evil.example')).toBe('/panel');
+    expect(workDestination('https://evil.example')).toBe('/panel');
   });
 });
 
