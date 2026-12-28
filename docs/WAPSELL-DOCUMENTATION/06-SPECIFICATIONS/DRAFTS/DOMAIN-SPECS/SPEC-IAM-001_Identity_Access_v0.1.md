@@ -7,15 +7,15 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-IAM-001. El archivo conserva el nombre `SPEC-IAM-001_Identity_Access_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
-| Estado | **DRAFT**. Decisiones nuevas D-IAM-01..07 **APROBADAS** por el Owner el 2026-12-21 con la opción sugerida: todas A (§37.2); ninguna implementada todavía. Heredadas como aprobadas: OR-B4-006, 008, 024..027, 033, 060 (etapas aprobadas), AUTH-04, D-RED-03 y D-IAM2-01..06 |
-| Fecha | 2026-12-19 |
+| Versión | 0.4 (reconciliación AS-IS y decisiones transversales) — sucede a 0.3 |
+| Estado | **DRAFT**. Decisiones D-IAM-01..07 **APROBADAS** por el Owner el 2026-12-21; ninguna implementada por el solo hecho de estar aprobada. Heredadas como aprobadas: OR-B4-006, 008, 024..027, 033, 060 (etapas aprobadas), AUTH-04, D-RED-03 y D-IAM2-01..06. D-IAM3-01..04 (separación por app) aprobadas el 2026-12-28; activación productiva condicionada, ver SSD-IAM-003 |
+| Fecha | 2026-12-28 |
 | Dominio | Identity & Access |
 | Se usa en | **Ambos** y **Plataforma**: login del personal, alta de negocio, MFA, invitaciones, equipo y roles en el panel; cuenta del comprador en la App Cliente; roles por negocio en la consola |
-| Absorbe | **SSD-IAM-002** (identidad única del comprador, decisiones aprobadas): su contenido vigente queda en §11, §16, §21 y §36. El archivo de IAM-002 no se modifica |
+| Se complementa con | **SSD-IAM-002** mantiene el detalle de identidad única del comprador y sus decisiones D-IAM2. SSD-IAM-003 mantiene la decisión de separación por app. IAM-002 v0.2 fue mergeada en PR #728 (2026-12-28) y forma parte de main; esta SPEC conserva las reglas transversales y remite al detalle, sin duplicarlo ni declarar absorbido/eliminado el documento complementario |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | TEN (negocio), ORG (legajo), Auditoría |
-| AS-IS verificado | `origin/main` `b4c55d9`, 2026-12-19 |
+| Baseline de código revisado | `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28 (post merge PR #728; reconciliación selectiva, no certifica todas las secciones) |
 | BPMN | [`SSD-IAM-001-bpmn/`](SSD-IAM-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
@@ -23,6 +23,8 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (cuatro identidades, sesiones, MFA, equipo, motor de autorización), 9 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-IAM-01..07`. Absorbe SSD-IAM-002 |
 | 0.3 | 2026-12-21 | El Owner aprueba D-IAM-01..07 con la opción sugerida («Apruebo las sugeridas», 2026-12-21 23:12 UTC): todas A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía |
+| 0.4 | 2026-12-28 | Reconciliación contra main `529a2ce`: se actualiza la jerarquía IAM-001/IAM-002/IAM-003, se documenta el estado aprobado pero condicionado de separación por app y se distingue Membership del flujo legacy UserEmpresa. No modifica código ni contratos |
+| 0.5 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`) y se refleja que SSD-IAM-002 v0.2 ya está integrada en main. No modifica código ni contratos |
 
 ## 2. Resumen ejecutivo
 
@@ -30,13 +32,15 @@ Identidad y acceso responde tres preguntas: **quién es la persona**, **en qué 
 
 Analogía: el edificio tiene un registro de personas (quién sos), una credencial por empresa donde trabajás (con qué empresa entrás hoy y con qué cargo) y un reglamento fijo de qué puede hacer cada cargo. El dueño reparte cargos; no escribe el reglamento.
 
-Dónde está hoy (verificado en `b4c55d9`):
+Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28; los hechos anteriores que no se revalidaron individualmente conservan su referencia histórica):
 - **Cuatro registros de identidad conviven:** `Usuario` (credencial del personal, con la que se inicia sesión en el panel), `User` (la persona, ancla de la Red y de las membresías), `Comprador` (cuenta universal de compra) y las cuentas de cliente por tienda (`/auth/cliente/negocio/:slug`).
-- **Sesiones:** JWT de 8 horas para el personal; 30 días para el comprador; un token de comprador nunca sirve en el panel.
+- **Sesiones:** JWT de 8 horas para el personal; 30 días para el comprador; un token de comprador nunca sirve en el panel (validar TTL completo contra el módulo de sesión antes de certificarlo).
+- **Separación por app (SSD-IAM-003):** D-IAM3-01..04 están aprobadas. La configuración Android permite un host Negocios separado mediante `WAPSELL_NEGOCIOS_SITE`, pero su valor por defecto sigue siendo `app.wapsell.com`; no declarar la separación productiva como activa sin verificar DNS, hosting, configuración y pruebas de sesión por host.
+- **Membresías:** `MembershipService` es read-only; `BusinessContextService` usa Membership y deniega sin exactamente una activa. El flujo legacy `AuthService.switchBusiness` sigue usando `Usuario.UserEmpresa`; ambos modelos no son equivalentes ni representan todavía un único camino convergido.
 - **MFA (TOTP)** obligatorio para OWNER y ADMIN y para administradores de la plataforma; 5 errores bloquean 15 minutos; dispositivo recordado 30 días.
 - **Equipo:** invitaciones de 7 días, cambio de rol, suspender, reactivar, baja con traspaso de pendientes, y «puede asignar roles» para un ADMIN (OR-B4-060).
 - **Autorización:** catálogo canónico de permisos y matriz fija rol → permisos (AUTH-04), con motor en modo `enforce`; el modelo viejo (`UsuarioPermiso`, plantillas) solo se compara en el log.
-- **Identidad única del comprador (IAM-002):** PR 1 y PR 3 mergeados; falta el PR 4 (CHECK de `userId` obligatorio).
+- **Identidad única del comprador (IAM-002):** `User` es la identidad canónica; `Comprador.userId` continúa nullable en el schema actual. El CHECK para compradores activos permanece PROPUESTO; la especificación complementaria IAM-002 v0.2 se tramita en PR #728 (abierta al corte de esta revisión).
 - **Huecos:** el login del personal no tiene límite de intentos; los cuatro registros no tienen plan de convergencia; no hay eventos de proceso; quedan roles y tablas de autorización heredados.
 
 ## 3. Contexto del negocio
@@ -157,7 +161,7 @@ flowchart LR
 
 **P-IAM-02 Login del personal.** `/:lang/auth/login` → `POST /auth/login { email, password, dispositivo? }` sobre `Usuario`. Si el rol o la plataforma exigen MFA: con MFA activo y dispositivo recordado entra; con MFA activo pide el código (`/auth/mfa/verificar`); sin MFA activo obliga a activarlo (`activar/iniciar`, `activar/confirmar`). Devuelve JWT de 8 horas. Google: `GET /auth/google` y su callback. **Sin límite de intentos** (D-IAM-01).
 
-**P-IAM-03 Elegir negocio.** `GET /auth/memberships` y `POST /auth/switch-business/:businessId`.
+**P-IAM-03 Elegir negocio (caminos coexistentes).** `GET /auth/memberships` y `POST /auth/switch-business/:businessId` son el flujo legacy que opera con `Usuario.UserEmpresa` (`auth.service.ts`). El `BusinessContextService` nuevo resuelve `User` → `Membership` y en V1 falla cerrado si hay más de una Membership activa; no asumir que el selector legacy ya resuelve ese límite del contexto nuevo. Reconciliación pendiente de migración/convergencia.
 
 **P-IAM-04 Recuperar contraseña.** `POST /auth/password/forgot` responde siempre igual; link de un solo uso de 1 hora (`PASSWORD_RESET_TTL_MS`); `POST /auth/password/reset`. Sirve para la cuenta de trabajo y la de comprador; con el mismo email en las dos, un solo link cambia ambas. En una cuenta de comprador sin confirmar, abrirlo también confirma el email. Cambiarla con sesión: `POST /auth/password/change`.
 
