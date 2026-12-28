@@ -231,6 +231,102 @@ export interface Purchase {
   Proveedor: Supplier;
   CompraItem: PurchaseItem[];
   RecepcionCompra?: Array<{ id: string; createdAt: string }>;
+  /** D-PROC-04/05: what is still owed on the order. */
+  saldo?: string;
+}
+
+export type SupplierDocumentKind = 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO';
+
+/** D-PROC-05: a document of the supplier, as the API lists it. */
+export interface SupplierDocument {
+  id: string;
+  tipo: SupplierDocumentKind;
+  etiqueta: string;
+  fecha: string;
+  vencimiento: string;
+  importe: string;
+  sinAutorizacion: boolean;
+  motivo: string | null;
+  compras: Array<{ compraId: string; importeAplicado: string; ajuste: string; reemplazado: boolean }>;
+}
+
+export const DOCUMENT_KINDS: Array<{ value: SupplierDocumentKind; label: string }> = [
+  { value: 'FACTURA', label: 'Factura' },
+  { value: 'REMITO', label: 'Remito' },
+  { value: 'NOTA_CREDITO', label: 'Nota de crédito' },
+  { value: 'NOTA_DEBITO', label: 'Nota de débito' },
+];
+
+/** D-PROC-20 / PROC-V14: the orders with something to pay. */
+export interface Payables {
+  hoy: string;
+  total: string;
+  vencido: string;
+  estaSemana: string;
+  ordenes: Array<{
+    compraId: string;
+    numero: number | null;
+    proveedor: { id: string; nombre: string };
+    saldo: string;
+    documento: string | null;
+    vencimiento: string;
+    diasAtraso: number;
+    grupo: 'VENCIDO' | 'ESTA_SEMANA' | 'MAS_ADELANTE';
+  }>;
+}
+
+export const DUE_GROUPS: Array<{ key: Payables['ordenes'][number]['grupo']; label: string }> = [
+  { key: 'VENCIDO', label: 'Vencido' },
+  { key: 'ESTA_SEMANA', label: 'Esta semana' },
+  { key: 'MAS_ADELANTE', label: 'Más adelante' },
+];
+
+/** D-PROC-04: what arrived, at each line's cost, rounded to cents. */
+export function receivedValue(purchase: Pick<Purchase, 'CompraItem'>): number {
+  const total = purchase.CompraItem.reduce((sum, item) => sum + Number(item.cantidadRecibida) * Number(item.costoUnitario), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** «0008-00010294», «8-10294» or «00010294»: point of sale and number. */
+export function parseDocumentNumber(value: string): { puntoVenta: number; numero: number } | null {
+  const match = /^\s*(?:(\d{1,5})\s*-\s*)?(\d{1,8})\s*$/.exec(value);
+  if (!match) return null;
+  const numero = Number(match[2]);
+  return numero > 0 ? { puntoVenta: Number(match[1] ?? 0), numero } : null;
+}
+
+/** PROC-V11: the document form, applied whole to the order it was opened from. */
+export function supplierDocumentFrom(form: FormData):
+  | { ok: true; proveedorId: string; body: Record<string, unknown> }
+  | { ok: false; message: string } {
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const tipo = text('tipo') as SupplierDocumentKind;
+  if (!DOCUMENT_KINDS.some((k) => k.value === tipo)) return { ok: false, message: 'Elegí el tipo de documento.' };
+  const number = parseDocumentNumber(text('numero'));
+  if (!number) return { ok: false, message: 'Escribí el número como figura, por ejemplo 0008-00010294.' };
+  const importe = num(form.get('importe'));
+  if (importe === null || Number.isNaN(importe)) return { ok: false, message: 'Escribí el importe del documento.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text('fecha'))) return { ok: false, message: 'Elegí la fecha del documento.' };
+  const motivo = text('motivo');
+  if (motivo && motivo.length < 3) return { ok: false, message: 'El motivo necesita al menos 3 letras.' };
+  const cae = text('cae').replace(/\D/g, '');
+  if (cae && cae.length !== 14) return { ok: false, message: 'El CAE tiene 14 números.' };
+  return {
+    ok: true,
+    proveedorId: text('proveedorId'),
+    body: {
+      tipo,
+      letra: text('letra') || 'A',
+      ...number,
+      fecha: text('fecha'),
+      ...(text('vencimiento') ? { vencimiento: text('vencimiento') } : {}),
+      importe,
+      ...(cae ? { cae } : {}),
+      sinAutorizacion: form.get('sinAutorizacion') === 'on',
+      ...(motivo ? { motivo } : {}),
+      compras: [{ compraId: text('compraId'), importeAplicado: importe }],
+    },
+  };
 }
 
 /** Mirrors the canonical matrix (the API still decides). */

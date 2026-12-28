@@ -1572,7 +1572,7 @@ is not reconstructed: only what the code does today, at `origin/main` `7e08638`.
 **Decision needed:** the Owner confirms that these are the rulings, or corrects them. Until then they are evidence
 of what the code does, not authority.
 
-## 18. Loading from supplier documents — Owner decisions D-DOC-01..16 (2026-12-28)
+## 18. Loading from supplier documents — Owner decisions D-DOC-01..17 (2026-12-28)
 
 **Status:** OWNER-DECIDED 2026-12-28. Asked, on a decision card: "¿Aprobás las decisiones sugeridas del SSD de carga desde
 facturas?". The Owner picked "Aprobar todas las sugeridas", whose stated consequence was: "Quedan aprobadas D-DOC-01 a 16 con la
@@ -1597,6 +1597,12 @@ opción sugerida (costo con IVA, remito X genera deuda, sin IA para el QR) y arr
 | D-DOC-14 | Order documents (nota de pedido, presupuesto, order image) load as an issued purchase order in stage E3 | A |
 | D-DOC-15 | No CAE validation against ARCA for now; a document printed without CAE or without QR is marked unauthorized | A |
 | D-DOC-16 | Ask the Owner what handwritten per-product numbers mean before reading them | A |
+| D-DOC-17 | An order with more than one document: the invoice fixes the debt (with a reason when it differs from what was received) and replaces the order's delivery notes; a debit note adds its amount; a credit note takes off its amount except what a return already took off; a document that would leave the order in the business's favour is refused until payments on account exist (D-PROC-06) | A |
+
+D-DOC-17 was asked separately the same day, on its own card: "¿Cómo cambia la deuda de una orden al cargar factura o nota de
+crédito?". The Owner picked "La factura fija la deuda", whose stated consequence was: "La deuda pasa a ser lo que dice la factura
+(con motivo si difiere de lo recibido) y reemplaza al remito. La NC baja la deuda, salvo lo que ya bajó una devolución." Refusing a
+saldo in the business's favour is an engineering choice within that ruling, pending payments on account.
 
 Limits: each stage (E0–E3 of the SSD §37.3) is implemented and verified in its own change; schema changes go through new
 migrations. D-DOC-05 does not choose an AI provider (that stays with D-ALTA-03 of SSD-CAT-ALTA-001). A decision does not prove

@@ -26,6 +26,11 @@ import {
   type Purchase,
   type Supplier,
   activeSuppliers,
+  DOCUMENT_KINDS,
+  DUE_GROUPS,
+  receivedValue,
+  type Payables,
+  type SupplierDocument,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
@@ -155,6 +160,8 @@ export function PurchasesPage() {
             </section>
           )}
         </div>
+      ) : tab === 'a-pagar' ? (
+        <PayablesView payables={data.payables} />
       ) : tab === 'sugerencia' ? (
         <Suggestion groups={data.suggestion} canEdit={can.purchases} busy={busy} />
       ) : data.composing && can.purchases ? (
@@ -276,6 +283,8 @@ export function PurchasesPage() {
               {data.selected.motivoCierre && (
                 <p className="ws-meta"><span>Motivo: {data.selected.motivoCierre}</span></p>
               )}
+
+              <SupplierDocuments purchase={data.selected} documents={data.documents} canEdit={can.purchases} busy={busy} />
 
               {can.purchases && (purchaseActions(data.selected).cancel || purchaseActions(data.selected).close) && (
                 <Form method="post" className="ws-form" key={`${data.selected.id}-${data.selected.estado}`}>
@@ -811,5 +820,162 @@ function Suggestion({ groups, canEdit, busy }: { groups: SuggestionGroup[]; canE
         </section>
       ))}
     </>
+  );
+}
+
+/** Today in Argentina, as YYYY-MM-DD (the date field's default). */
+function todayInArgentina() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+}
+
+const dayLabel = (day: string) => day.split('-').reverse().join('/');
+
+/**
+ * D-PROC-05 / PROC-V11: what is owed on the order, its documents, and loading the supplier's invoice,
+ * delivery note or note. The invoice fixes the debt and replaces the delivery note; a credit note
+ * takes off what a return did not already take off (D-DOC-17).
+ */
+function SupplierDocuments({
+  purchase,
+  documents,
+  canEdit,
+  busy,
+}: Readonly<{ purchase: Purchase; documents: SupplierDocument[]; canEdit: boolean; busy: boolean }>) {
+  const received = (purchase.RecepcionCompra?.length ?? 0) > 0;
+  const open = purchase.estado !== 'BORRADOR' && purchase.estado !== 'CANCELADA';
+  const [tipo, setTipo] = useState<string>('FACTURA');
+  const [importe, setImporte] = useState(() => String(receivedValue(purchase)));
+  const differs = (tipo === 'FACTURA' || tipo === 'REMITO') && Number(importe.replace(',', '.')) !== receivedValue(purchase);
+  if (!open) return null;
+  return (
+    <section className="ws-form" aria-labelledby={`docs-${purchase.id}`}>
+      <h3 id={`docs-${purchase.id}`} className="ws-card__title">Factura y deuda</h3>
+      <p className="ws-meta">
+        <span>Recibido {formatMoney(receivedValue(purchase))}</span>
+        <b>Debés {formatMoney(purchase.saldo ?? 0)}</b>
+      </p>
+      {documents.length > 0 && (
+        <ul className="ws-list">
+          {documents.map((doc) => (
+            <li key={doc.id}>
+              <b>{doc.etiqueta}</b> · {formatMoney(doc.importe)} · vence {dayLabel(doc.vencimiento)}
+              {doc.sinAutorizacion ? ' · sin CAE' : ''}
+              {doc.compras.some((c) => c.compraId === purchase.id && c.reemplazado) ? ' · reemplazado por la factura' : ''}
+              {doc.motivo ? <small> · {doc.motivo}</small> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && received && (
+        <Form method="post" className="ws-form" key={`${purchase.id}-${documents.length}`}>
+          <input type="hidden" name="intent" value="createDocument" />
+          <input type="hidden" name="compraId" value={purchase.id} />
+          <input type="hidden" name="proveedorId" value={purchase.Proveedor.id} />
+          <label className="ws-field">
+            <span className="ws-field__label">Tipo</span>
+            <span className="ws-field__control">
+              <select name="tipo" value={tipo} onChange={(event) => setTipo(event.currentTarget.value)}>
+                {DOCUMENT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+              </select>
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Letra</span>
+            <span className="ws-field__control">
+              <select name="letra" defaultValue={tipo === 'REMITO' ? 'X' : 'A'} key={tipo}>
+                {['A', 'B', 'C', 'M', 'E', 'X'].map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Número (punto de venta y número)</span>
+            <span className="ws-field__control"><input name="numero" placeholder="0008-00010294" inputMode="numeric" required /></span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Fecha</span>
+            <span className="ws-field__control"><input name="fecha" type="date" defaultValue={todayInArgentina()} max={todayInArgentina()} required /></span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Vence (vacío: según el plazo del proveedor)</span>
+            <span className="ws-field__control"><input name="vencimiento" type="date" /></span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Importe total</span>
+            <span className="ws-field__control">
+              <input name="importe" inputMode="decimal" value={importe} onChange={(event) => setImporte(event.currentTarget.value)} required />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">CAE (opcional)</span>
+            <span className="ws-field__control"><input name="cae" inputMode="numeric" maxLength={16} /></span>
+          </label>
+          <label className="ws-check">
+            <input type="checkbox" name="sinAutorizacion" /> Dice «SIN CAE» o no tiene el QR de ARCA
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">{differs || tipo === 'NOTA_DEBITO' || tipo === 'NOTA_CREDITO' ? 'Motivo (precio, bonificación, flete…)' : 'Motivo (si el importe no coincide)'}</span>
+            <span className="ws-field__control"><input name="motivo" maxLength={200} required={differs || tipo === 'NOTA_DEBITO'} /></span>
+          </label>
+          <button className="ws-button ws-button--outline" disabled={busy}>Cargar documento</button>
+        </Form>
+      )}
+    </section>
+  );
+}
+
+/** D-PROC-20 / PROC-V14: what is owed to suppliers, overdue first. */
+function PayablesView({ payables }: Readonly<{ payables: Payables | null }>) {
+  if (!payables) {
+    return <p className="ws-alert" role="alert">No pudimos cargar lo que hay que pagar.</p>;
+  }
+  if (payables.ordenes.length === 0) {
+    return <div className="ws-card"><div className="ws-empty"><b>No le debés nada a nadie.</b>Cuando recibas mercadería, la deuda aparece acá.</div></div>;
+  }
+  return (
+    <section className="ws-card" aria-label="A pagar">
+      <p className="ws-meta">
+        <span>Total {formatMoney(payables.total)}</span>
+        <span>Vencido {formatMoney(payables.vencido)}</span>
+        <span>Esta semana {formatMoney(payables.estaSemana)}</span>
+      </p>
+      {DUE_GROUPS.map((group) => {
+        const rows = payables.ordenes.filter((row) => row.grupo === group.key);
+        if (rows.length === 0) return null;
+        return (
+          <div key={group.key}>
+            <h2 className="ws-card__title">{group.label}</h2>
+            <div className="ws-table-wrap">
+              <table className="ws-table">
+                <thead>
+                  <tr>
+                    <th>Proveedor</th>
+                    <th>Vence</th>
+                    <th className="is-num">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.compraId}>
+                      <td>
+                        <Link className="ws-catalog__name" to={`/panel/compras?c=${row.compraId}`}>{row.proveedor.nombre}</Link>
+                        <small className="ws-catalog__brand">
+                          {purchaseNumberLabel(row)}
+                          {row.documento ? ` · ${row.documento}` : ' · sin factura'}
+                        </small>
+                      </td>
+                      <td>
+                        {dayLabel(row.vencimiento)}
+                        {row.diasAtraso > 0 ? <small> · {row.diasAtraso} {row.diasAtraso === 1 ? 'día' : 'días'} de atraso</small> : null}
+                      </td>
+                      <td className="is-num">{formatMoney(row.saldo)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }

@@ -335,6 +335,7 @@ model Compra {
   CompraItem             CompraItem[]
   DevolucionProveedor    DevolucionProveedor[]
   PagoProveedor          PagoProveedor[]
+  DocumentoProveedorCompra DocumentoProveedorCompra[]
   RecepcionCompra        RecepcionCompra[]
 
   @@unique([businessId, id])
@@ -760,6 +761,8 @@ model Empresa {
   Notificacion            Notificacion[]
   Pago                    Pago[]
   PagoProveedor           PagoProveedor[]
+  DocumentoProveedor      DocumentoProveedor[]
+  DocumentoProveedorCompra DocumentoProveedorCompra[]
   PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
   PosicionRepartidor      PosicionRepartidor[]
@@ -1643,6 +1646,7 @@ model Proveedor {
   Compra                Compra[]
   DevolucionProveedor   DevolucionProveedor[]
   PagoProveedor         PagoProveedor[]
+  DocumentoProveedor    DocumentoProveedor[]
   ProductoProveedor     ProductoProveedor[]
   /// SSD-INV-QR-001: supplier codes kept as product identifiers.
   IdentificadorProducto IdentificadorProducto[]
@@ -1946,6 +1950,7 @@ model Usuario {
   MovimientoStock                                  MovimientoStock[]
   Pago                                             Pago[]
   PagoProveedor                                    PagoProveedor[]
+  DocumentoProveedor                               DocumentoProveedor[]
   Pedido                                           Pedido[]                 @relation("PedidoToUsuario")
   PedidosRepartidor                                Pedido[]                 @relation("PedidoRepartidor")
   PosicionRepartidor                               PosicionRepartidor[]
@@ -4157,4 +4162,68 @@ enum PlanWapsell {
   CADENA
   FRANQUICIA
   HOLDING
+}
+
+/// D-PROC-05 (Owner, 2026-12-19): what a supplier issues: invoice, delivery note, credit or debit note.
+enum TipoDocumentoProveedor {
+  FACTURA
+  REMITO
+  NOTA_CREDITO
+  NOTA_DEBITO
+}
+
+/// D-PROC-05 / D-PROC-20 / D-DOC-13 / D-DOC-15 (Owner): a document of a supplier, applied to one or
+/// more of its orders. One per supplier, type, letter, point of sale and number (BR-PROC-028).
+model DocumentoProveedor {
+  id                       String                     @id @default(uuid())
+  businessId               String
+  proveedorId              String
+  usuarioId                String
+  tipo                     TipoDocumentoProveedor
+  /// A, B, C, M, E or X.
+  letra                    String
+  puntoVenta               Int
+  numero                   Int
+  fecha                    DateTime
+  /// BR-PROC-029: fecha + the supplier's days to pay, unless typed.
+  vencimiento              DateTime
+  importe                  Decimal                    @db.Decimal(18, 2)
+  cae                      String?
+  /// D-DOC-15: printed «SIN CAE» or without the ARCA QR.
+  sinAutorizacion          Boolean                    @default(false)
+  /// Why the amount differs from what was received (D-PROC-05).
+  motivo                   String?
+  notas                    String?
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  Empresa                  Empresa                    @relation(fields: [businessId], references: [id])
+  Proveedor                Proveedor                  @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                  Usuario                    @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  DocumentoProveedorCompra DocumentoProveedorCompra[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, proveedorId, tipo, letra, puntoVenta, numero])
+}
+
+/// How much of a supplier document goes to one order, and how it changed what is owed on it.
+model DocumentoProveedorCompra {
+  id                 String             @id @default(uuid())
+  businessId         String
+  documentoId        String
+  compraId           String
+  importeAplicado    Decimal            @db.Decimal(18, 2)
+  /// What this application stands for: received goods not yet documented (and the delivery notes
+  /// an invoice replaces), or returned goods a credit note covers.
+  cubre              Decimal            @db.Decimal(18, 2)
+  /// What it added to (or took from) Compra.saldo.
+  ajuste             Decimal            @db.Decimal(18, 2)
+  /// A delivery note's application replaced by an invoice of the same order.
+  reemplazadaAt      DateTime?
+  createdAt          DateTime           @default(now())
+  Empresa            Empresa            @relation(fields: [businessId], references: [id])
+  DocumentoProveedor DocumentoProveedor @relation(fields: [businessId, documentoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Compra             Compra             @relation(fields: [businessId, compraId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([documentoId, compraId])
+  @@index([businessId, compraId])
 }

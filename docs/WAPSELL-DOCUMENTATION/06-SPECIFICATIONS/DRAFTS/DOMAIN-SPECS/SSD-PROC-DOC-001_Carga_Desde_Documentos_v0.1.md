@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-PROC-DOC-001 |
 | Versión | 0.1 (esqueleto `ssd-modulo`, vistas con `panel-layout` marco v1.1) |
-| Estado | **DRAFT** con decisiones aprobadas: D-DOC-01..16 **APROBADAS** por el Owner el 2026-12-28, todas con la opción sugerida (registro de decisiones §18) |
+| Estado | **DRAFT** con decisiones aprobadas: D-DOC-01..17 **APROBADAS** por el Owner el 2026-12-28, todas con la opción sugerida (registro de decisiones §18) |
 | Fecha | 2026-12-28 |
 | Dominio | Compras (Procurement). Extiende SPEC-PROC-001 (D-PROC-05 documento del proveedor, D-PROC-11 lista de precios) y usa SSD-CAT-ALTA-001 (alta rápida, lectura con IA) y SSD-INV-QR-001 (identificadores, lector de códigos) |
 | Se usa en | **Panel del negocio**: módulo Compras (ítem propio de la barra lateral desde el PR #712) |
@@ -494,12 +494,13 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 | D-DOC-14 | ¿Documentos de pedido (nota de pedido, presupuesto, pedido en imagen)? | Etapa 3: se cargan como orden de compra emitida, para compararla después con la factura | Ya en la etapa 1 | Nunca | **A** |
 | D-DOC-15 | ¿Validar el CAE contra ARCA? | No por ahora: se marca «sin autorización» lo que lo dice impreso o no trae QR | Sí, con el web service de ARCA | Nunca | **A** |
 | D-DOC-16 | ¿Números a mano por producto (6500, 5900)? | Preguntarte qué son antes de leerlos | Tomarlos como precio de venta | Ignorarlos | **A** |
+| D-DOC-17 | ¿Cómo cambia la deuda de una orden al cargar factura o nota de crédito? | La factura fija la deuda (con motivo si difiere de lo recibido) y reemplaza al remito; la NC baja la deuda salvo lo que ya bajó una devolución | La deuda es lo recibido; la factura solo se guarda | Como A, pero la NC queda como saldo a favor del proveedor | **A** (aprobada aparte, 2026-12-28) |
 
 ### 37.3 Orden de implementación propuesto
 
 | Etapa | Qué entrega | Depende de |
 |---|---|---|
-| E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001) | D-PROC-05, D-PROC-20 (aprobadas) |
+| E0 | Documento del proveedor y vencimientos (paso 6 de SPEC-PROC-001). **Implementado en el PR #712**, sin la foto adjunta (D-DOC-12 pasa a E1) | D-PROC-05, D-PROC-20, D-DOC-17 (aprobadas) |
 | E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
 | E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06) | D-DOC-05, 07; cliente de IA de SSD-CAT-ALTA-001; set de prueba |
 | E3 | Combos, documentos de pedido y notas de crédito sobre la cuenta | D-DOC-11, 14; D-PROC-06=A |

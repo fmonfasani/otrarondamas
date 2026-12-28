@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, runRoute, sessionCookie, stubApi, toResponse } from './helpers/route';
-import { activeSuppliers } from '../app/utils/inventory';
+import { activeSuppliers, parseDocumentNumber, receivedValue, supplierDocumentFrom } from '../app/utils/inventory';
 import { action as ordersAction, loader as ordersLoader } from '../app/routes/_business.panel.compras';
 import { loader as suppliersLoader } from '../app/routes/_business.panel.compras_.proveedores';
 import { loader as suggestionLoader } from '../app/routes/_business.panel.compras_.sugerencia';
+import { loader as payablesLoader } from '../app/routes/_business.panel.compras_.a-pagar';
 
 type Loader = typeof ordersLoader;
 
@@ -70,5 +71,51 @@ describe('supplier standing (D-PROC-15)', () => {
     const response = await postTo(ordersAction, 'compras/proveedores', [['intent', 'deactivateSupplier'], ['proveedorId', 'prov-1'], ['motivo', 'no']]);
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
+  });
+});
+
+describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads the number as printed, with or without the point of sale', () => {
+    expect(parseDocumentNumber('0008-00010294')).toEqual({ puntoVenta: 8, numero: 10294 });
+    expect(parseDocumentNumber(' 5 - 89818 ')).toEqual({ puntoVenta: 5, numero: 89818 });
+    expect(parseDocumentNumber('850')).toEqual({ puntoVenta: 0, numero: 850 });
+    expect(parseDocumentNumber('A-12')).toBeNull();
+    expect(parseDocumentNumber('0000-00000000')).toBeNull();
+  });
+
+  it('values what was received at each line cost', () => {
+    expect(receivedValue({ CompraItem: [{ cantidadRecibida: '3', costoUnitario: '817.09' }, { cantidadRecibida: '0', costoUnitario: '10' }] } as never)).toBe(2451.27);
+  });
+
+  it('builds the document applied whole to its order, with an Argentine amount', () => {
+    const form = new FormData();
+    for (const [k, v] of [['tipo', 'FACTURA'], ['letra', 'A'], ['numero', '0008-00010294'], ['fecha', '2026-12-20'], ['importe', '513.600,00'], ['compraId', 'c-1'], ['proveedorId', 'p-1'], ['cae', '7652 1234 5678 90'], ['motivo', 'Faltó el Malbec']]) form.set(k, v);
+    const parsed = supplierDocumentFrom(form);
+    expect(parsed).toEqual({
+      ok: true,
+      proveedorId: 'p-1',
+      body: {
+        tipo: 'FACTURA', letra: 'A', puntoVenta: 8, numero: 10294, fecha: '2026-12-20', importe: 513600,
+        cae: '76521234567890', sinAutorizacion: false, motivo: 'Faltó el Malbec',
+        compras: [{ compraId: 'c-1', importeAplicado: 513600 }],
+      },
+    });
+    form.set('cae', '123');
+    expect(supplierDocumentFrom(form)).toMatchObject({ ok: false });
+  });
+
+  it('asks for what is owed only on its tab, and posts the document to the supplier', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) => ok(url.endsWith('/compras/a-pagar') ? { hoy: '2026-12-28', total: '0', vencido: '0', estaSemana: '0', ordenes: [] } : []));
+    await expect((await load(payablesLoader, 'compras/a-pagar')).json()).resolves.toMatchObject({ tab: 'a-pagar', payables: { ordenes: [] } });
+    expect(api.mock.calls.map((call) => call[0])).toContain('http://api.test/compras/a-pagar');
+
+    api.mockClear();
+    api.mockImplementation(async () => ok({ etiqueta: 'Factura A 0008-00010294', vencimiento: '2027-01-19' }));
+    const response = await postTo(ordersAction, 'compras?c=c-1', [['intent', 'createDocument'], ['tipo', 'FACTURA'], ['letra', 'A'], ['numero', '8-10294'], ['fecha', '2026-12-20'], ['importe', '1000'], ['compraId', 'c-1'], ['proveedorId', 'p-1']]);
+    await expect(response.json()).resolves.toEqual({ ok: true, message: 'Cargaste: Factura A 0008-00010294. Vence el 19/01/2027.' });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/documentos');
   });
 });

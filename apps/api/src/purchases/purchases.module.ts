@@ -6,11 +6,15 @@ import { BusinessContextModule } from '../business-context/business-context.modu
 import { InventoryModule } from '../inventory/inventory.module';
 import { SupplierProductsController } from './supplier-products.controller';
 import { SupplierProductsService } from './supplier-products.service';
+import { SupplierDocumentsController } from './supplier-documents.controller';
+import { SupplierDocumentsService } from './supplier-documents.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule, InventoryModule],
   // OR-B4-052 (stage D1): the products of each supplier and the purchase suggestion.
-  controllers: [PurchasesController, SupplierProductsController],
-  providers: [PurchasesService, SupplierProductsService],
+  // D-PROC-05 / D-PROC-20: supplier documents and what is owed; first, so `compras/a-pagar` is
+  // matched before `compras/:id`.
+  controllers: [SupplierDocumentsController, PurchasesController, SupplierProductsController],
+  providers: [PurchasesService, SupplierProductsService, SupplierDocumentsService],
 })
 export class PurchasesModule {}

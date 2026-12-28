@@ -41,6 +41,7 @@ import {
   ShieldCheck,
   LifeBuoy,
   ListChecks,
+  CalendarClock,
   Heart,
   Sparkles,
 } from 'lucide-react';
@@ -142,6 +143,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: STOCK },
         { to: `${base}/compras/proveedores`, label: 'Proveedores', icon: Users, roles: STOCK },
         { to: `${base}/compras/sugerencia`, label: 'Sugerencia', icon: ListChecks, roles: STOCK },
+        // D-PROC-20 / PROC-V14: what is owed to suppliers and when.
+        { to: `${base}/compras/a-pagar`, label: 'A pagar', icon: CalendarClock, roles: STOCK },
       ],
     },
     {
