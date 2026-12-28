@@ -109,7 +109,7 @@ El inventario actual de `DRAFTS/DOMAIN-SPECS/` contiene 41 archivos Markdown: 21
 | 0 | Baseline, gobierno, PRs y restricciones | Este tracker y baseline verificable | IN PROGRESS |
 | 1 | Auditoría semántica y clasificación de los 41 documentos | Matriz sección × SPEC con PASS/PARTIAL/FAIL/N/A y evidencia | IN PROGRESS (P0 inicial auditado) |
 | 2 | Remediación de documentos transversales IAM/TEN/ORG y decisiones relacionadas | SPEC reconciliadas y decisiones abiertas registradas | IN PROGRESS (PR #732) |
-| 3 | Remediación de dominios operativos por dependencias | SPEC revisadas una por una | PENDING |
+| 3 | Remediación de dominios operativos por dependencias | SPEC revisadas una por una | IN PROGRESS — CAT/INV/PROC auditadas inicialmente; PR #733 cubre parte de PROC y sigue abierta |
 | 4 | Remediación de capacidades transversales y complementarias | PI, BPM, Integrations, Reporting, Red y adendas alineadas | PENDING |
 | 5 | Auditoría de vistas Panel Layout | Inventario de pantallas reales, checklist por ruta y evidencia visual | PENDING |
 | 6 | Validación Mermaid, BPMN, ERD, contratos y trazabilidad | Reporte de validación automatizada y manual | PENDING |
@@ -205,6 +205,8 @@ La actualización integral solo se declarará completa cuando:
 | 2026-12-28 | Verificación de inventario | GitHub contents API para DOMAIN-SPECS | 41 archivos Markdown listados |
 | 2026-12-28 | Revisión de fuentes rectoras | SOURCE-REGISTER, DOMAIN-MAP, DOMAIN-DEPENDENCIES, templates README | Conflictos y dependencias preservados |
 | 2026-12-28 | Actualización de baseline tras merge #728 | main `999c05eb` | Tracker actualizado; auditoría inicial `529a2ce` retenida como baseline histórico |
+| 2026-12-28 | Auditoría semántica P0 IAM/TEN/ORG | `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; PR #732 | Hallazgos principales registrados; remediación documental en revisión |
+| 2026-12-28 | Auditoría semántica P1 CAT/INV/PROC | `05-ASIS/P1-CAT-INV-PROC-INITIAL-AUDIT-2026-12-28.md`; PR #733 | Hallazgos principales registrados; remediación CAT/INV y validación completa PROC pendientes |
 | 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR #732 |
 | 2026-12-28 | Remediación documental P0 | IAM-001 v0.4, TEN-001 v0.3, ORG-001 v0.3 | PR #732 abierta, mergeable=true; checks CI pendientes al corte |
 | 2026-12-28 | CI IAM-002 v0.2 | PR #728 | Jest, B3, Lint/Type Check y B4 SUCCESS; PR abierta, no mergeada |
@@ -212,9 +214,10 @@ La actualización integral solo se declarará completa cuando:
 ## 10. Próximas acciones
 
 1. Completar el estado de CI de PR #728; no hacer merge sin autorización.
-2. Construir la matriz semántica de las 41 SPEC con evidencia por sección.
-3. Empezar la remediación de IAM/TEN/ORG, preservando las PR y decisiones existentes.
-4. Continuar por grupos de dependencias, una SPEC por vez.
-5. Ejecutar la auditoría de vistas y validadores de diagramas en paralelo cuando no interfieran con la reconciliación documental.
+2. Consolidar los hallazgos P0/P1 en la matriz semántica de las 41 SPEC con evidencia por sección.
+3. Validar CI y revisar PR #732 (IAM/TEN/ORG) y PR #733 (Compras) sin merge automático.
+4. Actualizar CAT-001 e INV-001; revisar PROC-001 más allá de §25/§37.3.
+5. Continuar por grupos de dependencias, una SPEC por vez.
+6. Ejecutar auditoría de vistas y validadores de diagramas en paralelo cuando no interfieran con la reconciliación documental.
 
 **Cierre actual:** fase 0 iniciada y baseline registrado. La auditoría semántica global todavía no está completada; no se declara ninguna SPEC certificada por este tracker.
