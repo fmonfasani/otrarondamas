@@ -190,8 +190,36 @@ export type SuggestionGroup = {
     /** F2b: the supplier's box (quantity and cost are per it); null = base unit. */
     unidadCompra?: { nombre: string; factor: number } | null;
     costoUnitario: number | null;
+    /** D-PROC-12: an active supplier that lists it cheaper per base unit than the usual one. */
+    masBarato?: { proveedor: { id: string; nombre: string }; costoUnidadBase: number } | null;
   }>;
 };
+
+/** D-PROC-12 / PROC-V09: GET /productos/:id/proveedores, cheapest per base unit first. */
+export interface SupplierComparison {
+  producto: { id: string; nombre: string; codigoInterno: string; costo: number | null; stockMinimo: number | null; stock: number };
+  proveedores: Array<{
+    proveedorId: string;
+    proveedor: string;
+    activo: boolean;
+    plazoPagoDias: number | null;
+    codigoProveedor: string | null;
+    habitual: boolean;
+    presentacion: { nombre: string; factor: number } | null;
+    costoUnidadBase: number | null;
+    costoCaja: number | null;
+    pedidoMinimo: number | null;
+    multiplo: number | null;
+    listaFecha: string | null;
+    ultimaCompra: string | null;
+  }>;
+}
+
+/** How much more a supplier costs than the cheapest, per base unit, as a whole percent; null for the cheapest or without cost. */
+export function overCheapest(cost: number | null, cheapest: number | null): number | null {
+  if (cost === null || cheapest === null || cheapest <= 0 || cost <= cheapest) return null;
+  return Math.round(((cost - cheapest) / cheapest) * 100);
+}
 
 /** The products of one supplier's suggestion the person keeps (quantity above 0). */
 export function suggestionItemsFrom(form: FormData): { ok: true; items: Array<{ productoId: string; cantidad: number }> } | { ok: false; message: string } {

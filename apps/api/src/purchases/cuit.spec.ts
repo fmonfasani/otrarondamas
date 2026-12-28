@@ -1,5 +1,5 @@
 import { isValidCuit, normalizeCuit } from './cuit';
-import { purchaseQuantity, suggestedQuantity } from './supplier-products.service';
+import { cheaperThan, purchaseQuantity, suggestedQuantity } from './supplier-products.service';
 
 describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () => {
   it('accepts a CUIT with its check digit, with or without dashes', () => {
@@ -29,5 +29,23 @@ describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () =
     expect(purchaseQuantity(13, 1, null, 6)).toBe(18); // by 6 units
     expect(purchaseQuantity(1, 6, 3, 2)).toBe(4); // minimum 3 by 2 → 4
     expect(purchaseQuantity(2.5, 1, null, null)).toBe(3);
+  });
+});
+
+describe('D-PROC-12 — el aviso de proveedor más barato en la sugerencia', () => {
+  const offer = { proveedor: { id: 'p2', nombre: 'Mayorista' }, costo: 100 };
+
+  it('points out an offer cheaper per base unit than the usual supplier', () => {
+    expect(cheaperThan(offer, 110)).toEqual({ proveedor: offer.proveedor, costoUnidadBase: 100 });
+  });
+
+  it('says nothing when the usual supplier is as cheap or cheaper', () => {
+    expect(cheaperThan(offer, 100)).toBeNull();
+    expect(cheaperThan(offer, 90)).toBeNull();
+    expect(cheaperThan(undefined, 110)).toBeNull();
+  });
+
+  it('shows the offer when the usual supplier has no cost', () => {
+    expect(cheaperThan(offer, null)).toEqual({ proveedor: offer.proveedor, costoUnidadBase: 100 });
   });
 });
