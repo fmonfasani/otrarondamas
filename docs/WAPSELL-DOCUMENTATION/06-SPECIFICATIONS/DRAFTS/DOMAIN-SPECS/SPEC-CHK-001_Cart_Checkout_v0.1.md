@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CHK-001. El archivo conserva el nombre `SPEC-CHK-001_Cart_Checkout_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 («Tu carrito» de todas las tiendas) — sucede a 0.2 |
-| Estado | **DRAFT**. D-CHK-02 **APROBADA** (opción A, OR-B4-063, Owner 2026-12-23); D-CHK-01 y D-CHK-03..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-005, ADR-006, ADR-007, OR-B4-014, OR-B4-029, OR-B4-030, OR-B4-046 (regla 3), OR-B4-051, OR-B4-053, OR-B4-054 (envío y retiro, Owner 2026-11-27) y OR-B4-055 (todo pedido online se paga antes de existir) |
+| Versión | 0.4 (decisiones aprobadas) — sucede a 0.3 |
+| Estado | **DRAFT**. D-CHK-02 **APROBADA** (opción A, OR-B4-063, Owner 2026-12-23); D-CHK-01 y D-CHK-03..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-005, ADR-006, ADR-007, OR-B4-014, OR-B4-029, OR-B4-030, OR-B4-046 (regla 3), OR-B4-051, OR-B4-053, OR-B4-054 (envío y retiro, Owner 2026-11-27) y OR-B4-055 (todo pedido online se paga antes de existir) |
 | Fecha | 2026-12-23 |
 | Dominio | Cart & Checkout |
 | Se usa en | **App Cliente** (tienda) y, desde el chat, el carrito que arma el negocio |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (carrito por cliente y negocio, precio en el servidor, checkout congelado de 30 minutos, pago con Mercado Pago antes del pedido, envío y retiro, direcciones del comprador, seguimiento), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CHK-01..09` |
 | 0.3 | 2026-12-23 | «Tu carrito» con todas las tiendas y el «+» en las tarjetas (OR-B4-063): D-CHK-02 pasa a **APROBADA** (A). P-CHK-11, UC-CHK-08..10, BR-CHK-016..020, §24.1, §26, CHK-V05, §34, UAT-CHK-015..017 y R-CHK-03 resuelto |
+| 0.4 | 2026-12-28 | El Owner aprueba D-CHK con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 
 ## 2. Resumen ejecutivo
 
@@ -133,7 +134,7 @@ flowchart LR
 | PAY | Mercado Pago (`MERCADOPAGO_NOTIFICATION_URL`) | EXISTENTE |
 | ORD | Pedido `RECIBIDO` y aviso al negocio | EXISTENTE |
 | Negocio | Horario de pedidos online, envío (`negocio/envio.ts`), ubicación | EXISTENTE |
-| Process Platform D2 | Outbox | PENDIENTE (D-CHK-08) |
+| Process Platform D2 | Outbox | PROPUESTO (D-CHK-08 A, aprobada 2026-12-28) |
 
 ## 10. Glosario
 
@@ -179,15 +180,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-CHK-01 | Carrito abandonado | PENDIENTE (D-CHK-01) |
+| P-CHK-01 | Carrito abandonado | PROPUESTO (D-CHK-01 A, aprobada 2026-12-28) |
 | App | «Tu carrito» con todas las tiendas | HECHO: P-CHK-11 (D-CHK-02 A, OR-B4-063) |
-| P-CHK-04 | Abrir el checkout sin duplicar | PENDIENTE (D-CHK-03) |
-| P-CHK-04 | Formato de las líneas congeladas | PENDIENTE (D-CHK-04) |
-| P-CHK-05 | Intentos de pago (v0.1) | PENDIENTE (D-CHK-05) |
-| P-CHK-10 | Retirar el endpoint 410 | PENDIENTE (D-CHK-06) |
-| Promociones | Cupones | PENDIENTE (D-CHK-07) |
-| Todos | Eventos por outbox | PENDIENTE (D-CHK-08) |
-| P-CHK-08 | Seguimiento público por id | PENDIENTE (D-CHK-09) |
+| P-CHK-04 | Abrir el checkout sin duplicar | PROPUESTO (D-CHK-03 A, aprobada 2026-12-28) |
+| P-CHK-04 | Formato de las líneas congeladas | PROPUESTO (D-CHK-04 A, aprobada 2026-12-28) |
+| P-CHK-05 | Intentos de pago (v0.1) | FUERA DE CHK (D-CHK-05 A, aprobada 2026-12-28: los intentos de pago son de PAY) |
+| P-CHK-10 | Retirar el endpoint 410 | PROPUESTO (D-CHK-06 A, aprobada 2026-12-28) |
+| Promociones | Cupones | PROPUESTO (D-CHK-07 A, aprobada 2026-12-28) |
+| Todos | Eventos por outbox | PROPUESTO (D-CHK-08 A, aprobada 2026-12-28) |
+| P-CHK-08 | Seguimiento público por id | EXISTENTE (D-CHK-09 A, aprobada 2026-12-28: como hoy) |
 
 ## 13. Catálogo de procesos y subprocesos
 
@@ -762,19 +763,19 @@ UAT-CHK-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-005, 006, 007; OR-B4-014, 029, 030, 046, 051, 053, 054, 055.
 
-Nuevas: D-CHK-02 **APROBADA** el 2026-12-23 (OR-B4-063); las demás, **PENDIENTES**:
+Nuevas: D-CHK-02 **APROBADA** el 2026-12-23 (OR-B4-063); las demás, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-CHK-01 | ¿El carrito se abandona? | Se considera abandonado sin cambios en 7 días (calculado, sin borrar) para medirlo y para avisar si hay consentimiento (D-CUS-05) | Se borra a los N días | Como hoy | **A** |
+| D-CHK-01 | ¿El carrito se abandona? | Se considera abandonado sin cambios en 7 días (calculado, sin borrar) para medirlo y para avisar si hay consentimiento (D-CUS-05) | Se borra a los N días | Como hoy | **A — APROBADA 2026-12-28** |
 | D-CHK-02 | ¿Cómo es «Tu carrito» de la App? | Lista de los carritos del comprador por tienda; cada uno se paga por separado | Un solo checkout con varias tiendas | Solo un acceso a la última tienda | **A — APROBADA** (un pago por tienda) |
-| D-CHK-03 | ¿Cómo se evita el checkout duplicado? | Reusar el checkout `PENDIENTE` del mismo cliente con las mismas líneas y entrega si no venció | Cabecera `Idempotency-Key` desde la App | Como hoy (el duplicado vence) | **A** |
-| D-CHK-04 | ¿Las líneas congeladas siguen en JSON? | Sí, con un campo de versión del formato | Tabla de líneas del checkout | Como hoy | **A** |
-| D-CHK-05 | ¿Intentos de checkout, como pedía v0.1? | No en CHK: los intentos de pago son de PAY | Tabla de intentos en CHK | — | **A** |
-| D-CHK-06 | ¿Qué hacemos con `POST /tienda/pedidos` (410)? | Quitarlo cuando ninguna versión de la App lo llame | Dejarlo con 410 | — | **A** |
-| D-CHK-07 | ¿Cupones? | Esperar la adenda OFF/LOY (M37), que define cupones de creador | Cupones propios del negocio ahora | No | **A** |
-| D-CHK-08 | ¿Cómo llegan los hechos del checkout a PI? | Eventos de §25 por el outbox de D2 | Como hoy (PI lee las tablas) | Nada | **A** |
-| D-CHK-09 | ¿El seguimiento sigue siendo público por id? | Sí, como hoy (UUID sin datos personales) | Pedir sesión del cliente | Token propio en el link | **A** |
+| D-CHK-03 | ¿Cómo se evita el checkout duplicado? | Reusar el checkout `PENDIENTE` del mismo cliente con las mismas líneas y entrega si no venció | Cabecera `Idempotency-Key` desde la App | Como hoy (el duplicado vence) | **A — APROBADA 2026-12-28** |
+| D-CHK-04 | ¿Las líneas congeladas siguen en JSON? | Sí, con un campo de versión del formato | Tabla de líneas del checkout | Como hoy | **A — APROBADA 2026-12-28** |
+| D-CHK-05 | ¿Intentos de checkout, como pedía v0.1? | No en CHK: los intentos de pago son de PAY | Tabla de intentos en CHK | — | **A — APROBADA 2026-12-28** |
+| D-CHK-06 | ¿Qué hacemos con `POST /tienda/pedidos` (410)? | Quitarlo cuando ninguna versión de la App lo llame | Dejarlo con 410 | — | **A — APROBADA 2026-12-28** |
+| D-CHK-07 | ¿Cupones? | Esperar la adenda OFF/LOY (M37), que define cupones de creador | Cupones propios del negocio ahora | No | **A — APROBADA 2026-12-28** |
+| D-CHK-08 | ¿Cómo llegan los hechos del checkout a PI? | Eventos de §25 por el outbox de D2 | Como hoy (PI lee las tablas) | Nada | **A — APROBADA 2026-12-28** |
+| D-CHK-09 | ¿El seguimiento sigue siendo público por id? | Sí, como hoy (UUID sin datos personales) | Pedir sesión del cliente | Token propio en el link | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 
