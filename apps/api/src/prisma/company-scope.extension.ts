@@ -114,6 +114,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'DocumentoProveedor',
   'DocumentoProveedorCompra',
   'DocumentoProveedorAdjunto',
+  // D-PROC-11: a supplier's price list loaded from a spreadsheet, in review until applied.
+  'ImportacionListaProveedor',
   // SSD-CAT-ALTA-001 §18: the AI readings log (quota and cost).
   'LecturaIA',
   // INIT-019 PR 4, module 2: purchase and supplier return lines.

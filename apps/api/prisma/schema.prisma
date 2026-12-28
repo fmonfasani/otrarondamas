@@ -767,6 +767,7 @@ model Empresa {
   Pago                    Pago[]
   PagoProveedor           PagoProveedor[]
   DocumentoProveedor      DocumentoProveedor[]
+  ImportacionListaProveedor ImportacionListaProveedor[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
   LecturaIA               LecturaIA[]
@@ -1658,6 +1659,8 @@ model Proveedor {
   PagoProveedor         PagoProveedor[]
   DocumentoProveedor    DocumentoProveedor[]
   ProductoProveedor     ProductoProveedor[]
+  /// D-PROC-11: the price lists loaded from the supplier's spreadsheet.
+  ImportacionListaProveedor ImportacionListaProveedor[]
   /// SSD-INV-QR-001: supplier codes kept as product identifiers.
   IdentificadorProducto IdentificadorProducto[]
   Empresa               Empresa                 @relation(fields: [businessId], references: [id])
@@ -1961,6 +1964,7 @@ model Usuario {
   Pago                                             Pago[]
   PagoProveedor                                    PagoProveedor[]
   DocumentoProveedor                               DocumentoProveedor[]
+  ImportacionListaProveedor                        ImportacionListaProveedor[]
   Pedido                                           Pedido[]                 @relation("PedidoToUsuario")
   PedidosRepartidor                                Pedido[]                 @relation("PedidoRepartidor")
   PosicionRepartidor                               PosicionRepartidor[]
@@ -4298,4 +4302,39 @@ enum ResultadoLecturaIA {
   ILEGIBLE
   TIEMPO_AGOTADO
   ERROR
+}
+
+/// D-PROC-11 (Owner, 2026-12-19) / PROC-V08: a supplier's price list loaded from a spreadsheet. The
+/// rows, with the product each one matched and what applying will do, wait in REVISION until a
+/// person applies the list; applying changes only the supplier's costs and codes (never products
+/// nor sale prices, BR-PROC-040). Rows are kept as JSON, like ImportacionCatalogo.
+model ImportacionListaProveedor {
+  id            String                 @id @default(uuid())
+  businessId    String
+  proveedorId   String
+  usuarioId     String
+  archivoNombre String
+  /// SHA-256 of the file, to tell the person they are loading the same list again.
+  archivoHash   String
+  /// The day the supplier's list is valid from (kept as ProductoProveedor.listaFecha).
+  listaFecha    DateTime
+  estado        EstadoImportacionLista @default(REVISION)
+  columnas      Json
+  renglones     Json
+  resultado     Json?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  aplicadaAt    DateTime?
+  Empresa       Empresa                @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Proveedor     Proveedor              @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario       Usuario                @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, proveedorId, createdAt])
+}
+
+enum EstadoImportacionLista {
+  REVISION
+  APLICADA
+  DESCARTADA
 }

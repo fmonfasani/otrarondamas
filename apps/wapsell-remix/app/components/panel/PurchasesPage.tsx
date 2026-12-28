@@ -635,7 +635,14 @@ function SupplierRecord({
 
       {canEdit && <SupplierStanding supplier={supplier} busy={busy} />}
 
-      <h3 className="ws-supplier__subtitle">Productos que provee</h3>
+      <div className="ws-card__head">
+        <h3 className="ws-supplier__subtitle">Productos que provee</h3>
+        {canEdit && (
+          <Link className="ws-button ws-button--outline ws-button--auto" to={`/panel/compras/listas?p=${supplier.id}`}>
+            Importar lista de precios
+          </Link>
+        )}
+      </div>
       {products.length === 0 ? (
         <p className="ws-meta">Todavía ninguno. Se agregan solos al recibir una compra, o a mano acá abajo.</p>
       ) : (

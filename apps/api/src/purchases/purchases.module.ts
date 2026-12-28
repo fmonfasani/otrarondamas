@@ -12,13 +12,21 @@ import { DocumentLoadingService } from './document-loading.service';
 import { SupplierDocumentFilesService } from './supplier-document-files.service';
 import { DocumentReadingService } from './document-reading.service';
 import { AiModule } from '../ai/ai.module';
+import { SupplierPriceListsController } from './supplier-price-lists.controller';
+import { SupplierPriceListsService } from './supplier-price-lists.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule, InventoryModule, AiModule],
   // OR-B4-052 (stage D1): the products of each supplier and the purchase suggestion.
   // D-PROC-05 / D-PROC-20: supplier documents and what is owed; first, so `compras/a-pagar` is
   // matched before `compras/:id`.
-  controllers: [SupplierDocumentsController, PurchasesController, SupplierProductsController],
+  // D-PROC-11: a supplier's price list from a spreadsheet.
+  controllers: [
+    SupplierDocumentsController,
+    PurchasesController,
+    SupplierProductsController,
+    SupplierPriceListsController,
+  ],
   providers: [
     PurchasesService,
     SupplierProductsService,
@@ -26,6 +34,7 @@ import { AiModule } from '../ai/ai.module';
     DocumentLoadingService,
     SupplierDocumentFilesService,
     DocumentReadingService,
+    SupplierPriceListsService,
   ],
 })
 export class PurchasesModule {}
