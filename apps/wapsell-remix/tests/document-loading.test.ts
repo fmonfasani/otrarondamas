@@ -175,6 +175,20 @@ describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
     expect(c.cantidad).toBe('');
   });
 
+  it('a box price split by the API is the cost of the line, and it says so', () => {
+    const takis = { id: 'p-1', nombre: 'Agua', codigoInterno: 'A-1', costo: '50', controlaVencimiento: false };
+    const reading: DocumentReading = {
+      preciosSinIva: false,
+      total: 19082.02,
+      lectura: { proveedor: 'anthropic', modelo: 'claude-haiku-5-5', cupoRestante: 10 },
+      renglones: [
+        { codigo: 'D-1', descripcion: 'ANDES ROJA 1L X12', cantidadTexto: '0.006', cantidad: 6, costoUnitario: 3180.3367, precioPorBulto: true, porBulto: 12, precioUnitario: 38164.04, alicuotaIva: 21, importe: 19082.02, producto: takis, via: 'CODIGO_PROVEEDOR', sugerencias: [] },
+      ],
+    };
+    const [line] = linesFromReading(reading, 1);
+    expect(line).toMatchObject({ cantidad: '6', costo: '3180,3367', precioPorBulto: true, porBulto: 12 });
+  });
+
   it('sends the printed quantity and the box so the API learns the format at confirmation', () => {
     const line = { ...emptyLine(1), productoId: 'p-1', cantidad: '24', costo: '100', leido: '1.000', porBulto: 24 };
     const typed = { ...emptyLine(2), productoId: 'p-2', cantidad: '3', costo: '10' };

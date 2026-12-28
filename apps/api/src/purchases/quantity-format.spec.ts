@@ -1,4 +1,10 @@
-import { boxSizeFromDescription, learnFormat, quantityMeanings, unitsOf } from './quantity-format';
+import {
+  boxSizeFromDescription,
+  learnFormat,
+  quantityMeanings,
+  unitCostOf,
+  unitsOf,
+} from './quantity-format';
 
 describe('D-DOC-07 quantity formats (real documents)', () => {
   it('reads units with decimals as units: Fargo 3.000, Don Bosco 2.00, Impersur 5 Und', () => {
@@ -91,5 +97,20 @@ describe('D-DOC-07 quantity formats (real documents)', () => {
     expect(unitsOf(junival, null, null)).toBeNull();
     expect(unitsOf(quantityMeanings('3 Caja x 12', null), null, null)).toBe(36);
     expect(unitsOf(quantityMeanings('1.000', null), 'BULTOS_PUNTO_UNIDADES', 1)).toBeNull();
+  });
+
+  it('splits a box price when only that adds up to the line amount (Delinter X12)', () => {
+    expect(unitCostOf(6, 38164.04, 19082.02, 12)).toEqual({
+      costo: 3180.3367,
+      precioPorBulto: true,
+    });
+    expect(unitCostOf(24, 1042.15, 25011.63, 24)).toEqual({
+      costo: 1042.15,
+      precioPorBulto: false,
+    });
+    expect(unitCostOf(3, 2620, 7860, null)).toEqual({ costo: 2620, precioPorBulto: false });
+    expect(unitCostOf(3, 2620, null, 12)).toEqual({ costo: 2620, precioPorBulto: false });
+    expect(unitCostOf(5, 100, 999, 12)).toEqual({ costo: 100, precioPorBulto: false });
+    expect(unitCostOf(5, null, 500, 12)).toBeNull();
   });
 });

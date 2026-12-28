@@ -703,7 +703,10 @@ export function SupplierDocumentLoader({
                         ))}
                       </td>
                       <td className="is-num">
-                        <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value })} inputMode="decimal" />
+                        <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value, precioPorBulto: false })} inputMode="decimal" />
+                        {line.precioPorBulto && line.porBulto && (
+                          <small className="ws-doc-load__kept">Precio de la caja de {line.porBulto}, dividido por {line.porBulto}</small>
+                        )}
                         {header.preciosSinIva && keptCost(line, true, rule) !== null && (
                           <small className="ws-doc-load__kept">Se guarda {formatMoney(keptCost(line, true, rule) ?? 0)}</small>
                         )}

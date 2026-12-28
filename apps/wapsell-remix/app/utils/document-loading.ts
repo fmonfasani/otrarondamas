@@ -60,6 +60,8 @@ export interface DraftLine {
   /** D-DOC-07: what that printed quantity means in each format, and the units in the supplier's box. */
   cantidades?: QuantityMeanings;
   porBulto?: number | null;
+  /** The printed price was for the supplier's box and the cost is it split by the box. */
+  precioPorBulto?: boolean;
 }
 
 export interface DraftHeader {
@@ -348,6 +350,9 @@ export interface ReadLine extends MatchResult {
   cantidadIA?: number | null;
   porBulto?: number | null;
   cantidades?: QuantityMeanings;
+  /** Per base unit: the printed price, or the box price split when only that adds up (Delinter). */
+  costoUnitario?: number | null;
+  precioPorBulto?: boolean;
   precioUnitario: number | null;
   alicuotaIva: number | null;
   importe: number | null;
@@ -369,7 +374,7 @@ const decimal = (value: number) => String(value).replace('.', ',');
  */
 export function linesFromReading(reading: DocumentReading, firstKey: number): DraftLine[] {
   return reading.renglones.map((line, index) => {
-    const price = line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
+    const price = line.costoUnitario ?? line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
     return {
       ...emptyLine(firstKey + index),
       codigo: line.codigo ?? '',
@@ -383,6 +388,7 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       leido: line.cantidadTexto,
       cantidades: line.cantidades,
       porBulto: line.porBulto ?? null,
+      precioPorBulto: line.precioPorBulto ?? false,
     };
   });
 }
@@ -453,6 +459,7 @@ export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLi
       leido: line.leido,
       cantidades: line.cantidades,
       porBulto: line.porBulto,
+      precioPorBulto: line.precioPorBulto,
     };
   }
   return merged;

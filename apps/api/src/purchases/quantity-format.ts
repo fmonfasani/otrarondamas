@@ -137,3 +137,32 @@ export function unitsOf(
   if (first != null && values.every((v) => same(v, first))) return first;
   return fallback;
 }
+
+/** What a read line costs per base unit, and whether its printed price was for the whole box. */
+export interface UnitCost {
+  costo: number;
+  precioPorBulto: boolean;
+}
+
+/**
+ * The cost per base unit of a read line. Some suppliers print the price of the box and count loose
+ * units (Delinter: 6 units of «X12» at 38.164,04 make 19.082,02): when the line's amount only adds
+ * up with the price split by the box, that split is the cost. Otherwise the printed price is
+ * already per unit. Null without a price.
+ */
+export function unitCostOf(
+  units: number | null,
+  price: number | null,
+  amount: number | null,
+  porBulto: number | null,
+): UnitCost | null {
+  if (price === null) return null;
+  const perUnit = { costo: price, precioPorBulto: false };
+  if (!units || amount === null || !porBulto || porBulto < 2) return perUnit;
+  const close = (value: number) => Math.abs(value - amount) <= Math.max(1, amount * 0.01);
+  if (close(units * price)) return perUnit;
+  const split = price / porBulto;
+  return close(units * split)
+    ? { costo: Math.round(split * 10000) / 10000, precioPorBulto: true }
+    : perUnit;
+}

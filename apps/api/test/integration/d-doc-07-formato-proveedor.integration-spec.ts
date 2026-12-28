@@ -264,6 +264,8 @@ describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
       cantidad: 48,
       cantidadIA: 2,
       porBulto: 24,
+      costoUnitario: 100,
+      precioPorBulto: false,
     });
     expect(boxes.producto.id).toBe(sausages);
     expect(boxes.cantidades.BULTOS_PUNTO_UNIDADES).toEqual({ bultos: 2, sueltas: 0, unidades: 48 });

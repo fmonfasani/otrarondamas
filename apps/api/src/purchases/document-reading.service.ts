@@ -11,7 +11,7 @@ import { DocumentLoadingService } from './document-loading.service';
 import { MAX_SHEETS, SHEET_MAX_BYTES, sniffSheet } from './supplier-document-files.service';
 import { READING_INSTRUCTIONS, READING_SCHEMA, cleanReading } from './document-reading';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
-import { boxSizeFromDescription, quantityMeanings, unitsOf } from './quantity-format';
+import { boxSizeFromDescription, quantityMeanings, unitCostOf, unitsOf } from './quantity-format';
 
 const AI_TYPES = new Set<AiFileType>(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -96,12 +96,16 @@ export class DocumentReadingService {
           (product ? boxes.get(product.id) : undefined) ?? boxSizeFromDescription(line.descripcion);
         const cantidades = quantityMeanings(line.cantidadTexto, porBulto);
         const cantidad = unitsOf(cantidades, formato?.cantidad ?? null, line.cantidad);
+        // A box price over loose units (Delinter) becomes the cost of one unit.
+        const cost = unitCostOf(cantidad, line.precioUnitario, line.importe, porBulto);
         return {
           ...line,
           cantidad,
           cantidadIA: line.cantidad,
           porBulto,
           cantidades,
+          costoUnitario: cost?.costo ?? null,
+          precioPorBulto: cost?.precioPorBulto ?? false,
           ...matched[i],
         };
       }),
