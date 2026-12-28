@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-OFF-LOY-RED-001 (la «adenda OFF/LOY» del plan maestro, escrita como SSD completo) |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-OFL-01..07 **PENDIENTES** (§37.2). Respeta como aprobadas D-ATR-03 A («el código solo mide, por ahora; el descuento en una segunda etapa, por Ofertas») y OR-B4-046 D5 («los descuentos nunca se suman») |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-OFL-01..07 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Respeta como aprobadas D-ATR-03 A («el código solo mide, por ahora; el descuento en una segunda etapa, por Ofertas») y OR-B4-046 D5 («los descuentos nunca se suman») |
 | Fecha | 2026-12-21 |
 | Módulo | Extensión de `offers/` y `loyalty/` (EXISTENTES) para la Red |
 | Se usa en | **Ambos**: Panel (Mercadería → Ofertas) y tienda o mostrador (aplicar el cupón); App del creador (su cupón y sus premios) |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **Hallazgo:** no hay SPEC de Ofertas ni de Fidelización a los que agregar la adenda; se escribe como SSD completo. Ofertas, reglas de fidelización y el cálculo del mejor precio EXISTEN; los cupones son TO-BE. Es la «segunda etapa» que D-ATR-03 dejó para después |
+| 0.2 | 2026-12-28 | El Owner aprueba D-OFL con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -162,8 +163,8 @@ Verificado en `a4a2ebd`:
 | BR-OFL-002 | El cupón es un candidato más del mejor precio: nunca se suma a otros descuentos (D5) | PROPUESTO |
 | BR-OFL-003 | Solo un código ACTIVO de Atribución activa el cupón | PROPUESTO |
 | BR-OFL-004 | Usar el código siempre lo captura para Atribución, gane o no el cupón | PROPUESTO |
-| BR-OFL-005 | Tope de usos por código y por comprador, opcional (D-OFL-03) | PENDIENTE |
-| BR-OFL-006 | El premio en cupón es personal (el `User` ganador como comprador), de un solo uso y vence a los 90 días (D-OFL-04) | PENDIENTE |
+| BR-OFL-005 | Tope de usos por código y por comprador, opcional (D-OFL-03) | PROPUESTO (D-OFL-03 A, aprobada 2026-12-28) |
+| BR-OFL-006 | El premio en cupón es personal (el `User` ganador como comprador), de un solo uso y vence a los 90 días (D-OFL-04) | PROPUESTO (D-OFL-04 A, aprobada 2026-12-28) |
 | BR-OFL-007 | El premio en cupón no se atribuye (es autocompra del creador, BR-ATR-008) | PROPUESTO |
 | BR-OFL-008 | La línea guarda `origenPrecio = CUPON_CREADOR` y la oferta aplicada | PROPUESTO |
 
@@ -517,17 +518,17 @@ El premio personal guarda el `userId` del ganador; no se expone a terceros.
 
 Respeta como aprobadas: D-ATR-03 A (por ahora el código solo mide) y OR-B4-046 D5 (los descuentos no se suman).
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-OFL-01 | ¿Se activa la segunda etapa de D-ATR-03 (el código puede dar descuento)? | A) Sí, opcional por oferta, cuando Atribución esté en producción · B) No, el código solo mide | **A**, sin fecha: después de ATR |
-| D-OFL-02 | ¿Cómo convive con otros descuentos? | A) Como un candidato más del mejor precio (D5) · B) Se suma | **A** |
-| D-OFL-03 | ¿Topes de uso? | A) Opcionales: total y por comprador · B) Sin topes | **A** |
-| D-OFL-04 | ¿Cómo es el premio en cupón? | A) Oferta personal del sponsor para el `User` ganador, un uso, 90 días · B) Código genérico transferible | **A** |
-| D-OFL-05 | ¿Puntos de fidelización por comprar con código? | A) No · B) Sí | **A**: la fidelización hoy es por nivel, no por puntos |
-| D-OFL-06 | ¿Dónde se vincula la oferta al código? | A) En el formulario de Ofertas · B) En la tab Atribución del ítem Red | **A**: el descuento es una oferta |
-| D-OFL-07 | ¿Hace falta un SPEC de Ofertas y Fidelización? | A) Sí, abrir una fila en el backlog · B) No | **A**: hoy no tienen SPEC |
+| D-OFL-01 | ¿Se activa la segunda etapa de D-ATR-03 (el código puede dar descuento)? | A) Sí, opcional por oferta, cuando Atribución esté en producción · B) No, el código solo mide | **A — APROBADA 2026-12-28**, sin fecha: después de ATR |
+| D-OFL-02 | ¿Cómo convive con otros descuentos? | A) Como un candidato más del mejor precio (D5) · B) Se suma | **A — APROBADA 2026-12-28** |
+| D-OFL-03 | ¿Topes de uso? | A) Opcionales: total y por comprador · B) Sin topes | **A — APROBADA 2026-12-28** |
+| D-OFL-04 | ¿Cómo es el premio en cupón? | A) Oferta personal del sponsor para el `User` ganador, un uso, 90 días · B) Código genérico transferible | **A — APROBADA 2026-12-28** |
+| D-OFL-05 | ¿Puntos de fidelización por comprar con código? | A) No · B) Sí | **A — APROBADA 2026-12-28**: la fidelización hoy es por nivel, no por puntos |
+| D-OFL-06 | ¿Dónde se vincula la oferta al código? | A) En el formulario de Ofertas · B) En la tab Atribución del ítem Red | **A — APROBADA 2026-12-28**: el descuento es una oferta |
+| D-OFL-07 | ¿Hace falta un SPEC de Ofertas y Fidelización? | A) Sí, abrir una fila en el backlog · B) No | **A — APROBADA 2026-12-28**: hoy no tienen SPEC |
 
 ## 38. Matriz de trazabilidad
 

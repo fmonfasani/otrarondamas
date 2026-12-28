@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-BST-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-BST-01..08 **PENDIENTES** (§37.2). Hereda como aprobadas **D-RED-13 A** (solo desafíos por mérito, sin azar) y D-RED-02 A (Wapsell no mueve dinero) |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-BST-01..08 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobadas **D-RED-13 A** (solo desafíos por mérito, sin azar) y D-RED-02 A (Wapsell no mueve dinero) |
 | Fecha | 2026-12-21 |
 | Módulo | N10 `boost` (nuevo) |
 | Se usa en | **Ambos**: Panel (ítem Red, tab Impulsa, para el sponsor) y PWA del creador (desafíos) |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **No hay código AS-IS**: ni Impulsa ni sus fuentes (Atribución, Liquidaciones) están construidas. Todo es TO-BE. El plan maestro lo marca «Alta + legal»: este SSD deja el aspecto legal como decisión (D-BST-05) |
+| 0.2 | 2026-12-28 | El Owner aprueba D-BST con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -157,10 +158,10 @@ No hay proceso. Verificado en `a4a2ebd`:
 | ID | Regla | Estado |
 |---|---|---|
 | BR-BST-001 | Solo desafíos por mérito: el resultado sale de una métrica, nunca del azar (D-RED-13 A) | PROPUESTO (decisión aprobada) |
-| BR-BST-002 | La métrica del MVP es la venta neta atribuida en el negocio del sponsor durante el período (D-BST-02) | PENDIENTE |
+| BR-BST-002 | La métrica del MVP es la venta neta atribuida en el negocio del sponsor durante el período (D-BST-02) | PROPUESTO (D-BST-02 A, aprobada 2026-12-28) |
 | BR-BST-003 | Las autocompras no cuentan (BR-ATR-008) | PROPUESTO |
 | BR-BST-004 | Las bases no cambian una vez publicado el desafío | PROPUESTO |
-| BR-BST-005 | Los resultados quedan firmes 14 días después del cierre, para absorber anulaciones y devoluciones (D-BST-07) | PENDIENTE |
+| BR-BST-005 | Los resultados quedan firmes 14 días después del cierre, para absorber anulaciones y devoluciones (D-BST-07) | PROPUESTO (D-BST-07 A, aprobada 2026-12-28) |
 | BR-BST-006 | Empate: gana quien alcanzó primero el valor final | PROPUESTO |
 | BR-BST-007 | Solo participa un creador inscripto, con CREADOR ACTIVA y 18 años | PROPUESTO |
 | BR-BST-008 | El premio en dinero se registra en Liquidaciones y lo paga el sponsor por fuera (D-RED-02 A, D-STL-06) | PROPUESTO |
@@ -567,18 +568,18 @@ El tablero muestra alias, nunca nombre ni datos de compradores.
 
 Heredadas y aprobadas: **D-RED-13 A**, **D-RED-02 A**.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-BST-01 | ¿Quién puede ser sponsor? | A) Comercios que la plataforma habilita · B) Cualquier comercio | **A** |
-| D-BST-02 | ¿Qué métricas hay en el MVP? | A) Solo ventas netas atribuidas en el negocio del sponsor · B) También métricas sociales (fueguitos, seguidores) | **A**: las sociales se inflan fácil |
-| D-BST-03 | ¿Quién ve el tablero? | A) Inscriptos: su posición y los primeros 10 por alias; el sponsor, todo · B) Público | **A** |
-| D-BST-04 | ¿Qué premios? | A) Dinero (registrado en Liquidaciones), producto o cupón · B) Solo producto o cupón | **A**, con D-RED-02 A |
-| D-BST-05 | ¿Cómo se cubre lo legal? | A) Plantilla de bases revisada por un asesor antes de programar, aceptación por versión y revisión de plataforma por desafío · B) Texto libre del sponsor | **A**; necesita consulta legal antes de la Etapa 5 |
-| D-BST-06 | ¿Cómo se desempata? | A) Quien llegó primero al valor final · B) Se reparte el premio | **A** |
-| D-BST-07 | ¿Cuándo quedan firmes los resultados? | A) 14 días después del cierre · B) Al cierre | **A** |
-| D-BST-08 | ¿Cómo se participa? | A) Inscripción explícita · B) Automática para todos los creadores con código | **A** |
+| D-BST-01 | ¿Quién puede ser sponsor? | A) Comercios que la plataforma habilita · B) Cualquier comercio | **A — APROBADA 2026-12-28** |
+| D-BST-02 | ¿Qué métricas hay en el MVP? | A) Solo ventas netas atribuidas en el negocio del sponsor · B) También métricas sociales (fueguitos, seguidores) | **A — APROBADA 2026-12-28**: las sociales se inflan fácil |
+| D-BST-03 | ¿Quién ve el tablero? | A) Inscriptos: su posición y los primeros 10 por alias; el sponsor, todo · B) Público | **A — APROBADA 2026-12-28** |
+| D-BST-04 | ¿Qué premios? | A) Dinero (registrado en Liquidaciones), producto o cupón · B) Solo producto o cupón | **A — APROBADA 2026-12-28**, con D-RED-02 A |
+| D-BST-05 | ¿Cómo se cubre lo legal? | A) Plantilla de bases revisada por un asesor antes de programar, aceptación por versión y revisión de plataforma por desafío · B) Texto libre del sponsor | **A — APROBADA 2026-12-28**; necesita consulta legal antes de la Etapa 5 |
+| D-BST-06 | ¿Cómo se desempata? | A) Quien llegó primero al valor final · B) Se reparte el premio | **A — APROBADA 2026-12-28** |
+| D-BST-07 | ¿Cuándo quedan firmes los resultados? | A) 14 días después del cierre · B) Al cierre | **A — APROBADA 2026-12-28** |
+| D-BST-08 | ¿Cómo se participa? | A) Inscripción explícita · B) Automática para todos los creadores con código | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-STL-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-STL-01..08 **PENDIENTES** (§37.2). Hereda como aprobada **D-RED-02 A**: Wapsell no mueve dinero de terceros, solo registra |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-STL-01..08 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobada **D-RED-02 A**: Wapsell no mueve dinero de terceros, solo registra |
 | Fecha | 2026-12-21 |
 | Módulo | N5 `network-settlements` (nuevo) |
 | Se usa en | **Ambos**: Panel (ítem Red, tab Liquidaciones) y PWA de la persona (modo creador, Mis cobros) |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **No hay código AS-IS**: ni este módulo ni sus dos fuentes (Colaboraciones y Atribución) están construidos. Todo es TO-BE. El backlog lo daba por bloqueado por D-RED-02; esa decisión ya está tomada (A), así que este SSD diseña la versión «solo registra» |
+| 0.2 | 2026-12-28 | El Owner aprueba D-STL con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 B, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -157,9 +158,9 @@ No hay proceso. Verificado en `a4a2ebd`:
 | ID | Regla | Estado |
 |---|---|---|
 | BR-STL-001 | Wapsell no mueve dinero: ninguna acción crea `Pago`, cobro de Mercado Pago ni `MovimientoCaja` (D-RED-02 A) | PROPUESTO (decisión aprobada) |
-| BR-STL-002 | Una liquidación por par comercio–creador y mes (D-STL-01) | PENDIENTE |
+| BR-STL-002 | Una liquidación por par comercio–creador y mes (D-STL-01) | PROPUESTO (D-STL-01 B, aprobada 2026-12-28) |
 | BR-STL-003 | El honorario fijo entra en el mes en que el acuerdo se cumple (`AgreementFulfilled`) | PROPUESTO |
-| BR-STL-004 | El porcentaje se aplica sobre el monto neto atribuido (ventas − reversiones) dentro de la ventana del acuerdo (D-STL-02) | PENDIENTE |
+| BR-STL-004 | El porcentaje se aplica sobre el monto neto atribuido (ventas − reversiones) dentro de la ventana del acuerdo (D-STL-02) | PROPUESTO (D-STL-02 A, aprobada 2026-12-28) |
 | BR-STL-005 | Un mes cerrado no cambia: las reversiones tardías entran como línea negativa en el mes abierto | PROPUESTO |
 | BR-STL-006 | Cada línea es única por su origen (`event_id` o clave de origen) | PROPUESTO |
 | BR-STL-007 | Un ajuste manual exige motivo de 10 a 300 caracteres y queda visible para el creador | PROPUESTO |
@@ -567,18 +568,18 @@ Sin datos bancarios ni de compradores en tablas ni eventos.
 
 Heredada y aprobada: **D-RED-02 A**.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-STL-01 | ¿Cuál es la unidad de la liquidación? | A) Por acuerdo, al cerrarse · B) Por par comercio–creador y mes, con líneas por acuerdo | **B**: una sola cuenta por relación |
-| D-STL-02 | ¿Base del porcentaje? | A) Monto neto atribuido del mes dentro de la ventana del acuerdo · B) Monto bruto sin reversiones | **A** (coincide con el tablero de ATR) |
-| D-STL-03 | ¿Quién confirma el pago? | A) El comercio informa y el creador confirma · B) Solo el comercio | **A** |
-| D-STL-04 | ¿Disputas? | A) El creador informa «no recibido» con motivo y se abre el chat; sin arbitraje · B) La plataforma media | **A** (B implica asumir responsabilidad sobre dinero ajeno) |
-| D-STL-05 | ¿Facturas del creador? | A) Campo opcional con el número de comprobante · B) Nada | **A** |
-| D-STL-06 | ¿Premios de Impulsa? | A) Se registran acá como línea PREMIO del sponsor al ganador · B) Impulsa lleva su propia cuenta | **A**: un solo lugar para el dinero de terceros |
-| D-STL-07 | ¿Qué detalle ve el creador de las ventas? | A) Monto por día · B) Cada venta con su número | **A** (BR-ATR-013) |
-| D-STL-08 | ¿Permisos? | A) `SETTLEMENTS_VIEW` (OWNER, ADMIN, ENCARGADO_LOCAL) y `SETTLEMENTS_MANAGE` (OWNER, ADMIN) · B) Reusar `CREATORS_MANAGE` | **A** |
+| D-STL-01 | ¿Cuál es la unidad de la liquidación? | A) Por acuerdo, al cerrarse · B) Por par comercio–creador y mes, con líneas por acuerdo | **B — APROBADA 2026-12-28**: una sola cuenta por relación |
+| D-STL-02 | ¿Base del porcentaje? | A) Monto neto atribuido del mes dentro de la ventana del acuerdo · B) Monto bruto sin reversiones | **A — APROBADA 2026-12-28** (coincide con el tablero de ATR) |
+| D-STL-03 | ¿Quién confirma el pago? | A) El comercio informa y el creador confirma · B) Solo el comercio | **A — APROBADA 2026-12-28** |
+| D-STL-04 | ¿Disputas? | A) El creador informa «no recibido» con motivo y se abre el chat; sin arbitraje · B) La plataforma media | **A — APROBADA 2026-12-28** (B implica asumir responsabilidad sobre dinero ajeno) |
+| D-STL-05 | ¿Facturas del creador? | A) Campo opcional con el número de comprobante · B) Nada | **A — APROBADA 2026-12-28** |
+| D-STL-06 | ¿Premios de Impulsa? | A) Se registran acá como línea PREMIO del sponsor al ganador · B) Impulsa lleva su propia cuenta | **A — APROBADA 2026-12-28**: un solo lugar para el dinero de terceros |
+| D-STL-07 | ¿Qué detalle ve el creador de las ventas? | A) Monto por día · B) Cada venta con su número | **A — APROBADA 2026-12-28** (BR-ATR-013) |
+| D-STL-08 | ¿Permisos? | A) `SETTLEMENTS_VIEW` (OWNER, ADMIN, ENCARGADO_LOCAL) y `SETTLEMENTS_MANAGE` (OWNER, ADMIN) · B) Reusar `CREATORS_MANAGE` | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

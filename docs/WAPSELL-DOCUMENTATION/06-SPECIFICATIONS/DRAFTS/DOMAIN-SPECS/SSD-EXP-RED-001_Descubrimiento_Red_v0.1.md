@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-EXP-RED-001 (la «adenda EXP» del plan maestro, escrita como SSD completo) |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-EXP-01..06 **PENDIENTES** (§37.2). Hereda D-RED-01, 04 y 05 |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-EXP-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda D-RED-01, 04 y 05 |
 | Fecha | 2026-12-21 |
 | Módulo | Extensión de `explorer/` (EXISTENTE) para la Red |
 | Se usa en | **App Cliente** (búsqueda de la Red). El panel ya tiene su búsqueda de creadores (SSD-CRE-001) y no cambia |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **Hallazgo:** Explorar existe y funciona, pero **no tiene SPEC propio**, así que esta «adenda» no tiene a qué agregarse. Se escribe como SSD completo: describe Explorar AS-IS solo como base y propone como TO-BE la búsqueda de personas, creadores y publicaciones |
+| 0.2 | 2026-12-28 | El Owner aprueba D-EXP con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 B, 02 A, 03 B, 04 A, 05 A, 06 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -155,9 +156,9 @@ Verificado en `a4a2ebd`:
 | BR-EXP-001 | Solo aparecen perfiles PUBLICO y ACTIVO (R-RED-005) | PROPUESTO (la regla EXISTE en el directorio de creadores) |
 | BR-EXP-002 | Un creador aparece solo con vidriera PUBLICADA y CREADOR ACTIVA | EXISTENTE en el directorio; PROPUESTO para personas |
 | BR-EXP-003 | Una publicación aparece solo PUBLICADA y con autor público | PROPUESTO |
-| BR-EXP-004 | Orden por coincidencia de texto y después por recencia; sin popularidad (D-EXP-02) | PENDIENTE |
+| BR-EXP-004 | Orden por coincidencia de texto y después por recencia; sin popularidad (D-EXP-02) | PROPUESTO (D-EXP-02 A, aprobada 2026-12-28) |
 | BR-EXP-005 | Se usan las reglas de texto de `explorer-search.ts`, sin copiarlas | PROPUESTO |
-| BR-EXP-006 | Las búsquedas de personas no se guardan con el término (D-EXP-04) | PENDIENTE |
+| BR-EXP-006 | Las búsquedas de personas no se guardan con el término (D-EXP-04) | PROPUESTO (D-EXP-04 A, aprobada 2026-12-28) |
 | BR-EXP-007 | Quien bloqueó a otra persona no le aparece (cuando existan bloqueos entre personas) | PROPUESTO |
 | BR-EXP-008 | Página de 20; nunca más de 200 resultados por búsqueda | PROPUESTO |
 
@@ -487,16 +488,16 @@ No audita búsquedas individuales. Los contadores diarios son la única traza.
 
 Heredadas y aprobadas: D-RED-01 A (área separada), 04, 05.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-EXP-01 | ¿Dónde se busca en la Red? | A) En la pantalla Buscar de compras, con tabs nuevas · B) Un buscador propio dentro del área de la Red | **B**: respeta D-RED-01 y no toca la App de compras |
-| D-EXP-02 | ¿Cómo se ordena? | A) Coincidencia de texto y después recencia · B) Popularidad (seguidores, fueguitos) | **A**: sin puntajes sobre personas |
-| D-EXP-03 | ¿La página de una tienda muestra «creadores que la recomiendan»? | A) Sí, con acuerdo aceptado y permiso del creador · B) No en esta etapa | **B** |
-| D-EXP-04 | ¿Se guardan los términos de búsqueda de personas? | A) No: solo contadores diarios por tab · B) Sí, como los de productos | **A**: un nombre buscado es dato personal |
-| D-EXP-05 | ¿Se puede buscar personas sin sesión? | A) No · B) Sí | **A** |
-| D-EXP-06 | Explorar no tiene SPEC | A) Abrir una fila nueva en el backlog para SPEC-EXP-001 (marketplace AS-IS) · B) Dejarlo documentado solo acá | **A** |
+| D-EXP-01 | ¿Dónde se busca en la Red? | A) En la pantalla Buscar de compras, con tabs nuevas · B) Un buscador propio dentro del área de la Red | **B — APROBADA 2026-12-28**: respeta D-RED-01 y no toca la App de compras |
+| D-EXP-02 | ¿Cómo se ordena? | A) Coincidencia de texto y después recencia · B) Popularidad (seguidores, fueguitos) | **A — APROBADA 2026-12-28**: sin puntajes sobre personas |
+| D-EXP-03 | ¿La página de una tienda muestra «creadores que la recomiendan»? | A) Sí, con acuerdo aceptado y permiso del creador · B) No en esta etapa | **B — APROBADA 2026-12-28** |
+| D-EXP-04 | ¿Se guardan los términos de búsqueda de personas? | A) No: solo contadores diarios por tab · B) Sí, como los de productos | **A — APROBADA 2026-12-28**: un nombre buscado es dato personal |
+| D-EXP-05 | ¿Se puede buscar personas sin sesión? | A) No · B) Sí | **A — APROBADA 2026-12-28** |
+| D-EXP-06 | Explorar no tiene SPEC | A) Abrir una fila nueva en el backlog para SPEC-EXP-001 (marketplace AS-IS) · B) Dejarlo documentado solo acá | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

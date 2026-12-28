@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-ATR-001. El archivo conserva el nombre `SSD-ATR-001_Atribucion_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. D-ATR-01..07 **APROBADAS por el Owner el 2026-12-17** (opción recomendada; sin cambios en esta versión). Nuevas D-ATR-08..11 **PENDIENTES** (§37.2) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. D-ATR-01..07 **APROBADAS por el Owner el 2026-12-17** (opción recomendada; sin cambios en esta versión). Nuevas D-ATR-08..11 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía |
 | Fecha | 2026-12-19 |
 | Módulo | N4 `attribution` (nuevo) |
 | Se usa en | **Ambos**: Panel (ítem Red, tab Atribución; campo en Ventas) y PWA de la persona y la tienda (modo creador; captura en el checkout) |
@@ -23,6 +23,7 @@
 |---|---|---|
 | 0.1 | 2026-12-17 | SSD de 18 secciones (#584): modelo, reglas, flujos, contratos, vistas ATR-V01..V05 y decisiones D-ATR-01..07, aprobadas ese día |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS reverificado (la tienda crea el pedido recién al cerrar el checkout pagado; el ítem Red del panel ya existe con Creadores y Favoritos; los creadores pueden bloquear comercios; las devoluciones terminan en `PROCESADA`), 7 vistas con mapa y estados, Process Intelligence A–G, Mermaid, 2 BPMN y decisiones nuevas D-ATR-08..11. Las decisiones aprobadas y el modelo PROPUESTO no cambian |
+| 0.3 | 2026-12-28 | El Owner aprueba D-ATR con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 08 A, 09 A, 10 A, 11 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -195,13 +196,13 @@ Relación: con Ventas, Checkout y Devoluciones, Atribución es **conformista** c
 | BR-ATR-008 | **Autocompra**: si el comprador de la venta es el mismo `User` que el creador, no se atribuye; se registra en PI como `AttributionRejected(SELF)` | PROPUESTO (aprobado) |
 | BR-ATR-009 | `montoAtribuido` = total de productos de la venta, **sin envío** y neto de descuentos (OR-B4-054, D-ATR-04) | PROPUESTO (aprobado) |
 | BR-ATR-010 | `SaleVoided` → ajuste por el total atribuido; la atribución pasa a `REVERTIDA` | PROPUESTO (aprobado) |
-| BR-ATR-011 | Devolución → ajuste proporcional a lo devuelto, al llegar al estado que fije D-ATR-11 | PROPUESTO (aprobado; estado PENDIENTE) |
+| BR-ATR-011 | Devolución → ajuste proporcional a lo devuelto, al llegar al estado que fije D-ATR-11 | PROPUESTO (aprobado; el estado es PROCESADA por D-ATR-11 A, aprobada 2026-12-28) |
 | BR-ATR-012 | Pausar o dar de baja un código no toca atribuciones pasadas; solo deja de capturar nuevas. Una captura hecha con el código activo se respeta aunque el código se pause antes de la entrega | PROPUESTO (aprobado) |
 | BR-ATR-013 | El creador ve fecha, monto atribuido y estado; **nunca** nombre, email, dirección ni los productos que compró una persona (D-ATR-05) | PROPUESTO (aprobado) |
 | BR-ATR-014 | Si el código se pausa porque el creador suspendió su capacidad (SSD-PRF-001), deja de capturar al instante | PROPUESTO (aprobado) |
 | BR-ATR-015 | Un pedido que el comprador paga al recibir cuenta igual: se atribuye al nacer la venta, sin importar el medio (D-ATR-06). Hoy todo pedido de la tienda nace pago por Mercado Pago (§11) | PROPUESTO (aprobado) |
-| BR-ATR-016 | La captura de la tienda se guarda al abrir el checkout y pasa al pedido en la misma transacción que lo crea (D-ATR-08) | PENDIENTE |
-| BR-ATR-017 | Un comercio que el creador bloqueó no puede proponerle códigos (D-ATR-09) | PENDIENTE |
+| BR-ATR-016 | La captura de la tienda se guarda al abrir el checkout y pasa al pedido en la misma transacción que lo crea (D-ATR-08) | PROPUESTO (D-ATR-08 A, aprobada 2026-12-28) |
+| BR-ATR-017 | Un comercio que el creador bloqueó no puede proponerle códigos (D-ATR-09) | PROPUESTO (D-ATR-09 A, aprobada 2026-12-28) |
 
 ## 17. Validaciones y excepciones
 
@@ -724,14 +725,14 @@ Todos los campos nuevos son opcionales: ninguna pantalla ni cliente actual se ro
 | D-ATR-06 | ¿Cuenta un pedido que el comprador paga en efectivo al recibirlo? | A) Sí: se atribuye al nacer la venta, sin importar el medio · B) Solo pagos online | **A** |
 | D-ATR-07 | ¿El link guarda el código en el navegador del comprador? | A) Sí, cookie propia por negocio, 7 días, informada en la política de privacidad · B) Solo si el comprador está logueado · C) No guardar; solo el código escrito | **A** |
 
-**Nuevas, PENDIENTES** (salen de la reverificación del AS-IS):
+**Nuevas, APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC); salen de la reverificación del AS-IS. La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-ATR-08 | ¿Dónde vive el código de la tienda hasta que existe el pedido? (el pedido nace en `closeCheckout`, que llama el pago de Mercado Pago y no el navegador) | Captura con `origenTipo = CHECKOUT` al abrir el checkout; `closeCheckout` la pasa a `PEDIDO` en su misma TX. `CheckoutPedido` no cambia | Columna opcional `codigoAtribucion` en `CheckoutPedido` | Capturar solo en el pedido | **A** (no toca tablas del ERP; C pierde el código porque el cierre no tiene la cookie) |
-| D-ATR-09 | ¿Qué pasa si el creador bloqueó al comercio? | No se le puede proponer código y sus códigos en ese comercio pasan a `BAJA` | No se le puede proponer; los activos siguen | Ignorar el bloqueo | **A** (respeta su decisión, igual que D-ATR-01) |
-| D-ATR-10 | ¿Se captura el código en el checkout que arma el comercio en el chat? | No por ahora; solo tienda web y mostrador | Sí, el comercio escribe el código al armar el carrito | — | **A** (primera etapa; B cuando se mida el uso del chat) |
-| D-ATR-11 | ¿En qué estado de la devolución se descuenta la atribución? | `PROCESADA` (cuando la devolución terminó) | `RECIBIDA` (llegó la mercadería) | `AUTORIZADA` | **A** (es el último estado; v0.1 decía «completada», que no existe) |
+| D-ATR-08 | ¿Dónde vive el código de la tienda hasta que existe el pedido? (el pedido nace en `closeCheckout`, que llama el pago de Mercado Pago y no el navegador) | Captura con `origenTipo = CHECKOUT` al abrir el checkout; `closeCheckout` la pasa a `PEDIDO` en su misma TX. `CheckoutPedido` no cambia | Columna opcional `codigoAtribucion` en `CheckoutPedido` | Capturar solo en el pedido | **A — APROBADA 2026-12-28** (no toca tablas del ERP; C pierde el código porque el cierre no tiene la cookie) |
+| D-ATR-09 | ¿Qué pasa si el creador bloqueó al comercio? | No se le puede proponer código y sus códigos en ese comercio pasan a `BAJA` | No se le puede proponer; los activos siguen | Ignorar el bloqueo | **A — APROBADA 2026-12-28** (respeta su decisión, igual que D-ATR-01) |
+| D-ATR-10 | ¿Se captura el código en el checkout que arma el comercio en el chat? | No por ahora; solo tienda web y mostrador | Sí, el comercio escribe el código al armar el carrito | — | **A — APROBADA 2026-12-28** (primera etapa; B cuando se mida el uso del chat) |
+| D-ATR-11 | ¿En qué estado de la devolución se descuenta la atribución? | `PROCESADA` (cuando la devolución terminó) | `RECIBIDA` (llegó la mercadería) | `AUTORIZADA` | **A — APROBADA 2026-12-28** (es el último estado; v0.1 decía «completada», que no existe) |
 
 ## 38. Matriz de trazabilidad
 
