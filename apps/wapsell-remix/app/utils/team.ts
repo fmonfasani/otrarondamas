@@ -116,6 +116,9 @@ const MISSING: Record<string, string> = {
   licenciaConducir: 'licencia de conducir',
   'documento:ANTECEDENTES_PENALES': 'certificado de antecedentes penales',
   'documento:CONSTANCIA_CUIL': 'constancia de CUIL',
+  // D-ORG-02 A: an expired document has to be renewed before approving.
+  'documento:ANTECEDENTES_PENALES:vencido': 'certificado de antecedentes penales nuevo (el anterior venció)',
+  'documento:CONSTANCIA_CUIL:vencido': 'constancia de CUIL nueva (la anterior venció)',
 };
 
 /** "Le falta: DNI, teléfono y constancia de CUIL." from the API's `faltantes`. */
