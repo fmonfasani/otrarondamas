@@ -1561,6 +1561,19 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-doc-load__photo-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-doc-load__ai { display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
 .ws-doc-load__ai small { font-size: 12px; color: var(--text-secondary); }
+
+/* D-PROC-11 / PROC-V08: a supplier's price list, its columns and its review, one card per row. */
+.ws-price-list__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-12); }
+.ws-price-list__rows { display: flex; flex-direction: column; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.ws-price-list__row { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-price-list__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); overflow-wrap: anywhere; }
+.ws-price-list__price { margin: 0; font-size: 16px; font-weight: 600; }
+.ws-price-list__price small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.ws-price-list__price small.ws-price-list__big { color: var(--tone-red-fg); font-weight: 600; }
+.ws-price-list__order { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); min-width: 0; }
+.ws-price-list__order .ws-field { flex: 1 1 min(220px, 100%); }
+.ws-price-list__recent { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.ws-price-list__recent li { display: flex; justify-content: space-between; gap: var(--space-12); min-width: 0; overflow-wrap: anywhere; }
 .ws-doc-load__create { display: grid; gap: var(--space-4); margin-top: var(--space-8); padding: var(--space-8); border: 1px solid var(--border-default); border-radius: 8px; }
 .ws-doc-load__inline-check { display: flex; align-items: center; gap: var(--space-4); font-size: 12px; }
 .ws-check small { color: var(--text-secondary); font-size: 12px; }

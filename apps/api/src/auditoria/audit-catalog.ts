@@ -118,6 +118,7 @@ export type AuditAction =
   | 'COMPRA_RECIBIDA'
   | 'PAGO_PROVEEDOR'
   | 'DEVOLUCION_PROVEEDOR'
+  | 'LISTA_PROVEEDOR_APLICADA'
   | 'DOCUMENTO_PROVEEDOR_CARGADO'
   | 'DOCUMENTO_PROVEEDOR_ADJUNTO';
 
@@ -174,6 +175,11 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   COMPRA_RECIBIDA: { tema: 'compras', nombre: 'Recibió mercadería de una compra' },
   PAGO_PROVEEDOR: { tema: 'compras', nombre: 'Registró un pago a un proveedor' },
   DEVOLUCION_PROVEEDOR: { tema: 'compras', nombre: 'Devolvió mercadería a un proveedor' },
+  // D-PROC-11 / D-PROC-17: a supplier's price list applied to its costs.
+  LISTA_PROVEEDOR_APLICADA: {
+    tema: 'compras',
+    nombre: 'Aplicó la lista de precios de un proveedor',
+  },
   DOCUMENTO_PROVEEDOR_CARGADO: {
     tema: 'compras',
     nombre: 'Cargó una factura, remito o nota de un proveedor',
