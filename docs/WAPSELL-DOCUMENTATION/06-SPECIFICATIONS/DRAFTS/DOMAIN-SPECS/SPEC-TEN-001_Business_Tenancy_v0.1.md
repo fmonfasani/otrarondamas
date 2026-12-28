@@ -7,20 +7,21 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-TEN-001. El archivo conserva el nombre `SPEC-TEN-001_Business_Tenancy_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Versión | 0.3 (reconciliación AS-IS y tenancy) — sucede a 0.2 |
 | Estado | **DRAFT**. Decisiones nuevas D-TEN-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-009, OR-B4-042 y OR-B4-044 (alta de negocios desde la plataforma solo con MFA), OR-B4-045 (alta pública de un negocio propio), OR-B4-046 regla 3 (ocultar sin stock), OR-B4-051 regla 1 (descuentos por medio de pago), OR-B4-054 (envío y retiro), ADR-IDN-014 (negocio interno de Wapsell), ADR-DAT-019 (cliente del sistema), `businessId` siempre (Owner, 2026-12-13) |
-| Fecha | 2026-12-19 |
+| Fecha | 2026-12-28 |
 | Dominio | Business & Tenancy |
 | Se usa en | **Panel** (Ajustes, Tu marca) y, por debajo, en toda la API (contexto del negocio) |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (usuario, membresía y rol), PLT (alta desde la plataforma), ORG (equipo), Integraciones (Georef para la ubicación, ARCA para el CUIT) |
-| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| AS-IS verificado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 |
 | BPMN | [`SSD-TEN-001-bpmn/`](SSD-TEN-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (Business, BusinessProfile, BusinessSetting, BusinessDomain) y ciclo PENDING → ACTIVE → SUSPENDED → CLOSED |
-| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
+| 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida general, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
+| 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se documentan los campos de suspensión por moderación OR-B4-065, el límite de BusinessContext V1 y la coexistencia del selector legacy basado en UserEmpresa. No modifica código ni schema |
 
 ## 2. Resumen ejecutivo
 
@@ -28,10 +29,10 @@ Negocios responde tres preguntas: **qué es un negocio en Wapsell**, **cómo nac
 
 Analogía: el negocio es el departamento de un edificio. Tiene su llave (el `businessId`), su portero que no deja pasar a nadie de otro piso (RLS) y su placa en la puerta (nombre, dirección, marca).
 
-Dónde está hoy (verificado en `26c3d9f`):
-- **La tabla es `Empresa`** (renombre a Business en curso): `nombre` y `slug` únicos, `handle` único opcional, `configuracion` en JSON, `interno` para el negocio de Wapsell, `pedidosPausadosHasta` y los campos del CUIT. **No tiene estado de ciclo de vida**: no hay activo, suspendido ni cerrado.
+Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28):
+- **La tabla es `Empresa`**: `nombre` y `slug` únicos, `handle` único opcional, `configuracion` JSON, `interno`, `pedidosPausadosHasta` y campos del CUIT. Tiene además `suspendidaAt` y `suspensionMotivo` por OR-B4-065: suspensión de moderación que detiene tienda/productos/nuevos pedidos, pero no equivale al estado general de ciclo de vida `ACTIVO/SUSPENDIDO/CERRADO`, que sigue PROPUESTO.
 - **Alta:** pública con email o Google (OR-B4-045, hasta 20 por hora en total) o desde la plataforma por un administrador con MFA (OR-B4-042, 423 sin MFA). Las dos usan `createBusinessWithOwner`: negocio, caja, usuario Owner con legajo aprobado, `User`, membresía Owner activa.
-- **Contexto:** `BusinessContextService` toma la única membresía activa del usuario; con dos, falla («fuera de V1»). Nunca se toma el negocio de un parámetro del cliente.
+- **Contexto:** el `BusinessContextService` nuevo resuelve `User` → `Membership` y falla cerrado si no hay una activa o hay más de una. El módulo declara que esta vía se consume en nuevas superficies; el ERP legacy mantiene `AuthenticatedUser/empresaId`. Además, `AuthService.switchBusiness` sigue usando `Usuario.UserEmpresa`; no confundir ambos caminos.
 - **Ajustes** (`/negocio`, `/negocio/precios`, `/negocio/ubicacion`, `/negocio/envios`, `/negocio/marca`): contacto, horario como texto, ocultar sin stock, aparecer en el explorador, descuentos por medio de pago, ubicación con Georef, envío y retiro, paleta, logo y pie de comprobantes.
 - **Restos sin uso:** `BusinessMiddleware` busca el negocio por `handle` en `businesses/:handle/api/*`, pero no hay rutas ahí; `/tenants/my-empresas` no lo llama la App.
 
@@ -51,7 +52,7 @@ Wapsell es multi-negocio desde la base: cada almacén ve solo lo suyo. El Owner 
 
 ## 5. Alcance funcional y exclusiones
 
-**Incluye:** el negocio y su identidad; alta; contexto del negocio en cada pedido a la API; ajustes del negocio (contacto, tienda, precios por medio de pago, ubicación, envíos, marca); pausa de pedidos online (la escribe Pedidos sobre `Empresa`).
+**Incluye:** el negocio y su identidad; alta; contexto del negocio en los flujos que consumen `BusinessContextService` (no afirmar que toda la API legacy ya migró); ajustes del negocio (contacto, tienda, precios por medio de pago, ubicación, envíos, marca); pausa de pedidos online (la escribe Pedidos sobre `Empresa`).
 
 **Excluye:** planes, soporte y métricas de la plataforma (SPEC-PLT-001); equipo e invitaciones (SPEC-ORG-001); usuarios, membresías y roles (SPEC-IAM-001); perfil fiscal del emisor (SPEC-BIL-001); CUIT (lo usa BIL; sus reglas viven en `arca/`); catálogo y precios de lista (SPEC-CAT-001).
 
@@ -234,7 +235,7 @@ classDiagram
 
 ## 19. Modelo de datos conceptual y lógico
 
-- **EXISTENTE:** `Empresa` (`id`, `nombre` único, `handle` único opcional, `slug` único, `configuracion` JSON, `interno`, `pedidosPausadosHasta`, campos del CUIT, fechas). Las tablas de los dominios cuelgan por `businessId`; algunas conservan `empresaId` heredado (fase 6 del renombre, pendiente y con aprobación del Owner).
+- **EXISTENTE:** `Empresa` (`id`, `nombre` único, `handle` único opcional, `slug` único, `configuracion` JSON, `interno`, `pedidosPausadosHasta`, campos del CUIT, `suspendidaAt` y `suspensionMotivo` de OR-B4-065, fechas). La suspensión por moderación no es el ciclo de vida general del Business. Las tablas de los dominios cuelgan por `businessId`; algunas conservan `empresaId` heredado (fase 6 del renombre, pendiente y con aprobación del Owner).
 - **PROPUESTO:** `estado` y fechas de suspensión y cierre (D-TEN-01, D-TEN-02); horario estructurado (D-TEN-05); versión del esquema de `configuracion` (D-TEN-04).
 
 ## 20. ERD y diccionario de datos
@@ -257,11 +258,13 @@ erDiagram
 | `configuracion` | JSON | Claves de varios dominios; sin esquema | EXISTENTE (D-TEN-04) |
 | `interno` | booleano | ADR-IDN-014 | EXISTENTE |
 | `pedidosPausadosHasta` | fecha | Pausa de pedidos online | EXISTENTE |
-| `estado` | enum | `ACTIVO`, `SUSPENDIDO`, `CERRADO` | PROPUESTO |
+| `suspendidaAt` | fecha nullable | Suspensión por moderación OR-B4-065; detiene tienda/productos/nuevos pedidos | EXISTENTE |
+| `suspensionMotivo` | texto nullable | Motivo de suspensión por moderación; no expone quién reportó | EXISTENTE |
+| `estado` | enum | `ACTIVO`, `SUSPENDIDO`, `CERRADO` (ciclo de vida general) | PROPUESTO |
 
 ## 21. Estados y transiciones
 
-### 21.1 Negocio (PROPUESTO, D-TEN-01 y D-TEN-02; hoy no hay estado)
+### 21.1 Negocio (ciclo de vida general PROPUESTO, D-TEN-01 y D-TEN-02; existe suspensión por moderación OR-B4-065)
 
 ```mermaid
 stateDiagram-v2

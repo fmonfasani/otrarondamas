@@ -7,20 +7,21 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-ORG-001. El archivo conserva el nombre `SPEC-ORG-001_Organization_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
+| Versión | 0.3 (reconciliación AS-IS y expediente) — sucede a 0.2 |
 | Estado | **DRAFT**. Decisiones nuevas D-ORG-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-001, ADR-014, OR-B4-006, OR-B4-027, OR-B4-059 (verificación de identidad con ARCA), OR-B4-060 (rechazo con motivo), RF-17 (legajo por rol, `docs/spec-login-roles.md`), la decisión de guardar documentos en el disco del servidor fuera del webroot y D-UI-05 A (pantallas de formulario) |
-| Fecha | 2026-12-19 |
+| Fecha | 2026-12-28 |
 | Dominio | Organization |
 | Se usa en | **Panel**: Equipo y Mi legajo |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (membresías, invitaciones, roles), ARCA (padrón A13), CASH (PIN de caja), CUS (legajo del mayorista), Auditoría |
-| AS-IS verificado | `origin/main` `26c3d9f`, 2026-12-19 |
+| AS-IS verificado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 |
 | BPMN | [`SSD-ORG-001-bpmn/`](SSD-ORG-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (legajo por rol, documentos sensibles, verificación de identidad con ARCA, aprobación y rechazo, bloqueo de operación con legajo pendiente, pantalla Equipo), 2 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-ORG-01..09` |
+| 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se actualiza baseline, se distingue la cadencia del worker ARCA de la ventana de reintento y se revalida el alcance de ApprovedDossierGuard. No modifica código ni schema |
 
 ## 2. Resumen ejecutivo
 
@@ -28,12 +29,12 @@ Organización responde tres preguntas: **quién trabaja en el negocio**, **si su
 
 Analogía: es la carpeta de personal. Cada persona que entra deja sus datos y sus constancias; el dueño los revisa, aprueba o devuelve con un motivo; hasta que no aprueba, la persona puede entrar al sistema pero no vender ni tocar la caja.
 
-Dónde está hoy (verificado en `26c3d9f`):
+Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28):
 - **Legajo por rol** (`Legajo`): OWNER con CUIT, razón social y condición frente al IVA; VENDEDOR, ADMIN y GESTOR_DE_STOCK con DNI, teléfono y dirección; REPARTIDOR además con datos del vehículo y licencia. Los mismos campos sirven al legajo del cliente mayorista (`clienteId`).
 - **Documentos sensibles** (antecedentes penales y constancia de CUIL) para el personal, con vencimiento, guardados en el disco del servidor fuera del webroot, servidos solo autenticados con `USERS_MANAGE`.
-- **Identidad con ARCA** (OR-B4-059): el DNI del colaborador se verifica contra el padrón A13; si ARCA no responde, un barrido reintenta cada 15 minutos.
+- **Identidad con ARCA** (OR-B4-059): el DNI del colaborador se verifica contra el padrón A13; el worker corre cada 5 minutos por defecto y cada expediente pendiente respeta una ventana de reintento de 15 minutos.
 - **Aprobación y rechazo:** el dueño aprueba si el legajo está completo o lo devuelve con motivo (OR-B4-060). Ambos se auditan.
-- **Bloqueo de operación:** con legajo `PENDIENTE` o `RECHAZADO` se puede entrar y completar el legajo, pero 21 controladores de negocio (ventas, caja, pedidos, inventario, catálogo, compras, pagos…) responden 403.
+- **Bloqueo de operación:** con legajo `PENDIENTE` o `RECHAZADO` se puede entrar y completar el legajo. En el baseline actual se identificaron 23 archivos de controladores con `@UseGuards(ApprovedDossierGuard)` mediante búsqueda exacta; esto prueba presencia estática del guard, no cobertura de cada handler ni de toda operación de negocio.
 - **Equipo:** la pantalla reúne invitaciones, roles, suspensión, baja con traspaso, MFA y legajos; los servicios de membresía e invitaciones son de IAM (SSD-IAM-001).
 - **Huecos:** el tipo de documento se toma de lo que dice el navegador; nadie controla el vencimiento de los documentos; la aprobación no corre en una transacción; el bloqueo se agrega controlador por controlador; no hay equipos ni puestos (v0.1).
 
