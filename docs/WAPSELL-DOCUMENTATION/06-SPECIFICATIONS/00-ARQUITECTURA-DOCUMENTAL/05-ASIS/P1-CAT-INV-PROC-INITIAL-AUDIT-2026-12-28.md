@@ -125,3 +125,16 @@ Los documentos tienen una estructura formal extensa, pero la fecha del baseline,
 - PR #733 y PR #729/#731 siguen siendo ramas en revisión; su contenido no se presenta como implementado en main.
 
 **Resultado:** auditoría inicial P1 realizada. Las SPEC CAT e INV necesitan actualización de baseline y reconciliación de evidencia; PROC tiene contradicciones y estados obsoletos parcialmente tratados en PR #733. No se declara ninguna SPEC certificada.
+
+## 8. Actualización de PRs concurrentes (corte posterior)
+
+| PR | Alcance | Estado verificado | Impacto en esta auditoría |
+|---|---|---|---|
+| #729 | Event log de Compras para PI (D-PROC-16=B) | OPEN; B3, B4, Jest y Lint reportaron SUCCESS en el SHA consultado | Código aún no integrado en main; el log de compras debe seguir marcado como PR/en revisión |
+| #731 | E2E Playwright del flujo de Compras | OPEN; Jest, Lint, B3 y E2E Compras SUCCESS; B4 aún IN_PROGRESS | El E2E pasó en su workflow, pero el Gate completo de PR no está cerrado |
+| #733 | Reconciliación documental de Compras §25/§37.3 | OPEN; CI de la última actualización en ejecución | La rama corrige decisiones y estados; no se trata como main |
+| #734 | Estándar Panel Layout para Stock de Inventario | OPEN; CI en cola | Es una remediación UI concurrente de Inventory; revisar su diff antes de proponer cambios superpuestos |
+| #730 | Tracker y auditorías P0/P1 | OPEN; CI en cola | Contiene este informe y el tracker; no está mergeado |
+| #732 | Reconciliación documental IAM/TEN/ORG | OPEN; B3 SUCCESS, Jest SUCCESS; Lint IN_PROGRESS y B4 en cola | P0 sigue en revisión |
+
+El listado abierto no significa que todas estas PR pertenezcan al alcance de la remediación documental. Se registran para evitar duplicar cambios y para no confundir un check parcial con el cierre de una PR. Ninguna se mergea automáticamente.
