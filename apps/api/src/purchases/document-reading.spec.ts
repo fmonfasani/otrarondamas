@@ -1,0 +1,94 @@
+import { MAX_READ_LINES, cleanReading } from './document-reading';
+import { DocumentReadingService } from './document-reading.service';
+
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () => {
+  it('keeps what fits and turns the rest into null, never inventing values', () => {
+    const reading = cleanReading({
+      legible: true,
+      preciosSinIva: true,
+      total: 12345.678,
+      renglones: [
+        {
+          codigo: ' 4432 ',
+          descripcion: 'TAKIS   FUEGO 56 GR',
+          cantidadTexto: '0.003',
+          cantidad: null,
+          precioUnitario: 1500.5,
+          alicuotaIva: 21,
+          importe: 4501.5,
+        },
+        {
+          codigo: null,
+          descripcion: 'Agua 2L',
+          cantidadTexto: '6',
+          cantidad: 6,
+          precioUnitario: -3,
+          alicuotaIva: 19,
+          importe: 'x',
+        },
+        { codigo: '', descripcion: '', cantidadTexto: '1' },
+        'no es un renglón',
+      ],
+    });
+    expect(reading).toEqual({
+      legible: true,
+      preciosSinIva: true,
+      total: 12345.68,
+      renglones: [
+        {
+          codigo: '4432',
+          descripcion: 'TAKIS FUEGO 56 GR',
+          cantidadTexto: '0.003',
+          cantidad: null,
+          precioUnitario: 1500.5,
+          alicuotaIva: 21,
+          importe: 4501.5,
+        },
+        {
+          codigo: null,
+          descripcion: 'Agua 2L',
+          cantidadTexto: '6',
+          cantidad: 6,
+          precioUnitario: null,
+          alicuotaIva: null,
+          importe: null,
+        },
+      ],
+    });
+  });
+
+  it('is unreadable when the AI says so or brings no lines, and never throws on garbage', () => {
+    expect(
+      cleanReading({ legible: false, renglones: [{ descripcion: 'x', cantidadTexto: '1' }] })
+        .legible,
+    ).toBe(false);
+    expect(cleanReading({ legible: true, renglones: [] }).legible).toBe(false);
+    expect(cleanReading(null)).toEqual({
+      legible: false,
+      preciosSinIva: null,
+      total: null,
+      renglones: [],
+    });
+    const many = Array.from({ length: MAX_READ_LINES + 10 }, (_, i) => ({
+      descripcion: `P${i}`,
+      cantidadTexto: '1',
+    }));
+    expect(cleanReading({ renglones: many }).renglones).toHaveLength(MAX_READ_LINES);
+  });
+
+  it('sends the AI only photos or a PDF, up to 5 sheets, by their bytes', () => {
+    const file = (buffer: Buffer) => ({ buffer, size: buffer.length }) as Express.Multer.File;
+    expect(DocumentReadingService.filesOf([file(JPEG)])).toEqual([
+      { mimeType: 'image/jpeg', data: JPEG },
+    ]);
+    expect(() => DocumentReadingService.filesOf([])).toThrow('Elegí la foto');
+    expect(() =>
+      DocumentReadingService.filesOf(Array.from({ length: 6 }, () => file(JPEG))),
+    ).toThrow('hasta 5 hojas');
+    expect(() => DocumentReadingService.filesOf([file(Buffer.from('hola, soy texto'))])).toThrow(
+      'fotos',
+    );
+  });
+});

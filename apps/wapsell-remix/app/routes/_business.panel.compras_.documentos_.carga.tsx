@@ -3,7 +3,7 @@ import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import type { Hierarchy } from '~/utils/catalog';
-import type { MatchResult, QrReading } from '~/utils/document-loading';
+import type { AiStatus, DocumentReading, MatchResult, QrReading } from '~/utils/document-loading';
 import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
@@ -29,6 +29,8 @@ export type DocumentLoadingAnswer =
       producto: { id: string; nombre: string; codigoInterno: string; costo: string; controlaVencimiento: boolean };
     }
   | { ok: true; intent: 'reviewed'; id: string }
+  | { ok: true; intent: 'read'; lectura: DocumentReading }
+  | { ok: true; intent: 'ia'; ia: AiStatus }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -111,6 +113,26 @@ async function markReviewed(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'reviewed', id };
 }
 
+/** E2 (D-DOC-05): the lines of the chosen sheets, read with «Sugerencias con IA». */
+async function readSheets(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const files = form.getAll('archivo').filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { ok: false, message: 'Elegí la foto o el PDF del documento.', status: 400 };
+  const upload = new FormData();
+  for (const file of files.slice(0, MAX_SHEETS)) upload.append('hojas', file, file.name || 'hoja.jpg');
+  const lectura = await apiUpload<DocumentReading>(token, `/proveedores/${supplierOf(form)}/documentos/leer`, upload);
+  return { ok: true, intent: 'read', lectura };
+}
+
+/** D-ALTA-08: the Owner turns «Sugerencias con IA» on or off. */
+async function toggleAi(token: string, form: Form): Promise<Answer> {
+  const ia = await apiRequest<AiStatus>(token, '/negocio/ia', {
+    method: 'PUT',
+    body: JSON.stringify({ habilitada: text(form, 'habilitada') === 'true' }),
+  });
+  return { ok: true, intent: 'ia', ia };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -118,12 +140,15 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   attach: attachSheets,
   create: createProduct,
   reviewed: markReviewed,
+  read: readSheets,
+  ia: toggleAi,
 };
 
 /**
  * SSD-PROC-DOC-001 E1 (DOC-V02, DOC-V03): the steps of loading a supplier document, sent by the
  * page's script and answered as JSON: read the ARCA QR, match the lines, confirm in one step, and
- * attach the photos of the sheets once the document exists (D-DOC-12). The browser never holds
+ * attach the photos of the sheets once the document exists (D-DOC-12); with «Sugerencias con IA»
+ * (E2), read the lines from those photos first. The browser never holds
  * the token; the API decides who may do each step.
  */
 export async function action({ request }: ActionFunctionArgs) {

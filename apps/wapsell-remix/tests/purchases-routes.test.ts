@@ -170,4 +170,40 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     const sent = api.mock.calls.find((call) => String(call[0]).endsWith('/catalogo/productos/alta-rapida'));
     expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ desdeDocumento: true, familiaId: 'f-1', subtipoId: 'u-1', costo: 70, precioMinorista: 120 });
   });
+
+  it('E2: the documents tab asks whether AI is on; the photos are read for their supplier', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/negocio/ia') ? { disponible: true, habilitada: true, cupo: 200, usadas: 3, puedeCambiar: true } : []),
+    );
+    const page = await load(documentsLoader, 'compras/documentos');
+    await expect(page.json()).resolves.toMatchObject({ ai: { habilitada: true, usadas: 3 } });
+
+    api.mockClear();
+    const reading = { preciosSinIva: true, total: 1210, renglones: [], lectura: { proveedor: 'anthropic', modelo: 'claude-haiku-5-5', cupoRestante: 196 } };
+    api.mockImplementation(async () => ok(reading));
+    const form = new FormData();
+    form.append('intent', 'read');
+    form.append('proveedorId', 'p-1');
+    form.append('archivo', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], 'factura.jpg', { type: 'image/jpeg' }));
+    const request = new Request('http://app.test/panel/compras/documentos/carga', {
+      method: 'POST',
+      body: form,
+      headers: { Cookie: await sessionCookie() },
+    });
+    const response = toResponse(await runRoute(loadingAction as never, { request, params: { lang: 'es' }, context: {} }));
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'read', lectura: { total: 1210 } });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/documentos/leer');
+    const sent = api.mock.calls[0][1]?.body as FormData;
+    expect(sent.getAll('hojas')).toHaveLength(1);
+  });
+
+  it('D-ALTA-08: «Activar Sugerencias con IA» goes to the Owner’s switch', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => ok({ disponible: true, habilitada: true, cupo: 200, usadas: 0, puedeCambiar: true }));
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'ia'], ['habilitada', 'true']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'ia', ia: { habilitada: true } });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/negocio/ia');
+    expect(api.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ habilitada: true }) });
+  });
 });

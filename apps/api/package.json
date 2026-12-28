@@ -33,6 +33,7 @@
     "test:integration:ci": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-ses": "^3.1156.0",
     "@elastic/elasticsearch": "^8.19.2",
     "@nestjs/common": "^12.0.0",

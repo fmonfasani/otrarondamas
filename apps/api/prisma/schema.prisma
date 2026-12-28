@@ -736,6 +736,11 @@ model Empresa {
   plan                    PlanWapsell               @default(NEGOCIO)
   /// D-PLT-03: since when the Business has this plan.
   planDesde               DateTime                  @default(now())
+  /// D-ALTA-08 (SSD-CAT-ALTA-001): «Sugerencias con IA». Photos go to the AI provider only when
+  /// the Owner turned it on. Off by default.
+  iaHabilitada            Boolean                   @default(false)
+  /// D-ALTA-07: AI readings included each month (Argentina's calendar month). Only Wapsell changes it.
+  cupoLecturasIA          Int                       @default(200)
   AuditLog                AuditLog[]
   Autorizacion            Autorizacion[]
   Caja                    Caja?
@@ -764,6 +769,7 @@ model Empresa {
   DocumentoProveedor      DocumentoProveedor[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
+  LecturaIA               LecturaIA[]
   PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
   PosicionRepartidor      PosicionRepartidor[]
@@ -4252,4 +4258,44 @@ model DocumentoProveedorCompra {
 
   @@unique([documentoId, compraId])
   @@index([businessId, compraId])
+}
+
+/// SSD-CAT-ALTA-001 §18-19 and SSD-PROC-DOC-001 §21: one row per reading sent to the AI provider,
+/// for the monthly quota (D-ALTA-07), its cost and Process Intelligence. Append-only (no updates).
+/// One log for every use: `uso` says which (DOCUMENTO_PROVEEDOR now, ETIQUETA for the quick create).
+model LecturaIA {
+  id            String             @id @default(uuid())
+  businessId    String
+  usuarioId     String
+  uso           UsoLecturaIA
+  resultado     ResultadoLecturaIA
+  /// Whether it counts for the quota: a timeout or a provider error does not (SSD-CAT-ALTA-001).
+  consumeCupo   Boolean
+  proveedorIA   String
+  modelo        String
+  hojas         Int
+  tokensEntrada Int                @default(0)
+  tokensSalida  Int                @default(0)
+  duracionMs    Int
+  /// SHA-256 of the first image: the same photo again can be told apart in the metrics.
+  imagenHash    String?
+  /// Lines read (documents) or fields suggested (labels).
+  elementos     Int                @default(0)
+  createdAt     DateTime           @default(now())
+  Empresa       Empresa            @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, id])
+  @@index([businessId, createdAt])
+}
+
+enum UsoLecturaIA {
+  DOCUMENTO_PROVEEDOR
+  ETIQUETA
+}
+
+enum ResultadoLecturaIA {
+  OK
+  ILEGIBLE
+  TIEMPO_AGOTADO
+  ERROR
 }
