@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barHeights, dayLabel, methodName, periodFrom, todayAR, variationText, busyHours, hourLabel } from '../app/utils/reports';
+import { barHeights, dayLabel, methodName, periodFrom, todayAR, variationText, busyHours, hourLabel, summaryCsv, type ReportSummary } from '../app/utils/reports';
 
 /** OR-B4-036 — Reportes helpers. */
 describe('reports helpers', () => {
@@ -46,5 +46,34 @@ describe('sale process by hour (D-SAL-14)', () => {
     expect(busyHours(undefined)).toEqual([]);
     expect(busyHours([hour(3, 0)])).toEqual([]);
     expect(hourLabel(9)).toBe('09 h');
+  });
+});
+
+describe('summary as CSV (D-RPT-04)', () => {
+  const report: ReportSummary = {
+    desde: '2026-12-01',
+    hasta: '2026-12-07',
+    vendido: 15000.5,
+    devoluciones: 500,
+    neto: 14500.5,
+    operaciones: 12,
+    ticketPromedio: 1208.38,
+    anterior: { neto: 10000, operaciones: 10, variacion: 45 },
+    porDia: [{ dia: '2026-12-01', vendido: 15000.5, devoluciones: 500, neto: 14500.5 }],
+    porCanal: [{ canal: 'Mostrador', operaciones: 12, vendido: 15000.5 }],
+    porMedio: [{ medio: 'efectivo', monto: 15000.5 }],
+    productos: [{ productoId: 'p1', nombre: '=Coca "grande"', cantidad: 3, vendido: 4500 }],
+  };
+
+  it('opens as columns in Excel in Spanish: BOM, «;», decimal comma', () => {
+    const csv = summaryCsv(report);
+    expect(csv.startsWith('\uFEFF"Resumen";"2026-12-01 a 2026-12-07"\r\n')).toBe(true);
+    expect(csv).toContain('"Vendido";"15000,50"');
+    expect(csv).toContain('"Operaciones";"12"');
+    expect(csv).toContain(`"${methodName('efectivo')}";"15000,50"`);
+  });
+
+  it('never lets a product name run as a formula and escapes its quotes', () => {
+    expect(summaryCsv(report)).toContain(`"'=Coca ""grande""";"3";"4500"`);
   });
 });
