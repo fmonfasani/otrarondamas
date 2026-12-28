@@ -31,6 +31,7 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'reviewed'; id: string }
   | { ok: true; intent: 'read'; lectura: DocumentReading }
   | { ok: true; intent: 'ia'; ia: AiStatus }
+  | { ok: true; intent: 'order'; compra: { id: string; numero: number | null; estado: string } }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -133,6 +134,28 @@ async function toggleAi(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'ia', ia };
 }
 
+/**
+ * D-DOC-14: a supplier's order or quote becomes a purchase order, created and issued with the
+ * same endpoints as «Nueva compra». If issuing fails, the order stays as a draft and says so.
+ */
+async function createOrder(token: string, form: Form): Promise<Answer> {
+  const created = await apiRequest<{ id: string; numero: number | null; estado: string }>(token, '/compras', {
+    method: 'POST',
+    body: text(form, 'cuerpo'),
+  });
+  try {
+    const issued = await apiRequest<{ id: string; numero: number | null; estado: string }>(
+      token,
+      `/compras/${encodeURIComponent(created.id)}/emitir`,
+      { method: 'POST' },
+    );
+    return { ok: true, intent: 'order', compra: { id: issued.id, numero: issued.numero, estado: issued.estado } };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, message: `La orden quedó en borrador: ${error.message}`, status: error.status };
+  }
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -142,6 +165,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   reviewed: markReviewed,
   read: readSheets,
   ia: toggleAi,
+  order: createOrder,
 };
 
 /**

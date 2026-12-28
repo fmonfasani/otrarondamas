@@ -6,7 +6,8 @@ import { parseDocumentNumber } from './inventory';
  * one step. Pure rules of the panel: the API checks everything again.
  */
 
-export type LoadKind = 'FACTURA' | 'REMITO';
+/** D-DOC-14: «PEDIDO» (an order or quote from the supplier) creates an issued purchase order only. */
+export type LoadKind = 'FACTURA' | 'REMITO' | 'PEDIDO';
 
 export const LETTERS = ['A', 'B', 'C', 'M', 'E', 'X'] as const;
 
@@ -295,6 +296,36 @@ export function randomKey() {
 }
 
 /** D-ALTA-07 / D-ALTA-08: whether this server has AI, the Owner turned it on, and the quota. */
+/**
+ * D-DOC-14: the body of `POST /compras` for a supplier's order or quote: each line's product,
+ * quantity and cost (kept as the business keeps costs when the prices are without IVA), or what
+ * to fix first. Nothing about arrival, expiry or debt: those come with the invoice.
+ */
+export function orderBodyFrom(
+  header: DraftHeader,
+  lines: ReadonlyArray<DraftLine>,
+  rule: CostRule,
+): { ok: true; body: { proveedorId: string; items: Array<{ productoId: string; cantidadPedida: number; costoUnitario: number }> } } | Problem {
+  if (!header.proveedorId) return { ok: false, message: 'Elegí el proveedor.' };
+  const typed = lines.filter(hasContent);
+  if (typed.length === 0) return { ok: false, message: 'Agregá los renglones del pedido.' };
+  const items = [];
+  for (const [index, line] of typed.entries()) {
+    const fix = (what: string): Problem => ({ ok: false, message: `Renglón ${index + 1}: ${what}` });
+    if (!line.productoId) return fix('elegí el producto o crealo.');
+    const cantidad = amount(line.cantidad, 0, true);
+    if (cantidad === null) return fix('escribí la cantidad pedida.');
+    const printed = amount(line.costo, 0, true);
+    const costo = printed === null ? null : header.preciosSinIva ? keptCost(line, true, rule) : printed;
+    if (costo === null || costo <= 0) return fix('escribí el costo por unidad.');
+    items.push({ productoId: line.productoId, cantidadPedida: Math.round(cantidad * 1000) / 1000, costoUnitario: Math.round(costo * 10000) / 10000 });
+  }
+  if (new Set(items.map((i) => i.productoId)).size !== items.length) {
+    return { ok: false, message: 'Un producto está en dos renglones: juntalos en uno.' };
+  }
+  return { ok: true, body: { proveedorId: header.proveedorId, items } };
+}
+
 export interface AiStatus {
   disponible: boolean;
   habilitada: boolean;

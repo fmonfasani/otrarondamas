@@ -62,7 +62,7 @@ Analogía para el Owner: el documento es el **ticket de lo que el proveedor dice
 | Leer los renglones de la foto con IA | E2 | IMPLEMENTADO en el PR de la E2 (rama `claude/compras-carga-documentos-e2-1798435458`): «Leer renglones con IA» en DOC-V03, con «Sugerencias con IA» y cupo; falta medir el modelo con las fotos reales (D-ALTA-03) |
 | Aprender cómo escribe cada proveedor (cantidades en bultos, columnas) | E2 | PROPUESTO (D-DOC-07) |
 | Combos del proveedor que entran como componentes | E3 | PROPUESTO (D-DOC-11) |
-| Documentos de pedido (nota de pedido, presupuesto, pedido en imagen) como orden de compra | E3 | PROPUESTO (D-DOC-14) |
+| Documentos de pedido (nota de pedido, presupuesto, pedido en imagen) como orden de compra | E3 | IMPLEMENTADO (D-DOC-14): en «Cargar factura o remito», Documento «Pedido o presupuesto» crea la orden de compra emitida con `POST /compras` y `POST /compras/:id/emitir`, sin stock ni deuda; la factura después se compara eligiendo esa orden (D-DOC-09). Las fotos del pedido no se guardan: `DocumentoProveedorAdjunto` cuelga de un documento del proveedor |
 | Pago de varias facturas juntas | Después | D-PROC-06=A (aprobada para después del 1/1) |
 
 **Excluye:** contabilidad (SPEC-ACC-001), retenciones y percepciones (se leen y se guardan, no se calculan), validación del CAE contra el web service de ARCA (D-DOC-15), integración con sistemas de los proveedores y el motor BPMN (por indicación del Owner, los BPMN son conceptuales, `isExecutable="false"`).

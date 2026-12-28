@@ -9,6 +9,7 @@ import {
   mergeReadLines,
   loadBodyFrom,
   printedNumber,
+  orderBodyFrom,
   type DocumentReading,
   type DraftHeader,
   type QrReading,
@@ -145,6 +146,39 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
   });
 });
 
+
+describe('D-DOC-14 — pedido o presupuesto del proveedor', () => {
+  const order = { ...header, tipo: 'PEDIDO' as const, numero: '', importe: '' };
+
+  it('turns the lines into an order: product, quantity and cost, nothing about arrival or debt', () => {
+    const lines = [
+      { ...emptyLine(1), productoId: 'p-1', cantidad: '12', costo: '1.000,50', recibido: '3' },
+      { ...emptyLine(2) },
+    ];
+    expect(orderBodyFrom(order, lines, 'CON_IVA')).toEqual({
+      ok: true,
+      body: { proveedorId: 'prov-1', items: [{ productoId: 'p-1', cantidadPedida: 12, costoUnitario: 1000.5 }] },
+    });
+  });
+
+  it('keeps the cost as the business does when the prices are without IVA', () => {
+    const lines = [{ ...emptyLine(1), productoId: 'p-1', cantidad: '2', costo: '100', alicuota: '21' }];
+    const body = orderBodyFrom({ ...order, preciosSinIva: true }, lines, 'CON_IVA');
+    expect(body.ok && body.body.items[0].costoUnitario).toBe(121);
+    const net = orderBodyFrom({ ...order, preciosSinIva: true }, lines, 'NETO');
+    expect(net.ok && net.body.items[0].costoUnitario).toBe(100);
+  });
+
+  it('says what to fix first', () => {
+    expect(orderBodyFrom({ ...order, proveedorId: '' }, [], 'CON_IVA')).toMatchObject({ ok: false, message: 'Elegí el proveedor.' });
+    expect(orderBodyFrom(order, [emptyLine(1)], 'CON_IVA')).toMatchObject({ ok: false, message: 'Agregá los renglones del pedido.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), descripcion: 'Coca' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: elegí el producto o crealo.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), productoId: 'p-1', cantidad: '0', costo: '5' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: escribí la cantidad pedida.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), productoId: 'p-1', cantidad: '1', costo: '' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: escribí el costo por unidad.' });
+    const twice = [{ ...emptyLine(1), productoId: 'p-1', cantidad: '1', costo: '5' }, { ...emptyLine(2), productoId: 'p-1', cantidad: '2', costo: '5' }];
+    expect(orderBodyFrom(order, twice, 'CON_IVA')).toMatchObject({ message: 'Un producto está en dos renglones: juntalos en uno.' });
+  });
+});
 
 describe('document photos taken on a phone', () => {
   it('keeps adding photos up to the limit and says how many did not fit', () => {

@@ -198,6 +198,32 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(sent.getAll('hojas')).toHaveLength(1);
   });
 
+  it('D-DOC-14: a supplier order or quote is created and issued as a purchase order', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/emitir') ? { id: 'c-9', numero: 41, estado: 'EMITIDA' } : { id: 'c-9', numero: null, estado: 'BORRADOR' }),
+    );
+    const cuerpo = JSON.stringify({ proveedorId: 'p-1', items: [{ productoId: 'x', cantidadPedida: 12, costoUnitario: 900 }] });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'order'], ['cuerpo', cuerpo]]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'order', compra: { id: 'c-9', numero: 41, estado: 'EMITIDA' } });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([
+      ['http://api.test/compras', 'POST'],
+      ['http://api.test/compras/c-9/emitir', 'POST'],
+    ]);
+    expect(api.mock.calls[0][1]?.body).toBe(cuerpo);
+  });
+
+  it('D-DOC-14: when issuing fails the order stays a draft and the page says so', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) =>
+      url.endsWith('/emitir')
+        ? new Response(JSON.stringify({ message: 'El proveedor está dado de baja.' }), { status: 409 })
+        : ok({ id: 'c-9', numero: null, estado: 'BORRADOR' }),
+    );
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'order'], ['cuerpo', '{}']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'La orden quedó en borrador: El proveedor está dado de baja.' });
+  });
+
   it('D-ALTA-08: «Activar Sugerencias con IA» goes to the Owner’s switch', async () => {
     const api = stubApi();
     api.mockImplementation(async () => ok({ disponible: true, habilitada: true, cupo: 200, usadas: 0, puedeCambiar: true }));

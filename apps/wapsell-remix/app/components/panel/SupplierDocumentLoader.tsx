@@ -20,6 +20,7 @@ import {
   linesFromReading,
   mergeReadLines,
   loadBodyFrom,
+  orderBodyFrom,
   type AiStatus,
   type DocumentReading,
   type DraftHeader,
@@ -108,6 +109,7 @@ export function SupplierDocumentLoader({
   const attacher = useFetcher<DocumentLoadingAnswer>();
   const creator = useFetcher<DocumentLoadingAnswer>();
   const reviewer = useFetcher<DocumentLoadingAnswer>();
+  const orderer = useFetcher<DocumentLoadingAnswer>();
   const [made, setMade] = useState<Product[]>([]);
   const [creating, setCreating] = useState<number | null>(null);
   const [draft, setDraft] = useState({ nombre: '', subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
@@ -140,7 +142,8 @@ export function SupplierDocumentLoader({
   const shortage = draftShortage(lines, header.preciosSinIva);
   const linesTotal = draftTotal(lines, header.preciosSinIva);
   const total = parseArsNumber(header.importe) || 0;
-  const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle';
+  const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle' || orderer.state !== 'idle';
+  const order = header.tipo === 'PEDIDO';
 
   /** The photos taken or chosen join the list, up to the limit; the input is emptied to take another. */
   const pick = (input: HTMLInputElement | null) => {
@@ -203,6 +206,23 @@ export function SupplierDocumentLoader({
       }),
     );
   }, [matcher.data]);
+
+  // D-DOC-14: the order was created and issued; the invoice is compared with it later.
+  useEffect(() => {
+    const answer = orderer.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'order') return;
+    setDone(
+      `Creaste la ${purchaseNumberLabel(answer.compra)}, emitida. Cuando llegue la factura, elegila en «Orden de compra» para comparar lo pedido con lo facturado.`,
+    );
+    setProblem(null);
+    setPhotos([]);
+    setHeader(emptyHeader());
+    setLines([emptyLine(nextKey)]);
+    setNextKey((k) => k + 1);
+    revalidator.revalidate();
+  }, [orderer.data]);
 
   // Confirmed: attach the photos, then start over.
   useEffect(() => {
@@ -344,6 +364,13 @@ export function SupplierDocumentLoader({
 
   const confirm = () => {
     setDone(null);
+    if (order) {
+      // D-DOC-14: a supplier's order or quote becomes an issued purchase order, nothing else.
+      const planned = orderBodyFrom(header, lines, rule);
+      if (!planned.ok) return setProblem(planned.message);
+      setProblem(null);
+      return orderer.submit({ intent: 'order', cuerpo: JSON.stringify(planned.body) }, { method: 'post', action: ACTION });
+    }
     const parsed = loadBodyFrom(header, lines, (id) => Boolean(product(id)?.controlaVencimiento));
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
@@ -411,6 +438,7 @@ export function SupplierDocumentLoader({
                 </select>
               </span>
             </label>
+            {!order && (
             <label className="ws-field">
               <span className="ws-field__label">Orden de compra</span>
               <span className="ws-field__control">
@@ -424,15 +452,19 @@ export function SupplierDocumentLoader({
                 </select>
               </span>
             </label>
+            )}
             <label className="ws-field">
               <span className="ws-field__label">Documento</span>
               <span className="ws-field__control">
-                <select value={header.tipo} onChange={(e) => set({ tipo: e.target.value as DraftHeader['tipo'] })}>
+                <select value={header.tipo} onChange={(e) => set({ tipo: e.target.value as DraftHeader['tipo'], compraId: '' })}>
                   <option value="FACTURA">Factura</option>
                   <option value="REMITO">Remito</option>
+                  <option value="PEDIDO">Pedido o presupuesto</option>
                 </select>
               </span>
             </label>
+            {!order && (
+            <>
             <label className="ws-field">
               <span className="ws-field__label">Letra</span>
               <span className="ws-field__control">
@@ -473,11 +505,20 @@ export function SupplierDocumentLoader({
                 <input value={header.cae} onChange={(e) => set({ cae: e.target.value })} inputMode="numeric" maxLength={14} />
               </span>
             </label>
+            </>
+            )}
           </div>
+          {order ? (
+            <p className="ws-field__hint">
+              Con un pedido o un presupuesto no entra nada al stock ni queda deuda: se crea la orden de compra emitida. Cuando llegue la
+              factura, elegila en «Orden de compra» para comparar lo pedido con lo facturado.
+            </p>
+          ) : (
           <label className="ws-check">
             <input type="checkbox" checked={header.sinAutorizacion} onChange={(e) => set({ sinAutorizacion: e.target.checked })} />
             <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
           </label>
+          )}
           <label className="ws-check">
             <input type="checkbox" checked={header.preciosSinIva} onChange={(e) => set({ preciosSinIva: e.target.checked })} />
             <span>
@@ -552,11 +593,11 @@ export function SupplierDocumentLoader({
                   <th scope="col">Código</th>
                   <th scope="col">Descripción</th>
                   <th scope="col">Producto</th>
-                  <th scope="col" className="is-num">Facturado</th>
+                  <th scope="col" className="is-num">{order ? 'Pedido' : 'Facturado'}</th>
                   <th scope="col" className="is-num">{header.preciosSinIva ? 'Precio sin IVA' : 'Costo unit.'}</th>
                   {header.preciosSinIva && <th scope="col">IVA</th>}
-                  <th scope="col" className="is-num">Llegó</th>
-                  <th scope="col">Vence</th>
+                  {!order && <th scope="col" className="is-num">Llegó</th>}
+                  {!order && <th scope="col">Vence</th>}
                   <th scope="col" aria-label="Quitar" />
                 </tr>
               </thead>
@@ -659,9 +700,12 @@ export function SupplierDocumentLoader({
                           </select>
                         </td>
                       )}
+                      {!order && (
                       <td className="is-num">
                         <input aria-label={`Llegó del renglón ${index + 1}`} value={line.recibido} onChange={(e) => setLine(line.key, { recibido: e.target.value })} inputMode="decimal" placeholder="todo" />
                       </td>
+                      )}
+                      {!order && (
                       <td>
                         {chosen?.controlaVencimiento ? (
                           <input type="date" aria-label={`Vencimiento del renglón ${index + 1}`} value={line.vencimiento} onChange={(e) => setLine(line.key, { vencimiento: e.target.value })} />
@@ -669,6 +713,7 @@ export function SupplierDocumentLoader({
                           '—'
                         )}
                       </td>
+                      )}
                       <td>
                         <button
                           type="button"
@@ -700,6 +745,12 @@ export function SupplierDocumentLoader({
             </button>
           </div>
 
+          {order ? (
+          <dl className="ws-doc-load__sums">
+            <div><dt>Total del pedido</dt><dd><b>{formatMoney(linesTotal)}</b></dd></div>
+          </dl>
+          ) : (
+          <>
           <dl className="ws-doc-load__sums">
             <div><dt>Suma de los renglones</dt><dd>{formatMoney(linesTotal)}</dd></div>
             <div><dt>Total del documento</dt><dd>{formatMoney(total)}</dd></div>
@@ -718,10 +769,12 @@ export function SupplierDocumentLoader({
               <input value={header.motivo} onChange={(e) => set({ motivo: e.target.value })} maxLength={300} />
             </span>
           </label>
+          </>
+          )}
           {problem && <p className="ws-alert" role="alert">{problem}</p>}
           {done && <output className="ws-success-note">{done}</output>}
           <button type="button" className="ws-button ws-button--primary" onClick={confirm} disabled={busy}>
-            {busy ? 'Cargando…' : 'Confirmar: sumar al stock y registrar la deuda'}
+            {busy ? 'Cargando…' : order ? 'Crear la orden de compra emitida' : 'Confirmar: sumar al stock y registrar la deuda'}
           </button>
         </section>
       ) : null}
