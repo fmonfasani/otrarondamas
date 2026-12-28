@@ -77,7 +77,7 @@ export class MercadoPagoAccountController {
   @HttpCode(204)
   async disconnect(@CurrentUser() user: AuthenticatedUser) {
     const context = await this.ownerBusiness(user);
-    await this.accounts.disconnect(context.businessId);
+    await this.accounts.disconnect(context.businessId, context.userId);
   }
 
   /** Back to the panel with the outcome; details stay in the API log, never in the URL. */
