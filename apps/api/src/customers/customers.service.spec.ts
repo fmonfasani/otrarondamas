@@ -93,6 +93,39 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
     expect(db.venta.count).not.toHaveBeenCalled();
   });
 
+  it('answers one page with the total, reading levels only for that page', async () => {
+    const page = [{ id: 'd', businessId: 'b', nombre: 'Dani' }];
+    const db = {
+      cliente: {
+        count: jest.fn().mockResolvedValue(51),
+        findMany: jest.fn().mockResolvedValue(page),
+      },
+      venta: { findMany: jest.fn().mockResolvedValue([{ clienteId: 'd' }]) },
+      pedido: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new CustomersService({ forCompany: () => db } as never);
+    const result = await service.listPage('b', 'da', 3, 25);
+    expect(result).toMatchObject({ total: 51, pagina: 3, porPagina: 25 });
+    expect(result.clientes.map((c) => [c.id, c.nivel])).toEqual([['d', 'NUEVO']]);
+    const where = {
+      OR: [
+        { nombre: { contains: 'da', mode: 'insensitive' } },
+        { email: { contains: 'da', mode: 'insensitive' } },
+      ],
+    };
+    expect(db.cliente.count).toHaveBeenCalledWith({ where });
+    expect(db.cliente.findMany).toHaveBeenCalledWith({
+      where,
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      skip: 50,
+      take: 25,
+    });
+    expect(db.venta.findMany).toHaveBeenCalledWith({
+      where: { clienteId: { in: ['d'] }, estado: 'CONFIRMADA' },
+      select: { clienteId: true },
+    });
+  });
+
   it('audits a low and a return, keeping the customer', async () => {
     const existing = {
       id: 'c-1',
