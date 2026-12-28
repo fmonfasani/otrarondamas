@@ -279,7 +279,7 @@ Además de la carga manual: **importar la lista del proveedor** (planilla CSV/XL
 
 ### 12.3 PR-PROC-03 TO-BE — Sugerencia
 
-Igual que hoy, más: muestra el costo del habitual y el más barato vigente (lista de ≤ 30 días, parametrizable) cuando difieren; excluye proveedores inactivos; permite cambiar el proveedor de una línea antes de armar la orden.
+Igual que hoy, más: muestra el costo del habitual y el más barato vigente (lista de ≤ 90 días; Owner, 2026-12-28) cuando difieren; excluye proveedores inactivos; permite cambiar el proveedor de una línea antes de armar la orden.
 
 ### 12.4 PR-PROC-04 TO-BE — Orden de compra
 
@@ -879,7 +879,7 @@ flowchart TD
 | Entrada | V01 «Nueva orden»; V06 «Nueva orden»; V10 «Armar orden»; V03 «Editar» (solo BORRADOR) |
 | Layout | Selector de proveedor (solo activos); buscador de productos que muestra primero los del catálogo del proveedor; tabla de líneas; pie con total; botones «Guardar borrador» y «Guardar y emitir» |
 | Componentes | `select` de proveedor, buscador, filas con presentación (caja), cantidad, costo, subtotal y quitar |
-| Datos mostrados | Por línea: producto, código del proveedor, caja (x12), cantidad en cajas, costo por caja (precargado del catálogo del proveedor con su fecha de lista), subtotal; aviso si la lista tiene más de 30 días; aviso si la cantidad no respeta mínimo o múltiplo |
+| Datos mostrados | Por línea: producto, código del proveedor, caja (x12), cantidad en cajas, costo por caja (precargado del catálogo del proveedor con su fecha de lista), subtotal; aviso si la lista tiene más de 90 días; aviso si la cantidad no respeta mínimo o múltiplo |
 | Acciones | Elegir proveedor; agregar; cambiar caja, cantidad, costo; quitar; guardar; guardar y emitir |
 | Validaciones front | Proveedor elegido; ≥ 1 línea; cantidad > 0; costo ≥ 0; producto no repetido (BR-PROC-012) |
 | Estados | Carga: buscando; Vacío: «Agregá productos»; Error: mensaje de `purchaseErrorMessage`; Éxito: redirección a V03 |
@@ -1000,7 +1000,7 @@ flowchart TD
 | Entrada | V06 «Catálogo» |
 | Layout | Tabla (EXISTENTE: Producto · Su código · Se compra por · Costo · Lista · Última compra · Habitual, `_business.panel.compras.tsx:678-687`) con edición en línea; formulario «Agregar producto»; botones «Importar lista» y «Comparar» por fila |
 | Componentes | Tabla editable, buscador de producto, `select` de caja, `Button` |
-| Datos mostrados | Lo EXISTENTE + costo por caja calculado, antigüedad de la lista con aviso > 30 días, mínimo y múltiplo |
+| Datos mostrados | Lo EXISTENTE + costo por caja calculado, antigüedad de la lista con aviso > 90 días, mínimo y múltiplo |
 | Acciones | Agregar; editar en línea; quitar; marcar habitual; importar lista; comparar |
 | Validaciones front | Costo ≥ 0; mínimo y múltiplo > 0 si se cargan; caja del mismo producto |
 | Estados | Vacío: «Este proveedor no tiene productos. Importá su lista o agregalos a mano» |
@@ -1011,7 +1011,7 @@ flowchart TD
 | Eventos de negocio | — (cambio manual de costo: auditoría) |
 | Eventos PI (UI) | — |
 | Responsive / a11y | Edición en línea con botón «Guardar» por fila para lectores de pantalla |
-| Criterios de aceptación | CA-V07-1: marcar habitual desmarca al anterior. CA-V07-2: una lista de más de 30 días muestra el aviso. |
+| Criterios de aceptación | CA-V07-1: marcar habitual desmarca al anterior. CA-V07-2: una lista de más de 90 días muestra el aviso. |
 
 ### 27.10 PROC-V08 — Importar lista de precios
 
@@ -1059,7 +1059,7 @@ flowchart TD
 | Eventos de negocio | — |
 | Eventos PI (UI) | — |
 | Responsive / a11y | Tabla a tarjetas en móvil |
-| Criterios de aceptación | CA-V09-1: el costo por unidad base de una caja x12 a $1.200 es $100. CA-V09-2: la lista de más de 30 días muestra «Lista vieja». |
+| Criterios de aceptación | CA-V09-1: el costo por unidad base de una caja x12 a $1.200 es $100. CA-V09-2: la lista de más de 90 días muestra «Lista vieja» (Owner, 2026-12-28: 90 días, el mismo umbral que ya usa el panel, `listIsOld`). |
 
 ### 27.12 PROC-V10 — Sugerencia de compra
 
