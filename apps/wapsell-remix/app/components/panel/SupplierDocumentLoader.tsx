@@ -13,6 +13,7 @@ import {
   expandCombo,
   uploadProblem,
   draftShortage,
+  internalTaxes,
   keptCost,
   randomKey,
   draftTotal,
@@ -77,11 +78,29 @@ const emptyHeader = (): DraftHeader => ({
   vencimiento: '',
   importe: '',
   cae: '',
+  caeVencimiento: '',
+  impuestosInternos: '',
+  percepciones: '',
   sinAutorizacion: false,
   preciosSinIva: false,
   motivo: '',
   notas: '',
 });
+
+/** The category select's choices to make one while creating the product. */
+const NEW_CATEGORY = 'nueva';
+const NEW_SUB = 'nueva-en:';
+
+/** What the route needs to make the category or subcategory typed, or the one chosen. */
+function newCategoryFields(draft: { subfamiliaId: string; nuevaCategoria: string; nuevaSubcategoria: string }): Record<string, string> {
+  if (draft.subfamiliaId === NEW_CATEGORY) {
+    return { subfamiliaId: '', nuevaCategoria: draft.nuevaCategoria.trim(), nuevaSubcategoria: draft.nuevaSubcategoria.trim() };
+  }
+  if (draft.subfamiliaId.startsWith(NEW_SUB)) {
+    return { subfamiliaId: '', familiaId: draft.subfamiliaId.slice(NEW_SUB.length), nuevaSubcategoria: draft.nuevaSubcategoria.trim() };
+  }
+  return { subfamiliaId: draft.subfamiliaId };
+}
 
 const plain = (value: string | number) => String(Number(value)).replace('.', ',');
 
@@ -127,7 +146,15 @@ export function SupplierDocumentLoader({
   const [format, setFormat] = useState<SupplierFormat | null>(null);
   const [made, setMade] = useState<Product[]>([]);
   const [creating, setCreating] = useState<number | null>(null);
-  const [draft, setDraft] = useState({ nombre: '', subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
+  const [draft, setDraft] = useState({
+    nombre: '',
+    subfamiliaId: '',
+    unidadBase: 'UNIDAD',
+    precio: '',
+    vence: false,
+    nuevaCategoria: '',
+    nuevaSubcategoria: '',
+  });
   const revalidator = useRevalidator();
   const [header, setHeader] = useState<DraftHeader>(emptyHeader);
   const [lines, setLines] = useState<DraftLine[]>([emptyLine(0)]);
@@ -154,8 +181,13 @@ export function SupplierDocumentLoader({
   const openOrders = purchases.filter(
     (p) => p.Proveedor.id === header.proveedorId && (p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL'),
   );
-  const shortage = draftShortage(lines, header.preciosSinIva);
+  const taxes = internalTaxes(header, lines);
+  const shortage = draftShortage(lines, header.preciosSinIva, taxes);
   const linesTotal = draftTotal(lines, header.preciosSinIva);
+  const internalSum =
+    Math.round(lines.reduce((sum, l) => sum + (taxes.get(l.key) ?? 0) * (parseArsNumber(l.cantidad) || 0), 0) * 100) / 100;
+  const perceptions = parseArsNumber(header.percepciones) || 0;
+  const documentSum = Math.round((linesTotal + internalSum + perceptions) * 100) / 100;
   const total = parseArsNumber(header.importe) || 0;
   const busy = sending || loader.state !== 'idle' || attacher.state !== 'idle' || orderer.state !== 'idle';
   const order = header.tipo === 'PEDIDO';
@@ -340,7 +372,15 @@ export function SupplierDocumentLoader({
     setLine(Number(answer.linea), { productoId: p.id, sugerencias: [], via: null });
     setCreating(null);
     setProblem(null);
-    setDone(`Creaste «${p.nombre}», sin publicar: queda en «Nuevos para revisar».`);
+    setDone(
+      [
+        answer.categoriaNueva ? `Creaste la categoría «${answer.categoriaNueva}».` : null,
+        `Creaste «${p.nombre}», sin publicar: queda en «Nuevos para revisar».`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    if (answer.categoriaNueva) revalidator.revalidate();
   }, [creator.data]);
 
   /** E2: the lines read from the photo join the draft; the person reviews them before confirming. */
@@ -385,19 +425,31 @@ export function SupplierDocumentLoader({
 
   const openCreate = (line: DraftLine) => {
     setCreating(line.key);
-    setDraft({ nombre: line.descripcion.trim(), subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
+    setDraft({
+      nombre: line.descripcion.trim(),
+      subfamiliaId: '',
+      unidadBase: 'UNIDAD',
+      precio: '',
+      vence: false,
+      nuevaCategoria: '',
+      nuevaSubcategoria: '',
+    });
   };
 
   const create = (line: DraftLine) => {
-    const cost = keptCost(line, header.preciosSinIva, rule);
+    const cost = keptCost(line, header.preciosSinIva, rule, taxes.get(line.key));
     if (cost === null || cost <= 0) return setProblem('Escribí el costo del renglón antes de crear el producto.');
+    if (draft.subfamiliaId === NEW_CATEGORY && !draft.nuevaCategoria.trim()) return setProblem('Escribí el nombre de la categoría nueva.');
+    if (draft.subfamiliaId.startsWith(NEW_SUB) && !draft.nuevaSubcategoria.trim()) {
+      return setProblem('Escribí el nombre de la subcategoría nueva.');
+    }
     creator.submit(
       {
         intent: 'create',
         linea: String(line.key),
         claveIdempotencia: randomKey(),
         nombre: draft.nombre,
-        subfamiliaId: draft.subfamiliaId,
+        ...newCategoryFields(draft),
         unidadBase: draft.unidadBase,
         costo: String(cost).replace('.', ','),
         precioMinorista: draft.precio,
@@ -632,6 +684,24 @@ export function SupplierDocumentLoader({
                 <input value={header.cae} onChange={(e) => set({ cae: e.target.value })} inputMode="numeric" maxLength={14} />
               </span>
             </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Vence el CAE (opcional)</span>
+              <span className="ws-field__control">
+                <input type="date" value={header.caeVencimiento} onChange={(e) => set({ caeVencimiento: e.target.value })} />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Impuestos internos (opcional)</span>
+              <span className="ws-field__control">
+                <input value={header.impuestosInternos} onChange={(e) => set({ impuestosInternos: e.target.value })} inputMode="decimal" placeholder="0,00" />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Percepciones (opcional)</span>
+              <span className="ws-field__control">
+                <input value={header.percepciones} onChange={(e) => set({ percepciones: e.target.value })} inputMode="decimal" placeholder="0,00" />
+              </span>
+            </label>
             </>
             )}
           </div>
@@ -841,9 +911,23 @@ export function SupplierDocumentLoader({
                                   {c.subcategories.map((sub) => (
                                     <option key={sub.id} value={sub.id}>{sub.label}</option>
                                   ))}
+                                  <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
                                 </optgroup>
                               ))}
+                              <option value={NEW_CATEGORY}>+ Categoría nueva</option>
                             </select>
+                            {draft.subfamiliaId === NEW_CATEGORY && (
+                              <input aria-label="Nombre de la categoría nueva" value={draft.nuevaCategoria} onChange={(e) => setDraft({ ...draft, nuevaCategoria: e.target.value })} placeholder="Categoría nueva, por ejemplo Cervezas" maxLength={80} />
+                            )}
+                            {(draft.subfamiliaId === NEW_CATEGORY || draft.subfamiliaId.startsWith(NEW_SUB)) && (
+                              <input
+                                aria-label="Nombre de la subcategoría nueva"
+                                value={draft.nuevaSubcategoria}
+                                onChange={(e) => setDraft({ ...draft, nuevaSubcategoria: e.target.value })}
+                                placeholder={draft.subfamiliaId === NEW_CATEGORY ? 'Subcategoría (opcional)' : 'Subcategoría nueva'}
+                                maxLength={80}
+                              />
+                            )}
                             <select aria-label="Unidad" value={draft.unidadBase} onChange={(e) => setDraft({ ...draft, unidadBase: e.target.value })}>
                               {UNITS.map((u) => (
                                 <option key={u.value} value={u.value}>{u.label}</option>
@@ -880,8 +964,11 @@ export function SupplierDocumentLoader({
                         {line.precioPorBulto && line.porBulto && (
                           <small className="ws-doc-load__kept">Precio de la caja de {line.porBulto}, dividido por {line.porBulto}</small>
                         )}
-                        {header.preciosSinIva && keptCost(line, true, rule) !== null && (
-                          <small className="ws-doc-load__kept">Se guarda {formatMoney(keptCost(line, true, rule) ?? 0)}</small>
+                        {(header.preciosSinIva || taxes.has(line.key)) && keptCost(line, header.preciosSinIva, rule, taxes.get(line.key)) !== null && (
+                          <small className="ws-doc-load__kept">
+                            Se guarda {formatMoney(keptCost(line, header.preciosSinIva, rule, taxes.get(line.key)) ?? 0)}
+                            {taxes.has(line.key) ? ` (con ${formatMoney(taxes.get(line.key) ?? 0)} de impuestos internos)` : ''}
+                          </small>
                         )}
                       </td>
                       {header.preciosSinIva && (
@@ -946,14 +1033,16 @@ export function SupplierDocumentLoader({
           <>
           <dl className="ws-doc-load__sums">
             <div><dt>Suma de los renglones</dt><dd>{formatMoney(linesTotal)}</dd></div>
+            {internalSum > 0 && <div><dt>Impuestos internos</dt><dd>{formatMoney(internalSum)}</dd></div>}
+            {perceptions > 0 && <div><dt>Percepciones</dt><dd>{formatMoney(perceptions)}</dd></div>}
             <div><dt>Total del documento</dt><dd>{formatMoney(total)}</dd></div>
             <div><dt>No llegó</dt><dd>{formatMoney(shortage)}</dd></div>
             <div><dt>Queda a pagar</dt><dd><b>{formatMoney(Math.max(total - shortage, 0))}</b></dd></div>
           </dl>
-          {total > 0 && Math.abs(linesTotal - total) >= 1 && (
+          {total > 0 && Math.abs(documentSum - total) >= 1 && (
             <output className="ws-alert">
-              Los renglones suman {formatMoney(linesTotal)} y el documento dice {formatMoney(total)}. Revisá los costos o escribí el motivo
-              (impuestos, descuentos, flete).
+              Los renglones{internalSum + perceptions > 0 ? ' con impuestos' : ''} suman {formatMoney(documentSum)} y el documento dice{' '}
+              {formatMoney(total)}. Revisá los costos, los impuestos internos y las percepciones, o escribí el motivo (descuentos, flete).
             </output>
           )}
           <label className="ws-field">

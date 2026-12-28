@@ -77,6 +77,8 @@ export interface DraftLine {
   porBulto?: number | null;
   /** The printed price was for the supplier's box and the cost is it split by the box. */
   precioPorBulto?: boolean;
+  /** Internal taxes per base unit printed on the line (impuestos internos), added to its cost. */
+  impuestoInterno?: string;
 }
 
 export interface DraftHeader {
@@ -89,6 +91,12 @@ export interface DraftHeader {
   vencimiento: string;
   importe: string;
   cae: string;
+  /** When the CAE expires, as printed. */
+  caeVencimiento: string;
+  /** The document's internal taxes (impuestos internos): cost of the goods, spread on the lines. */
+  impuestosInternos: string;
+  /** IVA, IIBB and other perceptions: owed with the document, not the goods' cost. */
+  percepciones: string;
   sinAutorizacion: boolean;
   /** D-DOC-03: the line prices are printed without IVA (an «A» invoice usually). */
   preciosSinIva: boolean;
@@ -145,18 +153,63 @@ function grossOf(line: Pick<DraftLine, 'costo' | 'alicuota'>, withoutIva: boolea
   return price * (1 + Number(line.alicuota || '21') / 100);
 }
 
-/** D-DOC-03: the cost that will be kept for a printed price, to show it before confirming. */
-export function keptCost(line: Pick<DraftLine, 'costo' | 'alicuota'>, withoutIva: boolean, rule: CostRule) {
+/**
+ * D-DOC-03: the cost that will be kept for a printed price, to show it before confirming. The
+ * internal taxes per unit are cost under either rule, outside the IVA.
+ */
+export function keptCost(
+  line: Pick<DraftLine, 'costo' | 'alicuota'>,
+  withoutIva: boolean,
+  rule: CostRule,
+  internalTax = 0,
+) {
   const gross = grossOf(line, withoutIva);
   if (gross === null || Number.isNaN(gross)) return null;
-  const kept = rule === 'NETO' ? gross / (1 + Number(line.alicuota || '21') / 100) : gross;
+  const kept = (rule === 'NETO' ? gross / (1 + Number(line.alicuota || '21') / 100) : gross) + internalTax;
   return Math.round(kept * 10000) / 10000;
+}
+
+const typedNumber = (value: string | undefined) => {
+  const n = parseArsNumber(value ?? '');
+  return n === null || Number.isNaN(n) ? null : n;
+};
+
+/**
+ * Internal taxes per base unit of each line, by key: the one printed on the line, and what the
+ * document's total still has spread over the other lines by their net amount. It is a proposal of
+ * how to split them when the invoice prints only the total; the person can type each line's.
+ */
+export function internalTaxes(
+  header: Pick<DraftHeader, 'impuestosInternos'>,
+  lines: ReadonlyArray<Pick<DraftLine, 'key' | 'cantidad' | 'costo' | 'impuestoInterno'>>,
+): Map<number, number> {
+  const taxes = new Map<number, number>();
+  let own = 0;
+  const rest: Array<{ key: number; cantidad: number; net: number }> = [];
+  for (const line of lines) {
+    const cantidad = typedNumber(line.cantidad);
+    const costo = typedNumber(line.costo);
+    const printed = typedNumber(line.impuestoInterno);
+    if (printed !== null && printed > 0) {
+      taxes.set(line.key, printed);
+      own += printed * (cantidad ?? 0);
+    } else if (cantidad && cantidad > 0 && costo && costo > 0) {
+      rest.push({ key: line.key, cantidad, net: cantidad * costo });
+    }
+  }
+  const left = (typedNumber(header.impuestosInternos) ?? 0) - own;
+  const base = rest.reduce((sum, r) => sum + r.net, 0);
+  if (left > 0.005 && base > 0) {
+    for (const r of rest) taxes.set(r.key, Math.round(((left * r.net) / base / r.cantidad) * 10000) / 10000);
+  }
+  return taxes;
 }
 
 /** D-DOC-08: what was invoiced and did not arrive, at what the document charges for it. */
 export function draftShortage(
-  lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'recibido' | 'costo'> & Partial<Pick<DraftLine, 'alicuota'>>>,
+  lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'recibido' | 'costo'> & Partial<Pick<DraftLine, 'alicuota' | 'key'>>>,
   withoutIva = false,
+  taxes: ReadonlyMap<number, number> = new Map(),
 ) {
   const total = lines.reduce((sum, line) => {
     const cantidad = parseArsNumber(line.cantidad);
@@ -164,7 +217,8 @@ export function draftShortage(
     const costo = grossOf({ costo: line.costo, alicuota: line.alicuota ?? '21' }, withoutIva);
     if (cantidad === null || recibido === null || costo === null) return sum;
     if ([cantidad, recibido, costo].some(Number.isNaN)) return sum;
-    return sum + Math.max(cantidad - recibido, 0) * costo;
+    const tax = line.key === undefined ? 0 : (taxes.get(line.key) ?? 0);
+    return sum + Math.max(cantidad - recibido, 0) * (costo + tax);
   }, 0);
   return Math.round(total * 100) / 100;
 }
@@ -190,6 +244,7 @@ type LineBody = {
   codigoProveedor?: string;
   cantidad: number;
   costoUnitario: number;
+  impuestoInterno?: number;
   alicuotaIva?: number;
   recibido: number;
   vencimiento?: string;
@@ -214,13 +269,22 @@ function headerFields(header: DraftHeader) {
   if (importe === null) return { ok: false as const, message: 'Escribí el total del documento.' };
   const cae = header.cae.replace(/\D/g, '');
   if (cae && cae.length !== 14) return { ok: false as const, message: 'El CAE tiene 14 números.' };
+  const impuestosInternos = amount(header.impuestosInternos.trim() || '0', 0, false);
+  if (impuestosInternos === null) return { ok: false as const, message: 'Revisá los impuestos internos.' };
+  const percepciones = amount(header.percepciones.trim() || '0', 0, false);
+  if (percepciones === null) return { ok: false as const, message: 'Revisá las percepciones.' };
   const motivo = header.motivo.trim();
   if (motivo && motivo.length < 3) return { ok: false as const, message: 'El motivo necesita al menos 3 letras.' };
-  return { ok: true as const, number, importe, cae, motivo };
+  return { ok: true as const, number, importe, cae, motivo, impuestosInternos, percepciones };
 }
 
 /** One line's body, or what to fix in it (`n` is its number on screen). */
-function lineBody(line: DraftLine, n: number, controlsExpiry: (productId: string) => boolean): LineBody | Problem {
+function lineBody(
+  line: DraftLine,
+  n: number,
+  controlsExpiry: (productId: string) => boolean,
+  tax = 0,
+): LineBody | Problem {
   const fix = (what: string): Problem => ({ ok: false, message: `Renglón ${n}: ${what}` });
   if (!line.productoId) return fix('elegí el producto o crealo.');
   const cantidad = amount(line.cantidad, 0, true);
@@ -241,6 +305,7 @@ function lineBody(line: DraftLine, n: number, controlsExpiry: (productId: string
     ...(codigo ? { codigoProveedor: codigo } : {}),
     cantidad,
     costoUnitario: costo,
+    ...(tax > 0 ? { impuestoInterno: tax } : {}),
     recibido,
     ...(line.vencimiento && recibido > 0 ? { vencimiento: line.vencimiento } : {}),
     // D-DOC-07: with the printed quantity, the API learns how this supplier writes them.
@@ -263,8 +328,9 @@ export function loadBodyFrom(
   const typed = lines.filter((l) => l.productoId || l.codigo.trim() || l.descripcion.trim() || l.cantidad.trim());
   if (typed.length === 0) return { ok: false, message: 'Agregá los renglones del documento.' };
   const renglones: LineBody[] = [];
+  const taxes = internalTaxes(header, typed);
   for (const [index, line] of typed.entries()) {
-    const body = lineBody(line, index + 1, controlsExpiry);
+    const body = lineBody(line, index + 1, controlsExpiry, taxes.get(line.key));
     if ('ok' in body) return body;
     renglones.push(header.preciosSinIva ? { ...body, alicuotaIva: Number(line.alicuota || '21') } : body);
   }
@@ -274,7 +340,7 @@ export function loadBodyFrom(
   if (!renglones.some((r) => r.recibido > 0)) {
     return { ok: false, message: 'Marcá lo que llegó: no hay nada para sumar al stock.' };
   }
-  const { number, importe, cae, motivo } = fields;
+  const { number, importe, cae, motivo, impuestosInternos, percepciones } = fields;
   const notas = header.notas.trim();
   return {
     ok: true,
@@ -288,6 +354,9 @@ export function loadBodyFrom(
       ...(header.vencimiento ? { vencimiento: header.vencimiento } : {}),
       importe,
       ...(cae ? { cae } : {}),
+      ...(cae && header.caeVencimiento ? { caeVencimiento: header.caeVencimiento } : {}),
+      ...(impuestosInternos ? { impuestosInternos } : {}),
+      ...(percepciones ? { percepciones } : {}),
       sinAutorizacion: header.sinAutorizacion,
       ...(header.preciosSinIva ? { preciosSinIva: true } : {}),
       ...(motivo ? { motivo } : {}),
@@ -401,6 +470,8 @@ export interface ReadLine extends MatchResult {
   precioUnitario: number | null;
   alicuotaIva: number | null;
   importe: number | null;
+  /** The line's internal taxes, as printed (for the whole line). */
+  impuestoInterno?: number | null;
 }
 
 /** D-DOC-05: the header as the AI read it from the photo; each value only when it fits. */
@@ -415,6 +486,7 @@ export interface ReadHeader {
   nombreEmisor: string | null;
   cuitReceptor: string | null;
   cae: string | null;
+  caeVencimiento?: string | null;
 }
 
 type SupplierSeen = { id: string; nombre: string; activo: boolean };
@@ -422,6 +494,9 @@ type SupplierSeen = { id: string; nombre: string; activo: boolean };
 export interface DocumentReading {
   preciosSinIva: boolean | null;
   total: number | null;
+  /** What the foot charges besides the goods: internal taxes and perceptions. */
+  impuestosInternos?: number | null;
+  percepciones?: number | null;
   /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
   encabezado?: ReadHeader;
   proveedor?: SupplierSeen | null;
@@ -456,6 +531,9 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       cantidades: line.cantidades,
       porBulto: line.porBulto ?? null,
       precioPorBulto: line.precioPorBulto ?? false,
+      ...(line.impuestoInterno && line.cantidad
+        ? { impuestoInterno: decimal(Math.round((line.impuestoInterno / line.cantidad) * 10000) / 10000) }
+        : {}),
     };
     if (!line.combo) return [draft];
     // D-DOC-11: a combo read from the photo comes in as its components.
@@ -472,6 +550,9 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
   const blank = (value: string) => value.trim() === '';
   const supplier = reading.proveedor?.activo ? reading.proveedor.id : '';
   const kind = e?.tipo === 'FACTURA' || e?.tipo === 'REMITO' ? e.tipo : null;
+  const read = e?.puntoVenta && e.numero ? printedNumber(e.puntoVenta, e.numero) : null;
+  const typed = parseDocumentNumber(header.numero);
+  const sameNumber = !!read && !!typed && printedNumber(typed.puntoVenta, typed.numero) === read;
   return {
     ...header,
     // D-DOC-05: what the QR would give, read from the photo; it only fills what is still blank.
@@ -480,9 +561,14 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     letra: blank(header.numero) && e?.letra ? e.letra : header.letra,
     numero:
       blank(header.numero) && e?.puntoVenta && e.numero ? printedNumber(e.puntoVenta, e.numero) : header.numero,
-    fecha: blank(header.numero) && e?.fecha ? e.fecha : header.fecha,
+    // The date starts as today's: the printed one wins while the number is blank or is the one read.
+    fecha: e?.fecha && (blank(header.numero) || sameNumber) ? e.fecha : header.fecha,
     vencimiento: blank(header.vencimiento) && e?.vencimiento ? e.vencimiento : header.vencimiento,
     cae: blank(header.cae) && e?.cae ? e.cae : header.cae,
+    caeVencimiento: blank(header.caeVencimiento) && e?.caeVencimiento ? e.caeVencimiento : header.caeVencimiento,
+    impuestosInternos:
+      blank(header.impuestosInternos) && reading.impuestosInternos ? decimal(reading.impuestosInternos) : header.impuestosInternos,
+    percepciones: blank(header.percepciones) && reading.percepciones ? decimal(reading.percepciones) : header.percepciones,
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
   };

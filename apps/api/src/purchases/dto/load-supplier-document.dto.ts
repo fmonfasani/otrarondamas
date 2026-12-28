@@ -63,6 +63,12 @@ export class LoadDocumentLineDto {
   @Length(1, 60)
   numeroLote?: string;
 
+  /** The line's internal taxes per base unit (impuestos internos): added to its cost. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  impuestoInterno?: number;
+
   /** D-DOC-07: the quantity as printed («0.003»), to learn how the supplier writes it. */
   @IsOptional()
   @Transform(trim)
@@ -129,6 +135,23 @@ export class LoadSupplierDocumentDto {
   @IsOptional()
   @IsBoolean()
   sinAutorizacion?: boolean;
+
+  /** When the CAE expires, as printed (D-DOC-05). */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  caeVencimiento?: string;
+
+  /** Internal taxes the document charges (impuestos internos): they go into the goods' cost. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  impuestosInternos?: number;
+
+  /** IVA, IIBB and other perceptions: they are owed, but they are not the goods' cost. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  percepciones?: number;
 
   @IsOptional()
   @Transform(trim)

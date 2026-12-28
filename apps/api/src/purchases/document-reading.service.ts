@@ -121,6 +121,8 @@ export class DocumentReadingService {
     return {
       preciosSinIva: reading.preciosSinIva,
       total: reading.total,
+      impuestosInternos: reading.impuestosInternos,
+      percepciones: reading.percepciones,
       ...header,
       formato: formato ? { cantidad: formato.cantidad, origen: formato.origen } : null,
       renglones: reading.renglones.map((line, i) => {

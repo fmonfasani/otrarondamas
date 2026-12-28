@@ -4279,6 +4279,12 @@ model DocumentoProveedor {
   cae                      String?
   /// D-DOC-15: printed «SIN CAE» or without the ARCA QR.
   sinAutorizacion          Boolean                    @default(false)
+  /// When the CAE expires, as printed (D-DOC-05).
+  caeVencimiento           DateTime?
+  /// Internal taxes (impuestos internos) the document charges: part of the cost of what it brings.
+  impuestosInternos        Decimal                    @default(0) @db.Decimal(18, 2)
+  /// IVA, IIBB and other perceptions: part of the debt, not of the cost of the goods.
+  percepciones             Decimal                    @default(0) @db.Decimal(18, 2)
   /// Why the amount differs from what was received (D-PROC-05).
   motivo                   String?
   notas                    String?

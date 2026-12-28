@@ -386,4 +386,36 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(Number(netItem.costoUnitario)).toBe(100);
     expect(Number(net.body.compra.saldo)).toBe(121);
   });
+
+  it('DL-11: internal taxes go into the cost outside the IVA; perceptions only into the debt, with their reason', async () => {
+    // The business is an RI since DL-10: the cost is net plus the internal taxes.
+    const line = {
+      productoId: soda,
+      cantidad: 2,
+      costoUnitario: 100,
+      alicuotaIva: 21,
+      impuestoInterno: 10,
+      recibido: 2,
+    };
+    const res = await load(603, [line], {
+      importe: 267,
+      preciosSinIva: true,
+      impuestosInternos: 20,
+      percepciones: 5,
+      cae: '76123456789012',
+      caeVencimiento: '2026-12-17',
+    }).expect(201);
+    const item = await prisma.compraItem.findFirstOrThrow({
+      where: { compraId: res.body.compra.id },
+    });
+    expect(Number(item.costoUnitario)).toBe(110);
+    expect(Number(res.body.compra.saldo)).toBe(267);
+    const doc = await prisma.documentoProveedor.findFirstOrThrow({
+      where: { businessId: shop.id, puntoVenta: 8, numero: 603 },
+    });
+    expect(Number(doc.impuestosInternos)).toBe(20);
+    expect(Number(doc.percepciones)).toBe(5);
+    expect(doc.caeVencimiento?.toISOString().slice(0, 10)).toBe('2026-12-17');
+    expect(doc.motivo).toContain('Percepciones por $5.00');
+  });
 });

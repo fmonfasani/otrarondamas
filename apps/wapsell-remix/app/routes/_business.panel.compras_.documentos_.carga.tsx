@@ -28,6 +28,8 @@ export type DocumentLoadingAnswer =
       intent: 'create';
       linea: string;
       producto: { id: string; nombre: string; codigoInterno: string; costo: string; controlaVencimiento: boolean };
+      /** The category or subcategory made with it, to refresh the list. */
+      categoriaNueva?: string;
     }
   | { ok: true; intent: 'reviewed'; id: string }
   | { ok: true; intent: 'read'; lectura: DocumentReading }
@@ -100,16 +102,69 @@ async function attachSheets(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'attach', hojas: Math.min(files.length, MAX_SHEETS), repetidaEn: repeated };
 }
 
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('es') === b.trim().toLocaleLowerCase('es');
+
+/**
+ * A category or subcategory typed while making the product (OR-B4-028 endpoints, same permission
+ * as the catalog): made, or the one with that name when it already exists. Returns the
+ * subcategory for the product and what was made, or null when nothing new was asked.
+ */
+async function newCategory(token: string, form: Form): Promise<{ subfamiliaId: string; nombre: string } | null> {
+  const category = text(form, 'nuevaCategoria');
+  const sub = text(form, 'nuevaSubcategoria');
+  let familiaId = text(form, 'familiaId');
+  if (!category && !(familiaId && sub)) return null;
+  const existing = () => apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
+  let general: string | null = null;
+  if (category) {
+    try {
+      const made = await apiRequest<{ id: string; subfamilias: Array<{ id: string }> }>(token, '/catalogo/categorias', {
+        method: 'POST',
+        body: JSON.stringify({ nombre: category }),
+      });
+      familiaId = made.id;
+      general = made.subfamilias[0]?.id ?? null;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) throw error;
+      const found = (await existing()).familias.find((f) => sameName(f.nombre, category));
+      if (!found) throw error;
+      familiaId = found.id;
+      general = (await existing()).subfamilias.find((s) => s.familiaId === found.id && s.prefijo === 'GEN')?.id ?? null;
+    }
+  }
+  if (!sub) return general ? { subfamiliaId: general, nombre: category } : null;
+  try {
+    const made = await apiRequest<{ id: string }>(token, `/catalogo/categorias/${encodeURIComponent(familiaId)}/subcategorias`, {
+      method: 'POST',
+      body: JSON.stringify({ nombre: sub }),
+    });
+    return { subfamiliaId: made.id, nombre: category ? `${category} › ${sub}` : sub };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const found = (await existing()).subfamilias.find((s) => s.familiaId === familiaId && sameName(s.nombre, sub));
+    if (!found) throw error;
+    return { subfamiliaId: found.id, nombre: sub };
+  }
+}
+
 /** D-DOC-10: the product of a line, made with the quick create's rules (SSD-CAT-ALTA-001). */
 async function createProduct(token: string, form: Form): Promise<Answer> {
+  const made = await newCategory(token, form);
+  if (made) form.set('subfamiliaId', made.subfamiliaId);
   const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
   const built = quickCreatePayload(Object.fromEntries(form), hierarchy);
   if (!built.ok) return { ok: false, message: built.message, status: 400 };
-  const made = await apiRequest<{ producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>(token, QUICK_CREATE_PATH, {
+  const product = await apiRequest<{ producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>(token, QUICK_CREATE_PATH, {
     method: 'POST',
     body: JSON.stringify({ ...built.body, desdeDocumento: true, controlaVencimiento: form.get('controlaVencimiento') === 'true' }),
   });
-  return { ok: true, intent: 'create', linea: text(form, 'linea'), producto: made.producto };
+  return {
+    ok: true,
+    intent: 'create',
+    linea: text(form, 'linea'),
+    producto: product.producto,
+    ...(made ? { categoriaNueva: made.nombre } : {}),
+  };
 }
 
 /** DOC-V04 «Listo»: the product leaves «Nuevos para revisar». */

@@ -53,4 +53,20 @@ describe('D-DOC-03 — el costo según la condición de IVA del negocio', () => 
     expect(show(lineCost(121, 21, false, 'NETO'))).toEqual(['100', '121']);
     expect(show(lineCost(110.5, 10.5, false, 'CON_IVA'))).toEqual(['110.5', '110.5']);
   });
+
+  it('adds the internal taxes to the cost under either rule, outside the IVA', () => {
+    const show = (v: { costo: { toString(): string }; bruto: { toString(): string } }) => [
+      v.costo.toString(),
+      v.bruto.toString(),
+    ];
+    // Delinter «A»: a box of Brahma at 25374.35 net, 21% IVA and 3524.6625 of internal taxes.
+    expect(show(lineCost(25374.35, 21, true, 'CON_IVA', 3524.6625))).toEqual([
+      '34227.626',
+      '34227.626',
+    ]);
+    expect(show(lineCost(25374.35, 21, true, 'NETO', 3524.6625))).toEqual([
+      '28899.0125',
+      '34227.626',
+    ]);
+  });
 });
