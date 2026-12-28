@@ -24,7 +24,7 @@ import {
   type Offer,
 } from '~/utils/offers';
 import type { loader as businessLoader } from './_business';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Ofertas · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -85,20 +85,16 @@ export default function OffersPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Ofertas</h1>
-          <p className="ws-page__lead">
-            Un precio especial entre dos fechas, que el cliente ve como «Oferta». Cuando termina, cada producto vuelve solo a su
-            precio. Si un producto tiene su propio descuento, se cobra el más bajo de los dos: nunca se suman.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Ofertas"
+        lead="Un precio especial entre dos fechas, que el cliente ve como «Oferta». Cuando termina, cada producto vuelve solo a su precio. Si un producto tiene su propio descuento, se cobra el más bajo de los dos: nunca se suman."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>

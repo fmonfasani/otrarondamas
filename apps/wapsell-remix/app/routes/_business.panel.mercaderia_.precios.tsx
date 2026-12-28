@@ -29,7 +29,7 @@ import {
   type Product,
 } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Actualizar precios · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -112,20 +112,16 @@ export default function BulkPricesPage() {
 
   const head = (
     <>
-    <div className="ws-page__head ws-page__head--wide">
-      <div className="ws-page__titles">
-        <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-        <h1 className="ws-page__title">Actualizar precios</h1>
-        <p className="ws-page__lead">
-          Cambiá muchos precios de una vez: subilos o bajalos un porcentaje, o ponelos en el costo más tu ganancia. Primero ves
-          cada cambio; nada cambia hasta que lo apliques.
-        </p>
-      </div>
-      <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-        <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-      </Link>
-    </div>
-      <SectionTabs />
+    <PageHeader
+      eyebrow={layout?.user.empresaNombre}
+      title="Actualizar precios"
+      lead="Cambiá muchos precios de una vez: subilos o bajalos un porcentaje, o ponelos en el costo más tu ganancia. Primero ves cada cambio; nada cambia hasta que lo apliques."
+      action={
+        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+        </Link>
+      }
+    />
     </>
   );
 
