@@ -5,6 +5,8 @@ import { action as ordersAction, loader as ordersLoader } from '../app/routes/_b
 import { loader as suppliersLoader } from '../app/routes/_business.panel.compras_.proveedores';
 import { loader as suggestionLoader } from '../app/routes/_business.panel.compras_.sugerencia';
 import { loader as payablesLoader } from '../app/routes/_business.panel.compras_.a-pagar';
+import { loader as documentsLoader } from '../app/routes/_business.panel.compras_.documentos';
+import { action as loadingAction } from '../app/routes/_business.panel.compras_.documentos_.carga';
 
 type Loader = typeof ordersLoader;
 
@@ -117,5 +119,27 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     const response = await postTo(ordersAction, 'compras?c=c-1', [['intent', 'createDocument'], ['tipo', 'FACTURA'], ['letra', 'A'], ['numero', '8-10294'], ['fecha', '2026-12-20'], ['importe', '1000'], ['compraId', 'c-1'], ['proveedorId', 'p-1']]);
     await expect(response.json()).resolves.toEqual({ ok: true, message: 'Cargaste: Factura A 0008-00010294. Vence el 19/01/2027.' });
     expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/documentos');
+  });
+
+  it('SSD-PROC-DOC-001 E1: the documents tab lists every supplier’s latest ones, and a load goes to its supplier', async () => {
+    const api = stubApi();
+    api.mockImplementation(async (url: string) => ok(url.endsWith('/compras/documentos') ? [{ id: 'd-1', etiqueta: 'Factura A 0008-00010294', hojas: [] }] : []));
+    await expect((await load(documentsLoader, 'compras/documentos')).json()).resolves.toMatchObject({
+      tab: 'documentos',
+      recentDocuments: [{ id: 'd-1' }],
+    });
+    expect(api.mock.calls.map((call) => call[0])).toEqual(
+      expect.arrayContaining(['http://api.test/compras/documentos', 'http://api.test/catalogo/productos?activo=true']),
+    );
+
+    api.mockClear();
+    api.mockImplementation(async () =>
+      ok({ documento: { id: 'd-2', etiqueta: 'Factura A 0008-00010295' }, compra: { id: 'c-9', numero: 12, estado: 'RECIBIDA', saldo: '800' }, faltante: '200' }),
+    );
+    const body = JSON.stringify({ tipo: 'FACTURA', renglones: [] });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'load'], ['proveedorId', 'p-1'], ['cuerpo', body]]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'load', documento: { id: 'd-2' }, faltante: '200', proveedorId: 'p-1' });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/documentos/cargar');
+    expect(api.mock.calls[0][1]).toMatchObject({ method: 'POST', body });
   });
 });

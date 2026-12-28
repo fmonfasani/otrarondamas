@@ -1,0 +1,122 @@
+import { parseFormData } from '@remix-run/form-data-parser';
+import { data, type ActionFunctionArgs } from 'react-router';
+import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
+import type { MatchResult, QrReading } from '~/utils/document-loading';
+
+/** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
+export const SHEET_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_SHEETS = 5;
+
+export type DocumentLoadingAnswer =
+  | { ok: true; intent: 'qr'; lectura: QrReading }
+  | { ok: true; intent: 'match'; renglones: MatchResult[] }
+  | {
+      ok: true;
+      intent: 'load';
+      documento: { id: string; etiqueta: string };
+      compra: { id: string; numero: number | null; estado: string; saldo: string };
+      faltante: string;
+      proveedorId: string;
+    }
+  | { ok: true; intent: 'attach'; hojas: number; repetidaEn: string[] }
+  | { ok: false; message: string; code?: string };
+
+type Form = { get(name: string): FormDataEntryValue | null; getAll(name: string): FormDataEntryValue[] };
+type Answer = DocumentLoadingAnswer | { ok: false; message: string; status: number };
+
+const text = (form: Form, name: string) => String(form.get(name) ?? '').trim();
+const supplierOf = (form: Form) => encodeURIComponent(text(form, 'proveedorId'));
+const needSupplier = { ok: false as const, message: 'Elegí el proveedor.', status: 400 };
+
+async function readQr(token: string, form: Form): Promise<Answer> {
+  const lectura = await apiRequest<QrReading>(token, '/compras/documentos/qr', {
+    method: 'POST',
+    body: JSON.stringify({ texto: text(form, 'texto') }),
+  });
+  return { ok: true, intent: 'qr', lectura };
+}
+
+async function matchLines(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const renglones = await apiRequest<MatchResult[]>(token, `/proveedores/${supplierOf(form)}/documentos/emparejar`, {
+    method: 'POST',
+    body: text(form, 'renglones'),
+  });
+  return { ok: true, intent: 'match', renglones };
+}
+
+async function loadDocument(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const done = await apiRequest<Extract<DocumentLoadingAnswer, { intent: 'load' }>>(
+    token,
+    `/proveedores/${supplierOf(form)}/documentos/cargar`,
+    { method: 'POST', body: text(form, 'cuerpo') },
+  );
+  return {
+    ok: true,
+    intent: 'load',
+    documento: { id: done.documento.id, etiqueta: done.documento.etiqueta },
+    compra: done.compra,
+    faltante: String(done.faltante),
+    proveedorId: text(form, 'proveedorId'),
+  };
+}
+
+async function attachSheets(token: string, form: Form): Promise<Answer> {
+  const documentId = encodeURIComponent(text(form, 'documentoId'));
+  const files = form.getAll('archivo').filter((f): f is File => f instanceof File && f.size > 0);
+  if (!supplierOf(form) || !documentId || files.length === 0) {
+    return { ok: false, message: 'Elegí las fotos del documento.', status: 400 };
+  }
+  const repeated: string[] = [];
+  for (const file of files.slice(0, MAX_SHEETS)) {
+    const upload = new FormData();
+    upload.append('archivo', file, file.name || 'hoja.jpg');
+    const sheet = await apiUpload<{ repetidaEn: string | null }>(
+      token,
+      `/proveedores/${supplierOf(form)}/documentos/${documentId}/hojas`,
+      upload,
+    );
+    if (sheet.repetidaEn) repeated.push(sheet.repetidaEn);
+  }
+  return { ok: true, intent: 'attach', hojas: Math.min(files.length, MAX_SHEETS), repetidaEn: repeated };
+}
+
+const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
+  qr: readQr,
+  match: matchLines,
+  load: loadDocument,
+  attach: attachSheets,
+};
+
+/**
+ * SSD-PROC-DOC-001 E1 (DOC-V02, DOC-V03): the steps of loading a supplier document, sent by the
+ * page's script and answered as JSON: read the ARCA QR, match the lines, confirm in one step, and
+ * attach the photos of the sheets once the document exists (D-DOC-12). The browser never holds
+ * the token; the API decides who may do each step.
+ */
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const multipart = (request.headers.get('Content-Type') ?? '').includes('multipart/form-data');
+  const form = multipart
+    ? await parseFormData(request, {
+        maxFileSize: SHEET_UPLOAD_MAX_BYTES,
+        maxFiles: MAX_SHEETS,
+        maxTotalSize: MAX_SHEETS * SHEET_UPLOAD_MAX_BYTES + 1024 * 1024,
+      }).catch(() => null)
+    : await request.formData();
+  const fail = (message: string, status = 400, code?: string) =>
+    data<DocumentLoadingAnswer>({ ok: false, message, ...(code ? { code } : {}) }, { status });
+  if (!form) return fail('Cada hoja puede pesar hasta 10 MB y van hasta 5.', 413);
+  const step = STEPS[text(form, 'intent')];
+  if (!step) return fail('Acción desconocida.');
+  try {
+    const answer = await step(token, form);
+    if ('status' in answer) return fail(answer.message, answer.status);
+    return data<DocumentLoadingAnswer>(answer);
+  } catch (error) {
+    if (error instanceof ApiError) return fail(error.message, error.status, error.code);
+    throw error;
+  }
+}

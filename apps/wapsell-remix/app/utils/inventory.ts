@@ -250,6 +250,14 @@ export interface SupplierDocument {
   compras: Array<{ compraId: string; importeAplicado: string; ajuste: string; reemplazado: boolean }>;
 }
 
+/** SSD-PROC-DOC-001 DOC-V01: a document in the list of every supplier's latest ones. */
+export interface RecentDocument extends SupplierDocument {
+  proveedorId: string;
+  proveedor: string;
+  /** D-DOC-12: the ids of its photos, in order. */
+  hojas: string[];
+}
+
 export const DOCUMENT_KINDS: Array<{ value: SupplierDocumentKind; label: string }> = [
   { value: 'FACTURA', label: 'Factura' },
   { value: 'REMITO', label: 'Remito' },

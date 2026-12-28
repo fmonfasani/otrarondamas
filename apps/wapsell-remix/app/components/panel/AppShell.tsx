@@ -38,6 +38,7 @@ import {
   Warehouse,
   QrCode,
   ScanLine,
+  ReceiptText,
   ShieldCheck,
   LifeBuoy,
   ListChecks,
@@ -145,6 +146,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/compras/sugerencia`, label: 'Sugerencia', icon: ListChecks, roles: STOCK },
         // D-PROC-20 / PROC-V14: what is owed to suppliers and when.
         { to: `${base}/compras/a-pagar`, label: 'A pagar', icon: CalendarClock, roles: STOCK },
+        // SSD-PROC-DOC-001 E1: a supplier's invoice or delivery note loaded in one step.
+        { to: `${base}/compras/documentos`, label: 'Facturas y remitos', icon: ReceiptText, roles: STOCK },
       ],
     },
     {

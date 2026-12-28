@@ -1,0 +1,535 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useFetcher, useRevalidator } from 'react-router';
+import { PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { formatMoney, parseArsNumber } from '~/utils/format';
+import {
+  LETTERS,
+  draftShortage,
+  draftTotal,
+  emptyLine,
+  headerFromQr,
+  loadBodyFrom,
+  type DraftHeader,
+  type DraftLine,
+  type MatchedProduct,
+} from '~/utils/document-loading';
+import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
+import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
+
+const ACTION = '/panel/compras/documentos/carga';
+
+type Product = Pick<MatchedProduct, 'id' | 'nombre' | 'codigoInterno' | 'controlaVencimiento'> & { costo: string };
+
+function today() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+}
+
+const emptyHeader = (): DraftHeader => ({
+  proveedorId: '',
+  compraId: '',
+  tipo: 'FACTURA',
+  letra: 'A',
+  numero: '',
+  fecha: today(),
+  vencimiento: '',
+  importe: '',
+  cae: '',
+  sinAutorizacion: false,
+  motivo: '',
+  notas: '',
+});
+
+const plain = (value: string | number) => String(Number(value)).replace('.', ',');
+
+/**
+ * SSD-PROC-DOC-001 E1 (DOC-V01..V03; D-DOC-05, 06, 08, 09, 12, 13): a supplier's invoice or
+ * delivery note, loaded in one step. The ARCA QR fills the header, the lines find their product by
+ * the supplier's code (or a barcode, or a name to choose), and «Confirmar» creates or completes the
+ * order, adds to the stock what arrived and leaves what is owed. A new product is created first in
+ * Mercadería (D-DOC-10), and the photos stay with the document, private.
+ */
+export function SupplierDocumentLoader({
+  suppliers,
+  purchases,
+  products,
+  recent,
+  canEdit,
+}: Readonly<{
+  suppliers: Supplier[];
+  purchases: Purchase[];
+  products: Product[];
+  recent: RecentDocument[];
+  canEdit: boolean;
+}>) {
+  const qr = useFetcher<DocumentLoadingAnswer>();
+  const matcher = useFetcher<DocumentLoadingAnswer>();
+  const loader = useFetcher<DocumentLoadingAnswer>();
+  const attacher = useFetcher<DocumentLoadingAnswer>();
+  const revalidator = useRevalidator();
+  const [header, setHeader] = useState<DraftHeader>(emptyHeader);
+  const [lines, setLines] = useState<DraftLine[]>([emptyLine(0)]);
+  const [nextKey, setNextKey] = useState(1);
+  const [qrText, setQrText] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const matchedKeys = useRef<number[]>([]);
+
+  const set = (patch: Partial<DraftHeader>) => setHeader((h) => ({ ...h, ...patch }));
+  const setLine = (key: number, patch: Partial<DraftLine>) =>
+    setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const product = (id: string) => products.find((p) => p.id === id);
+  const hasSupplier = suppliers.some((s) => s.id === header.proveedorId);
+  const openOrders = purchases.filter(
+    (p) => p.Proveedor.id === header.proveedorId && (p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL'),
+  );
+  const shortage = draftShortage(lines);
+  const linesTotal = draftTotal(lines);
+  const total = parseArsNumber(header.importe) || 0;
+  const busy = loader.state !== 'idle' || attacher.state !== 'idle';
+
+  const addLine = (line?: Partial<DraftLine>) => {
+    setLines((all) => [...all.filter((l) => l.productoId || l.codigo || l.descripcion || l.cantidad), { ...emptyLine(nextKey), ...line }]);
+    setNextKey((k) => k + 1);
+  };
+
+  // The QR read: header and supplier, or why not.
+  useEffect(() => {
+    const answer = qr.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'qr') return;
+    const reading = answer.lectura;
+    setHeader((h) => headerFromQr(h, reading));
+    const warnings = [];
+    if (!reading.proveedor) {
+      warnings.push(`El CUIT ${reading.encabezado.cuit} no está en tus proveedores: agregalo en Proveedores con ese CUIT, o elegí el proveedor a mano.`);
+    }
+    if (reading.repetido) {
+      warnings.push(`Ya cargaste este documento el ${reading.repetido.fecha.split('-').reverse().join('/')}.`);
+    }
+    if (reading.encabezado.tipo !== 'FACTURA') {
+      warnings.push('Es una nota de crédito o de débito: cargala desde la orden, en «Factura y deuda».');
+    }
+    setProblem(warnings.length ? warnings.join(' ') : null);
+    setQrText('');
+  }, [qr.data]);
+
+  // The matcher: each line gets its product, or up to 3 to choose from.
+  useEffect(() => {
+    const answer = matcher.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'match') return;
+    const keys = matchedKeys.current;
+    setLines((all) =>
+      all.map((line) => {
+        const index = keys.indexOf(line.key);
+        const result = index >= 0 ? answer.renglones[index] : undefined;
+        if (!result) return line;
+        const found = result.producto;
+        return {
+          ...line,
+          productoId: found?.id ?? line.productoId,
+          costo: line.costo || (found ? plain(found.costo) : ''),
+          via: result.via,
+          sugerencias: found ? [] : result.sugerencias,
+        };
+      }),
+    );
+  }, [matcher.data]);
+
+  // Confirmed: attach the photos, then start over.
+  useEffect(() => {
+    const answer = loader.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'load') return;
+    const owed = formatMoney(answer.compra.saldo);
+    const missing = Number(answer.faltante) > 0 ? ` Faltó mercadería por ${formatMoney(answer.faltante)}.` : '';
+    setDone(`Cargaste ${answer.documento.etiqueta} en la ${purchaseNumberLabel(answer.compra)}. Queda a pagar ${owed}.${missing}`);
+    setProblem(null);
+    const chosen = files.current?.files;
+    if (chosen && chosen.length > 0) {
+      const upload = new FormData();
+      upload.append('intent', 'attach');
+      upload.append('proveedorId', answer.proveedorId);
+      upload.append('documentoId', answer.documento.id);
+      for (const file of Array.from(chosen)) upload.append('archivo', file, file.name);
+      attacher.submit(upload, { method: 'post', action: ACTION, encType: 'multipart/form-data' });
+    }
+    setHeader(emptyHeader());
+    setLines([emptyLine(nextKey)]);
+    setNextKey((k) => k + 1);
+    revalidator.revalidate();
+  }, [loader.data]);
+
+  useEffect(() => {
+    const answer = attacher.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(`El documento quedó cargado, pero la foto no: ${answer.message}`);
+    if (answer.intent !== 'attach') return;
+    if (files.current) files.current.value = '';
+    const saved = answer.hojas === 1 ? 'Foto guardada.' : `${answer.hojas} fotos guardadas.`;
+    setDone((d) => [d, saved].filter(Boolean).join(' '));
+    if (answer.repetidaEn.length) setProblem(`Esa foto ya estaba en ${answer.repetidaEn.join(', ')}. Revisá que no sea el mismo documento.`);
+    revalidator.revalidate();
+  }, [attacher.data]);
+
+  const readQr = () => {
+    if (qrText.trim().length < 10) return setProblem('Escaneá el QR de ARCA o pegá su enlace.');
+    setDone(null);
+    qr.submit({ intent: 'qr', texto: qrText.trim() }, { method: 'post', action: ACTION });
+  };
+
+  const match = () => {
+    if (!header.proveedorId) return setProblem('Elegí el proveedor para buscar sus códigos.');
+    const pending = lines.filter((l) => !l.productoId && (l.codigo.trim() || l.descripcion.trim()));
+    if (pending.length === 0) return setProblem('Escribí el código o la descripción de los renglones sin producto.');
+    matchedKeys.current = pending.map((l) => l.key);
+    matcher.submit(
+      {
+        intent: 'match',
+        proveedorId: header.proveedorId,
+        renglones: JSON.stringify({ renglones: pending.map((l) => ({ codigo: l.codigo.trim() || undefined, descripcion: l.descripcion.trim() || undefined })) }),
+      },
+      { method: 'post', action: ACTION },
+    );
+  };
+
+  /** D-DOC-09: the pending lines of the chosen order, to tick what arrived. */
+  const fromOrder = (orderId: string) => {
+    set({ compraId: orderId });
+    const order = purchases.find((p) => p.id === orderId);
+    if (!order) return;
+    const pending = order.CompraItem.filter((i) => Number(i.cantidadPedida) > Number(i.cantidadRecibida));
+    if (pending.length === 0) return;
+    setLines(
+      pending.map((item, index) => ({
+        ...emptyLine(nextKey + index),
+        productoId: item.productoId,
+        cantidad: plain(Number(item.cantidadPedida) - Number(item.cantidadRecibida)),
+        costo: plain(item.costoUnitario),
+      })),
+    );
+    setNextKey((k) => k + pending.length);
+  };
+
+  const confirm = () => {
+    setDone(null);
+    const parsed = loadBodyFrom(header, lines, (id) => Boolean(product(id)?.controlaVencimiento));
+    if (!parsed.ok) return setProblem(parsed.message);
+    const chosen = files.current?.files?.length ?? 0;
+    if (chosen > 5) return setProblem('Van hasta 5 fotos por documento.');
+    setProblem(null);
+    loader.submit(
+      { intent: 'load', proveedorId: parsed.proveedorId, cuerpo: JSON.stringify(parsed.body) },
+      { method: 'post', action: ACTION },
+    );
+  };
+
+  return (
+    <div className="ws-doc-load">
+      {canEdit ? (
+        <section className="ws-card" aria-labelledby="doc-load-title">
+          <div className="ws-card__head">
+            <h2 id="doc-load-title" className="ws-card__title">Cargar factura o remito</h2>
+          </div>
+          <p className="ws-page__lead">
+            Escaneá el QR de ARCA de la factura con el lector, o pegá su enlace: completa proveedor, número, fecha y total. Después
+            cargá los renglones y marcá lo que llegó.
+          </p>
+
+          <div className="ws-form--inline">
+            <label className="ws-field ws-doc-load__qr">
+              <span className="ws-field__label">QR de ARCA</span>
+              <span className="ws-field__control">
+                <input
+                  value={qrText}
+                  onChange={(e) => setQrText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      readQr();
+                    }
+                  }}
+                  placeholder="https://www.afip.gob.ar/fe/qr/?p=…"
+                  autoComplete="off"
+                />
+              </span>
+            </label>
+            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={readQr} disabled={qr.state !== 'idle'}>
+              <QrCode size={16} aria-hidden="true" /> Leer QR
+            </button>
+          </div>
+
+          <div className="ws-doc-load__header">
+            <label className="ws-field">
+              <span className="ws-field__label">Proveedor</span>
+              <span className="ws-field__control">
+                <select value={header.proveedorId} onChange={(e) => set({ proveedorId: e.target.value, compraId: '' })}>
+                  <option value="">Elegí el proveedor</option>
+                  {activeSuppliers(suppliers).map((s) => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Orden de compra</span>
+              <span className="ws-field__control">
+                <select value={header.compraId} onChange={(e) => fromOrder(e.target.value)} disabled={!hasSupplier}>
+                  <option value="">Sin orden: se crea al confirmar</option>
+                  {openOrders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {purchaseNumberLabel(o)} · {formatMoney(o.total)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Documento</span>
+              <span className="ws-field__control">
+                <select value={header.tipo} onChange={(e) => set({ tipo: e.target.value as DraftHeader['tipo'] })}>
+                  <option value="FACTURA">Factura</option>
+                  <option value="REMITO">Remito</option>
+                </select>
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Letra</span>
+              <span className="ws-field__control">
+                <select value={header.letra} onChange={(e) => set({ letra: e.target.value })}>
+                  {LETTERS.map((l) => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Número</span>
+              <span className="ws-field__control">
+                <input value={header.numero} onChange={(e) => set({ numero: e.target.value })} placeholder="0008-00010294" inputMode="numeric" />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Fecha</span>
+              <span className="ws-field__control">
+                <input type="date" value={header.fecha} max={today()} onChange={(e) => set({ fecha: e.target.value })} />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Vence (opcional)</span>
+              <span className="ws-field__control">
+                <input type="date" value={header.vencimiento} onChange={(e) => set({ vencimiento: e.target.value })} />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">Total del documento</span>
+              <span className="ws-field__control">
+                <input value={header.importe} onChange={(e) => set({ importe: e.target.value })} inputMode="decimal" placeholder="0,00" />
+              </span>
+            </label>
+            <label className="ws-field">
+              <span className="ws-field__label">CAE (opcional)</span>
+              <span className="ws-field__control">
+                <input value={header.cae} onChange={(e) => set({ cae: e.target.value })} inputMode="numeric" maxLength={14} />
+              </span>
+            </label>
+          </div>
+          <label className="ws-check">
+            <input type="checkbox" checked={header.sinAutorizacion} onChange={(e) => set({ sinAutorizacion: e.target.checked })} />
+            <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
+          </label>
+
+          <div className="ws-table-wrap">
+            <table className="ws-table ws-table--doc-lines">
+              <thead>
+                <tr>
+                  <th scope="col">Código</th>
+                  <th scope="col">Descripción</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col" className="is-num">Facturado</th>
+                  <th scope="col" className="is-num">Costo unit.</th>
+                  <th scope="col" className="is-num">Llegó</th>
+                  <th scope="col">Vence</th>
+                  <th scope="col" aria-label="Quitar" />
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line, index) => {
+                  const chosen = product(line.productoId);
+                  return (
+                    <tr key={line.key}>
+                      <td>
+                        <input aria-label={`Código del renglón ${index + 1}`} value={line.codigo} onChange={(e) => setLine(line.key, { codigo: e.target.value, via: null })} />
+                      </td>
+                      <td>
+                        <input aria-label={`Descripción del renglón ${index + 1}`} value={line.descripcion} onChange={(e) => setLine(line.key, { descripcion: e.target.value })} />
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Producto del renglón ${index + 1}`}
+                          value={line.productoId}
+                          onChange={(e) => {
+                            const picked = product(e.target.value);
+                            setLine(line.key, { productoId: e.target.value, via: null, sugerencias: [], costo: line.costo || (picked ? plain(picked.costo) : '') });
+                          }}
+                        >
+                          <option value="">Sin elegir</option>
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>{p.nombre}</option>
+                          ))}
+                        </select>
+                        {line.via === 'CODIGO_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su código</span>}
+                        {line.via === 'CODIGO_BARRAS' && <span className="ws-pill ws-pill--success">Por código de barras</span>}
+                        {!line.productoId && line.sugerencias.length > 0 && (
+                          <span className="ws-doc-load__suggest">
+                            ¿Es?{' '}
+                            {line.sugerencias.map((s) => (
+                              <button
+                                key={s.id}
+                                type="button"
+                                className="ws-button ws-button--ghost ws-button--auto"
+                                onClick={() => setLine(line.key, { productoId: s.id, sugerencias: [], costo: line.costo || plain(s.costo) })}
+                              >
+                                {s.nombre}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                      </td>
+                      <td className="is-num">
+                        <input aria-label={`Cantidad facturada del renglón ${index + 1}`} value={line.cantidad} onChange={(e) => setLine(line.key, { cantidad: e.target.value })} inputMode="decimal" />
+                      </td>
+                      <td className="is-num">
+                        <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value })} inputMode="decimal" />
+                      </td>
+                      <td className="is-num">
+                        <input aria-label={`Llegó del renglón ${index + 1}`} value={line.recibido} onChange={(e) => setLine(line.key, { recibido: e.target.value })} inputMode="decimal" placeholder="todo" />
+                      </td>
+                      <td>
+                        {chosen?.controlaVencimiento ? (
+                          <input type="date" aria-label={`Vencimiento del renglón ${index + 1}`} value={line.vencimiento} onChange={(e) => setLine(line.key, { vencimiento: e.target.value })} />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="ws-icon-button"
+                          aria-label={`Quitar el renglón ${index + 1}`}
+                          onClick={() => setLines((all) => (all.length > 1 ? all.filter((l) => l.key !== line.key) : [emptyLine(line.key)]))}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="ws-form--inline">
+            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={() => addLine()}>
+              <Plus size={16} aria-hidden="true" /> Agregar renglón
+            </button>
+            <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={match} disabled={matcher.state !== 'idle'}>
+              <Search size={16} aria-hidden="true" /> Buscar productos
+            </button>
+            <Link className="ws-button ws-button--ghost ws-button--auto" to="/panel/mercaderia/nuevo" target="_blank" rel="noopener">
+              <PackagePlus size={16} aria-hidden="true" /> Crear producto
+            </Link>
+            <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => revalidator.revalidate()}>
+              <RefreshCw size={16} aria-hidden="true" /> Actualizar productos
+            </button>
+          </div>
+
+          <dl className="ws-doc-load__sums">
+            <div><dt>Suma de los renglones</dt><dd>{formatMoney(linesTotal)}</dd></div>
+            <div><dt>Total del documento</dt><dd>{formatMoney(total)}</dd></div>
+            <div><dt>No llegó</dt><dd>{formatMoney(shortage)}</dd></div>
+            <div><dt>Queda a pagar</dt><dd><b>{formatMoney(Math.max(total - shortage, 0))}</b></dd></div>
+          </dl>
+          {total > 0 && Math.abs(linesTotal - total) >= 1 && (
+            <output className="ws-alert">
+              Los renglones suman {formatMoney(linesTotal)} y el documento dice {formatMoney(total)}. Revisá los costos o escribí el motivo
+              (impuestos, descuentos, flete).
+            </output>
+          )}
+          <label className="ws-field">
+            <span className="ws-field__label">Motivo de la diferencia (opcional)</span>
+            <span className="ws-field__control">
+              <input value={header.motivo} onChange={(e) => set({ motivo: e.target.value })} maxLength={300} />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Fotos del documento (hasta 5, opcional)</span>
+            <span className="ws-field__control">
+              <input ref={files} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple />
+            </span>
+          </label>
+
+          {problem && <p className="ws-alert" role="alert">{problem}</p>}
+          {done && <output className="ws-success-note">{done}</output>}
+          <button type="button" className="ws-button ws-button--primary" onClick={confirm} disabled={busy}>
+            {busy ? 'Cargando…' : 'Confirmar: sumar al stock y registrar la deuda'}
+          </button>
+        </section>
+      ) : null}
+
+      <section className="ws-card" aria-labelledby="doc-recent-title">
+        <h2 id="doc-recent-title" className="ws-card__title">Últimos documentos</h2>
+        {recent.length === 0 ? (
+          <div className="ws-empty"><b>Todavía no cargaste documentos.</b>Las facturas y remitos que cargues aparecen acá.</div>
+        ) : (
+          <div className="ws-table-wrap">
+            <table className="ws-table">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col">Documento</th>
+                  <th scope="col" className="is-num">Total</th>
+                  <th scope="col">Vence</th>
+                  <th scope="col">Fotos</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((doc) => (
+                  <tr key={doc.id}>
+                    <td>{doc.fecha.split('-').reverse().join('/')}</td>
+                    <td>{doc.proveedor}</td>
+                    <td>
+                      {doc.etiqueta}
+                      {doc.sinAutorizacion && <> <span className="ws-pill ws-pill--warning">Sin CAE</span></>}
+                    </td>
+                    <td className="is-num">{formatMoney(doc.importe)}</td>
+                    <td>{doc.vencimiento.split('-').reverse().join('/')}</td>
+                    <td>
+                      {doc.hojas.length === 0
+                        ? '—'
+                        : doc.hojas.map((sheet, i) => (
+                            <a
+                              key={sheet}
+                              className="ws-link"
+                              href={`/panel/compras/documentos/hoja/${doc.proveedorId}/${doc.id}/${sheet}`}
+                              target="_blank"
+                              rel="noopener"
+                            >
+                              {doc.hojas.length === 1 ? 'Ver' : `Hoja ${i + 1}`}{' '}
+                            </a>
+                          ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

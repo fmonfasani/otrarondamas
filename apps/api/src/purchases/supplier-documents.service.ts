@@ -62,6 +62,25 @@ export class SupplierDocumentsService {
     return docs.map((doc) => this.view(doc));
   }
 
+  /** DOC-V01: the last 100 documents, newest first, with their supplier. */
+  async listAll(companyId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const docs = await db.documentoProveedor.findMany({
+      include: {
+        DocumentoProveedorCompra: true,
+        Proveedor: { select: { nombre: true } },
+        DocumentoProveedorAdjunto: { select: { id: true }, orderBy: { orden: 'asc' } },
+      },
+      orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
+      take: 100,
+    });
+    return docs.map((doc) => ({
+      ...this.view(doc),
+      proveedor: doc.Proveedor.nombre,
+      hojas: doc.DocumentoProveedorAdjunto.map((h) => h.id),
+    }));
+  }
+
   async listForPurchase(companyId: string, purchaseId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const purchase = await db.compra.findUnique({ where: { id: purchaseId } });
@@ -86,7 +105,6 @@ export class SupplierDocumentsService {
     dto: CreateSupplierDocumentDto,
     userId: string,
   ) {
-    const fecha = calendarDay(dto.fecha);
     if (dto.fecha > argentinaDay(new Date())) {
       throw new BadRequestException('La fecha del documento no puede ser posterior a hoy.');
     }
@@ -107,101 +125,9 @@ export class SupplierDocumentsService {
 
     const db = this.prismaFactory.forCompany(companyId);
     try {
-      return await db.$transaction(async (tx) => {
-        const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
-        if (!supplier) throw new NotFoundException('Proveedor no encontrado');
-        const duplicate = await tx.documentoProveedor.findFirst({
-          where: {
-            proveedorId: supplierId,
-            tipo: dto.tipo,
-            letra: dto.letra,
-            puntoVenta: dto.puntoVenta,
-            numero: dto.numero,
-          },
-        });
-        if (duplicate) throw duplicateError(duplicate.createdAt);
-
-        // Orders in a fixed order, so two documents over the same orders never deadlock.
-        const sorted = [...dto.compras].sort((a, b) => a.compraId.localeCompare(b.compraId));
-        const plans: OrderPlan[] = [];
-        for (const item of sorted) {
-          plans.push(await this.planOrder(tx, companyId, supplierId, dto.tipo, item));
-        }
-        if (plans.some((p) => !p.ajuste.isZero()) && !dto.motivo) {
-          throw new BadRequestException({
-            message:
-              'El importe no coincide con lo recibido. Contá por qué (precio, bonificación, flete…).',
-            code: 'DOCUMENT_ADJUSTMENT_REASON_REQUIRED',
-          });
-        }
-
-        const doc = await tx.documentoProveedor.create({
-          data: {
-            businessId: companyId,
-            proveedorId: supplierId,
-            usuarioId: userId,
-            tipo: dto.tipo,
-            letra: dto.letra,
-            puntoVenta: dto.puntoVenta,
-            numero: dto.numero,
-            fecha,
-            vencimiento: dto.vencimiento
-              ? calendarDay(dto.vencimiento)
-              : documentDueDate(fecha, supplier.plazoPagoDias),
-            importe: D(dto.importe),
-            cae: dto.cae || null,
-            sinAutorizacion: dto.sinAutorizacion ?? false,
-            motivo: dto.motivo || null,
-            notas: dto.notas || null,
-          },
-        });
-        const now = new Date();
-        for (const plan of plans) {
-          if (plan.reemplaza.length) {
-            await tx.documentoProveedorCompra.updateMany({
-              where: { id: { in: plan.reemplaza } },
-              data: { reemplazadaAt: now },
-            });
-          }
-          await tx.documentoProveedorCompra.create({
-            data: {
-              businessId: companyId,
-              documentoId: doc.id,
-              compraId: plan.compraId,
-              importeAplicado: plan.importeAplicado,
-              cubre: plan.cubre,
-              ajuste: plan.ajuste,
-            },
-          });
-          if (!plan.ajuste.isZero()) {
-            await tx.compra.update({ where: { id: plan.compraId }, data: { saldo: plan.saldo } });
-          }
-        }
-        await recordAudit(tx, companyId, userId, {
-          accion: 'DOCUMENTO_PROVEEDOR_CARGADO',
-          entidad: 'DocumentoProveedor',
-          entidadId: doc.id,
-          despues: {
-            documento: documentLabel(doc),
-            proveedorId: supplierId,
-            importe: doc.importe,
-            vencimiento: doc.vencimiento,
-            sinAutorizacion: doc.sinAutorizacion,
-            motivo: doc.motivo,
-            compras: plans.map((p) => ({
-              compraId: p.compraId,
-              importeAplicado: p.importeAplicado,
-              ajuste: p.ajuste,
-              saldo: p.saldo,
-            })),
-          },
-        });
-        const created = await tx.documentoProveedor.findUniqueOrThrow({
-          where: { id: doc.id },
-          include: { DocumentoProveedorCompra: true },
-        });
-        return this.view(created);
-      });
+      return await db.$transaction((tx) =>
+        this.createWithin(tx, companyId, supplierId, dto, userId),
+      );
     } catch (error) {
       // Two loads of the same document at once: the unique index lets one win.
       if (isUniqueOnNumber(error)) {
@@ -290,6 +216,116 @@ export class SupplierDocumentsService {
       ...plan,
       saldo,
     };
+  }
+
+  /**
+   * The document and its applications inside the caller's transaction: the number is checked
+   * again, each order is locked and planned (D-DOC-17), and the reason is required when the saldo
+   * changes. The one-step load (E1) calls it after receiving in the same transaction.
+   */
+  async createWithin(
+    tx: CompanyScopedTx,
+    companyId: string,
+    supplierId: string,
+    dto: Omit<CreateSupplierDocumentDto, 'compras'> & {
+      compras: Array<{ compraId: string; importeAplicado: number }>;
+    },
+    userId: string,
+  ) {
+    const fecha = calendarDay(dto.fecha);
+    const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
+    if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+    const duplicate = await tx.documentoProveedor.findFirst({
+      where: {
+        proveedorId: supplierId,
+        tipo: dto.tipo,
+        letra: dto.letra,
+        puntoVenta: dto.puntoVenta,
+        numero: dto.numero,
+      },
+    });
+    if (duplicate) throw duplicateError(duplicate.createdAt);
+
+    // Orders in a fixed order, so two documents over the same orders never deadlock.
+    const sorted = [...dto.compras].sort((a, b) => a.compraId.localeCompare(b.compraId));
+    const plans: OrderPlan[] = [];
+    for (const item of sorted) {
+      plans.push(await this.planOrder(tx, companyId, supplierId, dto.tipo, item));
+    }
+    if (plans.some((p) => !p.ajuste.isZero()) && !dto.motivo) {
+      throw new BadRequestException({
+        message:
+          'El importe no coincide con lo recibido. Contá por qué (precio, bonificación, flete…).',
+        code: 'DOCUMENT_ADJUSTMENT_REASON_REQUIRED',
+      });
+    }
+
+    const doc = await tx.documentoProveedor.create({
+      data: {
+        businessId: companyId,
+        proveedorId: supplierId,
+        usuarioId: userId,
+        tipo: dto.tipo,
+        letra: dto.letra,
+        puntoVenta: dto.puntoVenta,
+        numero: dto.numero,
+        fecha,
+        vencimiento: dto.vencimiento
+          ? calendarDay(dto.vencimiento)
+          : documentDueDate(fecha, supplier.plazoPagoDias),
+        importe: D(dto.importe),
+        cae: dto.cae || null,
+        sinAutorizacion: dto.sinAutorizacion ?? false,
+        motivo: dto.motivo || null,
+        notas: dto.notas || null,
+      },
+    });
+    const now = new Date();
+    for (const plan of plans) {
+      if (plan.reemplaza.length) {
+        await tx.documentoProveedorCompra.updateMany({
+          where: { id: { in: plan.reemplaza } },
+          data: { reemplazadaAt: now },
+        });
+      }
+      await tx.documentoProveedorCompra.create({
+        data: {
+          businessId: companyId,
+          documentoId: doc.id,
+          compraId: plan.compraId,
+          importeAplicado: plan.importeAplicado,
+          cubre: plan.cubre,
+          ajuste: plan.ajuste,
+        },
+      });
+      if (!plan.ajuste.isZero()) {
+        await tx.compra.update({ where: { id: plan.compraId }, data: { saldo: plan.saldo } });
+      }
+    }
+    await recordAudit(tx, companyId, userId, {
+      accion: 'DOCUMENTO_PROVEEDOR_CARGADO',
+      entidad: 'DocumentoProveedor',
+      entidadId: doc.id,
+      despues: {
+        documento: documentLabel(doc),
+        proveedorId: supplierId,
+        importe: doc.importe,
+        vencimiento: doc.vencimiento,
+        sinAutorizacion: doc.sinAutorizacion,
+        motivo: doc.motivo,
+        compras: plans.map((p) => ({
+          compraId: p.compraId,
+          importeAplicado: p.importeAplicado,
+          ajuste: p.ajuste,
+          saldo: p.saldo,
+        })),
+      },
+    });
+    const created = await tx.documentoProveedor.findUniqueOrThrow({
+      where: { id: doc.id },
+      include: { DocumentoProveedorCompra: true },
+    });
+    return this.view(created);
   }
 
   /**

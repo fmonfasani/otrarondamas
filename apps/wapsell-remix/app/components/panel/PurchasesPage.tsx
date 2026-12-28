@@ -35,6 +35,7 @@ import {
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
 import { KpiCards, SectionTabs } from './PageParts';
+import { SupplierDocumentLoader } from './SupplierDocumentLoader';
 
 /** The cards: purchases still to receive, drafts, and what was bought in the last 30 days. */
 export function purchaseKpis(purchases: ReadonlyArray<Pick<Purchase, 'estado' | 'total' | 'fechaOrden'>>, now = new Date()) {
@@ -162,6 +163,14 @@ export function PurchasesPage() {
         </div>
       ) : tab === 'a-pagar' ? (
         <PayablesView payables={data.payables} />
+      ) : tab === 'documentos' ? (
+        <SupplierDocumentLoader
+          suppliers={data.suppliers}
+          purchases={data.purchases}
+          products={data.products}
+          recent={data.recentDocuments}
+          canEdit={can.purchases}
+        />
       ) : tab === 'sugerencia' ? (
         <Suggestion groups={data.suggestion} canEdit={can.purchases} busy={busy} />
       ) : data.composing && can.purchases ? (

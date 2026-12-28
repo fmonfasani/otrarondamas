@@ -1,0 +1,478 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { recordAudit } from '../auditoria/audit-catalog';
+import { argentinaDay } from '../sales/sale-daily-counters';
+import { resolveCode } from '../catalog/code-resolver';
+import { classifyCode } from '../catalog/product-identifiers';
+import { normalizeCuit } from './cuit';
+import { parseArcaQr } from './arca-qr';
+import { PurchasesService } from './purchases.service';
+import { SupplierDocumentsService } from './supplier-documents.service';
+import { documentLabel } from './supplier-documents';
+import type { LoadSupplierDocumentDto, MatchLineDto } from './dto/load-supplier-document.dto';
+
+const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
+const money = (value: Prisma.Decimal) => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+
+type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
+
+const PRODUCT_VIEW = {
+  id: true,
+  nombre: true,
+  codigoInterno: true,
+  costo: true,
+  controlaVencimiento: true,
+} as const;
+
+type MatchedProduct = Prisma.ProductoGetPayload<{ select: typeof PRODUCT_VIEW }>;
+
+/** Words of a printed description worth searching by: three letters or more, no units. */
+export function searchWords(description: string): string[] {
+  return description
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !/^x?\d+(cc|ml|gr?|kg|lts?|un|u)?$/.test(w))
+    .slice(0, 4);
+}
+
+/**
+ * Shortage valued at each line's cost (D-DOC-08): what was invoiced and did not arrive. A line
+ * that arrived in full adds nothing; more than invoiced is refused before this.
+ */
+export function shortageOf(
+  lines: Array<{ cantidad: number; recibido: number; costoUnitario: number }>,
+) {
+  return money(
+    lines.reduce(
+      (sum, l) => sum.plus(D(l.cantidad).minus(l.recibido).times(l.costoUnitario)),
+      D(0),
+    ),
+  );
+}
+
+/**
+ * SSD-PROC-DOC-001 stage E1 (D-DOC-05, 06, 08, 09, 13, 17; Owner 2026-12-28): the supplier's
+ * invoice or delivery note loaded in one step. The header can come from the ARCA QR, the lines
+ * are matched by the supplier's code, then a barcode, then suggested by name for a person to
+ * confirm; the confirmation creates or completes the order, receives what arrived, remembers the
+ * supplier's codes and records the document, all in one transaction. New products are created
+ * before, through the quick create of Catálogo (D-DOC-10), so their rules stay in their domain.
+ */
+@Injectable()
+export class DocumentLoadingService {
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    private readonly purchases: PurchasesService,
+    private readonly documents: SupplierDocumentsService,
+  ) {}
+
+  /**
+   * DOC-V02: what the ARCA QR says, which supplier issued it (by CUIT, never the business's own:
+   * BR-DOC-001) and whether it was already loaded (D-DOC-13).
+   */
+  async readQr(companyId: string, text: string) {
+    const header = parseArcaQr(text);
+    if (!header) {
+      throw new BadRequestException({
+        message: 'Ese código no es el QR de ARCA de una factura. Cargá los datos a mano.',
+        code: 'DOC_QR_INVALIDO',
+      });
+    }
+    const db = this.prismaFactory.forCompany(companyId);
+    const supplier = await db.proveedor.findFirst({
+      where: { cuit: normalizeCuit(header.cuit) },
+      select: { id: true, nombre: true, activo: true },
+    });
+    const repeated = supplier
+      ? await db.documentoProveedor.findFirst({
+          where: {
+            proveedorId: supplier.id,
+            tipo: header.tipo,
+            letra: header.letra,
+            puntoVenta: header.puntoVenta,
+            numero: header.numero,
+          },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+    return {
+      encabezado: header,
+      proveedor: supplier,
+      repetido: repeated ? { id: repeated.id, fecha: argentinaDay(repeated.createdAt) } : null,
+    };
+  }
+
+  /**
+   * D-DOC-06 / BR-DOC-003, BR-DOC-004: each line's product. A supplier code matches only inside
+   * that supplier; a barcode matches as the scanner does; by name it only suggests.
+   */
+  async match(companyId: string, supplierId: string, lines: MatchLineDto[]) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const supplier = await db.proveedor.findUnique({ where: { id: supplierId } });
+    if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+    const codes = [...new Set(lines.map((l) => l.codigo?.trim()).filter((c): c is string => !!c))];
+    const bySupplierCode = await this.supplierCodes(db, supplierId, codes);
+    const result = [];
+    for (const line of lines) result.push(await this.matchLine(db, bySupplierCode, line));
+    return result;
+  }
+
+  /** The products this supplier calls by each code (its catalog and its identifiers). */
+  private async supplierCodes(db: ScopedClient, supplierId: string, codes: string[]) {
+    const bySupplierCode = new Map<string, MatchedProduct>();
+    if (codes.length === 0) return bySupplierCode;
+    const links = await db.productoProveedor.findMany({
+      where: {
+        proveedorId: supplierId,
+        OR: codes.map((c) => ({ codigoProveedor: { equals: c, mode: 'insensitive' as const } })),
+      },
+      select: { codigoProveedor: true, Producto: { select: PRODUCT_VIEW } },
+    });
+    const identifiers = await db.identificadorProducto.findMany({
+      where: {
+        tipo: 'PROVEEDOR',
+        proveedorId: supplierId,
+        activo: true,
+        valor: { in: codes.map((c) => c.toUpperCase()) },
+      },
+      select: { valor: true, Producto: { select: PRODUCT_VIEW } },
+    });
+    for (const link of links) {
+      if (link.codigoProveedor)
+        bySupplierCode.set(link.codigoProveedor.toUpperCase(), link.Producto);
+    }
+    for (const id of identifiers) bySupplierCode.set(id.valor.toUpperCase(), id.Producto);
+    return bySupplierCode;
+  }
+
+  /** One line: its supplier code, else a barcode, else up to 3 suggestions by name. */
+  private async matchLine(
+    db: ScopedClient,
+    bySupplierCode: Map<string, MatchedProduct>,
+    line: MatchLineDto,
+  ) {
+    const code = line.codigo?.trim() ?? '';
+    const own = code ? bySupplierCode.get(code.toUpperCase()) : undefined;
+    if (own) return { producto: own, via: 'CODIGO_PROVEEDOR' as const, sugerencias: [] };
+    const scanned = code ? await this.byBarcode(db, code) : null;
+    if (scanned) return { producto: scanned, via: 'CODIGO_BARRAS' as const, sugerencias: [] };
+    const words = searchWords(line.descripcion ?? '').slice(0, 2);
+    const sugerencias = words.length
+      ? await db.producto.findMany({
+          where: {
+            activo: true,
+            AND: words.map((w) => ({ nombre: { contains: w, mode: 'insensitive' as const } })),
+          },
+          select: PRODUCT_VIEW,
+          take: 3,
+          orderBy: { nombre: 'asc' },
+        })
+      : [];
+    return { producto: null, via: null, sugerencias };
+  }
+
+  /** A barcode (GTIN) read as the scanner reads it; anything else is not one. */
+  private async byBarcode(db: ScopedClient, code: string) {
+    if (classifyCode(code)?.kind !== 'gtin') return null;
+    const found = await resolveCode(db, code).catch(() => null);
+    if (!found) return null;
+    return db.producto.findUnique({ where: { id: found.producto.id }, select: PRODUCT_VIEW });
+  }
+
+  /**
+   * DOC-V03 «Confirmar»: in one transaction, the order (created issued when there was none,
+   * D-DOC-09; a line the order did not have is added to it), the reception of what arrived, the
+   * supplier's codes, and the document applied for what arrived (D-DOC-08: a shortage lowers what
+   * is owed). The document's number checks a second load (D-DOC-13).
+   */
+  async load(companyId: string, supplierId: string, dto: LoadSupplierDocumentDto, userId: string) {
+    if (dto.fecha > argentinaDay(new Date())) {
+      throw new BadRequestException('La fecha del documento no puede ser posterior a hoy.');
+    }
+    const productIds = dto.renglones.map((l) => l.productoId);
+    if (new Set(productIds).size !== productIds.length) {
+      throw new BadRequestException('Un producto está en dos renglones: juntalos en uno.');
+    }
+    for (const line of dto.renglones) {
+      if (line.recibido > line.cantidad) {
+        throw new BadRequestException(
+          'Lo que llegó no puede ser más que lo facturado. Corregí la cantidad facturada.',
+        );
+      }
+    }
+    if (!dto.renglones.some((l) => l.recibido > 0)) {
+      throw new BadRequestException('Marcá lo que llegó: no hay nada para sumar al stock.');
+    }
+    const faltante = shortageOf(dto.renglones);
+    const applied = money(D(dto.importe).minus(faltante));
+    if (applied.isNegative()) {
+      throw new BadRequestException({
+        message: 'Lo que falta vale más que el total del documento. Revisá cantidades y costos.',
+        code: 'DOC_TOTAL_NO_CIERRA',
+      });
+    }
+
+    const db = this.prismaFactory.forCompany(companyId);
+    const products = await db.producto.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, nombre: true, controlaVencimiento: true },
+    });
+    if (products.length !== productIds.length)
+      throw new NotFoundException('Producto no encontrado');
+    const productById = new Map(products.map((p) => [p.id, p]));
+    for (const line of dto.renglones) {
+      const product = productById.get(line.productoId)!;
+      if (product.controlaVencimiento && line.recibido > 0 && !line.vencimiento) {
+        throw new BadRequestException(
+          `«${product.nombre}» controla vencimiento: indicá la fecha del lote.`,
+        );
+      }
+    }
+
+    return db.$transaction(async (tx) => {
+      const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
+      if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+      const duplicate = await tx.documentoProveedor.findFirst({
+        where: {
+          proveedorId: supplierId,
+          tipo: dto.tipo,
+          letra: dto.letra,
+          puntoVenta: dto.puntoVenta,
+          numero: dto.numero,
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException({
+          message: `Ya cargaste este documento el ${argentinaDay(duplicate.createdAt).split('-').reverse().join('/')}.`,
+          code: 'DOCUMENT_NUMBER_DUPLICATE',
+        });
+      }
+
+      const purchase = dto.compraId
+        ? await this.completeOrder(tx, companyId, supplierId, dto, userId)
+        : await this.issuedOrder(tx, companyId, supplier, dto, userId);
+
+      const items = await tx.compraItem.findMany({ where: { compraId: purchase.id } });
+      const itemByProduct = new Map(items.map((i) => [i.productoId, i]));
+      await this.purchases.receiveWithin(
+        tx,
+        companyId,
+        purchase,
+        new Map(items.map((i) => [i.id, i])),
+        {
+          items: dto.renglones
+            .filter((l) => l.recibido > 0)
+            .map((l) => ({
+              compraItemId: itemByProduct.get(l.productoId)!.id,
+              cantidadRecibida: l.recibido,
+              ...(l.vencimiento ? { vencimiento: l.vencimiento } : {}),
+              ...(l.numeroLote ? { numeroLote: l.numeroLote } : {}),
+            })),
+          observaciones: `${dto.tipo === 'REMITO' ? 'Remito' : 'Factura'} ${dto.letra} ${dto.puntoVenta}-${dto.numero}`,
+        },
+        userId,
+      );
+
+      // BR-DOC-009: the next document of this supplier matches by these codes on its own.
+      for (const line of dto.renglones) {
+        if (!line.codigoProveedor) continue;
+        // The person just confirmed which product this code is: no other product keeps it.
+        await tx.productoProveedor.updateMany({
+          where: {
+            proveedorId: supplierId,
+            productoId: { not: line.productoId },
+            codigoProveedor: { equals: line.codigoProveedor, mode: 'insensitive' },
+          },
+          data: { codigoProveedor: null },
+        });
+        // The scoped client has no upsert: find the link (reception may have just made it).
+        const link = await tx.productoProveedor.findFirst({
+          where: { productoId: line.productoId, proveedorId: supplierId },
+          select: { id: true },
+        });
+        if (link) {
+          await tx.productoProveedor.update({
+            where: { id: link.id },
+            data: { codigoProveedor: line.codigoProveedor },
+          });
+        } else {
+          await tx.productoProveedor.create({
+            data: {
+              businessId: companyId,
+              productoId: line.productoId,
+              proveedorId: supplierId,
+              codigoProveedor: line.codigoProveedor,
+            },
+          });
+        }
+      }
+
+      const shortageReason = faltante.isZero()
+        ? null
+        : `No llegó mercadería por $${faltante.toFixed(2)}`;
+      const document = await this.documents.createWithin(
+        tx,
+        companyId,
+        supplierId,
+        {
+          tipo: dto.tipo,
+          letra: dto.letra,
+          puntoVenta: dto.puntoVenta,
+          numero: dto.numero,
+          fecha: dto.fecha,
+          vencimiento: dto.vencimiento,
+          importe: dto.importe,
+          cae: dto.cae,
+          sinAutorizacion: dto.sinAutorizacion,
+          motivo: [shortageReason, dto.motivo].filter(Boolean).join('. ') || undefined,
+          notas: dto.notas,
+          compras: [{ compraId: purchase.id, importeAplicado: applied.toNumber() }],
+        },
+        userId,
+      );
+      const order = await tx.compra.findUniqueOrThrow({
+        where: { id: purchase.id },
+        select: { id: true, numero: true, estado: true, saldo: true },
+      });
+      return {
+        documento: document,
+        compra: order,
+        faltante,
+        etiqueta: documentLabel({
+          tipo: dto.tipo,
+          letra: dto.letra,
+          puntoVenta: dto.puntoVenta,
+          numero: dto.numero,
+        }),
+      };
+    });
+  }
+
+  /** D-DOC-09: no order before, so the document is the order, created already issued. */
+  private async issuedOrder(
+    tx: Parameters<PurchasesService['receiveWithin']>[0],
+    companyId: string,
+    supplier: { id: string; nombre: string; activo: boolean },
+    dto: LoadSupplierDocumentDto,
+    userId: string,
+  ) {
+    if (!supplier.activo) {
+      throw new ConflictException(
+        `${supplier.nombre} está dado de baja. Reactivalo para cargarle una compra nueva.`,
+      );
+    }
+    const total = money(
+      dto.renglones.reduce((sum, l) => sum.plus(D(l.cantidad).times(l.costoUnitario)), D(0)),
+    );
+    // The database numbers an order born issued (Compra_numerar), like one issued later.
+    const created = await tx.compra.create({
+      data: {
+        businessId: companyId,
+        proveedorId: supplier.id,
+        usuarioId: userId,
+        estado: 'EMITIDA',
+        total,
+        CompraItem: {
+          create: dto.renglones.map((l) => ({
+            productoId: l.productoId,
+            cantidadPedida: l.cantidad,
+            costoUnitario: l.costoUnitario,
+          })),
+        },
+      },
+    });
+    await recordAudit(tx, companyId, userId, {
+      accion: 'COMPRA_CREADA',
+      entidad: 'Compra',
+      entidadId: created.id,
+      despues: {
+        proveedorId: supplier.id,
+        total,
+        renglones: dto.renglones.length,
+        origen: 'DOCUMENTO',
+      },
+    });
+    await recordAudit(tx, companyId, userId, {
+      accion: 'COMPRA_EMITIDA',
+      entidad: 'Compra',
+      entidadId: created.id,
+      antes: { estado: 'BORRADOR' },
+      despues: { estado: 'EMITIDA', numero: created.numero },
+    });
+    return created;
+  }
+
+  /**
+   * The order the document comes for: issued or received in part, of this supplier. A line the
+   * order did not have is added, and an order line is raised when more came than was pending, so
+   * what the document says arrived can be received.
+   */
+  private async completeOrder(
+    tx: Parameters<PurchasesService['receiveWithin']>[0],
+    companyId: string,
+    supplierId: string,
+    dto: LoadSupplierDocumentDto,
+    userId: string,
+  ) {
+    await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${dto.compraId} FOR UPDATE`;
+    const order = await tx.compra.findUnique({
+      where: { id: dto.compraId },
+      include: { CompraItem: true },
+    });
+    if (order?.proveedorId !== supplierId) throw new NotFoundException('Compra no encontrada');
+    if (order.estado !== 'EMITIDA' && order.estado !== 'RECEPCION_PARCIAL') {
+      throw new ConflictException(
+        'Esa orden no espera mercadería (está en borrador, recibida, cerrada o cancelada).',
+      );
+    }
+    const byProduct = new Map(order.CompraItem.map((i) => [i.productoId, i]));
+    let added = 0;
+    for (const line of dto.renglones) {
+      const item = byProduct.get(line.productoId);
+      if (!item) {
+        await tx.compraItem.create({
+          data: {
+            businessId: companyId,
+            compraId: order.id,
+            productoId: line.productoId,
+            cantidadPedida: line.recibido,
+            costoUnitario: line.costoUnitario,
+          },
+        });
+        added += 1;
+        continue;
+      }
+      const pending = D(item.cantidadPedida).minus(item.cantidadRecibida);
+      if (D(line.recibido).greaterThan(pending)) {
+        await tx.compraItem.update({
+          where: { id: item.id },
+          data: { cantidadPedida: D(item.cantidadRecibida).plus(line.recibido) },
+        });
+        added += 1;
+      }
+    }
+    if (added > 0) {
+      const lines = await tx.compraItem.findMany({ where: { compraId: order.id } });
+      const total = money(
+        lines.reduce((sum, l) => sum.plus(D(l.cantidadPedida).times(l.costoUnitario)), D(0)),
+      );
+      await tx.compra.update({ where: { id: order.id }, data: { total } });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_EDITADA',
+        entidad: 'Compra',
+        entidadId: order.id,
+        antes: { total: order.total },
+        despues: { total, renglonesAgregadosPorDocumento: added },
+      });
+    }
+    return order;
+  }
+}

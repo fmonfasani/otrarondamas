@@ -113,6 +113,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   // D-PROC-05: supplier documents and the orders they apply to.
   'DocumentoProveedor',
   'DocumentoProveedorCompra',
+  'DocumentoProveedorAdjunto',
   // INIT-019 PR 4, module 2: purchase and supplier return lines.
   'CompraItem',
   'DevolucionProveedorItem',
