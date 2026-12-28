@@ -105,7 +105,7 @@ El inventario actual de `DRAFTS/DOMAIN-SPECS/` contiene 41 archivos Markdown: 21
 | Fase | Trabajo | Entregable | Estado |
 |---|---|---|---|
 | 0 | Baseline, gobierno, PRs y restricciones | Este tracker y baseline verificable | IN PROGRESS |
-| 1 | Auditoría semántica y clasificación de los 41 documentos | Matriz sección × SPEC con PASS/PARTIAL/FAIL/N/A y evidencia | PENDING |
+| 1 | Auditoría semántica y clasificación de los 41 documentos | Matriz sección × SPEC con PASS/PARTIAL/FAIL/N/A y evidencia | IN PROGRESS (P0 inicial auditado) |
 | 2 | Remediación de documentos transversales IAM/TEN/ORG y decisiones relacionadas | SPEC reconciliadas y decisiones abiertas registradas | PENDING |
 | 3 | Remediación de dominios operativos por dependencias | SPEC revisadas una por una | PENDING |
 | 4 | Remediación de capacidades transversales y complementarias | PI, BPM, Integrations, Reporting, Red y adendas alineadas | PENDING |
@@ -202,6 +202,7 @@ La actualización integral solo se declarará completa cuando:
 | 2026-12-28 | Lectura de skills | `.claude/skills/ssd-modulo/SKILL.md`, `.claude/skills/panel-layout/SKILL.md` | Normas revisadas |
 | 2026-12-28 | Verificación de inventario | GitHub contents API para DOMAIN-SPECS | 41 archivos Markdown listados |
 | 2026-12-28 | Revisión de fuentes rectoras | SOURCE-REGISTER, DOMAIN-MAP, DOMAIN-DEPENDENCIES, templates README | Conflictos y dependencias preservados |
+| 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR separado |
 
 ## 10. Próximas acciones
 

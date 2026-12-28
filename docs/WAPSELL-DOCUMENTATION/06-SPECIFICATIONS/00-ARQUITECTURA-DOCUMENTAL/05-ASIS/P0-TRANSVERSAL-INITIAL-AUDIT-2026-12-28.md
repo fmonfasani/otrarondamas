@@ -70,13 +70,13 @@ Las tres SPEC principales tienen 40 secciones, pero sus metadatos AS-IS apuntan 
 | ORG-AUD-003 | El flujo de aprobación actualiza Usuario.estadoLegajo, luego actualiza Legajo.rechazoMotivo/rechazadoAt y después escribe auditoría; son operaciones separadas, no una única transacción. | `dossier/dossier.controller.ts:142-183` | VERIFIED BY CODE / RISK | Mantener el riesgo de atomicidad como hallazgo; no afirmar consistencia atómica. |
 | ORG-AUD-004 | El worker de verificación de identidad corre cada 5 minutos por defecto; la política de reintento de un caso pendiente es de 15 minutos. | `dossier/dossier.service.ts:20-22,77-91` | VERIFIED BY CODE | Distinguir frecuencia del scheduler de la ventana de reintento. |
 | ORG-AUD-005 | Las vistas de Equipo y Mi legajo tienen rutas frontend dedicadas. | `routes/_business.panel.equipo.tsx:53-87,297`; `routes/_business.panel.mi-legajo.tsx:46-83,169` | VERIFIED BY CODE | Mantener el catálogo de dos vistas principales y detallar subestados/acciones. |
-| ORG-AUD-006 | El número exacto de controladores que aplican ApprovedDossierGuard no se recontó en esta auditoría. | Búsqueda global no ejecutada | NOT VERIFIED | No repetir el número 21 como evidencia actual hasta ejecutar inventario reproducible. |
+| ORG-AUD-006 | La búsqueda exacta de `@UseGuards(ApprovedDossierGuard)` devuelve 23 archivos de controladores en el baseline actual. | GitHub code search exact decorator, `repo:fmonfasani/otrarondamas`; 23 rutas `apps/api/src/**/**.controller.ts` | VERIFIED STATICALLY; runtime coverage NOT VERIFIED | Corregir el conteo documental a 23 archivos; comprobar cobertura por handler y bypasses antes de certificar protección completa. |
 
 ### 4.2 Riesgos y límites
 
 - La aprobación de legajo no es atómica hoy; cualquier solución transaccional queda TO-BE y requiere cambio posterior autorizado.
 - La verificación ARCA depende de disponibilidad externa y reintentos; la cadencia de scheduler no debe confundirse con la cadencia por expediente.
-- El estado del legajo es consumido por múltiples controladores; el recuento exacto y la cobertura deben verificarse automáticamente antes de certificar la protección.
+- El estado del legajo es consumido por múltiples controladores; se identificaron 23 archivos con el decorador exacto. La cobertura por handler, rutas alternativas y bypasses debe verificarse automáticamente antes de certificar la protección.
 
 ## 5. Panel Layout — evidencia acotada para P0
 
