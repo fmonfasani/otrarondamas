@@ -89,6 +89,20 @@ export async function purchasesAction({ request }: ActionFunctionArgs) {
       await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}`, { method: 'PATCH', body: JSON.stringify(parsed.body) });
       return data<PurchasesActionData>({ ok: true, message: 'Datos del proveedor guardados.' });
     }
+    // D-PROC-15: soft delete with a reason, and back.
+    if (intent === 'deactivateSupplier') {
+      const motivo = text('motivo');
+      if (motivo.length < 3) return fail('Escribí el motivo (al menos 3 letras).');
+      await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}/baja`, {
+        method: 'POST',
+        body: JSON.stringify({ motivo }),
+      });
+      return data<PurchasesActionData>({ ok: true, message: 'Proveedor dado de baja. Su historia se conserva.' });
+    }
+    if (intent === 'reactivateSupplier') {
+      await apiRequest(token, `/proveedores/${encodeURIComponent(text('proveedorId'))}/reactivar`, { method: 'POST' });
+      return data<PurchasesActionData>({ ok: true, message: 'Proveedor reactivado.' });
+    }
     if (intent === 'saveSupplierProduct') {
       const productoId = text('productoId');
       if (!productoId) return fail('Elegí el producto.');

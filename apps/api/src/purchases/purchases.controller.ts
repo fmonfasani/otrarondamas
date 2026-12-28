@@ -61,7 +61,11 @@ export class PurchasesController {
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores')
   async createSupplier(@Body() dto: CreateSupplierDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.purchasesService.createSupplier(await this.resolveCompanyIdFromContext(user), dto);
+    return this.purchasesService.createSupplier(
+      await this.resolveCompanyIdFromContext(user),
+      dto,
+      user.id,
+    );
   }
 
   @RequirePermission('compras.gestionar')
@@ -76,6 +80,38 @@ export class PurchasesController {
       await this.resolveCompanyIdFromContext(user),
       id,
       dto,
+      user.id,
+    );
+  }
+
+  /** D-PROC-15 / BR-PROC-005: soft delete, with its reason. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/baja')
+  @HttpCode(HttpStatus.OK)
+  async deactivateSupplier(
+    @Param('id') id: string,
+    @Body() dto: PurchaseReasonDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.purchasesService.deactivateSupplier(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      dto.motivo,
+      user.id,
+    );
+  }
+
+  /** D-PROC-15: back to active. */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/reactivar')
+  @HttpCode(HttpStatus.OK)
+  async reactivateSupplier(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.purchasesService.reactivateSupplier(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      user.id,
     );
   }
 

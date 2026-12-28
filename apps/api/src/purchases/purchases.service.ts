@@ -19,7 +19,7 @@ import {
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
 import { applyEntryCosts } from '../catalog/product-cost';
 import { isValidCuit, normalizeCuit } from './cuit';
-import { recordAuditMany } from '../auditoria/audit-catalog';
+import { recordAudit, recordAuditMany } from '../auditoria/audit-catalog';
 import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 
 /**
@@ -29,6 +29,61 @@ import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
  */
 export function isCashMethod(method: string | null | undefined): boolean {
   return (method ?? '').trim().toLowerCase() === 'efectivo';
+}
+
+/** BR-PROC-005: an inactive supplier is not chosen for a new order (its open orders go on). */
+function assertSupplierActive(supplier: { activo: boolean; nombre: string }) {
+  if (!supplier.activo) {
+    throw new ConflictException(
+      `${supplier.nombre} está dado de baja. Reactivalo para hacerle un pedido nuevo.`,
+    );
+  }
+}
+
+/**
+ * BR-PROC-003 (D-PROC-15): the CUIT is unique among the business's suppliers. Checked here,
+ * inside the write's transaction, until its database index exists (SPEC-PROC-001 §36). The answer
+ * names the supplier that has it; the panel finds it by its CUIT to offer opening it.
+ */
+async function assertCuitFree(
+  tx: {
+    proveedor: { findFirst: (args: object) => Promise<{ id: string; nombre: string } | null> };
+  },
+  cuit: string | null,
+  exceptId?: string,
+) {
+  if (!cuit) return;
+  const owner = await tx.proveedor.findFirst({
+    where: { cuit, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+    select: { id: true, nombre: true },
+  });
+  if (owner) {
+    throw new ConflictException({
+      message: `Ese CUIT ya es de ${owner.nombre}.`,
+      code: 'PROVEEDOR_CUIT_DUPLICADO',
+    });
+  }
+}
+
+/** What the audit trail keeps of a supplier: its own data, without timestamps. */
+function supplierAuditView(s: {
+  nombre: string;
+  email: string | null;
+  telefono: string | null;
+  direccion: string | null;
+  cuit: string | null;
+  condicionIva: string | null;
+  plazoPagoDias: number | null;
+}) {
+  return {
+    nombre: s.nombre,
+    email: s.email,
+    telefono: s.telefono,
+    direccion: s.direccion,
+    cuit: s.cuit,
+    condicionIva: s.condicionIva,
+    plazoPagoDias: s.plazoPagoDias,
+  };
 }
 
 /** Labels kept in PagoProveedor.medioPago when the client sends only `medio`. */
@@ -156,7 +211,7 @@ export class PurchasesService {
     return db.proveedor.findMany({ orderBy: { nombre: 'asc' } });
   }
 
-  async createSupplier(companyId: string, dto: CreateSupplierDto) {
+  async createSupplier(companyId: string, dto: CreateSupplierDto, userId: string | null = null) {
     const db = this.prismaFactory.forCompany(companyId);
     // Explicit Prisma.ProveedorUncheckedCreateInput: without this annotation,
     // through the generic type returned by companyScopeExtension, TypeScript
@@ -170,16 +225,92 @@ export class PurchasesService {
       ...supplierTaxData(dto),
       businessId: companyId,
     };
-    return db.proveedor.create({ data });
+    return db.$transaction(async (tx) => {
+      await assertCuitFree(tx, data.cuit ?? null);
+      const created = await tx.proveedor.create({ data });
+      // D-PROC-17: every supplier write leaves its audit entry.
+      await recordAudit(tx, companyId, userId, {
+        accion: 'PROVEEDOR_CREADO',
+        entidad: 'Proveedor',
+        entidadId: created.id,
+        despues: supplierAuditView(created),
+      });
+      return created;
+    });
   }
 
-  async updateSupplier(companyId: string, id: string, dto: UpdateSupplierDto) {
+  async updateSupplier(
+    companyId: string,
+    id: string,
+    dto: UpdateSupplierDto,
+    userId: string | null = null,
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
     const existing = await db.proveedor.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Proveedor no encontrado');
     }
-    return db.proveedor.update({ where: { id }, data: { ...dto, ...supplierTaxData(dto) } });
+    const data = { ...dto, ...supplierTaxData(dto) };
+    return db.$transaction(async (tx) => {
+      if (data.cuit) await assertCuitFree(tx, data.cuit, id);
+      const updated = await tx.proveedor.update({ where: { id }, data });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'PROVEEDOR_EDITADO',
+        entidad: 'Proveedor',
+        entidadId: id,
+        antes: supplierAuditView(existing),
+        despues: supplierAuditView(updated),
+      });
+      return updated;
+    });
+  }
+
+  /**
+   * D-PROC-15 / BR-PROC-005: the supplier stops being offered for new orders and in the
+   * suggestion; its history, catalog and open orders stay as they are.
+   */
+  async deactivateSupplier(companyId: string, id: string, motivo: string, userId: string | null) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const existing = await db.proveedor.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Proveedor no encontrado');
+    if (!existing.activo) throw new ConflictException('El proveedor ya está dado de baja.');
+    return db.$transaction(async (tx) => {
+      const updated = await tx.proveedor.update({
+        where: { id },
+        data: { activo: false, bajaMotivo: motivo, bajaAt: new Date() },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'PROVEEDOR_BAJA',
+        entidad: 'Proveedor',
+        entidadId: id,
+        antes: { activo: true },
+        despues: { activo: false },
+        motivo,
+      });
+      return updated;
+    });
+  }
+
+  /** D-PROC-15: back to active; the reason of the last deactivation stays in the audit trail. */
+  async reactivateSupplier(companyId: string, id: string, userId: string | null) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const existing = await db.proveedor.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Proveedor no encontrado');
+    if (existing.activo) throw new ConflictException('El proveedor ya está activo.');
+    return db.$transaction(async (tx) => {
+      const updated = await tx.proveedor.update({
+        where: { id },
+        data: { activo: true, bajaMotivo: null, bajaAt: null },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'PROVEEDOR_REACTIVADO',
+        entidad: 'Proveedor',
+        entidadId: id,
+        antes: { activo: false, bajaMotivo: existing.bajaMotivo },
+        despues: { activo: true },
+      });
+      return updated;
+    });
   }
 
   // --- Compras -------------------------------------------------------
@@ -230,6 +361,7 @@ export class PurchasesService {
     if (!supplier) {
       throw new NotFoundException('Proveedor no encontrado');
     }
+    assertSupplierActive(supplier);
 
     const { items, total } = await this.resolveLines(db, dto.items);
 
@@ -347,6 +479,7 @@ export class PurchasesService {
     if (dto.proveedorId) {
       const supplier = await db.proveedor.findUnique({ where: { id: dto.proveedorId } });
       if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+      assertSupplierActive(supplier);
     }
     const lines = dto.items ? await this.resolveLines(db, dto.items) : null;
     return db.$transaction(async (tx) => {

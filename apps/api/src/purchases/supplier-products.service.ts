@@ -175,7 +175,8 @@ export class SupplierProductsService {
     const [products, links] = await Promise.all([
       db.producto.findMany({ where: { id: { in: ids } }, select: { id: true, costo: true } }),
       db.productoProveedor.findMany({
-        where: { productoId: { in: ids }, habitual: true },
+        // BR-PROC-005: an inactive usual supplier does not group the suggestion.
+        where: { productoId: { in: ids }, habitual: true, Proveedor: { activo: true } },
         include: {
           Proveedor: { select: { id: true, nombre: true } },
           Presentacion: presentationSelect,

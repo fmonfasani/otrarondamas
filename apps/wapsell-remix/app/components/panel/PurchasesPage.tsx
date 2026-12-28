@@ -25,6 +25,7 @@ import {
   suggestedBatchNumber,
   type Purchase,
   type Supplier,
+  activeSuppliers,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
@@ -73,7 +74,7 @@ export function PurchasesPage() {
           <h1 className="ws-page__title">Compras</h1>
           <p className="ws-page__lead">Pedidos a proveedores y recepción de mercadería. Al recibir, el stock entra al inventario.</p>
         </div>
-        {can.purchases && data.suppliers.length > 0 && (
+        {can.purchases && activeSuppliers(data.suppliers).length > 0 && (
           <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}?nueva=1`}>
             <Plus size={16} aria-hidden="true" /> Nueva compra
           </Link>
@@ -106,7 +107,10 @@ export function PurchasesPage() {
                 {data.suppliers.map((s) => (
                   <Link key={s.id} className={`ws-list__row${s.id === data.supplierId ? ' is-selected' : ''}`} to={`${base}/proveedores?p=${s.id}`}>
                     <span className="ws-list__main">
-                      <b>{s.nombre}</b>
+                      <b>
+                        {s.nombre}
+                        {s.activo === false && <> <span className="ws-pill ws-pill--warning">Dado de baja</span></>}
+                      </b>
                       <span>
                         {[formatCuit(s.cuit) ? `CUIT ${formatCuit(s.cuit)}` : null, paymentTerms(s.plazoPagoDias), s.telefono, s.email]
                           .filter(Boolean)
@@ -355,7 +359,7 @@ function NewPurchase({
               <span className="ws-field__control">
                 <select name="proveedorId" required defaultValue="">
                   <option value="" disabled>Elige un proveedor</option>
-                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  {activeSuppliers(suppliers).map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                 </select>
               </span>
             </label>
@@ -495,6 +499,39 @@ function TaxFields({ supplier }: { supplier?: Supplier }) {
 }
 
 /** OR-B4-052: a supplier's data and the products it provides (code, last cost, usual supplier). */
+/** D-PROC-15: deactivate with a reason, or bring back, a supplier (its history stays). */
+function SupplierStanding({ supplier, busy }: Readonly<{ supplier: Supplier; busy: boolean }>) {
+  if (supplier.activo === false) {
+    return (
+      <Form method="post" className="ws-form ws-supplier__standing">
+        <input type="hidden" name="intent" value="reactivateSupplier" />
+        <input type="hidden" name="proveedorId" value={supplier.id} />
+        <p className="ws-meta">
+          Dado de baja{supplier.bajaMotivo ? `: ${supplier.bajaMotivo}` : ''}. No aparece para compras nuevas ni en la sugerencia; sus compras abiertas siguen.
+        </p>
+        <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Reactivar proveedor</button>
+      </Form>
+    );
+  }
+  return (
+    <details className="ws-supplier__standing">
+      <summary className="ws-meta">Dar de baja este proveedor</summary>
+      <Form method="post" className="ws-form">
+        <input type="hidden" name="intent" value="deactivateSupplier" />
+        <input type="hidden" name="proveedorId" value={supplier.id} />
+        <label className="ws-field">
+          <span className="ws-field__label">Motivo</span>
+          <span className="ws-field__control">
+            <input name="motivo" required minLength={3} maxLength={200} placeholder="Por ejemplo: dejó de vendernos" />
+          </span>
+        </label>
+        <p className="ws-meta">Se conserva su historia y sus compras abiertas siguen. Lo podés reactivar cuando quieras.</p>
+        <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Dar de baja</button>
+      </Form>
+    </details>
+  );
+}
+
 function SupplierRecord({
   supplier,
   products,
@@ -538,6 +575,8 @@ function SupplierRecord({
           {canEdit && <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Guardar datos</button>}
         </fieldset>
       </Form>
+
+      {canEdit && <SupplierStanding supplier={supplier} busy={busy} />}
 
       <h3 className="ws-supplier__subtitle">Productos que provee</h3>
       {products.length === 0 ? (

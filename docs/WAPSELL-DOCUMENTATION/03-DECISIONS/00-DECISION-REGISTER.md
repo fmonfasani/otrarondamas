@@ -1537,3 +1537,37 @@ How it is built (engineering choices within that ruling):
 - A blocked person who opens the chat sees that they cannot write there for now, never that they were blocked.
 - From the console Wapsell can suspend a reported customer: they cannot write to any store, and can still buy.
 - This entry does not prove implementation.
+
+### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
+
+**Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in
+`docs/` held their text (SPEC-PROC-001 §11, H-16). D-PROC-18 (approved 2026-12-19, option A) asks to record what the
+code implements, for the Owner to confirm. Nothing below is a new decision, and the original wording of each ruling
+is not reconstructed: only what the code does today, at `origin/main` `7e08638`.
+
+**OR-B4-046 — products in the store, costs and prices** (as implemented):
+
+- A product is active or not, published in the store or not, and featured or not; a new product stays out of the
+  store until it is published, and deactivating or unpublishing takes it out (`apps/api/src/catalog/catalog-flags.ts`,
+  `catalog.controller.ts`).
+- Many products are published or unpublished at once (`catalog/dto/publish-products.dto.ts`).
+- Rule 9: whether a product's lots carry an expiry date (FEFO) or not (FIFO) (`catalog/dto/create-product.dto.ts`).
+- Rule 12: up to 5 photos per product, the first one is the store's photo (`catalog/product-photos.service.ts`).
+- Stage C1: an entry of goods with a cost (a purchase reception, the opening stock) updates the last cost and the
+  average cost, and suggests the price that keeps the markup, to review (`catalog/product-cost.ts`, D10).
+- §4.3, stage C2: a bulk price update by category, brand or supplier, under `PRICING_CHANGE` (Owner and Admin)
+  (`catalog/bulk-pricing.ts`, `catalog/catalog-prices.controller.ts`).
+
+**OR-B4-052 — suppliers and what they provide** (stage D1, as implemented):
+
+- A supplier keeps its CUIT (11 digits, check digit verified), IVA condition and days to pay
+  (`apps/api/src/purchases/cuit.ts`, model `Proveedor`).
+- Each supplier has its products: its own code, the box it sells in, minimum and multiple, last cost and when its
+  price list is from, and at most one usual supplier per product (model `ProductoProveedor`,
+  `purchases/supplier-products.service.ts`).
+- A reception records the supplier's last cost and purchase date for each product (`purchases.service.ts`).
+- The purchase suggestion lists the products under their minimum stock grouped by usual supplier, respecting box,
+  minimum and multiple (`supplier-products.service.ts`).
+
+**Decision needed:** the Owner confirms that these are the rulings, or corrects them. Until then they are evidence
+of what the code does, not authority.

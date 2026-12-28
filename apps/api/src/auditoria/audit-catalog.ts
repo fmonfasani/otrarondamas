@@ -12,6 +12,7 @@ export const TOPICS = {
   precios: 'Productos y precios',
   stock: 'Stock',
   caja: 'Caja',
+  compras: 'Compras y proveedores',
   equipo: 'Equipo',
   negocio: 'Ajustes del negocio',
   accesos: 'Accesos',
@@ -100,7 +101,12 @@ export type AuditAction =
   | 'MFA_BLOQUEADO'
   | 'NEGOCIO_REGISTRADO'
   | 'CUIT_CARGADO'
-  | 'CUIT_VERIFICADO';
+  | 'CUIT_VERIFICADO'
+  // SPEC-PROC-001 D-PROC-15/17: suppliers.
+  | 'PROVEEDOR_CREADO'
+  | 'PROVEEDOR_EDITADO'
+  | 'PROVEEDOR_BAJA'
+  | 'PROVEEDOR_REACTIVADO';
 
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -142,6 +148,10 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   INVENTARIO_SESION_REABIERTA: { tema: 'stock', nombre: 'Volvió a contar un inventario' },
   INVENTARIO_SESION_APROBADA: { tema: 'stock', nombre: 'Aprobó los ajustes de un inventario' },
   INVENTARIO_SESION_ANULADA: { tema: 'stock', nombre: 'Anuló un inventario' },
+  PROVEEDOR_CREADO: { tema: 'compras', nombre: 'Agregó un proveedor' },
+  PROVEEDOR_EDITADO: { tema: 'compras', nombre: 'Editó los datos de un proveedor' },
+  PROVEEDOR_BAJA: { tema: 'compras', nombre: 'Dio de baja a un proveedor' },
+  PROVEEDOR_REACTIVADO: { tema: 'compras', nombre: 'Reactivó a un proveedor' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },
@@ -243,6 +253,7 @@ const ENTITY_TOPIC: Record<string, Topic> = {
   Pedido: 'pedidos',
   Producto: 'precios',
   DevolucionCliente: 'devoluciones',
+  Proveedor: 'compras',
 };
 
 export function describeAction(accion: string, entidad: string): { tema: Topic; nombre: string } {

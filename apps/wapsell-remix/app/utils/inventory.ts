@@ -48,6 +48,14 @@ export interface Supplier {
   cuit?: string | null;
   condicionIva?: IvaCondition | null;
   plazoPagoDias?: number | null;
+  /** D-PROC-15: an inactive supplier is not offered for new orders (BR-PROC-005). */
+  activo?: boolean;
+  bajaMotivo?: string | null;
+}
+
+/** D-PROC-15: suppliers that can get a new order (an absent flag, from an older API, is active). */
+export function activeSuppliers<T extends Pick<Supplier, 'activo'>>(suppliers: readonly T[]): T[] {
+  return suppliers.filter((s) => s.activo !== false);
 }
 
 export type IvaCondition = 'RESPONSABLE_INSCRIPTO' | 'MONOTRIBUTO' | 'EXENTO' | 'CONSUMIDOR_FINAL';

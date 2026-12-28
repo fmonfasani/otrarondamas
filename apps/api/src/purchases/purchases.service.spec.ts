@@ -351,7 +351,7 @@ describe('expected reception date of a purchase', () => {
   it('createPurchase saves the date as a Date, not as the text the web sent', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'compra-1' });
     const db = {
-      proveedor: { findUnique: jest.fn().mockResolvedValue({ id: 'prov-1' }) },
+      proveedor: { findUnique: jest.fn().mockResolvedValue({ id: 'prov-1', activo: true }) },
       producto: {
         findMany: jest
           .fn()
