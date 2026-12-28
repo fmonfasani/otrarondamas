@@ -106,7 +106,7 @@ jobs:
         run: |
           export MFA_PAUSED_UNTIL="$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)"
           (cd apps/api && PORT=3300 nohup node --loader ./esm-loader.mjs dist/src/main.js > ../../api.log 2>&1 &)
-          (cd apps/wapsell-remix && API_BASE_URL=http://127.0.0.1:3300 SESSION_SECRET="$(openssl rand -hex 24)" PORT=3400 NODE_ENV=production nohup npx react-router-serve ./build/server/index.js > ../../panel.log 2>&1 &)
+          (cd apps/wapsell-remix && API_BASE_URL=http://127.0.0.1:3300 SESSION_SECRET="$(openssl rand -hex 24)" PORT=3400 NODE_ENV=production nohup ./node_modules/.bin/react-router-serve ./build/server/index.js > ../../panel.log 2>&1 &)
           for i in $(seq 1 60); do
             if curl -sf -o /dev/null http://127.0.0.1:3300/health && curl -s -o /dev/null http://localhost:3400/; then exit 0; fi
             sleep 2
@@ -115,11 +115,11 @@ jobs:
 
       - name: Install Chromium for Playwright
         working-directory: apps/wapsell-remix
-        run: npx playwright install --with-deps chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run the purchase flow
         working-directory: apps/wapsell-remix
-        run: npx playwright test -c playwright.compras.config.ts
+        run: ./node_modules/.bin/playwright test -c playwright.compras.config.ts
 
       - name: Server logs
         if: failure()
