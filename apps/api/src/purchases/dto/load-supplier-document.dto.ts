@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { SupplierDocumentTaxesDto } from './create-supplier-document.dto';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -89,7 +90,7 @@ export class LoadDocumentLineDto {
  * one step. With `compraId` it completes that order; without it, the order is created already
  * issued (D-DOC-09).
  */
-export class LoadSupplierDocumentDto {
+export class LoadSupplierDocumentDto extends SupplierDocumentTaxesDto {
   /** D-DOC-03: the line prices are printed without IVA (an «A» invoice usually). */
   @IsOptional()
   @IsBoolean()
@@ -135,23 +136,6 @@ export class LoadSupplierDocumentDto {
   @IsOptional()
   @IsBoolean()
   sinAutorizacion?: boolean;
-
-  /** When the CAE expires, as printed (D-DOC-05). */
-  @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  caeVencimiento?: string;
-
-  /** Internal taxes the document charges (impuestos internos): they go into the goods' cost. */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  impuestosInternos?: number;
-
-  /** IVA, IIBB and other perceptions: they are owed, but they are not the goods' cost. */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  percepciones?: number;
 
   @IsOptional()
   @Transform(trim)

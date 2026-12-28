@@ -104,6 +104,18 @@ async function attachSheets(token: string, form: Form): Promise<Answer> {
 
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('es') === b.trim().toLocaleLowerCase('es');
 
+/** POSTs `nombre` to `path`; on 409 (the name exists) answers the existing one, by `find`. */
+async function madeOrExisting<T>(token: string, path: string, nombre: string, find: (h: Hierarchy) => T | undefined): Promise<T> {
+  try {
+    return await apiRequest<T>(token, path, { method: 'POST', body: JSON.stringify({ nombre }) });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const found = find(await apiRequest<Hierarchy>(token, '/catalogo/jerarquia'));
+    if (!found) throw error;
+    return found;
+  }
+}
+
 /**
  * A category or subcategory typed while making the product (OR-B4-028 endpoints, same permission
  * as the catalog): made, or the one with that name when it already exists. Returns the
@@ -114,37 +126,20 @@ async function newCategory(token: string, form: Form): Promise<{ subfamiliaId: s
   const sub = text(form, 'nuevaSubcategoria');
   let familiaId = text(form, 'familiaId');
   if (!category && !(familiaId && sub)) return null;
-  const existing = () => apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
-  let general: string | null = null;
+  let general: string | undefined;
   if (category) {
-    try {
-      const made = await apiRequest<{ id: string; subfamilias: Array<{ id: string }> }>(token, '/catalogo/categorias', {
-        method: 'POST',
-        body: JSON.stringify({ nombre: category }),
-      });
-      familiaId = made.id;
-      general = made.subfamilias[0]?.id ?? null;
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 409) throw error;
-      const found = (await existing()).familias.find((f) => sameName(f.nombre, category));
-      if (!found) throw error;
-      familiaId = found.id;
-      general = (await existing()).subfamilias.find((s) => s.familiaId === found.id && s.prefijo === 'GEN')?.id ?? null;
-    }
+    const made = await madeOrExisting(token, '/catalogo/categorias', category, (h) => {
+      const familia = h.familias.find((f) => sameName(f.nombre, category));
+      return familia && { id: familia.id, subfamilias: h.subfamilias.filter((s) => s.familiaId === familia.id && s.prefijo === 'GEN') };
+    });
+    familiaId = made.id;
+    general = made.subfamilias[0]?.id;
   }
   if (!sub) return general ? { subfamiliaId: general, nombre: category } : null;
-  try {
-    const made = await apiRequest<{ id: string }>(token, `/catalogo/categorias/${encodeURIComponent(familiaId)}/subcategorias`, {
-      method: 'POST',
-      body: JSON.stringify({ nombre: sub }),
-    });
-    return { subfamiliaId: made.id, nombre: category ? `${category} › ${sub}` : sub };
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409) throw error;
-    const found = (await existing()).subfamilias.find((s) => s.familiaId === familiaId && sameName(s.nombre, sub));
-    if (!found) throw error;
-    return { subfamiliaId: found.id, nombre: sub };
-  }
+  const made = await madeOrExisting(token, `/catalogo/categorias/${encodeURIComponent(familiaId)}/subcategorias`, sub, (h) =>
+    h.subfamilias.find((s) => s.familiaId === familiaId && sameName(s.nombre, sub)),
+  );
+  return { subfamiliaId: made.id, nombre: category ? `${category} › ${sub}` : sub };
 }
 
 /** D-DOC-10: the product of a line, made with the quick create's rules (SSD-CAT-ALTA-001). */
