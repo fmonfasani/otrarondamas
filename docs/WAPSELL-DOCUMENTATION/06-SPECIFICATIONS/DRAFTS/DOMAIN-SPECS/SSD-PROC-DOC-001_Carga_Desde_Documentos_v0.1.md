@@ -1,6 +1,6 @@
 # SSD-PROC-DOC-001 — Carga desde documentos del proveedor: de la foto de la factura al stock
 
-> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE sin código), **PENDIENTE** (requiere decisión del Owner) o **DEPRECADO**. Este documento no autoriza código, migraciones contra bases compartidas, despliegues ni contratos con proveedores de IA. Nada marcado PROPUESTO está implementado.
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio), **PROPUESTO** (diseño TO-BE sin código), **PENDIENTE** (requiere decisión del Owner) o **DEPRECADO**. Este documento no autoriza código, migraciones contra bases compartidas, despliegues ni contratos con proveedores de IA. Nada marcado PROPUESTO está implementado. Que una decisión esté aprobada no prueba que esté implementada.
 
 ## 1. Identificación, versión y estado
 
@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-PROC-DOC-001 |
 | Versión | 0.1 (esqueleto `ssd-modulo`, vistas con `panel-layout` marco v1.1) |
-| Estado | **DRAFT**. Ninguna decisión `D-DOC-NN` está aprobada |
+| Estado | **DRAFT** con decisiones aprobadas: D-DOC-01..16 **APROBADAS** por el Owner el 2026-12-28, todas con la opción sugerida (registro de decisiones §18) |
 | Fecha | 2026-12-28 |
 | Dominio | Compras (Procurement). Extiende SPEC-PROC-001 (D-PROC-05 documento del proveedor, D-PROC-11 lista de precios) y usa SSD-CAT-ALTA-001 (alta rápida, lectura con IA) y SSD-INV-QR-001 (identificadores, lector de códigos) |
 | Se usa en | **Panel del negocio**: módulo Compras (ítem propio de la barra lateral desde el PR #712) |
@@ -220,7 +220,7 @@ flowchart TD
 | BR-DOC-004 | Por nombre solo se sugiere; nunca se empareja ni se cambia un costo sin confirmar (BR-PROC-040) | EXISTENTE como regla en SPEC-PROC-001 |
 | BR-DOC-005 | La suma de los renglones más impuestos y percepciones tiene que dar el total del pie, con una tolerancia de $1. Si no da, no se confirma sin revisar | PROPUESTO |
 | BR-DOC-006 | Al stock entra solo lo recibido; lo marcado «no llegó» queda como faltante | PROPUESTO |
-| BR-DOC-007 | El costo que se guarda depende de la condición frente al IVA del negocio (D-DOC-03) | PENDIENTE |
+| BR-DOC-007 | El costo que se guarda depende de la condición frente al IVA del negocio (D-DOC-03) | APROBADA |
 | BR-DOC-008 | Un producto creado desde un documento queda sin publicar en la tienda | PROPUESTO (D-DOC-10) |
 | BR-DOC-009 | Al confirmar, cada renglón emparejado guarda el código del proveedor para la próxima vez | PROPUESTO |
 | BR-DOC-010 | Una factura con «SIN CAE» o con un error de autorización impreso se marca como no autorizada y se avisa | PROPUESTO |
@@ -474,7 +474,7 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 | R-DOC-04 | Costo de la IA | Cupo por negocio (D-ALTA-07) y sin IA para el encabezado |
 | R-DOC-05 | Facturas a nombre de otra persona o «Consumidor Final» | El receptor no se usa para validar (BR-DOC-001); se pregunta si hay duda |
 
-### 37.2 Decisiones (PENDIENTES, tres opciones y una sugerida)
+### 37.2 Decisiones (APROBADAS 2026-12-28, todas con la opción sugerida; registro de decisiones §18)
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
