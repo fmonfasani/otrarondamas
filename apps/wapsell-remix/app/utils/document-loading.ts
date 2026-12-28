@@ -57,6 +57,11 @@ export interface DraftLine {
   via: MatchResult['via'];
   /** E2: the quantity as the AI read it on the paper («0.010»), shown next to the one kept. */
   leido?: string;
+  /** D-DOC-07: what that printed quantity means in each format, and the units in the supplier's box. */
+  cantidades?: QuantityMeanings;
+  porBulto?: number | null;
+  /** The printed price was for the supplier's box and the cost is it split by the box. */
+  precioPorBulto?: boolean;
 }
 
 export interface DraftHeader {
@@ -173,6 +178,8 @@ type LineBody = {
   alicuotaIva?: number;
   recibido: number;
   vencimiento?: string;
+  cantidadTexto?: string;
+  porBulto?: number;
 };
 
 /** A typed amount that is a number and not below `min` (`strict`: above it). */
@@ -212,6 +219,8 @@ function lineBody(line: DraftLine, n: number, controlsExpiry: (productId: string
     return fix('ese producto controla vencimiento, indicá la fecha.');
   }
   const codigo = line.codigo.trim();
+  const printed = line.leido?.trim().slice(0, 30);
+  const box = line.porBulto && Number.isInteger(line.porBulto) ? line.porBulto : null;
   return {
     productoId: line.productoId,
     ...(codigo ? { codigoProveedor: codigo } : {}),
@@ -219,6 +228,9 @@ function lineBody(line: DraftLine, n: number, controlsExpiry: (productId: string
     costoUnitario: costo,
     recibido,
     ...(line.vencimiento && recibido > 0 ? { vencimiento: line.vencimiento } : {}),
+    // D-DOC-07: with the printed quantity, the API learns how this supplier writes them.
+    ...(printed ? { cantidadTexto: printed } : {}),
+    ...(printed && box ? { porBulto: box } : {}),
   };
 }
 
@@ -305,12 +317,42 @@ export interface AiStatus {
   puedeCambiar: boolean;
 }
 
+/** D-DOC-07: how a supplier writes the quantity of a line. */
+export type QuantityFormat = 'UNIDADES' | 'BULTOS_PUNTO_UNIDADES' | 'COLUMNA_UNIDAD';
+export const QUANTITY_FORMATS: ReadonlyArray<{ value: QuantityFormat; label: string }> = [
+  { value: 'UNIDADES', label: 'En unidades (3.000 son 3)' },
+  { value: 'BULTOS_PUNTO_UNIDADES', label: 'Bultos.unidades (1.003 es 1 bulto y 3 sueltas)' },
+  { value: 'COLUMNA_UNIDAD', label: 'Bultos y unidades en dos columnas (0 14)' },
+];
+
+/** What a printed quantity means: boxes, loose units, and their total when the box is known. */
+export interface QuantityMeaning {
+  bultos: number;
+  sueltas: number;
+  unidades: number | null;
+}
+export type QuantityMeanings = Record<QuantityFormat, QuantityMeaning | null>;
+
+/** DOC-V06: the supplier's format, learned at a confirmed load or set by hand. */
+export interface SupplierFormat {
+  cantidad: QuantityFormat;
+  origen: 'APRENDIDO' | 'MANUAL';
+  ejemplos?: Array<{ texto: string; unidades: number; porBulto: number | null }>;
+}
+
 /** E2 (D-DOC-05): one line the AI read, with its product or suggestions. */
 export interface ReadLine extends MatchResult {
   codigo: string | null;
   descripcion: string;
   cantidadTexto: string;
+  /** In base units: by the supplier's format when known (D-DOC-07), else as the AI was sure of. */
   cantidad: number | null;
+  cantidadIA?: number | null;
+  porBulto?: number | null;
+  cantidades?: QuantityMeanings;
+  /** Per base unit: the printed price, or the box price split when only that adds up (Delinter). */
+  costoUnitario?: number | null;
+  precioPorBulto?: boolean;
   precioUnitario: number | null;
   alicuotaIva: number | null;
   importe: number | null;
@@ -319,6 +361,7 @@ export interface ReadLine extends MatchResult {
 export interface DocumentReading {
   preciosSinIva: boolean | null;
   total: number | null;
+  formato?: Pick<SupplierFormat, 'cantidad' | 'origen'> | null;
   renglones: ReadLine[];
   lectura: { proveedor: string; modelo: string; cupoRestante: number };
 }
@@ -331,7 +374,7 @@ const decimal = (value: number) => String(value).replace('.', ',');
  */
 export function linesFromReading(reading: DocumentReading, firstKey: number): DraftLine[] {
   return reading.renglones.map((line, index) => {
-    const price = line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
+    const price = line.costoUnitario ?? line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
     return {
       ...emptyLine(firstKey + index),
       codigo: line.codigo ?? '',
@@ -343,6 +386,9 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       sugerencias: line.producto ? [] : line.sugerencias,
       via: line.via,
       leido: line.cantidadTexto,
+      cantidades: line.cantidades,
+      porBulto: line.porBulto ?? null,
+      precioPorBulto: line.precioPorBulto ?? false,
     };
   });
 }
@@ -355,6 +401,33 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
   };
+}
+
+const units = (n: number) => `${decimal(n)} ${n === 1 ? 'unidad' : 'unidades'}`;
+const boxes = (n: number) => `${decimal(n)} ${n === 1 ? 'bulto' : 'bultos'}`;
+
+/**
+ * D-DOC-07 (CA-V03-2): what a printed quantity means, in words: «3 unidades», «1 bulto = 24
+ * unidades», «1 bulto y 3 unidades = 27 unidades», or that the box size is missing.
+ */
+export function quantityLabel(meaning: QuantityMeaning | null | undefined): string | null {
+  if (!meaning) return null;
+  if (meaning.bultos === 0) return units(meaning.sueltas);
+  const counted = meaning.sueltas === 0 ? boxes(meaning.bultos) : `${boxes(meaning.bultos)} y ${units(meaning.sueltas)}`;
+  if (meaning.unidades === null) return `${counted}: falta cuántas trae el bulto`;
+  return `${counted} = ${units(meaning.unidades)}`;
+}
+
+/**
+ * DOC-V06: the read lines with the quantity in `format`. A line whose printed quantity does not
+ * fit it is left blank, to type by hand; lines typed by hand are not touched.
+ */
+export function withFormat(lines: DraftLine[], format: QuantityFormat): DraftLine[] {
+  return lines.map((line) => {
+    if (!line.cantidades) return line;
+    const total = line.cantidades[format]?.unidades;
+    return { ...line, cantidad: total == null ? '' : decimal(total) };
+  });
 }
 
 /** SSD-CAT-ALTA-001: the longest side of a photo sent to the AI (more pixels cost more, read no better). */
@@ -384,6 +457,9 @@ export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLi
       alicuota: line.alicuota,
       via: line.via ?? kept.via,
       leido: line.leido,
+      cantidades: line.cantidades,
+      porBulto: line.porBulto,
+      precioPorBulto: line.precioPorBulto,
     };
   }
   return merged;
