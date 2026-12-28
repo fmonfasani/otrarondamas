@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12 and later show their own opening screen first: in the app's own color, the icon's
-         background blends in and only the store shows, like the opening picture that follows. -->
+    <!-- Android 12 and later show their own opening screen first, with the icon inside a small circle.
+         It shows only the app's color here, so the large store of the opening picture that follows
+         appears once, without changing size. -->
     <style name="Tema.Apertura" parent="@android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowSplashScreenBackground">@color/marca</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>
