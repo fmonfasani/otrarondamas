@@ -19,7 +19,7 @@ La remediación es documental. No autoriza cambios de código, schema Prisma, ba
 | Elemento | Estado verificado | Tratamiento |
 |---|---|---|
 | PR #724 — auditoría SSD + Panel Layout | MERGED en `main`, merge commit `bbda7b992e1ebf6bb9f3b764bdf4b69c9f946597` | La auditoría inicial queda incorporada; no duplicar el informe |
-| PR #728 — SSD-IAM-002 v0.2 | OPEN, mergeable=true, head `163c487381349ec1b5efbf9b09c3fb5c02a83b06` | Preservar; no sobrescribir ni hacer merge automáticamente |
+| PR #728 — SSD-IAM-002 v0.2 | OPEN, mergeable=true, head `163c487381349ec1b5efbf9b09c3fb5c02a83b06` | CI completo SUCCESS; conservar abierta hasta revisión/decisión de merge |
 | Main | `529a2ce60d91d9622a9ee9496e23a26297d6bd79` | Baseline para nuevos cambios documentales |
 | Skills | `ssd-modulo` y `panel-layout` presentes en main | Normas obligatorias de referencia |
 
@@ -27,7 +27,9 @@ CI de PR #728, última consulta de esta ejecución:
 - Jest Tests: SUCCESS.
 - B3 Tenant Isolation Candidate: SUCCESS.
 - Lint and Type Check (PR): SUCCESS.
-- B4 Verification Infrastructure: IN_PROGRESS; jobs de integración/API aún ejecutándose.
+- B4 Verification Infrastructure: SUCCESS.
+- Los cuatro workflows de PR #728 terminaron SUCCESS: Jest, B3, Lint/Type Check y B4.
+- PR #728 continúa OPEN; no se hizo merge.
 - No hay evidencia de merge de PR #728 ni de revisión independiente aprobatoria.
 
 ### 2.2 Inventario de DOMAIN-SPECS
@@ -106,7 +108,7 @@ El inventario actual de `DRAFTS/DOMAIN-SPECS/` contiene 41 archivos Markdown: 21
 |---|---|---|---|
 | 0 | Baseline, gobierno, PRs y restricciones | Este tracker y baseline verificable | IN PROGRESS |
 | 1 | Auditoría semántica y clasificación de los 41 documentos | Matriz sección × SPEC con PASS/PARTIAL/FAIL/N/A y evidencia | IN PROGRESS (P0 inicial auditado) |
-| 2 | Remediación de documentos transversales IAM/TEN/ORG y decisiones relacionadas | SPEC reconciliadas y decisiones abiertas registradas | PENDING |
+| 2 | Remediación de documentos transversales IAM/TEN/ORG y decisiones relacionadas | SPEC reconciliadas y decisiones abiertas registradas | IN PROGRESS (PR #732) |
 | 3 | Remediación de dominios operativos por dependencias | SPEC revisadas una por una | PENDING |
 | 4 | Remediación de capacidades transversales y complementarias | PI, BPM, Integrations, Reporting, Red y adendas alineadas | PENDING |
 | 5 | Auditoría de vistas Panel Layout | Inventario de pantallas reales, checklist por ruta y evidencia visual | PENDING |
@@ -202,7 +204,9 @@ La actualización integral solo se declarará completa cuando:
 | 2026-12-28 | Lectura de skills | `.claude/skills/ssd-modulo/SKILL.md`, `.claude/skills/panel-layout/SKILL.md` | Normas revisadas |
 | 2026-12-28 | Verificación de inventario | GitHub contents API para DOMAIN-SPECS | 41 archivos Markdown listados |
 | 2026-12-28 | Revisión de fuentes rectoras | SOURCE-REGISTER, DOMAIN-MAP, DOMAIN-DEPENDENCIES, templates README | Conflictos y dependencias preservados |
-| 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR separado |
+| 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR #732 |
+| 2026-12-28 | Remediación documental P0 | IAM-001 v0.4, TEN-001 v0.3, ORG-001 v0.3 | PR #732 abierta, mergeable=true; checks CI pendientes al corte |
+| 2026-12-28 | CI IAM-002 v0.2 | PR #728 | Jest, B3, Lint/Type Check y B4 SUCCESS; PR abierta, no mergeada |
 
 ## 10. Próximas acciones
 
