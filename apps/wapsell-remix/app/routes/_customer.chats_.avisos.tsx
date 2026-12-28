@@ -26,5 +26,7 @@ export async function action({ request }: ActionFunctionArgs) {
     return new Response(null, { status: 400 });
   }
   const result = await buyerApi('/avisos', { method: request.method, body, jwt: buyer.jwt });
-  return new Response(null, { status: result.ok ? 204 : result.status === 400 ? 400 : 502 });
+  if (result.ok) return new Response(null, { status: 204 });
+  // A browser the API refuses (not a push service) stays a 400; anything else is the API's.
+  return new Response(null, { status: result.status === 400 ? 400 : 502 });
 }
