@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher, useRevalidator } from 'react-router';
-import { Camera, Check, ImagePlus, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, Layers, PackagePlus, Plus, QrCode, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { formatMoney, parseArsNumber } from '~/utils/format';
 import { UNITS, categoryOptions, type Hierarchy } from '~/utils/catalog';
 import {
@@ -9,6 +9,8 @@ import {
   LETTERS,
   SHEET_PHOTO_MAX_SIDE,
   addPhotos,
+  comboBodyFrom,
+  expandCombo,
   uploadProblem,
   draftShortage,
   keptCost,
@@ -22,6 +24,7 @@ import {
   loadBodyFrom,
   orderBodyFrom,
   type AiStatus,
+  type ComboPart,
   type DocumentReading,
   type DraftHeader,
   type CostRule,
@@ -110,6 +113,9 @@ export function SupplierDocumentLoader({
   const creator = useFetcher<DocumentLoadingAnswer>();
   const reviewer = useFetcher<DocumentLoadingAnswer>();
   const orderer = useFetcher<DocumentLoadingAnswer>();
+  const comber = useFetcher<DocumentLoadingAnswer>();
+  const [comboing, setComboing] = useState<number | null>(null);
+  const [parts, setParts] = useState<ComboPart[]>([]);
   const [made, setMade] = useState<Product[]>([]);
   const [creating, setCreating] = useState<number | null>(null);
   const [draft, setDraft] = useState({ nombre: '', subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
@@ -190,22 +196,48 @@ export function SupplierDocumentLoader({
     if (!answer.ok) return setProblem(answer.message);
     if (answer.intent !== 'match') return;
     const keys = matchedKeys.current;
+    // D-DOC-11: a combo's line becomes its components, with keys after the last one used.
+    let key = nextKey;
     setLines((all) =>
-      all.map((line) => {
+      all.flatMap((line) => {
         const index = keys.indexOf(line.key);
         const result = index >= 0 ? answer.renglones[index] : undefined;
-        if (!result) return line;
+        if (!result) return [line];
+        if (result.combo) {
+          const split = expandCombo(line, result.combo, key);
+          key += split.length;
+          return split;
+        }
         const found = result.producto;
-        return {
+        return [
+          {
           ...line,
           productoId: found?.id ?? line.productoId,
           costo: line.costo || (found ? plain(found.costo) : ''),
           via: result.via,
           sugerencias: found ? [] : result.sugerencias,
-        };
+        },
+        ];
       }),
     );
+    const extra = answer.renglones.reduce((n, r) => n + (r.combo ? r.combo.componentes.length : 0), 0);
+    setNextKey((k) => k + extra);
   }, [matcher.data]);
+
+  // D-DOC-11: the combo was saved; its line becomes the products it brings.
+  useEffect(() => {
+    const answer = comber.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'combo') return;
+    const combo = answer.combo;
+    const first = nextKey;
+    setLines((all) => all.flatMap((line) => (line.key === Number(answer.linea) ? expandCombo(line, combo, first) : [line])));
+    setNextKey((k) => k + combo.componentes.length);
+    setComboing(null);
+    setProblem(null);
+    setDone(`Guardaste el combo «${combo.codigo}»: la próxima vez se separa solo en sus productos.`);
+  }, [comber.data]);
 
   // D-DOC-14: the order was created and issued; the invoice is compared with it later.
   useEffect(() => {
@@ -276,6 +308,27 @@ export function SupplierDocumentLoader({
     const unsure = read.filter((l) => !l.cantidad).length;
     setProblem(unsure > 0 ? `En ${unsure === 1 ? 'un renglón' : `${unsure} renglones`} la cantidad no es clara: escribila mirando lo leído.` : null);
     setDone(`Leímos ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá cantidades y precios antes de confirmar.`);
+  };
+
+  const openCombo = (line: DraftLine) => {
+    setComboing(line.key);
+    setCreating(null);
+    setParts([
+      { productoId: '', cantidad: '1' },
+      { productoId: '', cantidad: '1' },
+    ]);
+  };
+
+  const setPart = (index: number, patch: Partial<ComboPart>) =>
+    setParts((all) => all.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+
+  const saveCombo = (line: DraftLine) => {
+    const built = comboBodyFrom(line, parts);
+    if (!built.ok) return setProblem(built.message);
+    comber.submit(
+      { intent: 'combo', proveedorId: header.proveedorId, linea: String(line.key), cuerpo: JSON.stringify(built.body) },
+      { method: 'post', action: ACTION },
+    );
   };
 
   const openCreate = (line: DraftLine) => {
@@ -628,6 +681,7 @@ export function SupplierDocumentLoader({
                         </select>
                         {line.via === 'CODIGO_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su código</span>}
                         {line.via === 'CODIGO_BARRAS' && <span className="ws-pill ws-pill--success">Por código de barras</span>}
+                        {line.deCombo && <span className="ws-pill">Del combo {line.deCombo}</span>}
                         {!line.productoId && line.sugerencias.length > 0 && (
                           <span className="ws-doc-load__suggest">
                             ¿Es?{' '}
@@ -647,6 +701,45 @@ export function SupplierDocumentLoader({
                           <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => openCreate(line)}>
                             <PackagePlus size={14} aria-hidden="true" /> Crear producto
                           </button>
+                        )}
+                        {!line.productoId && comboing !== line.key && hasSupplier && line.codigo.trim() && (
+                          <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => openCombo(line)}>
+                            <Layers size={14} aria-hidden="true" /> Es un combo
+                          </button>
+                        )}
+                        {comboing === line.key && (
+                          <div className="ws-doc-load__create" role="group" aria-label={`Combo ${line.codigo.trim()}`}>
+                            <small>Elegí los productos que trae un combo y cuántos de cada uno. El precio se reparte según el costo de cada uno.</small>
+                            {parts.map((part, i) => (
+                              <span key={i} className="ws-form--inline">
+                                <select aria-label={`Producto ${i + 1} del combo`} value={part.productoId} onChange={(e) => setPart(i, { productoId: e.target.value })}>
+                                  <option value="">Elegí el producto</option>
+                                  {catalog.map((p) => (
+                                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                                  ))}
+                                </select>
+                                <input aria-label={`Cantidad del producto ${i + 1} en el combo`} value={part.cantidad} onChange={(e) => setPart(i, { cantidad: e.target.value })} inputMode="decimal" />
+                                {parts.length > 2 && (
+                                  <button type="button" className="ws-icon-button" aria-label={`Quitar el producto ${i + 1}`} onClick={() => setParts((all) => all.filter((_, j) => j !== i))}>
+                                    <X size={16} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </span>
+                            ))}
+                            <span className="ws-form--inline">
+                              {parts.length < 20 && (
+                                <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => setParts((all) => [...all, { productoId: '', cantidad: '1' }])}>
+                                  <Plus size={14} aria-hidden="true" /> Otro producto
+                                </button>
+                              )}
+                              <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={() => saveCombo(line)} disabled={comber.state !== 'idle'}>
+                                <Check size={14} aria-hidden="true" /> Guardar combo
+                              </button>
+                              <button type="button" className="ws-icon-button" aria-label="Cancelar el combo" onClick={() => setComboing(null)}>
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </span>
+                          </div>
                         )}
                         {creating === line.key && (
                           <div className="ws-doc-load__create" role="group" aria-label="Producto nuevo">

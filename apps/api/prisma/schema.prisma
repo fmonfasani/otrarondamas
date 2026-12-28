@@ -771,6 +771,8 @@ model Empresa {
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
   LecturaIA               LecturaIA[]
+  ComboProveedor          ComboProveedor[]
+  ComboProveedorComponente ComboProveedorComponente[]
   PagoRepartidor          PagoRepartidor[]
   Pedido                  Pedido[]
   PosicionRepartidor      PosicionRepartidor[]
@@ -1492,6 +1494,8 @@ model Producto {
   ConteoInventario      ConteoInventario[]
   LecturaInventario     LecturaInventario[]
 
+  /// D-DOC-11: combos of suppliers that bring this product.
+  ComboProveedorComponente ComboProveedorComponente[]
   @@unique([businessId, codigoInterno])
   @@unique([businessId, claveAlta])
   @@unique([businessId, id])
@@ -1663,12 +1667,48 @@ model Proveedor {
   ImportacionListaProveedor ImportacionListaProveedor[]
   /// SSD-INV-QR-001: supplier codes kept as product identifiers.
   IdentificadorProducto IdentificadorProducto[]
+  /// D-DOC-11: the combos it sells under one code, mapped once to their components.
+  ComboProveedor        ComboProveedor[]
   Empresa               Empresa                 @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, nombre])
   @@unique([businessId, id])
   /// BR-PROC-003: one CUIT per business (the API answers PROVEEDOR_CUIT_DUPLICADO first).
   @@unique([businessId, cuit])
+}
+
+/// SSD-PROC-DOC-001 D-DOC-11: a supplier's combo (one code on its documents, several products in the
+/// box), mapped once to its components. On a document the combo line becomes one line per
+/// component, and the stock receives the components. The code is kept upper-case.
+model ComboProveedor {
+  id                       String                     @id @default(uuid())
+  businessId               String
+  proveedorId              String
+  codigoProveedor          String
+  descripcion              String
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  Empresa                  Empresa                    @relation(fields: [businessId], references: [id])
+  Proveedor                Proveedor                  @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ComboProveedorComponente ComboProveedorComponente[]
+
+  @@unique([businessId, proveedorId, codigoProveedor])
+  @@unique([businessId, id])
+}
+
+/// D-DOC-11: one product of a combo and how many base units of it one combo brings.
+model ComboProveedorComponente {
+  id             String         @id @default(uuid())
+  businessId     String
+  comboId        String
+  productoId     String
+  cantidad       Decimal        @db.Decimal(18, 4)
+  Empresa        Empresa        @relation(fields: [businessId], references: [id])
+  ComboProveedor ComboProveedor @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto       Producto       @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([comboId, productoId])
+  @@unique([businessId, id])
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a

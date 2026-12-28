@@ -3,7 +3,7 @@ import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import type { Hierarchy } from '~/utils/catalog';
-import type { AiStatus, DocumentReading, MatchResult, QrReading } from '~/utils/document-loading';
+import type { AiStatus, DocumentReading, MatchedCombo, MatchResult, QrReading } from '~/utils/document-loading';
 import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
@@ -32,6 +32,7 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'read'; lectura: DocumentReading }
   | { ok: true; intent: 'ia'; ia: AiStatus }
   | { ok: true; intent: 'order'; compra: { id: string; numero: number | null; estado: string } }
+  | { ok: true; intent: 'combo'; linea: string; combo: MatchedCombo }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -156,6 +157,23 @@ async function createOrder(token: string, form: Form): Promise<Answer> {
   }
 }
 
+/**
+ * D-DOC-11: the supplier's combo is saved once with its components, then matched again by its code,
+ * so the line gets the combo as the matcher shows it (with each component's current cost).
+ */
+async function saveCombo(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const body = text(form, 'cuerpo');
+  await apiRequest(token, `/proveedores/${supplierOf(form)}/combos`, { method: 'POST', body });
+  const { codigo } = JSON.parse(body) as { codigo: string };
+  const [matched] = await apiRequest<MatchResult[]>(token, `/proveedores/${supplierOf(form)}/documentos/emparejar`, {
+    method: 'POST',
+    body: JSON.stringify({ renglones: [{ codigo }] }),
+  });
+  if (!matched?.combo) return { ok: false, message: 'Guardamos el combo, pero no lo encontramos: buscá los productos de nuevo.', status: 409 };
+  return { ok: true, intent: 'combo', linea: text(form, 'linea'), combo: matched.combo };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -166,6 +184,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   read: readSheets,
   ia: toggleAi,
   order: createOrder,
+  combo: saveCombo,
 };
 
 /**

@@ -224,6 +224,31 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'La orden quedó en borrador: El proveedor está dado de baja.' });
   });
 
+  it('D-DOC-11: a combo is saved for the supplier and matched again by its code', async () => {
+    const api = stubApi();
+    const combo = { id: 'cb-1', codigo: 'CMB-7', descripcion: 'Combo', componentes: [] };
+    api.mockImplementation(async (url: string) =>
+      ok(url.endsWith('/emparejar') ? [{ producto: null, via: 'COMBO', sugerencias: [], combo }] : { id: 'cb-1' }),
+    );
+    const cuerpo = JSON.stringify({ codigo: 'CMB-7', descripcion: 'Combo', componentes: [] });
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'combo'], ['proveedorId', 'p-1'], ['linea', '4'], ['cuerpo', cuerpo]]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'combo', linea: '4', combo: { id: 'cb-1' } });
+    expect(api.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([
+      ['http://api.test/proveedores/p-1/combos', 'POST'],
+      ['http://api.test/proveedores/p-1/documentos/emparejar', 'POST'],
+    ]);
+    expect(api.mock.calls[0][1]?.body).toBe(cuerpo);
+    expect(api.mock.calls[1][1]?.body).toBe(JSON.stringify({ renglones: [{ codigo: 'CMB-7' }] }));
+  });
+
+  it('D-DOC-11: a code that already is a product of the supplier is not saved as a combo', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => new Response(JSON.stringify({ message: 'Ese código ya es de un producto.', code: 'COMBO_CODIGO_DE_PRODUCTO' }), { status: 409 }));
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'combo'], ['proveedorId', 'p-1'], ['cuerpo', '{"codigo":"C-2"}']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, message: 'Ese código ya es de un producto.' });
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
   it('D-ALTA-08: «Activar Sugerencias con IA» goes to the Owner’s switch', async () => {
     const api = stubApi();
     api.mockImplementation(async () => ok({ disponible: true, habilitada: true, cupo: 200, usadas: 0, puedeCambiar: true }));

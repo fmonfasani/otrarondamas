@@ -20,10 +20,20 @@ export interface MatchedProduct {
   controlaVencimiento: boolean;
 }
 
+/** D-DOC-11: a supplier's combo, mapped once to the products it brings. */
+export interface MatchedCombo {
+  id: string;
+  codigo: string;
+  descripcion: string;
+  componentes: Array<{ producto: MatchedProduct; cantidad: number }>;
+}
+
 export interface MatchResult {
   producto: MatchedProduct | null;
-  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | null;
+  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | 'COMBO' | null;
   sugerencias: MatchedProduct[];
+  /** D-DOC-11: the line's code is one of the supplier's combos. */
+  combo?: MatchedCombo | null;
 }
 
 /** What the ARCA QR said (D-DOC-05). */
@@ -58,6 +68,8 @@ export interface DraftLine {
   via: MatchResult['via'];
   /** E2: the quantity as the AI read it on the paper («0.010»), shown next to the one kept. */
   leido?: string;
+  /** D-DOC-11: the combo this line came from («CMB-7»), shown beside it. */
+  deCombo?: string;
 }
 
 export interface DraftHeader {
@@ -361,10 +373,11 @@ const decimal = (value: number) => String(value).replace('.', ',');
  * quantity the AI was not sure of stays blank, with what it read beside it (R-DOC-01).
  */
 export function linesFromReading(reading: DocumentReading, firstKey: number): DraftLine[] {
-  return reading.renglones.map((line, index) => {
+  let key = firstKey;
+  return reading.renglones.flatMap((line) => {
     const price = line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
-    return {
-      ...emptyLine(firstKey + index),
+    const draft: DraftLine = {
+      ...emptyLine(key++),
       codigo: line.codigo ?? '',
       descripcion: line.descripcion,
       productoId: line.producto?.id ?? '',
@@ -375,6 +388,11 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       via: line.via,
       leido: line.cantidadTexto,
     };
+    if (!line.combo) return [draft];
+    // D-DOC-11: a combo read from the photo comes in as its components.
+    const parts = expandCombo(draft, line.combo, key - 1);
+    key += parts.length - 1;
+    return parts;
   });
 }
 
@@ -443,4 +461,64 @@ export function uploadProblem(sizes: readonly number[], budget = DOC_UPLOAD_BUDG
   if (total <= budget) return null;
   const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
   return `Las fotos pesan ${mb(total)} MB y entran hasta ${mb(budget)} MB juntas. Sacá alguna, o subí el PDF más liviano.`;
+}
+
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+
+/**
+ * D-DOC-11: a combo line split into its components. Each one brings the combo's quantity times
+ * its own, and the combo's price is shared by each component's current cost (cost × quantity).
+ * If a component has no cost yet (or 0), the price is shared in equal parts per unit instead.
+ * The rule is the coordinator's, open to change before merging. The components carry no
+ * supplier code, so the combo's code is never remembered for one of them (BR-DOC-009).
+ */
+export function expandCombo(line: DraftLine, combo: MatchedCombo, firstKey: number): DraftLine[] {
+  const times = parseArsNumber(line.cantidad) || 1;
+  const price = parseArsNumber(line.costo) || 0;
+  const received = line.recibido.trim() === '' ? null : (parseArsNumber(line.recibido) ?? 0);
+  const costs = combo.componentes.map((c) => Number(c.producto.costo) || 0);
+  const byCost = costs.every((c) => c > 0);
+  const weights = combo.componentes.map((c, i) => (byCost ? costs[i] : 1) * c.cantidad);
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  return combo.componentes.map((c, i) => ({
+    ...emptyLine(firstKey + i),
+    descripcion: c.producto.nombre,
+    productoId: c.producto.id,
+    cantidad: decimal(round4(times * c.cantidad)),
+    costo: price > 0 ? decimal(round4((price * weights[i]) / sum / c.cantidad)) : '',
+    recibido: received === null ? '' : decimal(round4(received * c.cantidad)),
+    vencimiento: line.vencimiento,
+    alicuota: line.alicuota,
+    deCombo: combo.codigo,
+  }));
+}
+
+/** D-DOC-11: a combo being defined from a line: which products it brings, and how many of each. */
+export interface ComboPart {
+  productoId: string;
+  cantidad: string;
+}
+
+/** D-DOC-11: the body that saves a combo, or what is missing, in the words the screen shows. */
+export function comboBodyFrom(
+  line: Pick<DraftLine, 'codigo' | 'descripcion'>,
+  parts: ComboPart[],
+):
+  | { ok: true; body: { codigo: string; descripcion: string; componentes: Array<{ productoId: string; cantidad: number }> } }
+  | { ok: false; message: string } {
+  const codigo = line.codigo.trim().toUpperCase();
+  if (!codigo) return { ok: false, message: 'El combo necesita el código del proveedor.' };
+  const typed = parts.filter((p) => p.productoId || p.cantidad.trim());
+  if (typed.length < 2) return { ok: false, message: 'Un combo trae al menos dos productos.' };
+  const componentes = [];
+  for (const [index, part] of typed.entries()) {
+    if (!part.productoId) return { ok: false, message: `Producto ${index + 1}: elegilo.` };
+    const cantidad = parseArsNumber(part.cantidad || '1') ?? 0;
+    if (!(cantidad > 0)) return { ok: false, message: `Producto ${index + 1}: escribí cuántos trae el combo.` };
+    componentes.push({ productoId: part.productoId, cantidad });
+  }
+  if (new Set(componentes.map((c) => c.productoId)).size !== componentes.length) {
+    return { ok: false, message: 'Un producto está dos veces: sumá las cantidades en uno.' };
+  }
+  return { ok: true, body: { codigo, descripcion: (line.descripcion.trim() || codigo).slice(0, 200), componentes } };
 }

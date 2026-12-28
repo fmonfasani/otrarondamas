@@ -166,3 +166,35 @@ export class ReadQrDto {
   @Length(10, 2000)
   texto: string;
 }
+
+/** D-DOC-11: one product of a supplier's combo and how many base units one combo brings. */
+export class ComboComponentDto {
+  @IsString()
+  @IsNotEmpty()
+  productoId: string;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  @Max(100000)
+  cantidad: number;
+}
+
+/** D-DOC-11: a supplier's combo, by the code printed on its documents. */
+export class SupplierComboDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @Length(1, 60)
+  codigo: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 200)
+  descripcion: string;
+
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ComboComponentDto)
+  componentes: ComboComponentDto[];
+}
