@@ -530,6 +530,44 @@ Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Toda
 | D-ACC-08 | ¿Se cargan los datos fiscales de la factura de compra? | Sí: tipo, punto de venta, número e IVA discriminado, en Compras | No | — | **A — APROBADA 2026-12-28** (decisión de Compras; acá solo se pide) |
 | D-ACC-09 | ¿En qué formato se exporta? | CSV genérico documentado primero | Integración directa con un sistema contable | — | **A — APROBADA 2026-12-28** |
 
+### 37.3 Libro de compras y asiento desde la factura del proveedor (diseño, 2026-12-28)
+
+Estado: **DISEÑO PROPUESTO**, sin código. Lo pidió el Owner al cargar una factura A de Delinter («extraer el precio unitario de los productos y demás valores para registrar en los libros mayores»). No adelanta la cuenta corriente del proveedor (SSD-PROC-DOC-001 §37.4, enero).
+
+**Qué existe hoy (AS-IS verificado en el código, rama del PR #756):**
+
+| Dato | Dónde | Estado |
+|---|---|---|
+| Tipo, letra, punto de venta, número, fecha, vencimiento, total, CAE | `DocumentoProveedor` | EXISTENTE |
+| Vencimiento del CAE, impuestos internos y percepciones (un total cada uno) | `DocumentoProveedor.caeVencimiento`, `impuestosInternos`, `percepciones` | PR #756 |
+| Cantidad y costo por unidad de cada renglón (costo según condición de IVA, con impuestos internos) | `CompraItem.costoUnitario` | EXISTENTE |
+| Alícuota de IVA de cada renglón | Solo viaja en la carga (`alicuotaIva`), no se guarda | FALTA |
+| IVA discriminado por alícuota y neto gravado | No se guarda | FALTA (D-ACC-08) |
+| Percepciones por tipo (IVA, IIBB y jurisdicción) | Un solo total | FALTA |
+| Plan de cuentas, asientos, mayor | No existe | PROPUESTO (§18 a §21) |
+
+**Paso 1, con D-ACC-01 y D-ACC-09 (exportación, sin asientos):** libro de compras mensual en CSV, una fila por documento del proveedor: fecha, tipo y letra, punto de venta y número, CUIT y razón social del proveedor, CAE y su vencimiento, neto gravado por alícuota (21, 10,5, 27), IVA por alícuota, no gravado o exento, impuestos internos, percepciones por tipo y total. Los totales coinciden con «A pagar» y con Reportes (BR-ACC-006). Para llenarlo, `DocumentoProveedor` guarda por alícuota el neto y el IVA que dice el pie, y las percepciones por tipo; la IA ya los lee de la foto y la persona los confirma.
+
+**Paso 2, con D-ACC-03 (asiento automático, cuando exista el plan de cuentas de D-ACC-02):**
+
+| Cuenta del plan modelo | Debe | Haber | Regla |
+|---|---|---|---|
+| Mercaderías | Neto + impuestos internos (RI) o neto + IVA + impuestos internos (monotributo) | | Lo mismo que entra al costo (D-DOC-03) |
+| IVA crédito fiscal | IVA discriminado | | Solo responsable inscripto |
+| Percepciones de IVA a computar | Percepción de IVA | | Por tipo |
+| Percepciones de IIBB a computar | Percepción de IIBB, por jurisdicción | | Por tipo |
+| Proveedores | | Total del documento | La factura fija la deuda (D-DOC-17) |
+
+Si no llegó todo (D-DOC-08), lo que no llegó queda en Proveedores y no entra a Mercaderías hasta la nota de crédito. La nota de crédito hace el asiento inverso. El asiento nace solo de un documento confirmado y nunca se edita: se revierte (BR-ACC-003/004).
+
+**Preguntas para el Owner y su contador (Q-ACC-10 a 12, sin decidir):**
+
+| ID | Pregunta | Sugerida |
+|---|---|---|
+| Q-ACC-10 | ¿Guardamos el IVA por alícuota y las percepciones por tipo en el documento del proveedor? | Sí: sin eso no hay libro de compras ni IVA crédito fiscal |
+| Q-ACC-11 | Un monotributista, ¿lleva igual el libro de compras? | Sí, sin la columna de IVA crédito; lo pide el contador para el control de categoría |
+| Q-ACC-12 | Cuando la factura trae los impuestos internos solo en el pie, ¿se reparten por importe neto de cada renglón? | Sí (es lo que hace hoy el PR #756, como propuesta) |
+
 ## 38. Matriz de trazabilidad
 
 | Regla | Origen | Proceso | Endpoint | Vista | Test |
