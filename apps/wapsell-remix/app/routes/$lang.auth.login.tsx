@@ -109,44 +109,63 @@ export async function action({ request, params }: ActionFunctionArgs) {
       sitio === 'negocios'
         ? teamDestination(asked)
         : workDestination(asked, request.headers.get('Cookie'));
-    if (isMfaStep(result)) {
-      // OR-B4-044: the password is right; the second factor comes next. The ticket stays on
-      // the web server (session cookie), never in the page.
-      const session = await getSession(request.headers.get('Cookie'));
-      session.set('mfaTicket', result.ticket);
-      session.set('mfaStep', result.mfa);
-      session.set('mfaRemember', remember);
-      session.set('mfaRedirect', redirectTo);
-      session.unset('mfaEnroll');
-      const next = result.mfa === 'activar' ? 'activar-mfa' : 'verificacion';
-      return redirect(`/${lang}/auth/${next}`, {
-        headers: { 'Set-Cookie': await commitSession(session) },
-      });
-    }
+    if (isMfaStep(result)) return toSecondFactor(request, result, lang, remember, redirectTo);
     return redirect(redirectTo, {
       headers: { 'Set-Cookie': await commitApiSession(request, result, remember) },
     });
   } catch (error) {
-    // D-IAM-01: too many attempts on this account; no second try as a buyer, it would count too.
-    if (error instanceof TooManyAttempts) {
-      return data({ error: error.message, email }, { status: 429 });
-    }
-    if (error instanceof Response) {
-      return data(
-        { error: 'No pudimos conectarnos. Intenta de nuevo en unos minutos.', email },
-        { status: 503 },
-      );
-    }
-    // BR-IAM3-002: Wapsell Negocios' site never opens a buyer session.
-    if (sitio === 'negocios') return data({ error: WRONG.negocios, email }, { status: 400 });
-    // ADR-IDN-008 (single site only): the same entry signs in the universal buyer.
-    const buyer = await buyerApi<BuyerLogin>('/login', {
-      method: 'POST',
-      body: { email, password },
-    });
-    if (buyer.ok) return enterAsBuyer(request, buyer.data);
-    return data({ error: WRONG.ambas, email }, { status: 400 });
+    return afterWorkRefused(request, error, sitio, email, password);
   }
+}
+
+/** OR-B4-044: the password is right; the second factor comes next. The ticket stays on the web
+ * server (session cookie), never in the page. */
+async function toSecondFactor(
+  request: Request,
+  step: { ticket: string; mfa: string },
+  lang: string,
+  remember: boolean,
+  redirectTo: string,
+) {
+  const session = await getSession(request.headers.get('Cookie'));
+  session.set('mfaTicket', step.ticket);
+  session.set('mfaStep', step.mfa);
+  session.set('mfaRemember', remember);
+  session.set('mfaRedirect', redirectTo);
+  session.unset('mfaEnroll');
+  const next = step.mfa === 'activar' ? 'activar-mfa' : 'verificacion';
+  return redirect(`/${lang}/auth/${next}`, {
+    headers: { 'Set-Cookie': await commitSession(session) },
+  });
+}
+
+/** The work account did not sign in: why, and on a single site, the buyer account instead. */
+async function afterWorkRefused(
+  request: Request,
+  error: unknown,
+  sitio: Sitio | null,
+  email: string,
+  password: string,
+) {
+  // D-IAM-01: too many attempts on this account; no second try as a buyer, it would count too.
+  if (error instanceof TooManyAttempts) {
+    return data({ error: error.message, email }, { status: 429 });
+  }
+  if (error instanceof Response) {
+    return data(
+      { error: 'No pudimos conectarnos. Intenta de nuevo en unos minutos.', email },
+      { status: 503 },
+    );
+  }
+  // BR-IAM3-002: Wapsell Negocios' site never opens a buyer session.
+  if (sitio === 'negocios') return data({ error: WRONG.negocios, email }, { status: 400 });
+  // ADR-IDN-008 (single site only): the same entry signs in the universal buyer.
+  const buyer = await buyerApi<BuyerLogin>('/login', {
+    method: 'POST',
+    body: { email, password },
+  });
+  if (buyer.ok) return enterAsBuyer(request, buyer.data);
+  return data({ error: WRONG.ambas, email }, { status: 400 });
 }
 
 /** Wapsell's site: the buyer account only (SSD-IAM-003). */
