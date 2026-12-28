@@ -12,6 +12,7 @@ export const TOPICS = {
   precios: 'Productos y precios',
   stock: 'Stock',
   caja: 'Caja',
+  compras: 'Compras y proveedores',
   equipo: 'Equipo',
   negocio: 'Ajustes del negocio',
   accesos: 'Accesos',
@@ -100,7 +101,21 @@ export type AuditAction =
   | 'MFA_BLOQUEADO'
   | 'NEGOCIO_REGISTRADO'
   | 'CUIT_CARGADO'
-  | 'CUIT_VERIFICADO';
+  | 'CUIT_VERIFICADO'
+  // SPEC-PROC-001 D-PROC-15/17: suppliers.
+  | 'PROVEEDOR_CREADO'
+  | 'PROVEEDOR_EDITADO'
+  | 'PROVEEDOR_BAJA'
+  | 'PROVEEDOR_REACTIVADO'
+  // D-PROC-17: purchase orders, receptions, payments and returns to suppliers.
+  | 'COMPRA_CREADA'
+  | 'COMPRA_EDITADA'
+  | 'COMPRA_EMITIDA'
+  | 'COMPRA_CANCELADA'
+  | 'COMPRA_CERRADA'
+  | 'COMPRA_RECIBIDA'
+  | 'PAGO_PROVEEDOR'
+  | 'DEVOLUCION_PROVEEDOR';
 
 const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -142,6 +157,18 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   INVENTARIO_SESION_REABIERTA: { tema: 'stock', nombre: 'Volvió a contar un inventario' },
   INVENTARIO_SESION_APROBADA: { tema: 'stock', nombre: 'Aprobó los ajustes de un inventario' },
   INVENTARIO_SESION_ANULADA: { tema: 'stock', nombre: 'Anuló un inventario' },
+  PROVEEDOR_CREADO: { tema: 'compras', nombre: 'Agregó un proveedor' },
+  PROVEEDOR_EDITADO: { tema: 'compras', nombre: 'Editó los datos de un proveedor' },
+  PROVEEDOR_BAJA: { tema: 'compras', nombre: 'Dio de baja a un proveedor' },
+  PROVEEDOR_REACTIVADO: { tema: 'compras', nombre: 'Reactivó a un proveedor' },
+  COMPRA_CREADA: { tema: 'compras', nombre: 'Armó una orden de compra' },
+  COMPRA_EDITADA: { tema: 'compras', nombre: 'Editó una orden de compra en borrador' },
+  COMPRA_EMITIDA: { tema: 'compras', nombre: 'Emitió una orden de compra' },
+  COMPRA_CANCELADA: { tema: 'compras', nombre: 'Canceló una orden de compra' },
+  COMPRA_CERRADA: { tema: 'compras', nombre: 'Cerró una orden de compra con faltante' },
+  COMPRA_RECIBIDA: { tema: 'compras', nombre: 'Recibió mercadería de una compra' },
+  PAGO_PROVEEDOR: { tema: 'compras', nombre: 'Registró un pago a un proveedor' },
+  DEVOLUCION_PROVEEDOR: { tema: 'compras', nombre: 'Devolvió mercadería a un proveedor' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },
@@ -243,6 +270,7 @@ const ENTITY_TOPIC: Record<string, Topic> = {
   Pedido: 'pedidos',
   Producto: 'precios',
   DevolucionCliente: 'devoluciones',
+  Proveedor: 'compras',
 };
 
 export function describeAction(accion: string, entidad: string): { tema: Topic; nombre: string } {

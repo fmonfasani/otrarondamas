@@ -156,6 +156,10 @@ describe('B3 ownership — PagoProveedor / DevolucionProveedor', () => {
     await prisma.proveedor.deleteMany({
       where: { id: { in: [supplierA.id, supplierB.id] } },
     });
+    // D-PROC-17: payments and returns leave audit entries of these businesses.
+    await prisma.auditLog.deleteMany({
+      where: { businessId: { in: [companyA.id, companyB.id] } },
+    });
     await prisma.usuario.deleteMany({
       where: { id: { in: [userA.id, userB.id] } },
     });

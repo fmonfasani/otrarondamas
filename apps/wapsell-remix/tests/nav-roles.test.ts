@@ -7,12 +7,12 @@ const sections = (role?: string) => navGroups('es', role).map((group) => group.l
 describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Owner every section, in the Owner-approved order, with Ajustes at the bottom', () => {
     expect(sections('OWNER')).toEqual([
-      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes', 'Ajustes',
+      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Compras', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes', 'Ajustes',
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes',
-      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Pedidos a Wapsell',
 
     ]);
@@ -40,12 +40,19 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(37); // D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+    expect(labels()).toHaveLength(39); // D-PROC-02 adds Proveedores + Sugerencia, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+  });
+
+  it('keeps Compras apart from the inventory, for stock roles only (D-PROC-02)', () => {
+    const inventory = navGroups('es', 'OWNER').find((group) => group.key === 'inventario');
+    expect(inventory?.tabs.map((tab) => tab.label)).not.toContain('Compras');
+    expect(sections('GESTOR_DE_STOCK')).toContain('Compras');
+    expect(sections('VENDEDOR')).not.toContain('Compras');
   });
 
   it('links a section to its first screen the role can open', () => {
@@ -74,6 +81,9 @@ describe('active section and tab', () => {
     expect(at('/panel/caja/arqueo')).toEqual(['Caja', 'Arqueo']);
     expect(at('/panel/caja/cierres')).toEqual(['Caja', 'Cierres']);
     expect(at('/panel/caja/turnos/t-1')).toEqual(['Caja', 'Caja']);
+    expect(at('/panel/compras')).toEqual(['Compras', 'Compras']);
+    expect(at('/panel/compras/proveedores')).toEqual(['Compras', 'Proveedores']);
+    expect(at('/panel/compras/sugerencia')).toEqual(['Compras', 'Sugerencia']);
   });
 
   it('marks Inicio only on the home page itself', () => {

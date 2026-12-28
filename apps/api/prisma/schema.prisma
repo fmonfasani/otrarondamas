@@ -1633,6 +1633,11 @@ model Proveedor {
   condicionIva          CondicionIva?
   /// Days to pay: 0 is cash, 30 is «30 días».
   plazoPagoDias         Int?
+  /// D-PROC-15 (Owner, 2026-12-19): soft delete. An inactive supplier keeps its history and open
+  /// orders, but is not offered for new orders nor in the purchase suggestion (BR-PROC-005).
+  activo                Boolean                 @default(true)
+  bajaMotivo            String?
+  bajaAt                DateTime?
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
   Compra                Compra[]
@@ -1645,6 +1650,8 @@ model Proveedor {
 
   @@unique([businessId, nombre])
   @@unique([businessId, id])
+  /// BR-PROC-003: one CUIT per business (the API answers PROVEEDOR_CUIT_DUPLICADO first).
+  @@unique([businessId, cuit])
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a
