@@ -5,7 +5,8 @@ import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
-import type { Product } from '~/utils/catalog';
+import { missingPhoto, type Product } from '~/utils/catalog';
+import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import type { DeliveryPanel } from '~/utils/envios';
 import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import type { loader as businessLoader } from './_business';
@@ -79,6 +80,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // OR-B4-058: from day 60 without a validated CUIT the Owner is warned; after 90 days the
     // store takes no online orders.
     cuitNotice: cuit && (cuit.avisar || cuit.limitado) ? { limitado: cuit.limitado, dias: cuit.diasRestantes } : null,
+    // Owner 2026-12-28: warn about published products that the store hides for lack of a photo.
+    missingPhotos: products ? products.filter(missingPhoto).length : 0,
   });
 }
 
@@ -122,6 +125,8 @@ export default function DashboardHome() {
           <Link to={`${base}/cobros`}>Validar el CUIT</Link>
         </p>
       ) : null}
+
+      <MissingPhotosNotice count={data.missingPhotos} to={`${base}/mercaderia?tienda=falta-foto`} action="Agregar las fotos" />
 
       {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 

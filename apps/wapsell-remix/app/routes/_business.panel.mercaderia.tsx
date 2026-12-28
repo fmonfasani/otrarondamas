@@ -22,6 +22,7 @@ import { formatMoney, parseArsNumber } from '~/utils/format';
 import { ProductPhotos } from '~/components/panel/ProductPhotos';
 import { ProductPresentations } from '~/components/panel/ProductPresentations';
 import { PriceHistory } from '~/components/panel/PriceHistory';
+import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
@@ -39,6 +40,7 @@ import {
   photosNotice,
   publishMessage,
   storeFilterOf,
+  missingPhoto,
   type Hierarchy,
   type Product,
   type ProductPhoto,
@@ -95,6 +97,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     activeCount: active.length,
     published,
     toReview: active.filter(hasPriceToReview).length,
+    missingPhotos: active.filter(missingPhoto).length,
     countByCategory,
     selected,
     selectedId,
@@ -347,6 +350,10 @@ export default function MercaderiaPage() {
         </section>
       )}
 
+      {store !== 'falta-foto' && (
+        <MissingPhotosNotice count={data.missingPhotos} to={hrefWith({ tienda: 'falta-foto', p: null, nuevo: null })} action="Ver cuáles" />
+      )}
+
       {can.changePrices && data.toReview > 0 && searchParams.get('precio') !== 'revisar' && (
         <section className="ws-card ws-catalog__review" aria-labelledby="price-review">
           <h2 id="price-review" className="ws-card__title">
@@ -434,6 +441,9 @@ export default function MercaderiaPage() {
                     [null, 'Con y sin tienda'],
                     ['publicados', 'En la tienda'],
                     ['sin-publicar', 'Sin publicar'],
+                    ...(data.missingPhotos > 0 || store === 'falta-foto'
+                      ? ([['falta-foto', `Falta foto (${data.missingPhotos})`]] as const)
+                      : []),
                   ] as const
                 ).map(([value, label]) => (
                   <Link key={label} className={`ws-chip ${store === value ? 'ws-chip--secondary' : ''}`} to={hrefWith({ tienda: value })}>

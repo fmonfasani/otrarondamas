@@ -11,6 +11,7 @@ import {
   markupLabel,
   markupOf,
   matchesFilters,
+  missingPhoto,
   parseAmount,
   productPayload,
   publishMessage,
@@ -176,6 +177,22 @@ describe('catalog helpers', () => {
     expect(matchesFilters(product, { category: null, status: 'activos', store: 'publicados' })).toBe(true);
     expect(matchesFilters(hidden, { category: null, status: 'activos', store: 'publicados' })).toBe(false);
     expect(matchesFilters(hidden, { category: null, status: 'activos', store: 'sin-publicar' })).toBe(true);
+  });
+
+  it('finds the published products the store hides for lack of a photo (Owner 2026-12-28)', () => {
+    const noPhoto = { ...product, _count: { ProductoFoto: 0 } };
+    const withPhoto = { ...product, _count: { ProductoFoto: 2 } };
+    expect(missingPhoto(noPhoto)).toBe(true);
+    expect(missingPhoto(withPhoto)).toBe(false);
+    // Not published, inactive or suspended: the photo is not what keeps it out.
+    expect(missingPhoto({ ...noPhoto, publicado: false })).toBe(false);
+    expect(missingPhoto({ ...noPhoto, activo: false })).toBe(false);
+    expect(missingPhoto({ ...noPhoto, suspendidoAt: '2026-12-01T00:00:00Z' })).toBe(false);
+    // Without the count the list cannot tell: no warning.
+    expect(missingPhoto(product)).toBe(false);
+    expect(storeFilterOf('falta-foto')).toBe('falta-foto');
+    expect(matchesFilters(noPhoto, { category: null, status: 'activos', store: 'falta-foto' })).toBe(true);
+    expect(matchesFilters(withPhoto, { category: null, status: 'activos', store: 'falta-foto' })).toBe(false);
   });
 
   it('says how many products moved in or out of the store', () => {
