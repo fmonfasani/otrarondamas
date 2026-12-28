@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
 import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucide-react';
-import { formatDateTime, formatMoney } from '~/utils/format';
+import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
 import type { Presentation } from '~/utils/catalog';
 import {
   IVA_CONDITIONS,
@@ -36,6 +36,14 @@ import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
 import { KpiCards, SectionTabs } from './PageParts';
 import { SupplierDocumentLoader } from './SupplierDocumentLoader';
+import {
+  PAYMENT_METHODS,
+  needsReference,
+  paymentMethodLabel,
+  returnableLines,
+  type SupplierPayment,
+  type SupplierReturn,
+} from '~/utils/supplier-payments';
 
 /** The cards: purchases still to receive, drafts, and what was bought in the last 30 days. */
 export function purchaseKpis(purchases: ReadonlyArray<Pick<Purchase, 'estado' | 'total' | 'fechaOrden'>>, now = new Date()) {
@@ -296,6 +304,23 @@ export function PurchasesPage() {
               {data.selected.motivoCierre && (
                 <p className="ws-meta"><span>Motivo: {data.selected.motivoCierre}</span></p>
               )}
+
+              <SupplierPayments
+                purchase={data.selected}
+                payments={data.payments}
+                cashOpen={data.cashOpen}
+                idempotencyKey={data.paymentKey}
+                canEdit={can.purchases}
+                busy={busy}
+              />
+              <SupplierReturns
+                purchase={data.selected}
+                returns={data.returns}
+                productName={productName}
+                idempotencyKey={data.returnKey}
+                canEdit={can.purchases}
+                busy={busy}
+              />
 
               <SupplierDocuments purchase={data.selected} documents={data.documents} canEdit={can.purchases} busy={busy} />
 
@@ -937,6 +962,212 @@ function SupplierDocuments({
 }
 
 /** D-PROC-20 / PROC-V14: what is owed to suppliers, overdue first. */
+/**
+ * PROC-V12 (D-PROC-04, 07, 13): pay what the order owes. The amount starts at what is owed; a cheque
+ * or a transfer needs its number; cash leaves the open register, so with it closed «Pagar» stays off.
+ * The person sees what will happen before it is sent.
+ */
+function SupplierPayments({
+  purchase,
+  payments,
+  cashOpen,
+  idempotencyKey,
+  canEdit,
+  busy,
+}: Readonly<{
+  purchase: Purchase;
+  payments: SupplierPayment[];
+  cashOpen: boolean | null;
+  idempotencyKey: string;
+  canEdit: boolean;
+  busy: boolean;
+}>) {
+  const owed = Number(purchase.saldo ?? 0);
+  const [method, setMethod] = useState('EFECTIVO');
+  const [amount, setAmount] = useState(String(owed).replace('.', ','));
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    setAmount(String(owed).replace('.', ','));
+    setChecking(false);
+  }, [purchase.id, owed]);
+  if (owed <= 0 && payments.length === 0) return null;
+  const cashBlocked = method === 'EFECTIVO' && cashOpen === false;
+  const typed = parseArsNumber(amount) ?? 0;
+  return (
+    <section className="ws-purchase-money" aria-labelledby="pay-title">
+      <h3 id="pay-title" className="ws-card__title">Pagos</h3>
+      <p className="ws-meta"><span>Queda a pagar <b>{formatMoney(owed)}</b></span></p>
+      {payments.length > 0 && (
+        <ul className="ws-purchase-money__list">
+          {payments.map((p) => (
+            <li key={p.id}>
+              <span>{formatDateTime(p.fecha)} · {paymentMethodLabel(p.medio, p.medioPago)}{p.referencia ? ` ${p.referencia}` : ''}</span>
+              <b>{formatMoney(p.monto)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && owed > 0 && (
+        <Form method="post" className="ws-form" key={`${purchase.id}-${payments.length}`} onSubmit={() => setChecking(false)}>
+          <input type="hidden" name="intent" value="pay" />
+          <input type="hidden" name="compraId" value={purchase.id} />
+          <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+          <label className="ws-field">
+            <span className="ws-field__label">Monto</span>
+            <span className="ws-field__control">
+              <input name="monto" inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setChecking(false); }} required />
+            </span>
+          </label>
+          <label className="ws-field">
+            <span className="ws-field__label">Cómo pagás</span>
+            <span className="ws-field__control">
+              <select name="medio" value={method} onChange={(e) => { setMethod(e.target.value); setChecking(false); }}>
+                {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </span>
+          </label>
+          {needsReference(method) && (
+            <label className="ws-field">
+              <span className="ws-field__label">{method === 'CHEQUE' ? 'Número de cheque' : 'Número de operación'}</span>
+              <span className="ws-field__control"><input name="referencia" maxLength={100} required /></span>
+            </label>
+          )}
+          <label className="ws-field">
+            <span className="ws-field__label">Notas (opcional)</span>
+            <span className="ws-field__control"><input name="notas" maxLength={200} /></span>
+          </label>
+          {method === 'EFECTIVO' && (
+            <p className={cashBlocked ? 'ws-alert' : 'ws-field__hint'} role={cashBlocked ? 'alert' : undefined}>
+              {cashOpen === false
+                ? 'La caja está cerrada. Abrila para pagar en efectivo, o elegí otro medio.'
+                : 'El efectivo sale de la caja abierta.'}
+            </p>
+          )}
+          {checking ? (
+            <div className="ws-scan__pending" aria-live="polite">
+              <p>Vas a pagar {formatMoney(typed)} a {purchase.Proveedor.nombre} en {paymentMethodLabel(method).toLowerCase()}.</p>
+              <div className="ws-ident__actions">
+                <button className="ws-button ws-button--primary" disabled={busy}>Confirmar pago</button>
+                <button type="button" className="ws-button ws-button--outline" onClick={() => setChecking(false)}>Volver</button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="ws-button ws-button--primary"
+              onClick={() => setChecking(true)}
+              disabled={busy || cashBlocked || !(typed > 0) || typed > owed + 0.001}
+            >
+              Pagar
+            </button>
+          )}
+          {typed > owed + 0.001 && <p className="ws-field__hint">El pago no puede superar lo que se debe ({formatMoney(owed)}).</p>}
+        </Form>
+      )}
+    </section>
+  );
+}
+
+/**
+ * PROC-V13 (D-PROC-08): send back what arrived broken or expired. Each product shows what was
+ * received and already returned; the API takes this order's lot that expires first and lowers the
+ * saldo at the line's cost.
+ */
+function SupplierReturns({
+  purchase,
+  returns,
+  productName,
+  idempotencyKey,
+  canEdit,
+  busy,
+}: Readonly<{
+  purchase: Purchase;
+  returns: SupplierReturn[];
+  productName: (id: string) => string;
+  idempotencyKey: string;
+  canEdit: boolean;
+  busy: boolean;
+}>) {
+  const lines = returnableLines(purchase, returns);
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    setCounts({});
+    setChecking(false);
+  }, [purchase.id, returns.length]);
+  if (lines.length === 0) return null;
+  const chosen = lines
+    .map((l) => ({ line: l, qty: parseArsNumber(counts[l.productoId] ?? '') ?? 0 }))
+    .filter((c) => c.qty > 0);
+  const units = chosen.reduce((sum, c) => sum + c.qty, 0);
+  const value = chosen.reduce((sum, c) => sum + c.qty * c.line.costo, 0);
+  const tooMany = chosen.some((c) => c.qty > c.line.disponible);
+  const open = canEdit && lines.some((l) => l.disponible > 0);
+  return (
+    <section className="ws-purchase-money" aria-labelledby="return-title">
+      <h3 id="return-title" className="ws-card__title">Devoluciones al proveedor</h3>
+      {returns.length > 0 && (
+        <ul className="ws-purchase-money__list">
+          {returns.map((r) => (
+            <li key={r.id}>
+              <span>{formatDateTime(r.fecha)} · {r.motivo}</span>
+              <b>{formatMoney(r.importe ?? 0)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <Form method="post" className="ws-form" key={`${purchase.id}-${returns.length}`} onSubmit={() => setChecking(false)}>
+          <input type="hidden" name="intent" value="returnGoods" />
+          <input type="hidden" name="compraId" value={purchase.id} />
+          <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+          <div className="ws-receipt">
+            {lines.map((line) => (
+              <fieldset key={line.productoId} className="ws-receipt__row" disabled={line.disponible === 0}>
+                <legend>
+                  <b>{productName(line.productoId)}</b>
+                  <small>Recibido {line.recibido} · devuelto {line.devuelto} · costo {formatMoney(line.costo)}</small>
+                </legend>
+                <input type="hidden" name="productoId" value={line.productoId} />
+                <label className="ws-field">
+                  <span className="ws-field__label">Devolver (hasta {line.disponible})</span>
+                  <span className="ws-field__control">
+                    <input
+                      name="cantidad"
+                      inputMode="decimal"
+                      value={counts[line.productoId] ?? ''}
+                      onChange={(e) => { setCounts((all) => ({ ...all, [line.productoId]: e.target.value })); setChecking(false); }}
+                      placeholder="0"
+                    />
+                  </span>
+                </label>
+              </fieldset>
+            ))}
+          </div>
+          <label className="ws-field">
+            <span className="ws-field__label">Motivo</span>
+            <span className="ws-field__control"><input name="motivo" minLength={3} maxLength={200} required placeholder="Llegó roto, vencido, equivocado…" /></span>
+          </label>
+          {tooMany && <p className="ws-field__hint">No podés devolver más de lo que queda de esa compra.</p>}
+          {checking ? (
+            <div className="ws-scan__pending" aria-live="polite">
+              <p>Vas a sacar del stock {units} {units === 1 ? 'unidad' : 'unidades'} y bajar {formatMoney(value)} de la deuda con {purchase.Proveedor.nombre}.</p>
+              <div className="ws-ident__actions">
+                <button className="ws-button ws-button--primary" disabled={busy}>Confirmar devolución</button>
+                <button type="button" className="ws-button ws-button--outline" onClick={() => setChecking(false)}>Volver</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="ws-button ws-button--outline" onClick={() => setChecking(true)} disabled={busy || units === 0 || tooMany}>
+              Registrar devolución
+            </button>
+          )}
+        </Form>
+      )}
+    </section>
+  );
+}
+
 function PayablesView({ payables }: Readonly<{ payables: Payables | null }>) {
   if (!payables) {
     return <p className="ws-alert" role="alert">No pudimos cargar lo que hay que pagar.</p>;
@@ -980,7 +1211,11 @@ function PayablesView({ payables }: Readonly<{ payables: Payables | null }>) {
                         {dayLabel(row.vencimiento)}
                         {row.diasAtraso > 0 ? <small> · {row.diasAtraso} {row.diasAtraso === 1 ? 'día' : 'días'} de atraso</small> : null}
                       </td>
-                      <td className="is-num">{formatMoney(row.saldo)}</td>
+                      <td className="is-num">
+                        {formatMoney(row.saldo)}
+                        <br />
+                        <Link className="ws-catalog__brand" to={`/panel/compras?c=${row.compraId}#pay-title`}>Pagar</Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -1564,3 +1564,9 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-doc-load__create { display: grid; gap: var(--space-4); margin-top: var(--space-8); padding: var(--space-8); border: 1px solid var(--border-default); border-radius: 8px; }
 .ws-doc-load__inline-check { display: flex; align-items: center; gap: var(--space-4); font-size: 12px; }
 .ws-check small { color: var(--text-secondary); font-size: 12px; }
+
+/* PROC-V12/V13: the order's payments and returns, inside its detail. */
+.ws-purchase-money { display: flex; flex-direction: column; gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid var(--border-default); min-width: 0; }
+.ws-purchase-money__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.ws-purchase-money__list li { display: flex; justify-content: space-between; gap: var(--space-12); min-width: 0; }
+.ws-purchase-money__list span { overflow-wrap: anywhere; color: var(--text-secondary); }
