@@ -51,6 +51,8 @@ export interface DraftLine {
   costo: string;
   recibido: string;
   vencimiento: string;
+  /** D-DOC-03: the line's IVA rate, used when the prices are printed without IVA. */
+  alicuota: string;
   sugerencias: MatchedProduct[];
   via: MatchResult['via'];
 }
@@ -66,8 +68,28 @@ export interface DraftHeader {
   importe: string;
   cae: string;
   sinAutorizacion: boolean;
+  /** D-DOC-03: the line prices are printed without IVA (an «A» invoice usually). */
+  preciosSinIva: boolean;
   motivo: string;
   notas: string;
+}
+
+/** The IVA rates a line can carry. */
+export const IVA_RATES = ['21', '10.5', '27', '5', '2.5', '0'] as const;
+
+/** D-DOC-03: how the business keeps costs; the API answers it from the Owner's dossier. */
+export type CostRule = 'CON_IVA' | 'NETO';
+
+/** DOC-V04: a product made from a document, still to review (unpublished). */
+export interface ProductToReview {
+  id: string;
+  nombre: string;
+  codigoInterno: string;
+  costo: string;
+  precioMinorista: string;
+  publicado: boolean;
+  createdAt: string;
+  _count: { ProductoFoto: number };
 }
 
 export const emptyLine = (key: number): DraftLine => ({
@@ -79,6 +101,7 @@ export const emptyLine = (key: number): DraftLine => ({
   costo: '',
   recibido: '',
   vencimiento: '',
+  alicuota: '21',
   sugerencias: [],
   via: null,
 });
@@ -93,12 +116,30 @@ function receivedOf(line: Pick<DraftLine, 'cantidad' | 'recibido'>) {
   return line.recibido.trim() === '' ? parseArsNumber(line.cantidad) : parseArsNumber(line.recibido);
 }
 
-/** D-DOC-08: what was invoiced and did not arrive, at each line's cost. */
-export function draftShortage(lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'recibido' | 'costo'>>) {
+/** The price the document charges for a line, with IVA (D-DOC-03). */
+function grossOf(line: Pick<DraftLine, 'costo' | 'alicuota'>, withoutIva: boolean) {
+  const price = parseArsNumber(line.costo);
+  if (price === null || Number.isNaN(price) || !withoutIva) return price;
+  return price * (1 + Number(line.alicuota || '21') / 100);
+}
+
+/** D-DOC-03: the cost that will be kept for a printed price, to show it before confirming. */
+export function keptCost(line: Pick<DraftLine, 'costo' | 'alicuota'>, withoutIva: boolean, rule: CostRule) {
+  const gross = grossOf(line, withoutIva);
+  if (gross === null || Number.isNaN(gross)) return null;
+  const kept = rule === 'NETO' ? gross / (1 + Number(line.alicuota || '21') / 100) : gross;
+  return Math.round(kept * 10000) / 10000;
+}
+
+/** D-DOC-08: what was invoiced and did not arrive, at what the document charges for it. */
+export function draftShortage(
+  lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'recibido' | 'costo'> & Partial<Pick<DraftLine, 'alicuota'>>>,
+  withoutIva = false,
+) {
   const total = lines.reduce((sum, line) => {
     const cantidad = parseArsNumber(line.cantidad);
     const recibido = receivedOf(line);
-    const costo = parseArsNumber(line.costo);
+    const costo = grossOf({ costo: line.costo, alicuota: line.alicuota ?? '21' }, withoutIva);
     if (cantidad === null || recibido === null || costo === null) return sum;
     if ([cantidad, recibido, costo].some(Number.isNaN)) return sum;
     return sum + Math.max(cantidad - recibido, 0) * costo;
@@ -106,11 +147,14 @@ export function draftShortage(lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 
   return Math.round(total * 100) / 100;
 }
 
-/** The lines' total at cost, to compare with the document's total. */
-export function draftTotal(lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'costo'>>) {
+/** The lines' total with IVA, to compare with the document's total. */
+export function draftTotal(
+  lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'costo'> & Partial<Pick<DraftLine, 'alicuota'>>>,
+  withoutIva = false,
+) {
   const total = lines.reduce((sum, line) => {
     const cantidad = parseArsNumber(line.cantidad);
-    const costo = parseArsNumber(line.costo);
+    const costo = grossOf({ costo: line.costo, alicuota: line.alicuota ?? '21' }, withoutIva);
     return cantidad === null || costo === null || Number.isNaN(cantidad) || Number.isNaN(costo)
       ? sum
       : sum + cantidad * costo;
@@ -119,7 +163,15 @@ export function draftTotal(lines: ReadonlyArray<Pick<DraftLine, 'cantidad' | 'co
 }
 
 type Problem = { ok: false; message: string };
-type LineBody = { productoId: string; codigoProveedor?: string; cantidad: number; costoUnitario: number; recibido: number; vencimiento?: string };
+type LineBody = {
+  productoId: string;
+  codigoProveedor?: string;
+  cantidad: number;
+  costoUnitario: number;
+  alicuotaIva?: number;
+  recibido: number;
+  vencimiento?: string;
+};
 
 /** A typed amount that is a number and not below `min` (`strict`: above it). */
 function amount(value: string | null, min: number, strict: boolean): number | null {
@@ -185,7 +237,7 @@ export function loadBodyFrom(
   for (const [index, line] of typed.entries()) {
     const body = lineBody(line, index + 1, controlsExpiry);
     if ('ok' in body) return body;
-    renglones.push(body);
+    renglones.push(header.preciosSinIva ? { ...body, alicuotaIva: Number(line.alicuota || '21') } : body);
   }
   if (new Set(renglones.map((r) => r.productoId)).size !== renglones.length) {
     return { ok: false, message: 'Un producto está en dos renglones: juntalos en uno.' };
@@ -208,6 +260,7 @@ export function loadBodyFrom(
       importe,
       ...(cae ? { cae } : {}),
       sinAutorizacion: header.sinAutorizacion,
+      ...(header.preciosSinIva ? { preciosSinIva: true } : {}),
       ...(motivo ? { motivo } : {}),
       ...(notas ? { notas } : {}),
       renglones,
@@ -229,5 +282,12 @@ export function headerFromQr(header: DraftHeader, reading: QrReading): DraftHead
     importe: String(e.importe).replace('.', ','),
     cae: e.cae,
     sinAutorizacion: false,
+    // An «A» invoice shows each line without IVA and adds it at the foot.
+    preciosSinIva: e.letra === 'A',
   };
+}
+
+/** A fresh idempotency key for the quick create (BR-ALTA-010): a retry makes no second product. */
+export function randomKey() {
+  return globalThis.crypto.randomUUID();
 }

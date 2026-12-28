@@ -20,4 +20,10 @@ export class QuickCreateDto extends CreateProductDto {
   @IsOptional()
   @IsUUID()
   catalogoBaseItemId?: string;
+
+  // SSD-PROC-DOC-001 D-DOC-10: made while loading a supplier document; it stays unpublished and
+  // goes to «Nuevos para revisar».
+  @IsOptional()
+  @IsBoolean()
+  desdeDocumento?: boolean;
 }

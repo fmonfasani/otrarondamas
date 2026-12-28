@@ -58,6 +58,39 @@ export function shortageOf(
   );
 }
 
+/** D-DOC-03: how a cost is kept, by the business's IVA condition. */
+export type CostRule = 'CON_IVA' | 'NETO';
+
+/**
+ * D-DOC-03 A: a «responsable inscripto» keeps costs net (it takes the IVA back); a monotributista
+ * or an exempt business keeps what it really pays, with IVA. The condition is the one in the
+ * Owner's dossier (free text); when it says nothing, with IVA, as the Owner said of today.
+ */
+export function costRuleOf(condicionIva: string | null | undefined): CostRule {
+  const text = (condicionIva ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return /responsable[\s_]*inscripto|^\s*r\.?\s*i\.?\s*$/.test(text) ? 'NETO' : 'CON_IVA';
+}
+
+/**
+ * A printed line price turned into the cost kept (`costo`) and what the document charges for it
+ * with IVA (`bruto`, which values a shortage against the document's total).
+ */
+export function lineCost(
+  price: number,
+  rate: number,
+  printedWithoutIva: boolean,
+  rule: CostRule,
+): { costo: Prisma.Decimal; bruto: Prisma.Decimal } {
+  const factor = D(1).plus(D(rate).dividedBy(100));
+  const bruto = printedWithoutIva ? D(price).times(factor) : D(price);
+  const costo = rule === 'NETO' ? bruto.dividedBy(factor) : bruto;
+  const four = (v: Prisma.Decimal) => v.toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
+  return { costo: four(costo), bruto: four(bruto) };
+}
+
 /**
  * SSD-PROC-DOC-001 stage E1 (D-DOC-05, 06, 08, 09, 13, 17; Owner 2026-12-28): the supplier's
  * invoice or delivery note loaded in one step. The header can come from the ARCA QR, the lines
@@ -211,7 +244,18 @@ export class DocumentLoadingService {
     if (!dto.renglones.some((l) => l.recibido > 0)) {
       throw new BadRequestException('Marcá lo que llegó: no hay nada para sumar al stock.');
     }
-    const faltante = shortageOf(dto.renglones);
+    const db = this.prismaFactory.forCompany(companyId);
+    const rule = await this.costRule(db);
+    const lines = dto.renglones.map((l) => {
+      const { costo, bruto } = lineCost(
+        l.costoUnitario,
+        l.alicuotaIva ?? 21,
+        !!dto.preciosSinIva,
+        rule,
+      );
+      return { ...l, costoUnitario: costo.toNumber(), bruto: bruto.toNumber() };
+    });
+    const faltante = shortageOf(lines.map((l) => ({ ...l, costoUnitario: l.bruto })));
     const applied = money(D(dto.importe).minus(faltante));
     if (applied.isNegative()) {
       throw new BadRequestException({
@@ -220,7 +264,6 @@ export class DocumentLoadingService {
       });
     }
 
-    const db = this.prismaFactory.forCompany(companyId);
     const products = await db.producto.findMany({
       where: { id: { in: productIds } },
       select: { id: true, nombre: true, controlaVencimiento: true },
@@ -257,8 +300,8 @@ export class DocumentLoadingService {
       }
 
       const purchase = dto.compraId
-        ? await this.completeOrder(tx, companyId, supplierId, dto, userId)
-        : await this.issuedOrder(tx, companyId, supplier, dto, userId);
+        ? await this.completeOrder(tx, companyId, supplierId, { ...dto, renglones: lines }, userId)
+        : await this.issuedOrder(tx, companyId, supplier, { ...dto, renglones: lines }, userId);
 
       const items = await tx.compraItem.findMany({ where: { compraId: purchase.id } });
       const itemByProduct = new Map(items.map((i) => [i.productoId, i]));
@@ -346,6 +389,7 @@ export class DocumentLoadingService {
         documento: document,
         compra: order,
         faltante,
+        costoCon: rule,
         etiqueta: documentLabel({
           tipo: dto.tipo,
           letra: dto.letra,
@@ -354,6 +398,21 @@ export class DocumentLoadingService {
         }),
       };
     });
+  }
+
+  /** D-DOC-03: the cost rule of the business, from the Owner's dossier. */
+  async costRule(db: ReturnType<CompanyScopedPrismaService['forCompany']>) {
+    const dossier = await db.legajo.findFirst({
+      where: { Usuario: { rol: 'OWNER' } },
+      select: { condicionIva: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return costRuleOf(dossier?.condicionIva);
+  }
+
+  /** What the panel needs before a load: how costs are kept here (D-DOC-03). */
+  async settings(companyId: string) {
+    return { costoCon: await this.costRule(this.prismaFactory.forCompany(companyId)) };
   }
 
   /** D-DOC-09: no order before, so the document is the order, created already issued. */

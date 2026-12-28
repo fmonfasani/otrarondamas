@@ -21,6 +21,7 @@ const header: DraftHeader = {
   importe: '1.000,00',
   cae: '',
   sinAutorizacion: false,
+  preciosSinIva: false,
   motivo: '',
   notas: '',
 };
@@ -88,5 +89,17 @@ describe('SSD-PROC-DOC-001 E1 — carga de documentos en el panel', () => {
       motivo: 'flete',
     });
     expect(printedNumber(8, 10294)).toBe('0008-00010294');
+  });
+
+  it('D-DOC-03: an «A» invoice prints lines without IVA; the shortage counts what the document charges', async () => {
+    const { keptCost } = await import('~/utils/document-loading');
+    const lines = [line(0, { cantidad: '2', costo: '100', recibido: '1', alicuota: '21' })];
+    expect(draftShortage(lines, true)).toBe(121);
+    expect(draftTotal(lines, true)).toBe(242);
+    expect(keptCost(lines[0], true, 'CON_IVA')).toBe(121);
+    expect(keptCost(lines[0], true, 'NETO')).toBe(100);
+    expect(keptCost({ costo: '121', alicuota: '21' }, false, 'NETO')).toBe(100);
+    const parsed = loadBodyFrom({ ...header, preciosSinIva: true }, [line(0, { productoId: 'p1', cantidad: '2', costo: '100', alicuota: '10.5' })], () => false);
+    expect(parsed).toMatchObject({ ok: true, body: { preciosSinIva: true, renglones: [{ alicuotaIva: 10.5 }] } });
   });
 });

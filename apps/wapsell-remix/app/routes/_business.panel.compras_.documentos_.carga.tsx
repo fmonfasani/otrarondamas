@@ -2,7 +2,9 @@ import { parseFormData } from '@remix-run/form-data-parser';
 import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
+import type { Hierarchy } from '~/utils/catalog';
 import type { MatchResult, QrReading } from '~/utils/document-loading';
+import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
 export const SHEET_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
@@ -20,9 +22,16 @@ export type DocumentLoadingAnswer =
       proveedorId: string;
     }
   | { ok: true; intent: 'attach'; hojas: number; repetidaEn: string[] }
+  | {
+      ok: true;
+      intent: 'create';
+      linea: string;
+      producto: { id: string; nombre: string; codigoInterno: string; costo: string; controlaVencimiento: boolean };
+    }
+  | { ok: true; intent: 'reviewed'; id: string }
   | { ok: false; message: string; code?: string };
 
-type Form = { get(name: string): FormDataEntryValue | null; getAll(name: string): FormDataEntryValue[] };
+type Form = FormData;
 type Answer = DocumentLoadingAnswer | { ok: false; message: string; status: number };
 
 const text = (form: Form, name: string) => String(form.get(name) ?? '').trim();
@@ -83,11 +92,32 @@ async function attachSheets(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'attach', hojas: Math.min(files.length, MAX_SHEETS), repetidaEn: repeated };
 }
 
+/** D-DOC-10: the product of a line, made with the quick create's rules (SSD-CAT-ALTA-001). */
+async function createProduct(token: string, form: Form): Promise<Answer> {
+  const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
+  const built = quickCreatePayload(Object.fromEntries(form), hierarchy);
+  if (!built.ok) return { ok: false, message: built.message, status: 400 };
+  const made = await apiRequest<{ producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>(token, QUICK_CREATE_PATH, {
+    method: 'POST',
+    body: JSON.stringify({ ...built.body, desdeDocumento: true, controlaVencimiento: form.get('controlaVencimiento') === 'true' }),
+  });
+  return { ok: true, intent: 'create', linea: text(form, 'linea'), producto: made.producto };
+}
+
+/** DOC-V04 «Listo»: the product leaves «Nuevos para revisar». */
+async function markReviewed(token: string, form: Form): Promise<Answer> {
+  const id = text(form, 'productoId');
+  await apiRequest(token, `/catalogo/productos/${encodeURIComponent(id)}/revisado`, { method: 'POST' });
+  return { ok: true, intent: 'reviewed', id };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
   load: loadDocument,
   attach: attachSheets,
+  create: createProduct,
+  reviewed: markReviewed,
 };
 
 /**

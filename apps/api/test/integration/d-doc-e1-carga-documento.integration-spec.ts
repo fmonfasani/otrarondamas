@@ -104,7 +104,7 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     await prisma.membership.create({
       data: { userId: user.id, businessId: shop.id, role: 'OWNER', status: 'ACTIVE' },
     });
-    const legacy = ['compras.gestionar', 'compras.ver'];
+    const legacy = ['compras.gestionar', 'compras.ver', 'productos.gestionar', 'productos.ver'];
     await seedUsuarioPermissions(prisma, [usuario.id], legacy);
     owner = {
       usuarioId: usuario.id,
@@ -160,6 +160,7 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     await prisma.productoProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.proveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.legajo.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.user.deleteMany({ where: { usuarioId: owner.usuarioId } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: owner.usuarioId } });
     await prisma.usuario.deleteMany({ where: { id: owner.usuarioId } });
@@ -317,5 +318,72 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
       .expect(400);
     // Under another supplier the document is not found.
     await api('get', `/proveedores/${otherSupplierId}/documentos/${first.id}/hojas`).expect(404);
+  });
+
+  it('DL-09: a product made from the document stays unpublished and waits in «Nuevos para revisar» (D-DOC-10)', async () => {
+    const chain = await prisma.producto.findUniqueOrThrow({
+      where: { id: chips },
+      select: { familiaId: true, subfamiliaId: true, tipoId: true, subtipoId: true },
+    });
+    const made = await api('post', '/catalogo/productos/alta-rapida')
+      .send({
+        claveIdempotencia: '8f6f0b8e-1d7a-4c51-9b51-0f3a2f8d1e11',
+        nombre: `Takis Original ${suffix}`,
+        ...chain,
+        unidadBase: 'UNIDAD',
+        costo: 70,
+        precioMinorista: 120,
+        publicado: true,
+        crearQr: false,
+        desdeDocumento: true,
+      })
+      .expect(201);
+    const id = made.body.producto.id as string;
+    expect(made.body.producto).toMatchObject({ publicado: false, revisarDesdeDocumento: true });
+    const list = await api('get', '/catalogo/productos/para-revisar').expect(200);
+    expect(list.body.map((p: { id: string }) => p.id)).toContain(id);
+    await api('post', `/catalogo/productos/${id}/revisado`).expect(200);
+    const after = await api('get', '/catalogo/productos/para-revisar').expect(200);
+    expect(after.body.map((p: { id: string }) => p.id)).not.toContain(id);
+    expect(
+      await prisma.auditLog.count({ where: { entidadId: id, accion: 'PRODUCTO_CREADO' } }),
+    ).toBe(1);
+  });
+
+  it('DL-10: prices printed without IVA are kept with IVA for a monotributista, net for an RI (D-DOC-03)', async () => {
+    const settings = await api('get', '/compras/documentos/configuracion').expect(200);
+    expect(settings.body).toEqual({ costoCon: 'CON_IVA' });
+    const line = {
+      productoId: soda,
+      cantidad: 2,
+      costoUnitario: 100,
+      alicuotaIva: 21,
+      recibido: 1,
+    };
+    const res = await load(601, [line], { importe: 242, preciosSinIva: true }).expect(201);
+    // One of two did not arrive: 121 with IVA less owed.
+    expect(Number(res.body.faltante)).toBe(121);
+    expect(Number(res.body.compra.saldo)).toBe(121);
+    const item = await prisma.compraItem.findFirstOrThrow({
+      where: { compraId: res.body.compra.id },
+    });
+    expect(Number(item.costoUnitario)).toBe(121);
+
+    await prisma.legajo.create({
+      data: {
+        businessId: shop.id,
+        usuarioId: owner.usuarioId,
+        condicionIva: 'Responsable Inscripto',
+      },
+    });
+    expect((await api('get', '/compras/documentos/configuracion').expect(200)).body).toEqual({
+      costoCon: 'NETO',
+    });
+    const net = await load(602, [line], { importe: 242, preciosSinIva: true }).expect(201);
+    const netItem = await prisma.compraItem.findFirstOrThrow({
+      where: { compraId: net.body.compra.id },
+    });
+    expect(Number(netItem.costoUnitario)).toBe(100);
+    expect(Number(net.body.compra.saldo)).toBe(121);
   });
 });

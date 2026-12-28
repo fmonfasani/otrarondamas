@@ -170,6 +170,9 @@ export function PurchasesPage() {
           products={data.products}
           recent={data.recentDocuments}
           canEdit={can.purchases}
+          hierarchy={data.hierarchy}
+          costRule={data.costRule}
+          toReview={data.toReview}
         />
       ) : tab === 'sugerencia' ? (
         <Suggestion groups={data.suggestion} canEdit={can.purchases} busy={busy} />

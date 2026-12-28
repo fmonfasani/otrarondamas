@@ -152,6 +152,58 @@ export class CatalogController {
     });
   }
 
+  /**
+   * SSD-PROC-DOC-001 DOC-V04 (D-DOC-10): the products made from a supplier document that nobody
+   * reviewed yet (they stay unpublished until then), newest first.
+   */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('para-revisar')
+  async toReview(@CurrentUser() user: AuthenticatedUser) {
+    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    return db.producto.findMany({
+      where: { revisarDesdeDocumento: true, activo: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        nombre: true,
+        codigoInterno: true,
+        costo: true,
+        precioMinorista: true,
+        publicado: true,
+        createdAt: true,
+        _count: { select: { ProductoFoto: true } },
+      },
+    });
+  }
+
+  /** DOC-V04: «Listo»: the product leaves «Nuevos para revisar» (published or not). */
+  @RequirePermission('productos.gestionar')
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Post(':id/revisado')
+  @HttpCode(200)
+  async reviewed(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await db.producto.findFirst({
+      where: { id },
+      select: { id: true, nombre: true, revisarDesdeDocumento: true },
+    });
+    if (!product) throw new NotFoundException('Producto no encontrado');
+    if (!product.revisarDesdeDocumento) return { id, revisarDesdeDocumento: false };
+    return db.$transaction(async (tx) => {
+      await tx.producto.update({ where: { id }, data: { revisarDesdeDocumento: false } });
+      await recordAudit(tx, companyId, user.id, {
+        accion: 'PRODUCTO_EDITADO',
+        entidad: 'Producto',
+        entidadId: id,
+        antes: { nombre: product.nombre, revisarDesdeDocumento: true },
+        despues: { nombre: product.nombre, revisarDesdeDocumento: false },
+      });
+      return { id, revisarDesdeDocumento: false };
+    });
+  }
+
   @CanonicalPermission('CATALOG_VIEW')
   @Get(':id')
   async getProduct(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -228,7 +280,8 @@ export class CatalogController {
         { ...dto, codigoBarras: barcode },
         {
           claveAlta: dto.claveIdempotencia,
-          origen: 'ALTA_RAPIDA',
+          // D-DOC-10: made from a supplier document, it waits in «Nuevos para revisar».
+          origen: dto.desdeDocumento ? 'DOCUMENTO_PROVEEDOR' : 'ALTA_RAPIDA',
           base,
           after: async (tx, productId) => {
             if (own) {
@@ -331,7 +384,7 @@ export class CatalogController {
     dto: CreateProductDto,
     extra: {
       claveAlta?: string;
-      origen?: 'ALTA_RAPIDA';
+      origen?: 'ALTA_RAPIDA' | 'DOCUMENTO_PROVEEDOR';
       base?: BaseLink | null;
       after?: (tx: CompanyScopedTx, productId: string) => Promise<void>;
     } = {},
@@ -354,11 +407,13 @@ export class CatalogController {
     // OR-B4-046: a new product stays outside the store unless it is published.
     const codigoBarras = await this.checkedBarcode(db, dto.codigoBarras);
     // A new product has no photos yet, so it cannot be published at once (Owner 2026-12-25).
+    const fromDocument = extra.origen === 'DOCUMENTO_PROVEEDOR';
     const flags = nextCatalogFlags(
       { ...NEW_PRODUCT_FLAGS, fotos: 0 },
       {
         activo: dto.activo,
-        publicado: dto.publicado,
+        // BR-DOC-008: a product made from a document is never published at once.
+        publicado: fromDocument ? false : dto.publicado,
         destacado: dto.destacado,
       },
     );
@@ -382,6 +437,7 @@ export class CatalogController {
       descripcion: descriptionOf(dto.descripcion),
       ...(dto.atributos ? { atributos: attributesOf(dto.atributos) } : {}),
       claveAlta: extra.claveAlta,
+      revisarDesdeDocumento: fromDocument,
       ...(extra.base
         ? { catalogoBaseItemId: extra.base.itemId, catalogoBaseVersion: extra.base.version }
         : {}),
