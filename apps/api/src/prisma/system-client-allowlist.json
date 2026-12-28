@@ -24,7 +24,6 @@
     "auth/password-reset.service.ts",
     "auth/signup.service.ts",
     "business-context/business-context.service.ts",
-    "business/business.middleware.ts",
     "catalog/base/base-catalog-admin.service.ts",
     "catalog/base/base-catalog-proposals-admin.service.ts",
     "customer-notices/customer-notice.service.ts",
@@ -73,7 +72,6 @@
     "reports/reports.service.ts",
     "store-blocks/store-blocks.service.ts",
     "store/addresses.service.ts",
-    "store/public-store.controller.ts",
-    "tenants/tenants.service.ts"
+    "store/public-store.controller.ts"
   ]
 }
