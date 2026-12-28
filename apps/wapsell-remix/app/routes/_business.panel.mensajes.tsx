@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   data,
   redirect,
@@ -23,6 +23,7 @@ import { formatMoney } from '~/utils/format';
 import { inputDateTime, scheduledLabel } from '~/utils/chat-format';
 import { PollCard, type ChatPoll } from '~/components/chat/PollCard';
 import { PollForm } from '~/components/chat/PollForm';
+import { ChatMenu } from '~/components/chat/ChatMenu';
 import { BlockedPersonBar, BlockedPersonMark } from '~/components/chat/BlockedPerson';
 import { everyoneBlocked, outsidersOf, personHref } from '~/utils/chat-people';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -1324,12 +1325,7 @@ function Composer({
     box.focus();
   };
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false);
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [menuOpen]);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div className="ws-composer-wrap">
@@ -1416,7 +1412,7 @@ function Composer({
             {units > 0 ? <span className="chat-plus__badge" aria-label={`${units} en el carrito`}>{units}</span> : null}
           </button>
           {menuOpen ? (
-            <div className="chat-menu" role="menu">
+            <ChatMenu onClose={closeMenu}>
               <button type="button" role="menuitem" onClick={() => open('productos')}>
                 <span className="chat-menu__icon chat-menu__icon--product"><Search size={16} aria-hidden="true" /></span>
                 Mostrar un producto
@@ -1455,7 +1451,7 @@ function Composer({
                   Respuestas rápidas
                 </button>
               ) : null}
-            </div>
+            </ChatMenu>
           ) : null}
         </div>
         <EmojiButton onPick={addEmoji} />

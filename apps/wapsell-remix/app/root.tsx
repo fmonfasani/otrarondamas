@@ -1,6 +1,7 @@
 import type { LinksFunction, MiddlewareFunction } from "react-router";
 import { mergeRouteHeaders } from "./utils/route-headers.server";
-import { wrongSiteRedirect } from "./services/sitio.server";
+import { sitioOf, wrongSiteRedirect } from "./services/sitio.server";
+import { appCookie, appHome, fromApp } from "./services/modo-app.server";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, redirect, useLocation } from "react-router";
 import { useEffect } from "react";
 import interLatin from "./fonts/inter-latin.woff2";
@@ -20,6 +21,18 @@ export const middleware: MiddlewareFunction<Response>[] = [
     const elsewhere = wrongSiteRedirect(request);
     if (elsewhere) throw redirect(elsewhere);
     return next();
+  },
+  // Inside the Android apps the public landing is not shown: «/» is the app's own home.
+  async ({ request }, next) => {
+    const cookie = appCookie(request);
+    const path = new URL(request.url).pathname.replace(/\.data$/, "");
+    if ((path === "/" || path === "/_root") && fromApp(request)) {
+      const headers = cookie ? { "Set-Cookie": cookie } : undefined;
+      throw redirect(appHome(sitioOf(request)), { headers });
+    }
+    const response = await next();
+    if (cookie) response.headers.append("Set-Cookie", cookie);
+    return response;
   },
 ];
 
