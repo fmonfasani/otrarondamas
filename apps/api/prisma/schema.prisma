@@ -1650,6 +1650,8 @@ model Proveedor {
 
   @@unique([businessId, nombre])
   @@unique([businessId, id])
+  /// BR-PROC-003: one CUIT per business (the API answers PROVEEDOR_CUIT_DUPLICADO first).
+  @@unique([businessId, cuit])
 }
 
 /// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a

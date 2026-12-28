@@ -65,6 +65,21 @@ async function assertCuitFree(
   }
 }
 
+/** Two writes with the same CUIT at once: the unique index lets one win; the other gets the 409. */
+async function cuitRace<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (isUniqueOn(error, 'cuit')) {
+      throw new ConflictException({
+        message: 'Ese CUIT ya es de otro proveedor.',
+        code: 'PROVEEDOR_CUIT_DUPLICADO',
+      });
+    }
+    throw error;
+  }
+}
+
 /** What the audit trail keeps of a supplier: its own data, without timestamps. */
 function supplierAuditView(s: {
   nombre: string;
@@ -225,18 +240,20 @@ export class PurchasesService {
       ...supplierTaxData(dto),
       businessId: companyId,
     };
-    return db.$transaction(async (tx) => {
-      await assertCuitFree(tx, data.cuit ?? null);
-      const created = await tx.proveedor.create({ data });
-      // D-PROC-17: every supplier write leaves its audit entry.
-      await recordAudit(tx, companyId, userId, {
-        accion: 'PROVEEDOR_CREADO',
-        entidad: 'Proveedor',
-        entidadId: created.id,
-        despues: supplierAuditView(created),
-      });
-      return created;
-    });
+    return cuitRace(
+      db.$transaction(async (tx) => {
+        await assertCuitFree(tx, data.cuit ?? null);
+        const created = await tx.proveedor.create({ data });
+        // D-PROC-17: every supplier write leaves its audit entry.
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PROVEEDOR_CREADO',
+          entidad: 'Proveedor',
+          entidadId: created.id,
+          despues: supplierAuditView(created),
+        });
+        return created;
+      }),
+    );
   }
 
   async updateSupplier(
@@ -251,18 +268,20 @@ export class PurchasesService {
       throw new NotFoundException('Proveedor no encontrado');
     }
     const data = { ...dto, ...supplierTaxData(dto) };
-    return db.$transaction(async (tx) => {
-      if (data.cuit) await assertCuitFree(tx, data.cuit, id);
-      const updated = await tx.proveedor.update({ where: { id }, data });
-      await recordAudit(tx, companyId, userId, {
-        accion: 'PROVEEDOR_EDITADO',
-        entidad: 'Proveedor',
-        entidadId: id,
-        antes: supplierAuditView(existing),
-        despues: supplierAuditView(updated),
-      });
-      return updated;
-    });
+    return cuitRace(
+      db.$transaction(async (tx) => {
+        if (data.cuit) await assertCuitFree(tx, data.cuit, id);
+        const updated = await tx.proveedor.update({ where: { id }, data });
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PROVEEDOR_EDITADO',
+          entidad: 'Proveedor',
+          entidadId: id,
+          antes: supplierAuditView(existing),
+          despues: supplierAuditView(updated),
+        });
+        return updated;
+      }),
+    );
   }
 
   /**
@@ -376,7 +395,21 @@ export class PurchasesService {
         create: items,
       },
     };
-    return db.compra.create({ data, include: { CompraItem: true } });
+    return db.$transaction(async (tx) => {
+      const created = await tx.compra.create({ data, include: { CompraItem: true } });
+      // D-PROC-17: every order write leaves its audit entry.
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_CREADA',
+        entidad: 'Compra',
+        entidadId: created.id,
+        despues: {
+          proveedorId: created.proveedorId,
+          total: created.total,
+          renglones: items.length,
+        },
+      });
+      return created;
+    });
   }
 
   /**
@@ -449,7 +482,7 @@ export class PurchasesService {
    * the supplier. Only a Compra in BORRADOR can be issued — re-issuing an
    * already issued or received one makes no sense.
    */
-  async issuePurchase(companyId: string, id: string) {
+  async issuePurchase(companyId: string, id: string, userId: string | null = null) {
     const purchase = await this.getPurchase(companyId, id);
     if (purchase.estado !== 'BORRADOR') {
       throw new BadRequestException(
@@ -459,21 +492,36 @@ export class PurchasesService {
     const db = this.prismaFactory.forCompany(companyId);
     // D-PROC-03: the database numbers the order in this same update (trigger Compra_numerar).
     // Conditional on BORRADOR, so two clicks at once issue it once.
-    const { count } = await db.compra.updateMany({
-      where: { id, estado: 'BORRADOR' },
-      data: { estado: 'EMITIDA' },
+    return db.$transaction(async (tx) => {
+      const { count } = await tx.compra.updateMany({
+        where: { id, estado: 'BORRADOR' },
+        data: { estado: 'EMITIDA' },
+      });
+      if (count === 0) {
+        throw new BadRequestException('Solo se puede emitir una compra en estado BORRADOR');
+      }
+      const issued = await tx.compra.findUniqueOrThrow({ where: { id } });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_EMITIDA',
+        entidad: 'Compra',
+        entidadId: id,
+        antes: { estado: 'BORRADOR' },
+        despues: { estado: 'EMITIDA', numero: issued.numero },
+      });
+      return issued;
     });
-    if (count === 0) {
-      throw new BadRequestException('Solo se puede emitir una compra en estado BORRADOR');
-    }
-    return db.compra.findUniqueOrThrow({ where: { id } });
   }
 
   /**
    * D-PROC-09 / BR-PROC-016: corrects a draft (supplier, expected date, lines). `items`, when
    * sent, replaces every line. Only a BORRADOR is edited, checked under the order's lock.
    */
-  async updatePurchase(companyId: string, id: string, dto: UpdatePurchaseDto) {
+  async updatePurchase(
+    companyId: string,
+    id: string,
+    dto: UpdatePurchaseDto,
+    userId: string | null = null,
+  ) {
     await this.getPurchase(companyId, id);
     const db = this.prismaFactory.forCompany(companyId);
     if (dto.proveedorId) {
@@ -486,7 +534,7 @@ export class PurchasesService {
       await tx.$queryRaw`SELECT "id" FROM "Compra" WHERE "businessId" = ${companyId} AND "id" = ${id} FOR UPDATE`;
       const current = await tx.compra.findUniqueOrThrow({
         where: { id },
-        select: { estado: true },
+        select: { estado: true, proveedorId: true, total: true, fechaRecepcionEsperada: true },
       });
       if (current.estado !== 'BORRADOR') {
         throw new BadRequestException(
@@ -499,7 +547,7 @@ export class PurchasesService {
           data: lines.items.map((item) => ({ ...item, businessId: companyId, compraId: id })),
         });
       }
-      return tx.compra.update({
+      const updated = await tx.compra.update({
         where: { id },
         data: {
           ...(dto.proveedorId ? { proveedorId: dto.proveedorId } : {}),
@@ -510,6 +558,23 @@ export class PurchasesService {
         },
         include: { CompraItem: true },
       });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_EDITADA',
+        entidad: 'Compra',
+        entidadId: id,
+        antes: {
+          proveedorId: current.proveedorId,
+          total: current.total,
+          fechaRecepcionEsperada: current.fechaRecepcionEsperada,
+        },
+        despues: {
+          proveedorId: updated.proveedorId,
+          total: updated.total,
+          fechaRecepcionEsperada: updated.fechaRecepcionEsperada,
+          ...(lines ? { renglones: lines.items.length } : {}),
+        },
+      });
+      return updated;
     });
   }
 
@@ -517,7 +582,12 @@ export class PurchasesService {
    * D-PROC-09 / BR-PROC-017: a draft, or an issued order with nothing received, is cancelled
    * with a reason. It keeps its number (if it had one) and can no longer be received or paid.
    */
-  async cancelPurchase(companyId: string, id: string, motivo: string) {
+  async cancelPurchase(
+    companyId: string,
+    id: string,
+    motivo: string,
+    userId: string | null = null,
+  ) {
     await this.getPurchase(companyId, id);
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
@@ -534,10 +604,19 @@ export class PurchasesService {
           `Solo se cancela un borrador o una compra emitida sin recepciones (actual: ${current.estado})`,
         );
       }
-      return tx.compra.update({
+      const cancelled = await tx.compra.update({
         where: { id },
         data: { estado: 'CANCELADA', motivoCierre: motivo.trim(), canceladaAt: new Date() },
       });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_CANCELADA',
+        entidad: 'Compra',
+        entidadId: id,
+        antes: { estado: current.estado },
+        despues: { estado: 'CANCELADA' },
+        motivo: motivo.trim(),
+      });
+      return cancelled;
     });
   }
 
@@ -545,7 +624,7 @@ export class PurchasesService {
    * D-PROC-09 / BR-PROC-018: a partly received order is closed with a reason when the rest is no
    * longer expected. The saldo stays what was received (D-PROC-04); nothing else changes.
    */
-  async closePurchase(companyId: string, id: string, motivo: string) {
+  async closePurchase(companyId: string, id: string, motivo: string, userId: string | null = null) {
     await this.getPurchase(companyId, id);
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
@@ -559,10 +638,19 @@ export class PurchasesService {
           `Solo se cierra con faltante una compra recibida en parte (actual: ${current.estado})`,
         );
       }
-      return tx.compra.update({
+      const closed = await tx.compra.update({
         where: { id },
         data: { estado: 'CERRADA', motivoCierre: motivo.trim(), cerradaAt: new Date() },
       });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'COMPRA_CERRADA',
+        entidad: 'Compra',
+        entidadId: id,
+        antes: { estado: 'RECEPCION_PARCIAL' },
+        despues: { estado: 'CERRADA', saldo: closed.saldo },
+        motivo: motivo.trim(),
+      });
+      return closed;
     });
   }
 
@@ -749,6 +837,18 @@ export class PurchasesService {
           where: { id: purchaseId },
           data: { estado: newStatus, saldo: { increment: received } },
         });
+        await recordAudit(tx, companyId, userId, {
+          accion: 'COMPRA_RECIBIDA',
+          entidad: 'RecepcionCompra',
+          entidadId: reception.id,
+          antes: { estado: purchase.estado },
+          despues: {
+            compraId: purchaseId,
+            estado: newStatus,
+            renglones: dto.items.length,
+            importe: received,
+          },
+        });
 
         const saved = await tx.recepcionCompra.findUniqueOrThrow({
           where: { id: reception.id },
@@ -907,6 +1007,17 @@ export class PurchasesService {
           },
         });
 
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PAGO_PROVEEDOR',
+          entidad: 'PagoProveedor',
+          entidadId: payment.id,
+          despues: {
+            compraId: purchaseId,
+            monto: amount,
+            medio: method.medio,
+            saldo: balance.minus(amount),
+          },
+        });
         return payment;
       });
     } catch (error) {
@@ -1140,6 +1251,17 @@ export class PurchasesService {
           data: { saldo: Prisma.Decimal.max(0, balance.minus(returnedValue)) },
         });
 
+        await recordAudit(tx, companyId, userId, {
+          accion: 'DEVOLUCION_PROVEEDOR',
+          entidad: 'DevolucionProveedor',
+          entidadId: returnRecord.id,
+          despues: {
+            compraId: purchaseId,
+            importe: returnedValue,
+            renglones: resolvedItems.length,
+          },
+          motivo: dto.motivo ?? null,
+        });
         return returnRecord;
       });
     } catch (error) {

@@ -17,7 +17,7 @@ import { isValidCuit } from '../../src/purchases/cuit';
  * a new order nor group the purchase suggestion, and its open orders go on; the CUIT is unique
  * per business (BR-PROC-003); every supplier write leaves its audit entry.
  */
-describe('D-PROC-15 — baja de proveedor, CUIT único y auditoría', () => {
+describe('D-PROC-15/17 — baja de proveedor, CUIT único y auditoría de Compras', () => {
   const PORT = '3513';
   const BASE = `http://127.0.0.1:${PORT}`;
   let prisma: PrismaService;
@@ -113,6 +113,8 @@ describe('D-PROC-15 — baja de proveedor, CUIT único y auditoría', () => {
     const companies = [shop.id];
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.pagoProveedor.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.devolucionProveedorItem.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.devolucionProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({ where: { businessId: { in: companies } } });
@@ -150,6 +152,17 @@ describe('D-PROC-15 — baja de proveedor, CUIT único y auditoría', () => {
     expect(again.body).toMatchObject({ code: 'PROVEEDOR_CUIT_DUPLICADO' });
     expect(again.body.message).toContain(`Con CUIT ${suffix}`);
     await api('patch', `/proveedores/${supplierId}`).send({ cuit }).expect(409);
+    // Two at once with a new CUIT: the database index lets one in, the other gets the same 409.
+    const fresh = validCuit((suffix % 90_000_000) + 7);
+    const both = await Promise.all(
+      ['A', 'B'].map((tag) =>
+        api('post', '/proveedores').send({ nombre: `A la vez ${tag} ${suffix}`, cuit: fresh }),
+      ),
+    );
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(both.find((r) => r.status === 409)?.body).toMatchObject({
+      code: 'PROVEEDOR_CUIT_DUPLICADO',
+    });
     // Its own CUIT again is not a duplicate.
     await api('patch', `/proveedores/${first.body.id}`).send({ cuit }).expect(200);
   });
@@ -219,5 +232,62 @@ describe('D-PROC-15 — baja de proveedor, CUIT único y auditoría', () => {
     const baja = entries.find((e) => e.accion === 'PROVEEDOR_BAJA');
     expect(baja?.motivo).toBe('Dejó de vendernos');
     expect(entries.map((e) => e.accion)).toContain('PROVEEDOR_REACTIVADO');
+  });
+
+  it('BP-06: an order leaves an audit entry at every step, with its actor and reason', async () => {
+    const created = await api('post', '/compras')
+      .send({
+        proveedorId: supplierId,
+        items: [{ productoId: productId, cantidadPedida: 4, costoUnitario: 25 }],
+      })
+      .expect(201);
+    const id = created.body.id as string;
+    await api('patch', `/compras/${id}`)
+      .send({ items: [{ productoId: productId, cantidadPedida: 3, costoUnitario: 25 }] })
+      .expect(200);
+    await api('post', `/compras/${id}/emitir`).expect(200);
+    const order = await api('get', `/compras/${id}`).expect(200);
+    const reception = await api('post', `/compras/${id}/recepciones`)
+      .send({ items: [{ compraItemId: order.body.CompraItem[0].id, cantidadRecibida: 2 }] })
+      .expect(201);
+    const payment = await api('post', `/compras/${id}/pagos`)
+      .send({ monto: 20, medioPago: 'Transferencia', referencia: 'OP-2' })
+      .expect(201);
+    const lote = reception.body.MovimientoStock[0].loteId as string;
+    const back = await api('post', `/compras/${id}/devoluciones`)
+      .send({
+        motivo: 'Vino roto',
+        items: [{ productoId: productId, loteId: lote, cantidad: 1, costoUnitario: 25 }],
+      })
+      .expect(201);
+    await api('post', `/compras/${id}/cerrar`).send({ motivo: 'No mandan el resto' }).expect(200);
+
+    const orderTrail = await audit(id);
+    expect(orderTrail.map((e) => e.accion)).toEqual([
+      'COMPRA_CREADA',
+      'COMPRA_EDITADA',
+      'COMPRA_EMITIDA',
+      'COMPRA_CERRADA',
+    ]);
+    expect(orderTrail.every((e) => e.usuarioId === owner.usuarioId)).toBe(true);
+    expect(orderTrail[3].motivo).toBe('No mandan el resto');
+    expect((await audit(reception.body.id)).map((e) => e.accion)).toEqual(['COMPRA_RECIBIDA']);
+    expect((await audit(payment.body.id)).map((e) => e.accion)).toEqual(['PAGO_PROVEEDOR']);
+    const returned = await audit(back.body.id);
+    expect(returned.map((e) => e.accion)).toEqual(['DEVOLUCION_PROVEEDOR']);
+    expect(returned[0].motivo).toBe('Vino roto');
+
+    const draft = await api('post', '/compras')
+      .send({
+        proveedorId: supplierId,
+        items: [{ productoId: productId, cantidadPedida: 1, costoUnitario: 25 }],
+      })
+      .expect(201);
+    await api('post', `/compras/${draft.body.id}/cancelar`)
+      .send({ motivo: 'Me equivoqué' })
+      .expect(200);
+    const cancelled = await audit(draft.body.id);
+    expect(cancelled.map((e) => e.accion)).toEqual(['COMPRA_CREADA', 'COMPRA_CANCELADA']);
+    expect(cancelled[1].motivo).toBe('Me equivoqué');
   });
 });

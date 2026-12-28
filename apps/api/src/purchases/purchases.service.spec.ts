@@ -133,6 +133,8 @@ describe('PurchasesService.createPayment (D-CASH-23 / BR-CASH-042)', () => {
   ) {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      // D-PROC-17: every Compras write leaves its audit entry in the same transaction.
+      auditLog: { create: jest.fn() },
       caja: {
         findUnique: jest.fn().mockResolvedValue(register ? { id: 'caja-1', ...register } : null),
       },
@@ -227,6 +229,8 @@ describe('PurchasesService.createPayment (D-PROC-04, 13, 14)', () => {
   function setup(current: { saldo: string; totalPagado: string }, stored: object | null = null) {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      // D-PROC-17: every Compras write leaves its audit entry in the same transaction.
+      auditLog: { create: jest.fn() },
       caja: { findUnique: jest.fn() },
       aperturaCaja: { findFirst: jest.fn() },
       pagoProveedor: {
@@ -359,7 +363,9 @@ describe('expected reception date of a purchase', () => {
       },
       presentacion: { findMany: jest.fn().mockResolvedValue([]) },
       compra: { create },
+      auditLog: { create: jest.fn() },
     };
+    Object.assign(db, { $transaction: (callback: (client: typeof db) => unknown) => callback(db) });
     const service = new PurchasesService({ forCompany: () => db } as never);
 
     await service.createPurchase(

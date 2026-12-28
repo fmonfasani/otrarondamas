@@ -251,6 +251,8 @@ describe('S-V1-05 — Compras (HTTP, stack real)', () => {
 
   afterAll(async () => {
     const companies = [companyA.id, companyB.id];
+    // D-PROC-17: supplier and order writes leave audit entries of these businesses.
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.lote.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.compraItem.deleteMany({

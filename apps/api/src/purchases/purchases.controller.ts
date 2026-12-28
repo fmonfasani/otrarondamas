@@ -143,7 +143,11 @@ export class PurchasesController {
   @Post('compras/:id/emitir')
   @HttpCode(HttpStatus.OK)
   async issuePurchase(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.purchasesService.issuePurchase(await this.resolveCompanyIdFromContext(user), id);
+    return this.purchasesService.issuePurchase(
+      await this.resolveCompanyIdFromContext(user),
+      id,
+      user.id,
+    );
   }
 
   /** D-PROC-09 / BR-PROC-016: corrects a draft; `items` replaces every line. */
@@ -159,6 +163,7 @@ export class PurchasesController {
       await this.resolveCompanyIdFromContext(user),
       id,
       dto,
+      user.id,
     );
   }
 
@@ -176,6 +181,7 @@ export class PurchasesController {
       await this.resolveCompanyIdFromContext(user),
       id,
       dto.motivo,
+      user.id,
     );
   }
 
@@ -193,6 +199,7 @@ export class PurchasesController {
       await this.resolveCompanyIdFromContext(user),
       id,
       dto.motivo,
+      user.id,
     );
   }
 
