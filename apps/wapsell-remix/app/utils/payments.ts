@@ -10,7 +10,6 @@ export interface PaymentRow {
   createdAt: string;
   ventaId: string | null;
   pedidoId: string | null;
-  deudaId: string | null;
   ventaNumero: number | null;
   pedidoNumero: number | null;
 }
@@ -59,14 +58,13 @@ export const PAYMENT_STATE_FILTERS = [{ value: '', label: 'Todos los estados' }]
   Object.entries(PAYMENT_STATE_LABELS).map(([value, s]) => ({ value, label: s.label })),
 );
 
-/** What the payment was for: the sale, the store order or a customer's debt. */
-export function paymentOrigin(p: Pick<PaymentRow, 'ventaId' | 'ventaNumero' | 'pedidoId' | 'pedidoNumero' | 'deudaId'>): {
+/** What the payment was for: the sale or the store order. */
+export function paymentOrigin(p: Pick<PaymentRow, 'ventaId' | 'ventaNumero' | 'pedidoId' | 'pedidoNumero'>): {
   label: string;
   to: string | null;
 } {
   if (p.ventaId) return { label: p.ventaNumero ? `Venta N.º ${p.ventaNumero}` : 'Venta', to: `/panel/ventas/${p.ventaId}` };
   if (p.pedidoId) return { label: p.pedidoNumero ? `Pedido N.º ${p.pedidoNumero}` : 'Pedido', to: `/panel/pedidos/${p.pedidoId}` };
-  if (p.deudaId) return { label: 'Cuenta corriente', to: null };
   return { label: '—', to: null };
 }
 

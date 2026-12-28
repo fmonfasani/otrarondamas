@@ -167,10 +167,6 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ReembolsoPedido',
   'DevolucionCliente',
   'DevolucionClienteItem',
-  'Deuda',
-  'CuentaCorriente',
-  // INIT-019 PR 4, module 4a: payment applications.
-  'AplicacionPago',
   // Business-id rename, domain «identidad» (D1 §4.4): since phase 3 the Prisma field businessId is
   // the database column "businessId"; "empresaId" was dropped in phase 6b.
   'Usuario',

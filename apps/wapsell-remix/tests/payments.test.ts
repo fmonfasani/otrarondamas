@@ -11,10 +11,9 @@ describe('Cobros (D-PAY-11)', () => {
   });
 
   it('says what each payment was for', () => {
-    const base = { ventaId: null, ventaNumero: null, pedidoId: null, pedidoNumero: null, deudaId: null };
+    const base = { ventaId: null, ventaNumero: null, pedidoId: null, pedidoNumero: null };
     expect(paymentOrigin({ ...base, ventaId: 'v1', ventaNumero: 12 })).toEqual({ label: 'Venta N.º 12', to: '/panel/ventas/v1' });
     expect(paymentOrigin({ ...base, pedidoId: 'p1', pedidoNumero: 4 })).toEqual({ label: 'Pedido N.º 4', to: '/panel/pedidos/p1' });
-    expect(paymentOrigin({ ...base, deudaId: 'd1' })).toEqual({ label: 'Cuenta corriente', to: null });
   });
 
   it('labels states and adds up the approved totals', () => {

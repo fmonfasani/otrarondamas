@@ -30,20 +30,6 @@ model AperturaCaja {
   @@unique([businessId, id])
 }
 
-model AplicacionPago {
-  id            String   @id @default(uuid())
-  businessId    String
-  pagoId        String
-  deudaId       String
-  montoAplicado Decimal  @db.Decimal(18, 2)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  Deuda         Deuda    @relation(fields: [businessId, deudaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Pago          Pago     @relation(fields: [businessId, pagoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([pagoId, deudaId])
-}
-
 model ArqueoCaja {
   id                                            String        @id @default(uuid())
   businessId                                    String
@@ -278,8 +264,6 @@ model Cliente {
   /// Owner 2026-12-26: the chat groups this customer created in the store.
   GruposCreados           Conversation[]            @relation("ConversationCustomerCreator")
   EncuestasCreadas        Poll[]                    @relation("PollCustomerCreator")
-  CuentaCorriente         CuentaCorriente[]
-  Deuda                   Deuda[]
   DevolucionCliente       DevolucionCliente[]
   Legajo                  Legajo?
   PushSubscription        PushSubscription[]
@@ -518,44 +502,6 @@ model ConversationReadState {
   @@index([businessId])
 }
 
-model CuentaCorriente {
-  id         String   @id @default(uuid())
-  businessId String
-  clienteId  String
-  saldo      Decimal  @default(0) @db.Decimal(18, 2)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  Cliente    Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  Empresa    Empresa  @relation(fields: [businessId], references: [id])
-  Deuda      Deuda[]
-  Pago       Pago[]
-
-  @@unique([businessId, clienteId])
-  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
-  @@unique([businessId, id])
-}
-
-model Deuda {
-  id                String           @id @default(uuid())
-  businessId        String
-  clienteId         String
-  ventaId           String?
-  montoTotal        Decimal          @db.Decimal(18, 2)
-  montoPendiente    Decimal          @db.Decimal(18, 2)
-  fechaVencimiento  DateTime?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  cuentaCorrienteId String?
-  AplicacionPago    AplicacionPago[]
-  Cliente           Cliente          @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
-  CuentaCorriente   CuentaCorriente? @relation(fields: [businessId, cuentaCorrienteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Empresa           Empresa          @relation(fields: [businessId], references: [id])
-  Venta             Venta?           @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
-  @@unique([businessId, id])
-}
-
 model DevolucionCliente {
   id                String           @id @default(uuid())
   businessId        String
@@ -751,8 +697,6 @@ model Empresa {
   Compra                  Compra[]
   Conversation            Conversation[]
   CustomerLabel           CustomerLabel[]
-  CuentaCorriente         CuentaCorriente[]
-  Deuda                   Deuda[]
   DevolucionCliente       DevolucionCliente[]
   DevolucionProveedor     DevolucionProveedor[]
   Entrega                 Entrega[]
@@ -1194,7 +1138,6 @@ model Pago {
   businessId      String
   usuarioId       String?
   ventaId         String?
-  deudaId         String?
   monto           Decimal           @db.Decimal(18, 2)
   medio           String
   estado          EstadoPago        @default(PENDIENTE)
@@ -1210,9 +1153,7 @@ model Pago {
   /// D-PAY-03: only ARS (CHECK Pago_moneda_ars). Medio is a closed catalog (CHECK Pago_medio_catalogo)
   /// and a provider reference is unique per Business (partial index Pago_referencia_proveedor_unica).
   moneda          String            @default("ARS")
-  AplicacionPago  AplicacionPago[]
   ReembolsoPedido ReembolsoPedido[]
-  CuentaCorriente CuentaCorriente?  @relation(fields: [businessId, deudaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa         Empresa           @relation(fields: [businessId], references: [id])
   Pedido          Pedido?           @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario         Usuario?          @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -2193,7 +2134,6 @@ model Venta {
   anuladaPorId       String?
   motivoAnulacion    String?
   AuditLog           AuditLog[]
-  Deuda              Deuda[]
   DevolucionCliente  DevolucionCliente[]
   Pago               Pago[]
   Cliente            Cliente?            @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)

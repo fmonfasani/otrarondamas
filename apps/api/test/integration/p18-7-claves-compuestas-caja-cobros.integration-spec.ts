@@ -2,11 +2,11 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 
 /**
  * ADR-DAT-020 (INIT-019 PR 4, module 4a: cash and payments). Cash openings, counts, closings and
- * movements, authorizations, current accounts, debts, payments and their applications reference their
- * parents with the business in the key, Restrict both ways: (empresaId, cajaId) → Caja (empresaId, id).
- * The database refuses a row that points to another business's cash register, user, customer, debt or
- * payment, whichever role writes it (the system role included), and a referenced row can be neither
- * deleted nor moved to another business.
+ * movements, authorizations and payments reference their parents with the business in the key,
+ * Restrict both ways: (empresaId, cajaId) → Caja (empresaId, id). The database refuses a row that
+ * points to another business's cash register, user or authorization, whichever role writes it (the
+ * system role included), and a referenced row can be neither deleted nor moved to another business.
+ * SPEC-ACC-001 D-ACC-04 A dropped the unused current accounts, debts and payment applications.
  */
 const MODULE_TABLES = [
   'Caja',
@@ -15,10 +15,7 @@ const MODULE_TABLES = [
   'CierreCaja',
   'MovimientoCaja',
   'Autorizacion',
-  'CuentaCorriente',
-  'Deuda',
   'Pago',
-  'AplicacionPago',
 ];
 
 type Business = Awaited<ReturnType<typeof createBusiness>>;
@@ -39,9 +36,6 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
       email: `p18-7-${label}-${suffix}@example.test`,
     },
   });
-  const customer = await prisma.cliente.create({
-    data: { businessId: id, nombre: `P18-7 Customer ${label}` },
-  });
   const register = await prisma.caja.create({ data: { businessId: id, fondoFijo: 0 } });
   const opening = await prisma.aperturaCaja.create({
     data: { businessId: id, cajaId: register.id, usuarioId: user.id, montoInicial: 100 },
@@ -49,30 +43,15 @@ async function createBusiness(prisma: PrismaService, label: string, suffix: numb
   const authorization = await prisma.autorizacion.create({
     data: { businessId: id, autorizadorId: user.id, operacion: 'P18-7' },
   });
-  const account = await prisma.cuentaCorriente.create({
-    data: { businessId: id, clienteId: customer.id },
-  });
-  const debt = await prisma.deuda.create({
-    data: {
-      businessId: id,
-      clienteId: customer.id,
-      cuentaCorrienteId: account.id,
-      montoTotal: 50,
-      montoPendiente: 50,
-    },
-  });
   const payment = await prisma.pago.create({
     data: { businessId: id, usuarioId: user.id, monto: 20, medio: 'efectivo' },
   });
   return {
     id,
     user: user.id,
-    customer: customer.id,
     register: register.id,
     opening: opening.id,
     authorization: authorization.id,
-    account: account.id,
-    debt: debt.id,
     payment: payment.id,
   };
 }
@@ -104,17 +83,13 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
 
   afterAll(async () => {
     const empresaId = { in: [A?.id, B?.id].filter(Boolean) as string[] };
-    await prisma.aplicacionPago.deleteMany({ where: { businessId: empresaId } });
     await prisma.pago.deleteMany({ where: { businessId: empresaId } });
-    await prisma.deuda.deleteMany({ where: { businessId: empresaId } });
-    await prisma.cuentaCorriente.deleteMany({ where: { businessId: empresaId } });
     await prisma.cierreCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.arqueoCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.movimientoCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.aperturaCaja.deleteMany({ where: { businessId: empresaId } });
     await prisma.autorizacion.deleteMany({ where: { businessId: empresaId } });
     await prisma.caja.deleteMany({ where: { businessId: empresaId } });
-    await prisma.cliente.deleteMany({ where: { businessId: empresaId } });
     await prisma.usuario.deleteMany({ where: { businessId: empresaId } });
     await prisma.empresa.deleteMany({ where: { id: empresaId } });
     await prisma.$disconnect();
@@ -143,8 +118,9 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
       ORDER BY 1`;
 
     // AperturaCaja 2, ArqueoCaja 6 (rechazadoPorId, SSD-CASH-001 D-CASH-04), CierreCaja 2,
-    // MovimientoCaja 4 (revierteMovimientoId, D-CASH-08), Autorizacion 1, CuentaCorriente 1, Deuda 3, Pago 4, AplicacionPago 2.
-    expect(fks).toHaveLength(25);
+    // MovimientoCaja 4 (revierteMovimientoId, D-CASH-08), Autorizacion 1, Pago 3 (D-ACC-04 A took
+    // CuentaCorriente, Deuda, AplicacionPago and Pago → CuentaCorriente: - 7).
+    expect(fks).toHaveLength(18);
     const wrong = fks
       .filter((fk) => {
         // T-12 fase 3 (D1 §4.4): las tablas de caja y Autorizacion llevan "businessId"; las de cobros
@@ -159,7 +135,7 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
     expect(wrong).toEqual([]);
   });
 
-  it("the database refuses another business's cash register, user, customer, debt or payment, even for the system role", async () => {
+  it("the database refuses another business's cash register, user or authorization, even for the system role", async () => {
     // A cash opening of A on B's register, and a movement of A recorded by B's user.
     expect(
       await rejection(
@@ -212,48 +188,11 @@ describe('P18-7 — claves compuestas: caja y cobros (ADR-DAT-020)', () => {
         }),
       ),
     ).toBe('P2003');
-    // A current account and a debt of A for B's customer; a payment of A to B's account.
-    expect(
-      await rejection(
-        prisma.cuentaCorriente.create({ data: { businessId: A.id, clienteId: B.customer } }),
-      ),
-    ).toBe('P2003');
-    expect(
-      await rejection(
-        prisma.deuda.create({
-          data: { businessId: A.id, clienteId: B.customer, montoTotal: 1, montoPendiente: 1 },
-        }),
-      ),
-    ).toBe('P2003');
-    expect(
-      await rejection(
-        prisma.pago.create({
-          data: { businessId: A.id, deudaId: B.account, monto: 1, medio: 'efectivo' },
-        }),
-      ),
-    ).toBe('P2003');
-    // A payment of A applied to B's debt.
-    expect(
-      await rejection(
-        prisma.aplicacionPago.create({
-          data: { businessId: A.id, pagoId: A.payment, deudaId: B.debt, montoAplicado: 1 },
-        }),
-      ),
-    ).toBe('P2003');
-    // The same application inside A is fine.
-    expect(
-      await rejection(
-        prisma.aplicacionPago.create({
-          data: { businessId: A.id, pagoId: A.payment, deudaId: A.debt, montoAplicado: 1 },
-        }),
-      ),
-    ).toBe('written');
   });
 
   it('a referenced row can be neither deleted nor moved to another business', async () => {
     expect(await rejection(prisma.caja.delete({ where: { id: A.register } }))).toBe('P2003');
     expect(await rejection(prisma.usuario.delete({ where: { id: A.user } }))).toBe('P2003');
-    expect(await rejection(prisma.cliente.delete({ where: { id: A.customer } }))).toBe('P2003');
     expect(
       await rejection(
         prisma.aperturaCaja.update({ where: { id: A.opening }, data: { businessId: B.id } }),
