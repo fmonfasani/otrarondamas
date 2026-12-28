@@ -14,7 +14,7 @@
 | Se usa en | **Panel** (Ajustes, Tu marca) y, por debajo, en toda la API (contexto del negocio) |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (usuario, membresía y rol), PLT (alta desde la plataforma), ORG (equipo), Integraciones (Georef para la ubicación, ARCA para el CUIT) |
-| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
+| Baseline de código revisado | `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28 (post merge PR #728; reconciliación selectiva, no certifica todas las secciones) |
 | BPMN | [`SSD-TEN-001-bpmn/`](SSD-TEN-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (Business, BusinessProfile, BusinessSetting, BusinessDomain) y ciclo PENDING → ACTIVE → SUSPENDED → CLOSED |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (`Empresa` sin estado de ciclo de vida general, `configuracion` en JSON con claves de varios dominios, alta pública y desde la plataforma, contexto por la única membresía activa, Ajustes y Tu marca), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-TEN-01..09` |
 | 0.3 | 2026-12-28 | Reconciliación contra main `529a2ce`: se documentan los campos de suspensión por moderación OR-B4-065, el límite de BusinessContext V1 y la coexistencia del selector legacy basado en UserEmpresa. No modifica código ni schema |
+| 0.4 | 2026-12-28 | Se actualiza la referencia de baseline al merge de PR #728 (`999c05e`); la evidencia de código sigue sin cambios en este merge documental. No modifica código ni schema |
 
 ## 2. Resumen ejecutivo
 
@@ -29,7 +30,7 @@ Negocios responde tres preguntas: **qué es un negocio en Wapsell**, **cómo nac
 
 Analogía: el negocio es el departamento de un edificio. Tiene su llave (el `businessId`), su portero que no deja pasar a nadie de otro piso (RLS) y su placa en la puerta (nombre, dirección, marca).
 
-Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28):
+Dónde está hoy (reconciliación documental contra `main` `999c05ebf85f65129096743c8739bee048629e4f`, 2026-12-28):
 - **La tabla es `Empresa`**: `nombre` y `slug` únicos, `handle` único opcional, `configuracion` JSON, `interno`, `pedidosPausadosHasta` y campos del CUIT. Tiene además `suspendidaAt` y `suspensionMotivo` por OR-B4-065: suspensión de moderación que detiene tienda/productos/nuevos pedidos, pero no equivale al estado general de ciclo de vida `ACTIVO/SUSPENDIDO/CERRADO`, que sigue PROPUESTO.
 - **Alta:** pública con email o Google (OR-B4-045, hasta 20 por hora en total) o desde la plataforma por un administrador con MFA (OR-B4-042, 423 sin MFA). Las dos usan `createBusinessWithOwner`: negocio, caja, usuario Owner con legajo aprobado, `User`, membresía Owner activa.
 - **Contexto:** el `BusinessContextService` nuevo resuelve `User` → `Membership` y falla cerrado si no hay una activa o hay más de una. El módulo declara que esta vía se consume en nuevas superficies; el ERP legacy mantiene `AuthenticatedUser/empresaId`. Además, `AuthService.switchBusiness` sigue usando `Usuario.UserEmpresa`; no confundir ambos caminos.
