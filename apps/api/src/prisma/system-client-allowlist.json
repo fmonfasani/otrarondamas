@@ -24,7 +24,6 @@
     "auth/password-reset.service.ts",
     "auth/signup.service.ts",
     "business-context/business-context.service.ts",
-    "business/business.middleware.ts",
     "catalog/base/base-catalog-admin.service.ts",
     "catalog/base/base-catalog-proposals-admin.service.ts",
     "customer-notices/customer-notice.service.ts",
@@ -54,10 +53,6 @@
     "negocio/negocio.service.ts",
     "network-profiles/creator-directory.reader.ts",
     "network-profiles/public-profile.reader.ts",
-    "notifications/notification-analytics.service.ts",
-    "notifications/notification-digest.service.ts",
-    "notifications/notification-preferences.service.ts",
-    "notifications/notification-queue.service.ts",
     "orders/courier-positions-retention.service.ts",
     "orders/order-deadline.service.ts",
     "payments/mercadopago/mercadopago-account.service.ts",
@@ -75,10 +70,8 @@
     "platform-admin/platform-insights.service.ts",
     "process-intelligence/process-check.cli.ts",
     "reports/reports.service.ts",
-    "sms-notifications/sms-notifications.service.ts",
     "store-blocks/store-blocks.service.ts",
     "store/addresses.service.ts",
-    "store/public-store.controller.ts",
-    "tenants/tenants.service.ts"
+    "store/public-store.controller.ts"
   ]
 }

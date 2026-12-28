@@ -9,7 +9,6 @@ import { AuthModule } from './auth/auth.module';
 import { NetworkProfilesModule } from './network-profiles/network-profiles.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { StoreBlocksModule } from './store-blocks/store-blocks.module';
-import { BusinessModule } from './business/business.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
 import { OffersModule } from './offers/offers.module';
@@ -40,14 +39,11 @@ import { AuditoriaModule } from './auditoria/auditoria.module';
 import { NegocioModule } from './negocio/negocio.module';
 import { AuditModule } from './audit/audit.module';
 import { EmailModule } from './email/email.module';
-import { TenantsModule } from './tenants/tenants.module';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module';
 import { PerformanceModule } from './performance/performance.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { OrderEventsModule } from './orders/order-events.service';
 import { ExplorerModule } from './explorer/explorer.module';
-// import { SMSNotificationsModule } from './sms-notifications/sms-notifications.module'; // DEFERRED
-// import { NotificationsModule } from './notifications/notifications.module'; // DEFERRED
 // import { SearchModule } from './search/search.module'; // TODO: Fix schema issues
 // import { AssetsModule } from './assets/assets.module'; // TODO: Enable after implementation
 // import { SeoModule } from './seo/seo.module'; // TODO: Fix service imports
@@ -61,7 +57,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
   imports: [
     PrismaModule,
     DesignSystemModule,
-    BusinessModule,
     // P13-1: Internationalization (i18n) - Multi-language support
     I18nModule,
     AuthModule,
@@ -108,8 +103,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     AuditModule,
     // P8-2: Email Notifications Module
     EmailModule,
-    // Multi-business: Tenants management (company switching, access control)
-    TenantsModule,
     PlatformAdminModule,
     // Rendimiento (Owner, 2026-11-26): how the platform answers, minute by minute.
     PerformanceModule,
@@ -117,10 +110,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     OrderEventsModule,
     // Marketplace (Owner, 2026-11-26): Wapsell's explorer of stores and offers.
     ExplorerModule,
-    // P8-3: SMS Notifications (OTP, alerts, transactional)
-    // SMSNotificationsModule, // DEFERRED: Twilio missing peer deps (scmp) - post-MVP
-    // P8-4: Notification Preferences & Digest Implementation
-    // NotificationsModule, // DEFERRED: depends on SMSNotificationsModule - post-MVP
     // P14-1: Full-Text Search with Elasticsearch
     // SearchModule, // TODO: Fix Prisma schema issues and service imports
     // P12-1: CDN Infrastructure - Asset Management Service
