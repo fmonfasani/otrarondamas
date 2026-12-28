@@ -1571,3 +1571,39 @@ is not reconstructed: only what the code does today, at `origin/main` `7e08638`.
 
 **Decision needed:** the Owner confirms that these are the rulings, or corrects them. Until then they are evidence
 of what the code does, not authority.
+
+## 18. Loading from supplier documents — Owner decisions D-DOC-01..17 (2026-12-28)
+
+**Status:** OWNER-DECIDED 2026-12-28. Asked, on a decision card: "¿Aprobás las decisiones sugeridas del SSD de carga desde
+facturas?". The Owner picked "Aprobar todas las sugeridas", whose stated consequence was: "Quedan aprobadas D-DOC-01 a 16 con la
+opción sugerida (costo con IVA, remito X genera deuda, sin IA para el QR) y arranco la etapa E0."
+**Source:** `06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md` §37.2.
+
+| ID | Decision | Option |
+|---|---|---|
+| D-DOC-01 | Rename the file to `SSD-…` when the document is approved, as D-PROC-01 | A |
+| D-DOC-02 | Inventory = the business's products (with or without stock); supplier catalog = what each supplier offers; store = what is published. Panel wording follows | A |
+| D-DOC-03 | Stored cost follows the business's IVA condition: monotributo or exempt → with IVA and internal taxes; registered taxpayer → net plus internal taxes | A |
+| D-DOC-04 | A remito X creates debt at reception (D-PROC-04); a later invoice adjusts it | A |
+| D-DOC-05 | ARCA QR read without AI for the header; AI for the lines only with «Sugerencias con IA» enabled | A |
+| D-DOC-06 | Matching: supplier code → EAN → base catalog → name suggestion confirmed by a person; confirmed matches are remembered | A |
+| D-DOC-07 | Quantity format learned per supplier on the first confirmed load, editable (DOC-V06) | A |
+| D-DOC-08 | A shortage does not enter stock, lowers the debt and is recorded on the reception; with an order, it stays pending or closes with shortage (D-PROC-09) | A |
+| D-DOC-09 | Without a prior order, the load creates the purchase already issued and receives it in the same step | A |
+| D-DOC-10 | A product created from a document is active and unpublished, with supplier code and cost, listed in «Nuevos para revisar» | A |
+| D-DOC-11 | Supplier combos are mapped once to their components; stock receives the components | A |
+| D-DOC-12 | The photo is kept as a private attachment of the document | A |
+| D-DOC-13 | A repeated document is blocked by supplier + type + point of sale + number; the same photo warns | A |
+| D-DOC-14 | Order documents (nota de pedido, presupuesto, order image) load as an issued purchase order in stage E3 | A |
+| D-DOC-15 | No CAE validation against ARCA for now; a document printed without CAE or without QR is marked unauthorized | A |
+| D-DOC-16 | Ask the Owner what handwritten per-product numbers mean before reading them | A |
+| D-DOC-17 | An order with more than one document: the invoice fixes the debt (with a reason when it differs from what was received) and replaces the order's delivery notes; a debit note adds its amount; a credit note takes off its amount except what a return already took off; a document that would leave the order in the business's favour is refused until payments on account exist (D-PROC-06) | A |
+
+D-DOC-17 was asked separately the same day, on its own card: "¿Cómo cambia la deuda de una orden al cargar factura o nota de
+crédito?". The Owner picked "La factura fija la deuda", whose stated consequence was: "La deuda pasa a ser lo que dice la factura
+(con motivo si difiere de lo recibido) y reemplaza al remito. La NC baja la deuda, salvo lo que ya bajó una devolución." Refusing a
+saldo in the business's favour is an engineering choice within that ruling, pending payments on account.
+
+Limits: each stage (E0–E3 of the SSD §37.3) is implemented and verified in its own change; schema changes go through new
+migrations. D-DOC-05 does not choose an AI provider (that stays with D-ALTA-03 of SSD-CAT-ALTA-001). A decision does not prove
+implementation.

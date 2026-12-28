@@ -9,15 +9,18 @@ import {
   receptionMessage,
   suggestionItemsFrom,
   supplierBody,
+  supplierDocumentFrom,
   supplierProductPayload,
+  type Payables,
   type Purchase,
   type SuggestionGroup,
+  type SupplierDocument,
   type Supplier,
   type SupplierProduct,
 } from '~/utils/inventory';
 
-/** D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`, `/sugerencia`). */
-export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia';
+/** D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`, `/sugerencia`, `/a-pagar`). */
+export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar';
 
 export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   const url = new URL(request.url);
@@ -34,13 +37,16 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // OR-B4-052 (stage D1): a supplier's record and the products it provides; the purchase suggestion.
   const supplierId = tab === 'proveedores' ? url.searchParams.get('p') : null;
 
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion] = await Promise.all([
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
     composing || selectedId || supplierId ? settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')) : null,
     supplierId ? settle(apiRequest<SupplierProduct[]>(token, `/proveedores/${encodeURIComponent(supplierId)}/productos`)) : null,
     tab === 'sugerencia' ? settle(apiRequest<SuggestionGroup[]>(token, '/sugerencia-compra')) : null,
+    // D-PROC-05: the documents of the open order; D-PROC-20: what is owed, by due date.
+    selectedId ? settle(apiRequest<SupplierDocument[]>(token, `/compras/${encodeURIComponent(selectedId)}/documentos`)) : null,
+    tab === 'a-pagar' ? settle(apiRequest<Payables>(token, '/compras/a-pagar')) : null,
   ]);
   return data({
     available: purchases !== null && suppliers !== null,
@@ -53,6 +59,8 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     tab,
     supplierProducts: supplierProducts ?? [],
     suggestion: suggestion ?? [],
+    documents: documents ?? [],
+    payables,
     // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
     receiptKey: randomUUID(),
     products: (products ?? []).map((p) => ({
@@ -67,6 +75,18 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
 
 
 export type PurchasesActionData = { ok: boolean; message: string };
+
+/** PROC-V11: posts the document to its supplier; the message says when it is due. */
+async function createSupplierDocument(token: string, form: FormData) {
+  const parsed = supplierDocumentFrom(form);
+  if (!parsed.ok) return data<PurchasesActionData>({ ok: false, message: parsed.message }, { status: 400 });
+  const doc = await apiRequest<SupplierDocument>(token, `/proveedores/${encodeURIComponent(parsed.proveedorId)}/documentos`, {
+    method: 'POST',
+    body: JSON.stringify(parsed.body),
+  });
+  const due = (doc?.vencimiento ?? '').split('-').reverse().join('/');
+  return data<PurchasesActionData>({ ok: true, message: `Cargaste: ${doc?.etiqueta ?? 'el documento'}. Vence el ${due}.` });
+}
 
 export async function purchasesAction({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -161,6 +181,8 @@ export async function purchasesAction({ request }: ActionFunctionArgs) {
       });
       return data<PurchasesActionData>({ ok: true, message: receptionMessage(reception?.preciosARevisar) });
     }
+    // D-PROC-05 / PROC-V11: the supplier's invoice, delivery note or note, applied to this order.
+    if (intent === 'createDocument') return await createSupplierDocument(token, form);
     // D-PROC-09: cancel (draft, or issued with nothing received) or close with goods missing.
     if (intent === 'cancel' || intent === 'close') {
       const motivo = text('motivo');
