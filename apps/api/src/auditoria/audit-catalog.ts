@@ -38,6 +38,8 @@ export type AuditAction =
   // D-ALTA-08: «Sugerencias con IA».
   | 'NEGOCIO_IA'
   | 'CLIENTE_MAYORISTA'
+  | 'CLIENTE_BAJA'
+  | 'CLIENTE_REACTIVADO'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
   | 'PRODUCTO_DESACTIVADO'
@@ -133,6 +135,9 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   OFERTA_CREADA: { tema: 'precios', nombre: 'Creó una oferta' },
   OFERTA_TERMINADA: { tema: 'precios', nombre: 'Terminó una oferta' },
   CLIENTE_MAYORISTA: { tema: 'precios', nombre: 'Cambió si un cliente es mayorista' },
+  // SSD-CUS-001 D-CUS-01 A: a customer leaves the sale searches and keeps their history.
+  CLIENTE_BAJA: { tema: 'ventas', nombre: 'Dio de baja a un cliente' },
+  CLIENTE_REACTIVADO: { tema: 'ventas', nombre: 'Reactivó a un cliente' },
   NEGOCIO_DESCUENTOS_MEDIO_PAGO: {
     tema: 'precios',
     nombre: 'Cambió los descuentos por medio de pago',
