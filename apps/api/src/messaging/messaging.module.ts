@@ -17,6 +17,7 @@ import { CartModule } from '../cart/cart.module';
 import { EmailModule } from '../email/email.module';
 import { CustomerNoticesModule } from '../customer-notices/customer-notices.module';
 import { MessagingAlertsService } from './messaging-alerts.service';
+import { BuyerAlertsController } from './buyer-alerts.controller';
 import { MessagingInboxService } from './inbox.service';
 import { ScheduledMessagesSender } from './scheduled-messages.sender';
 import { MessagingInboxController } from './messaging-inbox.controller';
@@ -60,6 +61,8 @@ import { MessagingInboxController } from './messaging-inbox.controller';
     MessagingInboxController,
     // SSD-CRE-001 §7: the creator's side of the chats (App Cliente, buyer session).
     CreatorChatController,
+    // Owner 2026-12-28: one «Activar avisos» for all the buyer's stores (App Cliente, buyer session).
+    BuyerAlertsController,
   ],
   providers: [
     MessagingService,

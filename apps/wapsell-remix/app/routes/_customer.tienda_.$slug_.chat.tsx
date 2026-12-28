@@ -89,7 +89,7 @@ import { useLiveSource, useLiveUpdates, useTabVisible, useTypingNotifier } from 
 import { useStickToBottom } from '~/hooks/useStickToBottom';
 import { playChime, titleWithCount } from '~/utils/alerts';
 import { keepSlidOut, useWhenBackOnline } from '~/hooks/useRetry';
-import { ensurePushSubscription, storePushSettings } from '~/utils/push';
+import { ALERTS_CHANGED, askForAlerts, currentAlertsOffer, ensurePushSubscription, storePushSettings } from '~/utils/push';
 
 /**
  * Chat of the store customer with the Business — /tienda/:slug/chat (STORE-V1-04).
@@ -505,16 +505,20 @@ export default function CustomerChat() {
   const items = useMemo(() => chat.messages.map((m) => ({ id: m.id, mine: Boolean(m.mine) })), [chat.messages]);
   const { unseen, away, toBottom } = useStickToBottom(wall, items, { extraBelow: storeTyping || Boolean(pending) });
 
-  const submit = () => {
+  // `false` only when it goes by itself (back online): browsers ask only after a tap.
+  const submit = (byHand: unknown = true) => {
     if (!draft.trim() || sending) return;
     if (editing) {
       send.submit({ intent: 'edit', messageId: editing.id, content: draft }, { method: 'post' });
       return;
     }
     send.submit({ content: draft, clientMessageId, replyToMessageId: replyTo?.id ?? '' }, { method: 'post' });
+    // Owner 2026-12-28: «al primer uso» — the first message sent asks for the avisos, once. One
+    // yes is for all the buyer's stores (the API reaches them through any of their accounts).
+    if (byHand !== false && currentAlertsOffer() === 'banner') void askForAlerts(storePushSettings(store.slug));
   };
   // Paquete 1 F3: a message that did not go out goes by itself when the connection is back.
-  useWhenBackOnline(send.state === 'idle' && send.data?.ok === false && Boolean(draft.trim()), submit);
+  useWhenBackOnline(send.state === 'idle' && send.data?.ok === false && Boolean(draft.trim()), () => submit(false));
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape' && (editing || replyTo)) {
       if (editing) stopEdit();
@@ -1129,13 +1133,19 @@ function ReplyAlerts({ slug }: Readonly<{ slug: string }>) {
   const [state, setState] = useState<'unknown' | 'ask' | 'on' | 'blocked'>('unknown');
   useEffect(() => {
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
-    if (Notification.permission === 'granted') {
-      ensurePushSubscription(storePushSettings(slug))
-        .then((ok) => setState(ok ? 'on' : 'unknown'))
-        .catch(() => setState('unknown'));
-    } else {
-      setState(Notification.permission === 'denied' ? 'blocked' : 'ask');
-    }
+    const check = () => {
+      if (Notification.permission === 'granted') {
+        ensurePushSubscription(storePushSettings(slug))
+          .then((ok) => setState(ok ? 'on' : 'unknown'))
+          .catch(() => setState('unknown'));
+      } else {
+        setState(Notification.permission === 'denied' ? 'blocked' : 'ask');
+      }
+    };
+    check();
+    // Owner 2026-12-28: answered from the first message sent.
+    window.addEventListener(ALERTS_CHANGED, check);
+    return () => window.removeEventListener(ALERTS_CHANGED, check);
   }, [slug]);
   if (state === 'unknown' || state === 'blocked') return null;
   if (state === 'on') {
