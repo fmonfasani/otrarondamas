@@ -1,4 +1,4 @@
-import { DossierService } from './dossier.service';
+import { DossierService, dossierFileKind } from './dossier.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
 // The first visit to Mi legajo asks for the dossier and its state at once: both requests find no
@@ -41,5 +41,49 @@ describe('DossierService — first access from two requests at once', () => {
   it('still fails on any other error', async () => {
     const { dossiers } = service(jest.fn().mockRejectedValue(new Error('connection lost')));
     await expect(dossiers.getOrCreateForUser('u-1')).rejects.toThrow('connection lost');
+  });
+});
+
+// D-ORG-01 A: a dossier document is what its bytes say, not what the browser or its name says.
+describe('dossierFileKind', () => {
+  it('reads PDF, JPG and PNG from their first bytes', () => {
+    expect(dossierFileKind(Buffer.from('%PDF-1.7\n...'))).toBe('pdf');
+    expect(dossierFileKind(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]))).toBe('jpg');
+    expect(
+      dossierFileKind(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])),
+    ).toBe('png');
+  });
+
+  it('refuses anything else, however it is named', () => {
+    expect(dossierFileKind(Buffer.from('<html><script>alert(1)</script></html>'))).toBeNull();
+    expect(dossierFileKind(Buffer.from('PK\x03\x04'))).toBeNull();
+    expect(dossierFileKind(Buffer.alloc(0))).toBeNull();
+  });
+});
+
+describe('DossierService.uploadDocument — file type', () => {
+  it('refuses a page sent as a PDF before reading or writing anything', async () => {
+    const prisma = { legajo: { findUnique: jest.fn() }, documentoLegajo: { findFirst: jest.fn() } };
+    const dossiers = new DossierService(prisma as unknown as PrismaService, {} as never);
+    await expect(
+      dossiers.uploadDocument('l-1', { tipo: 'DNI', vencimiento: '2027-12-31' } as never, {
+        buffer: Buffer.from('<html></html>'),
+        originalname: 'dni.pdf',
+        mimetype: 'application/pdf',
+      }),
+    ).rejects.toThrow('Formato de archivo no permitido');
+    expect(prisma.legajo.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('refuses an upload with no file', async () => {
+    const prisma = { legajo: { findUnique: jest.fn() } };
+    const dossiers = new DossierService(prisma as unknown as PrismaService, {} as never);
+    await expect(
+      dossiers.uploadDocument(
+        'l-1',
+        { tipo: 'DNI', vencimiento: '2027-12-31' } as never,
+        undefined as never,
+      ),
+    ).rejects.toThrow('Formato de archivo no permitido');
   });
 });
