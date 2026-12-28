@@ -57,3 +57,7 @@ apps/api/legajos-storage/
 
 # Local git worktrees (never commit them: they become orphan submodules)
 worktrees/
+
+# Playwright purchase-flow run output (e2e-compras)
+apps/wapsell-remix/playwright-report-compras/
+apps/wapsell-remix/test-results/
