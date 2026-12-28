@@ -426,7 +426,7 @@ Con los eventos del §25 se mide: tiempo de la foto a confirmada, porcentaje de 
 
 ## 29. Seguridad y aislamiento multi-tenant
 
-Todo con `forCompany` y claves compuestas `[businessId, id]`. Las fotos tienen datos fiscales de terceros: se guardan privadas y se sirven con autorización, como las fotos de producto. A la IA va solo la imagen, sin el nombre del negocio (D-ALTA-08).
+Todo con `forCompany` y claves compuestas `[businessId, id]`. Las fotos tienen datos fiscales de terceros: se guardan privadas y se sirven con autorización, como las fotos de producto. A la IA va solo la imagen, tal cual: lo impreso en ella (razón social y CUIT del negocio, por ejemplo) también llega, y el panel lo avisa al activar «Sugerencias con IA». Wapsell no agrega otros datos del negocio a la consulta (D-ALTA-08). La comparación de modelos (D-ALTA-03) se corre en el servidor con `dist/src/ai/eval/compare-document-models.js`, que primero estima el costo.
 
 ## 30. Integridad transaccional y concurrencia
 

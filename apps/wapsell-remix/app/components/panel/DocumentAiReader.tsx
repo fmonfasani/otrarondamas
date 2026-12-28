@@ -55,8 +55,10 @@ export function DocumentAiReader({
     return (
       <div className="ws-doc-load__ai">
         <p className="ws-page__lead">
-          Con «Sugerencias con IA» los renglones se leen de la foto. La foto se manda a {status.proveedor === 'anthropic' ? 'Anthropic (Claude)' : 'el proveedor de IA'}{' '}
-          para leerla, sin el nombre del negocio. Incluye {status.cupo} lecturas por mes.
+          Con «Sugerencias con IA» los renglones se leen de la foto. La foto se manda tal cual a{' '}
+          {status.proveedor === 'anthropic' ? 'Anthropic (Claude)' : 'el proveedor de IA'} para leerla: también llega lo que tenga
+          impreso, como la razón social y el CUIT de tu negocio. Wapsell no le manda ningún otro dato tuyo. Incluye {status.cupo}{' '}
+          lecturas por mes.
         </p>
         {status.puedeCambiar ? (
           <toggler.Form method="post" action={ACTION}>
