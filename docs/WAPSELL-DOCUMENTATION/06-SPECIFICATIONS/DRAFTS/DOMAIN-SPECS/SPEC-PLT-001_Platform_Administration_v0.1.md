@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-PLT-001. El archivo conserva el nombre `SPEC-PLT-001_Platform_Administration_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-PLT-01..09 **PENDIENTES** (§37.2), salvo D-PLT-03, **APROBADA** por el Owner el 2026-12-26 con la opción B (planes modelados ya, §37.2). Heredadas como aprobadas: OR-B4-020, OR-B4-038 (primera etapa: solo lectura y agregados), OR-B4-039 (alta de negocios desde la plataforma), OR-B4-040 (salud, actividad, uso de funciones y auditoría de plataforma), OR-B4-042 (alta solo con MFA), OR-B4-060 C3 (Pedidos a Wapsell, Owner 2026-12-03), ADR-IDN-014 (negocio interno) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-PLT-01..09 **APROBADAS** (§37.2): D-PLT-03 B el 2026-12-26 (planes modelados ya) y las demás con la opción sugerida el 2026-12-28; ninguna implementada todavía, salvo lo que ya hizo D-PLT-03. Heredadas como aprobadas: OR-B4-020, OR-B4-038 (primera etapa: solo lectura y agregados), OR-B4-039 (alta de negocios desde la plataforma), OR-B4-040 (salud, actividad, uso de funciones y auditoría de plataforma), OR-B4-042 (alta solo con MFA), OR-B4-060 C3 (Pedidos a Wapsell, Owner 2026-12-03), ADR-IDN-014 (negocio interno) |
 | Fecha | 2026-12-19 |
 | Dominio | Platform Administration |
 | Se usa en | **Plataforma** (`/:lang/platform-admin/*`, 28 rutas) y, del lado del negocio, Pedidos a Wapsell |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 16 secciones cortas: planes, suscripciones, entitlements, provisioning y acceso de soporte |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (acceso por lista de emails, métricas y salud, alta con MFA, roles diseñados por negocio, sistema de diseño, Pedidos a Wapsell, Gestión de Desarrollo; no hay planes ni suscripciones), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-PLT-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-PLT con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -550,19 +551,19 @@ Solo agregados; el negocio interno fuera de métricas.
 
 Heredadas: OR-B4-020, 038, 039, 040, 042, 060 C3; ADR-IDN-014.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-PLT-01 | ¿Entrar a la plataforma pide MFA? | Sí, para todo `/platform-admin` | Solo para escribir | Como hoy (solo para crear negocios) | **A** |
-| D-PLT-02 | ¿Cómo se da acceso al equipo? | Como hoy, lista de emails, mientras el equipo sea chico | Roles de plataforma en la base (lectura, soporte, administración) | — | **A** |
+| D-PLT-01 | ¿Entrar a la plataforma pide MFA? | Sí, para todo `/platform-admin` | Solo para escribir | Como hoy (solo para crear negocios) | **A — APROBADA 2026-12-28** |
+| D-PLT-02 | ¿Cómo se da acceso al equipo? | Como hoy, lista de emails, mientras el equipo sea chico | Roles de plataforma en la base (lectura, soporte, administración) | — | **A — APROBADA 2026-12-28** |
 | D-PLT-03 | ¿Planes y suscripciones? | Un plan único gratis hasta tener precios; las tablas se crean cuando se cobre | Modelarlos ya | — | **A** · **APROBADA B** por el Owner el 2026-12-26 (ver abajo) |
-| D-PLT-04 | ¿Soporte puede ver datos de un negocio? | No, como hoy, hasta que haga falta; si se abre, con motivo, alcance, aprobación del Owner y expiración | Abrir acceso temporal ya | — | **A** |
-| D-PLT-05 | ¿Dónde vive Gestión de Desarrollo? | Submódulo de Plataforma con su propia spec en `docs/` | Dominio aparte en el backlog | — | **A** |
-| D-PLT-06 | ¿Cómo se suspende un negocio? | Desde el detalle, con motivo y auditoría, como comando a TEN (D-TEN-01) | No se suspende | — | **A** |
-| D-PLT-07 | ¿Métricas al vuelo o guardadas? | Al vuelo, como hoy, mientras haya pocos negocios | Fotos diarias | — | **A** |
-| D-PLT-08 | ¿Quién factura la suscripción? | Billing con el CUIT de Wapsell desde el negocio interno | Un proveedor externo | — | **A** |
-| D-PLT-09 | ¿Se audita la publicación del diseño? | Sí, con una acción `PLATFORM_DISENO_PUBLICADO` en la auditoría de plataforma | No | — | **A** |
+| D-PLT-04 | ¿Soporte puede ver datos de un negocio? | No, como hoy, hasta que haga falta; si se abre, con motivo, alcance, aprobación del Owner y expiración | Abrir acceso temporal ya | — | **A — APROBADA 2026-12-28** |
+| D-PLT-05 | ¿Dónde vive Gestión de Desarrollo? | Submódulo de Plataforma con su propia spec en `docs/` | Dominio aparte en el backlog | — | **A — APROBADA 2026-12-28** |
+| D-PLT-06 | ¿Cómo se suspende un negocio? | Desde el detalle, con motivo y auditoría, como comando a TEN (D-TEN-01) | No se suspende | — | **A — APROBADA 2026-12-28** |
+| D-PLT-07 | ¿Métricas al vuelo o guardadas? | Al vuelo, como hoy, mientras haya pocos negocios | Fotos diarias | — | **A — APROBADA 2026-12-28** |
+| D-PLT-08 | ¿Quién factura la suscripción? | Billing con el CUIT de Wapsell desde el negocio interno | Un proveedor externo | — | **A — APROBADA 2026-12-28** |
+| D-PLT-09 | ¿Se audita la publicación del diseño? | Sí, con una acción `PLATFORM_DISENO_PUBLICADO` en la auditoría de plataforma | No | — | **A — APROBADA 2026-12-28** |
 
 **D-PLT-03, decisión del Owner del 2026-12-26** (chat de trabajo: «Quiero hacer 4 planes de wapsell… nombres bien LATAM», nombres y precios elegidos en la misma conversación). Cuatro planes; cada uno suma locales y servicios al anterior:
 

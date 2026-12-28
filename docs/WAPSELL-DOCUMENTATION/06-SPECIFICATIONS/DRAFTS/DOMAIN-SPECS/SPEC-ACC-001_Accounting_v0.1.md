@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-ACC-001. El archivo conserva el nombre `SPEC-ACC-001_Accounting_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-ACC-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-015 (un solo plan de cuentas por negocio, sin mayor paralelo), ADR-013 (contrato de eventos), D-SAL-11 C, SSD-PROC-001 v0.3 (decisiones de Compras aprobadas el 2026-12-19; este SSD no toca Compras) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-ACC-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-015 (un solo plan de cuentas por negocio, sin mayor paralelo), ADR-013 (contrato de eventos), D-SAL-11 C, SSD-PROC-001 v0.3 (decisiones de Compras aprobadas el 2026-12-19; este SSD no toca Compras) |
 | Fecha | 2026-12-19 |
 | Dominio | Accounting |
 | Se usa en | **Panel** (PROPUESTO); hoy no hay pantallas |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (plan de cuentas, período, asiento, línea, regla de imputación, saldo del mayor) |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (no hay contabilidad; cuenta corriente de clientes en el schema sin código; los hechos que alimentarían los asientos ya existen en Ventas, Caja, Compras y Pagos), 4 vistas propuestas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-ACC-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-ACC con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -515,19 +516,19 @@ No hay pruebas contables (EXISTENTE). PROPUESTO: cuadre de asientos, idempotenci
 
 Heredadas: ADR-013, ADR-015; D-SAL-11 C.
 
-Nuevas, **PENDIENTES** (a validar con el contador):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC) (las de Contabilidad, a validar con el contador). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-ACC-01 | ¿Por dónde empezar? | Exportaciones mensuales para el contador (ventas, compras, cobros, pagos, caja) | Contabilidad general completa | Nada todavía | **A** |
-| D-ACC-02 | ¿Qué plan de cuentas? | Plan modelo para comercio minorista, editable por el contador | En blanco | — | **A** |
-| D-ACC-03 | ¿Cómo nacen los asientos? | Automáticos desde hechos confirmados: lote diario leyendo tablas y, con el outbox de D2, por evento | Carga manual | Solo exportación | **A** |
-| D-ACC-04 | ¿Qué hacemos con la cuenta corriente sin código? | Retirar `Deuda`, `CuentaCorriente`, `AplicacionPago` y `DeudaCobro`, y mostrar la deuda del cliente como la suma de sus ventas con saldo | Implementar una cuenta corriente con límite | Dejarlas | **A** |
-| D-ACC-05 | ¿Cierre de período? | Mensual, con bloqueo y reapertura con motivo por el Owner | Sin cierre | — | **A** |
-| D-ACC-06 | ¿Moneda? | Solo pesos | Varias monedas | — | **A** |
-| D-ACC-07 | ¿Quién accede? | Owner y un rol de solo lectura para el contador externo | Solo el Owner, que le manda los archivos | — | **A** |
-| D-ACC-08 | ¿Se cargan los datos fiscales de la factura de compra? | Sí: tipo, punto de venta, número e IVA discriminado, en Compras | No | — | **A** (decisión de Compras; acá solo se pide) |
-| D-ACC-09 | ¿En qué formato se exporta? | CSV genérico documentado primero | Integración directa con un sistema contable | — | **A** |
+| D-ACC-01 | ¿Por dónde empezar? | Exportaciones mensuales para el contador (ventas, compras, cobros, pagos, caja) | Contabilidad general completa | Nada todavía | **A — APROBADA 2026-12-28** |
+| D-ACC-02 | ¿Qué plan de cuentas? | Plan modelo para comercio minorista, editable por el contador | En blanco | — | **A — APROBADA 2026-12-28** |
+| D-ACC-03 | ¿Cómo nacen los asientos? | Automáticos desde hechos confirmados: lote diario leyendo tablas y, con el outbox de D2, por evento | Carga manual | Solo exportación | **A — APROBADA 2026-12-28** |
+| D-ACC-04 | ¿Qué hacemos con la cuenta corriente sin código? | Retirar `Deuda`, `CuentaCorriente`, `AplicacionPago` y `DeudaCobro`, y mostrar la deuda del cliente como la suma de sus ventas con saldo | Implementar una cuenta corriente con límite | Dejarlas | **A — APROBADA 2026-12-28** |
+| D-ACC-05 | ¿Cierre de período? | Mensual, con bloqueo y reapertura con motivo por el Owner | Sin cierre | — | **A — APROBADA 2026-12-28** |
+| D-ACC-06 | ¿Moneda? | Solo pesos | Varias monedas | — | **A — APROBADA 2026-12-28** |
+| D-ACC-07 | ¿Quién accede? | Owner y un rol de solo lectura para el contador externo | Solo el Owner, que le manda los archivos | — | **A — APROBADA 2026-12-28** |
+| D-ACC-08 | ¿Se cargan los datos fiscales de la factura de compra? | Sí: tipo, punto de venta, número e IVA discriminado, en Compras | No | — | **A — APROBADA 2026-12-28** (decisión de Compras; acá solo se pide) |
+| D-ACC-09 | ¿En qué formato se exporta? | CSV genérico documentado primero | Integración directa con un sistema contable | — | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

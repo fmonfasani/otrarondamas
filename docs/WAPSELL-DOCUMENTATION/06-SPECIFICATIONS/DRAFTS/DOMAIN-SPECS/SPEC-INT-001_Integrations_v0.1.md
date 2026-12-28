@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-INT-001. El archivo conserva el nombre `SPEC-INT-001_Integrations_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-INT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-032 y OR-B4-033 (cuenta de Mercado Pago del negocio, solo el Owner), OR-B4-055 (todo pedido online se paga antes de existir), ADR-015 (adaptador ARCA en Integraciones), ADR-013 (contrato de eventos), D-SAL-11 C |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-INT-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: OR-B4-032 y OR-B4-033 (cuenta de Mercado Pago del negocio, solo el Owner), OR-B4-055 (todo pedido online se paga antes de existir), ADR-015 (adaptador ARCA en Integraciones), ADR-013 (contrato de eventos), D-SAL-11 C |
 | Fecha | 2026-12-19 |
 | Dominio | Integrations |
 | Se usa en | **Panel** (Cobros: conectar Mercado Pago y CUIT) y, por debajo, PAY, BIL, IAM, TEN y avisos por correo |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (IntegrationConnection, CredentialReference, WebhookEndpoint, IntegrationMessage, SyncJob, MappingProfile) |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (Mercado Pago con OAuth, tokens cifrados y webhook firmado; ARCA con WSAA, constancia y padrón A13; correo con tres proveedores en cascada; Google; Georef; SMS y notificaciones diferidos; Kafka sin uso; once tareas con temporizador propio), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-INT-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-INT con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -556,19 +557,19 @@ Hoy: logs estructurados (`mercadopago.connected`, `mercadopago.disconnected`, `m
 
 Heredadas: OR-B4-032, 033, 055, 058; ADR-013, ADR-015; D-SAL-11 C.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Todas, con la A», 2026-12-28 16:34 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-INT-01 | ¿Dónde viven las conexiones? | Tabla `ConexionIntegracion` con índice único por proveedor y cuenta externa | Seguir en `configuracion` | — | **A** |
-| D-INT-02 | ¿Cómo se rota la clave de cifrado de Mercado Pago? | Versión de clave en el texto cifrado (`v1`, `v2`) y re-cifrado en segundo plano | No se rota | — | **A** |
-| D-INT-03 | ¿Las tareas programadas? | Pasar al worker común de D2 con reintentos e incidentes | Seguir con temporizadores | Cron del sistema operativo | **A** |
-| D-INT-04 | ¿Se guardan los avisos recibidos? | Sí: guardar, responder enseguida y procesar una vez con reintentos | Como hoy (procesar en la misma llamada) | — | **A** |
-| D-INT-05 | ¿Salud de conectores? | Pantalla en Plataforma con último éxito, errores y latencia | Solo logs | — | **A** |
-| D-INT-06 | ¿Qué hacemos con SMS y notificaciones diferidos? | Retirarlos del repositorio y escribirlos cuando se pidan | Arreglar las dependencias y montarlos | Dejarlos comentados | **A** |
-| D-INT-07 | ¿Y con `kafka/`? | Retirarlo: el outbox de D2 cubre los eventos | Usarlo | — | **A** |
-| D-INT-08 | ¿Quién escribe el cliente WSFEv1? | Integraciones, sobre `ArcaWsaa`, con contratos para Billing | Billing directamente | Proveedor externo | **A** |
-| D-INT-09 | ¿Se audita conectar y desconectar Mercado Pago? | Sí, en la auditoría del negocio | Solo logs | — | **A** |
+| D-INT-01 | ¿Dónde viven las conexiones? | Tabla `ConexionIntegracion` con índice único por proveedor y cuenta externa | Seguir en `configuracion` | — | **A — APROBADA 2026-12-28** |
+| D-INT-02 | ¿Cómo se rota la clave de cifrado de Mercado Pago? | Versión de clave en el texto cifrado (`v1`, `v2`) y re-cifrado en segundo plano | No se rota | — | **A — APROBADA 2026-12-28** |
+| D-INT-03 | ¿Las tareas programadas? | Pasar al worker común de D2 con reintentos e incidentes | Seguir con temporizadores | Cron del sistema operativo | **A — APROBADA 2026-12-28** |
+| D-INT-04 | ¿Se guardan los avisos recibidos? | Sí: guardar, responder enseguida y procesar una vez con reintentos | Como hoy (procesar en la misma llamada) | — | **A — APROBADA 2026-12-28** |
+| D-INT-05 | ¿Salud de conectores? | Pantalla en Plataforma con último éxito, errores y latencia | Solo logs | — | **A — APROBADA 2026-12-28** |
+| D-INT-06 | ¿Qué hacemos con SMS y notificaciones diferidos? | Retirarlos del repositorio y escribirlos cuando se pidan | Arreglar las dependencias y montarlos | Dejarlos comentados | **A — APROBADA 2026-12-28** |
+| D-INT-07 | ¿Y con `kafka/`? | Retirarlo: el outbox de D2 cubre los eventos | Usarlo | — | **A — APROBADA 2026-12-28** |
+| D-INT-08 | ¿Quién escribe el cliente WSFEv1? | Integraciones, sobre `ArcaWsaa`, con contratos para Billing | Billing directamente | Proveedor externo | **A — APROBADA 2026-12-28** |
+| D-INT-09 | ¿Se audita conectar y desconectar Mercado Pago? | Sí, en la auditoría del negocio | Solo logs | — | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 
