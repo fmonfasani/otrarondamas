@@ -111,3 +111,41 @@ const METHOD_LABELS: Record<string, string> = {
   tarjeta_credito: 'Tarjeta de crédito',
 };
 export const methodName = (medio: string) => METHOD_LABELS[medio] ?? medio;
+
+/** A cell for Excel in Spanish: quoted, and never read as a formula (leading = + - @). */
+function csvCell(value: string | number): string {
+  const text = typeof value === 'number' ? csvNumber(value) : value;
+  const safe = typeof value === 'string' && /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/** 1234.5 → "1234,50": Excel in Spanish reads the comma as the decimal mark. */
+const csvNumber = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ','));
+
+/**
+ * SSD-RPT-001 D-RPT-04 A: the period's summary as CSV, for whoever sees Reportes. «;» and UTF-8
+ * with BOM, like the audit trail's download, so Excel in Spanish opens it as columns.
+ */
+export function summaryCsv(report: ReportSummary): string {
+  const rows: Array<Array<string | number>> = [
+    ['Resumen', `${report.desde} a ${report.hasta}`],
+    ['Vendido', report.vendido],
+    ['Devoluciones', report.devoluciones],
+    ['Neto', report.neto],
+    ['Operaciones', report.operaciones],
+    ['Ticket promedio', report.ticketPromedio],
+    [],
+    ['Día', 'Vendido', 'Devoluciones', 'Neto'],
+    ...report.porDia.map((d) => [d.dia, d.vendido, d.devoluciones, d.neto]),
+    [],
+    ['Canal', 'Operaciones', 'Vendido'],
+    ...report.porCanal.map((c) => [c.canal, c.operaciones, c.vendido]),
+    [],
+    ['Medio de pago', 'Monto'],
+    ...report.porMedio.map((m) => [methodName(m.medio), m.monto]),
+    [],
+    ['Producto', 'Cantidad', 'Vendido'],
+    ...report.productos.map((p) => [p.nombre, p.cantidad, p.vendido]),
+  ];
+  return '\uFEFF' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+}

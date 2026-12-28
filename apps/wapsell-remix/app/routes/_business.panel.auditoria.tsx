@@ -3,7 +3,7 @@ import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { loadAuditPage } from '~/services/audit.server';
 import { auditQuery, hasFilters } from '~/utils/audit';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { AuditEntries, AuditPager } from '~/components/panel/AuditEntries';
 
 export const meta: MetaFunction = () => [{ title: 'Auditoría · Wapsell' }];
@@ -25,27 +25,22 @@ export default function Auditoria() {
   const pageHref = (page: number) => `?${auditQuery(search, { page: String(page) })}`;
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">REPORTES</p>
-          <h1 className="ws-page__title">Auditoría</h1>
-          <p className="ws-page__lead">
-            {list?.todo
-              ? 'Quién hizo qué en el negocio y qué cambió. Nada de esto se puede editar ni borrar.'
-              : 'Lo que hiciste vos en el negocio y qué cambió. El Owner ve los movimientos de todo el equipo.'}
-          </p>
-        </div>
-        {list?.todo && (
-          <a
-            className="ws-button ws-button--outline ws-button--auto"
-            href={`${base}/exportar?${auditQuery(search)}`}
-            download
-          >
-            Descargar CSV
-          </a>
-        )}
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="REPORTES"
+        title="Auditoría"
+        lead={
+          list?.todo
+            ? 'Quién hizo qué en el negocio y qué cambió. Nada de esto se puede editar ni borrar.'
+            : 'Lo que hiciste vos en el negocio y qué cambió. El Owner ve los movimientos de todo el equipo.'
+        }
+        action={
+          list?.todo ? (
+            <a className="ws-button ws-button--outline ws-button--auto" href={`${base}/exportar?${auditQuery(search)}`} download>
+              Descargar CSV
+            </a>
+          ) : undefined
+        }
+      />
 
       <Form method="get" className="ws-audit-filters" aria-label="Filtrar movimientos">
         <label className="ws-field">
