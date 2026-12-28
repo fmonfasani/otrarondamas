@@ -17,6 +17,12 @@ export interface StockRow {
   stockMinimo: number;
   stockBajo: boolean;
 }
+
+/** D-INV-08: the Stock screen's counts, over every product the search returns (not one page). */
+export function stockCounts(rows: ReadonlyArray<Pick<StockRow, 'stockTotal'>>): { productos: number; sinStock: number } {
+  return { productos: rows.length, sinStock: rows.filter((row) => row.stockTotal <= 0).length };
+}
+
 export interface Batch {
   id: string;
   numeroLote: string;

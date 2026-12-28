@@ -12,6 +12,7 @@ import {
   purchaseItemsFrom,
   receiptItemsFrom,
   receptionMessage,
+  stockCounts,
   suggestedBatchNumber,
 } from '../app/utils/inventory';
 
@@ -93,6 +94,15 @@ describe('inventory helpers', () => {
     expect(expiryLabel(null, now)).toEqual({ label: 'Sin vencimiento', tone: 'muted' });
     expect(pendingOf({ id: 'i', productoId: 'p', cantidadPedida: '10', cantidadRecibida: '4', costoUnitario: '1' })).toBe(6);
     expect(suggestedBatchNumber({ id: 'ab12cd34-0000', RecepcionCompra: [{ id: 'r', createdAt: '' }] })).toBe('CAB12CD-2');
+  });
+});
+
+describe('stock screen counts (D-INV-08)', () => {
+  it('counts every product of the search and those at zero, not only one page', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ stockTotal: i < 4 ? 0 : i }));
+    expect(stockCounts(rows)).toEqual({ productos: 30, sinStock: 4 });
+    expect(stockCounts([{ stockTotal: -1 }])).toEqual({ productos: 1, sinStock: 1 });
+    expect(stockCounts([])).toEqual({ productos: 0, sinStock: 0 });
   });
 });
 
