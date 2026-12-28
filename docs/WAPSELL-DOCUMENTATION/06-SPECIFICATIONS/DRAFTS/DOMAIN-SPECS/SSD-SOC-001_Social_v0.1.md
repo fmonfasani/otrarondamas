@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-SOC-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-SOC-01..09 **PENDIENTES** (§37.2). Hereda como aprobadas D-RED-01 (Comunidad como área separada), 04, 05, 07 (solo fotos), 08, 11 (denuncia + revisión de plataforma) |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-SOC-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobadas D-RED-01 (Comunidad como área separada), 04, 05, 07 (solo fotos), 08, 11 (denuncia + revisión de plataforma) |
 | Fecha | 2026-12-21 |
 | Módulo | N6 `social` (nuevo) |
 | Se usa en | **App Cliente** (área Comunidad de la persona) y, si se aprueba D-SOC-02, **Panel** (ítem Red, tab Publicaciones). Moderación en la consola de plataforma |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **No hay código AS-IS de Social**: seguir, publicar, comentar y fueguitos son TO-BE. La única «reacción» que existe es la de los mensajes del chat |
+| 0.2 | 2026-12-28 | El Owner aprueba D-SOC con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 B, 09 B. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -161,7 +162,7 @@ No hay Social. Lo verificado en `a4a2ebd`:
 
 | ID | Regla | Estado |
 |---|---|---|
-| BR-SOC-001 | Solo publica y comenta una persona con perfil PUBLICO, ACTIVO y 18 años (D-SOC-01) | PENDIENTE |
+| BR-SOC-001 | Solo publica y comenta una persona con perfil PUBLICO, ACTIVO y 18 años (D-SOC-01) | PROPUESTO (D-SOC-01 A, aprobada 2026-12-28) |
 | BR-SOC-002 | Una publicación lleva 1 a 4 fotos, cada una hasta 5 MB, JPEG, PNG o WebP; sin datos de ubicación (EXIF) | PROPUESTO |
 | BR-SOC-003 | Texto hasta 1.000 caracteres; comentario hasta 300 | PROPUESTO |
 | BR-SOC-004 | Una etiqueta solo apunta a un producto publicado; si se despublica, la etiqueta deja de mostrarse | PROPUESTO |
@@ -170,7 +171,7 @@ No hay Social. Lo verificado en `a4a2ebd`:
 | BR-SOC-007 | El autor borra sus publicaciones y comentarios, y los comentarios en sus publicaciones | PROPUESTO |
 | BR-SOC-008 | Una persona denuncia cada cosa una sola vez | PROPUESTO |
 | BR-SOC-009 | La plataforma oculta con motivo de 10 a 500 caracteres; el autor recibe el aviso | PROPUESTO (D-RED-11) |
-| BR-SOC-010 | Las listas de seguidores no son públicas: solo los contadores (D-SOC-07) | PENDIENTE |
+| BR-SOC-010 | Las listas de seguidores no son públicas: solo los contadores (D-SOC-07) | PROPUESTO (D-SOC-07 A, aprobada 2026-12-28) |
 | BR-SOC-011 | Límites: 20 publicaciones y 200 comentarios por persona por día | PROPUESTO |
 
 ## 17. Validaciones y excepciones
@@ -233,7 +234,7 @@ classDiagram
 |---|---|---|---|
 | `Follow` | P (del seguidor) | RLS `app.user_id`; contadores por lector público | PROPUESTO |
 | `Post`, `PostPhoto`, `PostTag` | P (del autor); N si es de un comercio (D-SOC-02) | RLS del dueño; lectura pública por puerto | PROPUESTO |
-| `Comment`, `Fire` | P (del autor) | Sugerido: política OR por autor o dueño de la publicación (D-SOC-09 B) | PENDIENTE (D-SOC-09) |
+| `Comment`, `Fire` | P (del autor) | Sugerido: política OR por autor o dueño de la publicación (D-SOC-09 B) | PROPUESTO (D-SOC-09 B, aprobada 2026-12-28) |
 | `Report` | P (del denunciante) | RLS `app.user_id`; la plataforma lee por la consola | PROPUESTO |
 
 ## 20. ERD y diccionario de datos
@@ -606,19 +607,19 @@ Fotos sin EXIF; publicaciones borradas se eliminan del disco a los 30 días.
 
 Heredadas y aprobadas: D-RED-01 A, 04, 05, **07 A** (solo fotos), 08, **11 A**.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-SOC-01 | ¿Desde qué edad se publica y comenta? | A) 18 años, como creadores y candidatos · B) 13 años | **A** (no hay protecciones para menores) |
-| D-SOC-02 | ¿Los comercios publican? | A) Sí, desde el panel con `SOCIAL_PUBLISH` · B) Solo personas | **A** (el plan prevé seguir comercios) |
-| D-SOC-03 | ¿Orden del feed? | A) Cronológico de seguidos · B) Algorítmico | **A** |
-| D-SOC-04 | ¿Qué se etiqueta? | A) Productos publicados de cualquier tienda; sin atribución salvo código del creador · B) Solo productos de tiendas con acuerdo | **A** |
-| D-SOC-05 | ¿Dónde se guardan las fotos? | A) Mismo disco y pipeline que las fotos de producto, con límites · B) Esperar almacenamiento externo | **A** con NFR-SOC-03 |
-| D-SOC-06 | ¿Comentarios en el MVP? | A) Sí, con borrado por el autor de la publicación · B) No | **A** |
-| D-SOC-07 | ¿Listas de seguidores públicas? | A) Solo contadores · B) Listas completas | **A** |
-| D-SOC-08 | ¿Ocultar automático por denuncias? | A) Oculta solo a la 3.ª denuncia de personas distintas, hasta la revisión · B) Solo manual | **B**: A se puede usar para tapar a alguien |
-| D-SOC-09 | Comentarios y fueguitos son de su autor, pero el dueño de la publicación los borra: ¿cómo con RLS? | A) Tablas P del autor; el borrado del dueño va por el servicio con el cliente de sistema en la lista permitida · B) Política OR por autor o dueño de la publicación | **B**: se ve en la base y no depende de la lista |
+| D-SOC-01 | ¿Desde qué edad se publica y comenta? | A) 18 años, como creadores y candidatos · B) 13 años | **A — APROBADA 2026-12-28** (no hay protecciones para menores) |
+| D-SOC-02 | ¿Los comercios publican? | A) Sí, desde el panel con `SOCIAL_PUBLISH` · B) Solo personas | **A — APROBADA 2026-12-28** (el plan prevé seguir comercios) |
+| D-SOC-03 | ¿Orden del feed? | A) Cronológico de seguidos · B) Algorítmico | **A — APROBADA 2026-12-28** |
+| D-SOC-04 | ¿Qué se etiqueta? | A) Productos publicados de cualquier tienda; sin atribución salvo código del creador · B) Solo productos de tiendas con acuerdo | **A — APROBADA 2026-12-28** |
+| D-SOC-05 | ¿Dónde se guardan las fotos? | A) Mismo disco y pipeline que las fotos de producto, con límites · B) Esperar almacenamiento externo | **A — APROBADA 2026-12-28** con NFR-SOC-03 |
+| D-SOC-06 | ¿Comentarios en el MVP? | A) Sí, con borrado por el autor de la publicación · B) No | **A — APROBADA 2026-12-28** |
+| D-SOC-07 | ¿Listas de seguidores públicas? | A) Solo contadores · B) Listas completas | **A — APROBADA 2026-12-28** |
+| D-SOC-08 | ¿Ocultar automático por denuncias? | A) Oculta solo a la 3.ª denuncia de personas distintas, hasta la revisión · B) Solo manual | **B — APROBADA 2026-12-28**: A se puede usar para tapar a alguien |
+| D-SOC-09 | Comentarios y fueguitos son de su autor, pero el dueño de la publicación los borra: ¿cómo con RLS? | A) Tablas P del autor; el borrado del dueño va por el servicio con el cliente de sistema en la lista permitida · B) Política OR por autor o dueño de la publicación | **B — APROBADA 2026-12-28**: se ve en la base y no depende de la lista |
 
 ## 38. Matriz de trazabilidad
 

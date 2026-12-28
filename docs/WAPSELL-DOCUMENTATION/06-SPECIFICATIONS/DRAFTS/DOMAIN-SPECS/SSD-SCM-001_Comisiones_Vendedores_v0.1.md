@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-SCM-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-SCM-01..08 **PENDIENTES** (§37.2). Hereda como aprobada D-RED-10 A (base: venta cerrada neta de anulaciones) |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-SCM-01..08 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobada D-RED-10 A (base: venta cerrada neta de anulaciones) |
 | Fecha | 2026-12-21 |
 | Módulo | N9 `seller-commissions` (nuevo, del ERP) |
 | Se usa en | **Panel**: ítem Colaboradores (tabs propuestas Comisiones y Mis comisiones) |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, directamente con las 40 secciones. **No hay código AS-IS del módulo**: todo lo que define es TO-BE, apoyado en ventas, anulaciones, devoluciones y familias que sí existen |
+| 0.2 | 2026-12-28 | El Owner aprueba D-SCM con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -174,13 +175,13 @@ Hoy el dueño calcula a mano: filtra el listado por vendedor y suma.
 | ID | Regla | Estado |
 |---|---|---|
 | BR-SCM-001 | La base es la venta cerrada, neta de anulaciones (D-RED-10 A) | PROPUESTO (decisión aprobada) |
-| BR-SCM-002 | La base de una línea es `cantidad × precioUnitario − descuentoItem`, prorrateando el descuento general de la venta; no incluye `costoEnvio` (D-SCM-04) | PENDIENTE |
-| BR-SCM-003 | La regla por familia gana sobre la regla general del vendedor | PENDIENTE (D-SCM-02) |
+| BR-SCM-002 | La base de una línea es `cantidad × precioUnitario − descuentoItem`, prorrateando el descuento general de la venta; no incluye `costoEnvio` (D-SCM-04) | PROPUESTO (D-SCM-04 A, aprobada 2026-12-28) |
+| BR-SCM-003 | La regla por familia gana sobre la regla general del vendedor | PROPUESTO (D-SCM-02 A, aprobada 2026-12-28) |
 | BR-SCM-004 | El porcentaje es de 0 a 100 con dos decimales; las reglas de un vendedor no se superponen en fechas | PROPUESTO |
 | BR-SCM-005 | Se usa la regla vigente en la **fecha de la venta**, no la de hoy | PROPUESTO |
 | BR-SCM-006 | Una venta genera sus asientos una sola vez (único por venta y línea) | PROPUESTO |
 | BR-SCM-007 | Un período cerrado no recibe asientos: una anulación o devolución tardía genera su negativo en el período abierto | PROPUESTO |
-| BR-SCM-008 | La devolución resta en proporción a lo devuelto de cada línea | PENDIENTE (D-SCM-03) |
+| BR-SCM-008 | La devolución resta en proporción a lo devuelto de cada línea | PROPUESTO (D-SCM-03 A, aprobada 2026-12-28) |
 | BR-SCM-009 | El vendedor solo ve sus propios asientos | PROPUESTO |
 | BR-SCM-010 | Comisiones nunca escribe en `Venta`, `VentaItem`, `Pago` ni `MovimientoCaja` | PROPUESTO |
 | BR-SCM-011 | Un vendedor dado de baja conserva sus asientos; no recibe nuevos | PROPUESTO |
@@ -586,18 +587,18 @@ Las comisiones de una persona son dato del negocio y sensible: solo `COMMISSIONS
 
 Heredada y aprobada: **D-RED-10 A**, base = venta cerrada neta de anulaciones.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-SCM-01 | ¿Quién cobra la comisión de una venta nacida de un pedido? Hoy queda a nombre de quien marca ENTREGADO, y `Pedido.usuarioId` tampoco sirve: lo pisa cada cambio de estado | A) Los pedidos no generan comisión: los vendió la tienda, no una persona · B) Quien marca ENTREGADO, como queda hoy · C) Guardar quién aceptó el pedido (campo nuevo) y acreditarle a esa persona | **A**: el repartidor no vendió, y C agrega un campo al pedido por un caso poco claro |
-| D-SCM-02 | ¿Cómo se definen los porcentajes? | A) Por vendedor, con excepciones por familia · B) Solo por vendedor · C) Escalas por volumen mensual | **A** (lo pide la historia E1b.1) |
-| D-SCM-03 | ¿Las devoluciones restan? | A) Sí, en proporción, en el mes en que se procesan · B) No | **A** |
-| D-SCM-04 | ¿Qué monto es la base? | A) Línea neta de descuentos, con el descuento general prorrateado, sin envío · B) Total de la venta con envío · C) Margen | **A** (D-RED-10 descarta el margen) |
-| D-SCM-05 | ¿Desde cuándo se calcula al activar el módulo? | A) Desde el mes que elija el dueño, sin recalcular historia · B) Siempre desde el inicio | **A** |
-| D-SCM-06 | ¿Wapsell paga o registra? | A) Solo registra «liquidado» con fecha y referencia, sin tocar Caja · B) Genera un egreso de caja | **A**: la caja es de efectivo del turno, y el pago suele ser por transferencia |
-| D-SCM-07 | ¿Dónde viven las pantallas? | A) Tabs en Colaboradores · B) Tab en Reportes · C) Ítem nuevo | **A** |
-| D-SCM-08 | ¿Qué permisos? | A) `COMMISSIONS_VIEW_OWN`, `COMMISSIONS_VIEW`, `COMMISSIONS_MANAGE` · B) Reusar `REPORTS_VIEW` | **A** |
+| D-SCM-01 | ¿Quién cobra la comisión de una venta nacida de un pedido? Hoy queda a nombre de quien marca ENTREGADO, y `Pedido.usuarioId` tampoco sirve: lo pisa cada cambio de estado | A) Los pedidos no generan comisión: los vendió la tienda, no una persona · B) Quien marca ENTREGADO, como queda hoy · C) Guardar quién aceptó el pedido (campo nuevo) y acreditarle a esa persona | **A — APROBADA 2026-12-28**: el repartidor no vendió, y C agrega un campo al pedido por un caso poco claro |
+| D-SCM-02 | ¿Cómo se definen los porcentajes? | A) Por vendedor, con excepciones por familia · B) Solo por vendedor · C) Escalas por volumen mensual | **A — APROBADA 2026-12-28** (lo pide la historia E1b.1) |
+| D-SCM-03 | ¿Las devoluciones restan? | A) Sí, en proporción, en el mes en que se procesan · B) No | **A — APROBADA 2026-12-28** |
+| D-SCM-04 | ¿Qué monto es la base? | A) Línea neta de descuentos, con el descuento general prorrateado, sin envío · B) Total de la venta con envío · C) Margen | **A — APROBADA 2026-12-28** (D-RED-10 descarta el margen) |
+| D-SCM-05 | ¿Desde cuándo se calcula al activar el módulo? | A) Desde el mes que elija el dueño, sin recalcular historia · B) Siempre desde el inicio | **A — APROBADA 2026-12-28** |
+| D-SCM-06 | ¿Wapsell paga o registra? | A) Solo registra «liquidado» con fecha y referencia, sin tocar Caja · B) Genera un egreso de caja | **A — APROBADA 2026-12-28**: la caja es de efectivo del turno, y el pago suele ser por transferencia |
+| D-SCM-07 | ¿Dónde viven las pantallas? | A) Tabs en Colaboradores · B) Tab en Reportes · C) Ítem nuevo | **A — APROBADA 2026-12-28** |
+| D-SCM-08 | ¿Qué permisos? | A) `COMMISSIONS_VIEW_OWN`, `COMMISSIONS_VIEW`, `COMMISSIONS_MANAGE` · B) Reusar `REPORTS_VIEW` | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

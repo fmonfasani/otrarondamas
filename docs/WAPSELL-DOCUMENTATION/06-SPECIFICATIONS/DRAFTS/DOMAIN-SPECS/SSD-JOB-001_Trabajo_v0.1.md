@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-JOB-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-JOB-01..08 **PENDIENTES** (§37.2). Hereda como aprobadas D-RED-01, 04, 05, 08, 09, 13b |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-JOB-01..08 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobadas D-RED-01, 04, 05, 08, 09, 13b |
 | Fecha | 2026-12-21 |
 | Módulo | N8 `jobs` (nuevo) |
 | Se usa en | **Ambos**: Panel (ítem Red, tab Vacantes) y PWA de la persona (modo «busco trabajo») |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, directamente con las 40 secciones. **No hay código AS-IS del módulo**: vacantes y postulaciones son TO-BE. Se apoya en la capacidad CANDIDATO, las invitaciones al equipo y el chat del negocio, que sí existen |
+| 0.2 | 2026-12-28 | El Owner aprueba D-JOB con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -165,11 +166,11 @@ No hay proceso de búsqueda de personal. Lo que existe (verificado en `a4a2ebd`)
 |---|---|---|
 | BR-JOB-001 | Solo una persona con CANDIDATO ACTIVA se postula (18 años, D-RED-08) | PROPUESTO |
 | BR-JOB-002 | Una postulación por persona y vacante | PROPUESTO |
-| BR-JOB-003 | La vacante vence a los 30 días si no se renueva (D-JOB-06) | PENDIENTE |
+| BR-JOB-003 | La vacante vence a los 30 días si no se renueva (D-JOB-06) | PROPUESTO (D-JOB-06 A, aprobada 2026-12-28) |
 | BR-JOB-004 | El comercio ve el perfil de candidato y el perfil público; nunca DNI, CUIL, teléfono ni fecha de nacimiento | PROPUESTO |
 | BR-JOB-005 | Elegir manda una `Invitacion` al email del `User` con el rol de la vacante; Trabajo nunca crea `Membership` ni `Usuario` (D-RED-09, R-RED-012) | PROPUESTO |
 | BR-JOB-006 | Al cerrar una vacante, las postulaciones abiertas pasan a VENCIDA y se avisa a cada persona | PROPUESTO |
-| BR-JOB-007 | Límites: 20 postulaciones abiertas por persona y 10 vacantes publicadas por negocio (D-JOB-07) | PENDIENTE |
+| BR-JOB-007 | Límites: 20 postulaciones abiertas por persona y 10 vacantes publicadas por negocio (D-JOB-07) | PROPUESTO (D-JOB-07 A, aprobada 2026-12-28) |
 | BR-JOB-008 | Pausar la capacidad CANDIDATO oculta el perfil de candidato pero no retira las postulaciones | PROPUESTO |
 | BR-JOB-009 | Una persona bloqueada por el comercio, o que bloqueó al comercio, no ve ni se postula a sus vacantes | PROPUESTO |
 
@@ -606,18 +607,18 @@ Postulaciones rechazadas o vencidas se anonimizan a los 12 meses (D-JOB-08).
 
 Heredadas y aprobadas: D-RED-01, 04, 05, 08, **09 A** (contratar = invitar), 13b (tab en el ítem Red).
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-JOB-01 | ¿Quién ve el perfil de candidato? | A) Solo los comercios donde la persona se postuló · B) Cualquier comercio puede buscar candidatos · C) A, más una opción «visible para comercios» que la persona prende | **A** para el MVP |
-| D-JOB-02 | ¿Qué datos lleva el perfil de candidato? | A) Solo laborales (resumen, disponibilidad, rubros, experiencias) · B) También archivo de CV | **A** (D-RED-07: solo fotos) |
-| D-JOB-03 | ¿Cómo se ve la vacante en la App? | A) Búsqueda por rubro y zona en Mi cuenta → Red → Trabajo · B) Solo por link que comparte el comercio | **A** |
-| D-JOB-04 | ¿Chat con el candidato? | A) Chat del negocio con asociación nueva `APPLICATION`, como `CREATOR` · B) Sin chat, solo email | **A** |
-| D-JOB-05 | La invitación exige contraseña: ¿qué pasa con quien entra solo con Google? | A) Activar la invitación desde la sesión de la persona, sin pedir contraseña, porque el `User` ya está probado · B) Seguir pidiendo contraseña · C) Mandar a crear contraseña antes | **A**; toca `invitations/` y requiere su propio PR |
-| D-JOB-06 | ¿Las vacantes vencen? | A) A los 30 días si no se renuevan · B) Solo cierre manual | **A** |
-| D-JOB-07 | ¿Límites? | A) 20 postulaciones abiertas por persona y 10 vacantes publicadas por negocio · B) Sin límites | **A** |
-| D-JOB-08 | ¿Cuánto se guardan las postulaciones rechazadas o vencidas? | A) Se anonimizan a los 12 meses · B) Para siempre | **A** |
+| D-JOB-01 | ¿Quién ve el perfil de candidato? | A) Solo los comercios donde la persona se postuló · B) Cualquier comercio puede buscar candidatos · C) A, más una opción «visible para comercios» que la persona prende | **A — APROBADA 2026-12-28** para el MVP |
+| D-JOB-02 | ¿Qué datos lleva el perfil de candidato? | A) Solo laborales (resumen, disponibilidad, rubros, experiencias) · B) También archivo de CV | **A — APROBADA 2026-12-28** (D-RED-07: solo fotos) |
+| D-JOB-03 | ¿Cómo se ve la vacante en la App? | A) Búsqueda por rubro y zona en Mi cuenta → Red → Trabajo · B) Solo por link que comparte el comercio | **A — APROBADA 2026-12-28** |
+| D-JOB-04 | ¿Chat con el candidato? | A) Chat del negocio con asociación nueva `APPLICATION`, como `CREATOR` · B) Sin chat, solo email | **A — APROBADA 2026-12-28** |
+| D-JOB-05 | La invitación exige contraseña: ¿qué pasa con quien entra solo con Google? | A) Activar la invitación desde la sesión de la persona, sin pedir contraseña, porque el `User` ya está probado · B) Seguir pidiendo contraseña · C) Mandar a crear contraseña antes | **A — APROBADA 2026-12-28**; toca `invitations/` y requiere su propio PR |
+| D-JOB-06 | ¿Las vacantes vencen? | A) A los 30 días si no se renuevan · B) Solo cierre manual | **A — APROBADA 2026-12-28** |
+| D-JOB-07 | ¿Límites? | A) 20 postulaciones abiertas por persona y 10 vacantes publicadas por negocio · B) Sin límites | **A — APROBADA 2026-12-28** |
+| D-JOB-08 | ¿Cuánto se guardan las postulaciones rechazadas o vencidas? | A) Se anonimizan a los 12 meses · B) Para siempre | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

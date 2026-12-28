@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-REP-001 |
-| Versión | 0.1 (SSD integral, esqueleto `ssd-modulo`, primera versión) |
-| Estado | **DRAFT**. Decisiones D-REP-01..07 **PENDIENTES** (§37.2). Hereda como aprobada **D-RED-12 A**: reputación comercial y profesional separadas, siempre con la cantidad de opiniones |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT**. Decisiones D-REP-01..07 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobada **D-RED-12 A**: reputación comercial y profesional separadas, siempre con la cantidad de opiniones |
 | Fecha | 2026-12-21 |
 | Módulo | N7 `reputation` (nuevo) |
 | Se usa en | **Ambos**: App (tienda, perfil y vidriera) y Panel (búsqueda de creadores; opinar al cerrar un acuerdo) |
@@ -21,6 +21,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-21 | Primera versión, con las 40 secciones. **La reputación comercial ya existe** (valoraciones de pedidos entregados con promedio y cantidad); la **profesional es TO-BE** y depende de Colaboraciones, que no está construida |
+| 0.2 | 2026-12-28 | El Owner aprueba D-REP con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 01 C, 02 B, 03 A, 04 A, 05 A, 06 A, 07 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -168,7 +169,7 @@ Verificado en `a4a2ebd`:
 | BR-REP-006 | Los hechos (acuerdos cumplidos e incumplidos) se cuentan, no se califican | PROPUESTO |
 | BR-REP-007 | El opinado responde una sola vez; la respuesta se puede editar 24 horas | PROPUESTO (D-REP-04) |
 | BR-REP-008 | Una opinión solo se quita por moderación de plataforma | PROPUESTO |
-| BR-REP-009 | El promedio profesional se muestra desde 3 opiniones (D-REP-03) | PENDIENTE |
+| BR-REP-009 | El promedio profesional se muestra desde 3 opiniones (D-REP-03) | PROPUESTO (D-REP-03 A, aprobada 2026-12-28) |
 | BR-REP-010 | Wapsell no calcula puntajes sobre personas (antecedente D-CASH-20) | PROPUESTO |
 
 ## 17. Validaciones y excepciones
@@ -545,17 +546,17 @@ Nombres recortados en público (patrón `publicName`); el comercio que opina se 
 
 Heredada y aprobada: **D-RED-12 A**.
 
-Nuevas (PENDIENTES, propuestas y no aprobadas):
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-REP-01 | ¿Qué forma la reputación profesional? | A) Solo opiniones de comercios · B) Solo hechos automáticos (cumplidos, a tiempo) · C) Opiniones y hechos, mostrados por separado, sin combinarlos | **C** |
-| D-REP-02 | ¿El creador opina del comercio? | A) Sí, al cerrar el acuerdo, visible para otros creadores · B) No en esta etapa | **B** |
-| D-REP-03 | ¿Desde cuántas opiniones se muestra el promedio profesional? | A) Desde 3 · B) Desde 1 | **A**; la tienda queda como hoy (desde 1) |
-| D-REP-04 | ¿El opinado puede responder? | A) Sí, una vez y en público, también el comercio a sus valoraciones · B) No | **A** |
-| D-REP-05 | ¿Se muestra la reputación comercial en Explorar? | A) Sí, estrellas y cantidad en la tarjeta · B) Solo en la tienda | **A** |
-| D-REP-06 | ¿Reputación de candidatos de Trabajo? | A) No en esta etapa · B) El comercio opina a los 30 días del ingreso | **A**: una relación laboral es delicada |
-| D-REP-07 | ¿Las ventas de mostrador se pueden valorar? | A) No: solo pedidos, como hoy · B) Sí, con un link en el comprobante | **A** |
+| D-REP-01 | ¿Qué forma la reputación profesional? | A) Solo opiniones de comercios · B) Solo hechos automáticos (cumplidos, a tiempo) · C) Opiniones y hechos, mostrados por separado, sin combinarlos | **C — APROBADA 2026-12-28** |
+| D-REP-02 | ¿El creador opina del comercio? | A) Sí, al cerrar el acuerdo, visible para otros creadores · B) No en esta etapa | **B — APROBADA 2026-12-28** |
+| D-REP-03 | ¿Desde cuántas opiniones se muestra el promedio profesional? | A) Desde 3 · B) Desde 1 | **A — APROBADA 2026-12-28**; la tienda queda como hoy (desde 1) |
+| D-REP-04 | ¿El opinado puede responder? | A) Sí, una vez y en público, también el comercio a sus valoraciones · B) No | **A — APROBADA 2026-12-28** |
+| D-REP-05 | ¿Se muestra la reputación comercial en Explorar? | A) Sí, estrellas y cantidad en la tarjeta · B) Solo en la tienda | **A — APROBADA 2026-12-28** |
+| D-REP-06 | ¿Reputación de candidatos de Trabajo? | A) No en esta etapa · B) El comercio opina a los 30 días del ingreso | **A — APROBADA 2026-12-28**: una relación laboral es delicada |
+| D-REP-07 | ¿Las ventas de mostrador se pueden valorar? | A) No: solo pedidos, como hoy · B) Sí, con un link en el comprobante | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

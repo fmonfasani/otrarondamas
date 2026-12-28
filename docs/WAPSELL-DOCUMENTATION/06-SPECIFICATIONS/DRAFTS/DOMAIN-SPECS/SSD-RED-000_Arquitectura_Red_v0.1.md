@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-RED-000. El archivo conserva el nombre `SSD-RED-000_Arquitectura_Red_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. D-RED-01..16 **APROBADAS por el Owner el 2026-12-17** (sin cambios en esta versión). Nueva D-RED-17 **PENDIENTE** (§37.2) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. D-RED-01..16 **APROBADAS por el Owner el 2026-12-17** (sin cambios en esta versión). Nueva D-RED-17 **APROBADA** por el Owner el 2026-12-28 (opción A, §37.2); todavía no implementada |
 | Fecha | 2026-12-21 |
 | Tipo | SSD transversal: no es un módulo de negocio, fija las reglas que todos los módulos de la Red deben cumplir |
 | Se usa en | **Transversal**: Panel (ítem Red), PWA de la persona (Mi cuenta → Red) y consola de plataforma |
@@ -23,6 +23,7 @@
 |---|---|---|
 | 0.1 | 2026-12-17 | SSD transversal de 21 secciones (#584): identidad, dueños de datos, fronteras, contrato de eventos, superficies y D-RED-01..16, aprobadas ese día |
 | 0.2 | 2026-12-21 | Esqueleto `ssd-modulo`: AS-IS reverificado (perfiles, capacidades y vidriera de creador ya existen con RLS por persona; el chat del negocio ya admite a la persona de la Red; el outbox sigue sin existir; la consolidación del comprador está casi terminada y le falta el CHECK), vistas transversales, Process Intelligence A–G, Mermaid, 2 BPMN, el catálogo de eventos completado con los de SSD-PRF-001 §25 y una decisión nueva, D-RED-17. Las reglas R-RED-001..021 y las decisiones aprobadas no cambian |
+| 0.3 | 2026-12-28 | El Owner aprueba D-RED con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 17 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -726,11 +727,11 @@ Aprobadas el 2026-12-17 (sin cambios):
 | D-RED-15 | Código de atribución en `AttributionCapture` |
 | D-RED-16 | Retención de eventos: 13 meses |
 
-Nueva (PENDIENTE, propuesta y no aprobada):
+Nueva, **APROBADA** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC):
 
 | ID | Pregunta | Opciones | Sugerida |
 |---|---|---|---|
-| D-RED-17 | ¿Qué hace la Red mientras no exista el outbox de D2? El motor BPMN está en pausa desde el 2026-12-15 y D-BPM-02 sugiere no construir nada de D2 hasta aprobar D2, D1 y la fase 2 de `businessId` | A) Cada módulo de la Red lee sus hechos desde las tablas del ERP con un lector propio (el plan B de SSD-ATR-001 §36, como hace PI hoy) y pasa al outbox cuando exista · B) Construir solo el outbox y el worker de D2 como incremento propio, como excepción a la pausa · C) Esperar a D2 y no construir la Etapa 1 | **A**: respeta la pausa del motor y no bloquea la Etapa 1. Cada lector entra en la lista del cliente de sistema con justificación (R-RED-010) |
+| D-RED-17 | ¿Qué hace la Red mientras no exista el outbox de D2? El motor BPMN está en pausa desde el 2026-12-15 y D-BPM-02 sugiere no construir nada de D2 hasta aprobar D2, D1 y la fase 2 de `businessId` | A) Cada módulo de la Red lee sus hechos desde las tablas del ERP con un lector propio (el plan B de SSD-ATR-001 §36, como hace PI hoy) y pasa al outbox cuando exista · B) Construir solo el outbox y el worker de D2 como incremento propio, como excepción a la pausa · C) Esperar a D2 y no construir la Etapa 1 | **A — APROBADA 2026-12-28**: respeta la pausa del motor y no bloquea la Etapa 1. Cada lector entra en la lista del cliente de sistema con justificación (R-RED-010) |
 
 Nota: en la versión 0.1 este SSD proponía D-RED-14 C como plan B. D-RED-17 lo reemplaza con una regla común para todos los módulos, sin cambiar D-RED-14 A, que sigue siendo el destino.
 

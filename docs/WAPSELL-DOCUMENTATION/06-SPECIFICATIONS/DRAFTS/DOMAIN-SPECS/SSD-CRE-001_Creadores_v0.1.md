@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CRE-001 (el archivo conserva el nombre `_v0.1`, como los demás SSD) |
-| Versión | 0.3 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.2 |
-| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada; D-CRE-05 pasa a B para Instagram el 2026-12-23). D-CRE-08..13 **PENDIENTES** (§37.2) |
+| Versión | 0.4 (decisiones aprobadas) — sucede a 0.3 |
+| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada; D-CRE-05 pasa a B para Instagram el 2026-12-23). D-CRE-08..13 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía |
 | Fecha | 2026-12-23 |
 | Módulo | N2 `creators` (código en `apps/api/src/network-profiles/` y `apps/api/src/messaging/creator-chat.*`) |
 | Se usa en | **Panel del negocio** (Red › Creadores), **App Cliente** (Mi vidriera, Mis chats con negocios) y **Red pública** (`/@alias`). La consola de plataforma todavía no tiene pantallas de este módulo |
@@ -24,6 +24,7 @@
 | 0.1 | 2026-12-17 | SSD compacto (18 secciones). Decisiones D-CRE-01..07 aprobadas. Base de los PRs #595–#606 |
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado después de #595–#606 (tablas, API, App, panel, chat del creador y reacciones), 9 vistas especificadas una por una, Process Intelligence, diagramas Mermaid, BPMN con DI y 6 decisiones nuevas `D-CRE-08..13`. Todo el contenido de 0.1 se conserva en la sección que le corresponde; las diferencias entre 0.1 y el código están marcadas |
 | 0.3 | 2026-12-23 | «Conectar mi Instagram» (OR-B4-061): D-CRE-05 pasa a **B solo para Instagram**. Tabla `CreatorInstagram`, BR-CRE-003 y BR-CRE-019..021, §17, §24.1, §24.4 y CRE-V01, V03 y V05. Las demás redes siguen declaradas |
+| 0.4 | 2026-12-28 | El Owner aprueba D-CRE con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 08 A, 09 A, 10 A, 11 A, 12 A, 13 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
 
 ## 2. Resumen ejecutivo
 
@@ -62,14 +63,14 @@ KPIs de producto (de v0.1): creadores con vidriera publicada; comercios que cont
 **Incluye:**
 - vidriera del creador: titular, presentación, rubros, Instagram conectado, las demás redes con audiencia declarada y si toma propuestas;
 - servicios y tarifas en ARS, informativas;
-- portfolio con links (`EXISTENTE`) y fotos (`PENDIENTE`, D-CRE-08);
+- portfolio con links (`EXISTENTE`) y fotos (`PROPUESTO`, D-CRE-08 A, aprobada 2026-12-28);
 - publicar y ocultar la vidriera;
 - descubrimiento con filtros en el panel del comercio;
 - favoritos del comercio;
 - contactar por el chat de Wapsell (D-CRE-03) y el chat del lado del creador;
 - bloquear comercios (D-CRE-07);
 - vidriera dentro del perfil público `/@alias`;
-- moderación (`PENDIENTE`, D-CRE-12).
+- moderación (`PROPUESTO`, D-CRE-12 A, aprobada 2026-12-28).
 
 **Excluye:**
 - proponer, aceptar y medir códigos (SSD-ATR-001): el botón «Proponer código» espera a ese módulo;
@@ -89,7 +90,7 @@ KPIs de producto (de v0.1): creadores con vidriera publicada; comercios que cont
 | Comercio VENDEDOR | Buscar y ver vidrieras, solo lectura | `CREATORS_VIEW` (`canonical-permissions.ts:146`) | EXISTENTE |
 | Otros roles (GESTOR_DE_STOCK, REPARTIDOR) | Nada | Sin permiso | EXISTENTE |
 | Cualquiera | Ver la vidriera publicada en `/@alias` | Perfil PUBLICO, vidriera PUBLICADA, capacidad ACTIVA | EXISTENTE |
-| Plataforma (soporte) | Moderar: ocultar servicios o fotos, suspender la vidriera | Consola de plataforma | PENDIENTE (D-CRE-12) |
+| Plataforma (soporte) | Moderar: ocultar servicios o fotos, suspender la vidriera | Consola de plataforma | PROPUESTO (D-CRE-12 A, aprobada 2026-12-28) |
 
 Nota de v0.1: el catálogo de roles describe `CREATORS_MANAGE` como «Guardar creadores en favoritos» (`role-catalog.ts:86`); en el código también habilita «Contactar» (`creator-discovery.controller.ts:79`). Corresponde ampliar la descripción en el catálogo cuando se toque ese archivo.
 
@@ -140,7 +141,7 @@ flowchart LR
 | ATR-001 | Proponer código, ventas atribuidas para los KPIs | PENDIENTE (módulo no implementado) |
 | COL-001 | Campañas | PENDIENTE |
 | PI-001 / Process Platform D2 | Outbox de eventos | PENDIENTE (D2 no implementado) |
-| Fotos (pipeline de producto y perfil) | Fotos del portfolio | PENDIENTE (D-CRE-08) |
+| Fotos (pipeline de producto y perfil) | Fotos del portfolio | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
 
 ## 10. Glosario
 
@@ -194,11 +195,11 @@ Verificado en `b4c55d9`.
 | Proceso | Cambio respecto del AS-IS | Estado |
 |---|---|---|
 | P-CRE-01 | Cada cambio de estado deja `PersonAuditLog` y un evento de proceso por el outbox | PROPUESTO (D-CRE-09) |
-| P-CRE-01 | El portfolio acepta fotos, con el pipeline existente y sin EXIF de ubicación | PENDIENTE (D-CRE-08) |
-| P-CRE-02 | KPIs sobre el total y no sobre la página; KPIs de Atribución cuando exista | PENDIENTE (D-CRE-10) |
+| P-CRE-01 | El portfolio acepta fotos, con el pipeline existente y sin EXIF de ubicación | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| P-CRE-02 | KPIs sobre el total y no sobre la página; KPIs de Atribución cuando exista | PROPUESTO (D-CRE-10 A, aprobada 2026-12-28) |
 | P-CRE-03 | Contactar deja `AuditLog` del negocio (`CREADOR_CONTACTADO`) y evento `CreatorContacted` | PROPUESTO (D-CRE-09) |
 | P-CRE-07 | «Bloquear» desde el chat y lista de tiendas bloqueadas en la cuenta | EXISTENTE (OR-B4-065) |
-| P-CRE-08 Moderar | Denuncia desde la vidriera, cola en la consola y suspensión con motivo | PENDIENTE (D-CRE-12) |
+| P-CRE-08 Moderar | Denuncia desde la vidriera, cola en la consola y suspensión con motivo | PROPUESTO (D-CRE-12 A, aprobada 2026-12-28) |
 | P-CRE-09 Proponer código | Desde el detalle del creador, abre el drawer ATR-V02 precargado | PROPUESTO (depende de ATR-001) |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -251,7 +252,7 @@ Las reglas BR-CRE-001..012 vienen de v0.1. Se agrega el estado de implementació
 | BR-CRE-002 | Se publica solo con el **perfil publicado y activo** y con titular, 1 rubro, 1 red y 1 servicio activo | `creators.service.ts:324-348`; `creator-rules.ts:97-104` | EXISTENTE |
 | BR-CRE-003 | Los seguidores son **declarados** y se muestran con la fecha. Los del Instagram conectado los da Instagram y se muestran como tales (`verificadoAt`) | `CreatorSocialLink.declaradoAt`, `.verificadoAt`; `public-profile.reader.ts` | EXISTENTE |
 | BR-CRE-004 | Las tarifas son **informativas** («desde $ X» o «a convenir»), en ARS. No generan cobro ni compromiso | `CreatorService.precioDesde` nullable, `moneda` ARS; no hay endpoint de cobro | EXISTENTE |
-| BR-CRE-005 | Portfolio: **solo fotos** (jpg, png o webp, ≤ 5 MB) **o links** https. Video, solo como link | Hoy solo links (`creators.service.ts:264`); fotos no implementadas (#596) | Links EXISTENTE; fotos PENDIENTE (D-CRE-08) |
+| BR-CRE-005 | Portfolio: **solo fotos** (jpg, png o webp, ≤ 5 MB) **o links** https. Video, solo como link | Hoy solo links (`creators.service.ts:264`); fotos no implementadas (#596) | Links EXISTENTE; fotos PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
 | BR-CRE-006 | Links de redes: https y dominio de esa red; portfolio: cualquier https. Sin acortadores | `creator-rules.ts:24-87` | EXISTENTE |
 | BR-CRE-007 | `marcaMencionada` es declarativa y no implica aval de la marca | `CreatorPortfolioItem.marcaMencionada` | EXISTENTE |
 | BR-CRE-008 | `aceptaPropuestas = false` → «Contactar» deshabilitado y 409 `NO_ACEPTA_PROPUESTAS` | `creator-discovery.service.ts:80-85`; panel #605 | EXISTENTE |
@@ -534,8 +535,8 @@ stateDiagram-v2
 | → PUBLICADO | Creador | BR-CRE-002 | `publicadoAt = now` | `CreatorShowcasePublished` | `CREADOR_VIDRIERA_PUBLICADA` | EXISTENTE (sin evento ni auditoría) |
 | PUBLICADO → OCULTO | Creador | — | Sale del descubrimiento y de `/@alias` | `CreatorShowcaseHidden` (`motivo: CREADOR`) | `CREADOR_VIDRIERA_OCULTA` | EXISTENTE (sin evento ni auditoría) |
 | PUBLICADO → OCULTO | Sistema | Capacidad pausada | Ídem, en la misma transacción | `CreatorShowcaseHidden` (`motivo: CAPACIDAD_PAUSADA`) | ídem | EXISTENTE (sin evento ni auditoría) |
-| → SUSPENDIDO | Plataforma | Denuncia revisada | No se edita ni se ve | `CreatorShowcaseSuspended` | `CREADOR_VIDRIERA_SUSPENDIDA` | PENDIENTE (D-CRE-12) |
-| SUSPENDIDO → OCULTO | Plataforma | Reactivación | La persona decide si republica | `CreatorShowcaseReinstated` | `CREADOR_VIDRIERA_REACTIVADA` | PENDIENTE (D-CRE-12) |
+| → SUSPENDIDO | Plataforma | Denuncia revisada | No se edita ni se ve | `CreatorShowcaseSuspended` | `CREADOR_VIDRIERA_SUSPENDIDA` | PROPUESTO (D-CRE-12 A, aprobada 2026-12-28) |
+| SUSPENDIDO → OCULTO | Plataforma | Reactivación | La persona decide si republica | `CreatorShowcaseReinstated` | `CREADOR_VIDRIERA_REACTIVADA` | PROPUESTO (D-CRE-12 A, aprobada 2026-12-28) |
 
 ### 21.2 Conversación con un creador (Mensajería)
 
@@ -610,7 +611,7 @@ C4Component
 | `CreatorChatController` / `CreatorChatService` | `messaging/creator-chat.*` | Chat de la persona de la Red, con `RateLimit` por IP | EXISTENTE |
 | `CreatorAuditWriter` | — | Escribe `PersonAuditLog` (vidriera) y `AuditLog` (contactar, favorito) | PROPUESTO (D-CRE-09) |
 | `CreatorEventPublisher` | — | Publica eventos en el `ProcessOutbox` de D2 dentro de la misma transacción | PROPUESTO (D-CRE-09) |
-| Portfolio con fotos | — | Reutiliza el pipeline de fotos y quita EXIF | PENDIENTE (D-CRE-08) |
+| Portfolio con fotos | — | Reutiliza el pipeline de fotos y quita EXIF | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
 
 Ningún id de persona sale de `CreatorDiscoveryService`: los negocios hablan de creadores por alias (`creator-discovery.service.ts:14-19`).
 
@@ -700,7 +701,7 @@ Los nombres siguen el formato `Creator<Entidad><Hecho>`. v0.1 usaba `creators.Sh
 | App Cliente | `_customer.cuenta_.red_.vidriera.tsx` (435 líneas) | Una página con secciones y formularios por `intent` | EXISTENTE |
 | App Cliente | `_customer.cuenta_.red_.chats*.tsx` | Lista y conversación; consulta periódica, sin tiempo real | EXISTENTE |
 | Red pública | `[@].$alias.tsx` | Componente `VidrieraCreador` | EXISTENTE |
-| Consola | — | Moderación | PENDIENTE (D-CRE-12) |
+| Consola | — | Moderación | PROPUESTO (D-CRE-12 A, aprobada 2026-12-28) |
 
 El panel cumple el marco salvo el contenedor común 7/5 (`ws-workspace`), que la Ola 0 del roadmap deja preparado en otra rama (D-UI-01 A). Al aplicarse, Creadores lo adopta en el PR de normalización.
 
@@ -899,7 +900,7 @@ v0.1 separaba «Mi vidriera», «Editar vidriera», «Servicios» y «Portfolio�
 | Endpoints | §24.3 |
 | Criterios | BR-CRE-015; un chat de otra persona → 404 |
 
-### CRE-V09 — Moderación de vidrieras (consola) — PENDIENTE (D-CRE-12)
+### CRE-V09 — Moderación de vidrieras (consola) — PROPUESTO (D-CRE-12 A, aprobada 2026-12-28)
 
 | Atributo | Especificación |
 |---|---|
@@ -1064,7 +1065,7 @@ Los logs no llevan email, teléfono ni contenido de mensajes.
 |---|---|---|
 | RNF-CRE-01 | Descubrimiento p95 < 400 ms con 10.000 vidrieras: índices por rubro y zona, paginación de 20 | A verificar: no hay medición; `CreatorRubro` no tiene índice por `rubroId` solo |
 | RNF-CRE-02 | Vidriera pública cacheable 60 s | PROPUESTO |
-| RNF-CRE-03 | Fotos: 24 × 5 MB por creador, con el almacenamiento actual; medir en Rendimiento antes de abrir al público | PENDIENTE (D-CRE-08) |
+| RNF-CRE-03 | Fotos: 24 × 5 MB por creador, con el almacenamiento actual; medir en Rendimiento antes de abrir al público | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
 | RNF-CRE-04 | Accesibilidad AA en CRE-V01, V03, V05, V07, V08 | Parcial: labels y `aria-label` presentes; sin auditoría |
 | RNF-CRE-05 | Chat del creador sin tiempo real: consulta periódica | EXISTENTE; tiempo real PROPUESTO cuando Mensajería lo permita para la persona de la Red |
 
@@ -1151,16 +1152,16 @@ D-CRE-01..07: **APROBADAS** por el Owner el 2026-12-17, opción recomendada (tab
 | D-CRE-06 | ¿Qué links se aceptan? | A) https de una lista de dominios, sin acortadores · B) Cualquier link · C) Solo redes | **A** |
 | D-CRE-07 | ¿El creador puede bloquear comercios? | A) Sí, y el comercio no se entera (404) · B) No | **A** |
 
-D-CRE-08..13: **PENDIENTES**. Cada una con tres opciones y una sugerida.
+D-CRE-08..13: **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC). La columna de la sugerida queda como registro de lo que se propuso.
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-CRE-08 | ¿Cómo entran las fotos al portfolio? | Reusar el pipeline de fotos de producto y perfil, verificar que quite el EXIF de ubicación (y agregarlo si falta) y recién entonces habilitar la subida | Dejar el portfolio solo con links de forma permanente | Habilitar fotos ya con el pipeline actual, sin verificar el EXIF | **A** |
-| D-CRE-09 | ¿Cómo se registra lo que pasa en el módulo? | `PersonAuditLog` para la vidriera y los bloqueos, `AuditLog` del negocio para contactar y favoritos, y eventos por el outbox de D2 cuando exista | Solo `AuditLog` del negocio (contactar y favoritos); la vidriera sin auditoría | Nada hasta que exista D2 | **A** |
-| D-CRE-10 | ¿Qué KPIs muestra Red › Creadores? | Mantener los 4 actuales pero calculados sobre el total, no sobre la página, y sumar los filtros de provincia y localidad que ya acepta la API; los de Atribución entran cuando exista ATR | Mostrar ya los KPIs de Atribución en 0 hasta que exista | Dejarlo como está | **A** |
-| D-CRE-11 | ¿Dónde se ven y se deshacen los bloqueos? | Sección «Comercios bloqueados» en Mi vidriera y «Bloquear este comercio» en la conversación | Solo desde la conversación | Sin pantalla: solo la API | **A** |
-| D-CRE-12 | ¿Cuándo entra la moderación? | Antes de abrir la Red al público: denuncia desde la vidriera y cola en la consola, reutilizando la moderación de PRF | Ahora mismo, antes de cualquier otro incremento | Más adelante, con soporte suspendiendo a mano por pedido | **A** |
-| D-CRE-13 | ¿Cómo se ordena el descubrimiento? | Como hoy: rubro y zona filtran, y la vidriera actualizada más reciente va primero; el SSD se ajusta al código | Implementar el orden de v0.1: primero coincidencia de rubro, después zona, después reciente | Orden alfabético por alias | **A** |
+| D-CRE-08 | ¿Cómo entran las fotos al portfolio? | Reusar el pipeline de fotos de producto y perfil, verificar que quite el EXIF de ubicación (y agregarlo si falta) y recién entonces habilitar la subida | Dejar el portfolio solo con links de forma permanente | Habilitar fotos ya con el pipeline actual, sin verificar el EXIF | **A — APROBADA 2026-12-28** |
+| D-CRE-09 | ¿Cómo se registra lo que pasa en el módulo? | `PersonAuditLog` para la vidriera y los bloqueos, `AuditLog` del negocio para contactar y favoritos, y eventos por el outbox de D2 cuando exista | Solo `AuditLog` del negocio (contactar y favoritos); la vidriera sin auditoría | Nada hasta que exista D2 | **A — APROBADA 2026-12-28** |
+| D-CRE-10 | ¿Qué KPIs muestra Red › Creadores? | Mantener los 4 actuales pero calculados sobre el total, no sobre la página, y sumar los filtros de provincia y localidad que ya acepta la API; los de Atribución entran cuando exista ATR | Mostrar ya los KPIs de Atribución en 0 hasta que exista | Dejarlo como está | **A — APROBADA 2026-12-28** |
+| D-CRE-11 | ¿Dónde se ven y se deshacen los bloqueos? | Sección «Comercios bloqueados» en Mi vidriera y «Bloquear este comercio» en la conversación | Solo desde la conversación | Sin pantalla: solo la API | **A — APROBADA 2026-12-28** |
+| D-CRE-12 | ¿Cuándo entra la moderación? | Antes de abrir la Red al público: denuncia desde la vidriera y cola en la consola, reutilizando la moderación de PRF | Ahora mismo, antes de cualquier otro incremento | Más adelante, con soporte suspendiendo a mano por pedido | **A — APROBADA 2026-12-28** |
+| D-CRE-13 | ¿Cómo se ordena el descubrimiento? | Como hoy: rubro y zona filtran, y la vidriera actualizada más reciente va primero; el SSD se ajusta al código | Implementar el orden de v0.1: primero coincidencia de rubro, después zona, después reciente | Orden alfabético por alias | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 
