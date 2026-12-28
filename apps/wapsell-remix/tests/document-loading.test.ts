@@ -16,6 +16,9 @@ import {
   DOC_UPLOAD_BUDGET_BYTES,
   addPhotos,
   uploadProblem,
+  quantityLabel,
+  withFormat,
+  type QuantityMeanings,
 } from '~/utils/document-loading';
 
 const header: DraftHeader = {
@@ -145,6 +148,44 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
   });
 });
 
+
+describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
+  const junival: QuantityMeanings = {
+    UNIDADES: { bultos: 0, sueltas: 1, unidades: 1 },
+    BULTOS_PUNTO_UNIDADES: { bultos: 1, sueltas: 0, unidades: 24 },
+    COLUMNA_UNIDAD: { bultos: 0, sueltas: 1, unidades: 1 },
+  };
+
+  it('says a printed quantity in words (CA-V03-2)', () => {
+    expect(quantityLabel({ bultos: 0, sueltas: 3, unidades: 3 })).toBe('3 unidades');
+    expect(quantityLabel({ bultos: 0, sueltas: 1, unidades: 1 })).toBe('1 unidad');
+    expect(quantityLabel({ bultos: 1, sueltas: 0, unidades: 24 })).toBe('1 bulto = 24 unidades');
+    expect(quantityLabel({ bultos: 1, sueltas: 3, unidades: 27 })).toBe('1 bulto y 3 unidades = 27 unidades');
+    expect(quantityLabel({ bultos: 2, sueltas: 0, unidades: null })).toBe('2 bultos: falta cuántas trae el bulto');
+    expect(quantityLabel(null)).toBeNull();
+  });
+
+  it('a format chosen by hand changes the read lines only, blank when the line does not fit it', () => {
+    const read = { ...emptyLine(1), leido: '1.000', cantidad: '1', cantidades: junival, porBulto: 24 };
+    const typed = { ...emptyLine(2), cantidad: '7' };
+    const odd = { ...emptyLine(3), leido: '0 14', cantidad: '', cantidades: { ...junival, BULTOS_PUNTO_UNIDADES: null } };
+    const [a, b, c] = withFormat([read, typed, odd], 'BULTOS_PUNTO_UNIDADES');
+    expect(a.cantidad).toBe('24');
+    expect(b).toBe(typed);
+    expect(c.cantidad).toBe('');
+  });
+
+  it('sends the printed quantity and the box so the API learns the format at confirmation', () => {
+    const line = { ...emptyLine(1), productoId: 'p-1', cantidad: '24', costo: '100', leido: '1.000', porBulto: 24 };
+    const typed = { ...emptyLine(2), productoId: 'p-2', cantidad: '3', costo: '10' };
+    const body = loadBodyFrom(header, [line, typed], () => false);
+    if (!body.ok) throw new Error(body.message);
+    const [first, second] = body.body.renglones as Array<Record<string, unknown>>;
+    expect(first).toMatchObject({ cantidad: 24, cantidadTexto: '1.000', porBulto: 24 });
+    expect(second).not.toHaveProperty('cantidadTexto');
+    expect(second).not.toHaveProperty('porBulto');
+  });
+});
 
 describe('document photos taken on a phone', () => {
   it('keeps adding photos up to the limit and says how many did not fit', () => {

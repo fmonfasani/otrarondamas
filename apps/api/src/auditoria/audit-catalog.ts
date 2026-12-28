@@ -109,6 +109,8 @@ export type AuditAction =
   | 'PROVEEDOR_EDITADO'
   | 'PROVEEDOR_BAJA'
   | 'PROVEEDOR_REACTIVADO'
+  // D-DOC-07: how the supplier writes the quantities.
+  | 'PROVEEDOR_FORMATO'
   // D-PROC-17: purchase orders, receptions, payments and returns to suppliers.
   | 'COMPRA_CREADA'
   | 'COMPRA_EDITADA'
@@ -167,6 +169,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PROVEEDOR_EDITADO: { tema: 'compras', nombre: 'Editó los datos de un proveedor' },
   PROVEEDOR_BAJA: { tema: 'compras', nombre: 'Dio de baja a un proveedor' },
   PROVEEDOR_REACTIVADO: { tema: 'compras', nombre: 'Reactivó a un proveedor' },
+  PROVEEDOR_FORMATO: { tema: 'compras', nombre: 'Cambió cómo escribe las cantidades un proveedor' },
   COMPRA_CREADA: { tema: 'compras', nombre: 'Armó una orden de compra' },
   COMPRA_EDITADA: { tema: 'compras', nombre: 'Editó una orden de compra en borrador' },
   COMPRA_EMITIDA: { tema: 'compras', nombre: 'Emitió una orden de compra' },

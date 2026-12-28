@@ -10,6 +10,8 @@ import type { AiFile, AiFileType } from '../ai/ai-provider';
 import { DocumentLoadingService } from './document-loading.service';
 import { MAX_SHEETS, SHEET_MAX_BYTES, sniffSheet } from './supplier-document-files.service';
 import { READING_INSTRUCTIONS, READING_SCHEMA, cleanReading } from './document-reading';
+import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
+import { boxSizeFromDescription, quantityMeanings, unitsOf } from './quantity-format';
 
 const AI_TYPES = new Set<AiFileType>(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -24,6 +26,7 @@ export class DocumentReadingService {
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly readings: AiReadingsService,
     private readonly loading: DocumentLoadingService,
+    private readonly formats: SupplierQuantityFormatService,
   ) {}
 
   /** The sheets as the AI reads them: what their bytes say they are, never the browser. */
@@ -78,10 +81,30 @@ export class DocumentReadingService {
         descripcion: line.descripcion || undefined,
       })),
     );
+    // D-DOC-07: each printed quantity in every format, and the units in the supplier's format.
+    const db = this.prismaFactory.forCompany(companyId);
+    const formato = await this.formats.current(db, supplierId);
+    const productIds = matched.flatMap((m) => (m.producto ? [m.producto.id] : []));
+    const boxes = await this.formats.boxSizes(db, supplierId, productIds);
     return {
       preciosSinIva: reading.preciosSinIva,
       total: reading.total,
-      renglones: reading.renglones.map((line, i) => ({ ...line, ...matched[i] })),
+      formato: formato ? { cantidad: formato.cantidad, origen: formato.origen } : null,
+      renglones: reading.renglones.map((line, i) => {
+        const product = matched[i].producto;
+        const porBulto =
+          (product ? boxes.get(product.id) : undefined) ?? boxSizeFromDescription(line.descripcion);
+        const cantidades = quantityMeanings(line.cantidadTexto, porBulto);
+        const cantidad = unitsOf(cantidades, formato?.cantidad ?? null, line.cantidad);
+        return {
+          ...line,
+          cantidad,
+          cantidadIA: line.cantidad,
+          porBulto,
+          cantidades,
+          ...matched[i],
+        };
+      }),
       lectura: {
         proveedor: result.provider,
         modelo: result.model,

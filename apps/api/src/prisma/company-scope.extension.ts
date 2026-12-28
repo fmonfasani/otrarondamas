@@ -118,6 +118,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ImportacionListaProveedor',
   // SSD-CAT-ALTA-001 §18: the AI readings log (quota and cost).
   'LecturaIA',
+  'FormatoProveedor',
   // INIT-019 PR 4, module 2: purchase and supplier return lines.
   'CompraItem',
   'DevolucionProveedorItem',

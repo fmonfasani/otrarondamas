@@ -20,7 +20,12 @@ import {
   linesFromReading,
   mergeReadLines,
   loadBodyFrom,
+  QUANTITY_FORMATS,
+  quantityLabel,
+  withFormat,
   type AiStatus,
+  type QuantityFormat,
+  type SupplierFormat,
   type DocumentReading,
   type DraftHeader,
   type CostRule,
@@ -108,6 +113,8 @@ export function SupplierDocumentLoader({
   const attacher = useFetcher<DocumentLoadingAnswer>();
   const creator = useFetcher<DocumentLoadingAnswer>();
   const reviewer = useFetcher<DocumentLoadingAnswer>();
+  const former = useFetcher<DocumentLoadingAnswer>();
+  const [format, setFormat] = useState<SupplierFormat | null>(null);
   const [made, setMade] = useState<Product[]>([]);
   const [creating, setCreating] = useState<number | null>(null);
   const [draft, setDraft] = useState({ nombre: '', subfamiliaId: '', unidadBase: 'UNIDAD', precio: '', vence: false });
@@ -204,6 +211,25 @@ export function SupplierDocumentLoader({
     );
   }, [matcher.data]);
 
+  // D-DOC-07 (DOC-V06): how the chosen supplier writes its quantities.
+  useEffect(() => {
+    setFormat(null);
+    if (header.proveedorId) former.submit({ intent: 'formato', proveedorId: header.proveedorId }, { method: 'post', action: ACTION });
+  }, [header.proveedorId]);
+
+  useEffect(() => {
+    const answer = former.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'formato' || answer.proveedorId !== header.proveedorId) return;
+    setFormat(answer.formato);
+    // Set by hand: the lines already read follow it.
+    if (answer.formato?.origen === 'MANUAL') setLines((all) => withFormat(all, answer.formato!.cantidad));
+  }, [former.data]);
+
+  const changeFormat = (cantidad: QuantityFormat | '') =>
+    former.submit({ intent: 'formato', proveedorId: header.proveedorId, cantidad }, { method: 'post', action: ACTION });
+
   // Confirmed: attach the photos, then start over.
   useEffect(() => {
     const answer = loader.data;
@@ -212,7 +238,9 @@ export function SupplierDocumentLoader({
     if (answer.intent !== 'load') return;
     const owed = formatMoney(answer.compra.saldo);
     const missing = Number(answer.faltante) > 0 ? ` Faltó mercadería por ${formatMoney(answer.faltante)}.` : '';
-    setDone(`Cargaste ${answer.documento.etiqueta} en la ${purchaseNumberLabel(answer.compra)}. Queda a pagar ${owed}.${missing}`);
+    const learned = QUANTITY_FORMATS.find((f) => f.value === answer.formatoAprendido);
+    const taught = learned ? ` Aprendimos cómo escribe las cantidades este proveedor: ${learned.label.toLowerCase()}.` : '';
+    setDone(`Cargaste ${answer.documento.etiqueta} en la ${purchaseNumberLabel(answer.compra)}. Queda a pagar ${owed}.${missing}${taught}`);
     setProblem(null);
     if (photos.length > 0) void attach(answer.proveedorId, answer.documento.id, photos);
     setHeader(emptyHeader());
@@ -253,6 +281,7 @@ export function SupplierDocumentLoader({
     setLines((all) => mergeReadLines(all, read));
     setNextKey((k) => k + read.length);
     setHeader((h) => headerFromReading(h, reading));
+    if (reading.formato) setFormat((f) => (f && f.cantidad === reading.formato!.cantidad ? f : { ...reading.formato! }));
     const unsure = read.filter((l) => !l.cantidad).length;
     setProblem(unsure > 0 ? `En ${unsure === 1 ? 'un renglón' : `${unsure} renglones`} la cantidad no es clara: escribila mirando lo leído.` : null);
     setDone(`Leímos ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá cantidades y precios antes de confirmar.`);
@@ -411,6 +440,28 @@ export function SupplierDocumentLoader({
                 </select>
               </span>
             </label>
+            {hasSupplier && (
+              <label className="ws-field">
+                <span className="ws-field__label">Cómo escribe las cantidades</span>
+                <span className="ws-field__control">
+                  <select
+                    value={format?.cantidad ?? ''}
+                    onChange={(e) => changeFormat(e.target.value as QuantityFormat | '')}
+                    disabled={former.state !== 'idle'}
+                  >
+                    <option value="">Todavía no sé: lo aprendo al confirmar</option>
+                    {QUANTITY_FORMATS.map((f) => (
+                      <option key={f.value} value={f.value}>{f.label}</option>
+                    ))}
+                  </select>
+                </span>
+                {format && (
+                  <small className="ws-field__hint">
+                    {format.origen === 'MANUAL' ? 'Lo elegiste a mano.' : 'Lo aprendí de una carga confirmada. Si no es así, cambialo.'}
+                  </small>
+                )}
+              </label>
+            )}
             <label className="ws-field">
               <span className="ws-field__label">Orden de compra</span>
               <span className="ws-field__control">
@@ -642,7 +693,14 @@ export function SupplierDocumentLoader({
                       </td>
                       <td className="is-num">
                         <input aria-label={`Cantidad facturada del renglón ${index + 1}`} value={line.cantidad} onChange={(e) => setLine(line.key, { cantidad: e.target.value })} inputMode="decimal" />
-                        {line.leido && line.leido !== line.cantidad && <small className="ws-doc-load__kept">Leído: {line.leido}</small>}
+                        {line.leido && (format?.cantidad && line.cantidades ? (
+                          <small className="ws-doc-load__kept">
+                            Leído: {line.leido}
+                            {quantityLabel(line.cantidades[format.cantidad]) ? ` · ${quantityLabel(line.cantidades[format.cantidad])}` : ''}
+                          </small>
+                        ) : (
+                          line.leido !== line.cantidad && <small className="ws-doc-load__kept">Leído: {line.leido}</small>
+                        ))}
                       </td>
                       <td className="is-num">
                         <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value })} inputMode="decimal" />

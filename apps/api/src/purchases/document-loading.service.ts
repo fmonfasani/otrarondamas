@@ -14,6 +14,7 @@ import { normalizeCuit } from './cuit';
 import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
 import { SupplierDocumentsService } from './supplier-documents.service';
+import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { documentLabel } from './supplier-documents';
 import type { LoadSupplierDocumentDto, MatchLineDto } from './dto/load-supplier-document.dto';
 
@@ -105,6 +106,7 @@ export class DocumentLoadingService {
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly purchases: PurchasesService,
     private readonly documents: SupplierDocumentsService,
+    private readonly formats: SupplierQuantityFormatService,
   ) {}
 
   /**
@@ -381,6 +383,18 @@ export class DocumentLoadingService {
         },
         userId,
       );
+      // D-DOC-07: the first load that tells how this supplier writes its quantities teaches it.
+      const formatoAprendido = await this.formats.learnWithin(
+        tx,
+        companyId,
+        userId,
+        supplierId,
+        dto.renglones.flatMap((l) =>
+          l.cantidadTexto
+            ? [{ texto: l.cantidadTexto, unidades: l.cantidad, porBulto: l.porBulto ?? null }]
+            : [],
+        ),
+      );
       const order = await tx.compra.findUniqueOrThrow({
         where: { id: purchase.id },
         select: { id: true, numero: true, estado: true, saldo: true },
@@ -389,6 +403,7 @@ export class DocumentLoadingService {
         documento: document,
         compra: order,
         faltante,
+        formatoAprendido,
         costoCon: rule,
         etiqueta: documentLabel({
           tipo: dto.tipo,

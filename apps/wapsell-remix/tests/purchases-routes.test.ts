@@ -206,4 +206,26 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[0][0]).toBe('http://api.test/negocio/ia');
     expect(api.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ habilitada: true }) });
   });
+
+  it('D-DOC-07 (DOC-V06): reads how the supplier writes its quantities, sets it by hand or clears it', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () => ok({ formato: { cantidad: 'BULTOS_PUNTO_UNIDADES', origen: 'APRENDIDO' } }));
+    const read = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'formato'], ['proveedorId', 'p-1']]);
+    await expect(read.json()).resolves.toMatchObject({ ok: true, intent: 'formato', proveedorId: 'p-1', formato: { cantidad: 'BULTOS_PUNTO_UNIDADES' } });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/proveedores/p-1/formato');
+    expect(api.mock.calls[0][1]?.method ?? 'GET').toBe('GET');
+
+    api.mockClear();
+    await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'formato'], ['proveedorId', 'p-1'], ['cantidad', 'UNIDADES']]);
+    expect(api.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ cantidad: 'UNIDADES' }) });
+
+    api.mockClear();
+    await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'formato'], ['proveedorId', 'p-1'], ['cantidad', '']]);
+    expect(api.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ cantidad: null }) });
+
+    api.mockClear();
+    const bad = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'formato'], ['proveedorId', 'p-1'], ['cantidad', 'MEDIO']]);
+    await expect(bad.json()).resolves.toMatchObject({ ok: false });
+    expect(api).not.toHaveBeenCalled();
+  });
 });
