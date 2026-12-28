@@ -3,7 +3,7 @@ import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import type { Hierarchy } from '~/utils/catalog';
-import type { AiStatus, DocumentReading, MatchResult, QrReading, QuantityFormat, SupplierFormat } from '~/utils/document-loading';
+import type { AiStatus, DocumentReading, MatchedCombo, MatchResult, QrReading, QuantityFormat, SupplierFormat } from '~/utils/document-loading';
 import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
@@ -32,6 +32,9 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'reviewed'; id: string }
   | { ok: true; intent: 'read'; lectura: DocumentReading }
   | { ok: true; intent: 'ia'; ia: AiStatus }
+  | { ok: true; intent: 'order'; compra: { id: string; numero: number | null; estado: string } }
+  | { ok: true; intent: 'combo'; linea: string; combo: MatchedCombo }
+  | { ok: true; intent: 'comboBorrado'; comboId: string }
   | { ok: true; intent: 'formato'; proveedorId: string; formato: SupplierFormat | null }
   | { ok: false; message: string; code?: string };
 
@@ -136,6 +139,53 @@ async function toggleAi(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'ia', ia };
 }
 
+/**
+ * D-DOC-14: a supplier's order or quote becomes a purchase order, created and issued with the
+ * same endpoints as «Nueva compra». If issuing fails, the order stays as a draft and says so.
+ */
+async function createOrder(token: string, form: Form): Promise<Answer> {
+  const created = await apiRequest<{ id: string; numero: number | null; estado: string }>(token, '/compras', {
+    method: 'POST',
+    body: text(form, 'cuerpo'),
+  });
+  try {
+    const issued = await apiRequest<{ id: string; numero: number | null; estado: string }>(
+      token,
+      `/compras/${encodeURIComponent(created.id)}/emitir`,
+      { method: 'POST' },
+    );
+    return { ok: true, intent: 'order', compra: { id: issued.id, numero: issued.numero, estado: issued.estado } };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, message: `La orden quedó en borrador: ${error.message}`, status: error.status };
+  }
+}
+
+/**
+ * D-DOC-11: the supplier's combo is saved once with its components, then matched again by its code,
+ * so the line gets the combo as the matcher shows it (with each component's current cost).
+ */
+async function saveCombo(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const body = text(form, 'cuerpo');
+  await apiRequest(token, `/proveedores/${supplierOf(form)}/combos`, { method: 'POST', body });
+  const { codigo } = JSON.parse(body) as { codigo: string };
+  const [matched] = await apiRequest<MatchResult[]>(token, `/proveedores/${supplierOf(form)}/documentos/emparejar`, {
+    method: 'POST',
+    body: JSON.stringify({ renglones: [{ codigo }] }),
+  });
+  if (!matched?.combo) return { ok: false, message: 'Guardamos el combo, pero no lo encontramos: buscá los productos de nuevo.', status: 409 };
+  return { ok: true, intent: 'combo', linea: text(form, 'linea'), combo: matched.combo };
+}
+
+/** D-DOC-11: a combo mapped by mistake is deleted; its code no longer splits. */
+async function deleteCombo(token: string, form: Form): Promise<Answer> {
+  if (!supplierOf(form)) return needSupplier;
+  const comboId = text(form, 'comboId');
+  await apiRequest(token, `/proveedores/${supplierOf(form)}/combos/${encodeURIComponent(comboId)}`, { method: 'DELETE' });
+  return { ok: true, intent: 'comboBorrado', comboId };
+}
+
 const FORMATS = new Set(['UNIDADES', 'BULTOS_PUNTO_UNIDADES', 'COLUMNA_UNIDAD']);
 
 /**
@@ -163,6 +213,9 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   reviewed: markReviewed,
   read: readSheets,
   ia: toggleAi,
+  order: createOrder,
+  combo: saveCombo,
+  comboBorrado: deleteCombo,
   formato: supplierFormat,
 };
 

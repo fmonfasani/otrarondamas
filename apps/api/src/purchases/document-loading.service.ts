@@ -33,6 +33,24 @@ const PRODUCT_VIEW = {
 
 type MatchedProduct = Prisma.ProductoGetPayload<{ select: typeof PRODUCT_VIEW }>;
 
+const COMBO_VIEW = {
+  id: true,
+  codigoProveedor: true,
+  descripcion: true,
+  ComboProveedorComponente: {
+    select: { cantidad: true, Producto: { select: PRODUCT_VIEW } },
+    orderBy: { id: 'asc' as const },
+  },
+} as const;
+
+/** D-DOC-11: a supplier's combo as a line shows it: its components and how many each combo brings. */
+export interface MatchedCombo {
+  id: string;
+  codigo: string;
+  descripcion: string;
+  componentes: Array<{ producto: MatchedProduct; cantidad: number }>;
+}
+
 /** Words of a printed description worth searching by: three letters or more, no units. */
 export function searchWords(description: string): string[] {
   return description
@@ -155,9 +173,41 @@ export class DocumentLoadingService {
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const codes = [...new Set(lines.map((l) => l.codigo?.trim()).filter((c): c is string => !!c))];
     const bySupplierCode = await this.supplierCodes(db, supplierId, codes);
+    const combos = await this.supplierCombos(db, supplierId, codes);
     const result = [];
-    for (const line of lines) result.push(await this.matchLine(db, bySupplierCode, line));
+    for (const line of lines) {
+      const code = line.codigo?.trim().toUpperCase() ?? '';
+      const combo = code && !bySupplierCode.has(code) ? combos.get(code) : undefined;
+      // D-DOC-11: a combo line enters as its components; the page splits it.
+      if (combo) result.push({ producto: null, via: 'COMBO' as const, sugerencias: [], combo });
+      else result.push({ ...(await this.matchLine(db, bySupplierCode, line)), combo: null });
+    }
     return result;
+  }
+
+  /** D-DOC-11: this supplier's combos by code. */
+  private async supplierCombos(db: ScopedClient, supplierId: string, codes: string[]) {
+    const byCode = new Map<string, MatchedCombo>();
+    if (codes.length === 0) return byCode;
+    const found = await db.comboProveedor.findMany({
+      where: {
+        proveedorId: supplierId,
+        codigoProveedor: { in: codes.map((c) => c.toUpperCase()) },
+      },
+      select: COMBO_VIEW,
+    });
+    for (const combo of found) {
+      byCode.set(combo.codigoProveedor, {
+        id: combo.id,
+        codigo: combo.codigoProveedor,
+        descripcion: combo.descripcion,
+        componentes: combo.ComboProveedorComponente.map((c) => ({
+          producto: c.Producto,
+          cantidad: Number(c.cantidad),
+        })),
+      });
+    }
+    return byCode;
   }
 
   /** The products this supplier calls by each code (its catalog and its identifiers). */
@@ -326,9 +376,25 @@ export class DocumentLoadingService {
         userId,
       );
 
-      // BR-DOC-009: the next document of this supplier matches by these codes on its own.
+      // BR-DOC-009: the next document of this supplier matches by these codes on its own. A
+      // combo's code (D-DOC-11) stays the combo's: its components never take it.
+      const comboCodes = new Set(
+        (
+          await tx.comboProveedor.findMany({
+            where: {
+              proveedorId: supplierId,
+              codigoProveedor: {
+                in: dto.renglones.flatMap((l) =>
+                  l.codigoProveedor ? [l.codigoProveedor.toUpperCase()] : [],
+                ),
+              },
+            },
+            select: { codigoProveedor: true },
+          })
+        ).map((c) => c.codigoProveedor),
+      );
       for (const line of dto.renglones) {
-        if (!line.codigoProveedor) continue;
+        if (!line.codigoProveedor || comboCodes.has(line.codigoProveedor.toUpperCase())) continue;
         // The person just confirmed which product this code is: no other product keeps it.
         await tx.productoProveedor.updateMany({
           where: {
