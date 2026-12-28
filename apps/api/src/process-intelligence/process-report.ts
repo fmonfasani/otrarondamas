@@ -5,6 +5,8 @@ import { SalesEvent, salesVariants } from './sales-event-log';
 import { SalesProcessService } from './sales-process.service';
 import { PaymentsEvent, paymentsVariants } from './payments-event-log';
 import { PaymentsProcessService } from './payments-process.service';
+import { PurchasesEvent, purchasesVariants } from './purchases-event-log';
+import { PurchasesProcessService } from './purchases-process.service';
 import { OrderIntegrityService, Violation } from './order-integrity.service';
 
 /**
@@ -175,4 +177,50 @@ export async function paymentsReport(
 /** The Payments event log as CSV, same shape as the sales one (no amounts, no free text). */
 export function paymentsEventLogCsv(rows: { businessId: string; log: PaymentsEvent[] }[]): string {
   return salesEventLogCsv(rows);
+}
+
+/** SSD-PROC-001 / D-PROC-16 (B): purchases of one Business — orders, events and their variants. */
+export interface PurchasesReport {
+  compras: number;
+  eventosCompras: number;
+  variantesCompras: { secuencia: string; compras: number }[];
+}
+
+export async function purchasesReport(
+  purchases: PurchasesProcessService,
+  businessId: string,
+): Promise<{ report: PurchasesReport; log: PurchasesEvent[] }> {
+  const log = await purchases.eventLog(businessId);
+  const variantesCompras = [...purchasesVariants(log)]
+    .map(([secuencia, compras]) => ({ secuencia, compras }))
+    .sort((a, b) => b.compras - a.compras || a.secuencia.localeCompare(b.secuencia));
+  return {
+    report: {
+      compras: new Set(log.map((e) => e.caseId)).size,
+      eventosCompras: log.length,
+      variantesCompras,
+    },
+    log,
+  };
+}
+
+/** The purchase event log as CSV, same shape as the others (no amounts, no free text). */
+export function purchasesEventLogCsv(
+  rows: { businessId: string; log: PurchasesEvent[] }[],
+): string {
+  const lines = [SALES_CSV_HEADER];
+  for (const { businessId, log } of rows)
+    for (const e of log)
+      lines.push(
+        [
+          businessId,
+          e.caseId,
+          e.activity,
+          e.detail ?? '',
+          e.at.toISOString(),
+          e.actorId ?? '',
+          e.source,
+        ].join(','),
+      );
+  return lines.join('\n') + '\n';
 }
