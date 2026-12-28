@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import {
   Form,
@@ -8,7 +9,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, PackagePlus, Search, Truck, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Filter, PackageX, PackagePlus, Truck, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
@@ -18,18 +19,21 @@ import {
   expiryLabel,
   inventoryAbilities,
   noticeDaysFrom,
+  stockCounts,
   type Alerts,
   type Batch,
   type StockMovement,
   type StockRow,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
-import { KpiCards, SectionTabs } from '~/components/panel/PageParts';
+import { FilterBar, KpiCards, PageHeader, Pagination } from '~/components/panel/PageParts';
+import { paginate } from '~/utils/panel-list';
 
 export const meta: MetaFunction = () => [{ title: 'Inventario · Wapsell' }];
 export const handle = { pageHeader: true };
 
-export const PAGE_SIZE = 200;
+/** D-INV-08: the stock table goes by pages, like every list of the panel. */
+export const PAGE_SIZE = 25;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -52,10 +56,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId && (stock?.find((row) => row.productoId === selectedId) ??
       (await settle(apiRequest<StockRow[]>(token, `/inventario/stock`)))?.find((row) => row.productoId === selectedId));
 
+  const page = paginate(stock ?? [], url.searchParams.get('pagina'), PAGE_SIZE);
   return data({
     available: stock !== null,
-    rows: (stock ?? []).slice(0, PAGE_SIZE),
-    total: stock?.length ?? 0,
+    page,
+    counts: stockCounts(stock ?? []),
     alerts,
     selected: selected || null,
     batches: batches ?? [],
@@ -109,6 +114,11 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+const STOCK_FILTERS = [
+  { value: '', label: 'Todos' },
+  { value: '1', label: 'Stock bajo' },
+];
+
 const qty = (value: number | string) => Number(value).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 
 /** Inventario: consolidated stock, alerts, and per-product batches, movements and adjustments. */
@@ -131,30 +141,33 @@ export default function InventoryPage() {
     return qs ? `${base}?${qs}` : base;
   };
 
+  const header = (actions?: ReactNode) => (
+    <PageHeader
+      eyebrow={layout?.user.empresaNombre}
+      title="Stock"
+      lead="Stock por producto, sumando todos sus lotes. La mercadería entra con una compra, con la carga inicial o con un conteo."
+      action={actions}
+    />
+  );
+
   if (!data.available) {
     return (
-      <div className="ws-page">
-        <h1 className="ws-page__title">Inventario</h1>
+      <div className="ws-page ws-page--wide">
+        {header()}
         <p className="ws-alert" role="alert">No pudimos cargar el inventario. Puede que tu rol no tenga acceso.</p>
       </div>
     );
   }
 
   const onlyLow = searchParams.get('bajo') === '1';
+  const query = searchParams.get('q') ?? '';
   const alerts = data.alerts;
   const selected = data.selected;
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Inventario</h1>
-          <p className="ws-page__lead">
-            Stock por producto, sumando todos sus lotes. La mercadería entra con una compra, con la carga inicial o con un conteo.
-          </p>
-        </div>
-        <div className="ws-page__actions">
+      {header(
+        <>
           {can.adjust && (
             <>
               <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario/conteo">
@@ -170,9 +183,8 @@ export default function InventoryPage() {
               <Truck size={16} aria-hidden="true" /> Cargar compra
             </Link>
           )}
-        </div>
-      </div>
-      <SectionTabs />
+        </>,
+      )}
 
       {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
 
@@ -180,14 +192,14 @@ export default function InventoryPage() {
         <KpiCards
           label="Alertas de stock"
           items={[
-            { icon: Boxes, tone: 'blue', value: data.total, label: 'Productos con stock' },
+            { icon: Boxes, tone: 'blue', value: data.counts.productos, label: onlyLow || query ? 'Con este filtro' : 'Productos' },
             {
               icon: AlertTriangle,
               tone: 'red',
               value: alerts.stockBajo.length,
               label: 'Stock bajo',
               note: 'según el mínimo de cada producto',
-              to: hrefWith({ bajo: '1', p: null }),
+              to: hrefWith({ bajo: '1', p: null, pagina: null }),
             },
             {
               icon: CalendarClock,
@@ -196,6 +208,7 @@ export default function InventoryPage() {
               label: 'Lotes por vencer',
               note: `próximos ${alerts.diasAnticipacion} días`,
             },
+            { icon: PackageX, tone: 'neutral', value: data.counts.sinStock, label: 'Sin stock', note: 'productos en 0' },
           ]}
         />
       )}
@@ -236,20 +249,15 @@ export default function InventoryPage() {
         </section>
       )}
 
-      <div className={`ws-catalog ws-catalog--two${selected ? ' has-editor' : ''}`}>
-        <section className="ws-card ws-catalog__list" aria-label="Stock">
-          <div className="ws-catalog__toolbar">
-            <Form method="get" className="ws-inbox__search" role="search">
-              {onlyLow && <input type="hidden" name="bajo" value="1" />}
-              <Search size={16} aria-hidden="true" />
-              <input name="q" defaultValue={searchParams.get('q') ?? ''} placeholder="Buscar por nombre o código" aria-label="Buscar productos" />
-            </Form>
-            <div className="ws-tabs">
-              <Link className={`ws-chip ${!onlyLow ? 'ws-chip--secondary' : ''}`} to={hrefWith({ bajo: null })}>Todos</Link>
-              <Link className={`ws-chip ${onlyLow ? 'ws-chip--secondary' : ''}`} to={hrefWith({ bajo: '1' })}>Stock bajo</Link>
-            </div>
-          </div>
-          {data.rows.length === 0 ? (
+      {/* Marco estándar §3.2: list and detail 7/5; without a product open, the list takes the width. */}
+      <div className={selected ? 'ws-workspace' : undefined}>
+        <section className="ws-card ws-card--table" aria-labelledby="stock-title">
+          <h2 id="stock-title" className="ws-card__title">Stock por producto</h2>
+          <FilterBar
+            search={{ placeholder: 'Buscar por nombre o código', value: query }}
+            selects={[{ name: 'bajo', label: 'Estado', icon: Filter, value: onlyLow ? '1' : '', options: STOCK_FILTERS }]}
+          />
+          {data.page.rows.length === 0 ? (
             <div className="ws-empty">
               <b>{onlyLow ? 'No hay productos con stock bajo.' : 'No hay productos activos.'}</b>
               {!onlyLow && 'Carga productos en Mercadería; su stock entra con la carga inicial o con una compra.'}
@@ -269,7 +277,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((row) => (
+                  {data.page.rows.map((row) => (
                     <tr key={row.productoId} className={row.productoId === selected?.productoId ? 'is-selected' : undefined}>
                       <td>
                         <Link className="ws-catalog__name" to={hrefWith({ p: row.productoId })}>{row.nombre}</Link>
@@ -294,7 +302,7 @@ export default function InventoryPage() {
                   ))}
                 </tbody>
               </table>
-              {data.total > data.rows.length && <p className="ws-page__lead">Mostrando {data.rows.length} de {data.total}. Usa la búsqueda para encontrar el resto.</p>}
+              <Pagination page={data.page} noun="productos" />
             </div>
           )}
         </section>
