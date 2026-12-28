@@ -1,5 +1,5 @@
 /**
- * Login por rol (Owner, 2026-11-26) — where each person goes after signing in.
+ * Where each person goes after signing in (one app, one session: SSD-IAM-003).
  * Pure, so it is tested without a browser.
  */
 
@@ -59,17 +59,11 @@ export const buyerHome = (value: string | null | undefined) =>
   value && CUSTOMER_PATH.test(value) ? value : '/explorar';
 
 /**
- * After the work key: to a store or the customer home as a customer when that is where the person
- * was going; to the place they asked for; to the panel or the stores if that was their last
- * choice; otherwise «¿Cómo querés entrar?».
+ * SSD-IAM-003 PR 3 (D-IAM3-04) — after the work key, always the team's side: the place they asked
+ * for in the panel, else the panel. A customer place is not opened with the work key (the person
+ * enters Wapsell with its own sign-in), so it goes to the panel too.
  */
-export function workDestination(redirectTo: string | null, cookieHeader: string | null): string {
-  if (redirectTo && CUSTOMER_PATH.test(redirectTo)) {
-    return `/entrar?como=cliente&volver=${encodeURIComponent(redirectTo)}`;
-  }
-  if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) return redirectTo;
-  const last = /(?:^|;\s*)wapsell_entrada=(cliente|negocio)/.exec(cookieHeader ?? '')?.[1];
-  if (last === 'negocio') return '/panel';
-  if (last === 'cliente') return '/entrar?como=cliente';
-  return '/entrar';
+export function workDestination(redirectTo: string | null): string {
+  const place = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/panel';
+  return CUSTOMER_PATH.test(place) ? '/panel' : place;
 }

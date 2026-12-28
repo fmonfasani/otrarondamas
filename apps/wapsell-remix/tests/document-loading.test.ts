@@ -5,10 +5,15 @@ import {
   emptyLine,
   headerFromQr,
   headerFromReading,
+  readingWarnings,
+  looksLikeArcaQr,
   linesFromReading,
   mergeReadLines,
   loadBodyFrom,
   printedNumber,
+  orderBodyFrom,
+  comboBodyFrom,
+  expandCombo,
   type DocumentReading,
   type DraftHeader,
   type QrReading,
@@ -139,6 +144,45 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
     expect(headerFromReading(header, { ...reading, preciosSinIva: null }).preciosSinIva).toBe(header.preciosSinIva);
   });
 
+  it('D-DOC-05: the header read from the photo fills only what is blank, with the supplier by its CUIT', () => {
+    const blank = { ...header, proveedorId: '', numero: '', fecha: '', importe: '', letra: 'A' };
+    const read: DocumentReading = {
+      ...reading,
+      encabezado: { tipo: 'FACTURA', letra: 'B', puntoVenta: 5, numero: 89818, fecha: '2026-07-22', vencimiento: '2026-08-21', cuitEmisor: '30712345671', nombreEmisor: 'Junival SRL', cuitReceptor: null, cae: '76123456789012' },
+      proveedor: { id: 'prov-9', nombre: 'Junival', activo: true },
+      parecidos: [],
+      repetido: null,
+    };
+    expect(headerFromReading(blank, read)).toMatchObject({
+      proveedorId: 'prov-9',
+      tipo: 'FACTURA',
+      letra: 'B',
+      numero: '0005-00089818',
+      fecha: '2026-07-22',
+      vencimiento: '2026-08-21',
+      cae: '76123456789012',
+      importe: '1210,5',
+    });
+    // What the person (or the QR) already wrote stays.
+    expect(headerFromReading(header, read)).toMatchObject({ proveedorId: 'prov-1', numero: header.numero, letra: header.letra });
+    // A supplier that was deactivated is not chosen.
+    expect(headerFromReading(blank, { ...read, proveedor: { ...read.proveedor!, activo: false } }).proveedorId).toBe('');
+    expect(readingWarnings(blank, { ...read, proveedor: null })).toContain('El CUIT 30712345671 no está en tus proveedores');
+    const noCuit = { ...read, proveedor: null, encabezado: { ...read.encabezado!, cuitEmisor: null }, parecidos: [{ id: 'x', nombre: 'Fargo', activo: true }] };
+    expect(readingWarnings(blank, noCuit)).toContain('¿Es Fargo?');
+    expect(readingWarnings({ ...blank, proveedorId: 'prov-9' }, { ...read, repetido: { id: 'd', fecha: '2026-07-23' } })).toBe('Ya cargaste este documento el 23/07/2026.');
+    expect(readingWarnings({ ...blank, proveedorId: 'prov-9' }, read)).toBeNull();
+  });
+
+  it('D-DOC-05: only an ARCA invoice QR found in a photo is used', () => {
+    expect(looksLikeArcaQr('https://www.afip.gob.ar/fe/qr/?p=eyJ2ZXIiOjF9')).toBe(true);
+    expect(looksLikeArcaQr('https://www.arca.gob.ar/fe/qr/?p=eyJ2ZXIiOjF9')).toBe(true);
+    expect(looksLikeArcaQr('https://www.afip.gob.ar/fe/qr/')).toBe(false);
+    expect(looksLikeArcaQr('https://afip.gob.ar.example.com/fe/qr/?p=x')).toBe(false);
+    expect(looksLikeArcaQr('https://wa.me/5491100000000')).toBe(false);
+    expect(looksLikeArcaQr('7791234567890')).toBe(false);
+  });
+
   it('updates the order’s line of the same product instead of repeating it, and drops blank lines', () => {
     const fromOrder = { ...emptyLine(1), productoId: 'p-1', cantidad: '12', costo: '55' };
     const merged = mergeReadLines([emptyLine(0), fromOrder], linesFromReading(reading, 7));
@@ -148,6 +192,104 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
   });
 });
 
+
+describe('D-DOC-14 — pedido o presupuesto del proveedor', () => {
+  const order = { ...header, tipo: 'PEDIDO' as const, numero: '', importe: '' };
+
+  it('turns the lines into an order: product, quantity and cost, nothing about arrival or debt', () => {
+    const lines = [
+      { ...emptyLine(1), productoId: 'p-1', cantidad: '12', costo: '1.000,50', recibido: '3' },
+      { ...emptyLine(2) },
+    ];
+    expect(orderBodyFrom(order, lines, 'CON_IVA')).toEqual({
+      ok: true,
+      body: { proveedorId: 'prov-1', items: [{ productoId: 'p-1', cantidadPedida: 12, costoUnitario: 1000.5 }] },
+    });
+  });
+
+  it('keeps the cost as the business does when the prices are without IVA', () => {
+    const lines = [{ ...emptyLine(1), productoId: 'p-1', cantidad: '2', costo: '100', alicuota: '21' }];
+    const body = orderBodyFrom({ ...order, preciosSinIva: true }, lines, 'CON_IVA');
+    expect(body.ok && body.body.items[0].costoUnitario).toBe(121);
+    const net = orderBodyFrom({ ...order, preciosSinIva: true }, lines, 'NETO');
+    expect(net.ok && net.body.items[0].costoUnitario).toBe(100);
+  });
+
+  it('says what to fix first', () => {
+    expect(orderBodyFrom({ ...order, proveedorId: '' }, [], 'CON_IVA')).toMatchObject({ ok: false, message: 'Elegí el proveedor.' });
+    expect(orderBodyFrom(order, [emptyLine(1)], 'CON_IVA')).toMatchObject({ ok: false, message: 'Agregá los renglones del pedido.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), descripcion: 'Coca' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: elegí el producto o crealo.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), productoId: 'p-1', cantidad: '0', costo: '5' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: escribí la cantidad pedida.' });
+    expect(orderBodyFrom(order, [{ ...emptyLine(1), productoId: 'p-1', cantidad: '1', costo: '' }], 'CON_IVA')).toMatchObject({ message: 'Renglón 1: escribí el costo por unidad.' });
+    const twice = [{ ...emptyLine(1), productoId: 'p-1', cantidad: '1', costo: '5' }, { ...emptyLine(2), productoId: 'p-1', cantidad: '2', costo: '5' }];
+    expect(orderBodyFrom(order, twice, 'CON_IVA')).toMatchObject({ message: 'Un producto está en dos renglones: juntalos en uno.' });
+  });
+});
+
+describe('D-DOC-11 — combos del proveedor', () => {
+  const product = (id: string, costo: string) => ({ id, nombre: id, codigoInterno: id, costo, controlaVencimiento: false });
+  const combo = (fernet: string, cola: string) => ({
+    id: 'cb-1',
+    codigo: 'CMB-7',
+    descripcion: 'Combo Fernet + 2 Colas',
+    componentes: [
+      { producto: product('fernet', fernet), cantidad: 1 },
+      { producto: product('cola', cola), cantidad: 2 },
+    ],
+  });
+  const line = { ...emptyLine(3), codigo: 'CMB-7', descripcion: 'COMBO', cantidad: '2', costo: '12000', recibido: '' };
+
+  it('splits the combo price by each component’s current cost, keeping the total', () => {
+    // Fernet 8000 + 2 colas of 1000: 80% and 20% of 12000.
+    const parts = expandCombo(line, combo('8000', '1000'), 10);
+    expect(parts.map((p) => [p.key, p.productoId, p.cantidad, p.costo, p.codigo, p.deCombo, p.deComboId])).toEqual([
+      [10, 'fernet', '2', '9600', '', 'CMB-7', 'cb-1'],
+      [11, 'cola', '4', '1200', '', 'CMB-7', 'cb-1'],
+    ]);
+    const total = parts.reduce((sum, p) => sum + Number(p.cantidad) * Number(p.costo.replace(',', '.')), 0);
+    expect(total).toBe(24000);
+  });
+
+  it('splits in equal parts per unit when a component has no cost yet', () => {
+    const parts = expandCombo(line, combo('8000', '0'), 10);
+    expect(parts.map((p) => p.costo)).toEqual(['4000', '4000']);
+    expect(expandCombo({ ...line, costo: '' }, combo('8000', '1000'), 1).map((p) => p.costo)).toEqual(['', '']);
+    expect(expandCombo({ ...line, recibido: '1' }, combo('8000', '1000'), 1).map((p) => p.recibido)).toEqual(['1', '2']);
+  });
+
+  it('a combo read from the photo comes in as its components', () => {
+    const reading = {
+      preciosSinIva: false,
+      total: null,
+      lectura: { proveedor: 'anthropic', modelo: 'm', cupoRestante: 1 },
+      renglones: [
+        { codigo: 'CMB-7', descripcion: 'COMBO', cantidadTexto: '1', cantidad: 1, precioUnitario: 10000, alicuotaIva: null, importe: null, producto: null, via: 'COMBO' as const, sugerencias: [], combo: combo('8000', '1000') },
+        { codigo: 'X', descripcion: 'HIELO', cantidadTexto: '3', cantidad: 3, precioUnitario: 500, alicuotaIva: null, importe: null, producto: null, via: null, sugerencias: [] },
+      ],
+    };
+    expect(linesFromReading(reading, 5).map((l) => [l.key, l.productoId || l.descripcion, l.costo])).toEqual([
+      [5, 'fernet', '8000'],
+      [6, 'cola', '1000'],
+      [7, 'HIELO', '500'],
+    ]);
+  });
+
+  it('the combo body needs the code, two products and their quantities', () => {
+    const parts = [
+      { productoId: 'fernet', cantidad: '1' },
+      { productoId: 'cola', cantidad: '2' },
+    ];
+    expect(comboBodyFrom({ codigo: ' cmb-7 ', descripcion: 'COMBO' }, parts)).toEqual({
+      ok: true,
+      body: { codigo: 'CMB-7', descripcion: 'COMBO', componentes: [{ productoId: 'fernet', cantidad: 1 }, { productoId: 'cola', cantidad: 2 }] },
+    });
+    expect(comboBodyFrom({ codigo: '', descripcion: '' }, parts)).toMatchObject({ message: 'El combo necesita el código del proveedor.' });
+    expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, parts.slice(0, 1))).toMatchObject({ message: 'Un combo trae al menos dos productos.' });
+    expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], { productoId: '', cantidad: '1' }])).toMatchObject({ message: 'Producto 2: elegilo.' });
+    expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], { productoId: 'cola', cantidad: '0' }])).toMatchObject({ message: 'Producto 2: escribí cuántos trae el combo.' });
+    expect(comboBodyFrom({ codigo: 'C', descripcion: '' }, [parts[0], parts[0]])).toMatchObject({ message: 'Un producto está dos veces: sumá las cantidades en uno.' });
+  });
+});
 
 describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
   const junival: QuantityMeanings = {

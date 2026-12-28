@@ -6,7 +6,8 @@ import { parseDocumentNumber } from './inventory';
  * one step. Pure rules of the panel: the API checks everything again.
  */
 
-export type LoadKind = 'FACTURA' | 'REMITO';
+/** D-DOC-14: «PEDIDO» (an order or quote from the supplier) creates an issued purchase order only. */
+export type LoadKind = 'FACTURA' | 'REMITO' | 'PEDIDO';
 
 export const LETTERS = ['A', 'B', 'C', 'M', 'E', 'X'] as const;
 
@@ -19,10 +20,20 @@ export interface MatchedProduct {
   controlaVencimiento: boolean;
 }
 
+/** D-DOC-11: a supplier's combo, mapped once to the products it brings. */
+export interface MatchedCombo {
+  id: string;
+  codigo: string;
+  descripcion: string;
+  componentes: Array<{ producto: MatchedProduct; cantidad: number }>;
+}
+
 export interface MatchResult {
   producto: MatchedProduct | null;
-  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | null;
+  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | 'COMBO' | null;
   sugerencias: MatchedProduct[];
+  /** D-DOC-11: the line's code is one of the supplier's combos. */
+  combo?: MatchedCombo | null;
 }
 
 /** What the ARCA QR said (D-DOC-05). */
@@ -57,6 +68,10 @@ export interface DraftLine {
   via: MatchResult['via'];
   /** E2: the quantity as the AI read it on the paper («0.010»), shown next to the one kept. */
   leido?: string;
+  /** D-DOC-11: the combo this line came from («CMB-7»), shown beside it. */
+  deCombo?: string;
+  /** D-DOC-11: that combo's id, to delete it from the screen. */
+  deComboId?: string;
   /** D-DOC-07: what that printed quantity means in each format, and the units in the supplier's box. */
   cantidades?: QuantityMeanings;
   porBulto?: number | null;
@@ -307,6 +322,36 @@ export function randomKey() {
 }
 
 /** D-ALTA-07 / D-ALTA-08: whether this server has AI, the Owner turned it on, and the quota. */
+/**
+ * D-DOC-14: the body of `POST /compras` for a supplier's order or quote: each line's product,
+ * quantity and cost (kept as the business keeps costs when the prices are without IVA), or what
+ * to fix first. Nothing about arrival, expiry or debt: those come with the invoice.
+ */
+export function orderBodyFrom(
+  header: DraftHeader,
+  lines: ReadonlyArray<DraftLine>,
+  rule: CostRule,
+): { ok: true; body: { proveedorId: string; items: Array<{ productoId: string; cantidadPedida: number; costoUnitario: number }> } } | Problem {
+  if (!header.proveedorId) return { ok: false, message: 'Elegí el proveedor.' };
+  const typed = lines.filter(hasContent);
+  if (typed.length === 0) return { ok: false, message: 'Agregá los renglones del pedido.' };
+  const items = [];
+  for (const [index, line] of typed.entries()) {
+    const fix = (what: string): Problem => ({ ok: false, message: `Renglón ${index + 1}: ${what}` });
+    if (!line.productoId) return fix('elegí el producto o crealo.');
+    const cantidad = amount(line.cantidad, 0, true);
+    if (cantidad === null) return fix('escribí la cantidad pedida.');
+    const printed = amount(line.costo, 0, true);
+    const costo = printed === null ? null : header.preciosSinIva ? keptCost(line, true, rule) : printed;
+    if (costo === null || costo <= 0) return fix('escribí el costo por unidad.');
+    items.push({ productoId: line.productoId, cantidadPedida: Math.round(cantidad * 1000) / 1000, costoUnitario: Math.round(costo * 10000) / 10000 });
+  }
+  if (new Set(items.map((i) => i.productoId)).size !== items.length) {
+    return { ok: false, message: 'Un producto está en dos renglones: juntalos en uno.' };
+  }
+  return { ok: true, body: { proveedorId: header.proveedorId, items } };
+}
+
 export interface AiStatus {
   disponible: boolean;
   habilitada: boolean;
@@ -358,9 +403,30 @@ export interface ReadLine extends MatchResult {
   importe: number | null;
 }
 
+/** D-DOC-05: the header as the AI read it from the photo; each value only when it fits. */
+export interface ReadHeader {
+  tipo: 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | null;
+  letra: string | null;
+  puntoVenta: number | null;
+  numero: number | null;
+  fecha: string | null;
+  vencimiento: string | null;
+  cuitEmisor: string | null;
+  nombreEmisor: string | null;
+  cuitReceptor: string | null;
+  cae: string | null;
+}
+
+type SupplierSeen = { id: string; nombre: string; activo: boolean };
+
 export interface DocumentReading {
   preciosSinIva: boolean | null;
   total: number | null;
+  /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
+  encabezado?: ReadHeader;
+  proveedor?: SupplierSeen | null;
+  parecidos?: SupplierSeen[];
+  repetido?: { id: string; fecha: string } | null;
   formato?: Pick<SupplierFormat, 'cantidad' | 'origen'> | null;
   renglones: ReadLine[];
   lectura: { proveedor: string; modelo: string; cupoRestante: number };
@@ -373,10 +439,11 @@ const decimal = (value: number) => String(value).replace('.', ',');
  * quantity the AI was not sure of stays blank, with what it read beside it (R-DOC-01).
  */
 export function linesFromReading(reading: DocumentReading, firstKey: number): DraftLine[] {
-  return reading.renglones.map((line, index) => {
+  let key = firstKey;
+  return reading.renglones.flatMap((line) => {
     const price = line.costoUnitario ?? line.precioUnitario ?? (line.producto ? Number(line.producto.costo) : null);
-    return {
-      ...emptyLine(firstKey + index),
+    const draft: DraftLine = {
+      ...emptyLine(key++),
       codigo: line.codigo ?? '',
       descripcion: line.descripcion,
       productoId: line.producto?.id ?? '',
@@ -390,17 +457,58 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       porBulto: line.porBulto ?? null,
       precioPorBulto: line.precioPorBulto ?? false,
     };
+    if (!line.combo) return [draft];
+    // D-DOC-11: a combo read from the photo comes in as its components.
+    const parts = expandCombo(draft, line.combo, key - 1);
+    key += parts.length - 1;
+    return parts;
   });
 }
 
 /** E2: the header after a reading: the total and «sin IVA» only fill what is still blank. */
 export function headerFromReading(header: DraftHeader, reading: DocumentReading): DraftHeader {
   const keep = header.importe.trim() !== '' || reading.total === null;
+  const e = reading.encabezado;
+  const blank = (value: string) => value.trim() === '';
+  const supplier = reading.proveedor?.activo ? reading.proveedor.id : '';
+  const kind = e?.tipo === 'FACTURA' || e?.tipo === 'REMITO' ? e.tipo : null;
   return {
     ...header,
+    // D-DOC-05: what the QR would give, read from the photo; it only fills what is still blank.
+    proveedorId: header.proveedorId || supplier,
+    tipo: blank(header.numero) && kind ? kind : header.tipo,
+    letra: blank(header.numero) && e?.letra ? e.letra : header.letra,
+    numero:
+      blank(header.numero) && e?.puntoVenta && e.numero ? printedNumber(e.puntoVenta, e.numero) : header.numero,
+    fecha: blank(header.numero) && e?.fecha ? e.fecha : header.fecha,
+    vencimiento: blank(header.vencimiento) && e?.vencimiento ? e.vencimiento : header.vencimiento,
+    cae: blank(header.cae) && e?.cae ? e.cae : header.cae,
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
   };
+}
+
+/** D-DOC-05: what the person needs to know about the header read from the photo, or null. */
+export function readingWarnings(header: DraftHeader, reading: DocumentReading): string | null {
+  const e = reading.encabezado;
+  const warnings: string[] = [];
+  if (!header.proveedorId && e) {
+    if (reading.proveedor && !reading.proveedor.activo) {
+      warnings.push(`El proveedor ${reading.proveedor.nombre} está dado de baja: activalo en Proveedores o elegí otro.`);
+    } else if (e.cuitEmisor) {
+      warnings.push(`El CUIT ${e.cuitEmisor} no está en tus proveedores: agregalo en Proveedores con ese CUIT, o elegí el proveedor a mano.`);
+    } else if (reading.parecidos?.length) {
+      warnings.push(`No se ve el CUIT del proveedor. ¿Es ${reading.parecidos.map((p) => p.nombre).join(' o ')}? Elegilo arriba.`);
+    } else {
+      warnings.push('No se ve el CUIT del proveedor: elegilo arriba.');
+    }
+    warnings.push('Después tocá «Buscar productos» para emparejar los renglones con sus códigos.');
+  }
+  if (e?.tipo === 'NOTA_CREDITO' || e?.tipo === 'NOTA_DEBITO') {
+    warnings.push('Es una nota de crédito o de débito: cargala desde la orden, en «Factura y deuda».');
+  }
+  if (reading.repetido) warnings.push(`Ya cargaste este documento el ${reading.repetido.fecha.split('-').reverse().join('/')}.`);
+  return warnings.length ? warnings.join(' ') : null;
 }
 
 const units = (n: number) => `${decimal(n)} ${n === 1 ? 'unidad' : 'unidades'}`;
@@ -488,4 +596,79 @@ export function uploadProblem(sizes: readonly number[], budget = DOC_UPLOAD_BUDG
   if (total <= budget) return null;
   const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
   return `Las fotos pesan ${mb(total)} MB y entran hasta ${mb(budget)} MB juntas. Sacá alguna, o subí el PDF más liviano.`;
+}
+
+/**
+ * D-DOC-05: whether a code read from a photo looks like the ARCA QR of an invoice (a link to
+ * afip.gob.ar or arca.gob.ar with its data). Other QR codes on the paper are left alone; the API
+ * checks the real one again.
+ */
+export function looksLikeArcaQr(code: string): boolean {
+  try {
+    const url = new URL(code.trim());
+    return /(^|\.)(afip|arca)\.gob\.ar$/i.test(url.hostname) && Boolean(url.searchParams.get('p'));
+  } catch {
+    return false;
+  }
+}
+
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+
+/**
+ * D-DOC-11: a combo line split into its components. Each one brings the combo's quantity times
+ * its own, and the combo's price is shared by each component's current cost (cost × quantity).
+ * If a component has no cost yet (or 0), the price is shared in equal parts per unit instead.
+ * The rule is the coordinator's, open to change before merging. The components carry no
+ * supplier code, so the combo's code is never remembered for one of them (BR-DOC-009).
+ */
+export function expandCombo(line: DraftLine, combo: MatchedCombo, firstKey: number): DraftLine[] {
+  const times = parseArsNumber(line.cantidad) || 1;
+  const price = parseArsNumber(line.costo) || 0;
+  const received = line.recibido.trim() === '' ? null : (parseArsNumber(line.recibido) ?? 0);
+  const costs = combo.componentes.map((c) => Number(c.producto.costo) || 0);
+  const byCost = costs.every((c) => c > 0);
+  const weights = combo.componentes.map((c, i) => (byCost ? costs[i] : 1) * c.cantidad);
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  return combo.componentes.map((c, i) => ({
+    ...emptyLine(firstKey + i),
+    descripcion: c.producto.nombre,
+    productoId: c.producto.id,
+    cantidad: decimal(round4(times * c.cantidad)),
+    costo: price > 0 ? decimal(round4((price * weights[i]) / sum / c.cantidad)) : '',
+    recibido: received === null ? '' : decimal(round4(received * c.cantidad)),
+    vencimiento: line.vencimiento,
+    alicuota: line.alicuota,
+    deCombo: combo.codigo,
+    deComboId: combo.id,
+  }));
+}
+
+/** D-DOC-11: a combo being defined from a line: which products it brings, and how many of each. */
+export interface ComboPart {
+  productoId: string;
+  cantidad: string;
+}
+
+/** D-DOC-11: the body that saves a combo, or what is missing, in the words the screen shows. */
+export function comboBodyFrom(
+  line: Pick<DraftLine, 'codigo' | 'descripcion'>,
+  parts: ComboPart[],
+):
+  | { ok: true; body: { codigo: string; descripcion: string; componentes: Array<{ productoId: string; cantidad: number }> } }
+  | { ok: false; message: string } {
+  const codigo = line.codigo.trim().toUpperCase();
+  if (!codigo) return { ok: false, message: 'El combo necesita el código del proveedor.' };
+  const typed = parts.filter((p) => p.productoId || p.cantidad.trim());
+  if (typed.length < 2) return { ok: false, message: 'Un combo trae al menos dos productos.' };
+  const componentes = [];
+  for (const [index, part] of typed.entries()) {
+    if (!part.productoId) return { ok: false, message: `Producto ${index + 1}: elegilo.` };
+    const cantidad = parseArsNumber(part.cantidad || '1') ?? 0;
+    if (!(cantidad > 0)) return { ok: false, message: `Producto ${index + 1}: escribí cuántos trae el combo.` };
+    componentes.push({ productoId: part.productoId, cantidad });
+  }
+  if (new Set(componentes.map((c) => c.productoId)).size !== componentes.length) {
+    return { ok: false, message: 'Un producto está dos veces: sumá las cantidades en uno.' };
+  }
+  return { ok: true, body: { codigo, descripcion: (line.descripcion.trim() || codigo).slice(0, 200), componentes } };
 }

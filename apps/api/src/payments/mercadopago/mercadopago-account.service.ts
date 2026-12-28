@@ -9,6 +9,7 @@ import {
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { hasCanonicalPermission } from '../../authorization/canonical-permissions';
+import { recordAudit } from '../../auditoria/audit-catalog';
 import {
   decryptSecret,
   encryptSecret,
@@ -161,7 +162,9 @@ export class MercadoPagoAccountService {
     if (other)
       throw new ConflictException('Esa cuenta de Mercado Pago ya está conectada a otro negocio');
 
-    await this.save(state.businessId, this.toStored(token, state.userId, c.key));
+    await this.save(state.businessId, this.toStored(token, state.userId, c.key), {
+      userId: state.userId,
+    });
     // OR-B4-058: a CUIT given is compared again with the account just connected (the CUIT
     // sweep does it within minutes).
     await this.prisma.empresa.updateMany({
@@ -174,8 +177,8 @@ export class MercadoPagoAccountService {
     return state.businessId;
   }
 
-  async disconnect(businessId: string) {
-    await this.save(businessId, null);
+  async disconnect(businessId: string, userId: string | null) {
+    await this.save(businessId, null, { userId });
     this.logger.log(JSON.stringify({ event: 'mercadopago.disconnected', businessId }));
   }
 
@@ -300,18 +303,40 @@ export class MercadoPagoAccountService {
     return mp?.userId && mp.accessToken ? mp : null;
   }
 
-  private async save(businessId: string, connection: StoredConnection | null) {
+  /**
+   * Stores (or removes) the connection. When a person connects or disconnects (`audit`), the
+   * same transaction writes it to the Business's audit (D-INT-09 A): which Mercado Pago
+   * account, never its tokens. A token refresh is not audited.
+   */
+  private async save(
+    businessId: string,
+    connection: StoredConnection | null,
+    audit?: { userId: string | null },
+  ) {
     await this.prisma.$transaction(async (tx) => {
       const business = await tx.empresa.findUnique({
         where: { id: businessId },
         select: { configuracion: true },
       });
       const config = { ...((business?.configuracion ?? {}) as Record<string, unknown>) };
+      const before = (config.mercadoPago as Partial<StoredConnection> | undefined)?.userId;
       if (connection) config.mercadoPago = connection;
       else delete config.mercadoPago;
       await tx.empresa.update({
         where: { id: businessId },
         data: { configuracion: config as Prisma.InputJsonValue },
+      });
+      if (!audit || (!connection && !before)) return; // a refresh, or nothing to disconnect
+      // The audit cites the person's Usuario (ADR-DAT-020), linked from their User.
+      const person = audit.userId
+        ? await tx.user.findUnique({ where: { id: audit.userId }, select: { usuarioId: true } })
+        : null;
+      await recordAudit(tx, businessId, person?.usuarioId ?? null, {
+        accion: connection ? 'MERCADOPAGO_CONECTADO' : 'MERCADOPAGO_DESCONECTADO',
+        entidad: 'Empresa',
+        entidadId: businessId,
+        antes: before ? { cuentaMercadoPago: before } : null,
+        despues: connection ? { cuentaMercadoPago: connection.userId } : null,
       });
     });
   }

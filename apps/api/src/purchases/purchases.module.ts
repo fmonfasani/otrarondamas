@@ -11,6 +11,7 @@ import { SupplierDocumentsService } from './supplier-documents.service';
 import { DocumentLoadingService } from './document-loading.service';
 import { SupplierDocumentFilesService } from './supplier-document-files.service';
 import { DocumentReadingService } from './document-reading.service';
+import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { AiModule } from '../ai/ai.module';
 import { SupplierPriceListsController } from './supplier-price-lists.controller';
@@ -35,6 +36,7 @@ import { SupplierPriceListsService } from './supplier-price-lists.service';
     DocumentLoadingService,
     SupplierDocumentFilesService,
     DocumentReadingService,
+    SupplierCombosService,
     SupplierQuantityFormatService,
     SupplierPriceListsService,
   ],

@@ -1,5 +1,18 @@
-import { MAX_READ_LINES, cleanReading } from './document-reading';
+import { MAX_READ_LINES, cleanHeader, cleanReading } from './document-reading';
 import { DocumentReadingService } from './document-reading.service';
+
+const NO_HEADER = {
+  tipo: null,
+  letra: null,
+  puntoVenta: null,
+  numero: null,
+  fecha: null,
+  vencimiento: null,
+  cuitEmisor: null,
+  nombreEmisor: null,
+  cuitReceptor: null,
+  cae: null,
+};
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
 
@@ -34,6 +47,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
     });
     expect(reading).toEqual({
       legible: true,
+      encabezado: NO_HEADER,
       preciosSinIva: true,
       total: 12345.68,
       renglones: [
@@ -67,6 +81,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
     expect(cleanReading({ legible: true, renglones: [] }).legible).toBe(false);
     expect(cleanReading(null)).toEqual({
       legible: false,
+      encabezado: NO_HEADER,
       preciosSinIva: null,
       total: null,
       renglones: [],
@@ -76,6 +91,39 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       cantidadTexto: '1',
     }));
     expect(cleanReading({ renglones: many }).renglones).toHaveLength(MAX_READ_LINES);
+  });
+
+  it('reads the header like the ARCA QR gives it, and only what fits', () => {
+    expect(
+      cleanHeader({
+        tipo: 'FACTURA',
+        letra: ' b ',
+        puntoVenta: 5,
+        numero: 89818,
+        fecha: '2026-07-22',
+        vencimiento: '2026-02-30',
+        cuitEmisor: '30-71234567-1',
+        nombreEmisor: '  Junival   SRL ',
+        cuitReceptor: '20-12345678-0',
+        cae: 'CAE 7612 3456 7890 12',
+      }),
+    ).toEqual({
+      tipo: 'FACTURA',
+      letra: 'B',
+      puntoVenta: 5,
+      numero: 89818,
+      fecha: '2026-07-22',
+      // Not a real day: null.
+      vencimiento: null,
+      cuitEmisor: '30712345671',
+      nombreEmisor: 'Junival SRL',
+      // A wrong check digit: a misread CUIT never finds a supplier.
+      cuitReceptor: null,
+      cae: '76123456789012',
+    });
+    expect(
+      cleanHeader({ tipo: 'TICKET', letra: 'Z', puntoVenta: 0, numero: 1.5, fecha: '10/12/26' }),
+    ).toEqual(NO_HEADER);
   });
 
   it('sends the AI only photos or a PDF, up to 5 sheets, by their bytes', () => {

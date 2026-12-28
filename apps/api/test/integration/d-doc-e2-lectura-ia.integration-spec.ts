@@ -12,7 +12,16 @@ import {
 } from './helpers/store-catalog.fixture';
 import { seedUsuarioPermissions } from './helpers/usuario-permissions.fixture';
 
-type Mode = 'ok' | 'refusal' | 'slow' | 'error';
+type Mode = 'ok' | 'refusal' | 'slow' | 'error' | 'swapped' | 'foreign';
+
+/** A valid CUIT (right check digit) from a prefix and 8 digits. */
+function cuitOf(prefix: string, digits: string): string {
+  const base = `${prefix}${digits.padStart(8, '0').slice(-8)}`;
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const rest = 11 - (weights.reduce((sum, w, i) => sum + w * Number(base[i]), 0) % 11);
+  const check = rest === 11 ? 0 : rest === 10 ? 9 : rest;
+  return rest === 10 ? cuitOf(prefix, String(Number(digits) + 1)) : `${base}${check}`;
+}
 
 /**
  * SSD-PROC-DOC-001 stage E2 (D-DOC-05) with SSD-CAT-ALTA-001 D-ALTA-07/08, end to end: the real API
@@ -40,6 +49,9 @@ describe('D-DOC E2 — lectura de renglones con IA', () => {
   let foreignSupplierId: string;
   let chips: string;
   let shopName: string;
+  let shopCuit: string;
+  let supplierCuit: string;
+  let foreignCuit: string;
 
   const as = (who: { auth: string }, method: 'get' | 'put' | 'post', url: string) =>
     request(BASE)[method](url).set('Authorization', who.auth);
@@ -105,15 +117,19 @@ describe('D-DOC E2 — lectura de renglones con IA', () => {
     );
     owner = await makeStaff('OWNER');
     admin = await makeStaff('ADMIN');
+    shopCuit = cuitOf('20', String(suffix));
+    supplierCuit = cuitOf('30', String(suffix));
+    foreignCuit = cuitOf('33', String(suffix));
+    await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: shopCuit } });
     supplierId = (
       await prisma.proveedor.create({
-        data: { businessId: shop.id, nombre: `Fargo ${suffix}` },
+        data: { businessId: shop.id, nombre: `Fargo ${suffix}`, cuit: supplierCuit },
         select: { id: true },
       })
     ).id;
     foreignSupplierId = (
       await prisma.proveedor.create({
-        data: { businessId: other.id, nombre: `Ajeno ${suffix}` },
+        data: { businessId: other.id, nombre: `Ajeno ${suffix}`, cuit: foreignCuit },
         select: { id: true },
       })
     ).id;
@@ -153,6 +169,24 @@ describe('D-DOC E2 — lectura de renglones con IA', () => {
                   legible: true,
                   preciosSinIva: true,
                   total: 1210,
+                  encabezado: {
+                    tipo: 'FACTURA',
+                    letra: 'A',
+                    puntoVenta: 8,
+                    numero: 463227,
+                    fecha: '2026-11-13',
+                    vencimiento: null,
+                    // «swapped»: the AI took the Business's CUIT as the issuer's.
+                    cuitEmisor:
+                      mode === 'swapped'
+                        ? shopCuit
+                        : mode === 'foreign'
+                          ? foreignCuit
+                          : supplierCuit,
+                    nombreEmisor: `Distribuidora Fargo ${suffix} SRL`,
+                    cuitReceptor: mode === 'swapped' ? supplierCuit : shopCuit,
+                    cae: null,
+                  },
                   renglones: [
                     {
                       codigo: 't-90',
@@ -312,6 +346,44 @@ describe('D-DOC E2 — lectura de renglones con IA', () => {
     ]);
     expect((await as(owner, 'get', '/negocio/ia').expect(200)).body.usadas).toBe(2);
   }, 30000);
+
+  it('DR-08: without choosing the supplier, the header finds it by the issuer’s CUIT (D-DOC-05)', async () => {
+    const whole = () =>
+      as(owner, 'post', '/compras/documentos/leer').attach('hojas', jpeg, 'factura.jpg');
+    const res = await whole().expect(200);
+    expect(res.body).toMatchObject({
+      encabezado: {
+        tipo: 'FACTURA',
+        letra: 'A',
+        puntoVenta: 8,
+        numero: 463227,
+        fecha: '2026-11-13',
+      },
+      proveedor: { id: supplierId },
+      repetido: null,
+    });
+    expect(res.body.encabezado.cuitEmisor).toBe(supplierCuit);
+    expect(res.body.renglones[0]).toMatchObject({
+      via: 'CODIGO_PROVEEDOR',
+      producto: { id: chips },
+    });
+
+    // The Business's own CUIT is never taken as the supplier's.
+    mode = 'swapped';
+    const swapped = await whole().expect(200);
+    expect(swapped.body.proveedor).toMatchObject({ id: supplierId });
+    expect(swapped.body.encabezado.cuitEmisor).toBe(supplierCuit);
+  });
+
+  it('DR-09: another Business’s supplier is never found by its CUIT; similar names are only suggested', async () => {
+    mode = 'foreign';
+    const res = await as(owner, 'post', '/compras/documentos/leer')
+      .attach('hojas', jpeg, 'factura.jpg')
+      .expect(200);
+    expect(res.body.proveedor).toBeNull();
+    expect(res.body.parecidos.map((p: { id: string }) => p.id)).toEqual([]);
+    expect(res.body.renglones[0]).toMatchObject({ producto: null, via: null });
+  });
 
   it('DR-06: with the monthly quota used up the provider is not called (D-ALTA-07)', async () => {
     await prisma.empresa.update({ where: { id: shop.id }, data: { cupoLecturasIA: 2 } });

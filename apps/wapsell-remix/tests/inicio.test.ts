@@ -71,8 +71,8 @@ describe('/inicio, where the App Cliente opens', () => {
     const manifest = JSON.parse(readFileSync(join(__dirname, '../public/manifest-cliente.webmanifest'), 'utf8')) as { id: string; start_url: string };
     expect(manifest).toMatchObject({ id: '/cliente', start_url: '/inicio?source=pwa' });
     expect(buyerHome('/inicio')).toBe('/inicio');
-    // Someone with a work account enters as a customer.
-    expect(workDestination('/inicio', null)).toBe('/entrar?como=cliente&volver=%2Finicio');
+    // The work key does not open it (SSD-IAM-003 PR 3): Wapsell has its own sign-in.
+    expect(workDestination('/inicio')).toBe('/panel');
   });
 
   it('has every icon of the installed app, with the size it says', () => {

@@ -39,8 +39,8 @@ describe('Login route action', () => {
     apiLogin();
     const response = (await submit({ email: 'lucia@ejemplo.com', password: 'x', remember: '1' })) as Response;
     expect(response.status).toBe(302);
-    // Login por rol (Owner, 2026-11-26): the first time, «¿Cómo querés entrar?» (cliente o negocio).
-    expect(response.headers.get('Location')).toBe('/entrar');
+    // SSD-IAM-003 PR 3: the work key opens the panel (no «¿Cómo querés entrar?»).
+    expect(response.headers.get('Location')).toBe('/panel');
     expect(response.headers.get('Set-Cookie')).toContain(`Max-Age=${REMEMBER_ME_MAX_AGE}`);
   });
 
@@ -122,10 +122,10 @@ describe('Login page with a work session already open', () => {
     return toResponse(await runRoute(loader, { request, params: { lang: 'es' }, context: {} }));
   };
 
-  it('goes to the panel, or enters as a customer when that is where they were going', async () => {
+  it('goes to the panel, never to a customer place (SSD-IAM-003 PR 3)', async () => {
     expect((await visit('/es/auth/login')).headers.get('Location')).toBe('/panel');
     expect((await visit('/es/auth/login?redirectTo=%2Fpanel%2Fcaja')).headers.get('Location')).toBe('/panel/caja');
     // /inicio and /cuenta send whoever has no customer session here: going back would loop.
-    expect((await visit('/es/auth/login?redirectTo=%2Finicio')).headers.get('Location')).toBe('/entrar?como=cliente&volver=%2Finicio');
+    expect((await visit('/es/auth/login?redirectTo=%2Finicio')).headers.get('Location')).toBe('/panel');
   });
 });

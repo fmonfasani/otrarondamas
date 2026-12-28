@@ -61,8 +61,8 @@ Analogía para el Owner: el documento es el **ticket de lo que el proveedor dice
 | Marcar faltantes, rechazos y cantidades corregidas | E1 | IMPLEMENTADO en el PR #717: «Llegó» por renglón; un rechazo se carga como no llegado |
 | Leer los renglones de la foto con IA | E2 | IMPLEMENTADO en el PR de la E2 (rama `claude/compras-carga-documentos-e2-1798435458`): «Leer renglones con IA» en DOC-V03, con «Sugerencias con IA» y cupo; falta medir el modelo con las fotos reales (D-ALTA-03) |
 | Aprender cómo escribe cada proveedor (cantidades en bultos, columnas) | E2 | IMPLEMENTADO (D-DOC-07, PR de formato por proveedor); el precio con o sin IVA sigue por documento |
-| Combos del proveedor que entran como componentes | E3 | PROPUESTO (D-DOC-11) |
-| Documentos de pedido (nota de pedido, presupuesto, pedido en imagen) como orden de compra | E3 | PROPUESTO (D-DOC-14) |
+| Combos del proveedor que entran como componentes | E3 | IMPLEMENTADO (D-DOC-11): `ComboProveedor` y `ComboProveedorComponente` (migración `20261228110000_combo_proveedor`, RLS por negocio) guardan una vez el código del combo y sus productos con cantidades (`GET`/`POST /proveedores/:id/combos`, `DELETE /proveedores/:id/combos/:comboId`, auditados `COMBO_PROVEEDOR_GUARDADO`/`_BORRADO`). Un código que ya es de un producto de ese proveedor no puede ser combo (409 `COMBO_CODIGO_DE_PRODUCTO`). Al emparejar, el renglón con ese código llega con `via: COMBO` y sus componentes, y la pantalla lo reemplaza por un renglón por componente (cantidad = combos × cantidad del componente); en un renglón con código sin producto, «Es un combo» lo define. Los componentes no se quedan con el código del combo (BR-DOC-009). **Reparto del precio: decisión del coordinador, no aprobada por el Owner y cambiable antes de mergear:** el precio del combo se reparte según el costo actual de cada componente (costo × cantidad); si algún componente no tiene costo cargado (o es 0), se reparte en partes iguales por unidad. Si el renglón no tiene precio, los componentes quedan sin costo para escribirlo. Un renglón separado muestra «Del combo X» con un botón para borrar el combo (los renglones del documento quedan como están). |
+| Documentos de pedido (nota de pedido, presupuesto, pedido en imagen) como orden de compra | E3 | IMPLEMENTADO (D-DOC-14): en «Cargar factura o remito», Documento «Pedido o presupuesto» crea la orden de compra emitida con `POST /compras` y `POST /compras/:id/emitir`, sin stock ni deuda; la factura después se compara eligiendo esa orden (D-DOC-09). Las fotos del pedido no se guardan: `DocumentoProveedorAdjunto` cuelga de un documento del proveedor |
 | Pago de varias facturas juntas | Después | D-PROC-06=A (aprobada para después del 1/1) |
 
 **Excluye:** contabilidad (SPEC-ACC-001), retenciones y percepciones (se leen y se guardan, no se calculan), validación del CAE contra el web service de ARCA (D-DOC-15), integración con sistemas de los proveedores y el motor BPMN (por indicación del Owner, los BPMN son conceptuales, `isExecutable="false"`).
@@ -394,6 +394,7 @@ flowchart LR
 | Validaciones | Hasta 4 hojas, JPG o PNG, hasta 10 MB cada una |
 | Estados | Leyendo (con progreso), repetido (`DOC_REPETIDO` con enlace), ilegible |
 | Flujo | Foto → `POST /compras/lecturas` → QR si se ve → ¿repetido? → (IA activada) `POST …/leer` → V03 |
+| Implementado (2026-12-28) | El QR de ARCA también se busca dentro de las fotos elegidas (la cámara del teléfono hace foco mejor que el video en vivo), y el escáner pide 1920×1080 y foco continuo donde existe. «Leer la factura con IA» funciona sin elegir el proveedor: `POST /compras/documentos/leer` lee también el encabezado (tipo, letra, punto de venta y número, fecha, vencimiento, CUIT del emisor y del receptor, CAE), busca el proveedor por el CUIT del emisor dentro del negocio (si la IA tomó el CUIT del propio negocio, usa el otro), sugiere hasta 3 por nombre cuando no hay CUIT, y avisa si el documento ya se cargó. El encabezado leído solo completa lo que está en blanco. Un CUIT con dígito verificador mal leído no busca nada. |
 
 ### DOC-V03 — Revisar lectura (pantalla central)
 
@@ -506,6 +507,31 @@ Tablas nuevas, sin cambiar las existentes. Las compras viejas siguen igual. `Com
 | E1 | DOC-V01 a V05 sin IA: QR de ARCA, renglones a mano con emparejamiento, comparación con el pedido, faltantes, productos nuevos y confirmación en un paso. **Implementado en el PR #717** (pestaña Compras · «Facturas y remitos»): QR de ARCA, emparejamiento por código del proveedor, código de barras o sugerencia por nombre, renglones traídos de la orden, confirmación en una transacción (crea la orden emitida si no había, recibe lo que llegó, aprende el código del proveedor y registra el documento con el faltante descontado) y la foto adjunta privada (D-DOC-12, hasta 5 hojas, aviso si la misma foto ya está en otro documento). **PR #718**: producto nuevo creado en el mismo renglón con el alta rápida, sin publicar y en DOC-V04 «Nuevos para revisar» (D-DOC-10), y costo según la condición de IVA del legajo del Owner (D-DOC-03: responsable inscripto neto, el resto con IVA; precios sin IVA con alícuota por renglón). **Falta**: la pantalla de detalle DOC-V05 (hoy la lista con sus fotos) y los textos de D-DOC-02 | D-DOC-02, 03, 04, 06, 08, 09, 10, 12, 13 |
 | E2 | Lectura de la foto con IA y formato por proveedor (DOC-V06). **Implementado (PR de la E2)**: cliente de IA compartido y cambiable de proveedor (`src/ai`), «Sugerencias con IA» que activa solo el Owner (auditado `NEGOCIO_IA`), cupo mensual por negocio (`Empresa.cupoLecturasIA`, 200, mes calendario de Argentina), registro de solo agregar `LecturaIA` (tiempo agotado o error del proveedor no consumen cupo; una respuesta inútil sí), `POST /proveedores/:id/documentos/leer` (hasta 5 hojas, fotos reducidas a 1568 px en el navegador) que devuelve los renglones emparejados como en E1, y la pantalla que los suma al borrador (si el producto ya estaba por la orden, actualiza ese renglón) mostrando la cantidad leída cuando no es clara. **Implementación**: un solo registro `LecturaIA` con `uso` (DOCUMENTO_PROVEEDOR, ETIQUETA) en lugar de `LecturaEtiquetaIA` de SSD-CAT-ALTA-001 §19, para que el cupo sea uno por negocio. `LecturaDocumento` (borrador guardado) sigue PROPUESTO: la lectura vive en la pantalla hasta confirmar. El formato por proveedor (D-DOC-07, DOC-V06) quedó en un PR aparte, con `FormatoProveedor`. **Falta**: medir Haiku 5.5 contra Sonnet 5.6 con las fotos reales (D-ALTA-03) | D-DOC-05, 07; D-ALTA-01, 03, 07, 08 |
 | E3 | Combos, documentos de pedido y notas de crédito sobre la cuenta | D-DOC-11, 14; D-PROC-06=A |
+
+### 37.4 Diseño propuesto: cuenta corriente del proveedor (D-PROC-06=A)
+
+Estado: **PROPUESTO, sin implementar.** D-PROC-06 está APROBADA como «B para el 1/1 y A después» (SPEC-PROC-001 §18, 2026-12-19). Diseñarla ahora y programarla en enero lo decidió el coordinador el 2026-12-28; no es una aprobación del Owner. Las preguntas Q-CC-01 a 03 esperan su respuesta.
+
+**AS-IS (código, rama main):**
+- `PagoProveedor` cuelga de una sola `Compra` (`compraId` obligatorio). `Compra.saldo` y `Compra.totalPagado` se recalculan por orden.
+- `DocumentoProveedorCompra` reparte un documento entre órdenes con `importeAplicado`. Una nota de crédito baja el saldo de las órdenes que cubre, salvo lo que ya bajó una devolución (D-DOC-17).
+- Si un documento dejaría una orden a favor del negocio, se rechaza con 409 `DOCUMENT_EXCEEDS_BALANCE` («Por ahora no se puede dejar saldo a favor», `supplier-documents.service.ts`).
+
+**TO-BE propuesto:**
+- Un pago se registra **al proveedor**, no a una orden, y se imputa a sus órdenes con saldo (modelo nuevo `ImputacionPago`: pago, orden, importe; FK compuestas `Restrict`, RLS por negocio). `PagoProveedor.compraId` pasa a opcional y los pagos actuales se migran como una imputación cada uno, sin cambiar ningún saldo.
+- Una nota de crédito sin orden, o con más importe que el saldo de sus órdenes, deja el resto **a cuenta** del proveedor en vez de rechazarse.
+- El saldo del proveedor es la suma de los saldos de sus órdenes menos lo que tiene a cuenta. Se muestra en Proveedores y en «A pagar».
+- Todo dentro de una transacción con `Decimal`; pago idempotente (D-PROC-13); en efectivo, la caja abierta y el egreso como hoy (D-PROC-07); auditado.
+
+**Preguntas abiertas para el Owner (con la propuesta):**
+
+| ID | Pregunta | Propuesta | Alternativas |
+|---|---|---|---|
+| Q-CC-01 | ¿Cómo se imputa un pago a las órdenes? | Automático por vencimiento, la más vieja primero; la persona puede cambiar el reparto antes de confirmar | Solo a mano; proporcional entre órdenes |
+| Q-CC-02 | ¿Cómo se imputa una nota de crédito? | A las órdenes que nombra (como hoy); si no nombra ninguna o le sobra, el resto queda a cuenta | Siempre a cuenta; siempre a la orden más vieja |
+| Q-CC-03 | ¿Qué pasa con el saldo a favor (lo que queda a cuenta)? | Se usa solo en el próximo pago o documento del proveedor, avisando; nunca se devuelve en efectivo desde el sistema | Se imputa solo a la próxima factura sin preguntar; se puede registrar un reintegro del proveedor |
+
+Fuera de este diseño: cheques diferidos, retenciones y conciliación bancaria.
 
 ## 38. Matriz de trazabilidad
 

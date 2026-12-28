@@ -144,6 +144,10 @@ export class DossierController {
     @ExtractBusinessContext() businessId: string,
     @CurrentUser() approver?: AuthenticatedUser,
   ) {
+    // D-ORG-03 A: nobody approves their own dossier.
+    if (approver?.id === userId) {
+      throw new BadRequestException('No podés aprobar tu propio legajo');
+    }
     const userRecord = await this.prisma.usuario.findFirst({
       where: { id: userId, businessId: businessId },
     });
@@ -159,24 +163,27 @@ export class DossierController {
       return { aprobado: false, faltantes: missing };
     }
 
-    const updated = await this.prisma.usuario.updateMany({
-      where: { id: userId, businessId: businessId },
-      data: { estadoLegajo: 'APROBADO' },
-    });
-    if (updated.count !== 1) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-    await this.prisma.legajo.updateMany({
-      where: { usuarioId: userId, businessId },
-      data: { rechazoMotivo: null, rechazadoAt: null },
-    });
-    // OR-B4-041.
-    await recordAudit(this.prisma, businessId, approver?.id ?? null, {
-      accion: 'LEGAJO_APROBADO',
-      entidad: 'Usuario',
-      entidadId: userId,
-      antes: { nombre: userRecord.nombre, estadoLegajo: userRecord.estadoLegajo },
-      despues: { nombre: userRecord.nombre, estadoLegajo: 'APROBADO' },
+    // D-ORG-03 A: state, dossier and audit together, or none of them.
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.usuario.updateMany({
+        where: { id: userId, businessId: businessId },
+        data: { estadoLegajo: 'APROBADO' },
+      });
+      if (updated.count !== 1) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
+      await tx.legajo.updateMany({
+        where: { usuarioId: userId, businessId },
+        data: { rechazoMotivo: null, rechazadoAt: null },
+      });
+      // OR-B4-041.
+      await recordAudit(tx, businessId, approver?.id ?? null, {
+        accion: 'LEGAJO_APROBADO',
+        entidad: 'Usuario',
+        entidadId: userId,
+        antes: { nombre: userRecord.nombre, estadoLegajo: userRecord.estadoLegajo },
+        despues: { nombre: userRecord.nombre, estadoLegajo: 'APROBADO' },
+      });
     });
     return { aprobado: true, faltantes: [] };
   }

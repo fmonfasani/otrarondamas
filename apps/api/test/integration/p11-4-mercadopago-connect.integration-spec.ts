@@ -58,7 +58,7 @@ describe('P11-4 — Mercado Pago account per Business', () => {
     usuarios.push(usuario.id);
     users.push(user.id);
     const auth = `Bearer ${signStaffToken({ sub: usuario.id, email, nombre: role, businessId: empresaId, permisos: [] })}`;
-    return { empresaId, auth };
+    return { empresaId, auth, usuarioId: usuario.id };
   }
 
   const stateFrom = (url: string) => new URL(url).searchParams.get('state') as string;
@@ -128,6 +128,7 @@ describe('P11-4 — Mercado Pago account per Business', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     await new Promise<void>((resolve) => fakeMp.close(() => resolve()));
+    await prisma.auditLog.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.membership.deleteMany({ where: { businessId: { in: businesses } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });
@@ -230,6 +231,17 @@ describe('P11-4 — Mercado Pago account per Business', () => {
       liveMode: true,
     });
     expect(JSON.stringify(status.body)).not.toMatch(/APP_USR-|TG-/);
+
+    // D-INT-09 A: in the Business's audit, by its Owner, with the account and no token.
+    const audit = await prisma.auditLog.findMany({
+      where: { businessId: ownerA.empresaId, accion: 'MERCADOPAGO_CONECTADO' },
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      usuarioId: ownerA.usuarioId,
+      valoresPosteriores: { cuentaMercadoPago: String(mpUserId) },
+    });
+    expect(JSON.stringify(audit[0])).not.toMatch(/APP_USR-|TG-/);
   });
 
   it('refuses connecting the same Mercado Pago account to a second Business', async () => {
@@ -288,5 +300,14 @@ describe('P11-4 — Mercado Pago account per Business', () => {
       select: { configuracion: true },
     });
     expect(stored?.configuracion).toEqual({ otro: 'valor' });
+
+    const audit = await prisma.auditLog.findMany({
+      where: { businessId: ownerA.empresaId, accion: 'MERCADOPAGO_DESCONECTADO' },
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      usuarioId: ownerA.usuarioId,
+      valoresAnteriores: { cuentaMercadoPago: '900002' },
+    });
   });
 });

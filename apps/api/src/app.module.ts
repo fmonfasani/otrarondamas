@@ -9,7 +9,6 @@ import { AuthModule } from './auth/auth.module';
 import { NetworkProfilesModule } from './network-profiles/network-profiles.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { StoreBlocksModule } from './store-blocks/store-blocks.module';
-import { BusinessModule } from './business/business.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
 import { OffersModule } from './offers/offers.module';
@@ -40,7 +39,6 @@ import { AuditoriaModule } from './auditoria/auditoria.module';
 import { NegocioModule } from './negocio/negocio.module';
 import { AuditModule } from './audit/audit.module';
 import { EmailModule } from './email/email.module';
-import { TenantsModule } from './tenants/tenants.module';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module';
 import { PerformanceModule } from './performance/performance.module';
 import { ObservabilityModule } from './observability/observability.module';
@@ -60,7 +58,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
   imports: [
     PrismaModule,
     DesignSystemModule,
-    BusinessModule,
     // P13-1: Internationalization (i18n) - Multi-language support
     I18nModule,
     AuthModule,
@@ -107,8 +104,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     AuditModule,
     // P8-2: Email Notifications Module
     EmailModule,
-    // Multi-business: Tenants management (company switching, access control)
-    TenantsModule,
     PlatformAdminModule,
     // Rendimiento (Owner, 2026-11-26): how the platform answers, minute by minute.
     PerformanceModule,

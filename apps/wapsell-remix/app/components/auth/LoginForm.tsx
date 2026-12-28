@@ -54,14 +54,9 @@ export function LoginForm() {
               Para <strong>atender tu negocio</strong> con tu equipo.
             </>
           )}
-          {sitio === 'clientes' && (
+          {sitio !== 'negocios' && (
             <>
               Para <strong>comprar en tus negocios favoritos.</strong>
-            </>
-          )}
-          {sitio === null && (
-            <>
-              Para comprar en tus negocios favoritos o <strong>atender el tuyo.</strong>
             </>
           )}
         </p>
