@@ -47,7 +47,6 @@ import { ObservabilityModule } from './observability/observability.module';
 import { OrderEventsModule } from './orders/order-events.service';
 import { ExplorerModule } from './explorer/explorer.module';
 // import { SMSNotificationsModule } from './sms-notifications/sms-notifications.module'; // DEFERRED
-// import { NotificationsModule } from './notifications/notifications.module'; // DEFERRED
 // import { SearchModule } from './search/search.module'; // TODO: Fix schema issues
 // import { AssetsModule } from './assets/assets.module'; // TODO: Enable after implementation
 // import { SeoModule } from './seo/seo.module'; // TODO: Fix service imports
@@ -119,8 +118,6 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     ExplorerModule,
     // P8-3: SMS Notifications (OTP, alerts, transactional)
     // SMSNotificationsModule, // DEFERRED: Twilio missing peer deps (scmp) - post-MVP
-    // P8-4: Notification Preferences & Digest Implementation
-    // NotificationsModule, // DEFERRED: depends on SMSNotificationsModule - post-MVP
     // P14-1: Full-Text Search with Elasticsearch
     // SearchModule, // TODO: Fix Prisma schema issues and service imports
     // P12-1: CDN Infrastructure - Asset Management Service
