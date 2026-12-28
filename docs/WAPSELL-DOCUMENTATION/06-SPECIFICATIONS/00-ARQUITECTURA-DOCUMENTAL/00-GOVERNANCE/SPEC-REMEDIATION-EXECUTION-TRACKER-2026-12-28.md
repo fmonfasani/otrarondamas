@@ -3,7 +3,7 @@
 **Estado:** IN PROGRESS — baseline y control de ejecución establecidos; auditoría semántica y remediación por dominio pendientes.  
 **Fecha de corte:** 2026-12-28  
 **Repositorio:** `fmonfasani/otrarondamas`  
-**Baseline actual de main:** `529a2ce60d91d9622a9ee9496e23a26297d6bd79`  
+**Baseline actual de main (post PR #728):** `999c05ebf85f65129096743c8739bee048629e4f`  
 **Rama de seguimiento:** `docs/spec-remediation-execution-2026-12-28`
 
 ## 1. Objetivo
@@ -20,7 +20,7 @@ La remediación es documental. No autoriza cambios de código, schema Prisma, ba
 |---|---|---|
 | PR #724 — auditoría SSD + Panel Layout | MERGED en `main`, merge commit `bbda7b992e1ebf6bb9f3b764bdf4b69c9f946597` | La auditoría inicial queda incorporada; no duplicar el informe |
 | PR #728 — SSD-IAM-002 v0.2 | OPEN, mergeable=true, head `163c487381349ec1b5efbf9b09c3fb5c02a83b06` | CI completo SUCCESS; conservar abierta hasta revisión/decisión de merge |
-| Main | `529a2ce60d91d9622a9ee9496e23a26297d6bd79` | Baseline para nuevos cambios documentales |
+| Main (actual) | `999c05ebf85f65129096743c8739bee048629e4f` | Baseline para nuevos cambios documentales; la auditoría P0 inicial se ejecutó sobre `529a2ce` y se conserva como fotografía histórica |
 | Skills | `ssd-modulo` y `panel-layout` presentes en main | Normas obligatorias de referencia |
 
 CI de PR #728, última consulta de esta ejecución:
@@ -200,10 +200,11 @@ La actualización integral solo se declarará completa cuando:
 | Fecha | Actividad | Evidencia | Resultado |
 |---|---|---|---|
 | 2026-12-28 | Verificación de PR #724 | GitHub PR #724 | MERGED; auditoría inicial en main |
-| 2026-12-28 | Verificación de PR #728 | GitHub PR #728, head `163c4873` | OPEN; Jest/B3/Lint SUCCESS; B4 IN_PROGRESS |
+| 2026-12-28 | Verificación de PR #728 | GitHub PR #728, merge commit `999c05eb` | MERGED; SSD-IAM-002 v0.2 incorporada en main |
 | 2026-12-28 | Lectura de skills | `.claude/skills/ssd-modulo/SKILL.md`, `.claude/skills/panel-layout/SKILL.md` | Normas revisadas |
 | 2026-12-28 | Verificación de inventario | GitHub contents API para DOMAIN-SPECS | 41 archivos Markdown listados |
 | 2026-12-28 | Revisión de fuentes rectoras | SOURCE-REGISTER, DOMAIN-MAP, DOMAIN-DEPENDENCIES, templates README | Conflictos y dependencias preservados |
+| 2026-12-28 | Actualización de baseline tras merge #728 | main `999c05eb` | Tracker actualizado; auditoría inicial `529a2ce` retenida como baseline histórico |
 | 2026-12-28 | Auditoría semántica inicial P0 | IAM-001, TEN-001, ORG-001, IAM-003; código, Prisma y rutas | Hallazgos registrados en `05-ASIS/P0-TRANSVERSAL-INITIAL-AUDIT-2026-12-28.md`; remediación documental en PR #732 |
 | 2026-12-28 | Remediación documental P0 | IAM-001 v0.4, TEN-001 v0.3, ORG-001 v0.3 | PR #732 abierta, mergeable=true; checks CI pendientes al corte |
 | 2026-12-28 | CI IAM-002 v0.2 | PR #728 | Jest, B3, Lint/Type Check y B4 SUCCESS; PR abierta, no mergeada |
