@@ -3,7 +3,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoader
 import { ArrowLeft } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { catalogAbilities } from '~/utils/catalog';
 import { proposalPayload, proposalStatus, proposalSummary, type BaseProposal } from '~/utils/base-proposals';
 import type { loader as businessLoader } from './_business';
@@ -50,19 +50,16 @@ export default function BaseProposalsPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Propuestas al catálogo base</h1>
-          <p className="ws-page__subtitle">
-            Si vendés un producto que no está en los catálogos de Wapsell, proponelo. Viaja solo el producto (nombre, marca, código y packs), nunca tu precio ni tu costo.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Propuestas al catálogo base"
+        lead="Si vendés un producto que no está en los catálogos de Wapsell, proponelo. Viaja solo el producto (nombre, marca, código y packs), nunca tu precio ni tu costo."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>

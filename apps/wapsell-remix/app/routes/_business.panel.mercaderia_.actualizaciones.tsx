@@ -3,7 +3,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoader
 import { ArrowLeft } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { catalogAbilities } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
 
@@ -65,17 +65,16 @@ export default function BaseUpdatesPage() {
   const busy = useNavigation().state !== 'idle';
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">MERCADERÍA</p>
-          <h1 className="ws-page__title">Actualizaciones del catálogo base</h1>
-          <p className="ws-page__lead">Wapsell cambió productos que copiaste. Elegí si los actualizás; tu precio y tu costo no cambian.</p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="MERCADERÍA"
+        title="Actualizaciones del catálogo base"
+        lead="Wapsell cambió productos que copiaste. Elegí si los actualizás; tu precio y tu costo no cambian."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
           {result.message}
