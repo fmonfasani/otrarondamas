@@ -12,7 +12,12 @@ import {
   draftTotal,
   emptyLine,
   headerFromQr,
+  headerFromReading,
+  linesFromReading,
+  mergeReadLines,
   loadBodyFrom,
+  type AiStatus,
+  type DocumentReading,
   type DraftHeader,
   type CostRule,
   type DraftLine,
@@ -21,6 +26,7 @@ import {
 } from '~/utils/document-loading';
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
+import { DocumentAiReader } from './DocumentAiReader';
 
 const ACTION = '/panel/compras/documentos/carga';
 
@@ -64,6 +70,7 @@ export function SupplierDocumentLoader({
   hierarchy,
   costRule,
   toReview,
+  ai = null,
 }: Readonly<{
   suppliers: Supplier[];
   purchases: Purchase[];
@@ -73,6 +80,7 @@ export function SupplierDocumentLoader({
   hierarchy: Hierarchy | null;
   costRule: CostRule | null;
   toReview: ProductToReview[];
+  ai?: AiStatus | null;
 }>) {
   const qr = useFetcher<DocumentLoadingAnswer>();
   const matcher = useFetcher<DocumentLoadingAnswer>();
@@ -210,6 +218,17 @@ export function SupplierDocumentLoader({
     setProblem(null);
     setDone(`Creaste «${p.nombre}», sin publicar: queda en «Nuevos para revisar».`);
   }, [creator.data]);
+
+  /** E2: the lines read from the photo join the draft; the person reviews them before confirming. */
+  const fromReading = (reading: DocumentReading) => {
+    const read = linesFromReading(reading, nextKey);
+    setLines((all) => mergeReadLines(all, read));
+    setNextKey((k) => k + read.length);
+    setHeader((h) => headerFromReading(h, reading));
+    const unsure = read.filter((l) => !l.cantidad).length;
+    setProblem(unsure > 0 ? `En ${unsure === 1 ? 'un renglón' : `${unsure} renglones`} la cantidad no es clara: escribila mirando lo leído.` : null);
+    setDone(`Leímos ${read.length === 1 ? 'un renglón' : `${read.length} renglones`} de la foto. Revisá cantidades y precios antes de confirmar.`);
+  };
 
   const openCreate = (line: DraftLine) => {
     setCreating(line.key);
@@ -414,6 +433,16 @@ export function SupplierDocumentLoader({
             </span>
           </label>
 
+          <div className="ws-doc-load__photos">
+            <label className="ws-field">
+              <span className="ws-field__label">Fotos del documento (hasta 5, opcional)</span>
+              <span className="ws-field__control">
+                <input ref={files} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple />
+              </span>
+            </label>
+            <DocumentAiReader ai={ai} supplierId={header.proveedorId} files={files} onRead={fromReading} onProblem={setProblem} />
+          </div>
+
           <div className="ws-table-wrap">
             <table className="ws-table ws-table--doc-lines">
               <thead>
@@ -511,6 +540,7 @@ export function SupplierDocumentLoader({
                       </td>
                       <td className="is-num">
                         <input aria-label={`Cantidad facturada del renglón ${index + 1}`} value={line.cantidad} onChange={(e) => setLine(line.key, { cantidad: e.target.value })} inputMode="decimal" />
+                        {line.leido && line.leido !== line.cantidad && <small className="ws-doc-load__kept">Leído: {line.leido}</small>}
                       </td>
                       <td className="is-num">
                         <input aria-label={`Costo del renglón ${index + 1}`} value={line.costo} onChange={(e) => setLine(line.key, { costo: e.target.value })} inputMode="decimal" />
@@ -586,13 +616,6 @@ export function SupplierDocumentLoader({
               <input value={header.motivo} onChange={(e) => set({ motivo: e.target.value })} maxLength={300} />
             </span>
           </label>
-          <label className="ws-field">
-            <span className="ws-field__label">Fotos del documento (hasta 5, opcional)</span>
-            <span className="ws-field__control">
-              <input ref={files} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple />
-            </span>
-          </label>
-
           {problem && <p className="ws-alert" role="alert">{problem}</p>}
           {done && <output className="ws-success-note">{done}</output>}
           <button type="button" className="ws-button ws-button--primary" onClick={confirm} disabled={busy}>

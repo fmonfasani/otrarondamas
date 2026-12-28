@@ -10,10 +10,11 @@ import {
   Query,
   Res,
   UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import 'multer';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -26,7 +27,12 @@ import { CanonicalPermission } from '../authorization/canonical-permission.decor
 import { SupplierDocumentsService } from './supplier-documents.service';
 import { CreateSupplierDocumentDto } from './dto/create-supplier-document.dto';
 import { DocumentLoadingService } from './document-loading.service';
-import { SHEET_MAX_BYTES, SupplierDocumentFilesService } from './supplier-document-files.service';
+import {
+  MAX_SHEETS,
+  SHEET_MAX_BYTES,
+  SupplierDocumentFilesService,
+} from './supplier-document-files.service';
+import { DocumentReadingService } from './document-reading.service';
 import {
   LoadSupplierDocumentDto,
   MatchLinesDto,
@@ -47,6 +53,7 @@ export class SupplierDocumentsController {
     private readonly documents: SupplierDocumentsService,
     private readonly loading: DocumentLoadingService,
     private readonly files: SupplierDocumentFilesService,
+    private readonly reading: DocumentReadingService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -98,6 +105,27 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.loading.match(await this.companyOf(user), id, dto.renglones);
+  }
+
+  /**
+   * DOC-V03 with «Sugerencias con IA» (E2, D-DOC-05): the lines read from the photos, each with
+   * its product or suggestions. Saves nothing but the reading's log; the quota applies (D-ALTA-07).
+   */
+  @RequirePermission('compras.gestionar')
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/documentos/leer')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FilesInterceptor('hojas', MAX_SHEETS + 1, {
+      limits: { fileSize: SHEET_MAX_BYTES + 1024 * 1024 },
+    }),
+  )
+  async read(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFiles() files: Express.Multer.File[],
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.reading.read(await this.companyOf(user), user.id, id, files);
   }
 
   /** DOC-V03 «Confirmar» (E1): order, reception, supplier codes and document in one step. */

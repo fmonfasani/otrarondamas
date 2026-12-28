@@ -3,7 +3,7 @@ import { data, redirect, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Hierarchy, Product } from '~/utils/catalog';
-import type { CostRule, ProductToReview } from '~/utils/document-loading';
+import type { AiStatus, CostRule, ProductToReview } from '~/utils/document-loading';
 import {
   purchaseItemsFrom,
   receiptItemsFrom,
@@ -43,7 +43,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   const supplierId = tab === 'proveedores' ? url.searchParams.get('p') : null;
 
   const loading = tab === 'documentos';
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview] = await Promise.all([
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
@@ -59,6 +59,8 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     loading ? settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')) : null,
     loading ? settle(apiRequest<{ costoCon: CostRule }>(token, '/compras/documentos/configuracion')) : null,
     loading ? settle(apiRequest<ProductToReview[]>(token, '/catalogo/productos/para-revisar')) : null,
+    // E2 (D-ALTA-07/08): whether the lines can be read with AI, and the month's quota.
+    loading ? settle(apiRequest<AiStatus>(token, '/negocio/ia')) : null,
   ]);
   return data({
     available: purchases !== null && suppliers !== null,
@@ -77,6 +79,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     hierarchy,
     costRule: loadSettings?.costoCon ?? null,
     toReview: toReview ?? [],
+    ai,
     // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
     receiptKey: randomUUID(),
     products: (products ?? []).map((p) => ({
