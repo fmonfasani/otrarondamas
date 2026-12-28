@@ -6,7 +6,7 @@ import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { catalogAbilities, type Product } from '~/utils/catalog';
 import { categoryRows, type CategoryHierarchy } from '~/utils/categories';
 import type { loader as businessLoader } from './_business';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Categorías · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -100,20 +100,16 @@ export default function CategoriesPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Categorías</h1>
-          <p className="ws-page__lead">
-            Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se
-            puede desactivar: primero mové sus productos a otra.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-          <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-        </Link>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Categorías"
+        lead="Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se puede desactivar: primero mové sus productos a otra."
+        action={
+          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
+            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
+          </Link>
+        }
+      />
 
       {result && (
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
