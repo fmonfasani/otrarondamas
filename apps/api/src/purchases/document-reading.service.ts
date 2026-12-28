@@ -7,11 +7,29 @@ import {
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { AiReadingsService } from '../ai/ai-readings.service';
 import type { AiFile, AiFileType } from '../ai/ai-provider';
+import { argentinaDay } from '../sales/sale-daily-counters';
 import { DocumentLoadingService } from './document-loading.service';
 import { MAX_SHEETS, SHEET_MAX_BYTES, sniffSheet } from './supplier-document-files.service';
-import { READING_INSTRUCTIONS, READING_SCHEMA, cleanReading } from './document-reading';
+import {
+  READING_INSTRUCTIONS,
+  READING_SCHEMA,
+  cleanReading,
+  type ReadHeader,
+} from './document-reading';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { boxSizeFromDescription, quantityMeanings, unitCostOf, unitsOf } from './quantity-format';
+
+type Db = ReturnType<CompanyScopedPrismaService['forCompany']>;
+
+/** Words of a company name that say nothing about which one it is. */
+const NAME_NOISE = new Set([
+  'SOCIEDAD',
+  'ANONIMA',
+  'RESPONSABILIDAD',
+  'LIMITADA',
+  'DISTRIBUIDORA',
+  'COMERCIAL',
+]);
 
 const AI_TYPES = new Set<AiFileType>(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -49,15 +67,19 @@ export class DocumentReadingService {
   async read(
     companyId: string,
     userId: string,
-    supplierId: string,
+    supplierId: string | null,
     uploads: Express.Multer.File[] | undefined,
   ) {
     const files = DocumentReadingService.filesOf(uploads);
-    // The supplier first: a wrong one never spends a reading.
-    const supplier = await this.prismaFactory
-      .forCompany(companyId)
-      .proveedor.findUnique({ where: { id: supplierId }, select: { id: true } });
-    if (!supplier) throw new NotFoundException('Proveedor no encontrado');
+    const db = this.prismaFactory.forCompany(companyId);
+    // A chosen supplier first: a wrong one never spends a reading.
+    if (supplierId) {
+      const chosen = await db.proveedor.findUnique({
+        where: { id: supplierId },
+        select: { id: true },
+      });
+      if (!chosen) throw new NotFoundException('Proveedor no encontrado');
+    }
 
     const result = await this.readings.read(
       companyId,
@@ -73,22 +95,33 @@ export class DocumentReadingService {
         code: 'DOC_LECTURA_ILEGIBLE',
       });
     }
-    const matched = await this.loading.match(
-      companyId,
-      supplierId,
-      reading.renglones.map((line) => ({
-        codigo: line.codigo ?? undefined,
-        descripcion: line.descripcion || undefined,
-      })),
-    );
+    const header = await this.headerOf(db, companyId, reading.encabezado);
+    const supplier = supplierId ?? header.proveedor?.id ?? null;
+    const matched = supplier
+      ? await this.loading.match(
+          companyId,
+          supplier,
+          reading.renglones.map((line) => ({
+            codigo: line.codigo ?? undefined,
+            descripcion: line.descripcion || undefined,
+          })),
+        )
+      : reading.renglones.map(() => ({
+          producto: null,
+          via: null,
+          sugerencias: [],
+          combo: null,
+        }));
     // D-DOC-07: each printed quantity in every format, and the units in the supplier's format.
-    const db = this.prismaFactory.forCompany(companyId);
-    const formato = await this.formats.current(db, supplierId);
+    const formato = supplier ? await this.formats.current(db, supplier) : null;
     const productIds = matched.flatMap((m) => (m.producto ? [m.producto.id] : []));
-    const boxes = await this.formats.boxSizes(db, supplierId, productIds);
+    const boxes = supplier
+      ? await this.formats.boxSizes(db, supplier, productIds)
+      : new Map<string, number>();
     return {
       preciosSinIva: reading.preciosSinIva,
       total: reading.total,
+      ...header,
       formato: formato ? { cantidad: formato.cantidad, origen: formato.origen } : null,
       renglones: reading.renglones.map((line, i) => {
         const product = matched[i].producto;
@@ -114,6 +147,54 @@ export class DocumentReadingService {
         modelo: result.model,
         cupoRestante: result.cupoRestante,
       },
+    };
+  }
+
+  /**
+   * The header read from the photo, like the ARCA QR gives it (D-DOC-05): the supplier is the one
+   * with the issuer's CUIT (BR-DOC-001). If the AI took the Business's own CUIT as the issuer's,
+   * the other CUIT printed is the supplier's. Without a CUIT (a remito X), up to 3 suppliers whose
+   * name shares a word with the issuer's are suggested; none is chosen.
+   */
+  private async headerOf(db: Db, companyId: string, read: ReadHeader) {
+    const business = await db.empresa.findUnique({
+      where: { id: companyId },
+      select: { cuit: true },
+    });
+    const own = business?.cuit ?? null;
+    const issuer = read.cuitEmisor && read.cuitEmisor !== own ? read.cuitEmisor : null;
+    const cuit =
+      issuer ?? (read.cuitEmisor === own && read.cuitReceptor !== own ? read.cuitReceptor : null);
+    const encabezado = { ...read, cuitEmisor: cuit };
+    const view = { id: true, nombre: true, activo: true } as const;
+    const proveedor = cuit ? await db.proveedor.findFirst({ where: { cuit }, select: view }) : null;
+    const words = (read.nombreEmisor ?? '')
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length >= 4 && !NAME_NOISE.has(w.toUpperCase()));
+    const parecidos =
+      proveedor || cuit || words.length === 0
+        ? []
+        : await db.proveedor.findMany({
+            where: {
+              activo: true,
+              OR: words.map((w) => ({ nombre: { contains: w, mode: 'insensitive' as const } })),
+            },
+            select: view,
+            take: 3,
+          });
+    const { tipo, letra, puntoVenta, numero } = read;
+    const repeated =
+      proveedor && tipo && letra && puntoVenta !== null && numero !== null
+        ? await db.documentoProveedor.findFirst({
+            where: { proveedorId: proveedor.id, tipo, letra, puntoVenta, numero },
+            select: { id: true, createdAt: true },
+          })
+        : null;
+    return {
+      encabezado,
+      proveedor,
+      parecidos,
+      repetido: repeated ? { id: repeated.id, fecha: argentinaDay(repeated.createdAt) } : null,
     };
   }
 }

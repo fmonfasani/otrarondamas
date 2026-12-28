@@ -5,6 +5,8 @@ import {
   emptyLine,
   headerFromQr,
   headerFromReading,
+  readingWarnings,
+  looksLikeArcaQr,
   linesFromReading,
   mergeReadLines,
   loadBodyFrom,
@@ -140,6 +142,45 @@ describe('SSD-PROC-DOC-001 E2 — renglones leídos con IA', () => {
     expect(headerFromReading({ ...header, importe: '' , preciosSinIva: false }, reading)).toMatchObject({ importe: '1210,5', preciosSinIva: true });
     expect(headerFromReading({ ...header, importe: '999' }, reading).importe).toBe('999');
     expect(headerFromReading(header, { ...reading, preciosSinIva: null }).preciosSinIva).toBe(header.preciosSinIva);
+  });
+
+  it('D-DOC-05: the header read from the photo fills only what is blank, with the supplier by its CUIT', () => {
+    const blank = { ...header, proveedorId: '', numero: '', fecha: '', importe: '', letra: 'A' };
+    const read: DocumentReading = {
+      ...reading,
+      encabezado: { tipo: 'FACTURA', letra: 'B', puntoVenta: 5, numero: 89818, fecha: '2026-07-22', vencimiento: '2026-08-21', cuitEmisor: '30712345671', nombreEmisor: 'Junival SRL', cuitReceptor: null, cae: '76123456789012' },
+      proveedor: { id: 'prov-9', nombre: 'Junival', activo: true },
+      parecidos: [],
+      repetido: null,
+    };
+    expect(headerFromReading(blank, read)).toMatchObject({
+      proveedorId: 'prov-9',
+      tipo: 'FACTURA',
+      letra: 'B',
+      numero: '0005-00089818',
+      fecha: '2026-07-22',
+      vencimiento: '2026-08-21',
+      cae: '76123456789012',
+      importe: '1210,5',
+    });
+    // What the person (or the QR) already wrote stays.
+    expect(headerFromReading(header, read)).toMatchObject({ proveedorId: 'prov-1', numero: header.numero, letra: header.letra });
+    // A supplier that was deactivated is not chosen.
+    expect(headerFromReading(blank, { ...read, proveedor: { ...read.proveedor!, activo: false } }).proveedorId).toBe('');
+    expect(readingWarnings(blank, { ...read, proveedor: null })).toContain('El CUIT 30712345671 no está en tus proveedores');
+    const noCuit = { ...read, proveedor: null, encabezado: { ...read.encabezado!, cuitEmisor: null }, parecidos: [{ id: 'x', nombre: 'Fargo', activo: true }] };
+    expect(readingWarnings(blank, noCuit)).toContain('¿Es Fargo?');
+    expect(readingWarnings({ ...blank, proveedorId: 'prov-9' }, { ...read, repetido: { id: 'd', fecha: '2026-07-23' } })).toBe('Ya cargaste este documento el 23/07/2026.');
+    expect(readingWarnings({ ...blank, proveedorId: 'prov-9' }, read)).toBeNull();
+  });
+
+  it('D-DOC-05: only an ARCA invoice QR found in a photo is used', () => {
+    expect(looksLikeArcaQr('https://www.afip.gob.ar/fe/qr/?p=eyJ2ZXIiOjF9')).toBe(true);
+    expect(looksLikeArcaQr('https://www.arca.gob.ar/fe/qr/?p=eyJ2ZXIiOjF9')).toBe(true);
+    expect(looksLikeArcaQr('https://www.afip.gob.ar/fe/qr/')).toBe(false);
+    expect(looksLikeArcaQr('https://afip.gob.ar.example.com/fe/qr/?p=x')).toBe(false);
+    expect(looksLikeArcaQr('https://wa.me/5491100000000')).toBe(false);
+    expect(looksLikeArcaQr('7791234567890')).toBe(false);
   });
 
   it('updates the order’s line of the same product instead of repeating it, and drops blank lines', () => {

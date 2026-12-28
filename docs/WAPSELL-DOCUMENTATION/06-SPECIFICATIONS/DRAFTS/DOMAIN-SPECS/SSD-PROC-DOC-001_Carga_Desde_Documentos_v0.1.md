@@ -394,6 +394,7 @@ flowchart LR
 | Validaciones | Hasta 4 hojas, JPG o PNG, hasta 10 MB cada una |
 | Estados | Leyendo (con progreso), repetido (`DOC_REPETIDO` con enlace), ilegible |
 | Flujo | Foto → `POST /compras/lecturas` → QR si se ve → ¿repetido? → (IA activada) `POST …/leer` → V03 |
+| Implementado (2026-12-28) | El QR de ARCA también se busca dentro de las fotos elegidas (la cámara del teléfono hace foco mejor que el video en vivo), y el escáner pide 1920×1080 y foco continuo donde existe. «Leer la factura con IA» funciona sin elegir el proveedor: `POST /compras/documentos/leer` lee también el encabezado (tipo, letra, punto de venta y número, fecha, vencimiento, CUIT del emisor y del receptor, CAE), busca el proveedor por el CUIT del emisor dentro del negocio (si la IA tomó el CUIT del propio negocio, usa el otro), sugiere hasta 3 por nombre cuando no hay CUIT, y avisa si el documento ya se cargó. El encabezado leído solo completa lo que está en blanco. Un CUIT con dígito verificador mal leído no busca nada. |
 
 ### DOC-V03 — Revisar lectura (pantalla central)
 
