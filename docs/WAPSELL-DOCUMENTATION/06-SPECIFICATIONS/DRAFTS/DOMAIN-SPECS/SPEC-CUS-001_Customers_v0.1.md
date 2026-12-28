@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CUS-001. El archivo conserva el nombre `SPEC-CUS-001_Customers_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-CUS-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-011, ADR-013, ADR-015, OR-B4-021, OR-B4-022, OR-B4-027, OR-B4-051, las fases 1 a 5 de fidelización confirmadas con el Owner y la cuenta del cliente por tienda (7A, Owner 2026-12-11) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-CUS-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-011, ADR-013, ADR-015, OR-B4-021, OR-B4-022, OR-B4-027, OR-B4-051, las fases 1 a 5 de fidelización confirmadas con el Owner y la cuenta del cliente por tienda (7A, Owner 2026-12-11) |
 | Fecha | 2026-12-19 |
 | Dominio | Customers |
 | Se usa en | **Panel** (Clientes) y, del lado del cliente, cuenta y legajo en la tienda |
@@ -22,6 +22,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (ficha, nivel calculado, mayoristas con invitación y legajo, reglas de fidelización, etiquetas, cuenta por tienda, vínculo con el comprador), 3 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CUS-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-CUS con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 C, 05 C, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 
 ## 2. Resumen ejecutivo
 
@@ -122,7 +123,7 @@ flowchart LR
 | SAL, ORD → CUS | Cuentan para el nivel | EXISTENTE |
 | IAM ↔ CUS | Cuenta por tienda en `Cliente`; `Comprador` unido por `compradorId` | EXISTENTE (D-IAM-03) |
 | ORG ↔ CUS | `Legajo.clienteId`: el legajo mayorista usa la tabla del legajo del personal | EXISTENTE (D-CUS-08) |
-| CUS → BIL | Datos del receptor | PENDIENTE (D-CUS-03) |
+| CUS → BIL | Datos del receptor | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
 
 ## 9. Dependencias con otros dominios
 
@@ -135,7 +136,7 @@ flowchart LR
 | ORG | Tabla `Legajo` y documentos | EXISTENTE |
 | ARCA | Validación de CUIT (`arca/`) | EXISTENTE (A verificar si el legajo del cliente la usa) |
 | Auditoría | `CLIENTE_MAYORISTA` | EXISTENTE |
-| BIL | Receptor de la factura | PENDIENTE (D-CUS-03) |
+| BIL | Receptor de la factura | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
 
 ## 10. Glosario
 
@@ -172,15 +173,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-CUS-02 | Desactivar un cliente | PENDIENTE (D-CUS-01) |
-| P-CUS-06 | Quién aprueba un legajo mayorista | PENDIENTE (D-CUS-02) |
-| P-CUS-02, 06 | Datos del receptor para facturar | PENDIENTE (D-CUS-03) |
-| Ficha | Unir duplicados | PENDIENTE (D-CUS-04) |
-| Ficha | Consentimientos | PENDIENTE (D-CUS-05) |
-| P-CUS-07 | Etiquetas en Clientes | PENDIENTE (D-CUS-06) |
-| P-CUS-05, 06 | Pantallas de reglas y legajos | PENDIENTE (D-CUS-07) |
-| Datos | `limiteCredito` sin uso | PENDIENTE (D-CUS-08) |
-| P-CUS-01 | Paginación y nivel en lote | PENDIENTE (D-CUS-09) |
+| P-CUS-02 | Desactivar un cliente | PROPUESTO (D-CUS-01 A, aprobada 2026-12-28) |
+| P-CUS-06 | Quién aprueba un legajo mayorista | PROPUESTO (D-CUS-02 A, aprobada 2026-12-28) |
+| P-CUS-02, 06 | Datos del receptor para facturar | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
+| Ficha | Unir duplicados | PROPUESTO (D-CUS-04 C, aprobada 2026-12-28) |
+| Ficha | Consentimientos | PROPUESTO (D-CUS-05 C, aprobada 2026-12-28) |
+| P-CUS-07 | Etiquetas en Clientes | PROPUESTO (D-CUS-06 A, aprobada 2026-12-28) |
+| P-CUS-05, 06 | Pantallas de reglas y legajos | PROPUESTO (D-CUS-07 A, aprobada 2026-12-28) |
+| Datos | `limiteCredito` sin uso | PROPUESTO (D-CUS-08 A, aprobada 2026-12-28) |
+| P-CUS-01 | Paginación y nivel en lote | PROPUESTO (D-CUS-09 A, aprobada 2026-12-28) |
 | Todos | Eventos por outbox | PROPUESTO (§25) |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -235,7 +236,7 @@ flowchart LR
 | BR-CUS-013 | El descuento de fidelización compite con los demás y gana el menor precio | `best-price.ts` (OR-B4-051) | EXISTENTE |
 | BR-CUS-014 | Un mayorista invitado nace con legajo PENDIENTE y lo aprueba el negocio | `activate-wholesale-invitation.dto.ts`, `dossier.customer.controller.ts` | EXISTENTE |
 | BR-CUS-015 | El legajo del mayorista exige CUIT, razón social y condición frente al IVA | `dossier.service.ts:413` | EXISTENTE |
-| BR-CUS-016 | Los datos del receptor siguen la lista de ARCA (documentos 80, 86, 87, 96 y condición cerrada) (v0.1) | Hoy texto libre | PENDIENTE (D-CUS-03) |
+| BR-CUS-016 | Los datos del receptor siguen la lista de ARCA (documentos 80, 86, 87, 96 y condición cerrada) (v0.1) | Hoy texto libre | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
 
 ## 17. Validaciones y excepciones
 
@@ -600,7 +601,7 @@ stateDiagram-v2
 | Contenido | Reglas con nivel, descuento, alcance y cantidad mínima |
 | Endpoints | `/reglas-fidelizacion` |
 | Permiso | PRICING_CHANGE |
-| Estado | PENDIENTE (D-CUS-07) |
+| Estado | PROPUESTO (D-CUS-07 A, aprobada 2026-12-28) |
 
 ### CUS-V03 — Mayoristas pendientes (PROPUESTA)
 
@@ -609,7 +610,7 @@ stateDiagram-v2
 | Contenido | Legajos con datos fiscales y documentos; aprobar |
 | Endpoints | `GET /legajo/cliente/pendientes`, `PATCH :clienteId/aprobar` |
 | Permiso | Según D-CUS-02 |
-| Estado | PENDIENTE (D-CUS-07) |
+| Estado | PROPUESTO (D-CUS-07 A, aprobada 2026-12-28) |
 
 ## 28. Integración con Process Intelligence & Data Mining
 
@@ -727,19 +728,19 @@ UAT-CUS-001..010 de v0.1 se conservan. Nuevos:
 
 Heredadas: ADR-011, 013, 015; OR-B4-021, 022, 027, 051; fases 1 a 5 de fidelización; 7A (Owner, 2026-12-11).
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-CUS-01 | ¿Cómo se da de baja a un cliente? | `activo` editable desde la ficha; un inactivo no aparece en búsquedas de venta y conserva su historial | Borrado con anonimización, como la cuenta del comprador | Como hoy, sin baja | **A** |
-| D-CUS-02 | ¿Quién aprueba un legajo mayorista? | Quien tenga `PRICING_CHANGE` (OWNER, ADMIN), igual que marcar mayorista | `CUSTOMERS_MANAGE`, como hoy | Solo el OWNER | **A** (aprobar un mayorista cambia lo que paga) |
-| D-CUS-03 | ¿Cómo se guardan los datos del receptor para facturar? | Tipo de documento (80, 86, 87, 96) y número en la ficha, y condición frente al IVA de lista cerrada sincronizada con ARCA, para todos los clientes | Solo para mayoristas, desde el legajo | Pedirlos al facturar, sin guardarlos | **A** (lo pide v0.1 y Billing, ADR-015) |
-| D-CUS-04 | ¿Se unen fichas duplicadas? | Sí: unir dos fichas del mismo negocio, con ventas, pedidos y chats, auditado | No | Solo marcar posibles duplicados | **C** primero, **A** después |
-| D-CUS-05 | ¿Consentimientos, como pedía v0.1? | Registrar consentimiento para avisos de marketing (no para avisos del pedido), con fecha y canal | No por ahora | Solo un «no quiero promociones» | **C** (alcanza para lo que hoy se envía; revisar con legales) |
-| D-CUS-06 | ¿Las etiquetas pasan a Clientes? | Sí: dueño CUS; Mensajería las lee y las asigna desde el chat | Quedan en Mensajería | Compartidas | **A** (coincide con D-MSG-07 B) |
-| D-CUS-07 | ¿Hacemos las pantallas de fidelización y de mayoristas pendientes? | Sí, como pestañas de Clientes con el marco `panel-layout` | Solo mayoristas pendientes | No | **A** |
-| D-CUS-08 | ¿Qué hacemos con `limiteCredito`, que nadie usa? | Quitarlo; el límite de crédito, si se quiere, va en Cuentas por Cobrar | Usarlo para bloquear ventas en cuenta corriente | Dejarlo | **A** |
-| D-CUS-09 | ¿Cómo se lista con muchos clientes? | Paginación en `GET /clientes` y nivel calculado en lote (una consulta agrupada) | Guardar el nivel y recalcularlo al confirmar ventas | Como hoy | **A** (mantiene el nivel siempre actualizado) |
+| D-CUS-01 | ¿Cómo se da de baja a un cliente? | `activo` editable desde la ficha; un inactivo no aparece en búsquedas de venta y conserva su historial | Borrado con anonimización, como la cuenta del comprador | Como hoy, sin baja | **A — APROBADA 2026-12-28** |
+| D-CUS-02 | ¿Quién aprueba un legajo mayorista? | Quien tenga `PRICING_CHANGE` (OWNER, ADMIN), igual que marcar mayorista | `CUSTOMERS_MANAGE`, como hoy | Solo el OWNER | **A — APROBADA 2026-12-28** (aprobar un mayorista cambia lo que paga) |
+| D-CUS-03 | ¿Cómo se guardan los datos del receptor para facturar? | Tipo de documento (80, 86, 87, 96) y número en la ficha, y condición frente al IVA de lista cerrada sincronizada con ARCA, para todos los clientes | Solo para mayoristas, desde el legajo | Pedirlos al facturar, sin guardarlos | **A — APROBADA 2026-12-28** (lo pide v0.1 y Billing, ADR-015) |
+| D-CUS-04 | ¿Se unen fichas duplicadas? | Sí: unir dos fichas del mismo negocio, con ventas, pedidos y chats, auditado | No | Solo marcar posibles duplicados | **C — APROBADA 2026-12-28** primero, **A** después |
+| D-CUS-05 | ¿Consentimientos, como pedía v0.1? | Registrar consentimiento para avisos de marketing (no para avisos del pedido), con fecha y canal | No por ahora | Solo un «no quiero promociones» | **C — APROBADA 2026-12-28** (alcanza para lo que hoy se envía; revisar con legales) |
+| D-CUS-06 | ¿Las etiquetas pasan a Clientes? | Sí: dueño CUS; Mensajería las lee y las asigna desde el chat | Quedan en Mensajería | Compartidas | **A — APROBADA 2026-12-28** (coincide con D-MSG-07 B) |
+| D-CUS-07 | ¿Hacemos las pantallas de fidelización y de mayoristas pendientes? | Sí, como pestañas de Clientes con el marco `panel-layout` | Solo mayoristas pendientes | No | **A — APROBADA 2026-12-28** |
+| D-CUS-08 | ¿Qué hacemos con `limiteCredito`, que nadie usa? | Quitarlo; el límite de crédito, si se quiere, va en Cuentas por Cobrar | Usarlo para bloquear ventas en cuenta corriente | Dejarlo | **A — APROBADA 2026-12-28** |
+| D-CUS-09 | ¿Cómo se lista con muchos clientes? | Paginación en `GET /clientes` y nivel calculado en lote (una consulta agrupada) | Guardar el nivel y recalcularlo al confirmar ventas | Como hoy | **A — APROBADA 2026-12-28** (mantiene el nivel siempre actualizado) |
 
 ## 38. Matriz de trazabilidad
 

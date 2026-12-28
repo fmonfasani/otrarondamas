@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MSG-001. El archivo conserva el nombre `SPEC-MSG-001_Messaging_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-MSG-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-013, ADR-014, OR-B4-018, OR-B4-027, OR-B4-031, OR-B4-037, las etapas E1 a E6 y «Composer» del Owner (2026-11-26 y 2026-12-10) que cita el código, D-CRE-03 y D-CRE-04 (chat con creadores) y D-UI-04 A (Mensajería exenta de la plantilla, aprobada el 2026-12-18) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-MSG-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-013, ADR-014, OR-B4-018, OR-B4-027, OR-B4-031, OR-B4-037, las etapas E1 a E6 y «Composer» del Owner (2026-11-26 y 2026-12-10) que cita el código, D-CRE-03 y D-CRE-04 (chat con creadores) y D-UI-04 A (Mensajería exenta de la plantilla, aprobada el 2026-12-18) |
 | Fecha | 2026-12-19 |
 | Dominio | Messaging |
 | Se usa en | **Ambos**: Mensajes en el panel y chat de la tienda en la App Cliente; el chat con creadores (Red) usa el mismo motor |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (conversaciones directas y grupales, cuatro modos de acceso, tiempo real por Socket.IO y SSE, bandeja, asignación, etiquetas, asociaciones, carrito y pedido desde el chat, encuestas, programados, automáticos, avisos push y por e-mail), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-MSG-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-MSG con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 C, 02 B, 03 A, 04 A, 05 A, 06 A, 07 B, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 
 ## 2. Resumen ejecutivo
 
@@ -139,7 +140,7 @@ flowchart LR
 | Almacenamiento | Adjuntos | EXISTENTE |
 | Web push | Claves VAPID; sin ellas el push queda apagado | EXISTENTE |
 | Correo | Aviso de no leídos | EXISTENTE |
-| Process Platform D2 | Outbox | PENDIENTE (D-MSG-03) |
+| Process Platform D2 | Outbox | PROPUESTO (D-MSG-03 A, aprobada 2026-12-28) |
 
 ## 10. Glosario
 
@@ -194,15 +195,15 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| Conversación | Estados (abierta, esperando, resuelta) | PENDIENTE (D-MSG-01) |
-| Mensajes | Notas internas | PENDIENTE (D-MSG-02) |
-| Todos | Eventos de dominio por outbox | PENDIENTE (D-MSG-03) |
-| Código | Quitar los `.bak` | PENDIENTE (D-MSG-04) |
-| Datos | Retención de mensajes y adjuntos | PENDIENTE (D-MSG-05) |
-| Configuración | Automáticos y respuestas rápidas fuera del JSON | PENDIENTE (D-MSG-06) |
-| Etiquetas | Dueño: MSG o CUS | PENDIENTE (D-MSG-07) |
-| Pantalla | Partir `mensajes.tsx` | PENDIENTE (D-MSG-08) |
-| Lectura | Columnas `Message.readAt` y `deliveredAt` sin escritura | PENDIENTE (D-MSG-09) |
+| Conversación | Estados (abierta, esperando, resuelta) | PROPUESTO (D-MSG-01 C, aprobada 2026-12-28) |
+| Mensajes | Notas internas | FUERA DEL MVP (D-MSG-02 B, aprobada 2026-12-28: sin notas internas por ahora) |
+| Todos | Eventos de dominio por outbox | PROPUESTO (D-MSG-03 A, aprobada 2026-12-28) |
+| Código | Quitar los `.bak` | PROPUESTO (D-MSG-04 A, aprobada 2026-12-28) |
+| Datos | Retención de mensajes y adjuntos | PROPUESTO (D-MSG-05 A, aprobada 2026-12-28) |
+| Configuración | Automáticos y respuestas rápidas fuera del JSON | DESCARTADO (D-MSG-06 A, aprobada 2026-12-28: siguen en `Empresa.configuracion`) |
+| Etiquetas | Dueño: MSG o CUS | PROPUESTO (D-MSG-07 B, aprobada 2026-12-28) |
+| Pantalla | Partir `mensajes.tsx` | PROPUESTO (D-MSG-08 A, aprobada 2026-12-28) |
+| Lectura | Columnas `Message.readAt` y `deliveredAt` sin escritura | PROPUESTO (D-MSG-09 A, aprobada 2026-12-28) |
 
 ## 13. Catálogo de procesos y subprocesos
 
@@ -882,19 +883,19 @@ Heredadas: ADR-013, ADR-014; OR-B4-018, 027, 031, 037; etapas E1 a E6 y Composer
   - **Uno para todas:** un cliente que activa los avisos en una tienda los recibe de todas las tiendas donde es cliente con su cuenta de Wapsell (`Cliente.compradorId`), también de las que sume después. Al desactivarlos en una, se desactivan en todas. Desde «Chat» se activan con `GET|POST|DELETE /auth/comprador/avisos` (sesión de comprador). Un cliente sin cuenta de Wapsell sigue con los avisos de esa sola tienda. Cada aviso abre el chat de la tienda que escribió. Un teléfono recibe un solo aviso por mensaje aunque esté guardado en varias tiendas. Si el teléfono ya es del equipo en una tienda, en esa tienda sigue siendo del equipo.
   - **Al primer uso:** el panel muestra una tarjeta «Activá los avisos» la primera vez. Después de «Ahora no» queda el botón de Mensajes. En la tienda, el primer mensaje que manda el cliente le pregunta. En «Chat» aparece la misma tarjeta y, después, un botón chico. Los navegadores solo preguntan después de un toque, así que nunca se pregunta solo al abrir.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-MSG-01 | ¿La conversación tiene estados? | No: asignación y archivo por persona, como hoy; la atención se mide con eventos | Estados `ABIERTA`, `ESPERANDO`, `RESUELTA` con reapertura automática al escribir el cliente | Solo una marca «resuelta» por conversación | **C** (da la medida de atención sin un ciclo de vida completo) |
-| D-MSG-02 | ¿Notas internas, como pedía v0.1? | Mensaje de tipo nota visible solo para el equipo | No por ahora | Notas en la ficha del cliente (CUS), no en el chat | **B** (no hay pedido del Owner; volver a evaluar con equipos de más de dos personas) |
-| D-MSG-03 | ¿Cómo llegan los hechos del chat a PI? | Eventos de §25 por el outbox de D2, sin contenido | Solo tiempo real, como hoy | Auditoría de asignación y etiquetas y nada más | **A** |
-| D-MSG-04 | ¿Qué hacemos con los tres archivos `.bak` versionados de mensajería? | Quitarlos en un PR de limpieza (junto con los cuatro `.bak` de `apps/api/src/admin/`, fuera de este módulo) | Dejarlos | Moverlos a `docs/` | **A** |
-| D-MSG-05 | ¿Cuánto tiempo se guardan mensajes y adjuntos? | Mientras el negocio esté activo; borrado lógico; adjuntos borrados N días después del borrado del mensaje; con revisión legal | Para siempre | Plazo fijo (por ejemplo 2 años) | **A** |
-| D-MSG-06 | ¿Automáticos y respuestas rápidas siguen en `Empresa.configuracion`? | Sí, como hoy | Tablas propias con historial | Tablas propias solo para respuestas rápidas | **A** (no hay necesidad de historial hoy) |
-| D-MSG-07 | ¿De quién son las etiquetas de cliente? | De Mensajería, como hoy (las usa la bandeja) | De Clientes (CUS), y Mensajería las lee | Compartidas | **B** (etiquetan al cliente, no a la conversación; se resuelve en SSD-CUS-001) |
-| D-MSG-08 | ¿Partimos `mensajes.tsx`? | Sí: bandeja, conversación, composer y contexto como componentes, sin cambiar el comportamiento | No | Solo el composer | **A** |
-| D-MSG-09 | ¿Qué hacemos con `Message.readAt` y `deliveredAt`, que no encontré escritas? | Verificar y, si nadie las escribe, retirarlas (la lectura queda en `ConversationReadState` y `MessageReadReceipt`) | Empezar a escribirlas | Dejarlas | **A** |
+| D-MSG-01 | ¿La conversación tiene estados? | No: asignación y archivo por persona, como hoy; la atención se mide con eventos | Estados `ABIERTA`, `ESPERANDO`, `RESUELTA` con reapertura automática al escribir el cliente | Solo una marca «resuelta» por conversación | **C — APROBADA 2026-12-28** (da la medida de atención sin un ciclo de vida completo) |
+| D-MSG-02 | ¿Notas internas, como pedía v0.1? | Mensaje de tipo nota visible solo para el equipo | No por ahora | Notas en la ficha del cliente (CUS), no en el chat | **B — APROBADA 2026-12-28** (no hay pedido del Owner; volver a evaluar con equipos de más de dos personas) |
+| D-MSG-03 | ¿Cómo llegan los hechos del chat a PI? | Eventos de §25 por el outbox de D2, sin contenido | Solo tiempo real, como hoy | Auditoría de asignación y etiquetas y nada más | **A — APROBADA 2026-12-28** |
+| D-MSG-04 | ¿Qué hacemos con los tres archivos `.bak` versionados de mensajería? | Quitarlos en un PR de limpieza (junto con los cuatro `.bak` de `apps/api/src/admin/`, fuera de este módulo) | Dejarlos | Moverlos a `docs/` | **A — APROBADA 2026-12-28** |
+| D-MSG-05 | ¿Cuánto tiempo se guardan mensajes y adjuntos? | Mientras el negocio esté activo; borrado lógico; adjuntos borrados N días después del borrado del mensaje; con revisión legal | Para siempre | Plazo fijo (por ejemplo 2 años) | **A — APROBADA 2026-12-28** |
+| D-MSG-06 | ¿Automáticos y respuestas rápidas siguen en `Empresa.configuracion`? | Sí, como hoy | Tablas propias con historial | Tablas propias solo para respuestas rápidas | **A — APROBADA 2026-12-28** (no hay necesidad de historial hoy) |
+| D-MSG-07 | ¿De quién son las etiquetas de cliente? | De Mensajería, como hoy (las usa la bandeja) | De Clientes (CUS), y Mensajería las lee | Compartidas | **B — APROBADA 2026-12-28** (etiquetan al cliente, no a la conversación; se resuelve en SSD-CUS-001) |
+| D-MSG-08 | ¿Partimos `mensajes.tsx`? | Sí: bandeja, conversación, composer y contexto como componentes, sin cambiar el comportamiento | No | Solo el composer | **A — APROBADA 2026-12-28** |
+| D-MSG-09 | ¿Qué hacemos con `Message.readAt` y `deliveredAt`, que no encontré escritas? | Verificar y, si nadie las escribe, retirarlas (la lectura queda en `ConversationReadState` y `MessageReadReceipt`) | Empezar a escribirlas | Dejarlas | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 

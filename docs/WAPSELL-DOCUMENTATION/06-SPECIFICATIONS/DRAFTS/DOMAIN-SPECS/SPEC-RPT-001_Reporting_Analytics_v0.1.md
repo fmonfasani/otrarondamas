@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-RPT-001. El archivo conserva el nombre `SPEC-RPT-001_Reporting_Analytics_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-RPT-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: OR-B4-036 («vendido» = todo, neto), OR-B4-041 (auditoría del negocio: quién ve, 5 años, CSV), OR-B4-056 (el pedido entregado no se cuenta dos veces), D-SAL-14 (indicadores y alertas del proceso, nunca sobre personas, con candado técnico), D-CASH-20 C, ADR-013, ADR-015, ADR-DAT-019 (cliente del sistema solo en archivos listados) |
+| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-RPT-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: OR-B4-036 («vendido» = todo, neto), OR-B4-041 (auditoría del negocio: quién ve, 5 años, CSV), OR-B4-056 (el pedido entregado no se cuenta dos veces), D-SAL-14 (indicadores y alertas del proceso, nunca sobre personas, con candado técnico), D-CASH-20 C, ADR-013, ADR-015, ADR-DAT-019 (cliente del sistema solo en archivos listados) |
 | Fecha | 2026-12-19 |
 | Dominio | Reporting & Analytics |
 | Se usa en | **Panel** del negocio (Reportes y Auditoría) |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual (ReportDefinition, MetricDefinition, Dashboard, ReadModel, Aggregation, ExportJob) |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (resumen del período con la definición de OR-B4-036, indicadores y alertas del mostrador de D-SAL-14, auditoría del negocio de OR-B4-041 con descarga CSV, código de métricas y analítica que no está montado), 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-RPT-01..09` |
+| 0.3 | 2026-12-28 | El Owner aprueba D-RPT con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 
 ## 2. Resumen ejecutivo
 
@@ -252,7 +253,7 @@ classDiagram
   ResumenDelPeriodo "1" --> "*" ProcessAlert
 ```
 
-Son respuestas calculadas, no tablas (EXISTENTE). Los agregados de v0.1 (`ReportDefinition`, `MetricDefinition`, `Dashboard`, `ReadModel`, `Aggregation`, `ExportJob`) quedan PENDIENTES de D-RPT-05 y D-RPT-06.
+Son respuestas calculadas, no tablas (EXISTENTE). Los agregados de v0.1 (`ReportDefinition`, `MetricDefinition`, `Dashboard`, `ReadModel`, `Aggregation`, `ExportJob`) quedan DESCARTADOS (D-RPT-05 A y D-RPT-06 A, aprobadas 2026-12-28: cada dominio expone su resumen y se calcula al vuelo).
 
 ## 19. Modelo de datos conceptual y lógico
 
@@ -619,19 +620,19 @@ Reportes **es** la vista de la auditoría. Pendientes de OR-B4-041 según el reg
 
 Heredadas: OR-B4-035, 036, 041, 056; D-SAL-14; D-CASH-20; ADR-013, ADR-015, ADR-DAT-019.
 
-Nuevas, **PENDIENTES**:
+Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC). La columna de la sugerida queda como registro de lo que se propuso:
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-RPT-01 | ¿Qué hacemos con `metrics/`, `analytics/` y `admin/`, que no están montados? | Marcarlos DEPRECADOS y retirarlos en un PR aparte; la tabla `AnalyticsEvent` se decide en ese PR | Montarlos | Dejarlos | **A** |
-| D-RPT-02 | ¿Y `/audit-logs`, montado pero sin uso? | Retirar el controlador y dejar una sola API de auditoría (`/auditoria`) | Dejarlo | Unificarlo con `/auditoria` | **A** |
-| D-RPT-03 | ¿Se programa la limpieza de 5 años? | Sí, una vez por mes, en el worker de tareas | No borrar nunca | Archivar en frío antes de borrar | **A** |
-| D-RPT-04 | ¿Descarga del resumen? | CSV del mismo período para quien tiene `REPORTS_VIEW` | Permiso nuevo `REPORTS_EXPORT` | No | **A** |
-| D-RPT-05 | ¿Cómo se suman reportes de caja, stock y compras? | Cada dominio expone su resumen y Reportes los muestra como pestañas, empezando por Caja | Un motor genérico de definiciones (`ReportDefinition`, `MetricDefinition`) | Solo ventas | **A** |
-| D-RPT-06 | ¿Agregados guardados? | No: calcular al vuelo con el tope de 366 días hasta que el volumen lo pida | Agregados diarios en tabla | Read models por evento | **A** |
-| D-RPT-07 | ¿El libro IVA va en Reportes? | Enlace a la vista de Facturación, sin recalcular | Recalcularlo en Reportes | — | **A** |
-| D-RPT-08 | ¿Con qué cliente leen Reportes y Auditoría? | Con el cliente con RLS del negocio (`forCompany`), y se sacan de la lista de ADR-DAT-019 | Como hoy | — | **A** |
-| D-RPT-09 | ¿Cómo queda Reportes en el marco del panel? | `PageHeader`, tabs Reportes y Auditoría, KPIs y `FilterBar` del período; sin detalle 7/5 | Como hoy | — | **A** |
+| D-RPT-01 | ¿Qué hacemos con `metrics/`, `analytics/` y `admin/`, que no están montados? | Marcarlos DEPRECADOS y retirarlos en un PR aparte; la tabla `AnalyticsEvent` se decide en ese PR | Montarlos | Dejarlos | **A — APROBADA 2026-12-28** |
+| D-RPT-02 | ¿Y `/audit-logs`, montado pero sin uso? | Retirar el controlador y dejar una sola API de auditoría (`/auditoria`) | Dejarlo | Unificarlo con `/auditoria` | **A — APROBADA 2026-12-28** |
+| D-RPT-03 | ¿Se programa la limpieza de 5 años? | Sí, una vez por mes, en el worker de tareas | No borrar nunca | Archivar en frío antes de borrar | **A — APROBADA 2026-12-28** |
+| D-RPT-04 | ¿Descarga del resumen? | CSV del mismo período para quien tiene `REPORTS_VIEW` | Permiso nuevo `REPORTS_EXPORT` | No | **A — APROBADA 2026-12-28** |
+| D-RPT-05 | ¿Cómo se suman reportes de caja, stock y compras? | Cada dominio expone su resumen y Reportes los muestra como pestañas, empezando por Caja | Un motor genérico de definiciones (`ReportDefinition`, `MetricDefinition`) | Solo ventas | **A — APROBADA 2026-12-28** |
+| D-RPT-06 | ¿Agregados guardados? | No: calcular al vuelo con el tope de 366 días hasta que el volumen lo pida | Agregados diarios en tabla | Read models por evento | **A — APROBADA 2026-12-28** |
+| D-RPT-07 | ¿El libro IVA va en Reportes? | Enlace a la vista de Facturación, sin recalcular | Recalcularlo en Reportes | — | **A — APROBADA 2026-12-28** |
+| D-RPT-08 | ¿Con qué cliente leen Reportes y Auditoría? | Con el cliente con RLS del negocio (`forCompany`), y se sacan de la lista de ADR-DAT-019 | Como hoy | — | **A — APROBADA 2026-12-28** |
+| D-RPT-09 | ¿Cómo queda Reportes en el marco del panel? | `PageHeader`, tabs Reportes y Auditoría, KPIs y `FilterBar` del período; sin detalle 7/5 | Como hoy | — | **A — APROBADA 2026-12-28** |
 
 ## 38. Matriz de trazabilidad
 
