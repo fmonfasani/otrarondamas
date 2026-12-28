@@ -385,16 +385,20 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
   async verifyRoleComplete(
     userId: string,
     role: UserRole,
+    now = new Date(),
   ): Promise<{ completo: boolean; faltantes: string[] }> {
     const dossier = await this.getOrCreateForUser(userId);
     const requiredFields = REQUIRED_FIELDS_BY_ROLE[role];
     const missing: string[] = requiredFields.filter((field) => !dossier[field]);
 
     if (ROLES_WITH_DOCUMENTS.includes(role)) {
-      const presentTypes = new Set(dossier.DocumentoLegajo.map((d) => d.tipo));
       for (const type of REQUIRED_DOCUMENTS) {
-        if (!presentTypes.has(type)) {
+        const document = dossier.DocumentoLegajo.find((d) => d.tipo === type);
+        if (!document) {
           missing.push(`documento:${type}`);
+        } else if (new Date(document.vencimiento) < now) {
+          // D-ORG-02 A: an expired document does not count to approve; it has to be renewed.
+          missing.push(`documento:${type}:vencido`);
         }
       }
     }

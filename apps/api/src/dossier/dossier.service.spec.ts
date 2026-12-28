@@ -87,3 +87,34 @@ describe('DossierService.uploadDocument — file type', () => {
     ).rejects.toThrow('Formato de archivo no permitido');
   });
 });
+
+// D-ORG-02 A: an expired document does not count to approve a dossier.
+describe('DossierService.verifyRoleComplete — expired documents', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  function service(vencimientoCuil: string) {
+    const dossier = {
+      id: 'l-1',
+      dni: '30111222',
+      telefono: '1144445555',
+      direccion: 'Calle 1',
+      DocumentoLegajo: [
+        { tipo: 'ANTECEDENTES_PENALES', vencimiento: new Date('2027-06-30T00:00:00Z') },
+        { tipo: 'CONSTANCIA_CUIL', vencimiento: new Date(vencimientoCuil) },
+      ],
+    };
+    const prisma = { legajo: { findUnique: jest.fn().mockResolvedValue(dossier) } };
+    return new DossierService(prisma as unknown as PrismaService, {} as never);
+  }
+
+  it('counts a document that is still valid', async () => {
+    await expect(
+      service('2027-01-31T00:00:00Z').verifyRoleComplete('u-1', 'VENDEDOR', now),
+    ).resolves.toEqual({ completo: true, faltantes: [] });
+  });
+
+  it('asks to renew a document that already expired', async () => {
+    await expect(
+      service('2026-12-01T00:00:00Z').verifyRoleComplete('u-1', 'VENDEDOR', now),
+    ).resolves.toEqual({ completo: false, faltantes: ['documento:CONSTANCIA_CUIL:vencido'] });
+  });
+});

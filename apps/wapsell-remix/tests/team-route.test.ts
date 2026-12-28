@@ -24,6 +24,10 @@ describe('team helpers', () => {
       'Todavía no se puede aprobar. Le falta cargar: DNI y constancia de CUIL.',
     );
     expect(missingSentence(['dni', 'telefono', 'direccion'])).toContain('DNI, teléfono y dirección');
+    // D-ORG-02 A: an expired document reads as one to renew.
+    expect(missingSentence(['documento:CONSTANCIA_CUIL:vencido'])).toBe(
+      'Todavía no se puede aprobar. Le falta cargar: constancia de CUIL nueva (la anterior venció).',
+    );
   });
 
   it('tells pending, accepted and expired invitations apart', () => {
