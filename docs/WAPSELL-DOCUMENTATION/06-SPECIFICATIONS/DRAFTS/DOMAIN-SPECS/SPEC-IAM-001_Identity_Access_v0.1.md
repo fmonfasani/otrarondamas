@@ -15,7 +15,7 @@
 | Se complementa con | **SSD-IAM-002** mantiene el detalle de identidad única del comprador y sus decisiones D-IAM2. SSD-IAM-003 mantiene la decisión de separación por app. IAM-002 v0.2 está en revisión en PR #728; esta SPEC conserva las reglas transversales y remite al detalle, sin duplicarlo ni declarar absorbido/eliminado el documento complementario |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | TEN (negocio), ORG (legajo), Auditoría |
-| AS-IS verificado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 |
+| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
 | BPMN | [`SSD-IAM-001-bpmn/`](SSD-IAM-001-bpmn/) |
 
 | Versión | Fecha | Cambio |

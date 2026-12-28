@@ -14,7 +14,7 @@
 | Se usa en | **Panel**: Equipo y Mi legajo |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (membresías, invitaciones, roles), ARCA (padrón A13), CASH (PIN de caja), CUS (legajo del mayorista), Auditoría |
-| AS-IS verificado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 |
+| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
 | BPMN | [`SSD-ORG-001-bpmn/`](SSD-ORG-001-bpmn/) |
 
 | Versión | Fecha | Cambio |

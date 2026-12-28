@@ -14,7 +14,7 @@
 | Se usa en | **Panel** (Ajustes, Tu marca) y, por debajo, en toda la API (contexto del negocio) |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
 | Depende de | IAM (usuario, membresía y rol), PLT (alta desde la plataforma), ORG (equipo), Integraciones (Georef para la ubicación, ARCA para el CUIT) |
-| AS-IS verificado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 |
+| Baseline de código revisado | `main` `529a2ce60d91d9622a9ee9496e23a26297d6bd79`, 2026-12-28 (reconciliación selectiva; no certifica todas las secciones) |
 | BPMN | [`SSD-TEN-001-bpmn/`](SSD-TEN-001-bpmn/) |
 
 | Versión | Fecha | Cambio |
