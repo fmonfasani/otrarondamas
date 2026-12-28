@@ -41,8 +41,6 @@ export interface SerializableMessage {
   createdAt: Date | string;
   editedAt?: Date | string | null;
   deletedAt?: Date | string | null;
-  deliveredAt?: Date | string | null;
-  readAt?: Date | string | null;
   reactions?: unknown[];
   /** E2 — ticks of the viewer's own message, when the service computed them. */
   estado?: 'enviado' | 'entregado' | 'leido';
@@ -180,8 +178,6 @@ export interface MessageWire {
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
-  deliveredAt: string | null;
-  readAt: string | null;
   reactions?: unknown[];
   adjuntos?: AttachmentWire[];
   estado?: 'enviado' | 'entregado' | 'leido';
@@ -290,8 +286,6 @@ export function toMessageWire(message: SerializableMessage): MessageWire {
     createdAt: toIso(message.createdAt) as string,
     editedAt: toIso(message.editedAt),
     deletedAt: toIso(message.deletedAt),
-    deliveredAt: toIso(message.deliveredAt),
-    readAt: toIso(message.readAt),
   };
 
   if (message.reactions !== undefined) {

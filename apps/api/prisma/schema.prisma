@@ -1045,8 +1045,6 @@ model Message {
   type                 MessagingMessageType
   content              String?
   createdAt            DateTime             @default(now())
-  deliveredAt          DateTime?
-  readAt               DateTime?
   editedAt             DateTime?
   deletedAt            DateTime?
   deletedByUserId      String?

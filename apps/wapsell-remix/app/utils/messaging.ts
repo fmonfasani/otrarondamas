@@ -295,7 +295,6 @@ export interface Message extends MessagePreview {
   type: string;
   editedAt: string | null;
   deletedAt: string | null;
-  readAt: string | null;
   /** E2 — ticks of one's own message: ✓ saved, ✓✓ reached the others, blue ✓✓ read. */
   estado?: MessageTick;
   /** OR-B4-053: posted by the system (an order or return moved), not typed by someone. */
