@@ -7,5 +7,6 @@ export default {
   // http://app.wapsell.com while the browser sends Origin https://app.wapsell.com. React Router's
   // CSRF check (throwIfPotentialCSRFAttack) then rejects every form action with 400 "Bad Request".
   // Allowing our own public host keeps the check for every other origin.
-  allowedActionOrigins: ["app.wapsell.com"],
+  // SSD-IAM-003: Wapsell Negocios answers on its own site with the same server.
+  allowedActionOrigins: ["app.wapsell.com", "negocios.wapsell.com"],
 } satisfies Config;
