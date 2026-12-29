@@ -19,6 +19,8 @@ const TZ = 'America/Argentina/Buenos_Aires';
 export const USAGE_WINDOWS = [7, 30, 90] as const;
 /** How far back the detail of one node goes for its month-by-month trend. */
 const TREND_MONTHS = 6;
+/** How long the daily snapshot is kept (D-PLT-USO-06 B: 13 months). */
+export const SNAPSHOT_MONTHS = 13;
 
 export type UsageLevel = 'modulo' | 'funcion' | 'subfuncion';
 
@@ -151,10 +153,16 @@ export class PlatformUsageService {
     const businesses = await this.businesses();
     const since = new Date(now.getTime() - window * DAY_MS);
     const subs = node.subfunciones;
-    const [uses, longUses] = await Promise.all([
+    const trendStart = monthStart(now, TREND_MONTHS - 1);
+    const configKeys = subs
+      .filter((s) => s.senales.some((x) => x.tipo === 'configuracion'))
+      .map((s) => s.clave);
+    const [uses, longUses, configured] = await Promise.all([
       this.collect(subs, businesses, since),
-      this.collect(subs, businesses, monthStart(now, TREND_MONTHS - 1)),
+      this.collect(subs, businesses, trendStart),
+      configKeys.length ? this.configuredByMonth(configKeys, trendStart) : Promise.resolve([]),
     ]);
+    const inScope = new Set(businesses.map((b) => b.id));
     const negocios = businesses
       .map((b) => {
         const disponible = subs.some((s) => includedIn(s, b.plan));
@@ -195,6 +203,9 @@ export class PlatformUsageService {
               eventos += n;
             }
         }
+      // Set up that month, as the daily snapshot recorded it (fase 2).
+      for (const row of configured)
+        if (row.m === mes) for (const id of row.b) if (inScope.has(id)) ids.add(id);
       return { mes, negocios: ids.size, eventos };
     });
     return {
@@ -212,7 +223,8 @@ export class PlatformUsageService {
       negocios,
       tendencia,
       /** Configuration signals have no history: the trend counts only dated use. */
-      tendenciaParcial: subs.some((s) => s.senales.some((x) => x.tipo === 'configuracion')),
+      /** What is set up has history only since the daily snapshot started (fase 2). */
+      tendenciaParcial: configKeys.length > 0,
     };
   }
 
@@ -262,6 +274,40 @@ export class PlatformUsageService {
     return { dias: window, ...profile, sinUsar };
   }
 
+  /**
+   * PLAN-PLT-USO-002 fase 2 — writes how each Business used each subfunción on one day (Argentina;
+   * yesterday by default). Running it again for the same day writes nothing new. Rows older than
+   * 13 months are deleted (D-PLT-USO-06 B).
+   */
+  async snapshot(now = new Date()) {
+    const day = dayKey(new Date(now.getTime() - DAY_MS));
+    const start = new Date(`${day}T03:00:00Z`);
+    const end = new Date(start.getTime() + DAY_MS);
+    const businesses = await this.businesses();
+    const uses = await this.collect(allSubfunctions(), businesses, start, end);
+    const dia = new Date(`${day}T00:00:00Z`);
+    const data = [...uses.entries()]
+      .filter(([, u]) => used(u))
+      .map(([k, u]) => {
+        const at = k.indexOf('|');
+        return {
+          businessId: k.slice(0, at),
+          dia,
+          subfuncion: k.slice(at + 1),
+          eventos: u.eventos,
+          personas: u.personas.size,
+          configurado: u.configurado,
+        };
+      });
+    if (data.length) await this.prisma.usoFuncionDiario.createMany({ data, skipDuplicates: true });
+    const [y, m, d] = day.split('-').map(Number);
+    const cutoff = new Date(Date.UTC(y, m - 1 - SNAPSHOT_MONTHS, d));
+    const { count } = await this.prisma.usoFuncionDiario.deleteMany({
+      where: { dia: { lt: cutoff } },
+    });
+    return { dia: day, filas: data.length, borradas: count };
+  }
+
   // ── data ───────────────────────────────────────────────────────────────────────────────
 
   private async businesses(plan?: PlanWapsell, id?: string): Promise<Business[]> {
@@ -280,8 +326,13 @@ export class PlatformUsageService {
     });
   }
 
-  /** Use per Business and subfunción (`businessId|clave`), from `since` on. */
-  private async collect(subs: readonly Subfuncion[], businesses: Business[], since: Date) {
+  /** Use per Business and subfunción (`businessId|clave`), from `since` on (and before `until`). */
+  private async collect(
+    subs: readonly Subfuncion[],
+    businesses: Business[],
+    since: Date,
+    until?: Date,
+  ) {
     const uses = new Map<string, Use>();
     if (businesses.length === 0) return uses;
     const ids = businesses.map((b) => b.id);
@@ -316,9 +367,9 @@ export class PlatformUsageService {
 
     const [auditRows, ...tableRows] = await Promise.all([
       actionOwners.size
-        ? this.auditDays([...actionOwners.keys()], ids, since)
+        ? this.auditDays([...actionOwners.keys()], ids, since, until)
         : Promise.resolve([]),
-      ...[...tableQueries.values()].map((q) => this.tableDays(q.signal, ids, since)),
+      ...[...tableQueries.values()].map((q) => this.tableDays(q.signal, ids, since, until)),
     ]);
 
     // People: table signals keyed by User.id are mapped to the Usuario.id the audit log uses.
@@ -361,31 +412,47 @@ export class PlatformUsageService {
     return uses;
   }
 
-  private auditDays(actions: string[], ids: string[], since: Date) {
+  /** Per month (YYYY-MM), the Businesses the daily snapshot saw with these subfunciones set up. */
+  private configuredByMonth(keys: string[], since: Date) {
+    return this.prisma.$queryRaw<Array<{ m: string; b: string[] }>>`
+      SELECT to_char(dia, 'YYYY-MM') AS m, array_agg(DISTINCT "businessId") AS b
+      FROM "UsoFuncionDiario"
+      WHERE configurado AND subfuncion = ANY(${keys}::text[]) AND dia >= ${since}::date
+      GROUP BY 1`;
+  }
+
+  private auditDays(actions: string[], ids: string[], since: Date, until?: Date) {
+    const end = until ? Prisma.sql`AND "fechaHora" < ${until}` : Prisma.empty;
     return this.prisma.$queryRaw<DayRow[]>`
       SELECT "businessId" AS b, accion AS a,
         to_char(("fechaHora" AT TIME ZONE 'UTC' AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS d,
         count(*)::int AS n,
         array_remove(array_agg(DISTINCT "usuarioId"), NULL) AS p
       FROM "AuditLog"
-      WHERE "fechaHora" >= ${since} AND accion = ANY(${actions}::text[])
+      WHERE "fechaHora" >= ${since} ${end} AND accion = ANY(${actions}::text[])
         AND "businessId" = ANY(${ids}::text[])
       GROUP BY 1, 2, 3`;
   }
 
-  private tableDays(s: Extract<UsageSignal, { tipo: 'tabla' }>, ids: string[], since: Date) {
+  private tableDays(
+    s: Extract<UsageSignal, { tipo: 'tabla' }>,
+    ids: string[],
+    since: Date,
+    until?: Date,
+  ) {
     // Table, columns and filter are static registry code, checked against the schema in tests.
     const table = Prisma.raw(`"${s.tabla}"`);
     const date = Prisma.raw(`"${s.fecha}"`);
     const person = Prisma.raw(s.persona ? `"${s.persona}"::text` : 'NULL::text');
     const extra = Prisma.raw(s.filtro ? `AND (${s.filtro})` : '');
+    const end = until ? Prisma.sql`AND ${date} < ${until}` : Prisma.empty;
     return this.prisma.$queryRaw<DayRow[]>`
       SELECT "businessId" AS b,
         to_char((${date} AT TIME ZONE 'UTC' AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS d,
         count(*)::int AS n,
         array_remove(array_agg(DISTINCT ${person}), NULL) AS p
       FROM ${table}
-      WHERE ${date} >= ${since} AND "businessId" = ANY(${ids}::text[]) ${extra}
+      WHERE ${date} >= ${since} ${end} AND "businessId" = ANY(${ids}::text[]) ${extra}
       GROUP BY 1, 2`;
   }
 }
