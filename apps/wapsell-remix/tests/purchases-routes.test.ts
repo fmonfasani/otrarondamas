@@ -378,6 +378,17 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ habilitada: true }) });
   });
 
+  it('plan v2 stage B: makes the supplier of a first invoice from its CUIT and the name read', async () => {
+    const api = stubApi();
+    api.mockImplementation(async () =>
+      ok({ proveedor: { id: 'p-9', nombre: 'DELINTER SA', activo: true }, creado: true, avisos: [] }),
+    );
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'supplier'], ['cuit', '30712345671'], ['nombre', 'Delinter']]);
+    await expect(response.json()).resolves.toMatchObject({ ok: true, intent: 'supplier', creado: true, proveedor: { id: 'p-9' } });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/compras/documentos/proveedor');
+    expect(api.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ cuit: '30712345671', nombre: 'Delinter' }) });
+  });
+
   it('D-DOC-07 (DOC-V06): reads how the supplier writes its quantities, sets it by hand or clears it', async () => {
     const api = stubApi();
     api.mockImplementation(async () => ok({ formato: { cantidad: 'BULTOS_PUNTO_UNIDADES', origen: 'APRENDIDO' } }));

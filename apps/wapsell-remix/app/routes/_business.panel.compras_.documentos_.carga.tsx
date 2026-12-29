@@ -3,7 +3,16 @@ import { data, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import type { Hierarchy } from '~/utils/catalog';
-import type { AiStatus, DocumentReading, MatchedCombo, MatchResult, QrReading, QuantityFormat, SupplierFormat } from '~/utils/document-loading';
+import type {
+  AiStatus,
+  DocumentReading,
+  MatchedCombo,
+  MatchResult,
+  QrReading,
+  QuantityFormat,
+  SupplierFormat,
+  SupplierMade,
+} from '~/utils/document-loading';
 import { QUICK_CREATE_PATH, quickCreatePayload } from '~/utils/quick-create';
 
 /** Each sheet: a photo or the PDF the supplier mailed (the API checks it again). */
@@ -45,6 +54,7 @@ export type DocumentLoadingAnswer =
       errores: Array<{ linea: string; nombre: string; message: string }>;
       categoriaNueva?: string;
     }
+  | ({ ok: true; intent: 'supplier' } & SupplierMade)
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -316,6 +326,16 @@ async function supplierFormat(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'formato', proveedorId: text(form, 'proveedorId'), formato: answer.formato };
 }
 
+/** Plan v2 stage B: the supplier of a first invoice, from its CUIT (ARCA gives the name when it answers). */
+async function makeSupplier(token: string, form: Form): Promise<Answer> {
+  const nombre = text(form, 'nombre');
+  const made = await apiRequest<SupplierMade>(token, '/compras/documentos/proveedor', {
+    method: 'POST',
+    body: JSON.stringify({ cuit: text(form, 'cuit'), ...(nombre ? { nombre } : {}) }),
+  });
+  return { ok: true, intent: 'supplier', ...made };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -330,6 +350,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   comboBorrado: deleteCombo,
   formato: supplierFormat,
   createMany,
+  supplier: makeSupplier,
 };
 
 /**
