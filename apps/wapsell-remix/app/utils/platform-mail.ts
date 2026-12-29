@@ -326,3 +326,12 @@ export function threadNote(hilo: ThreadSummary, when: (iso: string) => string): 
   if (hilo.estado === 'ERROR') parts.push('no se pudo traer el contenido');
   return parts.join(' · ');
 }
+
+/** SSD-MAIL-001 v0.7 — a template in the list, and whole (with its body). */
+export type TemplateSummary = { id: string; nombre: string; asunto: string; updatedAt: string };
+export type MailTemplate = TemplateSummary & { html: string };
+
+/** A new mail from a template: its body, then the mailbox's signature. */
+export function templateBody(html: string, firma: string | null | undefined): string {
+  return firma ? `${html}<p></p>${firma}` : html;
+}
