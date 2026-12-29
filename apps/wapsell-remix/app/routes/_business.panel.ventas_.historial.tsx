@@ -5,19 +5,12 @@ import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
-import { COLLECTION_STATES, saleNumber } from '~/utils/sales';
+import { COLLECTION_OPTIONS, COLLECTION_STATES, saleNumber } from '~/utils/sales';
 
 export const meta: MetaFunction = () => [{ title: 'Historial de ventas · Wapsell' }];
 export const handle = { pageHeader: true };
 
 const PAGE_SIZE = 25;
-const COLLECTION_OPTIONS = [
-  { value: '', label: 'Todos los cobros' },
-  { value: 'PENDIENTE', label: 'Sin cobrar' },
-  { value: 'PARCIAL', label: 'Cobro parcial' },
-  { value: 'COBRADA', label: 'Cobrada' },
-];
-
 interface SaleRow {
   id: string;
   numero: number | null;

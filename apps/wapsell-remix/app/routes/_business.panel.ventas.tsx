@@ -7,13 +7,15 @@ import {
 } from 'react-router';
 import { Link, useFetcher, useLoaderData, useParams } from 'react-router';
 import { useEffect, useState } from 'react';
-import { CircleDollarSign, Clock, Eye, Minus, Percent, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
+import { ChevronDown, CircleDollarSign, Clock, Eye, Minus, Percent, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { deltaVsYesterday } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, formatTime } from '~/utils/format';
 import {
+  byCollectionState,
+  COLLECTION_OPTIONS,
   COLLECTION_STATES,
   pendingReceiptsText,
   RETURN_STATES,
@@ -503,13 +505,37 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
 }
 
 function TodaySales({ sales }: Readonly<{ sales: SaleRow[]; lang: string }>) {
+  // Filtered here, not in the URL: the page keeps the sale being built and `q` is the product search.
+  const [estado, setEstado] = useState('');
+  const shown = byCollectionState(sales, estado);
+  const emptyText = sales.length === 0 ? 'Todavía no hay ventas hoy.' : 'Ninguna venta de hoy está en ese estado de cobro.';
   return (
     <section className="ws-card ws-card--table" aria-labelledby="today-title">
       <h2 id="today-title" className="ws-card__title">
         Ventas de hoy
       </h2>
-      {sales.length === 0 ? (
-        <p className="ws-empty">Todavía no hay ventas hoy.</p>
+      {sales.length > 0 ? (
+        <div className="ws-filters">
+          <label className="ws-filters__select">
+            <CircleDollarSign size={18} aria-hidden="true" />
+            <select value={estado} onChange={(event) => setEstado(event.currentTarget.value)} aria-label="Estado de cobro">
+              {COLLECTION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" className="ws-filters__chevron" />
+          </label>
+        </div>
+      ) : null}
+      {estado && shown.length > 0 ? (
+        <p className="ws-field__hint">
+          Coinciden {shown.length} de {sales.length} ventas.
+        </p>
+      ) : null}
+      {shown.length === 0 ? (
+        <p className="ws-empty">{emptyText}</p>
       ) : (
         <div className="ws-table-wrap">
           <table className="ws-table ws-table--list">
@@ -524,7 +550,7 @@ function TodaySales({ sales }: Readonly<{ sales: SaleRow[]; lang: string }>) {
               </tr>
             </thead>
             <tbody>
-              {sales.map((sale) => {
+              {shown.map((sale) => {
                 const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
                 const returned = sale.estadoDevolucion ? RETURN_STATES[sale.estadoDevolucion] : undefined;
                 return (
