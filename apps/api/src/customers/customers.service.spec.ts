@@ -113,9 +113,9 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
         { email: { contains: 'da', mode: 'insensitive' } },
       ],
     };
-    expect(db.cliente.count).toHaveBeenCalledWith({ where });
+    expect(db.cliente.count).toHaveBeenCalledWith({ where: { AND: [where, {}] } });
     expect(db.cliente.findMany).toHaveBeenCalledWith({
-      where,
+      where: { AND: [where, {}] },
       orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
       skip: 50,
       take: 25,
@@ -123,6 +123,76 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
     expect(db.venta.findMany).toHaveBeenCalledWith({
       where: { clienteId: { in: ['d'] }, estado: 'CONFIRMADA' },
       select: { clienteId: true },
+    });
+  });
+
+  it('filters a page by level from the purchases of every customer', async () => {
+    const db = {
+      cliente: { count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([]) },
+      // a: 10 purchases (VIP), b: 3 (FRECUENTE), c: 1 (NUEVO).
+      venta: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            ...Array.from({ length: 10 }, () => ({ clienteId: 'a' })),
+            ...Array.from({ length: 3 }, () => ({ clienteId: 'b' })),
+            { clienteId: 'c' },
+            { clienteId: null },
+          ]),
+      },
+      pedido: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new CustomersService({ forCompany: () => db } as never);
+    await service.listPage('b', undefined, 1, 10, 'VIP');
+    expect(db.cliente.count).toHaveBeenLastCalledWith({
+      where: { AND: [{}, { id: { in: ['a'] } }] },
+    });
+    await service.listPage('b', undefined, 1, 10, 'NUEVO');
+    expect(db.cliente.count).toHaveBeenLastCalledWith({
+      where: { AND: [{}, { id: { notIn: ['a', 'b'] } }] },
+    });
+    await service.listPage('b', undefined, 1, 10, 'MAYORISTA');
+    expect(db.cliente.count).toHaveBeenLastCalledWith({
+      where: { AND: [{}, { esMayorista: true }] },
+    });
+    // Every confirmed sale of the business, not only the page's customers.
+    expect(db.venta.findMany).toHaveBeenCalledWith({
+      where: { estado: 'CONFIRMADA' },
+      select: { clienteId: true },
+    });
+  });
+
+  it('counts the cards without loading the list', async () => {
+    const db = {
+      cliente: {
+        count: jest
+          .fn()
+          .mockResolvedValueOnce(40)
+          .mockResolvedValueOnce(5)
+          .mockResolvedValueOnce(2),
+      },
+      venta: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            ...Array.from({ length: 10 }, () => ({ clienteId: 'a' })),
+            ...Array.from({ length: 3 }, () => ({ clienteId: 'b' })),
+            ...Array.from({ length: 4 }, () => ({ clienteId: 'c' })),
+          ]),
+      },
+      pedido: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new CustomersService({ forCompany: () => db } as never);
+    const now = new Date('2026-12-29T12:00:00Z');
+    await expect(service.summary('b', now)).resolves.toEqual({
+      total: 40,
+      recientes: 5,
+      frecuentes: 2,
+      vip: 1,
+      mayoristas: 2,
+    });
+    expect(db.cliente.count).toHaveBeenCalledWith({
+      where: { createdAt: { gte: new Date('2026-11-29T12:00:00Z') } },
     });
   });
 

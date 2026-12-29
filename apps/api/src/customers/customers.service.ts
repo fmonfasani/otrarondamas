@@ -12,6 +12,14 @@ import { UpdateCustomerDto } from './dto/update-customer.dto';
 // decides to change them later. Confirmed with the owner: New 0-2,
 // Frequent 3-9, VIP 10+.
 export type LoyaltyLevel = 'NUEVO' | 'FRECUENTE' | 'VIP';
+/** The Clientes screen's level filter: a loyalty level, or the wholesale mark. */
+export type CustomerLevelFilter = LoyaltyLevel | 'MAYORISTA';
+export const CUSTOMER_LEVEL_FILTERS: CustomerLevelFilter[] = [
+  'NUEVO',
+  'FRECUENTE',
+  'VIP',
+  'MAYORISTA',
+];
 
 /**
  * Staff-facing view of a Cliente: never the credentials a store customer signs in with
@@ -88,9 +96,17 @@ export class CustomersService {
    * for the customers of the page. `GET /clientes` without `pagina` still answers the whole list,
    * which the sale screens read.
    */
-  async listPage(companyId: string, search: string | undefined, page: number, pageSize: number) {
+  async listPage(
+    companyId: string,
+    search: string | undefined,
+    page: number,
+    pageSize: number,
+    level?: CustomerLevelFilter,
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
-    const where = customerSearch(search);
+    const where: Prisma.ClienteWhereInput = {
+      AND: [customerSearch(search), await this.levelWhere(companyId, level)],
+    };
     const [total, customers] = await Promise.all([
       db.cliente.count({ where }),
       db.cliente.findMany({
@@ -105,6 +121,45 @@ export class CustomersService {
       total,
       pagina: page,
       porPagina: pageSize,
+    };
+  }
+
+  /**
+   * The customers of a level filter. Wholesale is a mark on the customer; the others come from the
+   * confirmed purchases of every customer of the business, read once.
+   */
+  private async levelWhere(
+    companyId: string,
+    level?: CustomerLevelFilter,
+  ): Promise<Prisma.ClienteWhereInput> {
+    if (!level) return {};
+    if (level === 'MAYORISTA') return { esMayorista: true };
+    const totals = await this.purchasesOf(companyId, 'all');
+    const ranked = [...totals].filter(([, n]) => levelOf(n) !== 'NUEVO');
+    if (level === 'NUEVO') return { id: { notIn: ranked.map(([id]) => id) } };
+    return { id: { in: ranked.filter(([, n]) => levelOf(n) === level).map(([id]) => id) } };
+  }
+
+  /**
+   * SSD-CUS-001 D-CUS-09 A: the cards of the Clientes screen without loading the list: how many
+   * customers, new in the last 30 days, frequent, VIP and wholesale.
+   */
+  async summary(companyId: string, now = new Date()) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const [total, recent, wholesale, totals] = await Promise.all([
+      db.cliente.count({ where: {} }),
+      db.cliente.count({ where: { createdAt: { gte: since } } }),
+      db.cliente.count({ where: { esMayorista: true } }),
+      this.purchasesOf(companyId, 'all'),
+    ]);
+    const levels = [...totals.values()].map(levelOf);
+    return {
+      total,
+      recientes: recent,
+      frecuentes: levels.filter((l) => l === 'FRECUENTE').length,
+      vip: levels.filter((l) => l === 'VIP').length,
+      mayoristas: wholesale,
     };
   }
 
@@ -128,17 +183,21 @@ export class CustomersService {
    * customer of each one with findMany: the company scope (company-scope.extension.ts) filters
    * findMany by business and rejects groupBy, which has no tenant handling defined.
    */
-  private async purchasesOf(companyId: string, ids: string[]): Promise<Map<string, number>> {
+  private async purchasesOf(
+    companyId: string,
+    ids: string[] | 'all',
+  ): Promise<Map<string, number>> {
     const totals = new Map<string, number>();
-    if (ids.length === 0) return totals;
+    if (ids !== 'all' && ids.length === 0) return totals;
     const db = this.prismaFactory.forCompany(companyId);
+    const only = ids === 'all' ? {} : { clienteId: { in: ids } };
     const [sales, orders] = await Promise.all([
       db.venta.findMany({
-        where: { clienteId: { in: ids }, estado: 'CONFIRMADA' },
+        where: { ...only, estado: 'CONFIRMADA' },
         select: { clienteId: true },
       }),
       db.pedido.findMany({
-        where: { clienteId: { in: ids }, estado: 'CONFIRMADO' },
+        where: { ...only, estado: 'CONFIRMADO' },
         select: { clienteId: true },
       }),
     ]);

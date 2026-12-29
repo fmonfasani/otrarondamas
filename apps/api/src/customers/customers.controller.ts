@@ -11,7 +11,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CustomersService } from './customers.service';
+import {
+  CUSTOMER_LEVEL_FILTERS,
+  type CustomerLevelFilter,
+  CustomersService,
+} from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -85,15 +89,27 @@ export class CustomersController {
     @Query('search') search?: string,
     @Query('pagina') page?: string,
     @Query('porPagina') pageSize?: string,
+    @Query('nivel') level?: string,
   ) {
     const companyId = await this.contextCompanyId(user);
     if (page === undefined) return this.customersService.list(companyId, search);
+    if (level && !CUSTOMER_LEVEL_FILTERS.includes(level as CustomerLevelFilter)) {
+      throw new BadRequestException(`nivel tiene que ser ${CUSTOMER_LEVEL_FILTERS.join(', ')}`);
+    }
     return this.customersService.listPage(
       companyId,
       search,
       wholeNumber(page, 1, 100000, 'pagina'),
       pageSize === undefined ? 25 : wholeNumber(pageSize, 1, 100, 'porPagina'),
+      (level || undefined) as CustomerLevelFilter | undefined,
     );
+  }
+
+  /** The cards of the Clientes screen (SSD-CUS-001 D-CUS-09 A). Declared before `:id`. */
+  @CanonicalPermission('CUSTOMERS_VIEW')
+  @Get('resumen')
+  async summary(@CurrentUser() user: AuthenticatedUser) {
+    return this.customersService.summary(await this.contextCompanyId(user));
   }
 
   @CanonicalPermission('CUSTOMERS_VIEW')
