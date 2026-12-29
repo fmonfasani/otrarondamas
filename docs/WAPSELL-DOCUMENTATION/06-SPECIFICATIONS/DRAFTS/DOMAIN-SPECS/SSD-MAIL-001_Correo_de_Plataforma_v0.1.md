@@ -5,8 +5,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.1 |
-| Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **PENDIENTES** (§9), cada una con tres opciones y una sugerida |
+| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
 | Pedido del Owner | 2026-12-29: «quiero poder usar a wapsell como un servidor de correo, no puedo entrar con gmail … (solo propietario de la saas, es decir solo para la saas)». Aclaración del Owner: «no puedo entrar a mi cuenta de gmail de admin@wapsell.com» |
@@ -16,6 +16,11 @@
 | Patrón | Formato compacto de adenda (como SSD-IAM-003). El esqueleto `ssd-modulo` de 40 secciones se completa si el Owner aprueba la opción y pasa a implementación |
 | BPMN | [`SSD-MAIL-001-bpmn/`](SSD-MAIL-001-bpmn/) |
 
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.1 | 2026-12-29 | AS-IS de código y DNS, opciones comparadas, decisiones D-MAIL-01..08 pendientes |
+| 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
+
 ---
 
 ## 1. Resumen
@@ -24,7 +29,7 @@ El Owner quiere leer y mandar correo con una dirección `@wapsell.com` **desde W
 
 Hoy Wapsell **solo envía** correo (invitaciones, recuperación de contraseña, avisos) a través de Resend, con SendGrid y Amazon SES como respaldo. **No recibe** correo: no hay ningún punto de entrada, ni bandeja, ni tablas para mensajes entrantes. El dominio `wapsell.com` tampoco tiene buzones: el MX apunta al **reenvío gratuito de Namecheap**, que solo redirige lo que llega a otra dirección.
 
-Recomendación (sugerida en D-MAIL-01 y D-MAIL-02): **recibir con Resend**, que ya es el proveedor de envío y ya tiene el dominio verificado, en un **subdominio nuevo** para no tocar el reenvío de `admin@wapsell.com`, guardar los mensajes en Wapsell y mostrarlos en una bandeja nueva de Plataforma, protegida con el mismo guard y la misma MFA que el resto de la plataforma. **No** se recomienda montar un servidor de correo propio en el Hetzner de producción (§6).
+Decisión (D-MAIL-01 A y D-MAIL-02 A, aprobadas por el Owner el 2026-12-29): **recibir con Resend**, que ya es el proveedor de envío y ya tiene el dominio verificado, en un **subdominio nuevo** para no tocar el reenvío de `admin@wapsell.com`, guardar los mensajes en Wapsell y mostrarlos en una bandeja nueva de Plataforma, protegida con el mismo guard y la misma MFA que el resto de la plataforma. **No** se recomienda montar un servidor de correo propio en el Hetzner de producción (§6).
 
 ## 2. AS-IS verificado
 
@@ -156,7 +161,7 @@ erDiagram
     string nombre
     string tipo
     int tamano
-    string ruta "almacenamiento: D-MAIL-05"
+    string ruta "disco del servidor (D-MAIL-05 A)"
     string sha256
   }
 ```
@@ -197,7 +202,7 @@ Va como una entrada más del menú de Plataforma, con el layout del skill `panel
 | BR-MAIL-001 | Solo entra a Correo quien pasa `PlatformAdminGuard` con MFA | PROPUESTO |
 | BR-MAIL-002 | Un aviso sin firma válida se rechaza con 401 y no se guarda | PROPUESTO |
 | BR-MAIL-003 | Un mismo `email_id` se procesa una sola vez | PROPUESTO |
-| BR-MAIL-004 | Lo que llega a una dirección sin buzón activo sigue D-MAIL-03 | PENDIENTE |
+| BR-MAIL-004 | Lo que llega a una dirección sin buzón activo se descarta y solo se registran remitente, destinatario y fecha (D-MAIL-03 A) | PROPUESTO |
 | BR-MAIL-005 | Ningún dato de correo de plataforma se mezcla con tablas de negocio (`EmailLog` y compañía siguen siendo solo de negocios) | PROPUESTO |
 | BR-MAIL-006 | Leer, responder, archivar y borrar quedan en la auditoría de plataforma | PROPUESTO |
 
@@ -217,11 +222,11 @@ Si el Owner igual quiere un servidor propio (opción C de D-MAIL-01), la sugeren
 
 | PR | Contenido | Requiere |
 |---|---|---|
-| 1 | Schema y migración de las tres tablas; `rawBody`; webhook con firma; guardado idempotente | D-MAIL-01, 05 |
-| 2 | Tarea que baja cuerpo y adjuntos, reintentos | PR 1 |
-| 3 | API de lectura y vistas MAIL-V01/V02 | PR 2 |
-| 4 | Responder y redactar (MAIL-V03), cambios en `SendEmailOptions` | PR 3, D-MAIL-04 |
-| 5 | Auditoría y eventos PI | PR 3 |
+| 1 | Recepción: schema y migración (EXPAND) de las tres tablas y del registro de descartes; `rawBody`; webhook con firma Svix; guardado idempotente; tarea que baja cuerpo y adjuntos con reintentos | Decisiones aprobadas |
+| 2 | Bandeja: API de lectura (guard + MFA), vistas MAIL-V01/V02, marcar leído y archivar, auditoría de plataforma | PR 1 |
+| 3 | Responder y redactar (MAIL-V03), `headers` y `from` en `SendEmailOptions` | PR 2 |
+
+Los eventos de Process Intelligence (§5.6) quedan para cuando exista el outbox de D2; mientras tanto, solo auditoría.
 | Fuera del repo (Owner) | Alta de recepción en Resend; registro MX del subdominio en Namecheap; secreto del webhook en el servidor | D-MAIL-02; lo hace el Owner o se pide su sí explícito |
 
 Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
@@ -234,22 +239,22 @@ Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
 | R-MAIL-02 | Si se toca el MX de la raíz, se corta el reenvío de `admin@wapsell.com` | D-MAIL-02 sugiere subdominio |
 | R-MAIL-03 | HTML malicioso en un correo entrante | Sanitizar, bloquear imágenes remotas, adjuntos con `nosniff` |
 | R-MAIL-04 | Dos verificaciones de Resend en la raíz: no está claro qué cuenta es la de producción | Confirmar en el panel de Resend antes del PR 1 |
-| R-MAIL-05 | Si `PLATFORM_ADMIN_EMAILS` en producción es `admin@wapsell.com` (como el ejemplo, A8), el acceso a Plataforma y su recuperación de contraseña dependen de una dirección que hoy solo reenvía | Verificar el valor real; D-MAIL-08 |
+| R-MAIL-05 | Si `PLATFORM_ADMIN_EMAILS` en producción es `admin@wapsell.com` (como el ejemplo, A8), el acceso a Plataforma y su recuperación de contraseña dependen de una dirección que hoy solo reenvía | Verificar el valor real; D-MAIL-08 A ahora, B después del PR 3 |
 | R-MAIL-06 | Sin backup de los mensajes, perderlos es perder el correo | Entran en el backup de PostgreSQL que ya existe (`.github/workflows/backup.yml`); adjuntos según D-MAIL-05 |
 
-## 9. Decisiones pendientes (tres opciones y una sugerida)
+## 9. Decisiones (APROBADAS por el Owner 2026-12-29 con la opción sugerida)
 
-| ID | Pregunta | A | B | C | Sugerida |
+| ID | Pregunta | A | B | C | Sugerida y estado |
 |---|---|---|---|---|---|
-| D-MAIL-01 | ¿Cómo se arma el buzón? | Recibir con Resend, bandeja en Plataforma | Buzón en un proveedor (Migadu, Zoho Lite, Workspace) y Wapsell lo lee por IMAP/SMTP | Servidor propio (en otra máquina, no la de producción) | **A** |
-| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio nuevo (p. ej. `equipo.wapsell.com`); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione |
-| D-MAIL-03 | ¿Qué pasa con lo que llega a una dirección sin buzón? | Se descarta y se registra solo remitente, destinatario y fecha | Se guarda en «Sin destinatario» | Todo entra a la bandeja del Owner | **A** |
-| D-MAIL-04 | ¿Desde qué remitente salen las respuestas? | La misma dirección del buzón, por Resend | Otro subdominio solo para correo personal, separado del transaccional | Respuestas por el proveedor de B | **A** |
-| D-MAIL-05 | ¿Dónde se guardan cuerpo y adjuntos? | Cuerpo en PostgreSQL; adjuntos en el disco del servidor como las fotos de perfil (A11) | Solo metadatos; el cuerpo se pide a Resend cada vez (depende de cuánto lo guarde Resend, sin verificar) | Todo en almacenamiento de objetos (S3 o compatible) | **A** |
-| D-MAIL-06 | ¿Plan de Resend? | Seguir en el plan actual y alertar al 80 % de la cuota | Pasar a Pro (USD 20/mes por 50.000) desde el principio | Cuenta de Resend separada solo para el buzón | **A**, revisando el volumen al mes |
-| D-MAIL-07 | ¿Quién ve qué buzón? | Cada buzón tiene un dueño; solo él lo ve | Todos los de `PLATFORM_ADMIN_EMAILS` ven todos los buzones | Dueño más delegados elegidos | **A** |
-| D-MAIL-08 | ¿Con qué dirección entra el Owner a Plataforma? | Mantener la actual y verificar adónde reenvía Namecheap `admin@` | Cambiar `PLATFORM_ADMIN_EMAILS` a la dirección nueva del buzón cuando funcione | Usar una dirección personal fuera del dominio | **A** ahora, **B** después del PR 4 |
+| D-MAIL-01 | ¿Cómo se arma el buzón? | Recibir con Resend, bandeja en Plataforma | Buzón en un proveedor (Migadu, Zoho Lite, Workspace) y Wapsell lo lee por IMAP/SMTP | Servidor propio (en otra máquina, no la de producción) | **A** — **APROBADA 2026-12-29** |
+| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio nuevo (p. ej. `equipo.wapsell.com`); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione — **APROBADA 2026-12-29** |
+| D-MAIL-03 | ¿Qué pasa con lo que llega a una dirección sin buzón? | Se descarta y se registra solo remitente, destinatario y fecha | Se guarda en «Sin destinatario» | Todo entra a la bandeja del Owner | **A** — **APROBADA 2026-12-29** |
+| D-MAIL-04 | ¿Desde qué remitente salen las respuestas? | La misma dirección del buzón, por Resend | Otro subdominio solo para correo personal, separado del transaccional | Respuestas por el proveedor de B | **A** — **APROBADA 2026-12-29** |
+| D-MAIL-05 | ¿Dónde se guardan cuerpo y adjuntos? | Cuerpo en PostgreSQL; adjuntos en el disco del servidor como las fotos de perfil (A11) | Solo metadatos; el cuerpo se pide a Resend cada vez (depende de cuánto lo guarde Resend, sin verificar) | Todo en almacenamiento de objetos (S3 o compatible) | **A** — **APROBADA 2026-12-29** |
+| D-MAIL-06 | ¿Plan de Resend? | Seguir en el plan actual y alertar al 80 % de la cuota | Pasar a Pro (USD 20/mes por 50.000) desde el principio | Cuenta de Resend separada solo para el buzón | **A**, revisando el volumen al mes — **APROBADA 2026-12-29** |
+| D-MAIL-07 | ¿Quién ve qué buzón? | Cada buzón tiene un dueño; solo él lo ve | Todos los de `PLATFORM_ADMIN_EMAILS` ven todos los buzones | Dueño más delegados elegidos | **A** — **APROBADA 2026-12-29** |
+| D-MAIL-08 | ¿Con qué dirección entra el Owner a Plataforma? | Mantener la actual y verificar adónde reenvía Namecheap `admin@` | Cambiar `PLATFORM_ADMIN_EMAILS` a la dirección nueva del buzón cuando funcione | Usar una dirección personal fuera del dominio | **A** ahora, **B** después del PR 3 — **APROBADA 2026-12-29** |
 
 ## 10. Pregunta abierta (no es decisión de diseño)
 
-El Owner dice que no puede entrar a la cuenta de Gmail `admin@wapsell.com`. Lo que se ve desde afuera: el dominio no tiene correo de Google; lo que llega a `admin@wapsell.com` lo reenvía Namecheap a la dirección configurada en su panel. Este documento no intenta recuperar esa cuenta.
+El Owner dice que no puede entrar a la cuenta de Gmail `admin@wapsell.com`. Su captura del 2026-12-29 muestra la página de Google «Add Gmail to your Google Account» (`accounts.google.com/b/3/AddMailService`): la cuenta es una cuenta de Google **sin Gmail**, creada con `admin@wapsell.com`, y Google ofrece crear una dirección `@gmail.com` nueva y dejar `admin@wapsell.com` como dirección secundaria. Coincide con el DNS (§2.2): el dominio no tiene correo de Google y lo que llega a `admin@wapsell.com` lo reenvía Namecheap. Este documento no intenta recuperar ni modificar esa cuenta.
