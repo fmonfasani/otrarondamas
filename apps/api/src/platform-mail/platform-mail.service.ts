@@ -1,12 +1,39 @@
+import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { mailFilePath, mailStorageDir } from './platform-mail.rules';
+import { ResendProvider } from '../email/providers/resend.provider';
+import {
+  MAX_RECIPIENTS,
+  bareAddress,
+  bareAddresses,
+  mailFilePath,
+  mailStorageDir,
+  replyReferences,
+  replySubject,
+  textToHtml,
+} from './platform-mail.rules';
+
+/** Longest body the administrator may type. */
+const BODY_MAX = 50_000;
+
+type Outgoing = {
+  buzonId: string;
+  hiloId: string;
+  from: string;
+  to: string;
+  cc: string[];
+  asunto: string;
+  cuerpo: string;
+  inReplyTo: string | null;
+  referencias: string | null;
+};
 
 /** The local part of a new mailbox: letters, digits, dot, dash and underscore. */
 const LOCAL_PART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
@@ -80,7 +107,10 @@ export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
  */
 @Injectable()
 export class PlatformMailService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly resend: ResendProvider,
+  ) {}
 
   mailboxes(usuarioId: string) {
     return this.prisma.correoPlataformaBuzon.findMany({
@@ -242,6 +272,127 @@ export class PlatformMailService {
       throw new NotFoundException('Ese adjunto no está guardado.');
     }
     return { path: full, filename: file.nombre };
+  }
+
+  /** Answers a mail in its thread, from the mailbox's own address (D-MAIL-04 A). */
+  async reply(usuarioId: string, mensajeId: string, input: { cuerpo: string; todos?: boolean }) {
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: { id: mensajeId, Buzon: { usuarioId, activo: true } },
+      select: {
+        buzonId: true,
+        hiloId: true,
+        sentido: true,
+        de: true,
+        para: true,
+        cc: true,
+        asunto: true,
+        messageIdHeader: true,
+        referencias: true,
+        Buzon: { select: { direccion: true } },
+      },
+    });
+    if (!mail) throw new NotFoundException('Ese correo no existe.');
+    const own = mail.Buzon.direccion;
+    const para = bareAddresses(mail.para);
+    const to = mail.sentido === 'ENTRANTE' ? mail.de : para[0];
+    if (!to) throw new BadRequestException('Ese correo no tiene a quién responder.');
+    const everyone = input.todos ? [...para, ...bareAddresses(mail.cc)] : [];
+    return this.deliver(usuarioId, {
+      buzonId: mail.buzonId,
+      hiloId: mail.hiloId,
+      from: own,
+      to,
+      cc: [...new Set(everyone)].filter((address) => address !== own && address !== to),
+      asunto: replySubject(mail.asunto),
+      cuerpo: input.cuerpo,
+      inReplyTo: mail.messageIdHeader,
+      referencias: mail.messageIdHeader
+        ? replyReferences(mail.referencias, mail.messageIdHeader)
+        : null,
+    });
+  }
+
+  /** A new mail from one of the administrator's mailboxes: a new thread. */
+  async compose(
+    usuarioId: string,
+    buzonId: string,
+    input: { para: string; cc?: string[]; asunto: string; cuerpo: string },
+  ) {
+    const mailbox = await this.prisma.correoPlataformaBuzon.findFirst({
+      where: { id: buzonId, usuarioId, activo: true },
+      select: { id: true, direccion: true },
+    });
+    if (!mailbox) throw new NotFoundException('Ese buzón no existe.');
+    const to = bareAddress(input.para);
+    const cc = (input.cc ?? []).map((address) => bareAddress(address));
+    if (!to || cc.some((address) => !address)) {
+      throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
+    }
+    return this.deliver(usuarioId, {
+      buzonId: mailbox.id,
+      hiloId: `${mailbox.id}:${randomUUID()}`,
+      from: mailbox.direccion,
+      to,
+      cc: [...new Set(cc as string[])].filter((address) => address !== to),
+      asunto: input.asunto.trim(),
+      cuerpo: input.cuerpo,
+      inReplyTo: null,
+      referencias: null,
+    });
+  }
+
+  /**
+   * Sends through Resend and keeps the sent mail in its thread. Nothing is kept when Resend
+   * refuses it, so the inbox never shows a mail that did not go out.
+   */
+  private async deliver(usuarioId: string, out: Outgoing) {
+    const cuerpo = out.cuerpo.trim();
+    if (!cuerpo) throw new BadRequestException('Escribí el mensaje.');
+    if (cuerpo.length > BODY_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+    if (1 + out.cc.length > MAX_RECIPIENTS) {
+      throw new BadRequestException(`Podés mandarlo a ${MAX_RECIPIENTS} direcciones como máximo.`);
+    }
+    const html = textToHtml(cuerpo);
+    const headers = out.inReplyTo
+      ? { 'In-Reply-To': `<${out.inReplyTo}>`, References: out.referencias ?? `<${out.inReplyTo}>` }
+      : undefined;
+    const sent = await this.resend.send({
+      from: out.from,
+      to: out.to,
+      cc: out.cc,
+      subject: out.asunto,
+      html,
+      text: cuerpo,
+      headers,
+    });
+    if (!sent.sent) {
+      throw new ServiceUnavailableException(
+        'No pudimos enviar el correo. Probá de nuevo en unos minutos.',
+      );
+    }
+    const now = new Date();
+    const saved = await this.prisma.correoPlataformaMensaje.create({
+      data: {
+        buzonId: out.buzonId,
+        sentido: 'SALIENTE',
+        estado: 'LISTO',
+        proveedorEmailId: sent.messageId || null,
+        inReplyTo: out.inReplyTo,
+        referencias: out.referencias,
+        hiloId: out.hiloId,
+        de: out.from,
+        para: [out.to],
+        cc: out.cc,
+        asunto: out.asunto,
+        texto: cuerpo,
+        html,
+        recibidoEn: now,
+        leidoEn: now,
+      },
+      select: { id: true },
+    });
+    await this.audit(usuarioId, 'PLATFORM_MAIL_SEND', 'CorreoPlataformaMensaje', saved.id);
+    return saved;
   }
 
   private async owned(usuarioId: string, mensajeId: string) {

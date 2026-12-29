@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authenticityWarning, inboxQuery, mailFrameDocument, mailTabOf, pendingText, sizeText } from '../app/utils/platform-mail';
+import { addressList, authenticityWarning, inboxQuery, mailFrameDocument, mailTabOf, pendingText, sizeText } from '../app/utils/platform-mail';
 
 /** SSD-MAIL-001 — Plataforma · Correo helpers. */
 describe('platform mail helpers', () => {
@@ -34,5 +34,10 @@ describe('platform mail helpers', () => {
     expect(doc).toContain("default-src 'none'");
     expect(doc).toContain('img-src data: cid:');
     expect(doc).toContain('<p>Hola</p>');
+  });
+
+  it('reads a list of copies', () => {
+    expect(addressList(' A@x.com, b@y.com; a@x.com  c@z.com ')).toEqual(['a@x.com', 'b@y.com', 'c@z.com']);
+    expect(addressList('')).toEqual([]);
   });
 });
