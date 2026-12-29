@@ -164,8 +164,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const query = url.searchParams.get('q')?.trim() ?? '';
   const selectedId = url.searchParams.get('c');
   const nivel = LEVEL_FILTERS.some((f) => f.value === url.searchParams.get('nivel')) ? url.searchParams.get('nivel') ?? '' : '';
-  const [customers, selected, orders, debt] = await Promise.all([
-    settle(apiRequest<Customer[]>(token, query ? `/clientes?search=${encodeURIComponent(query)}` : '/clientes')),
+  const asked = Math.trunc(Number(url.searchParams.get('pagina')));
+  let page = Number.isFinite(asked) && asked >= 1 ? asked : 1;
+  const [firstPage, summary, selected, orders, debt] = await Promise.all([
+    settle(apiRequest<CustomerPage>(token, customersQuery(query, nivel, page))),
+    settle(apiRequest<CustomerSummary>(token, '/clientes/resumen')),
     selectedId ? settle(apiRequest<Customer>(token, `/clientes/${encodeURIComponent(selectedId)}`)) : null,
     selectedId ? settle(apiRequest<Order[]>(token, '/pedidos')) : null,
     // SPEC-ACC-001 D-ACC-04 A: what the customer owes (null when the role does not see it).

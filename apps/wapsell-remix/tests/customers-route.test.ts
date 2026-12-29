@@ -105,12 +105,40 @@ describe('customers route', () => {
     expect(data.orders.map((o: { id: string }) => o.id)).toEqual(['o-1']);
   });
 
+  it('asks the API for one page and the cards, and shows the last page when asked past it (D-CUS-09)', async () => {
+    api.mockImplementation(async (url) => {
+      if (url.includes('/clientes/resumen')) return ok({ total: 12, recientes: 2, frecuentes: 3, vip: 1, mayoristas: 4 });
+      if (url.includes('/clientes?')) {
+        const pagina = Number(new URL(url, 'http://api.test').searchParams.get('pagina'));
+        return ok({ clientes: pagina === 2 ? [{ id: 'c-11', nombre: 'Kiki' }] : [], total: 11, pagina, porPagina: 10 });
+      }
+      return ok({});
+    });
+    const response = toResponse(await runRoute(loader, {
+      request: new Request('http://app.test/panel/clientes?q=ki&nivel=VIP&pagina=7', { headers: { Cookie: await sessionCookie() } }),
+      params: { lang: 'es' },
+      context: {},
+    }));
+    const data = await response.json();
+    const asked = api.mock.calls.map((call) => String(call[0]));
+    expect(asked.some((u) => u.includes('/clientes?pagina=7&porPagina=10&search=ki&nivel=VIP'))).toBe(true);
+    expect(asked.some((u) => u.includes('/clientes?pagina=2&porPagina=10&search=ki&nivel=VIP'))).toBe(true);
+    expect(data.page).toMatchObject({ page: 2, pages: 2, total: 11, from: 11, to: 11 });
+    expect(data.kpis).toEqual({ total: 12, recent: 2, frequent: 3, vip: 1, wholesale: 4 });
+  });
+
+  it('builds the page query and shape', () => {
+    expect(customersQuery('', '', 1)).toBe('/clientes?pagina=1&porPagina=10');
+    expect(pageOf([], 0, 1)).toEqual({ rows: [], page: 1, pages: 1, total: 0, from: 0, to: 0 });
+  });
+
   it('brings what the selected customer owes, and nothing when the role does not see it (D-ACC-04)', async () => {
     const debt = { deuda: '599.99', ventas: [{ id: 'v-1', numero: 1, fecha: '2026-12-01T10:00:00Z', total: '1200.00', saldo: '500.00' }] };
+    const page = { clientes: [{ id: 'c-1', nombre: 'Ana' }], total: 1, pagina: 1, porPagina: 10 };
     api.mockImplementation(async (url) => {
       if (url.endsWith('/clientes/c-1/deuda')) return ok(debt);
       if (url.endsWith('/clientes/c-1')) return ok({ id: 'c-1', nombre: 'Ana' });
-      if (url.endsWith('/clientes')) return ok([{ id: 'c-1', nombre: 'Ana' }]);
+      if (url.includes('/clientes?')) return ok(page);
       return ok([]);
     });
     const load = async () => (await toResponse(await runRoute(loader, {
@@ -122,6 +150,7 @@ describe('customers route', () => {
     api.mockImplementation(async (url) => {
       if (url.endsWith('/deuda')) return new Response(JSON.stringify({ message: 'Tu rol no ve lo que deben los clientes' }), { status: 403 });
       if (url.endsWith('/clientes/c-1')) return ok({ id: 'c-1', nombre: 'Ana' });
+      if (url.includes('/clientes?')) return ok(page);
       return ok([]);
     });
     expect((await load()).debt).toBeNull();
