@@ -1,0 +1,255 @@
+# SSD-MAIL-001 — Correo de la plataforma: un buzón de Wapsell solo para el dueño de la SaaS (v0.1)
+
+> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el repositorio o en el DNS público), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión o verificación) o **DEPRECADO**. Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, cambios de DNS, cambios en el servidor, merges ni despliegues.
+
+| Campo | Valor |
+|---|---|
+| Documento | SSD-MAIL-001 |
+| Versión | 0.1 |
+| Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **PENDIENTES** (§9), cada una con tres opciones y una sugerida |
+| Fecha | 2026-12-29 |
+| Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
+| Pedido del Owner | 2026-12-29: «quiero poder usar a wapsell como un servidor de correo, no puedo entrar con gmail … (solo propietario de la saas, es decir solo para la saas)». Aclaración del Owner: «no puedo entrar a mi cuenta de gmail de admin@wapsell.com» |
+| Alcance | Solo la plataforma (dueño de Wapsell). **No** es correo para los negocios (tenants) |
+| Base de código | `origin/main` `7fce67a` (2026-12-29) |
+| DNS público | Leído el 2026-12-29 con la API JSON de Google Public DNS (`dns.google/resolve`) |
+| Patrón | Formato compacto de adenda (como SSD-IAM-003). El esqueleto `ssd-modulo` de 40 secciones se completa si el Owner aprueba la opción y pasa a implementación |
+| BPMN | [`SSD-MAIL-001-bpmn/`](SSD-MAIL-001-bpmn/) |
+
+---
+
+## 1. Resumen
+
+El Owner quiere leer y mandar correo con una dirección `@wapsell.com` **desde Wapsell**, sin depender de una cuenta de Gmail a la que hoy no puede entrar.
+
+Hoy Wapsell **solo envía** correo (invitaciones, recuperación de contraseña, avisos) a través de Resend, con SendGrid y Amazon SES como respaldo. **No recibe** correo: no hay ningún punto de entrada, ni bandeja, ni tablas para mensajes entrantes. El dominio `wapsell.com` tampoco tiene buzones: el MX apunta al **reenvío gratuito de Namecheap**, que solo redirige lo que llega a otra dirección.
+
+Recomendación (sugerida en D-MAIL-01 y D-MAIL-02): **recibir con Resend**, que ya es el proveedor de envío y ya tiene el dominio verificado, en un **subdominio nuevo** para no tocar el reenvío de `admin@wapsell.com`, guardar los mensajes en Wapsell y mostrarlos en una bandeja nueva de Plataforma, protegida con el mismo guard y la misma MFA que el resto de la plataforma. **No** se recomienda montar un servidor de correo propio en el Hetzner de producción (§6).
+
+## 2. AS-IS verificado
+
+### 2.1 Código
+
+| # | Hecho | Evidencia | Clase |
+|---|---|---|---|
+| A1 | El correo es **solo de salida**: `EmailService.send()` prueba Resend → SendGrid → SES hasta que uno envía | `apps/api/src/email/email.service.ts:40-65`; orden en `:33` | EXISTENTE |
+| A2 | La interfaz de proveedor no tiene recepción: `send`, `getBounceEvents`, `getComplaintEvents` | `apps/api/src/email/providers/email-provider.interface.ts:36-42` | EXISTENTE |
+| A3 | Resend se activa con `RESEND_API_KEY` y `RESEND_FROM_EMAIL`; sin ellas el envío se desactiva y la API arranca igual | `apps/api/src/email/providers/resend.provider.ts:24-26`; `docker-compose.prod.yml:53-62`; `.env.prod.example:52-60` | EXISTENTE |
+| A4 | `EmailTemplate`, `EmailLog` y `EmailPreference` son **por negocio** (`businessId` obligatorio, FK a `Empresa`) | `apps/api/prisma/schema.prisma:2658-2725` | EXISTENTE |
+| A5 | `handleProviderWebhook()` existe pero **nadie lo llama**: el comentario cita `email-webhook.controller.ts`, que no está en el repo | `email.service.ts:293`; `grep` sin otros usos | EXISTENTE (código muerto) |
+| A6 | La API no guarda el cuerpo crudo de los pedidos (`NestFactory.create(AppModule)` sin `rawBody: true`). Mercado Pago no lo necesita porque firma con el id | `apps/api/src/main.ts:11`; `apps/api/src/payments/mercadopago/mercadopago-account.controller.ts:114-122` | EXISTENTE |
+| A7 | Acceso a Plataforma: lista `PLATFORM_ADMIN_EMAILS` + sesión con MFA; sin lista no entra nadie | `apps/api/src/platform-admin/platform-admin.guard.ts:15-39` | EXISTENTE |
+| A8 | El ejemplo de entorno pone `PLATFORM_ADMIN_EMAILS="admin@wapsell.com"`. El valor real de producción no está en el repo | `apps/api/.env.example:12` | EXISTENTE (valor de prod: PENDIENTE verificar) |
+| A9 | La recuperación de contraseña de Wapsell manda el enlace **por correo** a la dirección del usuario | `apps/api/src/auth/password-reset.service.ts:98`, `:157` | EXISTENTE |
+| A10 | Ya hay tablas de plataforma **sin** `businessId` (precedente): `Dev*`, `CatalogoBase`, `DesignTokenVersion` | `schema.prisma` | EXISTENTE |
+| A11 | Los archivos subidos se guardan en el disco local del servidor (fotos de perfil) | `apps/api/src/profile-photo/profile-photo.service.ts:55` | EXISTENTE |
+| A12 | Plataforma tiene 28 rutas en `apps/wapsell-remix/app/routes/_platform.$lang.platform-admin.*`; ninguna de correo | listado de `routes/` | EXISTENTE |
+| A13 | El chat de Wapsell (`Conversation`, `Message`) es por negocio (`businessId`): no sirve como bandeja de la plataforma sin romper el aislamiento | `schema.prisma:347` | EXISTENTE |
+| A14 | El compose de producción vive en el servidor (`/opt/wapsell/docker-compose.wapsell.core.yml`), no en el repo | `scripts/deploy-docker.sh:5`, `:31` | EXISTENTE |
+
+### 2.2 DNS público de `wapsell.com` (2026-12-29)
+
+| Registro | Valor | Qué significa | Clase |
+|---|---|---|---|
+| NS | `dns1/dns2.registrar-servers.com` | El DNS lo sirve **Namecheap** | EXISTENTE |
+| MX raíz | `eforward1..5.registrar-servers.com` (prioridades 10, 15, 20) | **Reenvío gratuito de Namecheap**: lo que llega a `@wapsell.com` se reenvía a otra dirección; no hay buzón ni envío | EXISTENTE |
+| SPF raíz | `v=spf1 include:spf.efwd.registrar-servers.com ~all` | Solo autoriza al reenvío de Namecheap | EXISTENTE |
+| TXT raíz | dos `resend-domain-verification=…` | El dominio está verificado en Resend (dos veces: ¿dos cuentas o dos altas?) | EXISTENTE (motivo PENDIENTE) |
+| DKIM | `resend._domainkey.wapsell.com` con clave pública | Firma de Resend publicada | EXISTENTE |
+| `send.wapsell.com` | CNAME a `send.forge.rmta.net` (MX `feedback.forge.rmta.net`) | Subdominio de retorno del envío. El destino no es un host de Resend que yo pueda confirmar en su documentación | EXISTENTE (a quién pertenece: PENDIENTE verificar en el panel de Resend) |
+| DMARC | `v=DMARC1; p=none;` | Solo monitoreo, sin política | EXISTENTE |
+| Google | No hay MX de Google ni registro de verificación de Google en la raíz | La cuenta `admin@wapsell.com` de Google **no recibe** correo por el dominio: lo que le llega a esa dirección pasa por el reenvío de Namecheap | EXISTENTE |
+
+Consecuencia: **cambiar el MX de la raíz** apaga el reenvío de Namecheap y cambia adónde llega todo lo que se manda a `admin@wapsell.com`, incluidos códigos de recuperación de Google o de Wapsell. Namecheap documenta que el reenvío gratuito no puede convivir con otro servicio de correo en el mismo dominio ([Namecheap](https://www.namecheap.com/support/knowledgebase/article.aspx/308/2214/how-to-set-up-free-email-forwarding)). Un **subdominio** sí convive: hoy `send.wapsell.com` ya tiene registros propios mientras la raíz usa el reenvío.
+
+## 3. Qué pide el Owner, en requisitos
+
+| ID | Requisito | Clase |
+|---|---|---|
+| RQ-MAIL-01 | Recibir correo en una o más direcciones del dominio de Wapsell | PROPUESTO |
+| RQ-MAIL-02 | Leerlo dentro de Wapsell, en Plataforma | PROPUESTO |
+| RQ-MAIL-03 | Responder y redactar desde esa dirección | PROPUESTO |
+| RQ-MAIL-04 | Solo el dueño de la plataforma; nunca un negocio | PROPUESTO |
+| RQ-MAIL-05 | No depender de entrar a la cuenta de Gmail `admin@wapsell.com` | PROPUESTO |
+
+Fuera de alcance: correo para negocios; calendario y contactos; cliente IMAP para Outlook o el celular (solo con la opción B de D-MAIL-01); recuperar el acceso a la cuenta de Gmail.
+
+## 4. Opciones comparadas
+
+| | A. Recibir con Resend (sugerida) | B. Buzón en un proveedor + Wapsell lo lee por IMAP/SMTP | C. Servidor propio en Hetzner (Postfix + Dovecot o similar) |
+|---|---|---|---|
+| Cómo funciona | MX del (sub)dominio a Resend. Resend avisa por webhook; Wapsell baja el cuerpo y los adjuntos por su API y los guarda. Las respuestas salen por el `ResendProvider` actual | El proveedor (Migadu, Zoho de pago, Google Workspace…) es el buzón real; Wapsell guarda credenciales y sincroniza por IMAP, envía por SMTP | El servidor de producción recibe en el puerto 25, guarda en disco y Wapsell lee de ahí |
+| Reusa lo que hay | Sí: proveedor, dominio verificado y DKIM ya existen (A3, §2.2) | No: proveedor nuevo y un cliente IMAP nuevo | No |
+| Trabajo de infraestructura | Un registro MX y un webhook | DNS del proveedor + credenciales | Puerto 25 abierto, rDNS, SPF/DKIM/DMARC, antispam, TLS, backups, parches |
+| Restricciones verificadas | El webhook trae **solo metadatos**; cuerpo, encabezados y adjuntos se piden aparte ([Resend](https://resend.com/docs/webhooks/emails/received.md)). Cada correo recibido **cuenta en la cuota** de envío: Free 3.000/mes y 100/día; Pro desde USD 20 por 50.000 ([Resend](https://resend.com/pricing.md)). El webhook se valida con firma Svix sobre el **cuerpo crudo** ([Resend](https://resend.com/docs/webhooks/verify-webhooks-requests)) | Zoho Forever Free **no incluye** IMAP/POP; Lite desde USD 1/usuario/mes ([Zoho](https://www.zoho.com/mail/images/mail-pricing-usd.pdf)). Migadu Micro USD 19/año, 200 entrantes y 20 salientes por día ([Migadu](https://migadu.com/pricing/)) | Hetzner bloquea la **salida** por 25 y 465 en todos los cloud servers; se pide desbloqueo después de un mes y una factura pagada, caso por caso; el 587 está abierto ([Hetzner](https://docs.hetzner.com/cloud/servers/faq)). El rDNS se configura en la consola y tiene que coincidir ida y vuelta ([Hetzner](https://docs.hetzner.com/cloud/servers/cloud-server-rdns)). Se puede enviar por Resend como relay SMTP en 587 ([Resend](https://resend.com/docs/send-with-smtp.md)) |
+| Riesgo principal | Cuota compartida con el transaccional; dependencia de un proveedor | Dos lugares donde vive el correo; credenciales de un buzón guardadas en Wapsell | Un servidor de correo expuesto en la **misma máquina que producción**; reputación de IP; mantenimiento permanente |
+| Se lee desde el celular u Outlook | No (solo Wapsell) | Sí (el proveedor) | Sí, si se agrega IMAP |
+
+Por qué A: cumple los cinco requisitos con lo que ya existe, no abre puertos en producción y deja todo el correo de la plataforma bajo el guard y la MFA de Plataforma. B conviene si el Owner quiere también leer desde el celular o Outlook. C es la que más se parece a «servidor propio», pero es la de más riesgo y la que más trabajo continuo pide.
+
+## 5. TO-BE con la opción A (PROPUESTO)
+
+### 5.1 Flujo
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Ext as Remitente
+  participant R as Resend (recepción)
+  participant API as API Wapsell (correo-plataforma)
+  participant DB as PostgreSQL
+  participant W as Tarea en segundo plano
+  participant UI as Plataforma · Correo
+  Ext->>R: Correo a fede@<subdominio>.wapsell.com
+  R->>API: POST /platform-mail/webhook (email.received, solo metadatos)
+  API->>API: Verifica firma Svix con el cuerpo crudo
+  API->>DB: Guarda aviso (idempotente por email_id), estado RECIBIDO
+  API-->>R: 200
+  W->>R: GET correo recibido + adjuntos
+  W->>DB: Guarda cuerpo, encabezados, hilo y pasa a LISTO
+  UI->>API: GET /platform-mail/mensajes (PlatformAdminGuard + MFA)
+  API-->>UI: Bandeja
+  UI->>API: POST /platform-mail/mensajes/:id/responder
+  API->>R: Envío con In-Reply-To y References
+  API->>DB: Guarda el saliente en el mismo hilo
+```
+
+Alineación: guardar el aviso, responder enseguida y procesarlo una vez con reintentos es lo que aprobó **D-INT-04 A** (SPEC-INT-001 §37.2). La tarea en segundo plano va al worker común de **D-INT-03 A** cuando exista.
+
+### 5.2 Datos (PROPUESTO; tablas de plataforma, sin `businessId`, precedente A10)
+
+```mermaid
+erDiagram
+  User ||--o{ CorreoPlataformaBuzon : "es dueño"
+  CorreoPlataformaBuzon ||--o{ CorreoPlataformaMensaje : "contiene"
+  CorreoPlataformaMensaje ||--o{ CorreoPlataformaAdjunto : "trae"
+  CorreoPlataformaBuzon {
+    uuid id PK
+    string direccion UK "fede@sub.wapsell.com"
+    uuid usuarioId FK "User de la plataforma"
+    boolean activo
+    datetime createdAt
+  }
+  CorreoPlataformaMensaje {
+    uuid id PK
+    uuid buzonId FK
+    enum sentido "ENTRANTE | SALIENTE"
+    string proveedorEmailId UK "email_id de Resend"
+    string messageIdHeader
+    string inReplyTo
+    string hiloId "agrupa por References"
+    string de
+    json para
+    json cc
+    string asunto
+    text texto
+    text html "se sanitiza al mostrar"
+    enum estado "RECIBIDO | LISTO | ERROR"
+    int intentos
+    datetime recibidoEn
+    datetime leidoEn
+    datetime archivadoEn
+  }
+  CorreoPlataformaAdjunto {
+    uuid id PK
+    uuid mensajeId FK
+    string nombre
+    string tipo
+    int tamano
+    string ruta "almacenamiento: D-MAIL-05"
+    string sha256
+  }
+```
+
+### 5.3 API (PROPUESTO)
+
+| Método | Ruta | Guard | Para qué |
+|---|---|---|---|
+| POST | `/platform-mail/webhook` | Firma Svix (sin sesión) | Recibir el aviso de Resend |
+| GET | `/platform-mail/mensajes?buzon=&estado=&q=` | `PlatformAdminGuard` (MFA) | Bandeja |
+| GET | `/platform-mail/mensajes/:id` | ídem | Ver un mensaje y su hilo |
+| GET | `/platform-mail/adjuntos/:id` | ídem | Descargar con tipo guardado y `nosniff` (como `send-chat-file.ts`) |
+| POST | `/platform-mail/mensajes/:id/responder` | ídem | Responder en el hilo |
+| POST | `/platform-mail/mensajes` | ídem | Redactar uno nuevo |
+| PATCH | `/platform-mail/mensajes/:id` | ídem | Marcar leído, archivar |
+
+Cambios técnicos que esto implica (todos PROPUESTOS, cada uno en su PR):
+
+- `rawBody: true` en `main.ts` (A6) para validar la firma.
+- `RESEND_INBOUND_WEBHOOK_SECRET` como variable nueva, sin `:?` para que su falta no tumbe la API (mismo criterio que A3).
+- El envío de respuestas reutiliza `ResendProvider` agregando `headers` (`In-Reply-To`, `References`) y `from` por buzón a `SendEmailOptions` (A2). No pasa por la cascada SendGrid/SES: esos proveedores no tienen el subdominio verificado.
+- El HTML entrante **nunca** se muestra tal cual: se sanitiza y las imágenes remotas se bloquean hasta que el Owner las pida.
+
+### 5.4 Vistas (PROPUESTO)
+
+| ID | Vista | Qué muestra | Acciones |
+|---|---|---|---|
+| MAIL-V01 | Plataforma · Correo (bandeja) | Lista por hilo: remitente, asunto, fecha, no leído, adjuntos | Buscar, filtrar, archivar |
+| MAIL-V02 | Hilo | Mensajes del hilo, adjuntos | Responder, reenviar, archivar |
+| MAIL-V03 | Redactar | Para, CC, asunto, cuerpo, adjuntos | Enviar, descartar |
+
+Va como una entrada más del menú de Plataforma, con el layout del skill `panel-layout`. Estados de carga, vacío («Todavía no llegó ningún correo») y error («No pudimos traer este correo; se reintenta solo»).
+
+### 5.5 Reglas de negocio
+
+| ID | Regla | Clase |
+|---|---|---|
+| BR-MAIL-001 | Solo entra a Correo quien pasa `PlatformAdminGuard` con MFA | PROPUESTO |
+| BR-MAIL-002 | Un aviso sin firma válida se rechaza con 401 y no se guarda | PROPUESTO |
+| BR-MAIL-003 | Un mismo `email_id` se procesa una sola vez | PROPUESTO |
+| BR-MAIL-004 | Lo que llega a una dirección sin buzón activo sigue D-MAIL-03 | PENDIENTE |
+| BR-MAIL-005 | Ningún dato de correo de plataforma se mezcla con tablas de negocio (`EmailLog` y compañía siguen siendo solo de negocios) | PROPUESTO |
+| BR-MAIL-006 | Leer, responder, archivar y borrar quedan en la auditoría de plataforma | PROPUESTO |
+
+### 5.6 Process Intelligence
+
+Eventos candidatos: `PlatformMailReceived`, `PlatformMailFetched`, `PlatformMailFetchFailed`, `PlatformMailRead`, `PlatformMailReplied`, `PlatformMailArchived`. Solo metadatos (nunca cuerpo ni direcciones completas) hacia PI. Análisis útil: tiempo de primera respuesta y correos sin responder.
+
+## 6. Por qué no servidor propio en el Hetzner de producción
+
+1. Hetzner bloquea la salida por 25 y 465 hasta que aprueba un pedido, caso por caso (fuente en §4). Sin eso, solo se puede enviar a través de un relay (Resend en 587), con lo que el envío igual depende de Resend.
+2. La recepción expone el puerto 25 en la misma máquina que corre la API, la base y el panel (A14). Un error de configuración de correo pasa a ser un problema de producción.
+3. Reputación de IP, rDNS, antispam, TLS, backups de buzones y parches quedan a cargo del Owner, para un solo buzón.
+
+Si el Owner igual quiere un servidor propio (opción C de D-MAIL-01), la sugerencia es **otra máquina** chica, no la de producción.
+
+## 7. Plan por PRs (después de aprobar)
+
+| PR | Contenido | Requiere |
+|---|---|---|
+| 1 | Schema y migración de las tres tablas; `rawBody`; webhook con firma; guardado idempotente | D-MAIL-01, 05 |
+| 2 | Tarea que baja cuerpo y adjuntos, reintentos | PR 1 |
+| 3 | API de lectura y vistas MAIL-V01/V02 | PR 2 |
+| 4 | Responder y redactar (MAIL-V03), cambios en `SendEmailOptions` | PR 3, D-MAIL-04 |
+| 5 | Auditoría y eventos PI | PR 3 |
+| Fuera del repo (Owner) | Alta de recepción en Resend; registro MX del subdominio en Namecheap; secreto del webhook en el servidor | D-MAIL-02; lo hace el Owner o se pide su sí explícito |
+
+Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
+
+## 8. Riesgos
+
+| ID | Riesgo | Mitigación |
+|---|---|---|
+| R-MAIL-01 | La cuota de Resend la comparten correo recibido e invitaciones/recuperación: un pico de spam puede frenar los correos de negocio | D-MAIL-06; alerta al 80 % |
+| R-MAIL-02 | Si se toca el MX de la raíz, se corta el reenvío de `admin@wapsell.com` | D-MAIL-02 sugiere subdominio |
+| R-MAIL-03 | HTML malicioso en un correo entrante | Sanitizar, bloquear imágenes remotas, adjuntos con `nosniff` |
+| R-MAIL-04 | Dos verificaciones de Resend en la raíz: no está claro qué cuenta es la de producción | Confirmar en el panel de Resend antes del PR 1 |
+| R-MAIL-05 | Si `PLATFORM_ADMIN_EMAILS` en producción es `admin@wapsell.com` (como el ejemplo, A8), el acceso a Plataforma y su recuperación de contraseña dependen de una dirección que hoy solo reenvía | Verificar el valor real; D-MAIL-08 |
+| R-MAIL-06 | Sin backup de los mensajes, perderlos es perder el correo | Entran en el backup de PostgreSQL que ya existe (`.github/workflows/backup.yml`); adjuntos según D-MAIL-05 |
+
+## 9. Decisiones pendientes (tres opciones y una sugerida)
+
+| ID | Pregunta | A | B | C | Sugerida |
+|---|---|---|---|---|---|
+| D-MAIL-01 | ¿Cómo se arma el buzón? | Recibir con Resend, bandeja en Plataforma | Buzón en un proveedor (Migadu, Zoho Lite, Workspace) y Wapsell lo lee por IMAP/SMTP | Servidor propio (en otra máquina, no la de producción) | **A** |
+| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio nuevo (p. ej. `equipo.wapsell.com`); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione |
+| D-MAIL-03 | ¿Qué pasa con lo que llega a una dirección sin buzón? | Se descarta y se registra solo remitente, destinatario y fecha | Se guarda en «Sin destinatario» | Todo entra a la bandeja del Owner | **A** |
+| D-MAIL-04 | ¿Desde qué remitente salen las respuestas? | La misma dirección del buzón, por Resend | Otro subdominio solo para correo personal, separado del transaccional | Respuestas por el proveedor de B | **A** |
+| D-MAIL-05 | ¿Dónde se guardan cuerpo y adjuntos? | Cuerpo en PostgreSQL; adjuntos en el disco del servidor como las fotos de perfil (A11) | Solo metadatos; el cuerpo se pide a Resend cada vez (depende de cuánto lo guarde Resend, sin verificar) | Todo en almacenamiento de objetos (S3 o compatible) | **A** |
+| D-MAIL-06 | ¿Plan de Resend? | Seguir en el plan actual y alertar al 80 % de la cuota | Pasar a Pro (USD 20/mes por 50.000) desde el principio | Cuenta de Resend separada solo para el buzón | **A**, revisando el volumen al mes |
+| D-MAIL-07 | ¿Quién ve qué buzón? | Cada buzón tiene un dueño; solo él lo ve | Todos los de `PLATFORM_ADMIN_EMAILS` ven todos los buzones | Dueño más delegados elegidos | **A** |
+| D-MAIL-08 | ¿Con qué dirección entra el Owner a Plataforma? | Mantener la actual y verificar adónde reenvía Namecheap `admin@` | Cambiar `PLATFORM_ADMIN_EMAILS` a la dirección nueva del buzón cuando funcione | Usar una dirección personal fuera del dominio | **A** ahora, **B** después del PR 4 |
+
+## 10. Pregunta abierta (no es decisión de diseño)
+
+El Owner dice que no puede entrar a la cuenta de Gmail `admin@wapsell.com`. Lo que se ve desde afuera: el dominio no tiene correo de Google; lo que llega a `admin@wapsell.com` lo reenvía Namecheap a la dirección configurada en su panel. Este documento no intenta recuperar esa cuenta.
