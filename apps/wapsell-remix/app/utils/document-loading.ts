@@ -594,7 +594,7 @@ export interface DocumentReading {
   repetido?: { id: string; fecha: string } | null;
   formato?: Pick<SupplierFormat, 'cantidad' | 'origen'> | null;
   renglones: ReadLine[];
-  lectura: { proveedor: string; modelo: string; cupoRestante: number };
+  lectura: { proveedor: string; modelo: string; cupoRestante: number; conLoAprendido?: boolean };
 }
 
 const decimal = (value: number) => String(value).replace('.', ',');

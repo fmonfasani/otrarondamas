@@ -26,6 +26,8 @@ describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
   let prisma: PrismaService;
   let server: ChildProcess;
   let fake: Server;
+  /** What the provider was asked, reading by reading (plan v2 stage I). */
+  const asked: string[] = [];
   let suffix: number;
   let shop: { id: string };
   let other: { id: string };
@@ -119,7 +121,9 @@ describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
     // The provider reads the next Junival invoice: 2 boxes of sausages and 5 loose cheeses.
     fake = createServer((req, res) => {
       void (async () => {
-        for await (const chunk of req) void chunk;
+        let body = '';
+        for await (const chunk of req) body += String(chunk);
+        asked.push(body);
         const text = JSON.stringify({
           legible: true,
           preciosSinIva: true,
@@ -272,6 +276,24 @@ describe('D-DOC-07 — cómo escribe las cantidades cada proveedor', () => {
     expect(boxes.cantidades.UNIDADES.unidades).toBe(2);
     expect(loose).toMatchObject({ cantidadTexto: '0.005', cantidad: 5, porBulto: null });
     expect(loose.producto.id).toBe(cheese);
+  });
+
+  it('FP-04b: the reading took what was learned of this supplier, and nothing else (plan v2 stage I)', async () => {
+    const before = asked.length;
+    const res = await api('post', `/proveedores/${supplierId}/documentos/leer`)
+      .attach('hojas', jpeg, 'factura.jpg')
+      .expect(200);
+    expect(res.body.lectura.conLoAprendido).toBe(true);
+    expect(asked).toHaveLength(before + 1);
+    const prompt = asked[before];
+    expect(prompt).toContain('Lo que ya se sabe de este proveedor');
+    expect(prompt).toContain('bultos.unidades');
+    expect(prompt).toContain('\\"0.003\\" = 3 unidades');
+    expect(prompt).toContain('J-1');
+    expect(prompt).toContain('J-2');
+    // Never the Business's own data: its name, its product names or what it paid.
+    expect(prompt).not.toContain(`D-DOC-07 a ${suffix}`);
+    expect(prompt).not.toContain('Caja x24');
   });
 
   it('FP-05: set by hand it stays, a later load does not replace it, and it can be cleared (DOC-V06)', async () => {
