@@ -5,7 +5,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoader
 import { ArrowLeft, FileSpreadsheet } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import type { loader as businessLoader } from './_business';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import type { Product } from '~/utils/catalog';
@@ -136,20 +136,17 @@ export default function SupplierPriceListRoute() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">COMPRAS</p>
-          <h1 className="ws-page__title">Lista de precios{supplier ? ` de ${supplier.nombre}` : ''}</h1>
-          <p className="ws-page__lead">
-            Subí la lista del proveedor y revisala antes de aplicarla: cambian sus costos y códigos, nunca tus precios de venta.
-          </p>
-        </div>
-        <Link className="ws-button ws-button--ghost ws-button--auto" to={back}>
-          <ArrowLeft size={16} aria-hidden="true" /> Volver al proveedor
-        </Link>
-      </div>
-      <SectionTabs />
-      {message && <p className={message.ok ? 'ws-success-note' : 'ws-alert'} role={message.ok ? 'status' : 'alert'}>{message.message}</p>}
+      <PageHeader
+        eyebrow="Compras"
+        title={`Lista de precios${supplier ? ` de ${supplier.nombre}` : ''}`}
+        lead="Subí la lista del proveedor y revisala antes de aplicarla: cambian sus costos y códigos, nunca tus precios de venta."
+        action={
+          <Link className="ws-button ws-button--ghost ws-button--auto" to={back}>
+            <ArrowLeft size={16} aria-hidden="true" /> Volver al proveedor
+          </Link>
+        }
+      />
+      {message && (message.ok ? <output className="ws-success-note">{message.message}</output> : <p className="ws-alert" role="alert">{message.message}</p>)}
       {!supplier ? (
         <p className="ws-alert" role="alert">No encontramos ese proveedor.</p>
       ) : listId ? (
