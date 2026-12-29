@@ -27,8 +27,24 @@ export type AuditFilters = {
 };
 
 type Row = Prisma.AuditLogGetPayload<{
-  include: { Usuario: { select: { id: true; nombre: true; email: true } } };
+  include: { Usuario: { select: { id: true; nombre: true; email: true; businessId: true } } };
 }>;
+
+type Actor = { id: string | null; nombre: string; email: string | null };
+
+/**
+ * Who a business sees behind an entry (Owner, 2026-12-29, option A). Someone outside this
+ * business — Wapsell's team, acting from the platform — shows as «Wapsell»: no name, e-mail or
+ * id, so the platform's people never reach a business's screens or exports. Null: the system.
+ */
+export function actorOf(
+  usuario: { id: string; nombre: string; email: string; businessId: string } | null,
+  companyId: string,
+): Actor | null {
+  if (!usuario) return null;
+  if (usuario.businessId !== companyId) return { id: null, nombre: 'Wapsell', email: null };
+  return { id: usuario.id, nombre: usuario.nombre, email: usuario.email };
+}
 
 /** AAAA-MM-DD and a real calendar day: 2026-13-45 or 2026-02-30 are refused. */
 function isCalendarDay(value: string) {
@@ -108,8 +124,9 @@ export class AuditoriaService {
     };
   }
 
-  private item(row: Row) {
+  private item(row: Row, companyId: string) {
     const { tema, nombre } = describeAction(row.accion, row.entidadAfectada);
+    const actor = actorOf(row.Usuario, companyId);
     return {
       id: row.id,
       fecha: row.fechaHora,
@@ -119,12 +136,12 @@ export class AuditoriaService {
       temaNombre: TOPICS[tema],
       sobre: subjectOf(row),
       motivo: row.motivo,
-      persona: row.Usuario ? { id: row.Usuario.id, nombre: row.Usuario.nombre } : null,
+      persona: actor ? { id: actor.id, nombre: actor.nombre } : null,
     };
   }
 
   private readonly include = {
-    Usuario: { select: { id: true, nombre: true, email: true } },
+    Usuario: { select: { id: true, nombre: true, email: true, businessId: true } },
   } as const;
 
   async list(companyId: string, viewer: AuditViewer, f: AuditFilters) {
@@ -154,7 +171,7 @@ export class AuditoriaService {
       todo: viewer.todo,
       temas: Object.entries(TOPICS).map(([clave, nombre]) => ({ clave, nombre })),
       personas,
-      items: rows.map((r) => this.item(r)),
+      items: rows.map((r) => this.item(r, companyId)),
     };
   }
 
@@ -167,11 +184,11 @@ export class AuditoriaService {
     const antes = redact(row.valoresAnteriores);
     const despues = redact(row.valoresPosteriores);
     return {
-      ...this.item(row),
+      ...this.item(row, companyId),
       entidad: row.entidadAfectada,
       entidadId: row.entidadId,
       autorizado: Boolean(row.autorizacionId),
-      persona: row.Usuario ?? null,
+      persona: actorOf(row.Usuario, companyId),
       antes,
       despues,
       cambios: changesOf(antes, despues),
@@ -203,14 +220,15 @@ export class AuditoriaService {
       'Cambios',
     ];
     const lines = rows.map((r) => {
-      const it = this.item(r);
+      const it = this.item(r, companyId);
+      const actor = actorOf(r.Usuario, companyId);
       const cambios = changesOf(redact(r.valoresAnteriores), redact(r.valoresPosteriores))
         .map((c) => `${c.campo}: ${JSON.stringify(c.antes)} → ${JSON.stringify(c.despues)}`)
         .join(' | ');
       return [
         fmt.format(r.fechaHora),
-        r.Usuario?.nombre ?? '',
-        r.Usuario?.email ?? '',
+        actor?.nombre ?? '',
+        actor?.email ?? '',
         it.temaNombre,
         it.nombre,
         it.sobre ?? '',
