@@ -10,8 +10,13 @@
  *   Other models: --modelos=claude-haiku-5-5,claude-sonnet-5-6 (the default).
  *
  * Each photo is one document. It reports, per model: lines read, whether they add up to the
- * printed total (the automatic check), quantities left unsure, seconds, tokens and cost. Whether
- * each line is right is checked by a person with the saved answers next to the photo.
+ * printed total (the automatic check), quantities left unsure, seconds, tokens and cost.
+ *
+ * Plan v2 stage I «Juego de prueba»: with an `esperado.json` in the folder (what a person wrote
+ * down from each photo: header, total and each line's code, quantity and price), the saved
+ * answers are scored line by line, offline, with no key and no cost:
+ *     ... compare-document-models.js /fotos --comparar=/fotos/resultados-<fecha>.json
+ * A run with --correr scores its answers too when that file is there.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -23,7 +28,9 @@ import {
   READING_INSTRUCTIONS,
   READING_SCHEMA,
   cleanReading,
+  type Reading,
 } from '../../purchases/document-reading';
+import { scoreLine, scoreReading, type ExpectedDocument } from './score-reading';
 
 /** US$ per million tokens (input, output), Anthropic's price list of 2026-12. Check before trusting. */
 const PRICES: Record<string, [number, number]> = {
@@ -175,6 +182,51 @@ async function run(
   );
   writeFileSync(out, JSON.stringify(results, null, 2));
   console.log(`Respuestas guardadas en ${out}`);
+  if (expectedIn(folder)) {
+    console.log('\nContra esperado.json');
+    compare(folder, results);
+  }
+}
+
+/** What a person wrote down from each photo, by file name, or null when there is no file. */
+function expectedIn(folder: string): Record<string, ExpectedDocument> | null {
+  const file = path.join(folder, 'esperado.json');
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, ExpectedDocument>;
+  } catch {
+    return null;
+  }
+}
+
+/** Scores saved answers against `esperado.json`: offline, no key, no cost. */
+function compare(folder: string, answers: Array<Record<string, unknown>>) {
+  const expected = expectedIn(folder);
+  if (!expected) throw new Error(`Falta ${path.join(folder, 'esperado.json')}.`);
+  const totals = new Map<string, { lines: number; right: number; documents: number }>();
+  for (const answer of answers) {
+    const photo = String(answer.foto);
+    const model = String(answer.modelo);
+    const want = expected[photo];
+    if (!want) continue;
+    if (!answer.lectura) {
+      console.log(`${model} · ${photo}: sin lectura (${String(answer.error ?? 'falló')})`);
+      continue;
+    }
+    const score = scoreReading(want, answer.lectura as Reading);
+    console.log(scoreLine(model, photo, score));
+    for (const error of score.errores) console.log(`    ${error}`);
+    const t = totals.get(model) ?? { lines: 0, right: 0, documents: 0 };
+    const r = score.renglones;
+    totals.set(model, {
+      lines: t.lines + r.esperados,
+      right: t.right + Math.min(r.cantidad, r.precio),
+      documents: t.documents + 1,
+    });
+  }
+  console.log('\nPor modelo (renglones con cantidad y precio bien)');
+  for (const [model, t] of totals) {
+    console.log(`${model}: ${t.right}/${t.lines} en ${t.documents} documentos`);
+  }
 }
 
 async function main() {
@@ -188,6 +240,11 @@ async function main() {
     .map((m) => m.trim())
     .filter(Boolean);
   if (!folder) throw new Error('Indicá la carpeta con las fotos.');
+  const saved = args.find((a) => a.startsWith('--comparar='))?.slice('--comparar='.length);
+  if (saved) {
+    compare(folder, JSON.parse(readFileSync(saved, 'utf8')) as Array<Record<string, unknown>>);
+    return;
+  }
   if (!process.env.ANTHROPIC_API_KEY) throw new Error('Falta ANTHROPIC_API_KEY en el entorno.');
   const photos = photosIn(folder);
   if (photos.length === 0) throw new Error('No hay fotos (JPG, PNG, WebP) ni PDF en esa carpeta.');
