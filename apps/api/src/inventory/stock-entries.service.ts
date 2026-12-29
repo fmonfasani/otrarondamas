@@ -12,6 +12,7 @@ import { applyEntryCosts, valuationCost } from '../catalog/product-cost';
 import { InventoryService } from './inventory.service';
 import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto, StockCountItemDto } from './dto/stock-count.dto';
+import { DIFFERENCE_DAYS, PURCHASE_DAYS, pickDailyCount, type CountCandidate } from './daily-count';
 
 // Same pattern as inventory.service.ts: the real types of the company-scoped client.
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
@@ -144,6 +145,67 @@ export class StockEntriesService {
         stockTotal: qty(stock.get(p.id) ?? ZERO),
       })),
     };
+  }
+
+  /**
+   * Plan v2 stage H: today's suggested count (5 products): what came in through purchases since
+   * its last count, what had differences, then what was never counted or counted longest ago.
+   */
+  async dailyCount(companyId: string, now = new Date()) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const select = {
+      id: true,
+      nombre: true,
+      codigoInterno: true,
+      unidadBase: true,
+      contadoEn: true,
+    } as const;
+    const [purchases, differences, oldest] = await Promise.all([
+      db.movimientoStock.findMany({
+        where: { recepcionCompraId: { not: null }, createdAt: { gte: daysAgo(PURCHASE_DAYS) } },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+        select: { productoId: true, createdAt: true },
+      }),
+      db.movimientoStock.findMany({
+        where: {
+          motivo: { startsWith: COUNT_REASON },
+          createdAt: { gte: daysAgo(DIFFERENCE_DAYS) },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+        select: { productoId: true, createdAt: true },
+      }),
+      db.producto.findMany({
+        where: { activo: true },
+        orderBy: [{ contadoEn: { sort: 'asc', nulls: 'first' } }, { nombre: 'asc' }],
+        take: 60,
+        select,
+      }),
+    ]);
+    const ids = new Set([...purchases, ...differences].map((m) => m.productoId));
+    const recent = await db.producto.findMany({
+      where: { activo: true, id: { in: [...ids] } },
+      select,
+    });
+    const all = [...recent, ...oldest];
+    const stock = await this.stockOf(db, [...new Set(all.map((p) => p.id))]);
+    const candidate = (p: (typeof all)[number]): CountCandidate => ({
+      productoId: p.id,
+      nombre: p.nombre,
+      codigoInterno: p.codigoInterno,
+      unidadBase: p.unidadBase,
+      contadoEn: p.contadoEn,
+      stock: qty(stock.get(p.id) ?? ZERO),
+    });
+    return pickDailyCount(
+      new Map(recent.map((p) => [p.id, candidate(p)])),
+      purchases.map((m) => ({ productoId: m.productoId, at: m.createdAt })),
+      differences.map((m) => ({ productoId: m.productoId, at: m.createdAt })),
+      oldest.map(candidate),
+      now,
+    );
   }
 
   /** The count sheet: active products and their stock, lot by lot for those that control expiry. */
@@ -490,6 +552,11 @@ export class StockEntriesService {
     if (audit.length > 0) {
       await recordAuditMany(tx, companyId, userId, audit);
     }
+    // Plan v2 stage H: a count with no difference leaves no movement, so the day is kept apart.
+    await tx.producto.updateMany({
+      where: { id: { in: [...products.keys()] } },
+      data: { contadoEn: now },
+    });
     return {
       referenciaId: countId,
       contados: lines.length,

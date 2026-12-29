@@ -21,9 +21,11 @@ import {
   inventoryAbilities,
   type CountResult,
   type CountSheet,
+  type DailyCountItem,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
 import { PageHeader } from '~/components/panel/PageParts';
+import { DailyCount } from '~/components/panel/DailyCount';
 
 export const handle = { pageHeader: true };
 
@@ -37,12 +39,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const params = new URLSearchParams();
   if (query) params.set('search', query);
   if (familyId) params.set('familiaId', familyId);
-  const [sheet, hierarchy] = await Promise.all([
+  const [sheet, hierarchy, daily] = await Promise.all([
     settle(apiRequest<CountSheet>(token, `/inventario/conteo${params.size ? `?${params}` : ''}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
+    // Plan v2 stage H: today's suggested count; the sheet works without it.
+    settle(apiRequest<DailyCountItem[]>(token, '/inventario/conteo/sugerido')),
   ]);
   return data({
     sheet,
+    daily: daily ?? [],
     families: (hierarchy?.familias ?? []).map((family) => ({ id: family.id, nombre: family.nombre })),
   });
 }
@@ -156,6 +161,8 @@ export default function StockCountPage() {
           {result.message}
         </p>
       )}
+
+      <DailyCount items={data.daily} />
 
       <section className="ws-card" aria-label="Planilla de conteo">
         <Form method="get" className="ws-catalog__toolbar" role="search">

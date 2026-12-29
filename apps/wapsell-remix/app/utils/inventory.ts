@@ -781,3 +781,21 @@ export function receptionMessage(pricesToReview: number | undefined): string {
   const which = pricesToReview === 1 ? '1 producto entró' : `${pricesToReview} productos entraron`;
   return `${base} ${which} con otro costo: su precio se revisa en Mercadería.`;
 }
+
+/** Plan v2 stage H: one product of today's suggested count, as `GET /inventario/conteo/sugerido` answers. */
+export interface DailyCountItem {
+  productoId: string;
+  nombre: string;
+  codigoInterno: string;
+  unidadBase: string;
+  contadoEn: string | null;
+  stock: number;
+  razon: 'COMPRA' | 'DIFERENCIA' | 'ANTIGUO';
+  /** Why, in a few words («Entró por compra el 27/12»). */
+  motivo: string;
+}
+
+/** The count sheet filtered to one product of the suggestion, by its own code. */
+export function dailyCountLink(item: Pick<DailyCountItem, 'codigoInterno'>): string {
+  return `/panel/inventario/conteo?q=${encodeURIComponent(item.codigoInterno)}`;
+}
