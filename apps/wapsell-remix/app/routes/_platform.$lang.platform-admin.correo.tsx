@@ -96,6 +96,9 @@ export default function PlatformMail() {
           <Link to={`/${lang}/platform-admin/correo/nuevo`} className={button}>
             Redactar
           </Link>
+          <Link to={`/${lang}/platform-admin/correo/plantillas`} className={button}>
+            Plantillas
+          </Link>
         </div>
       ) : null}
 

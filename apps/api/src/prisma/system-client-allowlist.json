@@ -70,6 +70,7 @@
     "platform-admin/usage/platform-usage.service.ts",
     "platform-mail/platform-mail-fetcher.ts",
     "platform-mail/platform-mail-ingest.service.ts",
+    "platform-mail/platform-mail-templates.service.ts",
     "platform-mail/platform-mail.service.ts",
     "process-intelligence/process-check.cli.ts",
     "reports/reports.service.ts",
