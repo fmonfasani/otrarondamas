@@ -101,6 +101,12 @@ export default function PlatformUsage() {
         >
           Ver por negocio →
         </Link>
+        <Link
+          to={`${base}/flujos?${usageQuery({ dias })}`}
+          className="font-semibold text-[color:var(--action-primary-strong)]"
+        >
+          Ver flujos →
+        </Link>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

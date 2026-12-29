@@ -262,6 +262,11 @@ export class PlatformUsageService {
     return { dias: window, ...profile, sinUsar };
   }
 
+  /** The ids of the Businesses the usage map counts (never Wapsell's own). */
+  async businessIds() {
+    return (await this.businesses()).map((b) => b.id);
+  }
+
   // ── data ───────────────────────────────────────────────────────────────────────────────
 
   private async businesses(plan?: PlanWapsell, id?: string): Promise<Business[]> {

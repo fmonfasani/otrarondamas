@@ -33,6 +33,7 @@ import { PlatformAdminGuard } from './platform-admin.guard';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
+import { PlatformUsageService } from './usage/platform-usage.service';
 import { businessCreationStatus } from './business-creation-gate';
 import { PerformanceReportService } from '../performance/performance-report.service';
 import { rangeOf } from '../performance/performance-math';
@@ -104,6 +105,7 @@ export class PlatformAdminController {
     private readonly insights: PlatformInsightsService,
     private readonly performance: PerformanceReportService,
     private readonly roles: BusinessRolesDesignService,
+    private readonly usage: PlatformUsageService,
   ) {}
 
   /**
@@ -172,8 +174,10 @@ export class PlatformAdminController {
 
   @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
   @Get('businesses/:id')
-  businessDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.platform.businessDetail(id, user.id);
+  async businessDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    // The detail writes the PLATFORM_VIEW entry; its usage profile (PLAN-PLT-USO-002) rides along.
+    const detail = await this.platform.businessDetail(id, user.id);
+    return { ...detail, uso: await this.usage.businessProfile(id, 30) };
   }
 
   /** D-PLT-03 — the Wapsell plan of a Business (audited in that Business's log). */

@@ -36,6 +36,8 @@ export type BusinessDetail = Omit<BusinessRow, 'plan'> & {
   /** D-PLT-03: the Business's plan, and every plan to change it to. */
   plan: BusinessPlan;
   planes: PlanInfo[];
+  /** PLAN-PLT-USO-002: what the Business uses of Wapsell in the last 30 days. */
+  uso?: UsageProfile;
   telefono: string;
   direccion: string;
   equipoPorRol: Record<string, number>;
@@ -383,3 +385,14 @@ export function shareLevel(used: number, available: number) {
   if (share >= 0.25) return 2;
   return 1;
 }
+
+export type UsageFlows = {
+  dias: number;
+  flujos: Array<{
+    clave: string;
+    nombre: string;
+    casos: number;
+    negocios: number;
+    pasos: Array<{ nombre: string; casos: number; porcentaje: number }>;
+  }>;
+};

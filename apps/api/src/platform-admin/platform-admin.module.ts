@@ -20,6 +20,11 @@ import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
 import { PlatformUsageController } from './usage/platform-usage.controller';
 import { PlatformUsageService } from './usage/platform-usage.service';
+import { PlatformFlowsService } from './usage/platform-flows.service';
+import { OrderIntegrityService } from '../process-intelligence/order-integrity.service';
+import { SalesProcessService } from '../process-intelligence/sales-process.service';
+import { CashProcessService } from '../process-intelligence/cash-process.service';
+import { PurchasesProcessService } from '../process-intelligence/purchases-process.service';
 
 @Module({
   imports: [PrismaModule, AuthModule],
@@ -45,6 +50,11 @@ import { PlatformUsageService } from './usage/platform-usage.service';
     PlatformAdminService,
     PlatformInsightsService,
     PlatformUsageService,
+    PlatformFlowsService,
+    OrderIntegrityService,
+    SalesProcessService,
+    CashProcessService,
+    PurchasesProcessService,
   ],
   exports: [PlatformAdminService],
 })
