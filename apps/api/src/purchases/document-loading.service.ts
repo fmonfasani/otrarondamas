@@ -68,6 +68,35 @@ export function searchWords(description: string): string[] {
 }
 
 /**
+ * Plan v2 stage D: a supplier's description as it is kept and compared: no accents, upper case,
+ * single spaces. A document without codes («remito X» by hand) matches by it the next time.
+ */
+export function supplierDescription(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
+/**
+ * Plan v2 stage D: a learned code whose printed description now shares no word with the one it
+ * was learned with (sizes aside) may be another product: the line says so before stock moves.
+ */
+export function looksDifferent(
+  learned: string | null | undefined,
+  printed: string | null | undefined,
+) {
+  if (!learned || !printed) return false;
+  const before = new Set(searchWords(learned));
+  const now = searchWords(printed);
+  if (before.size === 0 || now.length === 0) return false;
+  return !now.some((w) => before.has(w));
+}
+
+/**
  * Shortage valued at each line's cost (D-DOC-08): what was invoiced and did not arrive. A line
  * that arrived in full adds nothing; more than invoiced is refused before this.
  */
@@ -295,13 +324,24 @@ export class DocumentLoadingService {
     const codes = [...new Set(lines.map((l) => l.codigo?.trim()).filter((c): c is string => !!c))];
     const bySupplierCode = await this.supplierCodes(db, supplierId, codes);
     const combos = await this.supplierCombos(db, supplierId, codes);
+    const byDescription = await this.supplierDescriptions(
+      db,
+      supplierId,
+      lines.flatMap((l) => (l.descripcion?.trim() ? [supplierDescription(l.descripcion)] : [])),
+    );
     const result = [];
     for (const line of lines) {
       const code = line.codigo?.trim().toUpperCase() ?? '';
       const combo = code && !bySupplierCode.has(code) ? combos.get(code) : undefined;
       // D-DOC-11: a combo line enters as its components; the page splits it.
-      if (combo) result.push({ producto: null, via: 'COMBO' as const, sugerencias: [], combo });
-      else result.push({ ...(await this.matchLine(db, bySupplierCode, line)), combo: null });
+      if (combo) {
+        result.push({ producto: null, via: 'COMBO' as const, sugerencias: [], combo, aviso: null });
+      } else {
+        result.push({
+          ...(await this.matchLine(db, bySupplierCode, byDescription, line)),
+          combo: null,
+        });
+      }
     }
     return result;
   }
@@ -331,16 +371,37 @@ export class DocumentLoadingService {
     return byCode;
   }
 
-  /** The products this supplier calls by each code (its catalog and its identifiers). */
+  /** Plan v2 stage D: the products this supplier's documents call by each learned description. */
+  private async supplierDescriptions(db: ScopedClient, supplierId: string, descriptions: string[]) {
+    const byDescription = new Map<string, MatchedProduct>();
+    if (descriptions.length === 0) return byDescription;
+    const links = await db.productoProveedor.findMany({
+      where: { proveedorId: supplierId, descripcionProveedor: { in: [...new Set(descriptions)] } },
+      select: { descripcionProveedor: true, Producto: { select: PRODUCT_VIEW } },
+    });
+    for (const link of links) {
+      if (link.descripcionProveedor) byDescription.set(link.descripcionProveedor, link.Producto);
+    }
+    return byDescription;
+  }
+
+  /**
+   * The products this supplier calls by each code (its catalog and its identifiers), with the
+   * description the code was learned with when there is one (plan v2 stage D).
+   */
   private async supplierCodes(db: ScopedClient, supplierId: string, codes: string[]) {
-    const bySupplierCode = new Map<string, MatchedProduct>();
+    const bySupplierCode = new Map<string, MatchedProduct & { aprendida?: string | null }>();
     if (codes.length === 0) return bySupplierCode;
     const links = await db.productoProveedor.findMany({
       where: {
         proveedorId: supplierId,
         OR: codes.map((c) => ({ codigoProveedor: { equals: c, mode: 'insensitive' as const } })),
       },
-      select: { codigoProveedor: true, Producto: { select: PRODUCT_VIEW } },
+      select: {
+        codigoProveedor: true,
+        descripcionProveedor: true,
+        Producto: { select: PRODUCT_VIEW },
+      },
     });
     const identifiers = await db.identificadorProducto.findMany({
       where: {
@@ -352,24 +413,54 @@ export class DocumentLoadingService {
       select: { valor: true, Producto: { select: PRODUCT_VIEW } },
     });
     for (const link of links) {
-      if (link.codigoProveedor)
-        bySupplierCode.set(link.codigoProveedor.toUpperCase(), link.Producto);
+      if (link.codigoProveedor) {
+        bySupplierCode.set(link.codigoProveedor.toUpperCase(), {
+          ...link.Producto,
+          aprendida: link.descripcionProveedor,
+        });
+      }
     }
-    for (const id of identifiers) bySupplierCode.set(id.valor.toUpperCase(), id.Producto);
+    for (const id of identifiers) {
+      const before = bySupplierCode.get(id.valor.toUpperCase());
+      const aprendida = before?.id === id.Producto.id ? before.aprendida : null;
+      bySupplierCode.set(id.valor.toUpperCase(), { ...id.Producto, aprendida });
+    }
     return bySupplierCode;
   }
 
-  /** One line: its supplier code, else a barcode, else up to 3 suggestions by name. */
+  /**
+   * One line, in this order (plan v2 stage D): its supplier code, a barcode, the description this
+   * supplier's documents already taught, and last up to 3 suggestions by name, which never match
+   * alone (BR-DOC-003/004).
+   */
   private async matchLine(
     db: ScopedClient,
-    bySupplierCode: Map<string, MatchedProduct>,
+    bySupplierCode: Map<string, MatchedProduct & { aprendida?: string | null }>,
+    byDescription: Map<string, MatchedProduct>,
     line: MatchLineDto,
   ) {
     const code = line.codigo?.trim() ?? '';
-    const own = code ? bySupplierCode.get(code.toUpperCase()) : undefined;
-    if (own) return { producto: own, via: 'CODIGO_PROVEEDOR' as const, sugerencias: [] };
+    const found = code ? bySupplierCode.get(code.toUpperCase()) : undefined;
+    if (found) {
+      const { aprendida, ...own } = found;
+      const aviso = looksDifferent(aprendida, line.descripcion)
+        ? `El código ${code} era «${aprendida}». Revisá que sea el mismo producto.`
+        : null;
+      return { producto: own, via: 'CODIGO_PROVEEDOR' as const, sugerencias: [], aviso };
+    }
     const scanned = code ? await this.byBarcode(db, code) : null;
-    if (scanned) return { producto: scanned, via: 'CODIGO_BARRAS' as const, sugerencias: [] };
+    if (scanned)
+      return { producto: scanned, via: 'CODIGO_BARRAS' as const, sugerencias: [], aviso: null };
+    const learned = line.descripcion?.trim()
+      ? byDescription.get(supplierDescription(line.descripcion))
+      : undefined;
+    if (learned)
+      return {
+        producto: learned,
+        via: 'DESCRIPCION_PROVEEDOR' as const,
+        sugerencias: [],
+        aviso: null,
+      };
     const words = searchWords(line.descripcion ?? '').slice(0, 2);
     const sugerencias = words.length
       ? await db.producto.findMany({
@@ -382,7 +473,7 @@ export class DocumentLoadingService {
           orderBy: { nombre: 'asc' },
         })
       : [];
-    return { producto: null, via: null, sugerencias };
+    return { producto: null, via: null, sugerencias, aviso: null };
   }
 
   /** A barcode (GTIN) read as the scanner reads it; anything else is not one. */
@@ -517,25 +608,65 @@ export class DocumentLoadingService {
         ).map((c) => c.codigoProveedor),
       );
       for (const line of dto.renglones) {
-        if (!line.codigoProveedor || comboCodes.has(line.codigoProveedor.toUpperCase())) continue;
-        // The person just confirmed which product this code is: no other product keeps it.
-        await tx.productoProveedor.updateMany({
-          where: {
-            proveedorId: supplierId,
-            productoId: { not: line.productoId },
-            codigoProveedor: { equals: line.codigoProveedor, mode: 'insensitive' },
-          },
-          data: { codigoProveedor: null },
-        });
+        const isCombo =
+          !!line.codigoProveedor && comboCodes.has(line.codigoProveedor.toUpperCase());
+        if (isCombo) continue;
+        const code = line.codigoProveedor;
+        // Plan v2 stage D: the printed description is learned too, so a document without codes
+        // matches the next time, and a code that changes product is noticed.
+        const description = line.descripcionProveedor
+          ? supplierDescription(line.descripcionProveedor)
+          : '';
+        // Plan v2 stage D: a box the line was read in («x12») that the product already has as a
+        // presentation becomes this supplier's box, so its next documents count it on their own.
+        const box =
+          line.porBulto && line.porBulto > 1
+            ? await tx.presentacion.findFirst({
+                where: {
+                  productoId: line.productoId,
+                  activo: true,
+                  factorConversion: line.porBulto,
+                },
+                select: { id: true },
+              })
+            : null;
+        if (!code && !description && !box) continue;
+        // The person just confirmed which product this code (and description) is: no other keeps it.
+        if (code) {
+          await tx.productoProveedor.updateMany({
+            where: {
+              proveedorId: supplierId,
+              productoId: { not: line.productoId },
+              codigoProveedor: { equals: code, mode: 'insensitive' },
+            },
+            data: { codigoProveedor: null },
+          });
+        }
+        if (description) {
+          await tx.productoProveedor.updateMany({
+            where: {
+              proveedorId: supplierId,
+              productoId: { not: line.productoId },
+              descripcionProveedor: description,
+            },
+            data: { descripcionProveedor: null },
+          });
+        }
+        const learned = {
+          ...(code ? { codigoProveedor: code } : {}),
+          ...(description ? { descripcionProveedor: description } : {}),
+        };
         // The scoped client has no upsert: find the link (reception may have just made it).
         const link = await tx.productoProveedor.findFirst({
           where: { productoId: line.productoId, proveedorId: supplierId },
-          select: { id: true },
+          select: { id: true, presentacionId: true },
         });
         if (link) {
+          // A box chosen by hand (F2b) is kept.
+          const kept = box && !link.presentacionId ? { presentacionId: box.id } : {};
           await tx.productoProveedor.update({
             where: { id: link.id },
-            data: { codigoProveedor: line.codigoProveedor },
+            data: { ...learned, ...kept },
           });
         } else {
           await tx.productoProveedor.create({
@@ -543,7 +674,8 @@ export class DocumentLoadingService {
               businessId: companyId,
               productoId: line.productoId,
               proveedorId: supplierId,
-              codigoProveedor: line.codigoProveedor,
+              ...learned,
+              ...(box ? { presentacionId: box.id } : {}),
             },
           });
         }

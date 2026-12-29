@@ -3,8 +3,10 @@ import {
   costRuleOf,
   ivaReason,
   lineCost,
+  looksDifferent,
   searchWords,
   shortageOf,
+  supplierDescription,
 } from './document-loading.service';
 import { sniffSheet } from './supplier-document-files.service';
 
@@ -87,5 +89,22 @@ describe('D-DOC-03 — el costo según la condición de IVA del negocio', () => 
     expect(ivaReason([net], D(260))).toBeNull();
     // A monotributista keeps the IVA in the cost: nothing to say.
     expect(ivaReason([{ recibido: 2, costoUnitario: 121, bruto: 121 }], D(242))).toBeNull();
+  });
+});
+
+describe('plan v2 stage D — descripción aprendida del proveedor', () => {
+  it('keeps a description without accents, in upper case and with single spaces', () => {
+    expect(supplierDescription('  Gaseosa  Colá\t2,25 Lts ')).toBe('GASEOSA COLA 2,25 LTS');
+    expect(supplierDescription('x'.repeat(250))).toHaveLength(200);
+  });
+
+  it('a code printed with no word of the description it was learned with may be another product', () => {
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'Alfajor Triple Blanco')).toBe(true);
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'TAKIS FUEGO x12')).toBe(false);
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'takis 90 gr')).toBe(false);
+    // Nothing to compare: no warning.
+    expect(looksDifferent(null, 'Alfajor')).toBe(false);
+    expect(looksDifferent('TAKIS', undefined)).toBe(false);
+    expect(looksDifferent('TAKIS', '1000cc')).toBe(false);
   });
 });

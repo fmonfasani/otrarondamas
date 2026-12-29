@@ -1536,6 +1536,9 @@ model ProductoProveedor {
   proveedorId     String
   /// OR-B4-052 (stage D1): the supplier's own code for the product.
   codigoProveedor String?
+  /// Plan v2 stage D: the description its documents print, as kept (no accents, upper case): a
+  /// document without codes matches by it, and a code printed with another description is warned.
+  descripcionProveedor String?
   /// The last unit cost the supplier charged (updated by each reception).
   costoUnitario   Decimal?      @db.Decimal(18, 4)
   ultimaCompra    DateTime?
@@ -1557,6 +1560,7 @@ model ProductoProveedor {
   Proveedor       Proveedor     @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([productoId, proveedorId])
+  @@index([businessId, proveedorId, descripcionProveedor])
 }
 
 model Proveedor {

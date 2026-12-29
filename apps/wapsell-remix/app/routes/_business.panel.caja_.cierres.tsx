@@ -1,10 +1,11 @@
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useLoaderData } from 'react-router';
-import { PageHeader } from '~/components/panel/PageParts';
+import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
+import { PageHeader, Pagination } from '~/components/panel/PageParts';
 import { ShiftsTable } from '~/components/panel/CashParts';
 import { requireAuth } from '~/services/auth.server';
 import { loadCash } from '~/services/cash.server';
 import { shiftDateFilter } from '~/utils/cash';
+import { paginate } from '~/utils/panel-list';
 
 export const meta: MetaFunction = () => [{ title: 'Cierres · Caja · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -21,6 +22,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function CashClosingsPage() {
   const { status, shifts, filter } = useLoaderData<typeof loader>();
   const filtered = Boolean(filter.desde || filter.hasta);
+  const [params] = useSearchParams();
+  const page = paginate(shifts, params.get('pagina'));
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
@@ -51,7 +54,8 @@ export default function CashClosingsPage() {
             </div>
           </Form>
           {filter.error ? <p className="ws-alert" role="alert">{filter.error}</p> : null}
-          {filter.error ? null : <ShiftsTable shifts={shifts} filtered={filtered} />}
+          {filter.error ? null : <ShiftsTable shifts={page.rows} filtered={filtered} />}
+          {filter.error ? null : <Pagination page={page} noun={page.total === 1 ? 'turno' : 'turnos'} />}
           <p className="ws-field__hint">Los días son del negocio (empiezan a la hora que configuraste). Se muestran hasta 50 turnos.</p>
         </section>
       ) : null}
