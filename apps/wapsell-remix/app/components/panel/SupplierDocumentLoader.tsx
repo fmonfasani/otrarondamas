@@ -15,6 +15,9 @@ import {
   draftShortage,
   internalTaxes,
   keptCost,
+  suggestedPrice,
+  linesWithoutProduct,
+  DEFAULT_MARKUP,
   randomKey,
   draftTotal,
   emptyLine,
@@ -104,6 +107,58 @@ function newCategoryFields(draft: { subfamiliaId: string; nuevaCategoria: string
   return { subfamiliaId: draft.subfamiliaId };
 }
 
+type CategoryFields = { subfamiliaId: string; nuevaCategoria: string; nuevaSubcategoria: string };
+
+/** The name still missing for a new category or subcategory, if any. */
+function categoryProblem(value: CategoryFields): string | null {
+  if (value.subfamiliaId === NEW_CATEGORY && !value.nuevaCategoria.trim()) return 'Escribí el nombre de la categoría nueva.';
+  if (value.subfamiliaId.startsWith(NEW_SUB) && !value.nuevaSubcategoria.trim()) return 'Escribí el nombre de la subcategoría nueva.';
+  return null;
+}
+
+/** The category of a product made from the document: one there, or a new category or subcategory. */
+function CategoryChoice({
+  label,
+  value,
+  onChange,
+  categories,
+}: {
+  label: string;
+  value: CategoryFields;
+  onChange: (patch: Partial<CategoryFields>) => void;
+  categories: ReturnType<typeof categoryOptions>;
+}) {
+  const isNew = value.subfamiliaId === NEW_CATEGORY;
+  return (
+    <>
+      <select aria-label={label} value={value.subfamiliaId} onChange={(e) => onChange({ subfamiliaId: e.target.value })}>
+        <option value="">Categoría</option>
+        {categories.map((c) => (
+          <optgroup key={c.familia.id} label={c.familia.nombre}>
+            {c.subcategories.map((sub) => (
+              <option key={sub.id} value={sub.id}>{sub.label}</option>
+            ))}
+            <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
+          </optgroup>
+        ))}
+        <option value={NEW_CATEGORY}>+ Categoría nueva</option>
+      </select>
+      {isNew && (
+        <input aria-label="Nombre de la categoría nueva" value={value.nuevaCategoria} onChange={(e) => onChange({ nuevaCategoria: e.target.value })} placeholder="Categoría nueva, por ejemplo Cervezas" maxLength={80} />
+      )}
+      {(isNew || value.subfamiliaId.startsWith(NEW_SUB)) && (
+        <input
+          aria-label="Nombre de la subcategoría nueva"
+          value={value.nuevaSubcategoria}
+          onChange={(e) => onChange({ nuevaSubcategoria: e.target.value })}
+          placeholder={isNew ? 'Subcategoría (opcional)' : 'Subcategoría nueva'}
+          maxLength={80}
+        />
+      )}
+    </>
+  );
+}
+
 const plain = (value: string | number) => String(Number(value)).replace('.', ',');
 
 /**
@@ -139,6 +194,8 @@ export function SupplierDocumentLoader({
   const loader = useFetcher<DocumentLoadingAnswer>();
   const attacher = useFetcher<DocumentLoadingAnswer>();
   const creator = useFetcher<DocumentLoadingAnswer>();
+  const batcher = useFetcher<DocumentLoadingAnswer>();
+  const [batch, setBatch] = useState<{ subfamiliaId: string; nuevaCategoria: string; nuevaSubcategoria: string; margen: string } | null>(null);
   const reviewer = useFetcher<DocumentLoadingAnswer>();
   const orderer = useFetcher<DocumentLoadingAnswer>();
   const comber = useFetcher<DocumentLoadingAnswer>();
@@ -388,6 +445,59 @@ export function SupplierDocumentLoader({
     if (answer.categoriaNueva) revalidator.revalidate();
   }, [creator.data]);
 
+  // Plan v2 stage C: the products made at once go to their lines.
+  useEffect(() => {
+    const answer = batcher.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'createMany') return;
+    setMade((all) => [...answer.creados.map((c) => ({ ...c.producto, costo: String(c.producto.costo) })), ...all]);
+    for (const c of answer.creados) setLine(Number(c.linea), { productoId: c.producto.id, sugerencias: [], via: null });
+    setBatch(null);
+    setProblem(answer.errores.length ? answer.errores.map((e) => `«${e.nombre}»: ${e.message}`).join(' ') : null);
+    setDone(
+      [
+        answer.categoriaNueva ? `Creaste la categoría «${answer.categoriaNueva}».` : null,
+        answer.creados.length
+          ? `Creaste ${answer.creados.length === 1 ? 'un producto' : `${answer.creados.length} productos`} sin publicar: quedan en «Nuevos para revisar» para completar código, foto y precio.`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
+    );
+    if (answer.categoriaNueva || answer.creados.length) revalidator.revalidate();
+  }, [batcher.data]);
+
+  const missing = linesWithoutProduct(lines);
+
+  const createAll = () => {
+    if (!batch) return;
+    const margen = Number(batch.margen.replace(',', '.'));
+    if (!Number.isFinite(margen) || margen < 0) return setProblem('El margen tiene que ser un número, por ejemplo 30.');
+    if (!batch.subfamiliaId) return setProblem('Elegí la categoría de los productos nuevos.');
+    const missingName = categoryProblem(batch);
+    if (missingName) return setProblem(missingName);
+    const productos = [];
+    const sinCosto = [];
+    for (const line of missing) {
+      const tax = taxes.get(line.key);
+      const cost = keptCost(line, header.preciosSinIva, rule, tax);
+      const price = suggestedPrice(line, header.preciosSinIva, tax, margen);
+      const nombre = line.descripcion.trim() || line.codigo.trim();
+      if (cost === null || cost <= 0 || price === null) {
+        sinCosto.push(nombre);
+        continue;
+      }
+      productos.push({ linea: String(line.key), clave: randomKey(), nombre, costo: String(cost).replace('.', ','), precio: String(price).replace('.', ',') });
+    }
+    if (productos.length === 0) return setProblem('Escribí el costo de los renglones antes de crear los productos.');
+    if (sinCosto.length) setProblem(`Sin costo, quedan para después: ${sinCosto.join(', ')}.`);
+    batcher.submit(
+      { intent: 'createMany', productos: JSON.stringify(productos), ...newCategoryFields(batch) },
+      { method: 'post', action: ACTION },
+    );
+  };
+
   // Plan v2 stage B: the supplier made from the invoice is chosen, and the list reloads with it.
   useEffect(() => {
     const answer = supplierMaker.data;
@@ -468,10 +578,8 @@ export function SupplierDocumentLoader({
   const create = (line: DraftLine) => {
     const cost = keptCost(line, header.preciosSinIva, rule, taxes.get(line.key));
     if (cost === null || cost <= 0) return setProblem('Escribí el costo del renglón antes de crear el producto.');
-    if (draft.subfamiliaId === NEW_CATEGORY && !draft.nuevaCategoria.trim()) return setProblem('Escribí el nombre de la categoría nueva.');
-    if (draft.subfamiliaId.startsWith(NEW_SUB) && !draft.nuevaSubcategoria.trim()) {
-      return setProblem('Escribí el nombre de la subcategoría nueva.');
-    }
+    const missingName = categoryProblem(draft);
+    if (missingName) return setProblem(missingName);
     creator.submit(
       {
         intent: 'create',
@@ -481,7 +589,8 @@ export function SupplierDocumentLoader({
         ...newCategoryFields(draft),
         unidadBase: draft.unidadBase,
         costo: String(cost).replace('.', ','),
-        precioMinorista: draft.precio,
+        // Plan v2 stage C: without a typed price, the cost with IVA plus 30%; it is checked later.
+        precioMinorista: draft.precio.trim() || String(suggestedPrice(line, header.preciosSinIva, taxes.get(line.key)) ?? '').replace('.', ','),
         controlaVencimiento: String(draft.vence),
         crearQr: 'false',
       },
@@ -962,36 +1071,17 @@ export function SupplierDocumentLoader({
                         {creating === line.key && (
                           <div className="ws-doc-load__create" role="group" aria-label="Producto nuevo">
                             <input aria-label="Nombre del producto nuevo" value={draft.nombre} onChange={(e) => setDraft({ ...draft, nombre: e.target.value })} placeholder="Nombre" />
-                            <select aria-label="Categoría" value={draft.subfamiliaId} onChange={(e) => setDraft({ ...draft, subfamiliaId: e.target.value })}>
-                              <option value="">Categoría</option>
-                              {categories.map((c) => (
-                                <optgroup key={c.familia.id} label={c.familia.nombre}>
-                                  {c.subcategories.map((sub) => (
-                                    <option key={sub.id} value={sub.id}>{sub.label}</option>
-                                  ))}
-                                  <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
-                                </optgroup>
-                              ))}
-                              <option value={NEW_CATEGORY}>+ Categoría nueva</option>
-                            </select>
-                            {draft.subfamiliaId === NEW_CATEGORY && (
-                              <input aria-label="Nombre de la categoría nueva" value={draft.nuevaCategoria} onChange={(e) => setDraft({ ...draft, nuevaCategoria: e.target.value })} placeholder="Categoría nueva, por ejemplo Cervezas" maxLength={80} />
-                            )}
-                            {(draft.subfamiliaId === NEW_CATEGORY || draft.subfamiliaId.startsWith(NEW_SUB)) && (
-                              <input
-                                aria-label="Nombre de la subcategoría nueva"
-                                value={draft.nuevaSubcategoria}
-                                onChange={(e) => setDraft({ ...draft, nuevaSubcategoria: e.target.value })}
-                                placeholder={draft.subfamiliaId === NEW_CATEGORY ? 'Subcategoría (opcional)' : 'Subcategoría nueva'}
-                                maxLength={80}
-                              />
-                            )}
+                            <CategoryChoice label="Categoría" value={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} categories={categories} />
                             <select aria-label="Unidad" value={draft.unidadBase} onChange={(e) => setDraft({ ...draft, unidadBase: e.target.value })}>
                               {UNITS.map((u) => (
                                 <option key={u.value} value={u.value}>{u.label}</option>
                               ))}
                             </select>
-                            <input aria-label="Precio de venta" value={draft.precio} onChange={(e) => setDraft({ ...draft, precio: e.target.value })} placeholder="Precio de venta" inputMode="decimal" />
+                            <input aria-label="Precio de venta" value={draft.precio} onChange={(e) => setDraft({ ...draft, precio: e.target.value })} placeholder={
+                                suggestedPrice(line, header.preciosSinIva, taxes.get(line.key)) === null
+                                  ? 'Precio de venta'
+                                  : `Precio de venta (si lo dejás vacío: ${formatMoney(suggestedPrice(line, header.preciosSinIva, taxes.get(line.key)) ?? 0)}, costo + ${DEFAULT_MARKUP}%)`
+                              } inputMode="decimal" />
                             <label className="ws-doc-load__inline-check">
                               <input type="checkbox" checked={draft.vence} onChange={(e) => setDraft({ ...draft, vence: e.target.checked })} /> Controla vencimiento
                             </label>
@@ -1081,7 +1171,37 @@ export function SupplierDocumentLoader({
             <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={() => revalidator.revalidate()}>
               <RefreshCw size={16} aria-hidden="true" /> Actualizar productos
             </button>
+            {missing.length > 0 && !batch && (
+              <button
+                type="button"
+                className="ws-button ws-button--outline ws-button--auto"
+                onClick={() => setBatch({ subfamiliaId: '', nuevaCategoria: '', nuevaSubcategoria: '', margen: String(DEFAULT_MARKUP) })}
+              >
+                <PackagePlus size={16} aria-hidden="true" /> Crear {missing.length === 1 ? 'el producto que falta' : `los ${missing.length} productos que faltan`}
+              </button>
+            )}
           </div>
+          {batch && (
+            <div className="ws-doc-load__create" role="group" aria-label="Crear los productos que faltan">
+              <p className="ws-field__hint">
+                Se crean sin publicar, con el nombre del renglón, y quedan en «Nuevos para revisar» para completar código, foto y precio después.
+                El precio de venta es el costo con IVA más el margen.
+              </p>
+              <CategoryChoice label="Categoría de los productos nuevos" value={batch} onChange={(patch) => setBatch({ ...batch, ...patch })} categories={categories} />
+              <label className="ws-doc-load__inline-check">
+                Margen %
+                <input aria-label="Margen sobre el costo" value={batch.margen} onChange={(e) => setBatch({ ...batch, margen: e.target.value })} inputMode="decimal" size={4} />
+              </label>
+              <span className="ws-form--inline">
+                <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={createAll} disabled={batcher.state !== 'idle'}>
+                  <Check size={14} aria-hidden="true" /> {batcher.state !== 'idle' ? 'Creando…' : 'Crear'}
+                </button>
+                <button type="button" className="ws-icon-button" aria-label="Cancelar" onClick={() => setBatch(null)}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </span>
+            </div>
+          )}
 
           {order ? (
           <dl className="ws-doc-load__sums">
