@@ -1,0 +1,146 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+/**
+ * SSD-MAIL-001 v0.8 — mass mail to the platform's own lists (D-MAIL-09 A), from its own sending
+ * subdomain and slowly (D-MAIL-10 A), with a one-click unsubscribe that holds for every list
+ * (D-MAIL-11 A).
+ */
+export const MASS_SWEEP_MS = 10_000;
+/** Mails per sweep: 30 a minute at most. */
+export const MASS_BATCH = 5;
+export const LIST_MAX_CONTACTS = 5000;
+export const IMPORT_MAX_BYTES = 1024 * 1024;
+const DAILY_MAX_DEFAULT = 300;
+
+/** The sender, e.g. «Wapsell <hola@novedades.wapsell.com>»; null when not configured. */
+export function massFrom(env: NodeJS.ProcessEnv = process.env): string | null {
+  return env.MASS_MAIL_FROM?.trim() || null;
+}
+
+/** How many mass mails may go out in 24 hours (a new sending domain starts low). */
+export function massDailyMax(env: NodeJS.ProcessEnv = process.env): number {
+  const value = Number(env.MASS_MAIL_DAILY_MAX);
+  return Number.isInteger(value) && value > 0 ? value : DAILY_MAX_DEFAULT;
+}
+
+/** The key that signs unsubscribe links; null when not configured (or too short). */
+export function unsubscribeSecret(env: NodeJS.ProcessEnv = process.env): string | null {
+  const secret = env.MASS_MAIL_UNSUBSCRIBE_SECRET?.trim() ?? '';
+  return secret.length >= 32 ? secret : null;
+}
+
+/**
+ * The customers' site (e.g. https://app.wapsell.com), where the unsubscribe page lives: it needs
+ * no session nor certificate. Its own setting, not FRONTEND_URL, which points to the panel.
+ */
+export function publicSite(env: NodeJS.ProcessEnv = process.env): string | null {
+  const configured = (env.MASS_MAIL_PUBLIC_URL ?? '').trim();
+  if (!configured) return null;
+  try {
+    return new URL(configured).origin;
+  } catch {
+    return null;
+  }
+}
+
+const sign = (email: string, secret: string) =>
+  createHmac('sha256', secret).update(`baja:${email}`).digest('base64url');
+
+/** The unsubscribe link of one address: whoever has it can only unsubscribe that address. */
+export function unsubscribeUrl(site: string, email: string, secret: string): string {
+  const e = Buffer.from(email, 'utf8').toString('base64url');
+  return `${site}/baja?e=${e}&t=${sign(email, secret)}`;
+}
+
+/** The address an unsubscribe link speaks for, or null when it was not signed by us. */
+export function unsubscribeEmail(e: string, t: string, secret: string): string | null {
+  if (!/^[\w-]{1,700}$/.test(e) || !/^[\w-]{43}$/.test(t)) return null;
+  const email = Buffer.from(e, 'base64url').toString('utf8');
+  if (!EMAIL.test(email)) return null;
+  const expected = Buffer.from(sign(email, secret));
+  const given = Buffer.from(t);
+  return expected.length === given.length && timingSafeEqual(expected, given) ? email : null;
+}
+
+const EMAIL =
+  /^[^\s@<>(),;:"]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+export type Contact = { email: string; nombre: string | null };
+
+/** The cells of one line of a CSV (comma, semicolon or tab; quotes allowed). */
+function cells(line: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else if (c === '"') quoted = false;
+      else current += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',' || c === ';' || c === '\t') {
+      out.push(current.trim());
+      current = '';
+    } else current += c;
+  }
+  out.push(current.trim());
+  return out;
+}
+
+/**
+ * People from a CSV or from lines typed by hand: «email» or «email, nombre» (either order; a
+ * header line is skipped). Repeated addresses count once; lines without a valid one are counted.
+ */
+export function parseContacts(text: string): { contactos: Contact[]; invalidas: number } {
+  const seen = new Map<string, Contact>();
+  let invalidas = 0;
+  for (const raw of text.replaceAll('\r', '').split('\n')) {
+    const row = cells(raw).filter((cell) => cell !== '');
+    if (row.length === 0) continue;
+    const at = row.findIndex((cell) => cell.includes('@'));
+    if (at < 0) {
+      if (!/^(e-?mail|correo)/i.test(row.join(' '))) invalidas += 1; // not a header line
+      continue;
+    }
+    const email = row[at].toLowerCase();
+    if (!EMAIL.test(email) || email.length > 320) {
+      invalidas += 1;
+      continue;
+    }
+    const nombre = row.find((cell, i) => i !== at)?.slice(0, 120) ?? null;
+    if (!seen.has(email)) seen.set(email, { email, nombre });
+  }
+  return { contactos: [...seen.values()], invalidas };
+}
+
+const ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+const escapeHtml = (text: string) => text.replaceAll(/[&<>"']/g, (c) => ENTITIES[c] ?? c);
+const NAME_FIELD = /\{\{\s*nombre\s*\}\}/gi;
+
+/** «{{nombre}}» becomes the person's name (escaped in the HTML); empty when there is none. */
+export function personalize(text: string, nombre: string | null, html: boolean): string {
+  const value = nombre?.trim() ?? '';
+  return text.replaceAll(NAME_FIELD, html ? escapeHtml(value) : value);
+}
+
+/** The line every mass mail ends with: why it arrives, and the way out. */
+export function unsubscribeFooter(url: string): { html: string; text: string } {
+  return {
+    html: `<hr><p style="font-size:12px;color:#666666">Recibís este correo porque te anotaste para recibir novedades de Wapsell. <a href="${escapeHtml(url)}">Darme de baja</a></p>`,
+    text: `\n\n--\nRecibís este correo porque te anotaste para recibir novedades de Wapsell.\nPara darte de baja: ${url}`,
+  };
+}
+
+/** RFC 8058 one-click unsubscribe, which Gmail and Yahoo ask of bulk senders. */
+export function unsubscribeHeaders(url: string): Record<string, string> {
+  return { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+}

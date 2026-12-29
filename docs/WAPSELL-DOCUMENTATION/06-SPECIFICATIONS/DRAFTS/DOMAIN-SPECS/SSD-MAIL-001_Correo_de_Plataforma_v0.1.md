@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.7 (plantillas) — sucede a 0.6 |
+| Versión | 0.8 (envíos masivos, parte 5a) — sucede a 0.7 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -25,6 +25,7 @@
 | 0.5 | 2026-12-29 | El Owner pide seguir con la fase 2 («Seguir con fase 2»): borradores, deshacer envío y envío programado (§11.4) |
 | 0.6 | 2026-12-29 | El Owner pide seguir con la fase 3 («Seguir con fase 3»): adjuntar al enviar y reenviar (§11.5) |
 | 0.7 | 2026-12-29 | El Owner pide seguir con la fase 4 («Seguir con fase 4»): plantillas (§11.6) |
+| 0.8 | 2026-12-29 | El Owner decide D-MAIL-09..12 (§11.3) y pide la parte 5a («Empezar parte 5a»): listas, campañas y baja de un clic (§11.7). Las automatizaciones quedan para la parte 5b |
 
 ---
 
@@ -302,7 +303,8 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | **Implementada** (v0.5, §11.4) |
 | 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | **Implementada** (v0.6, §11.5) |
 | 4 | Plantillas | **Implementada** (v0.7, §11.6) |
-| 5 | Envíos masivos y automatizaciones | **PENDIENTE**: necesita las decisiones D-MAIL-09..11 antes de diseñarse |
+| 5a | Envíos masivos: listas, campañas, baja de un clic | **Implementada** (v0.8, §11.7) |
+| 5b | Automatizaciones: bienvenida al entrar, campaña que se repite, serie de correos | **PENDIENTE** (alcance en §11.3) |
 
 ### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
 
@@ -359,12 +361,33 @@ Sin migración: usa `CorreoPlataformaAdjunto` tal como está. Infraestructura: `
 | BR-MAIL-029 | Una plantilla tiene nombre, asunto (opcional) y cuerpo con formato. Es de un solo administrador: solo su dueño la ve, la cambia o la borra (como los buzones, D-MAIL-07 A); la de otro se lee como inexistente |
 | BR-MAIL-030 | El cuerpo se limpia igual que el de un correo (mismo sanitizador, mismo máximo). El nombre no se repite entre las plantillas de un administrador (409). Hasta 100 plantillas por administrador |
 | BR-MAIL-031 | Al redactar un correo nuevo, «Usar plantilla» abre el editor con su asunto y su cuerpo, y la firma del buzón abajo. Reemplaza lo escrito: se elige al empezar. Después es un correo como cualquier otro; cambiar la plantilla no cambia los correos ya escritos |
-| BR-MAIL-032 | Sin variables (como «nombre del cliente»): quedan para los envíos masivos (fase 5, D-MAIL-09..11) |
+| BR-MAIL-032 | Sin variables (como «nombre del cliente»): la única, `{{nombre}}`, existe en las campañas (BR-MAIL-037) |
 | BR-MAIL-033 | Auditoría (solo ids): `PLATFORM_MAIL_TEMPLATE_CREATE`, `PLATFORM_MAIL_TEMPLATE_UPDATE`, `PLATFORM_MAIL_TEMPLATE_DELETE` |
 
 API nueva: `GET`/`POST /platform-admin/correo/plantillas`, `GET`/`PUT`/`DELETE /platform-admin/correo/plantillas/:id`, con la misma puerta que el correo (`PlatformAdminGuard` + `PLATFORM_MAIL`). Pantalla: Plataforma · Correo · Plantillas.
 
 Datos: migración EXPAND `20270104030000_correo_plantillas` (tabla `CorreoPlataformaPlantilla`, única por `(usuarioId, nombre)`). Sin `businessId` ni RLS, como el resto del correo: `db-roles/grants.sql` se la quita a `wapsell_app`. Rollback: borrar la tabla.
+
+### 11.7 Fase 5a: listas, campañas y baja de un clic (EXISTENTE desde v0.8)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-034 | Una lista es de un solo administrador (D-MAIL-07 A) y tiene solo gente que aceptó recibir novedades de Wapsell, cargada a mano o con un CSV (D-MAIL-09 A, D-MAIL-12 A). Nunca datos de clientes ni de usuarios de los negocios. Hasta 5000 personas por lista; una dirección no se repite en la lista; la carga cuenta lo agregado, lo repetido y las líneas sin un correo válido |
+| BR-MAIL-035 | Una campaña es un asunto y un texto (mismo sanitizador que el correo) a una lista. Sale ahora o en un día y hora (hasta un año adelante). Solo se cambia o se borra en borrador; programada, «Frenar» la vuelve a borrador; saliendo, «Frenar» la corta y lo que faltaba queda sin enviar. Una lista con campañas no se borra |
+| BR-MAIL-036 | Cuando le llega la hora, la campaña toma una sola vez a la gente de la lista (sin los dados de baja); lo que cambie la lista después no la toca. Sale de a poco: hasta 5 correos cada 10 segundos y nunca más de `MASS_MAIL_DAILY_MAX` en 24 horas (300 si no se configura). Cada correo se toma antes de mandarse, para que no salga dos veces; uno que quedó a medias más de 10 minutos queda con error y no se reintenta (puede haber llegado) |
+| BR-MAIL-037 | `{{nombre}}` en el asunto o el texto se cambia por el nombre de cada persona (escapado en el HTML), o por nada si no tiene |
+| BR-MAIL-038 | Salen desde `MASS_MAIL_FROM`, una dirección del subdominio de envío `novedades.wapsell.com` (D-MAIL-10 A). Sin remitente, sin clave de baja o sin sitio público configurados, se arman listas y campañas pero no sale nada, y la pantalla lo dice |
+| BR-MAIL-039 | Cada correo masivo termina con por qué llega y un enlace «Darme de baja», y lleva `List-Unsubscribe` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058) (D-MAIL-11 A). El enlace va al sitio de clientes (`MASS_MAIL_PUBLIC_URL/baja`), que no pide sesión ni certificado, y lleva la dirección y una firma HMAC-SHA256 con `MASS_MAIL_UNSUBSCRIBE_SECRET`: sirve solo para dar de baja esa dirección |
+| BR-MAIL-040 | Abrir el enlace solo muestra un botón (los antivirus del correo abren enlaces solos); el botón, o el POST de un clic que mandan Gmail y otros a la misma dirección, da de baja. La baja vale para todas las listas y campañas siguientes, y saca a esa persona de lo que todavía no le salió. Darse de baja dos veces no cambia nada. Los correos de la cuenta (contraseña, invitaciones) siguen llegando |
+| BR-MAIL-041 | Auditoría (solo ids): `PLATFORM_MASS_LIST_CREATE`, `PLATFORM_MASS_LIST_DELETE`, `PLATFORM_MASS_CONTACTS_ADD`, `PLATFORM_MASS_CONTACT_REMOVE`, `PLATFORM_MASS_CAMPAIGN_CREATE`, `PLATFORM_MASS_CAMPAIGN_UPDATE`, `PLATFORM_MASS_CAMPAIGN_DELETE`, `PLATFORM_MASS_CAMPAIGN_SCHEDULE`, `PLATFORM_MASS_CAMPAIGN_CANCEL`. La baja no se audita en el negocio de nadie: queda en `CorreoMasivoBaja` |
+
+API nueva, con la misma puerta que el correo (`PlatformAdminGuard` + `PLATFORM_MAIL`), bajo `/platform-admin/correo/masivos`: `GET estado`; `GET`/`POST listas`; `GET`/`DELETE listas/:id`; `POST listas/:id/contactos`; `DELETE listas/:id/contactos/:contactoId`; `GET`/`POST campanas`; `GET`/`PUT`/`DELETE campanas/:id`; `POST campanas/:id/enviar` (`enviarEn` opcional); `POST campanas/:id/frenar`. Pública: `POST /correo-masivo/baja` `{ e, t }` (la firma es la única llave). Pantallas: Plataforma · Correo · Envíos masivos (listas, una lista, una campaña) y `/baja` en el sitio de clientes.
+
+Configuración (API): `MASS_MAIL_FROM`, `MASS_MAIL_UNSUBSCRIBE_SECRET` (32 caracteres o más), `MASS_MAIL_PUBLIC_URL` (sitio de clientes, no `FRONTEND_URL`, que en producción apunta al panel) y `MASS_MAIL_DAILY_MAX`. Antes de mandar, el subdominio `novedades.wapsell.com` tiene que estar verificado en Resend (registros DNS en Namecheap).
+
+Datos: migración EXPAND `20270105020000_correo_masivo` (tablas `CorreoMasivoLista`, `CorreoMasivoContacto`, `CorreoMasivoBaja`, `CorreoMasivoCampana`, `CorreoMasivoEnvio` y dos enums). Sin `businessId` ni RLS: `db-roles/grants.sql` se las quita a `wapsell_app`. Rollback: borrar las tablas y los enums.
+
+Riesgo: el subdominio de envío protege la reputación de `wapsell.com`, pero la cuenta de Resend es la misma (cuota y suspensión compartidas, R-MAIL-01). Por eso el tope diario y la baja obligatoria.
 
 ### 11.3 Decisiones de la fase 5 (envíos masivos) — DECIDIDAS por el Owner el 2026-12-29
 

@@ -93,6 +93,11 @@ type RoleRow = {
         'CorreoPlataformaAdjunto',
         'CorreoPlataformaDescarte',
         'CorreoPlataformaPlantilla',
+        'CorreoMasivoLista',
+        'CorreoMasivoContacto',
+        'CorreoMasivoBaja',
+        'CorreoMasivoCampana',
+        'CorreoMasivoEnvio',
       ].map(async (table) => {
         await expect(
           app.$queryRawUnsafe(`SELECT count(*)::int AS n FROM "${table}"`),

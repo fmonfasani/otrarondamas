@@ -65,6 +65,11 @@ services:
       PLATFORM_MAIL_DOMAIN: ${PLATFORM_MAIL_DOMAIN:-}
       RESEND_INBOUND_WEBHOOK_SECRET: ${RESEND_INBOUND_WEBHOOK_SECRET:-}
       PLATFORM_MAIL_STORAGE_DIR: /data/legajos/correo-plataforma
+      # SSD-MAIL-001 v0.8: envíos masivos (sin remitente o sin clave, no sale nada).
+      MASS_MAIL_FROM: ${MASS_MAIL_FROM:-}
+      MASS_MAIL_UNSUBSCRIBE_SECRET: ${MASS_MAIL_UNSUBSCRIBE_SECRET:-}
+      MASS_MAIL_PUBLIC_URL: ${MASS_MAIL_PUBLIC_URL:-}
+      MASS_MAIL_DAILY_MAX: ${MASS_MAIL_DAILY_MAX:-}
     volumes:
       - otrarondamas_legajos_data:/data/legajos
     ports:

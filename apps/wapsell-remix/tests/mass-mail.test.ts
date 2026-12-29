@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { campaignMissText, campaignStateText, importText } from '~/utils/mass-mail';
+import { siteOfPage } from '~/services/sitio.server';
+
+const counts = { total: 10, PENDIENTE: 2, ENVIANDO: 0, ENVIADO: 7, ERROR: 0, OMITIDO: 1 };
+const when = (iso: string) => `[${iso}]`;
+
+describe('SSD-MAIL-001 v0.8 — envíos masivos en Plataforma', () => {
+  it('dice dónde está cada campaña', () => {
+    expect(campaignStateText({ estado: 'BORRADOR', programadaPara: null }, when)).toBe('Borrador');
+    expect(campaignStateText({ estado: 'PROGRAMADA', programadaPara: 'x' }, when)).toBe(
+      'Sale el [x]',
+    );
+    expect(
+      campaignStateText({ estado: 'ENVIANDO', programadaPara: null, envios: counts }, when),
+    ).toBe('Saliendo: 7 de 10');
+    expect(
+      campaignStateText({ estado: 'CANCELADA', programadaPara: null, envios: counts }, when),
+    ).toBe('Frenada: salió a 7 de 10');
+  });
+
+  it('cuenta a quién no le llegó', () => {
+    expect(campaignMissText(counts)).toBe('1 sin enviar (se dieron de baja o se frenó)');
+    expect(campaignMissText({ ...counts, OMITIDO: 0 })).toBeNull();
+  });
+
+  it('resume lo que sumó una carga', () => {
+    expect(importText({ agregados: 1, repetidos: 0, invalidas: 0 })).toBe('Agregamos 1 persona.');
+    expect(importText({ agregados: 5, repetidos: 2, invalidas: 1 })).toBe(
+      'Agregamos 5 personas, 2 ya estaban, 1 líneas sin un correo válido.',
+    );
+  });
+
+  it('la baja vive en el sitio de clientes (no pide certificado)', () => {
+    expect(siteOfPage('/baja')).toBe('clientes');
+    expect(siteOfPage('/es/platform-admin/correo/masivos')).toBe('negocios');
+  });
+});

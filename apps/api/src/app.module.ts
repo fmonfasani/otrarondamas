@@ -32,6 +32,7 @@ import { HealthModule } from './health/health.module';
 import { MembershipModule } from './membership/membership.module';
 import { PedidosWapsellModule } from './pedidos-wapsell/pedidos-wapsell.module';
 import { PlatformMailModule } from './platform-mail/platform-mail.module';
+import { MassMailModule } from './mass-mail/mass-mail.module';
 import { MembershipRevocationModule } from './membership/membership-revocation.module';
 import { BusinessContextModule } from './business-context/business-context.module';
 import { MessagingModule } from './messaging/messaging.module';
@@ -91,6 +92,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     MembershipModule,
     PedidosWapsellModule,
     PlatformMailModule,
+    MassMailModule,
     // Identity & Membership: Owner-controlled Membership status transitions.
     MembershipRevocationModule,
     // S-V1-02: context resolution + adapter (no controllers).
