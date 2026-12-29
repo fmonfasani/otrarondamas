@@ -21,7 +21,6 @@ import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { ReverseMovementDto } from './dto/reverse-movement.dto';
 import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -43,7 +42,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
  *
  * Permissions (audit 21/09/2026, see docs/scaffolding-notas.md): the SDD
  * (RF-09) only explicitly restricts 'expenses and withdrawals' — covered
- * by @RequirePermission('caja.gastos') in registerMovement. It does not
+ * by CASH_EXPENSE / CASH_WITHDRAW in registerMovement. It does not
  * ask to restrict viewing the status, opening a shift, viewing the
  * movements of one's own shift, nor counting cash: they are normal
  * operations of any logged-in seller during their shift, with no extra
@@ -96,7 +95,6 @@ export class CashRegisterController {
   // granular permission per type, and creating a new one without a decision
   // on which role holds it would be an unauthorized business rule.
   @CanonicalPermission(CASH_MANUAL_MOVEMENT)
-  @RequirePermission('caja.gastos')
   @Post('movimientos')
   async registerMovement(@Body() dto: RegisterMovementDto, @CurrentUser() user: AuthenticatedUser) {
     return this.cashRegisterService.registerMovement(
@@ -168,7 +166,7 @@ export class CashRegisterController {
     );
   }
 
-  // D-06: no @RequirePermission of its own — the real restriction is in the
+  // D-06: no staff permission of its own — the real restriction is in the
   // credentials of the body (who authorizes), not in who requests. See
   // authorizations.service.ts.
   @CanonicalPermission(AUTHENTICATED)

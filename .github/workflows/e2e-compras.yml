@@ -43,7 +43,6 @@ jobs:
     env:
       GOOGLE_CLIENT_ID: e2e-ci-only-client-id
       GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
-      AUTHZ_ENGINE_MODE: enforce
       E2E_OWNER_EMAIL: dueno-e2e@example.test
       E2E_BASE_URL: http://localhost:3400
     steps:

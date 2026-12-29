@@ -23,7 +23,6 @@ import {
   ReceiveDevolucionDto,
 } from './dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -63,7 +62,6 @@ export class DevolucionClienteController {
     return this.businessContext.resolveCompanyId(context.businessId);
   }
 
-  @RequirePermission('ventas.crear')
   @CanonicalPermission('SALES_CREATE')
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -106,7 +104,6 @@ export class DevolucionClienteController {
     return this.devolucionesService.settings(await this.companyFor(user, 'RETURNS_VIEW'));
   }
 
-  @RequirePermission('orders.authorize_returns')
   @CanonicalPermission('REFUNDS_MANAGE')
   @Put('ajustes')
   @ApiOperation({ summary: 'Change the Business return window (OR-B4-035 rule 4)' })
@@ -125,7 +122,6 @@ export class DevolucionClienteController {
     return this.devolucionesService.get(await this.companyFor(user, 'RETURNS_VIEW'), id);
   }
 
-  @RequirePermission('orders.authorize_returns')
   @CanonicalPermission('REFUNDS_MANAGE')
   @Put(':id/authorize')
   @ApiOperation({ summary: 'Authorize a return' })
@@ -142,7 +138,6 @@ export class DevolucionClienteController {
     );
   }
 
-  @RequirePermission('orders.process_returns')
   @CanonicalPermission('RETURNS_RECEIVE')
   @Put(':id/receive')
   @ApiOperation({ summary: 'Receive the returned products and inspect each one' })
@@ -159,7 +154,6 @@ export class DevolucionClienteController {
     );
   }
 
-  @RequirePermission('payments.process_refunds')
   @CanonicalPermission('PAYMENTS_REFUND')
   @Put(':id/process-refund')
   @ApiOperation({ summary: 'Refund by the method the sale was paid with' })
@@ -176,7 +170,6 @@ export class DevolucionClienteController {
     );
   }
 
-  @RequirePermission('orders.authorize_returns')
   @CanonicalPermission('REFUNDS_MANAGE')
   @Put(':id/cancel')
   @ApiOperation({ summary: 'Cancel a return before its products are received (OR-B4-035)' })
@@ -193,7 +186,6 @@ export class DevolucionClienteController {
     );
   }
 
-  @RequirePermission('orders.process_returns')
   @CanonicalPermission('RETURNS_RECEIVE')
   @Put(':id/reject')
   @ApiOperation({ summary: 'Reject a return after inspecting its products (OR-B4-035)' })
@@ -210,7 +202,6 @@ export class DevolucionClienteController {
     );
   }
 
-  @RequirePermission('payments.process_refunds')
   @CanonicalPermission('PAYMENTS_REFUND')
   @Put(':id/exchange')
   @ApiOperation({ summary: 'Exchange the returned products for others (OR-B4-035 rule 2)' })

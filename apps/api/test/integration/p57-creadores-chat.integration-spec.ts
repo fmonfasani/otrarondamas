@@ -21,7 +21,6 @@ import { deleteMessagingOf, waitPort } from './helpers/store-catalog.fixture';
 describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
   const PORT = '3492';
   const BASE = `http://127.0.0.1:${PORT}`;
-  const enforce = process.env.AUTHZ_ENGINE_MODE === 'enforce';
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: string;

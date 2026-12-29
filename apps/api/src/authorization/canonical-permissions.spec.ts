@@ -2,9 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   ASISTENTE_LOCAL_ALIAS_DEADLINE,
-  CUSTOMER_POLICY,
   HIGH_SENSITIVITY,
-  LEGACY_PERMISSION_MAP,
   LEGACY_ROLE_MAP,
   PERMISSIONS,
   PLATFORM_PERMISSIONS,
@@ -213,38 +211,24 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
     });
   });
 
-  describe('legacy permission codes (AUTH-11)', () => {
-    it('maps every legacy code to canonical permissions or the customer policy', () => {
-      for (const [code, target] of Object.entries(LEGACY_PERMISSION_MAP)) {
-        if (target === CUSTOMER_POLICY) continue;
-        expect({ code, ok: target.length > 0 && target.every(isPermission) }).toEqual({
-          code,
-          ok: true,
-        });
-      }
-    });
-
-    // Guards the transition: a new @RequirePermission / @Authorize code without a canonical
-    // mapping fails here instead of silently escaping the single engine (AUTH-08/AUTH-10).
-    it('has a mapping for every permission code used by a controller decorator', () => {
+  describe('retired legacy decorators (#161 stage 5)', () => {
+    // The single engine decides from @CanonicalPermission alone. A legacy decorator coming back
+    // would look like authorization but restrict nothing: it fails here.
+    it('no source file uses @RequirePermission or @Authorize any more', () => {
       const root = path.join(process.cwd(), 'src');
-      const codes = new Set<string>();
+      const found: string[] = [];
       const walk = (dir: string) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const full = path.join(dir, entry.name);
           if (entry.isDirectory()) walk(full);
           else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) {
             const source = fs.readFileSync(full, 'utf8');
-            for (const m of source.matchAll(/@(?:RequirePermission|Authorize)\('([^']+)'\)/g)) {
-              codes.add(m[1]);
-            }
+            if (/@(?:RequirePermission|Authorize)\(/.test(source)) found.push(full);
           }
         }
       };
       walk(root);
-      expect(codes.size).toBeGreaterThan(0);
-      const unmapped = [...codes].filter((c) => !(c in LEGACY_PERMISSION_MAP));
-      expect(unmapped).toEqual([]);
+      expect(found).toEqual([]);
     });
   });
 });

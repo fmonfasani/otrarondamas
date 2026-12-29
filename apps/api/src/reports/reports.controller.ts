@@ -1,7 +1,6 @@
 import { Controller, ForbiddenException, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
@@ -22,7 +21,6 @@ export class ReportsController {
     private readonly businessContext: BusinessContextService,
   ) {}
 
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   @Get('resumen')
   @ApiOperation({ summary: 'What the Business sold in a period, net of returns (OR-B4-036)' })

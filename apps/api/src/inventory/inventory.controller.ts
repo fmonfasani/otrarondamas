@@ -15,7 +15,6 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { InventoryService } from './inventory.service';
@@ -110,7 +109,6 @@ export class InventoryController {
   // INV-AJ-01/02/03/04: manual adjustment on a specific batch. Protected
   // with the inventario.ajustes permission, which already existed in the seed
   // before this phase (see docs/scaffolding-notas.md section 16).
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post('ajustes')
   @HttpCode(HttpStatus.CREATED)
@@ -127,14 +125,12 @@ export class InventoryController {
 
   // OR-B4-046 D8: the opening stock. The sheet lists the active products that can still take one
   // (no sale, purchase, adjustment or count yet), with their cost.
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Get('carga-inicial')
   async openingSheet(@CurrentUser() user: AuthenticatedUser, @Query('search') search?: string) {
     return this.stockEntries.openingSheet(await this.resolveCompanyIdFromContext(user), search);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post('carga-inicial')
   @HttpCode(HttpStatus.CREATED)
@@ -148,7 +144,6 @@ export class InventoryController {
 
   // OR-B4-046 D8: the physical count. The sheet shows the stock to count against (lot by lot for
   // products that control expiry); the count sets the stock to what was counted.
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Get('conteo')
   async countSheet(
@@ -163,7 +158,6 @@ export class InventoryController {
     );
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post('conteos')
   @HttpCode(HttpStatus.CREATED)
@@ -189,7 +183,6 @@ export class InventoryController {
     return this.inventoryService.settingsOf(await this.resolveCompanyIdFromContext(user));
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Put('configuracion')
   async updateSettings(

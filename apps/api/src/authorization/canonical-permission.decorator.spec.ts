@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import {
   CANONICAL_PERMISSION_KEY,
   CanonicalPermission,
@@ -95,22 +93,20 @@ describe('@CanonicalPermission (#161 stage 3, #168)', () => {
 
     it('requires ALL declared permissions', () => {
       const declared = ['CATALOG_MANAGE', 'PRICING_CHANGE'] as const;
-      expect(
-        evaluate({ code: 'productos.gestionar', legacyRole: 'OWNER', active, declared }).decision,
-      ).toBe('ALLOW');
+      expect(evaluate({ legacyRole: 'OWNER', active, declared }).decision).toBe('ALLOW');
       // A role without PRICING_CHANGE is denied even though it holds CATALOG_MANAGE.
-      expect(
-        evaluate({ code: 'productos.gestionar', legacyRole: 'ASISTENTE_LOCAL', active, declared }),
-      ).toMatchObject({ decision: 'DENY', reason: 'ROLE_LACKS_PERMISSION', ambiguous: false });
+      expect(evaluate({ legacyRole: 'ASISTENTE_LOCAL', active, declared })).toMatchObject({
+        decision: 'DENY',
+        reason: 'ROLE_LACKS_PERMISSION',
+      });
     });
 
-    it('uses the declaration instead of the coarse legacy translation', () => {
+    it('resolves body-dependent declarations', () => {
       const confirm = byBodyValue('estado', { CONFIRMADO: 'ORDER_CONFIRM' }, 'ORDERS_MANAGE');
       const cancel = 'ORDER_CANCEL' as const;
       // Vendedor (ASISTENTE_LOCAL): confirms orders, does not cancel them (OR-B4-024).
       expect(
         evaluate({
-          code: 'pedidos.gestionar',
           legacyRole: 'ASISTENTE_LOCAL',
           active,
           declared: confirm,
@@ -119,7 +115,6 @@ describe('@CanonicalPermission (#161 stage 3, #168)', () => {
       ).toBe('ALLOW');
       expect(
         evaluate({
-          code: 'pedidos.gestionar',
           legacyRole: 'ASISTENTE_LOCAL',
           active,
           declared: cancel,
@@ -128,7 +123,7 @@ describe('@CanonicalPermission (#161 stage 3, #168)', () => {
     });
 
     it('handles policy markers and fails closed when nothing is declared (AUTH-10)', () => {
-      const base = { code: '', legacyRole: 'ASISTENTE_LOCAL', active };
+      const base = { legacyRole: 'ASISTENTE_LOCAL', active, declared: undefined };
       expect(evaluate({ ...base, declared: 'AUTHENTICATED' })).toMatchObject({
         decision: 'ALLOW',
         reason: 'SELF_SERVICE',
@@ -144,7 +139,6 @@ describe('@CanonicalPermission (#161 stage 3, #168)', () => {
       });
       expect(evaluate({ ...base, declared: 'CUSTOMER_POLICY' }).decision).toBe('NOT_APPLICABLE');
       expect(evaluate(base)).toMatchObject({ decision: 'DENY', reason: 'UNDECLARED' });
-      // A catalogue permission on an endpoint without legacy code is evaluated by role.
       expect(evaluate({ ...base, declared: 'CUSTOMERS_VIEW' }).decision).toBe('ALLOW');
       expect(evaluate({ ...base, legacyRole: 'OWNER', declared: 'USERS_VIEW' }).decision).toBe(
         'ALLOW',
@@ -154,42 +148,11 @@ describe('@CanonicalPermission (#161 stage 3, #168)', () => {
     it('fails closed on a declaration that is not a catalogue permission', () => {
       expect(
         evaluate({
-          code: 'ventas.crear',
           legacyRole: 'OWNER',
           active,
           declared: 'ventas.crear' as never,
         }),
       ).toMatchObject({ decision: 'DENY', reason: 'UNKNOWN_CODE' });
     });
-  });
-
-  // Every endpoint with a legacy decorator must declare its canonical permission on an
-  // adjacent line, so stage 3 covers the whole legacy surface and new endpoints cannot skip
-  // it. (In the Cash controller it goes above: CH-02 pins `@RequirePermission` + `@Post`.)
-  it('is declared right after every legacy @RequirePermission / @Authorize', () => {
-    const root = path.join(process.cwd(), 'src');
-    const legacy = /^\s*@(RequirePermission|Authorize)\('[^']+'\)\s*$/;
-    const missing: string[] = [];
-    let seen = 0;
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) {
-          const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
-          lines.forEach((line, i) => {
-            if (!legacy.test(line)) return;
-            seen += 1;
-            const canonical = /^\s*@CanonicalPermission\(/;
-            if (!canonical.test(lines[i + 1] ?? '') && !canonical.test(lines[i - 1] ?? '')) {
-              missing.push(`${path.relative(root, full)}:${i + 1}`);
-            }
-          });
-        }
-      }
-    };
-    walk(root);
-    expect(seen).toBeGreaterThan(50);
-    expect(missing).toEqual([]);
   });
 });

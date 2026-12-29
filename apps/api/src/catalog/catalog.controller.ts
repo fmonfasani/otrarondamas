@@ -24,7 +24,6 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -178,7 +177,6 @@ export class CatalogController {
   }
 
   /** DOC-V04: «Listo»: the product leaves «Nuevos para revisar» (published or not). */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post(':id/revisado')
   @HttpCode(200)
@@ -246,7 +244,6 @@ export class CatalogController {
     });
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
   @Post()
   async createProduct(@Body() dto: CreateProductDto, @CurrentUser() user: AuthenticatedUser) {
@@ -259,7 +256,6 @@ export class CatalogController {
    * SSD-CAT-ALTA-001 — the product with its code, QR and attributes in one go (BR-ALTA-009),
    * with the rules of the create above (BR-ALTA-001). The photo travels apart, afterwards.
    */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
   @Post('alta-rapida')
   async quickCreate(@Body() dto: QuickCreateDto, @CurrentUser() user: AuthenticatedUser) {
@@ -320,7 +316,6 @@ export class CatalogController {
    * SSD-CAT-ALTA-001 §24 — the code read in the quick create: the product that already has it, or
    * what the published base catalogs know about it (D-ALTA-04 A). Nothing is saved (BR-ALTA-002).
    */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
   @Get('alta-rapida/codigo/:codigo')
   async quickCodeLookup(@Param('codigo') codigo: string, @CurrentUser() user: AuthenticatedUser) {
@@ -487,7 +482,6 @@ export class CatalogController {
     }
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(PRODUCT_UPDATE)
   @Patch(':id')
   async updateProduct(
@@ -558,7 +552,6 @@ export class CatalogController {
    * Products already in the asked state are left alone, and each one that changes goes to the
    * audit trail. The ones Wapsell suspended are not published: `suspendidos` says how many.
    */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('publicacion')
   @HttpCode(200)
@@ -619,7 +612,6 @@ export class CatalogController {
    * a person applies it (the price changes, recorded like any price change) or keeps the current
    * price (the suggestion is dropped, and that is recorded too).
    */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('PRICING_CHANGE')
   @Post(':id/precio-sugerido')
   @HttpCode(200)
@@ -671,7 +663,6 @@ export class CatalogController {
   }
 
   /** Adds a photo (JPG, PNG or WebP, up to 5 MB, up to 5 per product). */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post(':id/fotos')
   // A little above the limit, so a slightly bigger photo gets the Business's own message.
@@ -687,7 +678,6 @@ export class CatalogController {
   }
 
   /** Puts the given photos first, in that order. */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Patch(':id/fotos/orden')
   async reorderPhotos(
@@ -698,7 +688,6 @@ export class CatalogController {
     return this.photos.reorder(await this.resolveCompanyIdFromContext(user), user.id, id, dto.ids);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Delete(':id/fotos/:fotoId')
   async removePhoto(

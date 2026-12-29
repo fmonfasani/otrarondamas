@@ -21,7 +21,6 @@ import { QuoteSaleDto } from './dto/quote-sale.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 import { UpdateSalesSettingsDto } from './dto/update-sales-settings.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
@@ -60,7 +59,6 @@ export class SalesController {
   // Inc-2 (RF-VTA-09, RF-VTA-10): preliminary quote without creating the
   // sale. The frontend calls it 300 ms after the last change in the cart to
   // show the exact total computed with Prisma.Decimal on the server.
-  @RequirePermission('ventas.crear')
   @CanonicalPermission('SALES_CREATE')
   @Post('cotizacion')
   @HttpCode(HttpStatus.OK)
@@ -68,7 +66,6 @@ export class SalesController {
     return this.salesService.quote(dto, await this.resolveCompanyIdFromContext(user));
   }
 
-  @RequirePermission('ventas.crear')
   @CanonicalPermission('SALES_CREATE')
   @Post()
   async create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthenticatedUser) {
@@ -88,7 +85,6 @@ export class SalesController {
   }
 
   // D-SAL-06: the business's sales settings (the manual-discount cap). Routes before ':id'.
-  @RequirePermission('ventas.ver')
   @CanonicalPermission('SALES_VIEW')
   @Get('configuracion')
   async getSettings(@CurrentUser() user: AuthenticatedUser) {
@@ -109,7 +105,6 @@ export class SalesController {
   }
 
   // D-SAL-02: void a counter sale the same day, with a reason.
-  @RequirePermission('ventas.anular')
   @CanonicalPermission('SALES_CANCEL')
   @Post(':id/anular')
   @HttpCode(HttpStatus.OK)
@@ -126,21 +121,18 @@ export class SalesController {
     );
   }
 
-  @RequirePermission('ventas.ver')
   @CanonicalPermission('SALES_VIEW')
   @Get()
   async findAll(@Query() dto: ListSalesDto, @CurrentUser() user: AuthenticatedUser) {
     return this.salesService.findAll(await this.resolveCompanyIdFromContext(user), dto);
   }
 
-  @RequirePermission('ventas.ver')
   @CanonicalPermission('SALES_VIEW')
   @Get(':id')
   async findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.salesService.findOne(id, await this.resolveCompanyIdFromContext(user));
   }
 
-  @RequirePermission('ventas.ver')
   @CanonicalPermission('SALES_VIEW')
   @Get(':id/comprobante')
   async getReceipt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {

@@ -14,7 +14,6 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -53,7 +52,6 @@ export class InventorySessionsController {
     return this.sessions.list(await this.companyOf(user), { estado, pagina: page(pagina) });
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -70,7 +68,6 @@ export class InventorySessionsController {
     return this.sessions.get(await this.companyOf(user), sesionId);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post(':sesionId/lecturas')
   @HttpCode(HttpStatus.CREATED)
@@ -82,7 +79,6 @@ export class InventorySessionsController {
     return this.sessions.scan(await this.companyOf(user), sesionId, user.id, dto);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Patch(':sesionId/conteos/:conteoId')
   async correct(
@@ -94,7 +90,6 @@ export class InventorySessionsController {
     return this.sessions.correct(await this.companyOf(user), sesionId, conteoId, user.id, dto);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post(':sesionId/cerrar')
   @HttpCode(HttpStatus.OK)
@@ -105,7 +100,6 @@ export class InventorySessionsController {
     return this.sessions.close(await this.companyOf(user), sesionId, user.id);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post(':sesionId/reabrir')
   @HttpCode(HttpStatus.OK)
@@ -116,7 +110,6 @@ export class InventorySessionsController {
     return this.sessions.reopen(await this.companyOf(user), sesionId, user.id);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post(':sesionId/anular')
   @HttpCode(HttpStatus.OK)
@@ -136,7 +129,6 @@ export class InventorySessionsController {
     return this.sessions.reconciliation(await this.companyOf(user), sesionId);
   }
 
-  @RequirePermission('inventario.ajustes')
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post(':sesionId/aprobar')
   @HttpCode(HttpStatus.OK)

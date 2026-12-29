@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 
 // RF-09: 'expenses and withdrawals only by the owner or authorized users'
-// (protected with @RequirePermission('caja.gastos') in the controller, see
+// (protected with CASH_EXPENSE / CASH_WITHDRAW in the controller, see
 // cash-register.controller.ts). This endpoint is for MANUAL movements —
 // 'Venta' type movements are generated automatically by the system from
 // payments.service.ts, they are not entered by hand here.

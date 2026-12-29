@@ -127,7 +127,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     BusinessRolesShadow,
     // Global guards, in this order: authentication first (populates
     // request.user from the JWT), then permission authorization
-    // (@RequirePermission, reads the already populated request.user). See
+    // (@CanonicalPermission, reads the already populated request.user). See
     // the comment in jwt-auth.guard.ts on why this has to be global and not
     // a per-controller @UseGuards.
     { provide: APP_GUARD, useClass: JwtAuthGuard },

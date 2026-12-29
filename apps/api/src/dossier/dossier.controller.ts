@@ -23,7 +23,6 @@ import { RejectDossierDto } from './dto/reject-dossier.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ExtractBusinessContext } from '../business-context/extract-business-context.decorator';
 import { BusinessContextGuard } from '../business-context/business-context.guard';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
@@ -34,7 +33,7 @@ import {
 
 /**
  * RF-17 (docs/spec-login-roles.md): own dossier (self-service, without
- * @RequirePermission — any authenticated Usuario, whatever their dossier
+ * a staff permission — any authenticated Usuario, whatever their dossier
  * status, can view/complete their own) + approval endpoints for the owner
  * (protected with usuarios.gestionar, the same permission that already
  * governs account creation/management in the panel).
@@ -110,7 +109,6 @@ export class DossierController {
    * not list OWNER (never has a pending dossier to review) nor already
    * APROBADA accounts.
    */
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Get('pendientes')
   @UseGuards(BusinessContextGuard)
@@ -135,7 +133,6 @@ export class DossierController {
    * approval, so as not to blindly approve an account with half-filled
    * data.
    */
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Patch(':usuarioId/aprobar')
   @UseGuards(BusinessContextGuard)
@@ -192,7 +189,6 @@ export class DossierController {
    * OR-B4-060 — the Owner sends a pending dossier back with a reason. The person keeps not
    * operating, sees the reason in Mi legajo, and correcting anything sends it again.
    */
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Patch(':usuarioId/rechazar')
   @UseGuards(BusinessContextGuard)
@@ -242,7 +238,6 @@ export class DossierController {
    * multi-company isolation of Legajo/DocumentoLegajo is inherited through
    * Usuario, they have no direct empresaId, see company-scope.extension.ts).
    */
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Get('documentos/:documentoId/descargar')
   @UseGuards(BusinessContextGuard)

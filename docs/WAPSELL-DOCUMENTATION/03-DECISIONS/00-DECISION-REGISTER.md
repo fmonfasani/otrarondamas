@@ -1538,6 +1538,23 @@ How it is built (engineering choices within that ruling):
 - From the console Wapsell can suspend a reported customer: they cannot write to any store, and can still buy.
 - This entry does not prove implementation.
 
+### OR-B4-068 — Authorization stage 5: retire the legacy permission code, keep its tables — 2026-12-29
+
+**Status:** APPROVED — OWNER RULING (the separate decision that Authorization spec §5.3 stage 5 and OR-B4-001 ask for).
+Asked: "Etapa 5 del #161: retirar el sistema viejo de permisos, que desde el 11/11 ya no decide nada. ¿Hasta dónde lo
+retiro?". Answer: "Solo el código (Recomendado)", whose stated consequence was: "Saco el modo shadow, la lógica vieja de los
+dos guards y los @RequirePermission/@Authorize. Las tablas viejas quedan en la base sin usarse y no hay migración. Se pierde
+la vuelta atrás por variable: si algo sale mal, se vuelve a la imagen anterior."
+
+What it means (engineering choices within that ruling):
+
+- The role matrix (`@CanonicalPermission` → `authorization-engine.ts`) is the only authorization decider.
+  `AUTHZ_ENGINE_MODE` no longer exists; rollback is the previous image (`05a-AUTHORIZATION-CUTOVER-PLAN.md` §5).
+- `UsuarioPermiso`, `Permiso`, `RoleTemplate`, `RoleGrant`, `CapabilityGrant` and their peers stay in the schema, unread by
+  any guard. Dropping them needs its own decision and migration.
+- Not part of it: the Business role rows of OR-B4-060 (`RolNegocio`), which keep their shadow comparison.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

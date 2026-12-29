@@ -41,7 +41,7 @@ export class AuthGoogleService {
    * ⚠️ SECURITY TODO (pre-existing, not introduced here, but aggravated
    * by this automatic sign-up — detected in the audit prior to this
    * push): cash-register.controller.ts exposes `estado`, `apertura`,
-   * `listarMovimientos`, `arqueo` and `cierre` without @RequirePermission,
+   * `listarMovimientos`, `arqueo` and `cierre` without a staff permission,
    * it only requires being logged in. A user just created by Google
    * (permisos = []) can open/close the real cash register right now.
    * Before, every sign-up went through a human with usuarios.gestionar;

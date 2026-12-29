@@ -1,234 +1,115 @@
-import { Logger } from '@nestjs/common';
-import { LEGACY_PERMISSION_MAP } from './canonical-permissions';
-import {
-  DEFAULT_AUTHZ_ENGINE_MODE,
-  authzEngineMode,
-  capabilitiesForRole,
-  decide,
-  evaluate,
-  shadowCompare,
-  translateCode,
-} from './authorization-engine';
+import { PERMISSIONS } from './canonical-permissions';
+import { evaluate } from './authorization-engine';
+import { ORDER_STATUS_CHANGE } from './canonical-permission.decorator';
 
-describe('canonical authorization engine (#161 stage 2)', () => {
-  describe('translateCode', () => {
-    it('accepts canonical permissions and legacy codes, and returns undefined for unknown codes', () => {
-      expect(translateCode('SALES_CREATE')).toEqual(['SALES_CREATE']);
-      expect(translateCode('ventas.crear')).toEqual(['SALES_CREATE']);
-      expect(translateCode('customers.request_return')).toBe('CUSTOMER_POLICY');
-      expect(translateCode('does.not.exist')).toBeUndefined();
-      expect(translateCode('constructor')).toBeUndefined();
+describe('canonical authorization engine (#161, single decider)', () => {
+  const active = true;
+
+  it('allows by role through the approved matrix', () => {
+    expect(evaluate({ declared: 'SALES_CREATE', legacyRole: 'OWNER', active })).toMatchObject({
+      decision: 'ALLOW',
+      canonicalRole: 'OWNER',
+      reason: 'ROLE_HAS_PERMISSION',
+      required: ['SALES_CREATE'],
     });
+    expect(
+      evaluate({ declared: 'CASH_EXPENSE', legacyRole: 'ASISTENTE_LOCAL', active }),
+    ).toMatchObject({ decision: 'ALLOW', canonicalRole: 'VENDEDOR' });
   });
 
-  describe('evaluate', () => {
-    const active = true;
-
-    it('allows by role through the approved matrix', () => {
-      expect(evaluate({ code: 'ventas.crear', legacyRole: 'OWNER', active })).toMatchObject({
-        decision: 'ALLOW',
-        canonicalRole: 'OWNER',
-        reason: 'ROLE_HAS_PERMISSION',
-      });
-      expect(
-        evaluate({ code: 'caja.gastos', legacyRole: 'ASISTENTE_LOCAL', active }),
-      ).toMatchObject({
-        decision: 'ALLOW',
-        canonicalRole: 'VENDEDOR',
-      });
-    });
-
-    it('denies what the role does not hold', () => {
-      expect(
-        evaluate({ code: 'precios.cambiar', legacyRole: 'ASISTENTE_LOCAL', active }),
-      ).toMatchObject({
-        decision: 'DENY',
-        reason: 'ROLE_LACKS_PERMISSION',
-      });
-    });
-
-    it('fails closed for unknown codes, unknown roles, non-Membership roles and inactive principals', () => {
-      expect(evaluate({ code: 'nope', legacyRole: 'OWNER', active }).reason).toBe('UNKNOWN_CODE');
-      expect(evaluate({ code: 'ventas.crear', legacyRole: 'SUPERUSER', active }).reason).toBe(
-        'UNKNOWN_ROLE',
-      );
-      expect(evaluate({ code: 'ventas.crear', legacyRole: undefined, active }).reason).toBe(
-        'UNKNOWN_ROLE',
-      );
-      expect(evaluate({ code: 'ventas.crear', legacyRole: 'PROVEEDOR', active }).reason).toBe(
-        'NOT_A_MEMBERSHIP_ROLE',
-      );
-      expect(evaluate({ code: 'ventas.crear', legacyRole: 'OWNER', active: false }).reason).toBe(
-        'INACTIVE',
-      );
-      for (const input of [
-        { code: 'nope', legacyRole: 'OWNER', active },
-        { code: 'ventas.crear', legacyRole: 'SUPERUSER', active },
-        { code: 'ventas.crear', legacyRole: 'REPARTIDOR', active },
-        { code: 'ventas.crear', legacyRole: 'OWNER', active: false },
-      ]) {
-        expect(evaluate(input).decision).toBe('DENY');
-      }
-    });
-
-    it('flags codes that covered several operations as ambiguous (split per endpoint in stage 3)', () => {
-      const result = evaluate({ code: 'pedidos.gestionar', legacyRole: 'ASISTENTE_LOCAL', active });
-      expect(result).toMatchObject({ decision: 'ALLOW', ambiguous: true });
-      expect(result.required).toEqual(['ORDERS_MANAGE', 'ORDER_CONFIRM', 'ORDER_CANCEL']);
-    });
-
-    it('does not decide customer-facing policies', () => {
-      expect(
-        evaluate({ code: 'customers.request_return', legacyRole: null, active }).decision,
-      ).toBe('NOT_APPLICABLE');
-    });
-
-    it('lets the Owner pass every staff legacy code', () => {
-      for (const [code, target] of Object.entries(LEGACY_PERMISSION_MAP)) {
-        if (target === 'CUSTOMER_POLICY') continue;
-        expect({
-          code,
-          decision: evaluate({ code, legacyRole: 'OWNER', active }).decision,
-        }).toEqual({
-          code,
-          decision: 'ALLOW',
-        });
-      }
-    });
+  it('denies what the role does not hold', () => {
+    expect(
+      evaluate({ declared: 'PRICING_CHANGE', legacyRole: 'ASISTENTE_LOCAL', active }),
+    ).toMatchObject({ decision: 'DENY', reason: 'ROLE_LACKS_PERMISSION' });
   });
 
-  describe('shadowCompare', () => {
-    let warn: jest.SpyInstance;
-    beforeEach(() => {
-      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    });
-    afterEach(() => warn.mockRestore());
-
-    const base = { source: 'RequirePermission' as const, principalId: 'u-1', active: true };
-
-    it('logs a structured divergence without personal data', () => {
-      shadowCompare({ ...base, code: 'ventas.crear', legacyRole: 'OWNER', legacyAllowed: false });
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(String(warn.mock.calls[0][0]))).toEqual({
-        event: 'authz.shadow.divergence',
-        source: 'RequirePermission',
-        code: 'ventas.crear',
-        principalId: 'u-1',
-        legacyRole: 'OWNER',
-        canonicalRole: 'OWNER',
-        legacy: 'DENY',
-        canonical: 'ALLOW',
-        reason: 'ROLE_HAS_PERMISSION',
-        declared: false,
-        required: ['SALES_CREATE'],
-        ambiguous: false,
-      });
-    });
-
-    it('stays silent when the decisions agree or the code is a customer policy', () => {
-      shadowCompare({ ...base, code: 'ventas.crear', legacyRole: 'OWNER', legacyAllowed: true });
-      shadowCompare({
-        ...base,
-        code: 'customers.request_return',
-        legacyRole: null,
-        legacyAllowed: false,
-      });
-      expect(warn).not.toHaveBeenCalled();
-    });
-
-    it('never throws, even if logging fails', () => {
-      warn.mockImplementation(() => {
-        throw new Error('logger down');
-      });
-      expect(() =>
-        shadowCompare({ ...base, code: 'ventas.crear', legacyRole: 'OWNER', legacyAllowed: false }),
-      ).not.toThrow();
-    });
-  });
-
-  // Cut-over switch (OR-B4-026).
-  describe('authzEngineMode / decide', () => {
-    let warn: jest.SpyInstance;
-    beforeEach(() => {
-      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    });
-    afterEach(() => warn.mockRestore());
-
-    const base = { source: 'RequirePermission' as const, principalId: 'u-1', active: true };
-
-    it('defaults to enforce since the cut-over (OR-B4-026) and accepts only shadow / enforce', () => {
-      expect(DEFAULT_AUTHZ_ENGINE_MODE).toBe('enforce');
-      expect(authzEngineMode({})).toBe('enforce');
-      expect(authzEngineMode({ AUTHZ_ENGINE_MODE: ' Shadow ' })).toBe('shadow');
-      expect(authzEngineMode({ AUTHZ_ENGINE_MODE: 'enforce' })).toBe('enforce');
-      expect(authzEngineMode({ AUTHZ_ENGINE_MODE: 'off' })).toBe('enforce');
-    });
-
-    it('returns the legacy outcome in shadow mode and the canonical one in enforce mode', () => {
-      const ownerWithoutAssignment = {
-        ...base,
-        code: 'ventas.crear',
-        legacyRole: 'OWNER',
-        legacyAllowed: false,
-      };
-      expect(decide(ownerWithoutAssignment, 'shadow').allowed).toBe(false);
-      expect(decide(ownerWithoutAssignment, 'enforce').allowed).toBe(true);
-
-      const vendedorWithPricing = {
-        ...base,
-        code: 'precios.cambiar',
+  it('requires all the declared permissions', () => {
+    expect(
+      evaluate({
+        declared: ['SALES_CREATE', 'PRICING_CHANGE'],
         legacyRole: 'ASISTENTE_LOCAL',
-        legacyAllowed: true,
-      };
-      expect(decide(vendedorWithPricing, 'shadow').allowed).toBe(true);
-      expect(decide(vendedorWithPricing, 'enforce').allowed).toBe(false);
-    });
-
-    it('logs the enforce divergence under its own event', () => {
-      decide(
-        { ...base, code: 'ventas.crear', legacyRole: 'OWNER', legacyAllowed: false },
-        'enforce',
-      );
-      expect(JSON.parse(String(warn.mock.calls[0][0]))).toMatchObject({
-        event: 'authz.enforce.divergence',
-        legacy: 'DENY',
-        canonical: 'ALLOW',
-      });
-    });
-
-    it('keeps the legacy outcome for policies other guards decide', () => {
-      const customer = { ...base, code: 'customers.request_return', legacyRole: null };
-      expect(decide({ ...customer, legacyAllowed: true }, 'enforce').allowed).toBe(true);
-      expect(decide({ ...customer, legacyAllowed: false }, 'enforce').allowed).toBe(false);
-    });
-
-    it('fails closed in enforce mode when the evaluation breaks', () => {
-      const broken = {
-        ...base,
-        code: '',
-        legacyRole: 'OWNER',
-        legacyAllowed: true,
-        declared: () => {
-          throw new Error('boom');
-        },
-      };
-      expect(decide(broken, 'enforce').allowed).toBe(false);
-      expect(decide(broken, 'shadow').allowed).toBe(true);
-    });
+        active,
+      }).decision,
+    ).toBe('DENY');
+    expect(
+      evaluate({ declared: ['SALES_CREATE', 'PRICING_CHANGE'], legacyRole: 'OWNER', active })
+        .decision,
+    ).toBe('ALLOW');
   });
 
-  describe('capabilitiesForRole', () => {
-    it('lists canonical permissions and the legacy codes the role satisfies', () => {
-      const owner = capabilitiesForRole('OWNER');
-      expect(owner).toEqual(expect.arrayContaining(['AUDIT_VIEW_ALL', 'audit.leer_otros']));
-      const vendedor = capabilitiesForRole('ASISTENTE_LOCAL');
-      expect(vendedor).toEqual(
-        expect.arrayContaining(['AUDIT_VIEW_OWN', 'audit.leer', 'ventas.crear']),
-      );
-      expect(vendedor).not.toContain('audit.leer_otros');
-      expect(vendedor).not.toContain('precios.cambiar');
-      expect(capabilitiesForRole('PROVEEDOR')).toEqual([]);
-      expect(capabilitiesForRole(undefined)).toEqual([]);
+  it('resolves body-dependent declarations (#168)', () => {
+    const vendedor = (estado: string) =>
+      evaluate({
+        declared: ORDER_STATUS_CHANGE,
+        legacyRole: 'ASISTENTE_LOCAL',
+        active,
+        request: { body: { estado } },
+      });
+    expect(vendedor('CONFIRMADO')).toMatchObject({
+      decision: 'ALLOW',
+      required: ['ORDER_CONFIRM'],
     });
+    expect(vendedor('CANCELADO')).toMatchObject({ decision: 'DENY', required: ['ORDER_CANCEL'] });
+  });
+
+  it('fails closed for undeclared endpoints, unknown permissions, unknown and non-Membership roles and inactive principals', () => {
+    expect(evaluate({ declared: undefined, legacyRole: 'OWNER', active }).reason).toBe(
+      'UNDECLARED',
+    );
+    expect(
+      evaluate({ declared: 'ventas.crear' as never, legacyRole: 'OWNER', active }).reason,
+    ).toBe('UNKNOWN_CODE');
+    expect(evaluate({ declared: [], legacyRole: 'OWNER', active }).reason).toBe('UNKNOWN_CODE');
+    expect(evaluate({ declared: 'SALES_CREATE', legacyRole: 'SUPERUSER', active }).reason).toBe(
+      'UNKNOWN_ROLE',
+    );
+    expect(evaluate({ declared: 'SALES_CREATE', legacyRole: undefined, active }).reason).toBe(
+      'UNKNOWN_ROLE',
+    );
+    expect(evaluate({ declared: 'SALES_CREATE', legacyRole: 'PROVEEDOR', active }).reason).toBe(
+      'NOT_A_MEMBERSHIP_ROLE',
+    );
+    expect(evaluate({ declared: 'SALES_CREATE', legacyRole: 'OWNER', active: false }).reason).toBe(
+      'INACTIVE',
+    );
+    for (const input of [
+      { declared: undefined, legacyRole: 'OWNER', active },
+      { declared: 'nope' as never, legacyRole: 'OWNER', active },
+      { declared: 'SALES_CREATE' as const, legacyRole: 'SUPERUSER', active },
+      { declared: 'SALES_CREATE' as const, legacyRole: 'REPARTIDOR', active },
+      { declared: 'SALES_CREATE' as const, legacyRole: 'OWNER', active: false },
+    ]) {
+      expect(evaluate(input).decision).toBe('DENY');
+    }
+  });
+
+  it('allows self-service to an active principal only', () => {
+    expect(evaluate({ declared: 'AUTHENTICATED', legacyRole: 'PROVEEDOR', active })).toMatchObject({
+      decision: 'ALLOW',
+      reason: 'SELF_SERVICE',
+    });
+    expect(
+      evaluate({ declared: 'AUTHENTICATED', legacyRole: 'OWNER', active: false }).decision,
+    ).toBe('DENY');
+  });
+
+  it('does not decide customer, provider-webhook or platform policies', () => {
+    expect(evaluate({ declared: 'CUSTOMER_POLICY', legacyRole: null, active })).toMatchObject({
+      decision: 'NOT_APPLICABLE',
+      reason: 'CUSTOMER_POLICY',
+    });
+    expect(evaluate({ declared: 'PROVIDER_WEBHOOK', legacyRole: null, active }).reason).toBe(
+      'PROVIDER_WEBHOOK',
+    );
+    expect(
+      evaluate({ declared: 'PLATFORM_BUSINESSES_VIEW', legacyRole: 'OWNER', active }).reason,
+    ).toBe('PLATFORM_POLICY');
+  });
+
+  it('lets the Owner pass every Business permission of the catalogue', () => {
+    const denied = PERMISSIONS.filter(
+      (declared) => evaluate({ declared, legacyRole: 'OWNER', active }).decision !== 'ALLOW',
+    );
+    expect(denied).toEqual([]);
   });
 });

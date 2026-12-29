@@ -3,10 +3,9 @@
  * (docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/SPECIALIZED/05-AUTHORIZATION-SPEC.md v0.2,
  * Owner Ruling OR-B4-024; backlog #161).
  *
- * The approved catalogue, Role → Permission matrix and legacy mapping as typed data. Since
- * the cut-over (OR-B4-026) the authorization engine decides with this matrix.
- * Stage 2 wires a single engine (AUTH-08) that resolves Membership.role → this matrix and
- * turns @RequirePermission / @Authorize into adapters through LEGACY_PERMISSION_MAP.
+ * The approved catalogue and Role → Permission matrix as typed data. The single authorization
+ * engine (AUTH-08) resolves the role → this matrix for every endpoint's @CanonicalPermission;
+ * since stage 5 (Owner, 2026-12-29) nothing else decides.
  */
 
 /** Canonical Business permissions (spec §2). */
@@ -190,59 +189,10 @@ export const LEGACY_ROLE_MAP: Readonly<Record<string, Role | null>> = {
 export const ASISTENTE_LOCAL_ALIAS_DEADLINE = '2026-12-31';
 
 /**
- * Customer-facing policy marker: the code is not a staff permission and maps to no
- * canonical Permission (spec §5.1, `customers.request_return`).
+ * Customer-facing policy marker: the endpoint is for customers, who hold no staff
+ * permissions (spec §5.1, `customers.request_return`).
  */
 export const CUSTOMER_POLICY = 'CUSTOMER_POLICY' as const;
-
-/**
- * Legacy permission codes (`Permiso.nombre`, `@RequirePermission`, `@Authorize`) →
- * canonical permissions (spec §5.1, AUTH-11). Where one legacy code covered several
- * operations, it maps to all of them; stage 3 assigns the exact one per endpoint.
- */
-export const LEGACY_PERMISSION_MAP: Readonly<
-  Record<string, readonly Permission[] | typeof CUSTOMER_POLICY>
-> = {
-  'usuarios.gestionar': ['USERS_MANAGE'],
-  'users.manage': ['USERS_MANAGE'],
-  'roles.manage': ['USERS_MANAGE'],
-  'clientes.gestionar': ['CUSTOMERS_MANAGE'],
-  'customers.manage': ['CUSTOMERS_MANAGE'],
-  'productos.gestionar': ['CATALOG_MANAGE'],
-  'catalog.manage_products': ['CATALOG_MANAGE'],
-  'precios.cambiar': ['PRICING_CHANGE'],
-  'catalog.change_prices': ['PRICING_CHANGE'],
-  'fidelizacion.gestionar': ['PRICING_CHANGE'],
-  'loyalty.manage_rules': ['PRICING_CHANGE'],
-  'pedidos.gestionar': ['ORDERS_MANAGE', 'ORDER_CONFIRM', 'ORDER_CANCEL'],
-  'orders.manage': ['ORDERS_MANAGE', 'ORDER_CONFIRM', 'ORDER_CANCEL'],
-  'ventas.crear': ['SALES_CREATE'],
-  'sales.create': ['SALES_CREATE'],
-  'ventas.ver': ['SALES_VIEW'],
-  'sales.view': ['SALES_VIEW'],
-  'ventas.anular': ['SALES_CANCEL'],
-  'ventas.eliminar': ['SALES_CANCEL'],
-  'sales.cancel': ['SALES_CANCEL'],
-  'ventas.descuento': ['SALES_ADJUST'],
-  'ventas.editar': ['PAYMENTS_REGISTER'],
-  'ventas.reembolsar': ['REFUNDS_MANAGE', 'PAYMENTS_REFUND'],
-  'payments.process_refunds': ['REFUNDS_MANAGE', 'PAYMENTS_REFUND'],
-  'orders.process_returns': ['RETURNS_RECEIVE'],
-  'orders.authorize_returns': ['REFUNDS_MANAGE'],
-  'customers.request_return': CUSTOMER_POLICY,
-  'inventario.ajustes': ['INVENTORY_ADJUST'],
-  'inventory.adjust_stock': ['INVENTORY_ADJUST'],
-  'caja.gastos': ['CASH_EXPENSE'],
-  'cash.register_movement': ['CASH_EXPENSE'],
-  'compras.gestionar': ['PURCHASES_MANAGE'],
-  'purchases.manage': ['PURCHASES_MANAGE'],
-  'payments.manage': ['PAYMENTS_REGISTER'],
-  'metrics.read': ['REPORTS_VIEW'],
-  'dashboard.view': ['REPORTS_VIEW'],
-  'audit.leer': ['AUDIT_VIEW_OWN'],
-  'audit.view': ['AUDIT_VIEW_OWN'],
-  'audit.leer_otros': ['AUDIT_VIEW_ALL'],
-};
 
 export function isPermission(value: string): value is Permission {
   return (PERMISSIONS as readonly string[]).includes(value);

@@ -100,7 +100,6 @@ describe('P29 — roles del negocio (OR-B4-060 C1)', () => {
           legacyRole: role,
           principalId: 'p29',
           evaluation: evaluate({
-            code,
             legacyRole: role,
             active: true,
             declared: code as Permission,
