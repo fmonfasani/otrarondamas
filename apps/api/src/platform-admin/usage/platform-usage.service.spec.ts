@@ -63,8 +63,10 @@ describe('PlatformUsageService', () => {
           const actions = values.find(isActionList) ?? [];
           return (rows.audit ?? []).filter((r) => actions.includes(r.a ?? ''));
         }
+        // A signal without a person column selects NULL people.
+        const people = (r: Row) => (text.includes('NULL::text') ? { ...r, p: null } : r);
         for (const [table, list] of Object.entries(rows.tables ?? {}))
-          if (text.includes(`"${table}"`)) return list;
+          if (text.includes(`"${table}"`)) return list.map(people);
         return [];
       }),
     };
