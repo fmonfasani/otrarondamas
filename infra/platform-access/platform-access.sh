@@ -16,10 +16,23 @@
 set -euo pipefail
 
 CA_DIR="${WAPSELL_CA_DIR:-$HOME/wapsell-platform-ca}"
+
+# Windows (Git Bash): openssl there is a Windows program. Give it C:/... paths, and keep Git Bash
+# from turning a subject such as /O=Wapsell/CN=... into a file path.
+if command -v cygpath >/dev/null 2>&1; then
+  CA_DIR="$(cygpath -m "$CA_DIR")"
+  export MSYS_NO_PATHCONV=1
+fi
 DEVICE_DAYS="${WAPSELL_DEVICE_DAYS:-730}"
 CRL_DAYS=3650
 
 die() { echo "platform-access: $*" >&2; exit 1; }
+
+# Private folders. Windows does not take Unix permissions: there the folder stays the user's own.
+private_dir() {
+  mkdir -p "$@"
+  chmod 700 "$@" 2>/dev/null || true
+}
 need_ca() { [[ -f "$CA_DIR/ca.key" ]] || die "no authority in $CA_DIR (run: $0 init)"; }
 
 # Lowercase letters, digits and dashes: it becomes a file name and the certificate's name.
@@ -66,7 +79,7 @@ crl() {
 
 cmd_init() {
   [[ -e "$CA_DIR/ca.key" ]] && die "there is already an authority in $CA_DIR"
-  install -d -m 700 "$CA_DIR" "$CA_DIR/issued" "$CA_DIR/devices"
+  private_dir "$CA_DIR" "$CA_DIR/issued" "$CA_DIR/devices"
   : > "$CA_DIR/index.txt"
   echo 1000 > "$CA_DIR/serial"
   echo 1000 > "$CA_DIR/crlnumber"
@@ -86,7 +99,7 @@ cmd_device() {
   local name="${1:-}"; valid_name "$name"
   local dir="$CA_DIR/devices/$name"
   [[ -e "$dir" ]] && die "there is already a certificate called $name (revoke it or pick another name)"
-  install -d -m 700 "$dir"
+  private_dir "$dir"
   (umask 077 && openssl genrsa -out "$dir/device.key" 2048 2>/dev/null)
   openssl req -new -key "$dir/device.key" -subj "/O=Wapsell/CN=$name" -out "$dir/device.csr"
   openssl ca -batch -config "$CA_DIR/openssl.cnf" -extensions device -days "$DEVICE_DAYS" \
@@ -98,7 +111,7 @@ cmd_device() {
     echo "Choose a password for $name.p12 (asked again when you install it):"; fi
   openssl pkcs12 -export -inkey "$dir/device.key" -in "$dir/device.crt" -certfile "$CA_DIR/ca.crt" \
     -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 "${pass[@]}" \
-    -name "Wapsell · $name" -out "$dir/$name.p12"
+    -name "Wapsell - $name" -out "$dir/$name.p12"
   echo "Ready: $dir/$name.p12 — install it on that computer (README, step «Instalar»)."
 }
 
