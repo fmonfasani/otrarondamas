@@ -90,6 +90,15 @@ export interface DraftLine {
   precioPorBulto?: boolean;
   /** Internal taxes per base unit printed on the line (impuestos internos), added to its cost. */
   impuestoInterno?: string;
+  /** Plan v2 stage I: the line as the AI read it, to count what the person corrected. */
+  lectura?: ReadSnapshot;
+}
+
+/** What the AI read on a line: product, quantity and cost, as the inputs hold them. */
+export interface ReadSnapshot {
+  productoId: string;
+  cantidad: string;
+  costo: string;
 }
 
 export interface DraftHeader {
@@ -328,6 +337,11 @@ function headerFields(header: DraftHeader) {
   return { ok: true as const, number, importe, cae, motivo, impuestosInternos, percepciones };
 }
 
+function correctionsField(lines: ReadonlyArray<DraftLine>) {
+  const n = readingCorrections(lines);
+  return n === null ? {} : { correccionesLectura: Math.min(n, 500) };
+}
+
 /** One line's body, or what to fix in it (`n` is its number on screen). */
 function lineBody(
   line: DraftLine,
@@ -426,6 +440,7 @@ export function loadBodyFrom(
       ...(header.preciosSinIva ? { preciosSinIva: true } : {}),
       ...(motivo ? { motivo } : {}),
       ...(notas ? { notas } : {}),
+      ...correctionsField(typed),
       renglones,
     },
   };
@@ -611,12 +626,40 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
         ? { impuestoInterno: decimal(Math.round((line.impuestoInterno / line.cantidad) * 10000) / 10000) }
         : {}),
     };
-    if (!line.combo) return [draft];
+    if (!line.combo) return [withSnapshot(draft)];
     // D-DOC-11: a combo read from the photo comes in as its components.
     const parts = expandCombo(draft, line.combo, key - 1);
     key += parts.length - 1;
-    return parts;
+    return parts.map(withSnapshot);
   });
+}
+
+const withSnapshot = (line: DraftLine): DraftLine => ({
+  ...line,
+  lectura: { productoId: line.productoId, cantidad: line.cantidad, costo: line.costo },
+});
+
+const sameNumber = (a: string, b: string) => {
+  const x = parseArsNumber(a.trim() === '' ? null : a);
+  const y = parseArsNumber(b.trim() === '' ? null : b);
+  return x === y || (x !== null && y !== null && Math.abs(x - y) < 0.0001);
+};
+
+/**
+ * Plan v2 stage I: how many lines the person corrected from the AI reading — a quantity or cost
+ * changed (an unsure quantity filled in counts), a matched product swapped, or a line added by
+ * hand. Null when nothing was read with AI. Choosing a product the AI could not match is not a
+ * correction: that is learning a code.
+ */
+export function readingCorrections(lines: ReadonlyArray<DraftLine>): number | null {
+  const typed = lines.filter(hasContent);
+  if (!typed.some((l) => l.lectura)) return null;
+  return typed.filter((line) => {
+    const read = line.lectura;
+    if (!read) return !line.deCombo;
+    if (read.productoId && read.productoId !== line.productoId) return true;
+    return !sameNumber(read.cantidad, line.cantidad) || !sameNumber(read.costo, line.costo);
+  }).length;
 }
 
 /** E2: the header after a reading: the total and «sin IVA» only fill what is still blank. */
@@ -776,6 +819,7 @@ export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLi
       cantidades: line.cantidades,
       porBulto: line.porBulto,
       precioPorBulto: line.precioPorBulto,
+      lectura: line.lectura,
     };
   }
   return merged;

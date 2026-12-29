@@ -39,6 +39,13 @@ import type { purchasesAction, purchasesLoader } from '~/services/purchases.serv
 import { KpiCards, PageHeader } from './PageParts';
 import { SupplierDocumentLoader } from './SupplierDocumentLoader';
 import {
+  learnedList,
+  nextStep,
+  readingsLine,
+  standingPill,
+  type SupplierStanding as SupplierStandingView,
+} from '~/utils/supplier-standing';
+import {
   PAYMENT_METHODS,
   needsReference,
   paymentMethodLabel,
@@ -141,6 +148,7 @@ export function PurchasesPage() {
             <SupplierRecord
               supplier={supplier}
               products={data.supplierProducts}
+              standing={data.standing}
               catalog={data.products}
               canEdit={can.purchases}
               busy={busy}
@@ -589,9 +597,28 @@ function SupplierStanding({ supplier, busy }: Readonly<{ supplier: Supplier; bus
   );
 }
 
+/** Plan v2 stage I: how far the system learned this supplier, and when it loads on its own. */
+function SupplierLearning({ standing }: Readonly<{ standing: SupplierStandingView }>) {
+  const pill = standingPill(standing);
+  const learned = learnedList(standing);
+  const next = nextStep(standing);
+  return (
+    <section className="ws-supplier__learning" aria-label="Qué aprendió de este proveedor">
+      <div className="ws-supplier__learning-head">
+        <h3 className="ws-supplier__subtitle">Carga de sus documentos</h3>
+        <span className={pill.className}>{pill.label}</span>
+      </div>
+      <p className="ws-meta">{readingsLine(standing)}</p>
+      {learned.length > 0 && <p className="ws-meta">Aprendió: {learned.join(', ')}.</p>}
+      {next && <p className="ws-meta">{next}</p>}
+    </section>
+  );
+}
+
 function SupplierRecord({
   supplier,
   products,
+  standing,
   catalog,
   canEdit,
   busy,
@@ -599,6 +626,7 @@ function SupplierRecord({
 }: {
   supplier: Supplier;
   products: SupplierProduct[];
+  standing: SupplierStandingView | null;
   catalog: Array<{ id: string; nombre: string; codigoInterno: string }>;
   canEdit: boolean;
   busy: boolean;
@@ -634,6 +662,8 @@ function SupplierRecord({
       </Form>
 
       {canEdit && <SupplierStanding supplier={supplier} busy={busy} />}
+
+      {standing && <SupplierLearning standing={standing} />}
 
       <div className="ws-card__head">
         <h3 className="ws-supplier__subtitle">Productos que provee</h3>

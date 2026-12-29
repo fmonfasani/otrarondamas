@@ -660,6 +660,13 @@ export class DocumentLoadingService {
         },
         userId,
       );
+      // Plan v2 stage I: how well the reading went, for the supplier's standing.
+      if (dto.correccionesLectura !== undefined) {
+        await tx.documentoProveedor.update({
+          where: { id: document.id },
+          data: { correccionesLectura: dto.correccionesLectura },
+        });
+      }
       // Plan v2 stage G: a document from «Por revisar» leaves the tray with its photos.
       if (dto.bandejaId) await takeFromInbox(tx, companyId, dto.bandejaId, document.id);
       // D-DOC-07: the first load that tells how this supplier writes its quantities teaches it.

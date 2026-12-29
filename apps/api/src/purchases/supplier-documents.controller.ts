@@ -45,6 +45,7 @@ import {
 } from './dto/load-supplier-document.dto';
 import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
+import { SupplierStandingService } from './supplier-standing.service';
 import { SupplierDocumentArcaService } from './supplier-document-arca.service';
 
 /**
@@ -64,6 +65,7 @@ export class SupplierDocumentsController {
     private readonly reading: DocumentReadingService,
     private readonly combos: SupplierCombosService,
     private readonly formats: SupplierQuantityFormatService,
+    private readonly standing: SupplierStandingService,
     private readonly arca: SupplierDocumentArcaService,
     private readonly businessContext: BusinessContextService,
   ) {}
@@ -201,6 +203,16 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.combos.remove(await this.companyOf(user), user.id, id, comboId);
+  }
+
+  /** Plan v2 stage I: the supplier's standing — documents, readings as read, what was learned. */
+  @CanonicalPermission('PURCHASES_VIEW')
+  @Get('proveedores/:id/estado')
+  async supplierStanding(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.standing.get(await this.companyOf(user), id);
   }
 
   /** DOC-V06 (D-DOC-07): how the supplier writes the quantities, or null while not known. */

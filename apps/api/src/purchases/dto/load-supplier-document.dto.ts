@@ -113,6 +113,16 @@ export class LoadSupplierDocumentDto extends SupplierDocumentTaxesDto {
   @IsUUID()
   bandejaId?: string;
 
+  /**
+   * Plan v2 stage I: how many lines the person corrected from the AI reading. Absent when the
+   * document was not read with AI. It feeds the supplier's standing («ya entra solo»).
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  correccionesLectura?: number;
+
   @IsIn(['FACTURA', 'REMITO'])
   tipo: 'FACTURA' | 'REMITO';
 
