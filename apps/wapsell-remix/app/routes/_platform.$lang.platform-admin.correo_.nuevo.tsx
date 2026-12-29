@@ -237,14 +237,13 @@ function DraftNotices({
   params,
 }: Readonly<{ borrador: Draft | null; params: URLSearchParams }>) {
   const left = Number(params.get('omitidos') ?? 0);
+  const leftOut = left === 1 ? 'Un adjunto no entró' : `${left} adjuntos no entraron`;
   return (
     <>
       {params.get('reenviado') === '1' ? (
         <output className="block text-sm">
           Escribí para quién es y mandalo.
-          {left > 0
-            ? ` ${left === 1 ? 'Un adjunto no entró' : `${left} adjuntos no entraron`} (programas, o más de 10 MB cada uno o 20 MB entre todos).`
-            : ''}
+          {left > 0 ? ` ${leftOut} (programas, o más de 10 MB cada uno o 20 MB entre todos).` : ''}
         </output>
       ) : null}
       {params.get('deshecho') === '1' ? (
