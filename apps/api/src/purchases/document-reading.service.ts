@@ -113,6 +113,7 @@ export class DocumentReadingService {
           via: null,
           sugerencias: [],
           combo: null,
+          aviso: null,
         }));
     // D-DOC-07: each printed quantity in every format, and the units in the supplier's format.
     const formato = supplier ? await this.formats.current(db, supplier) : null;

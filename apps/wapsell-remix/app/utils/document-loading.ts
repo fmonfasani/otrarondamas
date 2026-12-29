@@ -30,8 +30,11 @@ export interface MatchedCombo {
 
 export interface MatchResult {
   producto: MatchedProduct | null;
-  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | 'COMBO' | null;
+  /** Plan v2 stage D: DESCRIPCION_PROVEEDOR = the description this supplier's documents taught. */
+  via: 'CODIGO_PROVEEDOR' | 'CODIGO_BARRAS' | 'DESCRIPCION_PROVEEDOR' | 'COMBO' | null;
   sugerencias: MatchedProduct[];
+  /** Plan v2 stage D: the learned code came with another description: it may be another product. */
+  aviso?: string | null;
   /** D-DOC-11: the line's code is one of the supplier's combos. */
   combo?: MatchedCombo | null;
 }
@@ -71,6 +74,8 @@ export interface DraftLine {
   alicuota: string;
   sugerencias: MatchedProduct[];
   via: MatchResult['via'];
+  /** Plan v2 stage D: why the match should be checked before confirming. */
+  aviso?: string | null;
   /** E2: the quantity as the AI read it on the paper («0.010»), shown next to the one kept. */
   leido?: string;
   /** D-DOC-11: the combo this line came from («CMB-7»), shown beside it. */
@@ -255,6 +260,7 @@ type Problem = { ok: false; message: string };
 type LineBody = {
   productoId: string;
   codigoProveedor?: string;
+  descripcionProveedor?: string;
   cantidad: number;
   costoUnitario: number;
   impuestoInterno?: number;
@@ -311,11 +317,14 @@ function lineBody(
     return fix('ese producto controla vencimiento, indicá la fecha.');
   }
   const codigo = line.codigo.trim();
+  // Plan v2 stage D: the printed description is learned for this supplier; a combo's part is not printed.
+  const descripcion = line.deCombo ? '' : line.descripcion.trim().slice(0, 200);
   const printed = line.leido?.trim().slice(0, 30);
   const box = line.porBulto && Number.isInteger(line.porBulto) ? line.porBulto : null;
   return {
     productoId: line.productoId,
     ...(codigo ? { codigoProveedor: codigo } : {}),
+    ...(descripcion ? { descripcionProveedor: descripcion } : {}),
     cantidad,
     costoUnitario: costo,
     ...(tax > 0 ? { impuestoInterno: tax } : {}),
@@ -550,6 +559,7 @@ export function linesFromReading(reading: DocumentReading, firstKey: number): Dr
       alicuota: line.alicuotaIva === null ? '21' : String(line.alicuotaIva),
       sugerencias: line.producto ? [] : line.sugerencias,
       via: line.via,
+      aviso: line.aviso ?? null,
       leido: line.cantidadTexto,
       cantidades: line.cantidades,
       porBulto: line.porBulto ?? null,
@@ -704,6 +714,7 @@ export function mergeReadLines(current: DraftLine[], read: DraftLine[]): DraftLi
       costo: line.costo || kept.costo,
       alicuota: line.alicuota,
       via: line.via ?? kept.via,
+      aviso: line.via ? line.aviso : kept.aviso,
       leido: line.leido,
       cantidades: line.cantidades,
       porBulto: line.porBulto,

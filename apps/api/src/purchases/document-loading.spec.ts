@@ -1,4 +1,11 @@
-import { costRuleOf, lineCost, searchWords, shortageOf } from './document-loading.service';
+import {
+  costRuleOf,
+  lineCost,
+  looksDifferent,
+  searchWords,
+  shortageOf,
+  supplierDescription,
+} from './document-loading.service';
 import { sniffSheet } from './supplier-document-files.service';
 
 describe('SSD-PROC-DOC-001 E1 — carga de documentos (reglas puras)', () => {
@@ -68,5 +75,22 @@ describe('D-DOC-03 — el costo según la condición de IVA del negocio', () => 
       '28899.0125',
       '34227.626',
     ]);
+  });
+});
+
+describe('plan v2 stage D — descripción aprendida del proveedor', () => {
+  it('keeps a description without accents, in upper case and with single spaces', () => {
+    expect(supplierDescription('  Gaseosa  Colá\t2,25 Lts ')).toBe('GASEOSA COLA 2,25 LTS');
+    expect(supplierDescription('x'.repeat(250))).toHaveLength(200);
+  });
+
+  it('a code printed with no word of the description it was learned with may be another product', () => {
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'Alfajor Triple Blanco')).toBe(true);
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'TAKIS FUEGO x12')).toBe(false);
+    expect(looksDifferent('TAKIS FUEGO 56 GR', 'takis 90 gr')).toBe(false);
+    // Nothing to compare: no warning.
+    expect(looksDifferent(null, 'Alfajor')).toBe(false);
+    expect(looksDifferent('TAKIS', undefined)).toBe(false);
+    expect(looksDifferent('TAKIS', '1000cc')).toBe(false);
   });
 });

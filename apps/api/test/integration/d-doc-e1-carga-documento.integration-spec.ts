@@ -495,4 +495,56 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(mine.body.code).toBe('DOC_CUIT_PROPIO');
     await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: null } });
   });
+
+  it('DL-15: a line without code is matched next time by the description it was confirmed with; a code printed as another product warns (plan v2 stage D)', async () => {
+    const line = { cantidad: 1, costoUnitario: 100, recibido: 1 };
+    await load(
+      801,
+      [{ ...line, productoId: soda, descripcionProveedor: 'Gaseosa  Colá 2,25 Lts' }],
+      {
+        importe: 100,
+        motivo: 'Prueba',
+      },
+    ).expect(201);
+    const link = await prisma.productoProveedor.findFirstOrThrow({
+      where: { productoId: soda, proveedorId: supplierId },
+    });
+    expect(link.descripcionProveedor).toBe('GASEOSA COLA 2,25 LTS');
+
+    await load(
+      802,
+      [
+        {
+          ...line,
+          productoId: chips,
+          codigoProveedor: 'T-90',
+          descripcionProveedor: 'Takis Fuego 56 gr',
+        },
+      ],
+      { importe: 100, motivo: 'Prueba' },
+    ).expect(201);
+
+    const res = await api('post', `/proveedores/${supplierId}/documentos/emparejar`)
+      .send({
+        renglones: [
+          { descripcion: 'gaseosa cola 2,25 lts' },
+          { codigo: 'T-90', descripcion: 'Alfajor Triple Blanco' },
+          { codigo: 'T-90', descripcion: 'TAKIS FUEGO x12' },
+        ],
+      })
+      .expect(200);
+    expect(res.body[0]).toMatchObject({
+      producto: { id: soda },
+      via: 'DESCRIPCION_PROVEEDOR',
+      aviso: null,
+    });
+    expect(res.body[1]).toMatchObject({ producto: { id: chips }, via: 'CODIGO_PROVEEDOR' });
+    expect(res.body[1].aviso).toContain('TAKIS FUEGO 56 GR');
+    expect(res.body[2].aviso).toBeNull();
+    // Another supplier's documents learned nothing from these.
+    const theirs = await api('post', `/proveedores/${otherSupplierId}/documentos/emparejar`)
+      .send({ renglones: [{ descripcion: 'Gaseosa Cola 2,25 Lts' }] })
+      .expect(200);
+    expect(theirs.body[0].via).toBeNull();
+  });
 });
