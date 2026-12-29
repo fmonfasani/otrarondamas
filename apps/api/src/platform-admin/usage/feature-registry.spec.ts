@@ -24,7 +24,9 @@ describe('feature registry', () => {
   }
 
   it('has every screen of the panel menu as a función, and no screen twice', () => {
-    const menu = [...APP_SHELL.matchAll(/to: (?:base|`\$\{base\}([^`]*)`)/g)].map((m) => m[1] ?? '');
+    const menu = [...APP_SHELL.matchAll(/to: (?:base|`\$\{base\}([^`]*)`)/g)].map(
+      (m) => m[1] ?? '',
+    );
     expect(menu.length).toBeGreaterThan(30);
     const routes = MODULES.flatMap((m) => m.funciones.map((f) => f.ruta));
     expect(new Set(routes).size).toBe(routes.length);
@@ -51,9 +53,15 @@ describe('feature registry', () => {
         const cols = columns(s.tabla);
         expect({ tabla: s.tabla, existe: Boolean(cols) }).toEqual({ tabla: s.tabla, existe: true });
         for (const c of ['businessId', s.fecha, s.persona].filter(Boolean) as string[])
-          expect({ tabla: s.tabla, columna: c, existe: cols!.has(c) }).toMatchObject({ existe: true });
+          expect({ tabla: s.tabla, columna: c, existe: cols!.has(c) }).toMatchObject({
+            existe: true,
+          });
         for (const quoted of (s.filtro ?? '').matchAll(/"(\w+)"/g))
-          expect({ tabla: s.tabla, columna: quoted[1], existe: cols!.has(quoted[1]) }).toMatchObject({
+          expect({
+            tabla: s.tabla,
+            columna: quoted[1],
+            existe: cols!.has(quoted[1]),
+          }).toMatchObject({
             existe: true,
           });
       }

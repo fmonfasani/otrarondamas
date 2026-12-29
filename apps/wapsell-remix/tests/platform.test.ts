@@ -124,20 +124,21 @@ describe('platform routes', () => {
     expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/activity?months=12');
   });
 
-  it('returns the platform adoption report as plain Single Fetch data', async () => {
+  it('returns the platform usage map as plain Single Fetch data', async () => {
     const report = {
+      dias: 30,
+      plan: null,
       negocios: 2,
-      funciones: [
-        { clave: 'catalogo', nombre: 'Catálogo', porcentaje: 50, negocios: 1, periodo: '30 días' },
-      ],
+      resumen: { funciones: 1, funcionesMedibles: 1, subfunciones: 1, sinUso: [] },
+      modulos: [],
     };
     api.mockResolvedValueOnce(ok(report));
 
     const loaded = await runRoute(adoptionLoader, await args('/es/platform-admin/uso'));
 
-    expect(loaded).toEqual({ report });
+    expect(loaded).toEqual({ report, dias: 30, plan: null });
     expect(loaded).not.toBeInstanceOf(Response);
-    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/adoption');
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/usage?dias=30');
   });
 
   it('answers 404 for a Business that does not exist', async () => {

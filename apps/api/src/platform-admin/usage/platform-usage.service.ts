@@ -178,7 +178,9 @@ export class PlatformUsageService {
       })
       .sort(
         (x, y) =>
-          Number(y.usa) - Number(x.usa) || y.eventos - x.eventos || x.nombre.localeCompare(y.nombre),
+          Number(y.usa) - Number(x.usa) ||
+          y.eventos - x.eventos ||
+          x.nombre.localeCompare(y.nombre),
       );
     const tendencia = monthKeys(now, TREND_MONTHS).map((mes) => {
       const ids = new Set<string>();
@@ -296,9 +298,13 @@ export class PlatformUsageService {
     for (const sub of subs)
       for (const s of sub.senales)
         if (s.tipo === 'auditoria')
-          for (const a of s.acciones) actionOwners.set(a, [...(actionOwners.get(a) ?? []), sub.clave]);
+          for (const a of s.acciones)
+            actionOwners.set(a, [...(actionOwners.get(a) ?? []), sub.clave]);
     // Tables: one query per distinct table + filter, shared by the subfunciones that use it.
-    const tableQueries = new Map<string, { signal: Extract<UsageSignal, { tipo: 'tabla' }>; owners: string[] }>();
+    const tableQueries = new Map<
+      string,
+      { signal: Extract<UsageSignal, { tipo: 'tabla' }>; owners: string[] }
+    >();
     for (const sub of subs)
       for (const s of sub.senales)
         if (s.tipo === 'tabla') {
@@ -309,14 +315,17 @@ export class PlatformUsageService {
         }
 
     const [auditRows, ...tableRows] = await Promise.all([
-      actionOwners.size ? this.auditDays([...actionOwners.keys()], ids, since) : Promise.resolve([]),
+      actionOwners.size
+        ? this.auditDays([...actionOwners.keys()], ids, since)
+        : Promise.resolve([]),
       ...[...tableQueries.values()].map((q) => this.tableDays(q.signal, ids, since)),
     ]);
 
     // People: table signals keyed by User.id are mapped to the Usuario.id the audit log uses.
     const userIds = new Set<string>();
     [...tableQueries.values()].forEach((q, i) => {
-      if (q.signal.personaUser) for (const r of tableRows[i]) for (const p of r.p ?? []) userIds.add(p);
+      if (q.signal.personaUser)
+        for (const r of tableRows[i]) for (const p of r.p ?? []) userIds.add(p);
     });
     const usuarioOf = new Map<string, string>();
     if (userIds.size) {
@@ -335,7 +344,8 @@ export class PlatformUsageService {
       for (const p of people) u.personas.add(p);
       if (!u.ultima || r.d > u.ultima) u.ultima = r.d;
     };
-    for (const r of auditRows) for (const owner of actionOwners.get(r.a ?? '') ?? []) add(owner, r, r.p ?? []);
+    for (const r of auditRows)
+      for (const owner of actionOwners.get(r.a ?? '') ?? []) add(owner, r, r.p ?? []);
     [...tableQueries.values()].forEach((q, i) => {
       for (const r of tableRows[i]) {
         const people = (r.p ?? []).map((p) => (q.signal.personaUser ? (usuarioOf.get(p) ?? p) : p));
@@ -391,7 +401,8 @@ export function windowOf(dias: number) {
 
 function planOf(plan?: string): PlanWapsell | undefined {
   if (!plan) return undefined;
-  if (!(PLAN_ORDER as readonly string[]).includes(plan)) throw new BadRequestException('Plan desconocido');
+  if (!(PLAN_ORDER as readonly string[]).includes(plan))
+    throw new BadRequestException('Plan desconocido');
   return plan as PlanWapsell;
 }
 
@@ -442,7 +453,10 @@ export function metrics(
 function profileOf(b: Business, uses: Map<string, Use>) {
   let usadas = 0;
   let disponibles = 0;
-  const modulos: Record<string, { funcionesUsadas: number; funcionesDisponibles: number; eventos: number }> = {};
+  const modulos: Record<
+    string,
+    { funcionesUsadas: number; funcionesDisponibles: number; eventos: number }
+  > = {};
   for (const m of MODULES) {
     const row = { funcionesUsadas: 0, funcionesDisponibles: 0, eventos: 0 };
     for (const f of m.funciones) {
@@ -500,10 +514,17 @@ const funcNode = (f: Funcion): Node => ({
 export function findNode(nivel: string, clave: string): Node | undefined {
   for (const m of MODULES) {
     if (nivel === 'modulo' && m.clave === clave)
-      return { nivel, clave, nombre: m.nombre, subfunciones: subsOfModule(m), hijos: m.funciones.map(funcNode) };
+      return {
+        nivel,
+        clave,
+        nombre: m.nombre,
+        subfunciones: subsOfModule(m),
+        hijos: m.funciones.map(funcNode),
+      };
     for (const f of m.funciones) {
       if (nivel === 'funcion' && f.clave === clave) return funcNode(f);
-      for (const s of f.subfunciones) if (nivel === 'subfuncion' && s.clave === clave) return subNode(s);
+      for (const s of f.subfunciones)
+        if (nivel === 'subfuncion' && s.clave === clave) return subNode(s);
     }
   }
   return undefined;

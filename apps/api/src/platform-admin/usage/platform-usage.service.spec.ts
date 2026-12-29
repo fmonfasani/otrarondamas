@@ -24,21 +24,29 @@ describe('PlatformUsageService', () => {
   };
 
   type Row = { b: string; d: string; n: number; p: string[] | null; a?: string };
+  type Where = { id?: string; plan?: string };
+  type Tree = Awaited<ReturnType<PlatformUsageService['tree']>>;
 
   /** Text of a tagged-template query, with its raw fragments (table names) inlined. */
   function textOf(strings: TemplateStringsArray, values: unknown[]) {
     const raw = values.map((v) => {
-      const sql = v as { strings?: string[] } | null;
-      return Array.isArray(sql?.strings) ? sql!.strings!.join('') : '';
+      const parts = (v as { strings?: unknown } | null)?.strings;
+      return Array.isArray(parts) ? parts.join('') : '';
     });
     return strings.join(' ') + raw.join(' ');
   }
 
-  function service(rows: { audit?: Row[]; tables?: Record<string, Row[]> }, businesses = [b1, b2]) {
+  const isActionList = (v: unknown): v is string[] =>
+    Array.isArray(v) && v.some((x) => /^[A-Z_]+$/.test(String(x)));
+
+  function service(rows: { audit?: Row[]; tables?: Record<string, Row[]> }) {
+    const businesses = [b1, b2];
+    const matches = (b: typeof b1, where: Where) =>
+      (!where.id || b.id === where.id) && (!where.plan || b.plan === where.plan);
     const prisma = {
       empresa: {
-        findMany: jest.fn(async ({ where }: { where: { id?: string; plan?: string } }) =>
-          businesses.filter((b) => (!where.id || b.id === where.id) && (!where.plan || b.plan === where.plan)),
+        findMany: jest.fn(async ({ where }: { where: Where }) =>
+          businesses.filter((b) => matches(b, where)),
         ),
       },
       user: {
@@ -48,10 +56,8 @@ describe('PlatformUsageService', () => {
       $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = textOf(strings, values);
         if (text.includes('"AuditLog"')) {
-          const actions = values.find((v) => Array.isArray(v) && v.some((x) => /^[A-Z_]+$/.test(String(x)))) as
-            | string[]
-            | undefined;
-          return (rows.audit ?? []).filter((r) => actions?.includes(r.a ?? ''));
+          const actions = values.find(isActionList) ?? [];
+          return (rows.audit ?? []).filter((r) => actions.includes(r.a ?? ''));
         }
         for (const [table, list] of Object.entries(rows.tables ?? {}))
           if (text.includes(`"${table}"`)) return list;
@@ -61,9 +67,10 @@ describe('PlatformUsageService', () => {
     return { usage: new PlatformUsageService(prisma as never), prisma };
   }
 
-  const findSub = (tree: Awaited<ReturnType<PlatformUsageService['tree']>>, clave: string) =>
-    tree.modulos.flatMap((m) => m.funciones.flatMap((f) => f.subfunciones)).find((s) => s.clave === clave)!;
-  const findFunc = (tree: Awaited<ReturnType<PlatformUsageService['tree']>>, clave: string) =>
+  const allSubs = (tree: Tree) =>
+    tree.modulos.flatMap((m) => m.funciones.flatMap((f) => f.subfunciones));
+  const findSub = (tree: Tree, clave: string) => allSubs(tree).find((s) => s.clave === clave)!;
+  const findFunc = (tree: Tree, clave: string) =>
     tree.modulos.flatMap((m) => m.funciones).find((f) => f.clave === clave)!;
 
   it('only reads Businesses that are not Wapsell itself', async () => {
@@ -101,11 +108,8 @@ describe('PlatformUsageService', () => {
   });
 
   it('offers a subfunción only to the plans that include it', async () => {
-    const tree = await service({ tables: { Poll: [{ b: 'b2', d: '2026-12-10', n: 1, p: null }] } }).usage.tree(
-      30,
-      undefined,
-      now,
-    );
+    const polls = [{ b: 'b2', d: '2026-12-10', n: 1, p: null }];
+    const tree = await service({ tables: { Poll: polls } }).usage.tree(30, undefined, now);
     expect(findSub(tree, 'mensajes.encuestas').uso).toMatchObject({
       negocios: 1,
       disponibles: 1,
@@ -131,12 +135,14 @@ describe('PlatformUsageService', () => {
 
   it('filters by plan and refuses an unknown one', async () => {
     const { usage } = service({});
-    await expect(usage.tree(30, 'CADENA', now)).resolves.toMatchObject({ negocios: 1, plan: 'CADENA' });
+    const cadena = await usage.tree(30, 'CADENA', now);
+    expect(cadena).toMatchObject({ negocios: 1, plan: 'CADENA' });
     await expect(usage.tree(30, 'GRATIS', now)).rejects.toThrow('Plan desconocido');
   });
 
   it('accepts only the offered windows', () => {
-    expect([windowOf(7), windowOf(30), windowOf(90), windowOf(45), windowOf(NaN)]).toEqual([7, 30, 90, 30, 30]);
+    const windows = [7, 30, 90, 45, NaN].map((d) => windowOf(d));
+    expect(windows).toEqual([7, 30, 90, 30, 30]);
   });
 
   it('shows one node with the Businesses that use it first and a six-month trend', async () => {
@@ -164,7 +170,8 @@ describe('PlatformUsageService', () => {
       negocios: 1,
       eventos: 3,
     });
-    await expect(usage.detail('funcion', 'no-existe', 30, now)).rejects.toBeInstanceOf(NotFoundException);
+    const missing = usage.detail('funcion', 'no-existe', 30, now);
+    await expect(missing).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('gives each Business its breadth and what its plan includes and it does not use', async () => {
@@ -172,23 +179,30 @@ describe('PlatformUsageService', () => {
       audit: [{ b: 'b1', a: 'VENTA_ANULADA', d: '2026-12-20', n: 1, p: ['u1'] }],
     });
     const profile = await usage.businessProfile('b1', 30, undefined, now);
+    const sinUsar = profile.sinUsar.map((f) => f.clave);
     expect(profile.funcionesUsadas).toBe(1);
     expect(profile.amplitud).toBeGreaterThan(0);
-    expect(profile.sinUsar.map((f) => f.clave)).toContain('caja');
-    expect(profile.sinUsar.map((f) => f.clave)).not.toContain('historial');
+    expect(sinUsar).toContain('caja');
+    expect(sinUsar).not.toContain('historial');
     // Roles a medida is from Franquicia on: not offered to a Negocio plan.
-    expect(profile.sinUsar.map((f) => f.clave)).not.toContain('roles');
-    await expect(usage.businessProfile('nope', 30, undefined, now)).rejects.toBeInstanceOf(NotFoundException);
+    expect(sinUsar).not.toContain('roles');
+    const missing = usage.businessProfile('nope', 30, undefined, now);
+    await expect(missing).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('writes looking at one Business to that Business's audit log, and only when it exists', async () => {
+  it('writes looking at one Business to its own audit log, only when it exists', async () => {
     const { usage, prisma } = service({});
     await usage.businessProfile('b2', 30, 'viewer-1', now);
     expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ businessId: 'b2', usuarioId: 'viewer-1', accion: 'PLATFORM_VIEW' }),
+      data: expect.objectContaining({
+        businessId: 'b2',
+        usuarioId: 'viewer-1',
+        accion: 'PLATFORM_VIEW',
+      }),
     });
     prisma.auditLog.create.mockClear();
-    await expect(usage.businessProfile('nope', 30, 'viewer-1', now)).rejects.toBeInstanceOf(NotFoundException);
+    const missing = usage.businessProfile('nope', 30, 'viewer-1', now);
+    await expect(missing).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });

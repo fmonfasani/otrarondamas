@@ -72,6 +72,8 @@ const table = (
   options: { fecha?: string; filtro?: string; persona?: string; personaUser?: boolean } = {},
 ): UsageSignal => ({ tipo: 'tabla', tabla, fecha: options.fecha ?? 'createdAt', ...options });
 const SCREEN: UsageSignal = { tipo: 'pantalla' };
+/** A quoted SQL column name. */
+const q = (column: string) => `"${column}"`;
 
 const config = (cfg: unknown) => (cfg ?? {}) as Record<string, unknown>;
 const filled = (v: unknown) => typeof v === 'string' && v.trim() !== '';
@@ -103,7 +105,7 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Responder a clientes',
             senales: [
               table('Message', {
-                filtro: `"authorUserId" IS NOT NULL AND NOT "automatic"`,
+                filtro: '"authorUserId" IS NOT NULL AND NOT "automatic"',
                 persona: 'authorUserId',
                 personaUser: true,
               }),
@@ -114,7 +116,7 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Mandar fotos, archivos o audios',
             senales: [
               table('Message', {
-                filtro: `"authorUserId" IS NOT NULL AND "type"::text IN ('IMAGE', 'FILE', 'VOICE')`,
+                filtro: `${q('authorUserId')} IS NOT NULL AND ${q('type')}::text IN ('IMAGE', 'FILE', 'VOICE')`,
                 persona: 'authorUserId',
                 personaUser: true,
               }),
@@ -125,7 +127,7 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Reenviar mensajes',
             senales: [
               table('Message', {
-                filtro: `"authorUserId" IS NOT NULL AND "forwarded"`,
+                filtro: '"authorUserId" IS NOT NULL AND "forwarded"',
                 persona: 'authorUserId',
                 personaUser: true,
               }),
@@ -134,7 +136,7 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'mensajes.automaticos',
             nombre: 'Saludo y ausencia automáticos',
-            senales: [table('Message', { filtro: `"automatic"` })],
+            senales: [table('Message', { filtro: '"automatic"' })],
           },
           {
             clave: 'mensajes.reacciones',
@@ -206,7 +208,7 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'pedidos.envio',
             nombre: 'Pedidos con envío',
-            senales: [table('Pedido', { filtro: `"tipoEntrega"::text = 'ENVIO'` })],
+            senales: [table('Pedido', { filtro: `${q('tipoEntrega')}::text = 'ENVIO'` })],
           },
         ],
       },
@@ -263,20 +265,20 @@ export const MODULES: readonly Modulo[] = [
             clave: 'ventas.registrar',
             nombre: 'Registrar ventas en el mostrador',
             senales: [
-              table('Venta', { filtro: `estado::text <> 'ANULADA'`, persona: 'usuarioId' }),
+              table('Venta', { filtro: "estado::text <> 'ANULADA'", persona: 'usuarioId' }),
               audit('CREAR_VENTA', 'VENTA_CREADA', 'PAGO'),
             ],
           },
           {
             clave: 'ventas.cliente',
             nombre: 'Vender a un cliente identificado',
-            senales: [table('Venta', { filtro: `"clienteId" IS NOT NULL`, persona: 'usuarioId' })],
+            senales: [table('Venta', { filtro: '"clienteId" IS NOT NULL', persona: 'usuarioId' })],
           },
           {
             clave: 'ventas.descuento',
             nombre: 'Aplicar descuentos',
             senales: [
-              table('Venta', { filtro: `descuento > 0`, persona: 'usuarioId' }),
+              table('Venta', { filtro: 'descuento > 0', persona: 'usuarioId' }),
               audit('VENTAS_TOPE_DESCUENTO'),
             ],
           },
@@ -285,7 +287,7 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Cobrar con Mercado Pago o QR',
             senales: [
               table('Pago', {
-                filtro: `medio IN ('MERCADOPAGO', 'QR') AND estado::text = 'APROBADO'`,
+                filtro: "medio IN ('MERCADOPAGO', 'QR') AND estado::text = 'APROBADO'",
                 persona: 'usuarioId',
               }),
             ],
@@ -387,7 +389,9 @@ export const MODULES: readonly Modulo[] = [
         clave: 'caja-cierres',
         nombre: 'Cierres',
         ruta: '/caja/cierres',
-        subfunciones: [{ clave: 'caja-cierres.ver', nombre: 'Consultar cierres', senales: [SCREEN] }],
+        subfunciones: [
+          { clave: 'caja-cierres.ver', nombre: 'Consultar cierres', senales: [SCREEN] },
+        ],
       },
     ],
   },
@@ -449,12 +453,15 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'productos.ia-activada',
             nombre: 'Sugerencias con IA activadas',
-            senales: [audit('NEGOCIO_IA'), { tipo: 'configuracion', prueba: (e) => e.iaHabilitada }],
+            senales: [
+              audit('NEGOCIO_IA'),
+              { tipo: 'configuracion', prueba: (e) => e.iaHabilitada },
+            ],
           },
           {
             clave: 'productos.catalogo-base',
             nombre: 'Adoptar el catálogo base',
-            senales: [table('Producto', { filtro: `"catalogoBaseItemId" IS NOT NULL` })],
+            senales: [table('Producto', { filtro: '"catalogoBaseItemId" IS NOT NULL' })],
           },
         ],
       },
@@ -494,7 +501,10 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'etiquetas.imprimir',
             nombre: 'Imprimir etiquetas',
-            senales: [table('TrabajoImpresion', { persona: 'creadoPorId' }), audit('ETIQUETAS_IMPRESION')],
+            senales: [
+              table('TrabajoImpresion', { persona: 'creadoPorId' }),
+              audit('ETIQUETAS_IMPRESION'),
+            ],
           },
         ],
       },
@@ -551,7 +561,10 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'ofertas.crear',
             nombre: 'Crear y terminar ofertas',
-            senales: [table('Oferta', { persona: 'usuarioId' }), audit('OFERTA_CREADA', 'OFERTA_TERMINADA')],
+            senales: [
+              table('Oferta', { persona: 'usuarioId' }),
+              audit('OFERTA_CREADA', 'OFERTA_TERMINADA'),
+            ],
           },
           {
             clave: 'ofertas.fidelizacion',
@@ -593,13 +606,17 @@ export const MODULES: readonly Modulo[] = [
         clave: 'fotos',
         nombre: 'Fotos',
         ruta: '/mercaderia/fotos',
-        subfunciones: [{ clave: 'fotos.cargar', nombre: 'Cargar fotos', senales: [table('ProductoFoto')] }],
+        subfunciones: [
+          { clave: 'fotos.cargar', nombre: 'Cargar fotos', senales: [table('ProductoFoto')] },
+        ],
       },
       {
         clave: 'actividad',
         nombre: 'Actividad',
         ruta: '/mercaderia/actividad',
-        subfunciones: [{ clave: 'actividad.ver', nombre: 'Consultar la actividad', senales: [SCREEN] }],
+        subfunciones: [
+          { clave: 'actividad.ver', nombre: 'Consultar la actividad', senales: [SCREEN] },
+        ],
       },
     ],
   },
@@ -636,13 +653,20 @@ export const MODULES: readonly Modulo[] = [
             clave: 'proveedores.gestionar',
             nombre: 'Alta y edición de proveedores',
             senales: [
-              audit('PROVEEDOR_CREADO', 'PROVEEDOR_EDITADO', 'PROVEEDOR_BAJA', 'PROVEEDOR_REACTIVADO'),
+              audit(
+                'PROVEEDOR_CREADO',
+                'PROVEEDOR_EDITADO',
+                'PROVEEDOR_BAJA',
+                'PROVEEDOR_REACTIVADO',
+              ),
             ],
           },
           {
             clave: 'proveedores.combos',
             nombre: 'Combos y formatos',
-            senales: [audit('COMBO_PROVEEDOR_GUARDADO', 'COMBO_PROVEEDOR_BORRADO', 'PROVEEDOR_FORMATO')],
+            senales: [
+              audit('COMBO_PROVEEDOR_GUARDADO', 'COMBO_PROVEEDOR_BORRADO', 'PROVEEDOR_FORMATO'),
+            ],
           },
           {
             clave: 'proveedores.listas',
@@ -658,13 +682,17 @@ export const MODULES: readonly Modulo[] = [
         clave: 'sugerencia',
         nombre: 'Sugerencia',
         ruta: '/compras/sugerencia',
-        subfunciones: [{ clave: 'sugerencia.ver', nombre: 'Ver la compra sugerida', senales: [SCREEN] }],
+        subfunciones: [
+          { clave: 'sugerencia.ver', nombre: 'Ver la compra sugerida', senales: [SCREEN] },
+        ],
       },
       {
         clave: 'comparar',
         nombre: 'Comparar',
         ruta: '/compras/comparar',
-        subfunciones: [{ clave: 'comparar.ver', nombre: 'Comparar proveedores', senales: [SCREEN] }],
+        subfunciones: [
+          { clave: 'comparar.ver', nombre: 'Comparar proveedores', senales: [SCREEN] },
+        ],
       },
       {
         clave: 'a-pagar',
@@ -699,7 +727,10 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'documentos.devolver',
             nombre: 'Devolver mercadería al proveedor',
-            senales: [table('DevolucionProveedor', { persona: 'usuarioId' }), audit('DEVOLUCION_PROVEEDOR')],
+            senales: [
+              table('DevolucionProveedor', { persona: 'usuarioId' }),
+              audit('DEVOLUCION_PROVEEDOR'),
+            ],
           },
         ],
       },
@@ -719,7 +750,12 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Invitar gente',
             senales: [
               table('Invitacion'),
-              audit('EQUIPO_INVITACION', 'EQUIPO_INVITACION_ANULADA', 'EQUIPO_INVITACION_REENVIADA', 'EQUIPO_ALTA'),
+              audit(
+                'EQUIPO_INVITACION',
+                'EQUIPO_INVITACION_ANULADA',
+                'EQUIPO_INVITACION_REENVIADA',
+                'EQUIPO_ALTA',
+              ),
             ],
           },
           {
@@ -748,7 +784,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Mi legajo',
         ruta: '/mi-legajo',
         subfunciones: [
-          { clave: 'mi-legajo.documentos', nombre: 'Cargar documentación', senales: [table('DocumentoLegajo')] },
+          {
+            clave: 'mi-legajo.documentos',
+            nombre: 'Cargar documentación',
+            senales: [table('DocumentoLegajo')],
+          },
         ],
       },
       {
@@ -778,7 +818,9 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'cobros.online',
             nombre: 'Cobros online aprobados',
-            senales: [table('Pago', { filtro: `medio = 'MERCADOPAGO' AND estado::text = 'APROBADO'` })],
+            senales: [
+              table('Pago', { filtro: "medio = 'MERCADOPAGO' AND estado::text = 'APROBADO'" }),
+            ],
           },
         ],
       },
@@ -807,7 +849,8 @@ export const MODULES: readonly Modulo[] = [
               {
                 tipo: 'configuracion',
                 prueba: (e) => {
-                  const mp = config(e.configuracion).mercadoPago as { userId?: unknown } | undefined;
+                  const mp = config(e.configuracion).mercadoPago as
+                    { userId?: unknown } | undefined;
                   return Boolean(mp?.userId);
                 },
               },
@@ -816,7 +859,10 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'cobros-configuracion.cuit',
             nombre: 'CUIT validado',
-            senales: [audit('CUIT_CARGADO'), { tipo: 'configuracion', prueba: (e) => e.cuitEstado === 'VALIDADO' }],
+            senales: [
+              audit('CUIT_CARGADO'),
+              { tipo: 'configuracion', prueba: (e) => e.cuitEstado === 'VALIDADO' },
+            ],
           },
         ],
       },
@@ -830,14 +876,20 @@ export const MODULES: readonly Modulo[] = [
         clave: 'creadores',
         nombre: 'Creadores',
         ruta: '/creadores',
-        subfunciones: [{ clave: 'creadores.buscar', nombre: 'Buscar creadores', senales: [SCREEN] }],
+        subfunciones: [
+          { clave: 'creadores.buscar', nombre: 'Buscar creadores', senales: [SCREEN] },
+        ],
       },
       {
         clave: 'favoritos',
         nombre: 'Favoritos',
         ruta: '/creadores/favoritos',
         subfunciones: [
-          { clave: 'favoritos.guardar', nombre: 'Guardar creadores', senales: [table('CreatorBookmark')] },
+          {
+            clave: 'favoritos.guardar',
+            nombre: 'Guardar creadores',
+            senales: [table('CreatorBookmark')],
+          },
         ],
       },
     ],
@@ -859,7 +911,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Auditoría',
         ruta: '/auditoria',
         subfunciones: [
-          { clave: 'auditoria.exportar', nombre: 'Descargar la auditoría', senales: [audit('AUDITORIA_EXPORTADA')] },
+          {
+            clave: 'auditoria.exportar',
+            nombre: 'Descargar la auditoría',
+            senales: [audit('AUDITORIA_EXPORTADA')],
+          },
           { clave: 'auditoria.ver', nombre: 'Consultar la auditoría', senales: [SCREEN] },
         ],
       },
@@ -881,7 +937,8 @@ export const MODULES: readonly Modulo[] = [
               {
                 tipo: 'configuracion',
                 prueba: (e) => {
-                  const negocio = config(e.configuracion).negocio as Record<string, unknown> | undefined;
+                  const negocio = config(e.configuracion).negocio as
+                    Record<string, unknown> | undefined;
                   return filled(negocio?.telefono) || filled(negocio?.direccion);
                 },
               },
@@ -890,7 +947,9 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'ajustes.envios',
             nombre: 'Envíos, ubicación y descuentos por medio de pago',
-            senales: [audit('NEGOCIO_ENVIOS', 'NEGOCIO_UBICACION', 'NEGOCIO_DESCUENTOS_MEDIO_PAGO')],
+            senales: [
+              audit('NEGOCIO_ENVIOS', 'NEGOCIO_UBICACION', 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'),
+            ],
           },
         ],
       },
@@ -914,7 +973,10 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'pedidos-wapsell.pedir',
             nombre: 'Pedirle algo a Wapsell',
-            senales: [table('PedidoWapsell', { persona: 'creadoPorId' }), audit('PEDIDO_WAPSELL_CREADO')],
+            senales: [
+              table('PedidoWapsell', { persona: 'creadoPorId' }),
+              audit('PEDIDO_WAPSELL_CREADO'),
+            ],
           },
         ],
       },
@@ -957,8 +1019,16 @@ export const MODULES: readonly Modulo[] = [
         ruta: '#tienda',
         subfunciones: [
           { clave: 'tienda.carritos', nombre: 'Carritos', senales: [table('Cart')] },
-          { clave: 'tienda.checkout', nombre: 'Compras en la tienda', senales: [table('CheckoutPedido')] },
-          { clave: 'tienda.valoraciones', nombre: 'Valoraciones de pedidos', senales: [table('ValoracionPedido')] },
+          {
+            clave: 'tienda.checkout',
+            nombre: 'Compras en la tienda',
+            senales: [table('CheckoutPedido')],
+          },
+          {
+            clave: 'tienda.valoraciones',
+            nombre: 'Valoraciones de pedidos',
+            senales: [table('ValoracionPedido')],
+          },
         ],
       },
     ],
