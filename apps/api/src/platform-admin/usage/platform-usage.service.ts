@@ -274,6 +274,11 @@ export class PlatformUsageService {
     return { dias: window, ...profile, sinUsar };
   }
 
+  /** The ids of the Businesses the usage map counts (never Wapsell's own). */
+  async businessIds() {
+    return (await this.businesses()).map((b) => b.id);
+  }
+
   /**
    * PLAN-PLT-USO-002 fase 2 — writes how each Business used each subfunción on one day (Argentina;
    * yesterday by default). Running it again for the same day writes nothing new. Rows older than

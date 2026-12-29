@@ -1,0 +1,149 @@
+import { Injectable } from '@nestjs/common';
+import { CashProcessService } from '../../process-intelligence/cash-process.service';
+import { CASH_ACTIVITIES } from '../../process-intelligence/cash-event-log';
+import { OrderIntegrityService } from '../../process-intelligence/order-integrity.service';
+import { PurchasesProcessService } from '../../process-intelligence/purchases-process.service';
+import { PURCHASES_ACTIVITIES } from '../../process-intelligence/purchases-event-log';
+import { SalesProcessService } from '../../process-intelligence/sales-process.service';
+import { SALES_ACTIVITIES } from '../../process-intelligence/sales-event-log';
+import { PlatformUsageService, windowOf } from './platform-usage.service';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One event of any process log: the case, the activity and when. */
+export interface FlowEvent {
+  caseId: string;
+  activity: string;
+  at: Date;
+}
+
+export interface FlowStep {
+  actividad: string;
+  nombre: string;
+}
+
+export interface Flow {
+  clave: string;
+  nombre: string;
+  pasos: readonly FlowStep[];
+}
+
+/** The steps each process shows, in order; the first one starts the case. */
+export const FLOWS: readonly Flow[] = [
+  {
+    clave: 'ventas',
+    nombre: 'Ventas',
+    pasos: [
+      { actividad: SALES_ACTIVITIES.RECOGNIZED, nombre: 'Registrada' },
+      { actividad: SALES_ACTIVITIES.COLLECTED, nombre: 'Cobrada' },
+      { actividad: SALES_ACTIVITIES.RETURNED, nombre: 'Con devolución' },
+      { actividad: SALES_ACTIVITIES.VOIDED, nombre: 'Anulada' },
+    ],
+  },
+  {
+    clave: 'pedidos',
+    nombre: 'Pedidos',
+    pasos: [
+      { actividad: 'RECIBIDO', nombre: 'Recibido' },
+      { actividad: 'CONFIRMADO', nombre: 'Confirmado' },
+      { actividad: 'ENTREGADO', nombre: 'Entregado' },
+      { actividad: 'CANCELADO', nombre: 'Cancelado' },
+      { actividad: 'RECHAZADO', nombre: 'Rechazado' },
+    ],
+  },
+  {
+    clave: 'caja',
+    nombre: 'Caja',
+    pasos: [
+      { actividad: CASH_ACTIVITIES.A01, nombre: 'Abierta' },
+      { actividad: CASH_ACTIVITIES.A08, nombre: 'Con arqueo' },
+      { actividad: CASH_ACTIVITIES.A09, nombre: 'Con diferencia' },
+      { actividad: CASH_ACTIVITIES.A13, nombre: 'Cerrada' },
+    ],
+  },
+  {
+    clave: 'compras',
+    nombre: 'Compras',
+    pasos: [
+      { actividad: PURCHASES_ACTIVITIES.DRAFTED, nombre: 'Armada' },
+      { actividad: PURCHASES_ACTIVITIES.ISSUED, nombre: 'Emitida' },
+      { actividad: PURCHASES_ACTIVITIES.RECEIVED, nombre: 'Recibida' },
+      { actividad: PURCHASES_ACTIVITIES.PAID, nombre: 'Pagada' },
+      { actividad: PURCHASES_ACTIVITIES.CANCELLED, nombre: 'Cancelada' },
+    ],
+  },
+];
+
+/**
+ * How many cases that started on or after `since` reached each step, and in how many Businesses.
+ * A case starts at its first event; steps are counted once per case.
+ */
+export function flowSummary(
+  logs: Array<{ businessId: string; log: FlowEvent[] }>,
+  pasos: readonly FlowStep[],
+  since: Date,
+) {
+  const reached = new Map<string, number>(pasos.map((p) => [p.actividad, 0]));
+  const businesses = new Set<string>();
+  let casos = 0;
+  for (const { businessId, log } of logs) {
+    const byCase = new Map<string, FlowEvent[]>();
+    for (const e of log) byCase.set(e.caseId, [...(byCase.get(e.caseId) ?? []), e]);
+    for (const events of byCase.values()) {
+      const start = Math.min(...events.map((e) => e.at.getTime()));
+      if (start < since.getTime()) continue;
+      casos += 1;
+      businesses.add(businessId);
+      for (const activity of new Set(events.map((e) => e.activity)))
+        if (reached.has(activity)) reached.set(activity, (reached.get(activity) ?? 0) + 1);
+    }
+  }
+  return {
+    casos,
+    negocios: businesses.size,
+    pasos: pasos.map((p) => {
+      const n = reached.get(p.actividad) ?? 0;
+      return { nombre: p.nombre, casos: n, porcentaje: casos ? Math.round((n / casos) * 100) : 0 };
+    }),
+  };
+}
+
+/**
+ * PLAN-PLT-USO-002 §7 «Flujos» — how far the Businesses' cases go in each process, from the
+ * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001 and the
+ * Order to Cash log). Counts only: no amounts, names or free text.
+ */
+@Injectable()
+export class PlatformFlowsService {
+  constructor(
+    private readonly usage: PlatformUsageService,
+    private readonly orders: OrderIntegrityService,
+    private readonly sales: SalesProcessService,
+    private readonly cash: CashProcessService,
+    private readonly purchases: PurchasesProcessService,
+  ) {}
+
+  async flows(dias = 30, now = new Date()) {
+    const window = windowOf(dias);
+    const since = new Date(now.getTime() - window * DAY_MS);
+    const ids = await this.usage.businessIds();
+    const read = (source: { eventLog(id: string): Promise<FlowEvent[]> }) =>
+      Promise.all(
+        ids.map(async (businessId) => ({ businessId, log: await source.eventLog(businessId) })),
+      );
+    const logs: Record<string, Array<{ businessId: string; log: FlowEvent[] }>> = {};
+    // One process at a time: each reads every Business; they do not all hit the database at once.
+    logs.ventas = await read(this.sales);
+    logs.pedidos = await read(this.orders);
+    logs.caja = await read(this.cash);
+    logs.compras = await read(this.purchases);
+    return {
+      dias: window,
+      flujos: FLOWS.map((f) => ({
+        clave: f.clave,
+        nombre: f.nombre,
+        ...flowSummary(logs[f.clave] ?? [], f.pasos, since),
+      })),
+    };
+  }
+}

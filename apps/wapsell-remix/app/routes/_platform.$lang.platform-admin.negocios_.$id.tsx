@@ -131,6 +131,37 @@ export default function PlatformBusiness() {
         </Form>
         <p className="mt-2 text-xs text-[color:var(--text-secondary)]">El cambio queda en la auditoría del negocio. Todavía no se cobra desde Wapsell.</p>
       </section>
+      {b.uso ? (
+        <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="font-semibold">Uso de Wapsell en los últimos 30 días</h2>
+            <Link to={`/${lang}/platform-admin/uso/negocios`} className="text-sm font-medium text-[color:var(--action-primary-strong)] underline">
+              Comparar con otros negocios
+            </Link>
+          </div>
+          <p className="mt-2 text-sm text-[color:var(--text-secondary)]">
+            Usó <strong className="text-[color:var(--text-primary)]">{numberText(b.uso.funcionesUsadas)}</strong> de las{' '}
+            {numberText(b.uso.funcionesDisponibles)} funciones que su plan incluye ({b.uso.amplitud} %).
+          </p>
+          {b.uso.sinUsar.length > 0 ? (
+            <>
+              <h3 className="mt-4 text-sm font-semibold">Tiene y no usó</h3>
+              <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+                {b.uso.sinUsar.map((f) => (
+                  <li key={f.clave}>
+                    <Link
+                      to={`/${lang}/platform-admin/uso/detalle?nivel=funcion&clave=${encodeURIComponent(f.clave)}`}
+                      className="inline-block rounded-full border border-[color:var(--border-default)] px-3 py-1 text-[color:var(--text-secondary)] hover:underline"
+                    >
+                      {f.modulo} · {f.nombre}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
+      ) : null}
       <p className="text-xs text-[color:var(--text-secondary)]">
         Solo totales: los datos de los clientes de este negocio no se muestran en la plataforma. Esta consulta queda registrada en la
         auditoría del negocio.

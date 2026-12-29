@@ -3,6 +3,7 @@ import { ok, sessionCookie, stubApi, runRoute } from './helpers/route';
 import { loader as treeLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
 import { loader as detailLoader } from '../app/routes/_platform.$lang.platform-admin.uso_.detalle';
 import { loader as matrixLoader } from '../app/routes/_platform.$lang.platform-admin.uso_.negocios';
+import { loader as flowsLoader } from '../app/routes/_platform.$lang.platform-admin.uso_.flujos';
 import {
   dayText,
   parseUsageNode,
@@ -69,11 +70,13 @@ describe('usage routes', () => {
     await runRoute(treeLoader, await args('/es/platform-admin/uso?dias=3&plan=otro'));
     await runRoute(detailLoader, await args('/es/platform-admin/uso/detalle?nivel=funcion&clave=historial&dias=7'));
     await runRoute(matrixLoader, await args('/es/platform-admin/uso/negocios?dias=30'));
+    await runRoute(flowsLoader, await args('/es/platform-admin/uso/flujos?dias=90'));
     expect(api.mock.calls.map((c) => c[0])).toEqual([
       'http://api.test/platform-admin/usage?dias=90&plan=CADENA',
       'http://api.test/platform-admin/usage?dias=30',
       'http://api.test/platform-admin/usage/detalle?nivel=funcion&clave=historial&dias=7',
       'http://api.test/platform-admin/usage/negocios?dias=30',
+      'http://api.test/platform-admin/usage/flujos?dias=90',
     ]);
   });
 

@@ -3,6 +3,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
 import { PlatformAdminGuard } from '../platform-admin.guard';
+import { PlatformFlowsService } from './platform-flows.service';
 import { PlatformUsageService } from './platform-usage.service';
 
 /**
@@ -12,7 +13,10 @@ import { PlatformUsageService } from './platform-usage.service';
 @Controller('platform-admin')
 @UseGuards(PlatformAdminGuard)
 export class PlatformUsageController {
-  constructor(private readonly usage: PlatformUsageService) {}
+  constructor(
+    private readonly usage: PlatformUsageService,
+    private readonly flows: PlatformFlowsService,
+  ) {}
 
   /** The whole tree, optionally for one plan. */
   @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
@@ -26,6 +30,13 @@ export class PlatformUsageController {
   @Get('usage/negocios')
   matrix(@Query('dias') dias?: string) {
     return this.usage.matrix(Number(dias) || 30);
+  }
+
+  /** How far the Businesses' cases go in sales, orders, cash and purchases. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
+  @Get('usage/flujos')
+  flowsReport(@Query('dias') dias?: string) {
+    return this.flows.flows(Number(dias) || 30);
   }
 
   /** One node (`nivel` modulo | funcion | subfuncion): who uses it, its parts, its trend. */
