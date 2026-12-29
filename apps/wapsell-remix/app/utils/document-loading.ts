@@ -598,6 +598,11 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
   };
 }
 
+/** Plan v2 stage A: a document read anew says again whether it is made out to someone else. */
+function third(status: ReceiverStatus | undefined, cuit: string | null | undefined) {
+  return { cuitTercero: status === 'OTRO' && cuit ? cuit : '', terceroConfirmado: false };
+}
+
 /** Plan v2 stage B: an issuer CUIT that is not a supplier yet, to make it from the invoice. */
 export interface SupplierToMake {
   cuit: string;

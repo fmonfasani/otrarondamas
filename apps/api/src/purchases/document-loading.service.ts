@@ -10,7 +10,7 @@ import { recordAudit } from '../auditoria/audit-catalog';
 import { argentinaDay } from '../sales/sale-daily-counters';
 import { resolveCode } from '../catalog/code-resolver';
 import { classifyCode } from '../catalog/product-identifiers';
-import { isValidCuit, normalizeCuit } from './cuit';
+import { isValidCuit, normalizeCuit, receiverStatus } from './cuit';
 import { ArcaPadronClient } from '../arca/arca-padron.client';
 import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
