@@ -104,6 +104,20 @@ export const COLLECTION_STATES: Record<string, { label: string; tone: string }> 
   PENDIENTE: { label: 'Sin cobrar', tone: 'danger' },
 };
 
+/** The collection-state filter of the sales lists (Historial and today's sales in Ventas). */
+export const COLLECTION_OPTIONS = [
+  { value: '', label: 'Todos los cobros' },
+  { value: 'PENDIENTE', label: 'Sin cobrar' },
+  { value: 'PARCIAL', label: 'Cobro parcial' },
+  { value: 'COBRADA', label: 'Cobrada' },
+];
+
+/** Sales in one collection state; an empty or unknown state keeps them all. */
+export function byCollectionState<T extends { estadoCobro: string }>(sales: readonly T[], estado: string): T[] {
+  if (!COLLECTION_OPTIONS.some((option) => option.value && option.value === estado)) return [...sales];
+  return sales.filter((sale) => sale.estadoCobro === estado);
+}
+
 /**
  * D-SAL-08: until electronic invoicing (ARCA) exists every sale waits for its receipt, to be
  * issued in a batch later. Nothing to say when there are none (or the count did not load).
