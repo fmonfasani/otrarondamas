@@ -1223,6 +1223,12 @@ any staff account for the second factor, Wapsell platform administrators include
 cannot be turned off meanwhile where they are mandatory. The pause ends by itself; without the variable nothing changes.
 Making the second factor optional after the tests is a separate change, still to be specified (for whom).
 
+**Proposed refinement — 2026-12-29 (pending: approved only if the Owner merges the PR):** D-PLT-01 A made the platform
+require a session that passed the second factor, but during the pause sign-in never asked for it, so no administrator
+could open the platform. Proposal: during the pause, a Wapsell platform administrator whose factor is already active is
+asked for the code at sign-in (or a remembered device); one without a factor signs in as before and turns it on from
+«Mi cuenta», which opens the platform in that session. Business accounts keep the pause unchanged.
+
 ### OR-B4-045 — Public sign-up of a new Business — 2026-11-17
 
 **Status:** APPROVED — OWNER RULING. Owner request (verbatim): "Quiero que el view register sea similar al login, y que tena la
