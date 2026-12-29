@@ -67,6 +67,38 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
 }
 
+/** Saves the campaign from the form, then sends or schedules it unless it is only kept. */
+async function saveCampaign(token: string, form: FormData, here: string, existing: string | null) {
+  const api = '/platform-admin/correo/masivos/campanas';
+  const choice = sendChoice(form);
+  if ('error' in choice) return data({ message: choice.error }, { status: 400 });
+  const body = JSON.stringify({
+    listaId: formText(form, 'listaId'),
+    asunto: formText(form, 'asunto').trim(),
+    html: formText(form, 'html').trim(),
+  });
+  if (!formText(form, 'listaId')) return data({ message: 'Elegí la lista.' }, { status: 400 });
+  const saved = await apiRequest<{ id: string }>(token, existing ? `${api}/${existing}` : api, {
+    method: existing ? 'PUT' : 'POST',
+    body,
+  });
+  const id = encodeURIComponent(saved.id);
+  if (choice.modo === 'borrador') return redirect(`${here}/campanas/${id}?guardada=1`);
+  try {
+    await apiRequest(token, `${api}/${id}/enviar`, {
+      method: 'POST',
+      body: JSON.stringify(choice.enviarEn ? { enviarEn: choice.enviarEn } : {}),
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    // The campaign is kept as a draft; the page says why it did not go.
+    const query = new URLSearchParams({ guardada: '1', fallo: error.message });
+    return redirect(`${here}/campanas/${id}?${query.toString()}`);
+  }
+  const done = choice.modo === 'programar' ? 'programada' : 'enviada';
+  return redirect(`${here}/campanas/${id}?${done}=1`);
+}
+
 export async function action({ request, params }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -83,39 +115,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await apiRequest(token, `${api}/${existing}`, { method: 'DELETE' });
       return redirect(`${here}?campanaEliminada=1`);
     }
-    const choice = sendChoice(form);
-    if ('error' in choice) return data({ message: choice.error }, { status: 400 });
-    const body = {
-      listaId: formText(form, 'listaId'),
-      asunto: formText(form, 'asunto').trim(),
-      html: formText(form, 'html').trim(),
-    };
-    if (!body.listaId) return data({ message: 'Elegí la lista.' }, { status: 400 });
-    const saved = existing
-      ? await apiRequest<{ id: string }>(token, `${api}/${existing}`, {
-          method: 'PUT',
-          body: JSON.stringify(body),
-        })
-      : await apiRequest<{ id: string }>(token, api, {
-          method: 'POST',
-          body: JSON.stringify(body),
-        });
-    const id = encodeURIComponent(saved.id);
-    if (choice.modo === 'borrador') return redirect(`${here}/campanas/${id}?guardada=1`);
-    try {
-      await apiRequest(token, `${api}/${id}/enviar`, {
-        method: 'POST',
-        body: JSON.stringify(choice.enviarEn ? { enviarEn: choice.enviarEn } : {}),
-      });
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      // The campaign is kept as a draft; the page says why it did not go.
-      const query = new URLSearchParams({ guardada: '1', fallo: error.message });
-      return redirect(`${here}/campanas/${id}?${query.toString()}`);
-    }
-    return redirect(
-      `${here}/campanas/${id}?${choice.modo === 'programar' ? 'programada' : 'enviada'}=1`,
-    );
+    return await saveCampaign(token, form, here, existing);
   } catch (error) {
     if (error instanceof ApiError)
       return data({ message: error.message }, { status: error.status });
