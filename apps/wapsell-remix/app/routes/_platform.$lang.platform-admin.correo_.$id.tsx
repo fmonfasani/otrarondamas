@@ -1,5 +1,5 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
 import { useState } from 'react';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -25,6 +25,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const id = encodeURIComponent(params.id ?? '');
   const intent = form.get('intent');
+  if (intent === 'responder') {
+    const cuerpo = String(form.get('cuerpo') ?? '').trim();
+    if (!cuerpo) return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
+    try {
+      await apiRequest(token, `/platform-admin/correo/mensajes/${id}/responder`, {
+        method: 'POST',
+        body: JSON.stringify({ cuerpo, todos: form.get('todos') === 'on' }),
+      });
+    } catch (error) {
+      if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
+      throw error;
+    }
+    return redirect(`/${params.lang ?? 'es'}/platform-admin/correo/${id}?enviado=1`);
+  }
   const change = intent === 'archivar' ? { archivado: true } : intent === 'desarchivar' ? { archivado: false } : intent === 'no-leido' ? { leido: false } : null;
   if (!change) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   try {
@@ -47,6 +61,9 @@ export default function PlatformMailThread() {
   const archived = thread.mensajes.some((mail) => mail.archivadoEn);
   const subject = thread.mensajes[thread.mensajes.length - 1]?.asunto || '(sin asunto)';
   const failed = useActionData<typeof action>();
+  const [params] = useSearchParams();
+  const last = thread.mensajes[thread.mensajes.length - 1];
+  const withOthers = !!last && (last.para.length > 1 || (last.cc?.length ?? 0) > 0);
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
       <div className="flex flex-wrap gap-2">
@@ -67,6 +84,11 @@ export default function PlatformMailThread() {
           {failed.message}
         </p>
       ) : null}
+      {params.get('enviado') === '1' && !failed ? (
+        <p role="status" className="text-[color:var(--status-success-strong)]">
+          Listo, se envió tu respuesta.
+        </p>
+      ) : null}
       <ol className="grid gap-4">
         {thread.mensajes.map((mail) => (
           <li key={mail.id}>
@@ -74,6 +96,27 @@ export default function PlatformMailThread() {
           </li>
         ))}
       </ol>
+      {last ? (
+        <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
+          <h2 id="responder" className="text-base font-semibold">
+            Responder
+          </h2>
+          <input type="hidden" name="intent" value="responder" />
+          <label className="grid gap-1 text-sm">
+            <span className="sr-only">Tu respuesta</span>
+            <textarea name="cuerpo" required rows={6} maxLength={50000} className="rounded-xl border border-[color:var(--border-default)] p-3" />
+          </label>
+          {withOthers ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="todos" /> Responder a todos
+            </label>
+          ) : null}
+          <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
+          <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
+            Enviar
+          </button>
+        </Form>
+      ) : null}
     </PlatformShell>
   );
 }

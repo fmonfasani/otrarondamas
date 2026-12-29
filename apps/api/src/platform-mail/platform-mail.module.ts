@@ -6,6 +6,7 @@ import { PlatformMailService } from './platform-mail.service';
 import { PlatformMailIngestService } from './platform-mail-ingest.service';
 import { PlatformMailFetcher } from './platform-mail-fetcher';
 import { ResendReceivingClient } from './resend-receiving.client';
+import { ResendProvider } from '../email/providers/resend.provider';
 
 /**
  * SSD-MAIL-001 (D-MAIL-01..08 A, Owner 2026-12-29) — the platform's own mail, for Wapsell's
@@ -20,6 +21,7 @@ import { ResendReceivingClient } from './resend-receiving.client';
     PlatformMailFetcher,
     ResendReceivingClient,
     PlatformMailService,
+    ResendProvider,
   ],
   exports: [PlatformMailFetcher],
 })

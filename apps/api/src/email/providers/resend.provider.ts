@@ -38,7 +38,9 @@ export class ResendProvider implements IEmailProvider {
 
   async send(options: SendEmailOptions): Promise<EmailProviderResponse> {
     const client = this.client();
-    const from = process.env.RESEND_FROM_EMAIL;
+    // SSD-MAIL-001: the platform mailbox sends as its own address; every other caller keeps the
+    // default sender.
+    const from = options.from ?? process.env.RESEND_FROM_EMAIL;
 
     if (!client || !from) {
       if (!from) this.logger.warn('RESEND_FROM_EMAIL not configured.');
@@ -56,6 +58,9 @@ export class ResendProvider implements IEmailProvider {
         subject: options.subject,
         html: options.html,
         replyTo: options.replyTo,
+        ...(options.cc?.length ? { cc: options.cc } : {}),
+        ...(options.text ? { text: options.text } : {}),
+        ...(options.headers ? { headers: options.headers } : {}),
       });
 
       if (response.error) {

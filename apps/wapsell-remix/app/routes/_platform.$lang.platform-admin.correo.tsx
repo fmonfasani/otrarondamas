@@ -85,7 +85,12 @@ export default function PlatformMail() {
           )}
         </section>
       ) : (
-        <p className={soft}>Recibís en {buzones.map((b) => b.direccion).join(', ')}.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className={soft}>Recibís en {buzones.map((b) => b.direccion).join(', ')}.</p>
+          <Link to={`/${lang}/platform-admin/correo/nuevo`} className={button}>
+            Redactar
+          </Link>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">

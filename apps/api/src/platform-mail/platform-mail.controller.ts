@@ -11,7 +11,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -36,6 +44,38 @@ export class UpdateThreadDto {
   @IsBoolean()
   leido?: boolean;
 }
+export class ReplyDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(50_000)
+  cuerpo: string;
+
+  @IsOptional()
+  @IsBoolean()
+  todos?: boolean;
+}
+
+export class ComposeDto {
+  @IsString()
+  @MaxLength(320)
+  para: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(19)
+  @IsString({ each: true })
+  @MaxLength(320, { each: true })
+  cc?: string[];
+
+  @IsString()
+  @MaxLength(998)
+  asunto: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(50_000)
+  cuerpo: string;
+}
 /* eslint-enable indent */
 
 /**
@@ -49,6 +89,8 @@ export class UpdateThreadDto {
  *   GET   /platform-admin/correo/mensajes/:id            the whole thread
  *   PATCH /platform-admin/correo/mensajes/:id            { archivado?, leido? } for the thread
  *   GET   /platform-admin/correo/adjuntos/:id            always as a download
+ *   POST  /platform-admin/correo/mensajes/:id/responder  { cuerpo, todos? }
+ *   POST  /platform-admin/correo/buzones/:id/redactar    { para, cc?, asunto, cuerpo }
  */
 @ApiExcludeController()
 @Controller('platform-admin/correo')
@@ -93,6 +135,26 @@ export class PlatformMailController {
     @Body() dto: UpdateThreadDto,
   ) {
     return this.mail.update(admin.id, id, dto);
+  }
+
+  /** Answers in the thread, from the mailbox's own address (D-MAIL-04 A). */
+  @Post('mensajes/:id/responder')
+  reply(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReplyDto,
+  ) {
+    return this.mail.reply(admin.id, id, dto);
+  }
+
+  /** A new mail from one of the administrator's own mailboxes. */
+  @Post('buzones/:id/redactar')
+  compose(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ComposeDto,
+  ) {
+    return this.mail.compose(admin.id, id, dto);
   }
 
   /**

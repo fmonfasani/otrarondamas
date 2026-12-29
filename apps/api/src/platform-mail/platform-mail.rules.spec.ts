@@ -10,7 +10,10 @@ import {
   mailStorageDir,
   messageIds,
   nextAttempt,
+  replyReferences,
+  replySubject,
   resolveThread,
+  textToHtml,
   verifySvixSignature,
 } from './platform-mail.rules';
 
@@ -140,5 +143,25 @@ describe('SSD-MAIL-001 — retries and storage', () => {
     expect(isSafeDownloadUrl('http://169.254.169.254/latest')).toBe(false);
     expect(isSafeDownloadUrl('file:///etc/passwd')).toBe(false);
     expect(isSafeDownloadUrl(undefined)).toBe(false);
+  });
+});
+
+describe('SSD-MAIL-001 — replies', () => {
+  it('adds «Re:» only once', () => {
+    expect(replySubject('Factura')).toBe('Re: Factura');
+    expect(replySubject('RE: Factura')).toBe('RE: Factura');
+    expect(replySubject('')).toBe('Re:');
+  });
+
+  it('chains the References of the answered mail and its own id', () => {
+    expect(replyReferences('<a@x> <b@y>', 'c@z')).toBe('<a@x> <b@y> <c@z>');
+    expect(replyReferences(null, 'c@z')).toBe('<c@z>');
+    expect(replyReferences('<a@x>', 'a@x')).toBe('<a@x>');
+  });
+
+  it('never lets what was typed become markup', () => {
+    expect(textToHtml('Hola <b>Ana</b>\n& chau')).toBe(
+      '<div style="white-space:pre-wrap">Hola &lt;b&gt;Ana&lt;/b&gt;<br>&amp; chau</div>',
+    );
   });
 });

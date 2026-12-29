@@ -86,3 +86,13 @@ export function mailFrameDocument(html: string): string {
   const policy = "default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; font-src data:";
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;margin:0;padding:12px;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
 }
+
+/** «a@x.com, b@y.com; c@z.com» → the addresses, without blanks or repeats (at most 19). */
+export function addressList(value: string): string[] {
+  const out = new Set<string>();
+  for (const part of value.split(/[,;\s]+/)) {
+    const address = part.trim().toLowerCase();
+    if (address) out.add(address);
+  }
+  return [...out].slice(0, 19);
+}

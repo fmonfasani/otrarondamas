@@ -144,3 +144,29 @@ export function isSafeDownloadUrl(value: unknown): value is string {
     return false;
   }
 }
+
+/** Most recipients one mail may have (To and Cc together). */
+export const MAX_RECIPIENTS = 20;
+
+/** «Re: » once, whatever the case of the one already there. */
+export function replySubject(subject: string): string {
+  const clean = subject.trim();
+  return /^re:/i.test(clean) ? clean : `Re: ${clean}`.trim();
+}
+
+/** The References of a reply: the ones of the mail it answers, then that mail's own id. */
+export function replyReferences(references: string | null, messageId: string | null): string {
+  const ids = [...messageIds(references ?? ''), ...(messageId ? [messageId] : [])];
+  return [...new Set(ids)].map((id) => `<${id}>`).join(' ');
+}
+
+/** What the administrator typed, as safe HTML: escaped, with its line breaks. */
+export function textToHtml(text: string): string {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+  return `<div style="white-space:pre-wrap">${escaped.replace(/\r?\n/g, '<br>')}</div>`;
+}
