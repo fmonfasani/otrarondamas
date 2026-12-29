@@ -1976,6 +1976,8 @@ model Usuario {
   /// OR-B4-065: reports this team member sent, and the ones they solved for Wapsell.
   ReportesHechos                                   Reporte[]                @relation("Reporte_usuario")
   ReportesResueltos                                Reporte[]                @relation("Reporte_resueltoPor")
+  /// SSD-MAIL-001 (D-MAIL-07 A): the platform mailboxes this Wapsell administrator owns.
+  CorreoPlataformaBuzon                            CorreoPlataformaBuzon[]  @relation("CorreoPlataformaBuzon_usuario")
 
   @@unique([businessId, id])
 }
@@ -4331,4 +4333,106 @@ enum EstadoImportacionLista {
   REVISION
   APLICADA
   DESCARTADA
+}
+
+/// SSD-MAIL-001 (D-MAIL-01 A, Owner 2026-12-29): the platform's own mail, for Wapsell's owner
+/// only. Received through Resend and read in the platform console. Platform-level: no business
+/// column, never inside a business (grants.sql); only the platform-admin path reads or writes it.
+model CorreoPlataformaBuzon {
+  id        String   @id @default(uuid())
+  /// The full address, lower case (D-MAIL-02 A: on the receiving subdomain).
+  direccion String   @unique
+  /// D-MAIL-07 A: each mailbox has one owner, and only that owner sees it.
+  usuarioId String
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario  Usuario                   @relation("CorreoPlataformaBuzon_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Mensajes CorreoPlataformaMensaje[]
+
+  @@index([usuarioId])
+}
+
+enum CorreoPlataformaSentido {
+  ENTRANTE
+  SALIENTE
+}
+
+/// RECIBIDO: Resend said it arrived (metadata only); LISTO: body and attachments are here;
+/// ERROR: they could not be fetched after every retry.
+enum CorreoPlataformaEstado {
+  RECIBIDO
+  LISTO
+  ERROR
+}
+
+/// SSD-MAIL-001 §5.2 — one mail of a platform mailbox, received or sent.
+model CorreoPlataformaMensaje {
+  id               String                  @id @default(uuid())
+  buzonId          String
+  sentido          CorreoPlataformaSentido
+  estado           CorreoPlataformaEstado  @default(RECIBIDO)
+  /// Resend's email_id. With the mailbox, it makes a repeated notice a no-op (BR-MAIL-003).
+  proveedorEmailId String?
+  messageIdHeader  String?
+  inReplyTo        String?
+  referencias      String?
+  /// Groups a conversation: the hilo of the mail it answers, or its own id.
+  hiloId           String
+  de               String
+  para             Json
+  cc               Json?
+  asunto           String                  @default("")
+  texto            String?
+  /// Kept as received; it is sanitized when shown, never served as it is.
+  html             String?
+  /// spf, dkim and dmarc as the receiving server saw them.
+  autenticacion    Json?
+  intentos         Int                     @default(0)
+  proximoIntento   DateTime?
+  errorMensaje     String?
+  recibidoEn       DateTime                @default(now())
+  leidoEn          DateTime?
+  archivadoEn      DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  Buzon    CorreoPlataformaBuzon     @relation(fields: [buzonId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Adjuntos CorreoPlataformaAdjunto[]
+
+  @@unique([buzonId, proveedorEmailId])
+  @@index([buzonId, archivadoEn, recibidoEn])
+  @@index([hiloId])
+  @@index([estado, proximoIntento])
+}
+
+/// SSD-MAIL-001 §5.2 — a file of a platform mail. `ruta` is null when it could not be stored.
+model CorreoPlataformaAdjunto {
+  id                 String   @id @default(uuid())
+  mensajeId          String
+  proveedorAdjuntoId String?
+  nombre             String
+  tipo               String
+  tamano             Int
+  inline             Boolean  @default(false)
+  contentId          String?
+  /// Storage key under the mail folder (D-MAIL-05 A); null: not stored.
+  ruta               String?
+  sha256             String?
+  createdAt          DateTime @default(now())
+
+  Mensaje CorreoPlataformaMensaje @relation(fields: [mensajeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([mensajeId, proveedorAdjuntoId])
+}
+
+/// SSD-MAIL-001 D-MAIL-03 A — mail to an address with no active mailbox is not kept: only who sent
+/// it, to whom and when.
+model CorreoPlataformaDescarte {
+  id               String   @id @default(uuid())
+  proveedorEmailId String   @unique
+  de               String
+  para             Json
+  recibidoEn       DateTime @default(now())
 }
