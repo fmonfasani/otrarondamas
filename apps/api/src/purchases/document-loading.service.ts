@@ -215,6 +215,10 @@ export class DocumentLoadingService {
       });
     }
     const db = this.prismaFactory.forCompany(companyId);
+    const business = await db.empresa.findUnique({
+      where: { id: companyId },
+      select: { cuit: true },
+    });
     const supplier = await db.proveedor.findFirst({
       where: { cuit: normalizeCuit(header.cuit) },
       select: { id: true, nombre: true, activo: true },
@@ -233,9 +237,26 @@ export class DocumentLoadingService {
       : null;
     return {
       encabezado: header,
+      receptor: receiverStatus(business?.cuit, header.receptorDocumento),
       proveedor: supplier,
       repetido: repeated ? { id: repeated.id, fecha: argentinaDay(repeated.createdAt) } : null,
     };
+  }
+
+  /**
+   * Plan v2 stage A (owner's ruling, 2026-12-29: «no bloquees nada, que pase todo, luego se
+   * categoriza»): a document made out to another CUIT loads like any other, with that reason kept,
+   * in its notes, so it can be sorted out later. Without a receiver CUIT to compare there is nothing to say.
+   */
+  private async receiverReason(db: ScopedClient, companyId: string, receiver?: string) {
+    if (!receiver) return null;
+    const business = await db.empresa.findUnique({
+      where: { id: companyId },
+      select: { cuit: true },
+    });
+    return receiverStatus(business?.cuit, receiver) === 'OTRO'
+      ? `A nombre de otro CUIT (${normalizeCuit(receiver)})`
+      : null;
   }
 
   /**
@@ -372,6 +393,7 @@ export class DocumentLoadingService {
       throw new BadRequestException('Marcá lo que llegó: no hay nada para sumar al stock.');
     }
     const db = this.prismaFactory.forCompany(companyId);
+    const receiverReason = await this.receiverReason(db, companyId, dto.cuitReceptor);
     const rule = await this.costRule(db);
     const lines = dto.renglones.map((l) => {
       const { costo, bruto } = lineCost(
@@ -528,7 +550,8 @@ export class DocumentLoadingService {
           sinAutorizacion: dto.sinAutorizacion,
           motivo:
             [shortageReason, perceptionReason, dto.motivo].filter(Boolean).join('. ') || undefined,
-          notas: dto.notas,
+          // Kept apart from the reason, which explains a difference in the amount.
+          notas: [receiverReason, dto.notas].filter(Boolean).join('. ') || undefined,
           compras: [{ compraId: purchase.id, importeAplicado: applied.toNumber() }],
         },
         userId,

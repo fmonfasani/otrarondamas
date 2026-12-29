@@ -137,9 +137,9 @@ export default function SalePage() {
       )}
       {result && <p className={`${result.ok ? 'ws-notice' : 'ws-alert'} ws-no-print`}>{result.message}</p>}
       {annulled && (
-        <p className="ws-alert" role="status">
+        <output className="ws-alert">
           Venta anulada{sale.anuladaAt ? ` el ${formatDateTime(sale.anuladaAt)}` : ''}{sale.motivoAnulacion ? `: ${sale.motivoAnulacion}` : ''}.
-        </p>
+        </output>
       )}
 
       <section className="ws-card ws-receipt" aria-labelledby="sale-title">
