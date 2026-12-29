@@ -29,7 +29,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export default function AuditEntry() {
   const { entry } = useLoaderData<typeof loader>();
-  const who = entry.persona ? `${entry.persona.nombre} (${entry.persona.email})` : 'Sistema';
+  const persona = entry.persona;
+  let who = 'Sistema';
+  if (persona) who = persona.email ? `${persona.nombre} (${persona.email})` : persona.nombre;
   return (
     <div className="ws-page">
       <Link className="ws-link" to={`/panel/auditoria`}>

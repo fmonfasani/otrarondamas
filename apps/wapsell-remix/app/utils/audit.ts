@@ -9,7 +9,8 @@ export type AuditItem = {
   temaNombre: string;
   sobre: string | null;
   motivo: string | null;
-  persona: { id: string; nombre: string } | null;
+  /** id null: Wapsell's team, shown without name or e-mail. */
+  persona: { id: string | null; nombre: string } | null;
 };
 
 export type AuditList = {
@@ -26,7 +27,7 @@ export type AuditDetail = AuditItem & {
   entidad: string;
   entidadId: string | null;
   autorizado: boolean;
-  persona: { id: string; nombre: string; email: string } | null;
+  persona: { id: string | null; nombre: string; email: string | null } | null;
   cambios: Array<{ campo: string; antes: unknown; despues: unknown }>;
 };
 
