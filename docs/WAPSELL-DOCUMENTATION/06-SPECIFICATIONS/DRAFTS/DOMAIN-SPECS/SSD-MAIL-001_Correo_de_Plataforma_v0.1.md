@@ -222,11 +222,13 @@ Si el Owner igual quiere un servidor propio (opción C de D-MAIL-01), la sugeren
 
 | PR | Contenido | Requiere |
 |---|---|---|
-| 1 | Recepción: schema y migración (EXPAND) de las tres tablas y del registro de descartes; `rawBody`; webhook con firma Svix; guardado idempotente; tarea que baja cuerpo y adjuntos con reintentos | Decisiones aprobadas |
-| 2 | Bandeja: API de lectura (guard + MFA), vistas MAIL-V01/V02, marcar leído y archivar, auditoría de plataforma | PR 1 |
-| 3 | Responder y redactar (MAIL-V03), `headers` y `from` en `SendEmailOptions` | PR 2 |
+| 1 (#776) | Recepción: schema y migración (EXPAND) de las tres tablas y del registro de descartes; `rawBody`; webhook con firma Svix; guardado idempotente; tarea que baja cuerpo y adjuntos con reintentos | Decisiones aprobadas |
+| 2 (#777) | Bandeja: API de lectura (guard + MFA), vistas MAIL-V01/V02, marcar leído y archivar, auditoría de plataforma | PR 1 |
+| 3 (#778) | Responder y redactar (MAIL-V03), `headers` y `from` en `SendEmailOptions` | PR 2 |
 
-Los eventos de Process Intelligence (§5.6) quedan para cuando exista el outbox de D2; mientras tanto, solo auditoría.
+Los eventos de Process Intelligence (§5.6) quedan para cuando exista el outbox de D2; mientras tanto, solo auditoría. Los tres PRs están en borrador y ninguno está mergeado: nada de esto está en producción.
+
+Configuración nueva (todas opcionales; sin ellas la función queda apagada): `PLATFORM_MAIL_DOMAIN` (dominio que recibe), `RESEND_INBOUND_WEBHOOK_SECRET` (firma del webhook) y `PLATFORM_MAIL_STORAGE_DIR` (carpeta de adjuntos).
 | Fuera del repo (Owner) | Alta de recepción en Resend; registro MX del subdominio en Namecheap; secreto del webhook en el servidor | D-MAIL-02; lo hace el Owner o se pide su sí explícito |
 
 Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
