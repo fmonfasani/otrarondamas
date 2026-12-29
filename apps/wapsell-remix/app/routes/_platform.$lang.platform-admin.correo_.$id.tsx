@@ -99,7 +99,7 @@ function MailCard({ mail }: Readonly<{ mail: Mail }>) {
       ) : null}
       {pending ? <p className={soft}>{pending}</p> : null}
       {!pending && mail.html && !asText ? (
-        <iframe title={`Contenido del correo de ${mail.de}`} sandbox="" srcDoc={mailFrameDocument(mail.html)} className="h-[60vh] w-full rounded-xl border border-[color:var(--border-default)] bg-white" />
+        <iframe title={`Contenido del correo de ${mail.de}`} sandbox="" srcDoc={mailFrameDocument(mail.html)} className="h-[60vh] w-full rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)]" />
       ) : null}
       {!pending && (asText || !mail.html) ? <pre className="whitespace-pre-wrap break-words font-sans text-sm">{mail.texto ?? 'Este correo no tiene versión de texto.'}</pre> : null}
       {!pending && mail.html ? (
