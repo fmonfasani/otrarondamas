@@ -163,11 +163,9 @@ model RoleTemplate {
 
 ### Guard Stack
 ```
-JwtAuthGuard (authenticates)
+JwtAuthGuard (global, authenticates)
   ↓
-AuthorizationGuard (applies @Authorize)
-  ↓
-Capability check (e.g., "users.manage")
+PermissionsGuard (global, applies @CanonicalPermission with the role matrix, #161)
 ```
 
 ### Capabilities Required

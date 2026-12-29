@@ -7,7 +7,6 @@ import {
   deleteUsuarioPermissionsForCompanies,
   replaceUsuarioPermissions,
   seedUsuarioPermissions,
-  AUTHZ_ENFORCE,
   withUsuarioRole,
 } from './helpers/usuario-permissions.fixture';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -616,13 +615,9 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
 
   it('LH-14: sin fidelizacion.gestionar en la base de datos → 403 aunque el JWT declare otros permisos', async () => {
     await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear', 'clientes.gestionar']);
-    // Enforce mode (OR-B4-026): the database role decides. ASISTENTE_LOCAL maps to VENDEDOR,
-    // which holds SALES_CREATE / CUSTOMERS_MANAGE but not PRICING_CHANGE (loyalty rules).
-    if (AUTHZ_ENFORCE) {
-      await withUsuarioRole(prisma, legacyUserA.id, 'ASISTENTE_LOCAL', assertLoyaltyForbidden);
-    } else {
-      await assertLoyaltyForbidden();
-    }
+    // The database role decides (#161). ASISTENTE_LOCAL maps to VENDEDOR, which holds
+    // SALES_CREATE / CUSTOMERS_MANAGE but not PRICING_CHANGE (loyalty rules).
+    await withUsuarioRole(prisma, legacyUserA.id, 'ASISTENTE_LOCAL', assertLoyaltyForbidden);
     expect(
       await prisma.reglaFidelizacion.count({ where: { nombre: `S-V1-10 sin permiso ${suffix}` } }),
     ).toBe(0);

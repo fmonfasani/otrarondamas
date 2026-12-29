@@ -1,7 +1,6 @@
 import { deleteMessagingOf } from './helpers/store-catalog.fixture';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { BusinessContextService } from '../../src/business-context/business-context.service';
 import { InventoryService } from '../../src/inventory/inventory.service';
 import { MembershipService } from '../../src/membership/membership.service';
@@ -495,53 +494,41 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
     expect(row.estado).toBe('RECIBIDO');
   });
 
-  it('OBC-12: pedidos.gestionar is loaded from current DB assignments on the three handlers', async () => {
-    // Verifies the legacy rule (per-user assignments), which decides in shadow mode, the
-    // default. The enforce-mode decision is covered by permissions.guard.spec.ts. Pinned
-    // here because the guard runs in this process and B4 also runs with
-    // AUTHZ_ENGINE_MODE=enforce (OR-B4-026).
-    const ambientAuthzMode = process.env.AUTHZ_ENGINE_MODE;
-    process.env.AUTHZ_ENGINE_MODE = 'shadow';
-    try {
-      const findUnique = jest.fn();
-      const guard = new PermissionsGuard(new Reflector(), {
-        usuario: { findUnique },
-      } as unknown as PrismaService);
-      const contextFor = (
-        handler: (...args: never[]) => unknown,
-        user: AuthenticatedUser,
-      ): ExecutionContext =>
-        ({
-          getHandler: () => handler,
-          getClass: () => OrdersController,
-          switchToHttp: () => ({ getRequest: () => ({ user }) }),
-        }) as unknown as ExecutionContext;
+  it('OBC-12: the role read from the database decides the three handlers, not the JWT', async () => {
+    // #161: the role matrix is the only decider; the guard reads the role on every request.
+    const findUnique = jest.fn();
+    const guard = new PermissionsGuard({ usuario: { findUnique } } as unknown as PrismaService);
+    const contextFor = (
+      handler: (...args: never[]) => unknown,
+      user: AuthenticatedUser,
+    ): ExecutionContext =>
+      ({
+        getType: () => 'http',
+        getHandler: () => handler,
+        getClass: () => OrdersController,
+        switchToHttp: () => ({ getRequest: () => ({ user, body: {} }) }),
+      }) as unknown as ExecutionContext;
 
-      const proto = OrdersController.prototype;
-      for (const handler of [proto.list, proto.get, proto.updateStatus]) {
-        findUnique.mockResolvedValue({ activo: true, UsuarioPermiso: [] });
-        await expect(
-          guard.canActivate(
-            contextFor(
-              handler,
-              sessionOf(usuarioA.id, companyA.id, { permisos: ['pedidos.gestionar'] }),
-            ),
+    const proto = OrdersController.prototype;
+    for (const handler of [proto.list, proto.get, proto.updateStatus]) {
+      // The JWT claims the permission; the database role holds no staff permission.
+      findUnique.mockResolvedValue({ activo: true, rol: 'PROVEEDOR' });
+      await expect(
+        guard.canActivate(
+          contextFor(
+            handler,
+            sessionOf(usuarioA.id, companyA.id, { permisos: ['pedidos.gestionar'] }),
           ),
-        ).rejects.toThrow(ForbiddenException);
+        ),
+      ).rejects.toThrow(ForbiddenException);
 
-        findUnique.mockResolvedValue({
-          activo: true,
-          UsuarioPermiso: [{ Permiso: { nombre: 'pedidos.gestionar' } }],
-        });
-        await expect(
-          guard.canActivate(
-            contextFor(handler, sessionOf(usuarioA.id, companyA.id, { permisos: [] })),
-          ),
-        ).resolves.toBe(true);
-      }
-    } finally {
-      if (ambientAuthzMode === undefined) delete process.env.AUTHZ_ENGINE_MODE;
-      else process.env.AUTHZ_ENGINE_MODE = ambientAuthzMode;
+      // The JWT claims nothing; the database role is the Owner's.
+      findUnique.mockResolvedValue({ activo: true, rol: 'OWNER' });
+      await expect(
+        guard.canActivate(
+          contextFor(handler, sessionOf(usuarioA.id, companyA.id, { permisos: [] })),
+        ),
+      ).resolves.toBe(true);
     }
   });
 

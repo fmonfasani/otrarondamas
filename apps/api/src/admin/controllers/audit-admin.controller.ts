@@ -1,7 +1,4 @@
-import { Controller, Get, UseGuards, Query, BadRequestException } from '@nestjs/common';
-import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
-import { AuthorizationGuard } from '../../auth/guards/authorization.guard';
-import { Authorize } from '../../auth/decorators/authorize.decorator';
+import { Controller, Get, Query, BadRequestException } from '@nestjs/common';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import type { AuditLogDto } from '../../audit/dto/audit-log.dto';
@@ -13,12 +10,10 @@ import { CanonicalPermission } from '../../authorization/canonical-permission.de
 type AuditLogExportEntry = AuditLogDto;
 
 @Controller('admin/audit')
-@UseGuards(JwtAuthGuard, AuthorizationGuard)
 export class AuditAdminController {
   constructor(private readonly auditService: AuditReportingService) {}
 
   @Get('logs')
-  @Authorize('audit.view')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   async getAuditLogs(
     @CurrentUser() user: AuthenticatedUser,
@@ -57,7 +52,6 @@ export class AuditAdminController {
   }
 
   @Get('logs/export')
-  @Authorize('audit.view')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   async exportAuditLogs(
     @CurrentUser() user: AuthenticatedUser,

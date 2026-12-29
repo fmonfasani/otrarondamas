@@ -17,7 +17,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import 'multer';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -55,7 +54,6 @@ export class SupplierPriceListsController {
   }
 
   /** The headers, five rows and the columns we think hold each field (nothing is saved). */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('columnas')
   @HttpCode(HttpStatus.OK)
@@ -68,7 +66,6 @@ export class SupplierPriceListsController {
     return this.lists.columns(await this.companyOf(user), id, file);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post()
   @UseInterceptors(upload)
@@ -98,7 +95,6 @@ export class SupplierPriceListsController {
     return this.lists.get(await this.companyOf(user), id, listId);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Patch(':listaId/renglones/:fila')
   async decide(
@@ -111,7 +107,6 @@ export class SupplierPriceListsController {
     return this.lists.decideRow(await this.companyOf(user), id, listId, fila, dto);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post(':listaId/aplicar')
   @HttpCode(HttpStatus.OK)
@@ -123,7 +118,6 @@ export class SupplierPriceListsController {
     return this.lists.apply(await this.companyOf(user), id, listId, user.id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post(':listaId/descartar')
   @HttpCode(HttpStatus.OK)

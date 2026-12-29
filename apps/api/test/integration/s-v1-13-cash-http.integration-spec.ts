@@ -9,7 +9,6 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import {
   replaceUsuarioPermissions,
   seedUsuarioPermissions,
-  AUTHZ_ENFORCE,
   NO_STAFF_ROLE,
   withUsuarioRole,
 } from './helpers/usuario-permissions.fixture';
@@ -454,15 +453,16 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
     expect(read('cash-register/cash-register.module.ts')).toContain('BusinessContextModule');
     expect(read('authorizations/authorizations.module.ts')).toContain('BusinessContextModule');
 
-    // `caja.gastos` exactly on POST movimientos; nowhere else (D-CASH-07 dropped it from cierre).
-    const decorated = [
-      ...cashController.matchAll(/@RequirePermission\('([^']+)'\)\s*@Post\('([^']+)'\)/g),
-    ]
-      .map((m) => `${m[1]}:${m[2]}`)
-      .sort((a, b) => a.localeCompare(b));
-    expect(decorated).toEqual([`${PERM}:movimientos`]);
-    expect((cashController.match(/^\s*@RequirePermission\(/gm) ?? []).length).toBe(1);
-    expect(authzController).not.toMatch(/^\s*@RequirePermission\(/m);
+    // CASH_EXPENSE / CASH_WITHDRAW exactly on POST movimientos; nowhere else (D-CASH-07 dropped
+    // it from cierre).
+    expect(cashController).toMatch(
+      /@CanonicalPermission\(CASH_MANUAL_MOVEMENT\)\s*@Post\('movimientos'\)/,
+    );
+    expect(
+      (cashController.match(/CanonicalPermission\(CASH_MANUAL_MOVEMENT\)/g) ?? []).length,
+    ).toBe(1);
+    // D-06: requesting an authorization needs no staff permission (only policy markers).
+    expect(authzController).not.toMatch(/@CanonicalPermission\('/);
   });
 
   // ------------------------------------------------------------------ BusinessContext cases 1-3
@@ -539,15 +539,12 @@ describe('S-V1-13 — Cash + /autorizaciones (HTTP, stack real)', () => {
       await call('post', '/caja/movimientos', auth, { tipo: 'Gasto', monto: 10 }).expect(403);
       expect(await snapshotCash(companyA.id)).toBe(before);
 
-      // Shadow mode: no legacy permission on these, Membership is enough. Enforce mode: they
-      // declare CASH_VIEW (AUTH-10), which a role without staff permissions does not hold.
-      const openStatus = AUTHZ_ENFORCE ? 403 : 200;
-      await call('get', '/caja/estado', auth).expect(openStatus);
-      await call('get', '/caja/movimientos', auth).expect(openStatus);
+      // They declare CASH_VIEW (AUTH-10), which a role without staff permissions does not hold.
+      await call('get', '/caja/estado', auth).expect(403);
+      await call('get', '/caja/movimientos', auth).expect(403);
     };
-    // Enforce mode (OR-B4-026): access comes from the role, not from the assignments.
-    if (AUTHZ_ENFORCE) await withUsuarioRole(prisma, legacyUserA.id, NO_STAFF_ROLE, assertions);
-    else await assertions();
+    // Access comes from the role, not from the assignments (#161).
+    await withUsuarioRole(prisma, legacyUserA.id, NO_STAFF_ROLE, assertions);
     await replaceUsuarioPermissions(prisma, legacyUserA.id, [PERM]);
   });
 

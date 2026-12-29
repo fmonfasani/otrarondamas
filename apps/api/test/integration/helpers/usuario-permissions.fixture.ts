@@ -1,6 +1,5 @@
 import type { RolUsuario } from '@prisma/client';
 import type { PrismaService } from '../../../src/prisma/prisma.service';
-import { authzEngineMode } from '../../../src/authorization/authorization-engine';
 
 /**
  * Integration fixtures must model effective permissions in the database.
@@ -71,24 +70,12 @@ export async function withRevokedUsuarioPermissions<T>(
 ): Promise<T> {
   await replaceUsuarioPermissions(prisma, usuarioId, []);
   try {
-    // With the canonical engine deciding, access comes from the role, not from the
-    // assignments: "no access" also means a role without staff permissions.
-    return AUTHZ_ENFORCE
-      ? await withUsuarioRole(prisma, usuarioId, NO_STAFF_ROLE, assertion)
-      : await assertion();
+    // The role matrix decides (#161): "no access" means a role without staff permissions.
+    return await withUsuarioRole(prisma, usuarioId, NO_STAFF_ROLE, assertion);
   } finally {
     await replaceUsuarioPermissions(prisma, usuarioId, restorePermissionNames);
   }
 }
-
-/**
- * Authorization cut-over (OR-B4-026): B4 runs every suite with the legacy guards deciding
- * (`shadow`) and with the canonical role matrix deciding (`enforce`). The spawned API
- * inherits AUTHZ_ENGINE_MODE from the test process.
- */
-// Same resolution as the API (default `enforce` since the cut-over), so the fixtures match
-// the spawned server even when the variable is unset.
-export const AUTHZ_ENFORCE = authzEngineMode() === 'enforce';
 
 /** OR-B4-006: not a Membership role, so it holds no staff permission in the matrix. */
 export const NO_STAFF_ROLE: RolUsuario = 'PROVEEDOR';

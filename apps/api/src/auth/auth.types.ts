@@ -1,8 +1,8 @@
 /**
  * Payload embedded in the JWT issued by /auth/login.
  * `permisos` remains for backwards compatibility with existing clients,
- * but it is not an authorization source of truth: PermissionsGuard and
- * GET /auth/me load current assignments from the database on each request.
+ * but it is not an authorization source of truth: PermissionsGuard reads the
+ * current role from the database on each request (role matrix, #161).
  * Other claims such as dossier status may remain stale until the next login;
  * their enforcement and revocation semantics are tracked separately.
  */

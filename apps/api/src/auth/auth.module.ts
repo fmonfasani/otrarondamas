@@ -9,7 +9,6 @@ import { AuthCustomerService } from './auth.customer.service';
 import { AuthJwtModule } from './auth-jwt.module';
 import { GoogleStrategy } from './google.strategy';
 import { PermissionsGuard } from './guards/permissions.guard';
-import { AuthorizationGuard } from './guards/authorization.guard';
 import { BusinessRolesShadow } from '../authorization/business-roles';
 import { PrismaModule } from '../prisma/prisma.module';
 import { MembershipModule } from '../membership/membership.module';
@@ -67,7 +66,6 @@ import { FacebookLoginController } from './comprador/facebook-login.controller';
     GoogleStrategy,
     PermissionsGuard,
     BusinessRolesShadow,
-    AuthorizationGuard,
   ],
   // AuthService exported: AuthorizationsService (D-06) injects it to
   // reuse verifyCredentials() without duplicating the bcrypt logic.
@@ -75,7 +73,6 @@ import { FacebookLoginController } from './comprador/facebook-login.controller';
     AuthJwtModule,
     PermissionsGuard,
     BusinessRolesShadow,
-    AuthorizationGuard,
     AuthService,
     AuthCustomerService,
     PasswordResetService,

@@ -3,7 +3,6 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiTags, ApiQuery } from '@nestjs/swagger';
 import { ExtractBusinessContext } from '../business-context/extract-business-context.decorator';
 import { BusinessContextGuard } from '../business-context/business-context.guard';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { MetricsService } from './metrics.service';
 import { CohortAnalysisService } from './cohort-analysis.service';
 import {
@@ -66,7 +65,6 @@ export class MetricsController {
    * - compareTo (optional, default='none'): 'previous_period', 'year_ago', or 'none'
    */
   @Get('revenue')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getRevenue(
     @ExtractBusinessContext() businessId: string,
@@ -90,7 +88,6 @@ export class MetricsController {
    * Gross Merchandise Value (total order value without adjustments).
    */
   @Get('gmv')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getGMV(
     @ExtractBusinessContext() businessId: string,
@@ -108,7 +105,6 @@ export class MetricsController {
    * Order metrics: count, AOV, fulfillment rate, breakdown by status.
    */
   @Get('orders')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getOrders(
     @ExtractBusinessContext() businessId: string,
@@ -131,7 +127,6 @@ export class MetricsController {
    * Average Order Value (AOV) with trend analysis.
    */
   @Get('aov')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getAOV(
     @ExtractBusinessContext() businessId: string,
@@ -160,7 +155,6 @@ export class MetricsController {
    * - lookbackMonths (optional, default=12): How many months to track
    */
   @Get('retention')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getRetention(
     @ExtractBusinessContext() businessId: string,
@@ -181,7 +175,6 @@ export class MetricsController {
    * - lookbackMonths (optional, default=12): How far to track revenue
    */
   @Get('ltv')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getLTV(
     @ExtractBusinessContext() businessId: string,
@@ -205,7 +198,6 @@ export class MetricsController {
    * Groups orders and revenue by sales channel.
    */
   @Get('channels')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getChannels(
     @ExtractBusinessContext() businessId: string,
@@ -234,7 +226,6 @@ export class MetricsController {
    * - topN (optional, default=10): Maximum products to return (1-100)
    */
   @Get('products')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getProducts(
     @ExtractBusinessContext() businessId: string,
@@ -255,7 +246,6 @@ export class MetricsController {
    * spend data must be provided externally.
    */
   @Get('cac')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getCAC(
     @ExtractBusinessContext() businessId: string,
@@ -289,7 +279,6 @@ export class MetricsController {
    * Useful for dashboard/overview screens.
    */
   @Get('dashboard')
-  @RequirePermission('metrics.read')
   @CanonicalPermission('REPORTS_VIEW')
   async getDashboard(
     @ExtractBusinessContext() businessId: string,

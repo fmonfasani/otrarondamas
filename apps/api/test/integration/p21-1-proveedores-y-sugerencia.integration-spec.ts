@@ -211,11 +211,8 @@ describe('P21-1 — proveedores y sugerencia de compra', () => {
   });
 
   it('the suggestion groups what is under its minimum by usual supplier, at their cost', async () => {
-    // Reads of purchases have no legacy guard (like GET /compras): in `shadow` the canonical
-    // policy only logs. Production runs `enforce`, where the Vendedor is refused.
-    if (process.env.AUTHZ_ENGINE_MODE === 'enforce') {
-      await api('get', '/sugerencia-compra', 'seller').expect(403);
-    }
+    // The role matrix refuses the Vendedor (PURCHASES_VIEW, #161).
+    await api('get', '/sugerencia-compra', 'seller').expect(403);
     const res = await api('get', '/sugerencia-compra', 'stock').expect(200);
     const byName = (name: string | null) =>
       res.body.find(

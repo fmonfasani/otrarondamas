@@ -11,7 +11,6 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import {
   CanonicalPermission,
   PRESENTATION_WRITE,
@@ -53,7 +52,6 @@ export class PresentationsController {
     return this.presentations.list(db, productoId);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(PRESENTATION_WRITE)
   @Post()
   async create(
@@ -71,7 +69,6 @@ export class PresentationsController {
     );
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(PRESENTATION_WRITE)
   @Patch(':presentacionId')
   async update(

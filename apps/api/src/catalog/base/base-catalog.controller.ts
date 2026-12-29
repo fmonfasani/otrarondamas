@@ -15,7 +15,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
-import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 import { BusinessContextService } from '../../business-context/business-context.service';
 import { PlatformAdminGuard } from '../../platform-admin/platform-admin.guard';
 import {
@@ -91,7 +90,6 @@ export class BaseCatalogController {
   }
 
   /** F1e E4 — apply the base's update to a product, or keep the business's own. */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('actualizaciones/:productoId')
   async resolve(
@@ -119,7 +117,6 @@ export class BaseCatalogController {
   }
 
   /** F1e E2 — copies the chosen products into the business, each with its own cost and price. */
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
   @Post(':id/adoptar')
   async adopt(

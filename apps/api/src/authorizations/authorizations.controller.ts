@@ -12,7 +12,7 @@ import {
 } from '../authorization/canonical-permission.decorator';
 
 /**
- * D-06. No @RequirePermission here: any authenticated user can REQUEST an
+ * D-06. No staff permission here: any authenticated user can REQUEST an
  * authorization (e.g. the seller blocked at cash register closing) — the
  * real restriction is in authorizations.service.ts, on the credentials
  * that arrive in the body (who GRANTS the authorization), not on who

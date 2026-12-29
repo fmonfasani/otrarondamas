@@ -15,7 +15,6 @@ import { waitPort } from './helpers/store-catalog.fixture';
 describe('SSD-CRE-001 — descubrimiento de creadores desde el panel', () => {
   const PORT = '3494';
   const BASE = `http://127.0.0.1:${PORT}`;
-  const enforce = process.env.AUTHZ_ENGINE_MODE === 'enforce';
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: string;
@@ -228,9 +227,8 @@ describe('SSD-CRE-001 — descubrimiento de creadores desde el panel', () => {
     expect((await list(auth.owner, `?q=${suffix}&favoritos=1`).expect(200)).body.total).toBe(0);
   });
 
-  it('CREATORS_VIEW for the seller; CREATORS_MANAGE only Owner/Admin; stock sees nothing (enforce)', async () => {
+  it('CREATORS_VIEW for the seller; CREATORS_MANAGE only Owner/Admin; stock sees nothing', async () => {
     await list(auth.vendedor, `?q=${suffix}`).expect(200);
-    if (!enforce) return;
     await list(auth.stock, `?q=${suffix}`).expect(403);
     await request(BASE)
       .post(`/red/creadores/juana_${suffix}/favorito`)

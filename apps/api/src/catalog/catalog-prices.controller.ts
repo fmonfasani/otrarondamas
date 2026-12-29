@@ -12,7 +12,6 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
@@ -86,7 +85,6 @@ export class CatalogPricesController {
     precioMinorista: true,
   } as const;
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('PRICING_CHANGE')
   @Post('vista-previa')
   @HttpCode(200)
@@ -124,7 +122,6 @@ export class CatalogPricesController {
     };
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('PRICING_CHANGE')
   @Post('actualizacion')
   @HttpCode(200)

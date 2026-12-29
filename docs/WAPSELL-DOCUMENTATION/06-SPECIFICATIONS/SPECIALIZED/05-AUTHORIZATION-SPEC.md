@@ -1,6 +1,6 @@
 # Wapsell — Authorization Specification
 
-**Version:** 0.5 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041 | **Date:** 2026-11-16
+**Version:** 0.7 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041, OR-B4-065, OR-B4-068 | **Date:** 2026-12-29
 
 > Specialized spec required by the General SPEC v0.5 §6.1 (`OR-B4-007`). It defines the canonical Permission
 > catalogue, the Role → Permission matrix and the transition from the two AS-IS mechanisms. Backlog: #161.
@@ -237,9 +237,9 @@ VENDEDOR alias until 2026-12-31.
 | 1 | Done — catalogue, matrix and legacy mapping as typed data (no schema change, no seed) | `apps/api/src/authorization/canonical-permissions.ts`, PR #174 |
 | 2 | Shadow mode — `authorization-engine.ts` evaluates every `@RequirePermission` / `@Authorize` request and logs `authz.shadow.divergence` when it disagrees with the legacy decision; **the legacy guards still decide** | `authorization-engine.spec.ts`, `permissions.guard.spec.ts` |
 | 3 | Shadow mode, **every routed endpoint** — the 65 endpoints with `@RequirePermission` / `@Authorize` (#176) and the other 84 non-public routes declare `@CanonicalPermission` (all listed permissions required). The engine evaluates authenticated-only endpoints too (role from the JWT, no extra query) and an endpoint with no declaration is `DENY / UNDECLARED` (`AUTH-10`) | `endpoint-policy-coverage.spec.ts` walks `AppModule` and fails on any non-`@Public` route without a policy; `canonical-permission.decorator.spec.ts`, `permissions.guard.spec.ts` |
-| Cut-over | **Done (2026-11-11, OR-B4-026)**: the engine decides by default (`enforce`); `AUTHZ_ENGINE_MODE=shadow` restores the legacy guards. Plan and evidence: `05a-AUTHORIZATION-CUTOVER-PLAN.md` | B4 runs `api-verification` (shadow) and `api-verification (enforce)` |
+| Cut-over | **Done (2026-11-11, OR-B4-026)**: the engine decides by default (`enforce`); `AUTHZ_ENGINE_MODE=shadow` restored the legacy guards until stage 5 removed it. Plan and evidence: `05a-AUTHORIZATION-CUTOVER-PLAN.md` | B4 runs `api-verification` (shadow) and `api-verification (enforce)` |
 | 4 | **Done (OR-B4-027, #160)**: `RolUsuario` gains `ADMIN`, `VENDEDOR`, `GESTOR_DE_STOCK` (additive); `ASISTENTE_LOCAL` is an alias of `VENDEDOR` until 2026-12-31 with a reversible conversion (`role-conversion.ts`, `prisma/convert-asistente-local.ts`); staff invitations offer the three staff roles; Owner-only service checks follow the matrix (`MESSAGING_MANAGE`, `USERS_MANAGE`; wholesale dossier approval Owner + Admin by role) | `canonical-permissions.spec.ts`, `role-conversion.integration-spec.ts`, `create-invitation.dto.spec.ts`, `p0-invitations-activation.integration-spec.ts` |
-| 5 | Pending — retiring the legacy tables needs a separate Owner decision | — |
+| 5 | **Code retired (2026-12-29, OR-B4-068)**: the role matrix is the only decider. `AUTHZ_ENGINE_MODE`, the legacy branch of `PermissionsGuard`, `AuthorizationGuard`, `@RequirePermission`, `@Authorize` and `LEGACY_PERMISSION_MAP` are gone; B4 runs once. The legacy tables (`UsuarioPermiso`, `Permiso`, `RoleTemplate`, `RoleGrant`, `CapabilityGrant`, …) stay in the schema, unread; dropping them needs its own decision and migration | `permissions.guard.ts`, `authorization-engine.ts`, `canonical-permissions.spec.ts` (retired decorators), `.github/workflows/b4-verification.yml` |
 
 **Stage 3 declarations that differ from the coarse §5.1 translation** (shadow only; they become effective only when
 the engine is made authoritative):
@@ -342,4 +342,5 @@ divergences and an activation with immediate rollback — which the Owner approv
 | **0.5** | **2026-11-16** | **OR-B4-041:** `AUDIT_VIEW_ALL` is the Owner's alone (the Admin keeps `AUDIT_VIEW_OWN`); business audit endpoints added. |
 | **0.4** | **2026-11-13** | **OR-B4-035 rule 11:** `RETURNS_RECEIVE` added (40 permissions with `PAYMENTS_CONFIGURE` of OR-B4-033): Owner, Admin and Gestor de Stock receive and inspect returns; legacy `orders.process_returns` maps to it. |
 | **0.6** | **2026-12-23** | **OR-B4-065:** `PLATFORM_MODERATE` added to the platform scope (reports: read, suspend, dismiss, lift); endpoints for reporting. |
+| **0.7** | **2026-12-29** | **OR-B4-068:** stage 5 — the legacy authorization code is retired (single engine, no shadow mode); the legacy tables stay, unread. |
 | **0.7** | **2026-12-24** | **OR-B4-067:** a business reports and blocks a person of a chat (`MESSAGING_USE`); `PLATFORM_MODERATE` also suspends a customer from writing. |

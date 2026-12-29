@@ -15,7 +15,6 @@ import { waitPort } from './helpers/store-catalog.fixture';
 describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
   const PORT = '3493';
   const BASE = `http://127.0.0.1:${PORT}`;
-  const enforce = process.env.AUTHZ_ENGINE_MODE === 'enforce';
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: string;
@@ -226,8 +225,7 @@ describe('SSD-CRE-001 — contactar a un creador desde el panel', () => {
     expect(res.body.code).toBe('LIMITE_CONTACTOS');
   });
 
-  it('CREATORS_MANAGE only: the seller cannot contact (enforce)', async () => {
-    if (!enforce) return;
+  it('CREATORS_MANAGE only: the seller cannot contact', async () => {
     await contact(auth.vendedor, 'juana').expect(403);
     await contact(auth.stock, 'juana').expect(403);
   });

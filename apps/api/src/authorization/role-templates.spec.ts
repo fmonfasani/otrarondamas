@@ -66,7 +66,7 @@ describe('business roles shadow (OR-B4-060 stage C1)', () => {
     return { shadow: new BusinessRolesShadow(factory as never), findMany };
   };
   const evaluation = (role: string, code: string) =>
-    evaluate({ code, legacyRole: role, active: true, declared: code as Permission });
+    evaluate({ legacyRole: role, active: true, declared: code as Permission });
 
   it('finds no difference when the rows match the matrix', async () => {
     const { shadow } = shadowWith({ VENDEDOR: [...ROLE_PERMISSIONS.VENDEDOR] });
@@ -114,7 +114,7 @@ describe('business roles shadow (OR-B4-060 stage C1)', () => {
 
   it('ignores decisions that do not depend on the role (inactive, customer, platform)', async () => {
     const { shadow, findMany } = shadowWith({});
-    const inactive = evaluate({ code: 'SALES_VIEW', legacyRole: 'ADMIN', active: false });
+    const inactive = evaluate({ declared: 'SALES_VIEW', legacyRole: 'ADMIN', active: false });
     expect(
       await shadow.compare({
         businessId: 'b',

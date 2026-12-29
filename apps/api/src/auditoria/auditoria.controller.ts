@@ -2,7 +2,6 @@ import { Controller, ForbiddenException, Get, Header, Param, Query, Res } from '
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
@@ -51,7 +50,6 @@ export class AuditoriaController {
     };
   }
 
-  @RequirePermission('audit.leer')
   @CanonicalPermission('AUDIT_VIEW_OWN')
   @Get()
   @ApiOperation({ summary: 'The Business audit trail (OR-B4-041)' })
@@ -60,7 +58,6 @@ export class AuditoriaController {
     return this.auditoria.list(companyId, viewer, this.filters(q));
   }
 
-  @RequirePermission('audit.leer_otros')
   @CanonicalPermission('AUDIT_VIEW_ALL')
   @Get('exportar')
   @Header('Content-Type', 'text/csv; charset=utf-8')
@@ -82,7 +79,6 @@ export class AuditoriaController {
     return csv;
   }
 
-  @RequirePermission('audit.leer')
   @CanonicalPermission('AUDIT_VIEW_OWN')
   @Get(':id')
   @ApiOperation({ summary: 'One audit entry with what changed' })

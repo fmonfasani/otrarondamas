@@ -90,7 +90,7 @@ export class BusinessRolesShadow {
     const roles = await this.rolesOf(businessId);
     const held = roles.get(role);
     const required = evaluation.required;
-    const businessAllowed = held ? this.holds(held, required, evaluation.ambiguous) : null;
+    const businessAllowed = held ? required.every((p) => held.has(p)) : null;
     const currentAllowed = evaluation.decision === 'ALLOW';
     if (businessAllowed === currentAllowed) return null;
 
@@ -105,11 +105,6 @@ export class BusinessRolesShadow {
     };
     this.logger.warn(JSON.stringify(divergence));
     return divergence;
-  }
-
-  /** A legacy code that covered several operations is allowed by any of them (as the engine does). */
-  private holds(held: Set<string>, required: readonly string[], ambiguous: boolean) {
-    return ambiguous ? required.some((p) => held.has(p)) : required.every((p) => held.has(p));
   }
 
   private async rolesOf(businessId: string) {

@@ -23,7 +23,6 @@ import { AssignCourierDto } from './dto/assign-courier.dto';
 import { DeliveriesService } from './deliveries.service';
 import { CancelOrderDto, RequestOrderChangeDto } from './dto/cancel-order.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { BusinessContextService } from '../business-context/business-context.service';
@@ -76,7 +75,6 @@ export class OrdersController {
     return this.businessContext.resolveCompanyId(context.businessId);
   }
 
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_VIEW')
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query('estado') status?: string) {
@@ -84,7 +82,6 @@ export class OrdersController {
   }
 
   /** Fase 3 — Pedidos en vivo: what is still to be accepted, made or delivered. */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_VIEW')
   @Get('tablero')
   async board(@CurrentUser() user: AuthenticatedUser) {
@@ -92,7 +89,6 @@ export class OrdersController {
   }
 
   /** Entregas (panel) — the Business's home deliveries: courier, address, departure and arrival. */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_VIEW')
   @Get('entregas')
   async deliveriesList(@CurrentUser() user: AuthenticatedUser) {
@@ -100,7 +96,6 @@ export class OrdersController {
   }
 
   /** Fase 5 — who can carry an order (couriers first), and how many each is carrying now. */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_MANAGE')
   @Get('repartidores')
   async couriersList(@CurrentUser() user: AuthenticatedUser) {
@@ -109,7 +104,6 @@ export class OrdersController {
 
   /** Fase 5 — «A pagar a cada repartidor»: the delivery fees earned and not yet paid. */
   // Both checks, like every order endpoint: legacy in `shadow`, the role matrix in `enforce`.
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('COURIER_PAYOUTS')
   @Get('repartidores/a-pagar')
   async owed(@CurrentUser() user: AuthenticatedUser) {
@@ -118,7 +112,6 @@ export class OrdersController {
 
   /** Fase 5 — the store paid a courier everything owed to them. */
   // Both checks, like every order endpoint: legacy in `shadow`, the role matrix in `enforce`.
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('COURIER_PAYOUTS')
   @Post('repartidores/:usuarioId/pagar')
   @HttpCode(HttpStatus.OK)
@@ -130,7 +123,6 @@ export class OrdersController {
   }
 
   /** Fase 3 — stop taking new orders for 30 minutes ({ minutos: 30 }), or take them again (0). */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission(ORDER_STATUS_CHANGE)
   @Put('pausa')
   async pause(@Body() dto: PauseOrdersDto, @CurrentUser() user: AuthenticatedUser) {
@@ -138,7 +130,6 @@ export class OrdersController {
     return this.ordersService.pauseOrders(companyId, dto.minutos, user.id);
   }
 
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_VIEW')
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -147,7 +138,6 @@ export class OrdersController {
 
   // SSD-ORD-001 D-ORD-06 A: the order's steps, read from the audit trail; who made each step
   // follows the audit rule (every name with AUDIT_VIEW_ALL, otherwise only one's own).
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_VIEW')
   @Get(':id/historial')
   async history(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -159,7 +149,6 @@ export class OrdersController {
     });
   }
 
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission(ORDER_STATUS_CHANGE)
   @Patch(':id/estado')
   async updateStatus(
@@ -187,7 +176,6 @@ export class OrdersController {
   }
 
   /** Fase 5 — the store gives a ready delivery to a team member. */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDERS_MANAGE')
   @Put(':id/repartidor')
   async assign(
@@ -203,7 +191,6 @@ export class OrdersController {
    * P04-V03 (Owner, 2026-12-10) — before accepting, ask the customer to change the order. The
    * customer accepts it as it is or cancels it (refunded) within 24 hours.
    */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission(ORDER_STATUS_CHANGE)
   @Post(':id/pedir-cambio')
   @HttpCode(HttpStatus.OK)
@@ -220,7 +207,6 @@ export class OrdersController {
   }
 
   /** P04-V03 — reject the order before accepting it; the money goes back to the customer. */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDER_CANCEL')
   @Post(':id/rechazar')
   @HttpCode(HttpStatus.OK)
@@ -247,7 +233,6 @@ export class OrdersController {
    * Idempotency: Cancelling twice is safe (no double-reversal)
    * Concurrency: SERIALIZABLE isolation prevents race conditions
    */
-  @RequirePermission('pedidos.gestionar')
   @CanonicalPermission('ORDER_CANCEL')
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)

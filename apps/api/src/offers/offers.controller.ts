@@ -16,7 +16,6 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
@@ -73,7 +72,6 @@ export class OffersController {
     }));
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('PROMOTIONS_MANAGE')
   @Post()
   async create(@Body() dto: CreateOfferDto, @CurrentUser() user: AuthenticatedUser) {
@@ -175,7 +173,6 @@ export class OffersController {
     });
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('PROMOTIONS_MANAGE')
   @Post(':id/terminar')
   @HttpCode(200)

@@ -82,3 +82,10 @@ PROVEEDOR/REPARTIDOR sin acceso de staff, pasos 1–4 y rollback)?": "Si".
 | 2 | Hecho: B4 corre con matriz `shadow` / `enforce`; el job `shadow` conserva el nombre requerido `api-verification`. En `enforce` fallaban 12 tests (de 648) que verificaban la regla legacy por usuario. Los HTTP ahora quitan además el rol con acceso de staff en la base (`PROVEEDOR`, OR-B4-006); SV7-H-22 tiene una variante por rol; SBC-20 y OBC-12 fijan `shadow`, porque prueban la regla legacy. Las rutas antes abiertas pasan a 403 en `enforce` para un rol sin permisos de staff (AUTH-10). Los tests de aislamiento entre Businesses no se tocaron | `.github/workflows/b4-verification.yml`, `test/integration/helpers/usuario-permissions.fixture.ts` |
 | 3 | Hecho (2026-11-11): `DEFAULT_AUTHZ_ENGINE_MODE = 'enforce'`. Sin la variable, la matriz decide; con `AUTHZ_ENGINE_MODE=shadow` vuelven a decidir los guards legacy. B4 sigue verificando los dos modos | `authorization-engine.ts`, `authorization-engine.spec.ts` |
 | 4 | En curso: revisar `authz.enforce.divergence` y los 403 después del deploy y a las 24 h | logs del contenedor `api` |
+
+## 9. Después del cut-over: retiro del código legacy (2026-12-29)
+
+`OR-B4-068`: el Owner aprobó retirar solo el código. El modo `shadow` y la variable `AUTHZ_ENGINE_MODE` ya no existen, así
+que el rollback de §5 queda solo como «volver a la imagen anterior». Las tablas legacy quedan en la base, sin leerse. B4 corre
+una sola vez, bajo el nombre requerido `api-verification`; el check `api-verification (enforce)` desaparece. Detalle en
+`05-AUTHORIZATION-SPEC.md` §5.4 (etapa 5).

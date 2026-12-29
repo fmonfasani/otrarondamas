@@ -18,7 +18,6 @@ import { ActivateWholesaleInvitationDto } from './dto/activate-wholesale-invitat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ExtractBusinessContext } from '../business-context/extract-business-context.decorator';
 import { BusinessContextGuard } from '../business-context/business-context.guard';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -40,7 +39,6 @@ export class InvitationsController {
   ) {}
 
   @ApiBearerAuth()
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Post()
   create(
@@ -52,7 +50,6 @@ export class InvitationsController {
   }
 
   @ApiBearerAuth()
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Get()
   async list(@ExtractBusinessContext() businessId: string) {
@@ -75,7 +72,6 @@ export class InvitationsController {
 
   /** OR-B4-060: cancels a pending invitation (its link stops working). */
   @ApiBearerAuth()
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Post(':id/anular')
   @HttpCode(HttpStatus.OK)
@@ -89,7 +85,6 @@ export class InvitationsController {
 
   /** OR-B4-060: sends an invitation again with a new link and 7 more days. */
   @ApiBearerAuth()
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Post(':id/reenviar')
   @HttpCode(HttpStatus.OK)
@@ -116,7 +111,6 @@ export class InvitationsController {
    * Usuario activation one, which creates a Usuario).
    */
   @ApiBearerAuth()
-  @RequirePermission('usuarios.gestionar')
   @CanonicalPermission('USERS_MANAGE')
   @Post('mayorista')
   createWholesale(
