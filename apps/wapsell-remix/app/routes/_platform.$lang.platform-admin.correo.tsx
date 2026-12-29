@@ -1,0 +1,134 @@
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
+import { PlatformShell } from '~/components/platform/PlatformShell';
+import { ApiError, apiRequest } from '~/services/api.server';
+import { requireAuth } from '~/services/auth.server';
+import { platformRequest } from '~/services/platform.server';
+import { formatDateTime } from '~/utils/format';
+import { MAIL_TABS, inboxQuery, mailTabOf, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
+export const headers = mergeRouteHeaders;
+
+/**
+ * SSD-MAIL-001 — Plataforma · Correo (MAIL-V01): the inbox of the mailboxes the signed-in
+ * administrator owns, as threads, and the way to open the first mailbox on the receiving domain.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const params = new URL(request.url).searchParams;
+  const [{ dominio, buzones }, hilos] = await Promise.all([
+    platformRequest<{ dominio: string | null; buzones: Mailbox[] }>(token, '/correo/buzones'),
+    platformRequest<ThreadSummary[]>(token, `/correo/mensajes${inboxQuery(params)}`),
+  ]);
+  return data({ dominio, buzones, hilos, tab: mailTabOf(params.get('ver')) }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+type ActionData = { ok: boolean; message: string };
+
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
+  if (form.get('intent') !== 'crear-buzon') return answer(false, 'Acción desconocida.');
+  const usuario = String(form.get('usuario') ?? '').trim();
+  if (!usuario) return answer(false, 'Escribí la parte de la dirección antes de la arroba.');
+  try {
+    const created = await apiRequest<Mailbox>(token, '/platform-admin/correo/buzones', { method: 'POST', body: JSON.stringify({ usuario }) });
+    return answer(true, `Listo, ya existe ${created.direccion}. Lo que llegue ahí aparece en esta bandeja.`);
+  } catch (error) {
+    if (error instanceof ApiError) return answer(false, error.message, error.status);
+    throw error;
+  }
+}
+
+const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-4 sm:p-5';
+const soft = 'text-sm text-[color:var(--text-secondary)]';
+const button = 'rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold';
+
+export default function PlatformMail() {
+  const { dominio, buzones, hilos, tab } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const [params] = useSearchParams();
+  const { lang = 'es' } = useParams();
+  const busy = useNavigation().state !== 'idle';
+  return (
+    <PlatformShell title="Correo" subtitle="El correo de la plataforma. Solo vos ves tus buzones.">
+      {result ? (
+        <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'text-[color:var(--status-success-strong)]' : 'text-[color:var(--status-danger-strong)]'}>
+          {result.message}
+        </p>
+      ) : null}
+
+      {buzones.length === 0 ? (
+        <section className={`${card} grid gap-3`} aria-labelledby="crear-buzon">
+          <h2 id="crear-buzon" className="text-base font-semibold">
+            Tu buzón
+          </h2>
+          {dominio ? (
+            <Form method="post" className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="intent" value="crear-buzon" />
+              <label className="grid gap-1 text-sm">
+                <span>Dirección</span>
+                <span className="flex items-center gap-1">
+                  <input name="usuario" required maxLength={64} autoComplete="off" className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" placeholder="fede" />
+                  <span className={soft}>@{dominio}</span>
+                </span>
+              </label>
+              <button type="submit" className={button} disabled={busy}>
+                Crear buzón
+              </button>
+            </Form>
+          ) : (
+            <p className={soft}>Todavía no está configurado el dominio que recibe el correo de la plataforma.</p>
+          )}
+        </section>
+      ) : (
+        <p className={soft}>Recibís en {buzones.map((b) => b.direccion).join(', ')}.</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <nav className="flex flex-wrap gap-2 text-sm" aria-label="Carpetas">
+          {MAIL_TABS.map(([key, label]) => (
+            <Link
+              key={key}
+              to={key === 'entrada' ? '?' : `?ver=${key}`}
+              aria-current={key === tab ? 'page' : undefined}
+              className={`${button} ${key === tab ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-card)]' : ''}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <Form method="get" role="search" className="ml-auto flex gap-2">
+          {tab === 'archivo' ? <input type="hidden" name="ver" value="archivo" /> : null}
+          <label className="sr-only" htmlFor="buscar-correo">
+            Buscar por asunto o remitente
+          </label>
+          <input id="buscar-correo" name="q" defaultValue={params.get('q') ?? ''} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2 text-sm" placeholder="Buscar" />
+        </Form>
+      </div>
+
+      {hilos.length === 0 ? <p className={soft}>{tab === 'archivo' ? 'No hay correos archivados.' : 'Todavía no llegó ningún correo.'}</p> : null}
+      <ul className="grid gap-2">
+        {hilos.map((hilo) => (
+          <li key={`${hilo.buzonId}|${hilo.hiloId}`}>
+            <Link to={`/${lang}/platform-admin/correo/${hilo.mensajeId}`} className={`${card} flex flex-wrap items-baseline gap-x-3 gap-y-1 ${hilo.noLeidos ? 'font-semibold' : ''}`}>
+              <span className="min-w-0 flex-1 truncate">{hilo.asunto || '(sin asunto)'}</span>
+              <span className={soft}>{hilo.de}</span>
+              <span className={soft}>{formatDateTime(hilo.ultimo)}</span>
+              <span className="w-full text-xs text-[color:var(--text-secondary)]">
+                {hilo.cantidad > 1 ? `${hilo.cantidad} correos` : '1 correo'}
+                {hilo.noLeidos ? ` · ${hilo.noLeidos} sin leer` : ''}
+                {hilo.conAdjuntos ? ' · con adjuntos' : ''}
+                {hilo.estado === 'RECIBIDO' ? ' · trayendo el contenido' : ''}
+                {hilo.estado === 'ERROR' ? ' · no se pudo traer el contenido' : ''}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </PlatformShell>
+  );
+}

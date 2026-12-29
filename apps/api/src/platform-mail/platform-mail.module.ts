@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PlatformMailWebhookController } from './platform-mail-webhook.controller';
+import { PlatformMailController } from './platform-mail.controller';
+import { PlatformMailService } from './platform-mail.service';
 import { PlatformMailIngestService } from './platform-mail-ingest.service';
 import { PlatformMailFetcher } from './platform-mail-fetcher';
 import { ResendReceivingClient } from './resend-receiving.client';
@@ -12,8 +14,13 @@ import { ResendReceivingClient } from './resend-receiving.client';
  */
 @Module({
   imports: [PrismaModule],
-  controllers: [PlatformMailWebhookController],
-  providers: [PlatformMailIngestService, PlatformMailFetcher, ResendReceivingClient],
+  controllers: [PlatformMailWebhookController, PlatformMailController],
+  providers: [
+    PlatformMailIngestService,
+    PlatformMailFetcher,
+    ResendReceivingClient,
+    PlatformMailService,
+  ],
   exports: [PlatformMailFetcher],
 })
 export class PlatformMailModule {}
