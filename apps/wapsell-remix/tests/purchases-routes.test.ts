@@ -252,6 +252,23 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(api.mock.calls[0][0]).toBe('http://api.test/compras/documentos/leer');
   });
 
+  it('an AI failure the API explains (503 with its code) reaches the person as it is; a bare 500 stays generic', async () => {
+    const api = stubApi();
+    const read = async () => {
+      const form = new FormData();
+      form.append('intent', 'read');
+      form.append('archivo', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], 'factura.jpg', { type: 'image/jpeg' }));
+      const request = new Request('http://app.test/panel/compras/documentos/carga', { method: 'POST', body: form, headers: { Cookie: await sessionCookie() } });
+      return toResponse(await runRoute(loadingAction as never, { request, params: { lang: 'es' }, context: {} })).json();
+    };
+    api.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'La IA no respondió. Probá de nuevo en un rato o cargá los renglones a mano.', code: 'IA_ERROR' }), { status: 503 }),
+    );
+    await expect(read()).resolves.toMatchObject({ ok: false, code: 'IA_ERROR', message: expect.stringContaining('La IA no respondió') });
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Internal server error' }), { status: 500 }));
+    await expect(read()).resolves.toMatchObject({ ok: false, message: 'No pudimos completar la operación. Intenta de nuevo en unos minutos.' });
+  });
+
   it('D-DOC-14: a supplier order or quote is created and issued as a purchase order', async () => {
     const api = stubApi();
     api.mockImplementation(async (url: string) =>

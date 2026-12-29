@@ -31,10 +31,12 @@ const GENERIC_MESSAGES: Record<number, string> = {
 async function errorFrom(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as { message?: string | string[]; code?: unknown } | null;
   const message = Array.isArray(body?.message) ? body?.message.join(' ') : body?.message;
-  if (response.status >= 500) {
+  const code = typeof body?.code === 'string' ? body.code : undefined;
+  // A 5xx says nothing useful, unless the API answered it on purpose, with its own code and words
+  // («La IA no respondió…», «La lectura tardó demasiado…»): those are shown as they are.
+  if (response.status >= 500 && !(code && message)) {
     return new ApiError(response.status, 'No pudimos completar la operación. Intenta de nuevo en unos minutos.');
   }
-  const code = typeof body?.code === 'string' ? body.code : undefined;
   return new ApiError(
     response.status,
     message || GENERIC_MESSAGES[response.status] || 'No pudimos completar la operación.',
