@@ -20,6 +20,7 @@ import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
 import { PlatformUsageController } from './usage/platform-usage.controller';
 import { PlatformUsageService } from './usage/platform-usage.service';
+import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
 
 @Module({
   imports: [PrismaModule, AuthModule],
@@ -45,6 +46,7 @@ import { PlatformUsageService } from './usage/platform-usage.service';
     PlatformAdminService,
     PlatformInsightsService,
     PlatformUsageService,
+    UsageSnapshotScheduler,
   ],
   exports: [PlatformAdminService],
 })

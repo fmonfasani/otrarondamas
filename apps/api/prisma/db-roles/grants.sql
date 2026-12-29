@@ -58,3 +58,7 @@ REVOKE ALL ON "TiendaBloqueada" FROM wapsell_app;
 -- no business column; only the platform-admin path (wapsell_system) reads or writes it.
 REVOKE ALL ON "CorreoPlataformaBuzon", "CorreoPlataformaMensaje", "CorreoPlataformaAdjunto", "CorreoPlataformaDescarte", "CorreoPlataformaPlantilla",
   "CorreoMasivoLista", "CorreoMasivoContacto", "CorreoMasivoBaja", "CorreoMasivoCampana", "CorreoMasivoEnvio" FROM wapsell_app;
+
+-- PLAN-PLT-USO-002 fase 2: the daily usage snapshot is the platform's (D-PLT-USO-10 A). Only the
+-- platform-admin path (wapsell_system) writes and reads it; never inside a business.
+REVOKE ALL ON "UsoFuncionDiario" FROM wapsell_app;

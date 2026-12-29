@@ -104,6 +104,10 @@ model AuditLog {
   Empresa            Empresa       @relation(fields: [businessId], references: [id])
   Usuario            Usuario?      @relation(fields: [usuarioId], references: [id])
   Venta              Venta?        @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// PLAN-PLT-USO-002 fase 2: the usage map reads the trail by Business and by action, by date.
+  @@index([businessId, fechaHora])
+  @@index([accion, fechaHora])
 }
 
 model Autorizacion {
@@ -769,6 +773,27 @@ model Empresa {
   SesionInventario        SesionInventario[]
   ConteoInventario        ConteoInventario[]
   LecturaInventario       LecturaInventario[]
+  /// PLAN-PLT-USO-002 fase 2: the daily snapshot of the usage map.
+  UsoFuncionDiario        UsoFuncionDiario[]
+}
+
+/// PLAN-PLT-USO-002 fase 2: how a Business used one subfunción of the usage map on one day
+/// (Argentina), written once a day by the platform. Counts only, never who or what: `personas` is
+/// how many team members, `configurado` whether it was set up that day (Mercado Pago, CUIT…), which
+/// `Empresa.configuracion` does not keep over time. Kept 13 months (D-PLT-USO-06 B).
+model UsoFuncionDiario {
+  businessId  String
+  dia         DateTime @db.Date
+  /// The subfunción's key in platform-admin/usage/feature-registry.ts.
+  subfuncion  String
+  eventos     Int      @default(0)
+  personas    Int      @default(0)
+  configurado Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  Empresa     Empresa  @relation(fields: [businessId], references: [id])
+
+  @@id([businessId, dia, subfuncion])
+  @@index([dia, subfuncion])
 }
 
 model AnalyticsEvent {

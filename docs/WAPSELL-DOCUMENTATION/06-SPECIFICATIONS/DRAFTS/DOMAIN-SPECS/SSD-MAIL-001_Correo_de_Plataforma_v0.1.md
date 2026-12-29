@@ -385,7 +385,7 @@ API nueva, con la misma puerta que el correo (`PlatformAdminGuard` + `PLATFORM_M
 
 Configuración (API): `MASS_MAIL_FROM`, `MASS_MAIL_UNSUBSCRIBE_SECRET` (32 caracteres o más), `MASS_MAIL_PUBLIC_URL` (sitio de clientes, no `FRONTEND_URL`, que en producción apunta al panel) y `MASS_MAIL_DAILY_MAX`. Antes de mandar, el subdominio `novedades.wapsell.com` tiene que estar verificado en Resend (registros DNS en Namecheap).
 
-Datos: migración EXPAND `20270104040000_correo_masivo` (tablas `CorreoMasivoLista`, `CorreoMasivoContacto`, `CorreoMasivoBaja`, `CorreoMasivoCampana`, `CorreoMasivoEnvio` y dos enums). Sin `businessId` ni RLS: `db-roles/grants.sql` se las quita a `wapsell_app`. Rollback: borrar las tablas y los enums.
+Datos: migración EXPAND `20270105020000_correo_masivo` (tablas `CorreoMasivoLista`, `CorreoMasivoContacto`, `CorreoMasivoBaja`, `CorreoMasivoCampana`, `CorreoMasivoEnvio` y dos enums). Sin `businessId` ni RLS: `db-roles/grants.sql` se las quita a `wapsell_app`. Rollback: borrar las tablas y los enums.
 
 Riesgo: el subdominio de envío protege la reputación de `wapsell.com`, pero la cuenta de Resend es la misma (cuota y suspensión compartidas, R-MAIL-01). Por eso el tope diario y la baja obligatoria.
 
