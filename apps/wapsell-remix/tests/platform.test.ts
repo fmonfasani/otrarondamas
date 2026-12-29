@@ -53,6 +53,21 @@ describe('platform routes', () => {
     expect(await status(runRoute(businessesLoader, await args('/es/platform-admin/negocios')))).toBe(403);
   });
 
+  it('tells an administrator without MFA why the platform stays closed (D-PLT-01)', async () => {
+    api.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message:
+            'Para entrar a la plataforma tenés que pasar la verificación en dos pasos (MFA). Cerrá sesión y volvé a entrar con tu código.',
+        }),
+        { status: 403 },
+      ),
+    );
+    const thrown = await runRoute(layoutLoader, await args('/es/platform-admin')).catch((e) => e as Response);
+    expect((thrown as Response).status).toBe(403);
+    expect(await (thrown as Response).text()).toContain('verificación en dos pasos');
+  });
+
   it('asks the API for the search and the page', async () => {
     api.mockResolvedValueOnce(ok({ total: 0, page: 2, pageSize: 50, items: [] }));
     await runRoute(
