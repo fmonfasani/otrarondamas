@@ -12,7 +12,7 @@ import { ProductCard } from './ExplorerCards';
 /** OR-B4-062 — the parts of Inicio, where the products of every store come first. */
 
 /** The name, the zone and the account in one row, so the products start right below. */
-export function HomeTop({ nombre, zona }: Readonly<{ nombre: string | null; zona: string | null }>) {
+export function HomeTop({ nombre, foto, zona }: Readonly<{ nombre: string | null; foto: string | null; zona: string | null }>) {
   return (
     <header className="wx-top wx-home-top">
       <Link to="/explorar" className="wx-brand" aria-label="Wapsell, inicio">
@@ -41,7 +41,7 @@ export function HomeTop({ nombre, zona }: Readonly<{ nombre: string | null; zona
             </Link>
             {/* Mi perfil lives in Inicio (Owner, 2026-12-09): the bar keeps Chat instead. */}
             <Link to="/cuenta" className="wx-avatar" aria-label={`Mi perfil, ${nombre}`}>
-              {initials(nombre)}
+              {foto ? <img src={`/cuenta/foto?v=${foto}`} alt="" /> : initials(nombre)}
             </Link>
           </>
         )}

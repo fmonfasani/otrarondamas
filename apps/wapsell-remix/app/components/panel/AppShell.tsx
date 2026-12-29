@@ -251,6 +251,8 @@ export interface ShellUser {
   nombre: string;
   empresaNombre: string;
   rol: string;
+  /** The version of the person's photo (their own, or the one from Google); initials without one. */
+  foto?: string | null;
   /** RF-17: whether to tell the person their dossier blocks them (see dossierStanding). */
   dossier?: 'ok' | 'pending' | 'relogin';
   /** OR-B4-065: Wapsell suspended the store, and why. */
@@ -342,7 +344,7 @@ export function AppShell({
           {/* Keyed by the path so it closes after choosing a link. */}
           <details className="ws-panel__menu" key={pathname}>
             <summary className="ws-avatar" aria-label={`Cuenta de ${user.nombre}`}>
-              {initials(user.nombre)}
+              {user.foto ? <img src={`/panel/perfil/foto?v=${user.foto}`} alt="" /> : initials(user.nombre)}
             </summary>
             <div className="ws-panel__menu-list">
               <p>
