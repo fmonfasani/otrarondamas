@@ -2013,6 +2013,7 @@ model Usuario {
   ReportesResueltos                                Reporte[]                @relation("Reporte_resueltoPor")
   /// SSD-MAIL-001 (D-MAIL-07 A): the platform mailboxes this Wapsell administrator owns.
   CorreoPlataformaBuzon                            CorreoPlataformaBuzon[]  @relation("CorreoPlataformaBuzon_usuario")
+  CorreoPlataformaPlantilla                        CorreoPlataformaPlantilla[] @relation("CorreoPlataformaPlantilla_usuario")
 
   @@unique([businessId, id])
 }
@@ -4488,6 +4489,23 @@ model CorreoPlataformaBuzon {
   Mensajes CorreoPlataformaMensaje[]
 
   @@index([usuarioId])
+}
+
+/// SSD-MAIL-001 v0.7: a mail the administrator writes once and starts from again. Each one is its
+/// owner's alone (D-MAIL-07 A); platform-level, without a business.
+model CorreoPlataformaPlantilla {
+  id        String   @id @default(uuid())
+  usuarioId String
+  nombre    String
+  asunto    String   @default("")
+  /// Sanitized HTML, like a mail's body.
+  html      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario Usuario @relation("CorreoPlataformaPlantilla_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([usuarioId, nombre])
 }
 
 enum CorreoPlataformaSentido {

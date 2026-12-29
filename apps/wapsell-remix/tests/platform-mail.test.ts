@@ -5,6 +5,7 @@ import {
   localToIso,
   opensInEditor,
   sendChoice,
+  templateBody,
   threadNote,
   undoSecondsLeft,
   authenticityWarning,
@@ -135,5 +136,10 @@ describe('platform mail helpers', () => {
     expect(threadNote({ ...base, estado: 'PROGRAMADO', programadoPara: 'x' }, when)).toBe('Sale el [x]');
     expect(threadNote({ ...base, estado: 'BORRADOR' }, when)).toBe('Borrador');
     expect(threadNote({ ...base, estado: 'BORRADOR', errorMensaje: 'No se pudo enviar.' }, when)).toBe('No se pudo enviar.');
+  });
+
+  it('starts a mail from a template, with the signature after it', () => {
+    expect(templateBody('<p>Hola</p>', '<p>Fede</p>')).toBe('<p>Hola</p><p></p><p>Fede</p>');
+    expect(templateBody('<p>Hola</p>', null)).toBe('<p>Hola</p>');
   });
 });
