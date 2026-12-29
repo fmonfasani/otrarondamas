@@ -716,6 +716,18 @@ export function SupplierDocumentLoader({
             <span>Dice «SIN CAE» o no tiene el QR de ARCA</span>
           </label>
           )}
+          {header.cuitTercero && !order && (
+            <label className="ws-check">
+              <input type="checkbox" checked={!!header.terceroConfirmado} onChange={(e) => set({ terceroConfirmado: e.target.checked })} />
+              <span>
+                Agregarla al inventario igual
+                <small>
+                  Está a nombre de otro CUIT ({header.cuitTercero}). Si la agregás, suma al stock como cualquier compra y queda con
+                  esa observación para revisarla después.
+                </small>
+              </span>
+            </label>
+          )}
           <label className="ws-check">
             <input type="checkbox" checked={header.preciosSinIva} onChange={(e) => set({ preciosSinIva: e.target.checked })} />
             <span>

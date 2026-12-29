@@ -17,3 +17,21 @@ export function isValidCuit(value: string): boolean {
   const check = rest === 11 ? 0 : rest === 10 ? 9 : rest;
   return check === Number(digits[10]);
 }
+
+/**
+ * Plan v2 stage A: whether a supplier's document is made out to the Business. Nothing is refused
+ * for it (owner's ruling, 2026-12-29): it is marked, to sort out later. NEGOCIO: it is; OTRO:
+ * another CUIT is printed as the receiver; SIN_DATO: no receiver CUIT to compare (a «B» to
+ * Consumidor Final, a DNI, a remito X, or the Business has no CUIT yet).
+ */
+export type ReceiverStatus = 'NEGOCIO' | 'OTRO' | 'SIN_DATO';
+
+export function receiverStatus(
+  own: string | null | undefined,
+  receiver: string | null | undefined,
+) {
+  const business = own ? normalizeCuit(own) : '';
+  const printed = receiver ? normalizeCuit(receiver) : '';
+  if (!isValidCuit(business) || !isValidCuit(printed)) return 'SIN_DATO' as ReceiverStatus;
+  return (printed === business ? 'NEGOCIO' : 'OTRO') as ReceiverStatus;
+}

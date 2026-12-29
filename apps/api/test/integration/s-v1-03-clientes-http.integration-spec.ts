@@ -225,20 +225,18 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
       .expect(400);
   });
 
-  it('SV3-H-02c: resumen de A y filtro por nivel (D-CUS-09)', async () => {
+  it('SV3-H-02d: deuda de un cliente de A, y 404 para uno de B (D-ACC-04)', async () => {
     const auth = `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`;
-    const all = await request(BASE).get('/clientes').set('Authorization', auth).expect(200);
-    const summary = await request(BASE)
-      .get('/clientes/resumen')
+    const res = await request(BASE)
+      .get(`/clientes/${customerA.id}/deuda`)
       .set('Authorization', auth)
       .expect(200);
-    expect(summary.body).toMatchObject({ total: all.body.length });
-    const nuevos = await request(BASE)
-      .get('/clientes?pagina=1&nivel=NUEVO')
+    expect(res.body).toMatchObject({ clienteId: customerA.id, deuda: expect.any(String) });
+    expect(Array.isArray(res.body.ventas)).toBe(true);
+    await request(BASE)
+      .get(`/clientes/${customerB.id}/deuda`)
       .set('Authorization', auth)
-      .expect(200);
-    expect(nuevos.body.clientes.every((c: { nivel: string }) => c.nivel === 'NUEVO')).toBe(true);
-    await request(BASE).get('/clientes?pagina=1&nivel=OTRO').set('Authorization', auth).expect(400);
+      .expect(404);
   });
 
   it('SV3-H-03: User sin Membership → 403 fail-closed', async () => {
