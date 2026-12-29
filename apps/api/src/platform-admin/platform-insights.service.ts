@@ -227,20 +227,23 @@ export class PlatformInsightsService {
       this.prisma.$queryRaw<
         Row[]
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, coalesce(sum(total), 0)::float AS v
-        FROM "Venta" WHERE estado::text <> 'ANULADA' AND "createdAt" >= ${from} GROUP BY 1`,
+        FROM "Venta" WHERE estado::text <> 'ANULADA' AND "createdAt" >= ${from}
+          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT ${month('createdAt')} AS m, count(*)::int AS n,
         coalesce(sum(CASE WHEN p.estado::text NOT IN ('CANCELADO', 'RECHAZADO') AND (p.estado::text = 'ENTREGADO'
           OR EXISTS (SELECT 1 FROM "Pago" g WHERE g."pedidoId" = p.id AND g.estado::text = 'APROBADO')) THEN p.total ELSE 0 END), 0)::float AS v
-        FROM "Pedido" p WHERE p."createdAt" >= ${from} GROUP BY 1`,
+        FROM "Pedido" p WHERE p."createdAt" >= ${from}
+          AND p."businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
       this.prisma.$queryRaw<
         Row[]
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, 0::float AS v
-        FROM "Message" WHERE "createdAt" >= ${from} GROUP BY 1`,
+        FROM "Message" WHERE "createdAt" >= ${from}
+          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT m, count(DISTINCT b)::int AS n, 0::float AS v FROM (
           SELECT ${month('createdAt')} AS m, "businessId" AS b FROM "Venta" WHERE "createdAt" >= ${from}
           UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Pedido" WHERE "createdAt" >= ${from}
           UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Message" WHERE "createdAt" >= ${from}
-        ) a GROUP BY m`,
+        ) a WHERE b IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY m`,
     ]);
     const byMonth = (rows: Row[]) => new Map(rows.map((r) => [r.m, r]));
     const c = byMonth(created);
@@ -260,14 +263,19 @@ export class PlatformInsightsService {
     return { meses };
   }
 
-  /** How many Businesses use each part of Wapsell (in the last 30 days where it is an activity). */
+  /**
+   * How many Businesses use each part of Wapsell (in the last 30 days where it is an activity).
+   * PLAN-PLT-USO-001 #1: the internal Business never counts (ADR-IDN-014); «Mensajes» counts
+   * messages the team wrote, not the customers' or the automatic ones (D-PLT-USO-04 B); counter
+   * sales leave out the voided ones; «contacto» needs a phone or an address.
+   */
   async adoption(now = new Date()) {
     const since30 = new Date(now.getTime() - 30 * DAY_MS);
     const total = await this.prisma.empresa.count({ where: { interno: false } });
-    const recent = { createdAt: { gte: since30 } };
+    const recent = { createdAt: { gte: since30 }, Empresa: { interno: false } };
     const [mostrador, tienda, chat, devoluciones, configs] = await Promise.all([
       this.prisma.venta.findMany({
-        where: recent,
+        where: { ...recent, estado: { not: 'ANULADA' } },
         distinct: ['businessId'],
         select: { businessId: true },
       }),
@@ -277,7 +285,12 @@ export class PlatformInsightsService {
         select: { businessId: true },
       }),
       this.prisma.message.findMany({
-        where: recent,
+        where: {
+          createdAt: { gte: since30 },
+          authorUserId: { not: null },
+          automatic: false,
+          Conversation: { Empresa: { interno: false } },
+        },
         distinct: ['businessId'],
         select: { businessId: true },
       }),
@@ -291,6 +304,7 @@ export class PlatformInsightsService {
     let cobros = 0;
     let respuestas = 0;
     let contacto = 0;
+    const filled = (v: unknown) => typeof v === 'string' && v.trim() !== '';
     for (const { configuracion } of configs) {
       const cfg = (configuracion ?? {}) as {
         mercadoPago?: { userId?: unknown };
@@ -299,8 +313,7 @@ export class PlatformInsightsService {
       };
       if (cfg.mercadoPago?.userId) cobros += 1;
       if (Array.isArray(cfg.respuestasRapidas) && cfg.respuestasRapidas.length > 0) respuestas += 1;
-      if (cfg.negocio && Object.values(cfg.negocio).some((v) => typeof v === 'string' && v.trim()))
-        contacto += 1;
+      if (filled(cfg.negocio?.telefono) || filled(cfg.negocio?.direccion)) contacto += 1;
     }
     const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
     const funciones = [
