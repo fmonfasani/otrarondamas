@@ -38,6 +38,7 @@ import {
   LoadSupplierDocumentDto,
   MatchLinesDto,
   ReadQrDto,
+  ScanArrivalDto,
   SupplierFromDocumentDto,
   SupplierComboDto,
   SupplierQuantityFormatDto,
@@ -101,6 +102,14 @@ export class SupplierDocumentsController {
   @HttpCode(HttpStatus.OK)
   async readQr(@Body() dto: ReadQrDto, @CurrentUser() user: AuthenticatedUser) {
     return this.loading.readQr(await this.companyOf(user), dto.texto);
+  }
+
+  /** Plan v2 stage H: a box scanned while the goods are unloaded, ticked against the document. */
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/documentos/escanear')
+  @HttpCode(HttpStatus.OK)
+  async scanArrival(@Body() dto: ScanArrivalDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.loading.scanArrival(await this.companyOf(user), dto.codigo);
   }
 
   /** Plan v2 stage B: the supplier of a first invoice, by the issuer's CUIT and ARCA's register. */
