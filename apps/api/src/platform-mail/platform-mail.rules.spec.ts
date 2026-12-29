@@ -6,6 +6,7 @@ import {
   bareAddresses,
   headerValue,
   isSafeDownloadUrl,
+  mailDomains,
   mailFilePath,
   mailStorageDir,
   messageIds,
@@ -130,6 +131,13 @@ describe('SSD-MAIL-001 — retries and storage', () => {
     const fallback = path.join('/data/chat', 'correo-plataforma');
     expect(mailStorageDir({ MESSAGING_STORAGE_DIR: '/data/chat' })).toBe(fallback);
     expect(mailStorageDir({})).toBeNull();
+  });
+
+  it('reads one or several receiving domains, the default first', () => {
+    const env = { PLATFORM_MAIL_DOMAIN: ' Business.Wapsell.com ,wapsell.com,, wapsell.com,no es' };
+    expect(mailDomains(env)).toEqual(['business.wapsell.com', 'wapsell.com']);
+    expect(mailDomains({ PLATFORM_MAIL_DOMAIN: 'wapsell.com' })).toEqual(['wapsell.com']);
+    expect(mailDomains({})).toEqual([]);
   });
 
   it('never writes outside the folder', () => {

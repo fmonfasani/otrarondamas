@@ -33,6 +33,12 @@ export class CreateMailboxDto {
   @MinLength(1)
   @MaxLength(64)
   usuario: string;
+
+  /** One of the receiving domains; the first one when it is left out. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(253)
+  dominio?: string;
 }
 
 export class UpdateThreadDto {
@@ -84,7 +90,7 @@ export class ComposeDto {
  * (D-MAIL-07 A).
  *
  *   GET   /platform-admin/correo/buzones
- *   POST  /platform-admin/correo/buzones                 { usuario }
+ *   POST  /platform-admin/correo/buzones                 { usuario, dominio? }
  *   GET   /platform-admin/correo/mensajes?buzon=&archivados=1&q=
  *   GET   /platform-admin/correo/mensajes/:id            the whole thread
  *   PATCH /platform-admin/correo/mensajes/:id            { archivado?, leido? } for the thread
@@ -101,12 +107,17 @@ export class PlatformMailController {
 
   @Get('buzones')
   async mailboxes(@CurrentUser() admin: AuthenticatedUser) {
-    return { dominio: this.mail.domain(), buzones: await this.mail.mailboxes(admin.id) };
+    const dominios = this.mail.domains();
+    return {
+      dominios,
+      dominio: dominios[0] ?? null,
+      buzones: await this.mail.mailboxes(admin.id),
+    };
   }
 
   @Post('buzones')
   createMailbox(@CurrentUser() admin: AuthenticatedUser, @Body() dto: CreateMailboxDto) {
-    return this.mail.createMailbox(admin.id, dto.usuario);
+    return this.mail.createMailbox(admin.id, dto.usuario, dto.dominio);
   }
 
   @Get('mensajes')

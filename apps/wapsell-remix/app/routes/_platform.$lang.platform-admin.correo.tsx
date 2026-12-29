@@ -18,11 +18,11 @@ export const headers = mergeRouteHeaders;
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const params = new URL(request.url).searchParams;
-  const [{ dominio, buzones }, hilos] = await Promise.all([
-    platformRequest<{ dominio: string | null; buzones: Mailbox[] }>(token, '/correo/buzones'),
+  const [{ dominios, buzones }, hilos] = await Promise.all([
+    platformRequest<{ dominios: string[]; buzones: Mailbox[] }>(token, '/correo/buzones'),
     platformRequest<ThreadSummary[]>(token, `/correo/mensajes${inboxQuery(params)}`),
   ]);
-  return data({ dominio, buzones, hilos, tab: mailTabOf(params.get('ver')) }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return data({ dominios, buzones, hilos, tab: mailTabOf(params.get('ver')) }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 type ActionData = { ok: boolean; message: string };
@@ -33,9 +33,10 @@ export async function action({ request }: ActionFunctionArgs) {
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
   if (form.get('intent') !== 'crear-buzon') return answer(false, 'Acción desconocida.');
   const usuario = String(form.get('usuario') ?? '').trim();
+  const dominio = String(form.get('dominio') ?? '').trim() || undefined;
   if (!usuario) return answer(false, 'Escribí la parte de la dirección antes de la arroba.');
   try {
-    const created = await apiRequest<Mailbox>(token, '/platform-admin/correo/buzones', { method: 'POST', body: JSON.stringify({ usuario }) });
+    const created = await apiRequest<Mailbox>(token, '/platform-admin/correo/buzones', { method: 'POST', body: JSON.stringify({ usuario, dominio }) });
     return answer(true, `Listo, ya existe ${created.direccion}. Lo que llegue ahí aparece en esta bandeja.`);
   } catch (error) {
     if (error instanceof ApiError) return answer(false, error.message, error.status);
@@ -48,7 +49,7 @@ const soft = 'text-sm text-[color:var(--text-secondary)]';
 const button = 'rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold';
 
 export default function PlatformMail() {
-  const { dominio, buzones, hilos, tab } = useLoaderData<typeof loader>();
+  const { dominios, buzones, hilos, tab } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const [params] = useSearchParams();
   const { lang = 'es' } = useParams();
@@ -61,37 +62,48 @@ export default function PlatformMail() {
         </p>
       ) : null}
 
-      {buzones.length === 0 ? (
-        <section className={`${card} grid gap-3`} aria-labelledby="crear-buzon">
-          <h2 id="crear-buzon" className="text-base font-semibold">
-            Tu buzón
-          </h2>
-          {dominio ? (
-            <Form method="post" className="flex flex-wrap items-end gap-3">
-              <input type="hidden" name="intent" value="crear-buzon" />
-              <label className="grid gap-1 text-sm">
-                <span>Dirección</span>
-                <span className="flex items-center gap-1">
-                  <input name="usuario" required maxLength={64} autoComplete="off" className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" placeholder="fede" />
-                  <span className={soft}>@{dominio}</span>
-                </span>
-              </label>
-              <button type="submit" className={button} disabled={busy}>
-                Crear buzón
-              </button>
-            </Form>
-          ) : (
-            <p className={soft}>Todavía no está configurado el dominio que recibe el correo de la plataforma.</p>
-          )}
-        </section>
-      ) : (
+      {buzones.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className={soft}>Recibís en {buzones.map((b) => b.direccion).join(', ')}.</p>
           <Link to={`/${lang}/platform-admin/correo/nuevo`} className={button}>
             Redactar
           </Link>
         </div>
-      )}
+      ) : null}
+
+      {buzones.length === 0 || dominios.length > 0 ? (
+        <details className={card} open={buzones.length === 0}>
+          <summary className="cursor-pointer text-base font-semibold">{buzones.length === 0 ? 'Tu buzón' : 'Agregar otro buzón'}</summary>
+          {dominios.length > 0 ? (
+            <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="intent" value="crear-buzon" />
+              <label className="grid gap-1 text-sm">
+                <span>Dirección</span>
+                <input name="usuario" required maxLength={64} autoComplete="off" className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" placeholder="fede" />
+              </label>
+              {dominios.length > 1 ? (
+                <label className="grid gap-1 text-sm">
+                  <span>Dominio</span>
+                  <select name="dominio" defaultValue={dominios[0]} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2">
+                    {dominios.map((d) => (
+                      <option key={d} value={d}>
+                        @{d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className={`${soft} pb-2`}>@{dominios[0]}</span>
+              )}
+              <button type="submit" className={button} disabled={busy}>
+                Crear buzón
+              </button>
+            </Form>
+          ) : (
+            <p className={`${soft} mt-3`}>Todavía no está configurado el dominio que recibe el correo de la plataforma.</p>
+          )}
+        </details>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <nav className="flex flex-wrap gap-2 text-sm" aria-label="Carpetas">
