@@ -97,7 +97,7 @@ La tabla usa la misma leyenda que el 2026-12-18. Una pantalla con encabezado arm
 
 | Módulo (SPEC) | Pantallas | 2026-12-18 | 2026-12-29 | Detalle (2026-12-29) |
 |---|---|---|---|---|
-| Caja (CASH) | `caja`, `caja_.movimientos`, `.arqueo`, `.cierres`, `.turnos.$id` | 🟧 | 🟧 | Sin cambios: `PageHeader` en todas, KPIs en la principal, `FilterBar` solo en Movimientos; sin `Pagination` ni 7/5. |
+| Caja (CASH) | `caja`, `caja_.movimientos`, `.arqueo`, `.cierres`, `.turnos.$id` | 🟧 | 🟧 | `PageHeader` en todas y KPIs en la principal (6, excepción D-UI-07 A). `FilterBar` solo en Movimientos; sin `Pagination`. El 7/5 (`ws-workspace`) llega con el PR de la Ola 1.5. |
 | Ventas (SAL) | `ventas`, `ventas_.historial`, `ventas_.$id` | 🟧 | 🟧 | Sin cambios: la principal no tiene filtros ni paginación; Historial tiene paginación. `ventas_.$id` sin `PageHeader`: queda así por D-UI-06 A (el título es parte del comprobante). |
 | Devoluciones | `devoluciones`, `_.$id`, `_.nueva` | 🟩 / 🟧 | 🟩 / 🟧 | Sin cambios. |
 | Cobros (PAY) | `cobros`, `_.movimientos`, `_.movimientos_.$id`, `_.reembolsos` | 🟧 | 🟧 | Sin cambios: **`cobros` sigue sin `PageHeader`** (encabezado a mano). |
@@ -174,6 +174,7 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | D-UI-04 | ¿Mensajería sigue la plantilla? | Exenta como Inicio: header y sidebar comunes; adentro, chats a la izquierda y conversación a la derecha | Marco completo: encabezado, tabs, KPIs y filtros | Exenta, pero con encabezado del módulo y tabs (Chats, Destacados, Avisos) | **A** |
 | D-UI-05 | ¿Qué llevan las pantallas de formulario (Ajustes, Marca, Perfil, Mi legajo)? | Encabezado del módulo y tabs; formulario en tarjetas de 12 columnas, sin KPIs ni 7/5 | Marco completo, con KPIs inventados si hace falta | Libres, sin marco | **A** |
 | D-UI-06 | ¿El detalle de venta (`ventas_.$id`) lleva `PageHeader`? Su título vive dentro del comprobante que se imprime | **Queda como está:** el título sigue dentro del comprobante; la pantalla queda exenta de L2 | Título arriba con `PageHeader`, como las demás pantallas; el comprobante no cambia al imprimir | — | **A — APROBADA por el Owner el 2026-12-29** («A») |
+| D-UI-07 | Caja muestra 6 KPIs con «Ventas del turno» (pedida por el Owner el 2026-12-17); el marco pide 4 o 5 | **Dejar las 6:** Caja queda como excepción a L5 | Juntar dos tarjetas (por ejemplo Ingresos y Egresos) para quedar en 5 | — | **A — APROBADA por el Owner el 2026-12-29** («si deja 6») |
 
 ### Ola 1 — Cerrar lo ya especificado (sin escribir SSD nuevos)
 
