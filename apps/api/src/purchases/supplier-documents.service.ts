@@ -47,6 +47,49 @@ interface OrderPlan {
  * Everything goes through the business's scoped client; each order is locked while its saldo
  * changes, the same lock payments and returns take.
  */
+/** Plan v2 stage E: the document's foot by IVA rate and its perceptions, in order. */
+const FOOT = {
+  DocumentoProveedorIva: { orderBy: { alicuotaPorcentaje: 'desc' as const } },
+  DocumentoProveedorPercepcion: { orderBy: { createdAt: 'asc' as const } },
+};
+
+/**
+ * Plan v2 stage E: the document's foot. Nothing here stops a load (Owner, 2026-12-29: «no
+ * bloquees nada»): a rate typed twice adds up into one row, and perceptions one by one that do not
+ * add up to the printed total keep both, with a note on the document to check them.
+ */
+export function fiscalFoot(dto: {
+  percepciones?: number;
+  ivas?: Array<{ alicuota: number; neto: number; iva: number }>;
+  percepcionesDetalle?: Array<{ tipo: string; jurisdiccion?: string; importe: number }>;
+}) {
+  const byRate = new Map<number, { neto: Prisma.Decimal; iva: Prisma.Decimal }>();
+  for (const r of dto.ivas ?? []) {
+    const seen = byRate.get(r.alicuota) ?? { neto: D(0), iva: D(0) };
+    byRate.set(r.alicuota, { neto: seen.neto.plus(r.neto), iva: seen.iva.plus(r.iva) });
+  }
+  const detalle = dto.percepcionesDetalle ?? [];
+  const sum = detalle.reduce((acc, p) => acc.plus(p.importe), D(0)).toDecimalPlaces(2);
+  const printed = dto.percepciones === undefined ? null : D(dto.percepciones);
+  const off = detalle.length > 0 && printed !== null && sum.minus(printed).abs().greaterThan(0.01);
+  return {
+    percepciones: printed ?? sum,
+    aviso: off
+      ? `Las percepciones por tipo suman $${sum.toFixed(2)} y el total dice $${printed.toFixed(2)}: revisarlas`
+      : null,
+    ivas: [...byRate].map(([alicuota, r]) => ({
+      alicuotaPorcentaje: D(alicuota),
+      neto: r.neto,
+      iva: r.iva,
+    })),
+    detalle: detalle.map((p) => ({
+      tipo: p.tipo as 'IVA' | 'IIBB' | 'GANANCIAS' | 'OTRA',
+      jurisdiccion: p.jurisdiccion || null,
+      importe: D(p.importe),
+    })),
+  };
+}
+
 @Injectable()
 export class SupplierDocumentsService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
@@ -57,7 +100,7 @@ export class SupplierDocumentsService {
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const docs = await db.documentoProveedor.findMany({
       where: { proveedorId: supplierId },
-      include: { DocumentoProveedorCompra: true },
+      include: { DocumentoProveedorCompra: true, ...FOOT },
       orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
     });
     return docs.map((doc) => this.view(doc));
@@ -71,6 +114,7 @@ export class SupplierDocumentsService {
         DocumentoProveedorCompra: true,
         Proveedor: { select: { nombre: true } },
         DocumentoProveedorAdjunto: { select: { id: true }, orderBy: { orden: 'asc' } },
+        ...FOOT,
       },
       orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
       take: 100,
@@ -234,6 +278,7 @@ export class SupplierDocumentsService {
     userId: string,
   ) {
     const fecha = calendarDay(dto.fecha);
+    const fiscal = fiscalFoot(dto);
     const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const duplicate = await tx.documentoProveedor.findFirst({
@@ -278,12 +323,25 @@ export class SupplierDocumentsService {
         cae: dto.cae || null,
         caeVencimiento: dto.caeVencimiento ? calendarDay(dto.caeVencimiento) : null,
         impuestosInternos: D(dto.impuestosInternos ?? 0),
-        percepciones: D(dto.percepciones ?? 0),
+        percepciones: fiscal.percepciones,
+        netoNoGravado: D(dto.netoNoGravado ?? 0),
+        exento: D(dto.exento ?? 0),
         sinAutorizacion: dto.sinAutorizacion ?? false,
         motivo: dto.motivo || null,
-        notas: dto.notas || null,
+        notas: [dto.notas, fiscal.aviso].filter(Boolean).join('. ') || null,
       },
     });
+    // Plan v2 stage E: the foot as printed, for the purchase book (SPEC-ACC-001 §37.3).
+    for (const rate of fiscal.ivas) {
+      await tx.documentoProveedorIva.create({
+        data: { businessId: companyId, documentoId: doc.id, ...rate },
+      });
+    }
+    for (const perception of fiscal.detalle) {
+      await tx.documentoProveedorPercepcion.create({
+        data: { businessId: companyId, documentoId: doc.id, ...perception },
+      });
+    }
     const now = new Date();
     for (const plan of plans) {
       if (plan.reemplaza.length) {
@@ -327,7 +385,7 @@ export class SupplierDocumentsService {
     });
     const created = await tx.documentoProveedor.findUniqueOrThrow({
       where: { id: doc.id },
-      include: { DocumentoProveedorCompra: true },
+      include: { DocumentoProveedorCompra: true, ...FOOT },
     });
     return this.view(created);
   }
@@ -393,7 +451,8 @@ export class SupplierDocumentsService {
   }
 
   private view(
-    doc: Prisma.DocumentoProveedorGetPayload<{ include: { DocumentoProveedorCompra: true } }>,
+    doc: Prisma.DocumentoProveedorGetPayload<{ include: { DocumentoProveedorCompra: true } }> &
+      Partial<Prisma.DocumentoProveedorGetPayload<{ include: typeof FOOT }>>,
   ) {
     return {
       id: doc.id,
@@ -413,6 +472,23 @@ export class SupplierDocumentsService {
       motivo: doc.motivo,
       notas: doc.notas,
       createdAt: doc.createdAt,
+      // Plan v2 stage E: the foot as printed, for the purchase book (SPEC-ACC-001 §37.3).
+      pie: {
+        impuestosInternos: doc.impuestosInternos,
+        percepciones: doc.percepciones,
+        netoNoGravado: doc.netoNoGravado,
+        exento: doc.exento,
+        ivas: (doc.DocumentoProveedorIva ?? []).map((r) => ({
+          alicuota: Number(r.alicuotaPorcentaje),
+          neto: r.neto,
+          iva: r.iva,
+        })),
+        percepcionesDetalle: (doc.DocumentoProveedorPercepcion ?? []).map((p) => ({
+          tipo: p.tipo,
+          jurisdiccion: p.jurisdiccion,
+          importe: p.importe,
+        })),
+      },
       compras: doc.DocumentoProveedorCompra.map((a) => ({
         compraId: a.compraId,
         importeAplicado: a.importeAplicado,

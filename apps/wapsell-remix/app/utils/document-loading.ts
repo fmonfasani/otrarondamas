@@ -1,4 +1,5 @@
 import { parseArsNumber } from './format';
+import { footBody, footFromReading, type FiscalFoot, type ReadFoot } from '~/utils/fiscal-foot';
 import { parseDocumentNumber } from './inventory';
 
 /**
@@ -107,6 +108,8 @@ export interface DraftHeader {
   impuestosInternos: string;
   /** IVA, IIBB and other perceptions: owed with the document, not the goods' cost. */
   percepciones: string;
+  /** Plan v2 stage E: the foot by IVA rate, untaxed, exempt and perceptions by kind. */
+  pie?: FiscalFoot;
   sinAutorizacion: boolean;
   /** D-DOC-03: the line prices are printed without IVA (an «A» invoice usually). */
   preciosSinIva: boolean;
@@ -394,6 +397,8 @@ export function loadBodyFrom(
     };
   }
   const { number, importe, cae, motivo, impuestosInternos, percepciones } = fields;
+  const foot = footBody(header.pie);
+  if (!foot.ok) return foot;
   const notas = header.notas.trim();
   return {
     ok: true,
@@ -410,6 +415,7 @@ export function loadBodyFrom(
       ...(cae && header.caeVencimiento ? { caeVencimiento: header.caeVencimiento } : {}),
       ...(impuestosInternos ? { impuestosInternos } : {}),
       ...(percepciones ? { percepciones } : {}),
+      ...foot.body,
       sinAutorizacion: header.sinAutorizacion,
       ...(tercero ? { cuitReceptor: tercero } : {}),
       ...(header.preciosSinIva ? { preciosSinIva: true } : {}),
@@ -552,6 +558,11 @@ export interface DocumentReading {
   /** What the foot charges besides the goods: internal taxes and perceptions. */
   impuestosInternos?: number | null;
   percepciones?: number | null;
+  /** Plan v2 stage E: the foot by rate and the perceptions by kind, as read. */
+  ivas?: NonNullable<ReadFoot['ivas']>;
+  netoNoGravado?: number | null;
+  exento?: number | null;
+  percepcionesDetalle?: NonNullable<ReadFoot['percepcionesDetalle']>;
   /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
   encabezado?: ReadHeader;
   receptor?: ReceiverStatus;
@@ -626,6 +637,7 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     impuestosInternos:
       blank(header.impuestosInternos) && reading.impuestosInternos ? decimal(reading.impuestosInternos) : header.impuestosInternos,
     percepciones: blank(header.percepciones) && reading.percepciones ? decimal(reading.percepciones) : header.percepciones,
+    pie: footFromReading(header.pie, reading),
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
     ...third(reading.receptor, e?.cuitReceptor),
