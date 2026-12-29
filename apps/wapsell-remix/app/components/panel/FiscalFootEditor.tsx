@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { IVA_RATES, PERCEPTION_KINDS, emptyFoot, perceptionsGap, type FiscalFoot, type FootIva, type FootPerception } from '~/utils/fiscal-foot';
+import { IVA_RATES, PERCEPTION_KINDS, emptyFoot, perceptionsGap, rowKey, type FiscalFoot, type FootIva, type FootPerception } from '~/utils/fiscal-foot';
 
 /**
  * Plan v2 stage E: the foot of the document for the purchase book (SPEC-ACC-001 §37.3): net and
@@ -10,11 +10,11 @@ export function FiscalFootEditor({
   value,
   onChange,
   perceptionsTotal,
-}: {
+}: Readonly<{
   value: FiscalFoot | undefined;
   onChange: (foot: FiscalFoot) => void;
   perceptionsTotal: number;
-}) {
+}>) {
   const foot = value ?? emptyFoot();
   const gap = perceptionsGap(foot, perceptionsTotal);
   const filled = foot.ivas.length + foot.percepcionesDetalle.length;
@@ -26,9 +26,10 @@ export function FiscalFootEditor({
   return (
     <details className="ws-doc-load__foot" open={filled > 0}>
       <summary>Pie fiscal para el libro de compras (opcional)</summary>
-      <div role="group" aria-label="IVA por alícuota">
+      <fieldset className="ws-doc-load__foot-group">
+        <legend>IVA por alícuota</legend>
         {foot.ivas.map((row, i) => (
-          <span key={i} className="ws-form--inline">
+          <span key={row.key} className="ws-form--inline">
             <select aria-label={`Alícuota de la fila ${i + 1}`} value={row.alicuota} onChange={(e) => setIva(i, { alicuota: e.target.value })}>
               {IVA_RATES.map((r) => (
                 <option key={r} value={r}>{r}%</option>
@@ -44,11 +45,11 @@ export function FiscalFootEditor({
         <button
           type="button"
           className="ws-button ws-button--ghost ws-button--auto"
-          onClick={() => onChange({ ...foot, ivas: [...foot.ivas, { alicuota: IVA_RATES.find((r) => !foot.ivas.some((x) => x.alicuota === r)) ?? '21', neto: '', iva: '' }] })}
+          onClick={() => onChange({ ...foot, ivas: [...foot.ivas, { key: rowKey(), alicuota: IVA_RATES.find((r) => !foot.ivas.some((x) => x.alicuota === r)) ?? '21', neto: '', iva: '' }] })}
         >
           <Plus size={14} aria-hidden="true" /> Alícuota de IVA
         </button>
-      </div>
+      </fieldset>
       <span className="ws-form--inline">
         <label className="ws-field">
           <span className="ws-field__label">No gravado</span>
@@ -63,9 +64,10 @@ export function FiscalFootEditor({
           </span>
         </label>
       </span>
-      <div role="group" aria-label="Percepciones por tipo">
+      <fieldset className="ws-doc-load__foot-group">
+        <legend>Percepciones por tipo</legend>
         {foot.percepcionesDetalle.map((row, i) => (
-          <span key={i} className="ws-form--inline">
+          <span key={row.key} className="ws-form--inline">
             <select aria-label={`Tipo de la percepción ${i + 1}`} value={row.tipo} onChange={(e) => setPerception(i, { tipo: e.target.value as FootPerception['tipo'] })}>
               {PERCEPTION_KINDS.map((k) => (
                 <option key={k.value} value={k.value}>{k.label}</option>
@@ -86,16 +88,16 @@ export function FiscalFootEditor({
         <button
           type="button"
           className="ws-button ws-button--ghost ws-button--auto"
-          onClick={() => onChange({ ...foot, percepcionesDetalle: [...foot.percepcionesDetalle, { tipo: 'IIBB', jurisdiccion: '', importe: '' }] })}
+          onClick={() => onChange({ ...foot, percepcionesDetalle: [...foot.percepcionesDetalle, { key: rowKey(), tipo: 'IIBB', jurisdiccion: '', importe: '' }] })}
         >
           <Plus size={14} aria-hidden="true" /> Percepción
         </button>
         {gap ? (
-          <p className="ws-field__hint" role="status">{gap}</p>
+          <output className="ws-field__hint">{gap}</output>
         ) : (
           <p className="ws-field__hint">Si las cargás una por una, conviene que sumen lo mismo que «Percepciones».</p>
         )}
-      </div>
+      </fieldset>
     </details>
   );
 }

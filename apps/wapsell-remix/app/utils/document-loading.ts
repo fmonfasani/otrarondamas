@@ -550,10 +550,10 @@ export interface DocumentReading {
   impuestosInternos?: number | null;
   percepciones?: number | null;
   /** Plan v2 stage E: the foot by rate and the perceptions by kind, as read. */
-  ivas?: ReadFoot['ivas'];
+  ivas?: NonNullable<ReadFoot['ivas']>;
   netoNoGravado?: number | null;
   exento?: number | null;
-  percepcionesDetalle?: ReadFoot['percepcionesDetalle'];
+  percepcionesDetalle?: NonNullable<ReadFoot['percepcionesDetalle']>;
   /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
   encabezado?: ReadHeader;
   receptor?: ReceiverStatus;

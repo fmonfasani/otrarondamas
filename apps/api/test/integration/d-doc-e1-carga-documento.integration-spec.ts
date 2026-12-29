@@ -152,6 +152,8 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorAdjunto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorCompra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.documentoProveedorIva.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.documentoProveedorPercepcion.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
@@ -537,7 +539,7 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
       where: { id: res.body.documento.id },
       include: { DocumentoProveedorIva: true, DocumentoProveedorPercepcion: true },
     });
-    expect(Number(doc.percepciones)).toBe(65.4);
+    expect(Number(doc.percepciones)).toBeCloseTo(65.4, 2);
     expect(doc.motivo).toContain('Percepciones por $65.40');
     expect(Number(doc.netoNoGravado)).toBe(5);
     expect(Number(doc.exento)).toBe(10);

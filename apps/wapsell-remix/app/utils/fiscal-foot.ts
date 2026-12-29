@@ -14,13 +14,19 @@ export const PERCEPTION_KINDS = [
 ] as const;
 export type PerceptionKind = (typeof PERCEPTION_KINDS)[number]['value'];
 
+/** A stable key for a row the person can add or remove (React lists). */
+let rowSeq = 0;
+export const rowKey = (): string => `pie-${++rowSeq}`;
+
 export interface FootIva {
+  key: string;
   alicuota: string;
   neto: string;
   iva: string;
 }
 
 export interface FootPerception {
+  key: string;
   tipo: PerceptionKind;
   jurisdiccion: string;
   importe: string;
@@ -53,10 +59,11 @@ export function isEmptyFoot(foot: FiscalFoot | undefined): boolean {
 export function footFromReading(foot: FiscalFoot | undefined, read: ReadFoot): FiscalFoot | undefined {
   if (!isEmptyFoot(foot)) return foot;
   const made: FiscalFoot = {
-    ivas: (read.ivas ?? []).map((r) => ({ alicuota: decimal(r.alicuota), neto: decimal(r.neto), iva: decimal(r.iva) })),
+    ivas: (read.ivas ?? []).map((r) => ({ key: rowKey(), alicuota: decimal(r.alicuota), neto: decimal(r.neto), iva: decimal(r.iva) })),
     netoNoGravado: read.netoNoGravado ? decimal(read.netoNoGravado) : '',
     exento: read.exento ? decimal(read.exento) : '',
     percepcionesDetalle: (read.percepcionesDetalle ?? []).map((p) => ({
+      key: rowKey(),
       tipo: p.tipo,
       jurisdiccion: p.jurisdiccion ?? '',
       importe: decimal(p.importe),
@@ -90,37 +97,53 @@ export function perceptionsGap(foot: FiscalFoot | undefined, perceptionsTotal: n
   return `Las percepciones por tipo suman ${decimal(sum)} y el total de percepciones dice ${decimal(perceptionsTotal)}. Se carga igual, con una nota para revisarlas.`;
 }
 
-/** The foot's body, or what to fix in a typed amount. A blank row is left out. */
-export function footBody(foot: FiscalFoot | undefined): { ok: true; body: FootBody } | { ok: false; message: string } {
-  if (!foot) return { ok: true, body: {} };
-  const ivas: NonNullable<FootBody['ivas']> = [];
-  for (const row of foot.ivas) {
+type Checked<T> = { ok: true; rows: T[] } | { ok: false; message: string };
+
+function ivaRows(rows: FootIva[]): Checked<NonNullable<FootBody['ivas']>[number]> {
+  const out: NonNullable<FootBody['ivas']> = [];
+  for (const row of rows) {
     if (!row.neto.trim() && !row.iva.trim()) continue;
-    const alicuota = Number(row.alicuota.replace(',', '.'));
     const neto = money(row.neto);
     const iva = money(row.iva);
     if (neto === null || iva === null) return { ok: false, message: `Revisá el neto y el IVA del ${row.alicuota}%.` };
-    ivas.push({ alicuota, neto, iva });
+    out.push({ alicuota: Number(row.alicuota.replace(',', '.')), neto, iva });
   }
-  const detalle: NonNullable<FootBody['percepcionesDetalle']> = [];
-  for (const row of foot.percepcionesDetalle) {
+  return { ok: true, rows: out };
+}
+
+function perceptionRows(rows: FootPerception[]): Checked<NonNullable<FootBody['percepcionesDetalle']>[number]> {
+  const out: NonNullable<FootBody['percepcionesDetalle']> = [];
+  for (const row of rows) {
     if (!row.importe.trim()) continue;
     const importe = money(row.importe);
     if (!importe) return { ok: false, message: 'Revisá el importe de cada percepción.' };
     const jurisdiccion = row.jurisdiccion.trim().slice(0, 40);
-    detalle.push({ tipo: row.tipo, ...(jurisdiccion ? { jurisdiccion } : {}), importe });
+    out.push({ tipo: row.tipo, ...(jurisdiccion ? { jurisdiccion } : {}), importe });
   }
-  const netoNoGravado = foot.netoNoGravado.trim() ? money(foot.netoNoGravado) : 0;
-  const exento = foot.exento.trim() ? money(foot.exento) : 0;
+  return { ok: true, rows: out };
+}
+
+/** A typed amount, 0 when blank, null when it is not a valid amount. */
+const optionalMoney = (value: string) => (value.trim() ? money(value) : 0);
+
+/** The foot's body, or what to fix in a typed amount. A blank row is left out. */
+export function footBody(foot: FiscalFoot | undefined): { ok: true; body: FootBody } | { ok: false; message: string } {
+  if (!foot) return { ok: true, body: {} };
+  const ivas = ivaRows(foot.ivas);
+  if (!ivas.ok) return ivas;
+  const detalle = perceptionRows(foot.percepcionesDetalle);
+  if (!detalle.ok) return detalle;
+  const netoNoGravado = optionalMoney(foot.netoNoGravado);
   if (netoNoGravado === null) return { ok: false, message: 'Revisá el importe no gravado.' };
+  const exento = optionalMoney(foot.exento);
   if (exento === null) return { ok: false, message: 'Revisá el importe exento.' };
   return {
     ok: true,
     body: {
-      ...(ivas.length ? { ivas } : {}),
+      ...(ivas.rows.length ? { ivas: ivas.rows } : {}),
       ...(netoNoGravado ? { netoNoGravado } : {}),
       ...(exento ? { exento } : {}),
-      ...(detalle.length ? { percepcionesDetalle: detalle } : {}),
+      ...(detalle.rows.length ? { percepcionesDetalle: detalle.rows } : {}),
     },
   };
 }

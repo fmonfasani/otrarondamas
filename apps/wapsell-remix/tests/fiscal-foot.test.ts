@@ -11,10 +11,10 @@ describe('plan v2 stage E — el pie fiscal en el panel', () => {
     };
     const filled = footFromReading(undefined, read);
     expect(filled).toEqual({
-      ivas: [{ alicuota: '21', neto: '1000', iva: '210' }],
+      ivas: [{ key: expect.any(String), alicuota: '21', neto: '1000', iva: '210' }],
       netoNoGravado: '5',
       exento: '',
-      percepcionesDetalle: [{ tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: '35,4' }],
+      percepcionesDetalle: [{ key: expect.any(String), tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: '35,4' }],
     });
     const typed = { ...emptyFoot(), exento: '9' };
     expect(footFromReading(typed, read)).toBe(typed);
@@ -24,14 +24,14 @@ describe('plan v2 stage E — el pie fiscal en el panel', () => {
   it('sends numbers, leaves blank rows out and checks the perceptions add up', () => {
     const foot = {
       ivas: [
-        { alicuota: '21', neto: '1.000,00', iva: '210' },
-        { alicuota: '10,5', neto: '', iva: '' },
+        { key: 'a', alicuota: '21', neto: '1.000,00', iva: '210' },
+        { key: 'b', alicuota: '10,5', neto: '', iva: '' },
       ],
       netoNoGravado: '',
       exento: '10',
       percepcionesDetalle: [
-        { tipo: 'IIBB' as const, jurisdiccion: ' CABA ', importe: '35,40' },
-        { tipo: 'IVA' as const, jurisdiccion: '', importe: '30' },
+        { key: 'c', tipo: 'IIBB' as const, jurisdiccion: ' CABA ', importe: '35,40' },
+        { key: 'd', tipo: 'IVA' as const, jurisdiccion: '', importe: '30' },
       ],
     };
     expect(footBody(foot)).toEqual({
