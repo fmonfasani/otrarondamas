@@ -366,7 +366,15 @@ API nueva: `GET`/`POST /platform-admin/correo/plantillas`, `GET`/`PUT`/`DELETE /
 
 Datos: migración EXPAND `20270104030000_correo_plantillas` (tabla `CorreoPlataformaPlantilla`, única por `(usuarioId, nombre)`). Sin `businessId` ni RLS, como el resto del correo: `db-roles/grants.sql` se la quita a `wapsell_app`. Rollback: borrar la tabla.
 
-### 11.3 Decisiones pendientes para la fase 5 (envíos masivos)
+### 11.3 Decisiones de la fase 5 (envíos masivos) — DECIDIDAS por el Owner el 2026-12-29
+
+| ID | Decisión |
+|---|---|
+| D-MAIL-09 | **A — Listas propias.** Se manda solo a listas cargadas en Plataforma (a mano o con un CSV). No se usan datos de clientes ni de usuarios de los negocios: no cruza la separación entre negocios |
+| D-MAIL-10 | **A — Subdominio aparte.** Misma cuenta de Resend, pero desde un subdominio de envío propio (por ejemplo `novedades.wapsell.com`, configurable), con envío lento y tope diario, para no dañar la reputación del dominio que manda invitaciones y recuperación de contraseña. Requiere registros DNS del subdominio en Resend |
+| D-MAIL-11 | **A — Baja de un clic, para todo.** Cada correo masivo trae un enlace «Darme de baja» y los encabezados `List-Unsubscribe` y `List-Unsubscribe-Post` (RFC 8058). La baja vale para todos los envíos masivos siguientes, de cualquier lista |
+
+Preguntas originales:
 
 | ID | Pregunta | Por qué hace falta |
 |---|---|---|
