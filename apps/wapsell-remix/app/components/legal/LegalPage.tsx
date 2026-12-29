@@ -5,7 +5,7 @@ export function LegalPage({
   title,
   updated,
   children,
-}: Readonly<{ title: string; updated: string; children: ReactNode }>) {
+}: Readonly<{ title: string; updated?: string; children: ReactNode }>) {
   return (
     <main className="ws-legal">
       <header className="ws-legal__head">
@@ -19,7 +19,7 @@ export function LegalPage({
       </header>
       <article className="ws-legal__body">
         <h1>{title}</h1>
-        <p className="ws-legal__updated">Última actualización: {updated}</p>
+        {updated ? <p className="ws-legal__updated">Última actualización: {updated}</p> : null}
         {children}
       </article>
     </main>

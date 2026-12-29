@@ -56,4 +56,5 @@ REVOKE ALL ON "TiendaBloqueada" FROM wapsell_app;
 
 -- SSD-MAIL-001 (D-MAIL-01 A): the platform's own mail, for Wapsell's owner only. Platform-level,
 -- no business column; only the platform-admin path (wapsell_system) reads or writes it.
-REVOKE ALL ON "CorreoPlataformaBuzon", "CorreoPlataformaMensaje", "CorreoPlataformaAdjunto", "CorreoPlataformaDescarte", "CorreoPlataformaPlantilla" FROM wapsell_app;
+REVOKE ALL ON "CorreoPlataformaBuzon", "CorreoPlataformaMensaje", "CorreoPlataformaAdjunto", "CorreoPlataformaDescarte", "CorreoPlataformaPlantilla",
+  "CorreoMasivoLista", "CorreoMasivoContacto", "CorreoMasivoBaja", "CorreoMasivoCampana", "CorreoMasivoEnvio" FROM wapsell_app;

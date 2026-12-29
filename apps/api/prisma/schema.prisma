@@ -1989,6 +1989,8 @@ model Usuario {
   /// SSD-MAIL-001 (D-MAIL-07 A): the platform mailboxes this Wapsell administrator owns.
   CorreoPlataformaBuzon                            CorreoPlataformaBuzon[]  @relation("CorreoPlataformaBuzon_usuario")
   CorreoPlataformaPlantilla                        CorreoPlataformaPlantilla[] @relation("CorreoPlataformaPlantilla_usuario")
+  CorreoMasivoLista                                CorreoMasivoLista[]      @relation("CorreoMasivoLista_usuario")
+  CorreoMasivoCampana                              CorreoMasivoCampana[]    @relation("CorreoMasivoCampana_usuario")
 
   @@unique([businessId, id])
 }
@@ -4481,6 +4483,100 @@ model CorreoPlataformaPlantilla {
   Usuario Usuario @relation("CorreoPlataformaPlantilla_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([usuarioId, nombre])
+}
+
+/// SSD-MAIL-001 v0.8 (D-MAIL-09 A) — a list of people who agreed to get Wapsell's news, loaded in
+/// Plataforma (by hand or from a CSV). Never a business's customers. One owner (D-MAIL-07 A).
+model CorreoMasivoLista {
+  id        String   @id @default(uuid())
+  usuarioId String
+  nombre    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario   Usuario                @relation("CorreoMasivoLista_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Contactos CorreoMasivoContacto[]
+  Campanas  CorreoMasivoCampana[]
+
+  @@unique([usuarioId, nombre])
+}
+
+model CorreoMasivoContacto {
+  id        String   @id @default(uuid())
+  listaId   String
+  /// Lower case.
+  email     String
+  nombre    String?
+  createdAt DateTime @default(now())
+
+  Lista CorreoMasivoLista @relation(fields: [listaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([listaId, email])
+}
+
+/// D-MAIL-11 A: who asked not to get mass mail any more, from any list.
+model CorreoMasivoBaja {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+enum CorreoMasivoCampanaEstado {
+  BORRADOR
+  PROGRAMADA
+  ENVIANDO
+  ENVIADA
+  CANCELADA
+}
+
+enum CorreoMasivoEnvioEstado {
+  PENDIENTE
+  ENVIANDO
+  ENVIADO
+  ERROR
+  OMITIDO
+}
+
+/// A mail to every person of a list, now or at a day and time; it goes out slowly (D-MAIL-10 A).
+model CorreoMasivoCampana {
+  id             String                    @id @default(uuid())
+  usuarioId      String
+  listaId        String
+  asunto         String                    @default("")
+  /// Sanitized HTML; «{{nombre}}» is replaced by each person's name.
+  html           String                    @default("")
+  estado         CorreoMasivoCampanaEstado @default(BORRADOR)
+  programadaPara DateTime?
+  iniciadaEn     DateTime?
+  terminadaEn    DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  Usuario Usuario             @relation("CorreoMasivoCampana_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Lista   CorreoMasivoLista   @relation(fields: [listaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Envios  CorreoMasivoEnvio[]
+
+  @@index([estado, programadaPara])
+}
+
+/// One person of a campaign, fixed when it starts: the list may change afterwards.
+model CorreoMasivoEnvio {
+  id               String                  @id @default(uuid())
+  campanaId        String
+  email            String
+  nombre           String?
+  estado           CorreoMasivoEnvioEstado @default(PENDIENTE)
+  proveedorEmailId String?
+  error            String?
+  enviadoEn        DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  Campana CorreoMasivoCampana @relation(fields: [campanaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([campanaId, email])
+  @@index([estado, campanaId])
+  @@index([estado, enviadoEn])
 }
 
 enum CorreoPlataformaSentido {
