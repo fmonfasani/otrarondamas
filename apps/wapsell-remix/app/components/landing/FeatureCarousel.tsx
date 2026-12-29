@@ -56,20 +56,20 @@ const SLIDES: Slide[] = [
         <div className="fc-mock__bar">tu-negocio.wapsell.com</div>
         <div className="fc-grid">
           {[
-            ['Taza cerámica', '$ 8.500'],
-            ['Cuaderno kraft', '$ 5.200'],
-            ['Yerba 1 kg', '$ 4.900'],
-            ['Café en grano', '$ 12.400'],
-          ].map(([n, p], i) => (
+            ['Taza cerámica', '$ 8.500', '☕'],
+            ['Cuaderno kraft', '$ 5.200', '📒'],
+            ['Yerba 1 kg', '$ 4.900', '🧉'],
+            ['Miel pura', '$ 5.600', '🍯'],
+          ].map(([n, p, photo], i) => (
             <div key={n} className="fc-prod" style={{ animationDelay: `${0.1 + i * 0.12}s` }}>
-              <i />
+              <i>{photo}</i>
               <b>{n}</b>
               <small>{p}</small>
               <span>Agregar</span>
             </div>
           ))}
         </div>
-        <div className="fc-toast"><CheckCircle2 size={18} aria-hidden="true" /> Nuevo pedido · $ 26.290</div>
+        <div className="fc-toast"><CheckCircle2 size={18} aria-hidden="true" /> Nuevo pedido · $ 10.500</div>
       </div>
     ),
   },
