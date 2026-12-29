@@ -8,7 +8,18 @@ import { isValidCuit } from './cuit';
 
 export const MAX_READ_LINES = 120;
 
-/** The JSON the provider must answer (structured outputs: no numeric limits, nullable by anyOf). */
+/**
+ * The JSON the provider must answer. Every property is required, and only a value whose 0 or ""
+ * would mean something else may be null: Haiku 5.5 and earlier accept at most 16 parameters with
+ * union types (anyOf) in a request, or the call is rejected (structured outputs, «Complexity
+ * limits»). A text that is not printed comes as "", a document number as 0; cleanReading turns
+ * both into null. `UNION_PARAMS_LIMIT` keeps it in check.
+ */
+export const UNION_PARAMS_LIMIT = 16;
+
+const NULLABLE_NUMBER = { anyOf: [{ type: 'number' }, { type: 'null' }] };
+const TEXT = { type: 'string' };
+
 export const READING_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
@@ -47,31 +58,30 @@ export const READING_SCHEMA: Record<string, unknown> = {
       ],
       properties: {
         tipo: {
-          anyOf: [
-            { type: 'string', enum: ['FACTURA', 'REMITO', 'NOTA_CREDITO', 'NOTA_DEBITO'] },
-            { type: 'null' },
-          ],
+          type: 'string',
+          enum: ['FACTURA', 'REMITO', 'NOTA_CREDITO', 'NOTA_DEBITO', 'NO_SE'],
         },
-        letra: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        puntoVenta: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
-        numero: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
-        fecha: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        vencimiento: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        cuitEmisor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        nombreEmisor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        cuitReceptor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        cae: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        caeVencimiento: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        notaRecepcion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-        fechaRecepcion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        letra: TEXT,
+        puntoVenta: { type: 'integer' },
+        numero: { type: 'integer' },
+        fecha: TEXT,
+        vencimiento: TEXT,
+        cuitEmisor: TEXT,
+        nombreEmisor: TEXT,
+        cuitReceptor: TEXT,
+        cae: TEXT,
+        caeVencimiento: TEXT,
+        notaRecepcion: TEXT,
+        fechaRecepcion: TEXT,
       },
     },
-    preciosSinIva: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
-    total: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-    impuestosInternos: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-    percepciones: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-    netoNoGravado: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-    exento: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    preciosSinIva: { type: 'string', enum: ['SIN_IVA', 'CON_IVA', 'NO_SE'] },
+    // 0 printed and not printed are different here: these stay nullable.
+    total: NULLABLE_NUMBER,
+    impuestosInternos: NULLABLE_NUMBER,
+    percepciones: NULLABLE_NUMBER,
+    netoNoGravado: NULLABLE_NUMBER,
+    exento: NULLABLE_NUMBER,
     ivas: {
       type: 'array',
       items: {
@@ -79,9 +89,9 @@ export const READING_SCHEMA: Record<string, unknown> = {
         additionalProperties: false,
         required: ['alicuota', 'neto', 'iva'],
         properties: {
-          alicuota: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          neto: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          iva: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          alicuota: { type: 'number' },
+          neto: { type: 'number' },
+          iva: { type: 'number' },
         },
       },
     },
@@ -93,8 +103,8 @@ export const READING_SCHEMA: Record<string, unknown> = {
         required: ['tipo', 'jurisdiccion', 'importe'],
         properties: {
           tipo: { type: 'string', enum: ['IVA', 'IIBB', 'GANANCIAS', 'OTRA'] },
-          jurisdiccion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-          importe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          jurisdiccion: TEXT,
+          importe: { type: 'number' },
         },
       },
     },
@@ -115,27 +125,40 @@ export const READING_SCHEMA: Record<string, unknown> = {
           'bonificacion',
         ],
         properties: {
-          codigo: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-          descripcion: { type: 'string' },
-          cantidadTexto: { type: 'string' },
-          cantidad: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          precioUnitario: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          alicuotaIva: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          importe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          impuestoInterno: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-          bonificacion: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          codigo: TEXT,
+          descripcion: TEXT,
+          cantidadTexto: TEXT,
+          cantidad: NULLABLE_NUMBER,
+          precioUnitario: NULLABLE_NUMBER,
+          alicuotaIva: NULLABLE_NUMBER,
+          importe: NULLABLE_NUMBER,
+          impuestoInterno: NULLABLE_NUMBER,
+          bonificacion: NULLABLE_NUMBER,
         },
       },
     },
   },
 };
 
+/** How many parameters use a union type (anyOf or a list of types) in a schema, nested included. */
+export function unionParams(schema: unknown): number {
+  if (!schema || typeof schema !== 'object') return 0;
+  const node = schema as { properties?: Record<string, unknown>; items?: unknown };
+  let count = node.items ? unionParams(node.items) : 0;
+  for (const value of Object.values(node.properties ?? {})) {
+    const v = value as { anyOf?: unknown; type?: unknown };
+    if (v.anyOf || Array.isArray(v.type)) count++;
+    count += unionParams(value);
+  }
+  return count;
+}
+
 /** The instructions: the document only, never the Business's name or data (SSD-PROC-DOC-001 §22). */
 export const READING_INSTRUCTIONS = `Sos un lector de comprobantes de proveedores de Argentina (facturas A, B o C, remitos y remitos X).
 Las imágenes son las hojas de un mismo comprobante, en orden. Leé SOLO los renglones de mercadería.
 
 Para cada renglón devolvé:
-- codigo: el código o artículo del proveedor tal como está impreso, o null si no tiene.
+- codigo: el código o artículo del proveedor tal como está impreso, o "" si no tiene.
 - descripcion: la descripción tal como está impresa.
 - cantidadTexto: la cantidad exactamente como está impresa (por ejemplo "0.003", "2,00", "1 x 12").
 - cantidad: cuántas unidades entraron, como número, solo si es claro; si la cantidad está en bultos o el formato es dudoso, null.
@@ -145,7 +168,7 @@ Para cada renglón devolvé:
 - bonificacion: el porcentaje de bonificación o descuento del renglón si está impreso (columna "Bonif.", "Dto." o "%"; "26,00" es 26), solo el número; si no hay, null. El precioUnitario es siempre el precio impreso ANTES de esa bonificación.
 - impuestoInterno: los impuestos internos del renglón si están impresos en el renglón (columna "Imp. Int." o "I.I."), como importe del renglón; si no, null.
 
-Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
+Del encabezado (encabezado), cada dato solo si está impreso; si no, "" (texto vacío), 0 en puntoVenta y numero, y NO_SE en tipo:
 - tipo: FACTURA, REMITO, NOTA_CREDITO o NOTA_DEBITO.
 - letra: la letra del comprobante (A, B, C, M, E o X; un remito sin valor fiscal es X).
 - puntoVenta y numero: los dos números del comprobante ("0005-00089818" es puntoVenta 5, numero 89818).
@@ -156,8 +179,8 @@ Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
 - cuitReceptor: el CUIT del cliente o destinatario, solo los 11 dígitos.
 - cae: el número de CAE o CAEA si está impreso (14 dígitos).
 - caeVencimiento: la fecha de vencimiento del CAE como AAAA-MM-DD ("Fecha Vto. CAE").
-- notaRecepcion: una nota escrita A MANO sobre cuándo o cómo llegó la mercadería ("Recibido 14/11", "Recibido el viernes", "Llegó incompleto"), copiada tal cual; null si no hay.
-- fechaRecepcion: la fecha de esa nota a mano como AAAA-MM-DD, solo si tiene día y mes (el año es el de la factura); null si la nota no dice una fecha ("el viernes") o no hay nota. NUNCA la fecha impresa de la factura.
+- notaRecepcion: una nota escrita A MANO sobre cuándo o cómo llegó la mercadería ("Recibido 14/11", "Recibido el viernes", "Llegó incompleto"), copiada tal cual; "" si no hay.
+- fechaRecepcion: la fecha de esa nota a mano como AAAA-MM-DD, solo si tiene día y mes (el año es el de la factura); "" si la nota no dice una fecha ("el viernes") o no hay nota. NUNCA la fecha impresa de la factura.
 
 Además:
 - total: el total del comprobante, como número, o null si no se ve.
@@ -166,12 +189,12 @@ Además:
 - ivas: el pie por alícuota de IVA, una fila por alícuota impresa ("Neto gravado 21%", "IVA 21%", "IVA 10,5%"): alicuota (21, 10.5, 27, 5, 2.5 o 0), neto (el neto gravado a esa alícuota) e iva (el IVA de esa alícuota). Lista vacía si el pie no discrimina el IVA (factura B o C).
 - netoNoGravado: el importe "No gravado" o "Conceptos no gravados" del pie; 0 si figura en cero; null si no figura.
 - exento: el importe "Exento" del pie; 0 si figura en cero; null si no figura.
-- percepcionesDetalle: cada percepción del pie por separado: tipo IVA ("Percepción IVA", "RG 3337", "RG 5329"), IIBB ("Perc. IIBB", "Ingresos Brutos"), GANANCIAS u OTRA; jurisdiccion de IIBB si está impresa ("Buenos Aires", "CABA", "Córdoba"), si no null; importe. Lista vacía si no hay.
-- preciosSinIva: true si los precios de los renglones son sin IVA (factura A o columna "neto"), false si incluyen IVA, null si no se sabe.
+- percepcionesDetalle: cada percepción del pie por separado: tipo IVA ("Percepción IVA", "RG 3337", "RG 5329"), IIBB ("Perc. IIBB", "Ingresos Brutos"), GANANCIAS u OTRA; jurisdiccion de IIBB si está impresa ("Buenos Aires", "CABA", "Córdoba"), si no ""; importe. Lista vacía si no hay.
+- preciosSinIva: SIN_IVA si los precios de los renglones son sin IVA (factura A o columna "neto"), CON_IVA si incluyen IVA, NO_SE si no se sabe.
 - legible: false si la imagen no es un comprobante o no se pueden leer los renglones.
 
 Los números en Argentina usan coma decimal y punto de miles ("1.234,50" es 1234.5): devolvelos como número JSON.
-No inventes renglones ni valores: si algo no se lee, usá null. No incluyas subtotales, percepciones, impuestos internos, descuentos generales ni el total como renglones.`;
+No inventes renglones ni valores: si algo no se lee, usá null en los números y "" en los textos. No incluyas subtotales, percepciones, impuestos internos, descuentos generales ni el total como renglones.`;
 
 export interface ReadLine {
   codigo: string | null;
@@ -338,6 +361,13 @@ export function netPrice(line: Pick<ReadLine, 'precioUnitario' | 'bonificacion'>
   return Math.round(line.precioUnitario * (1 - line.bonificacion / 100) * 10000) / 10000;
 }
 
+/** SIN_IVA / CON_IVA (a boolean from an older answer too), anything else unknown. */
+function pricesWithoutIva(value: unknown): boolean | null {
+  if (value === 'SIN_IVA' || value === true) return true;
+  if (value === 'CON_IVA' || value === false) return false;
+  return null;
+}
+
 /**
  * The provider's answer, checked again: whatever does not fit becomes null or is dropped, so a
  * wrong reading never reaches the form as something it is not. Never throws.
@@ -370,7 +400,7 @@ export function cleanReading(output: unknown): Reading {
   return {
     legible: raw.legible !== false && renglones.length > 0,
     encabezado: cleanHeader(raw.encabezado),
-    preciosSinIva: typeof raw.preciosSinIva === 'boolean' ? raw.preciosSinIva : null,
+    preciosSinIva: pricesWithoutIva(raw.preciosSinIva),
     total: amount(raw.total, 2),
     impuestosInternos: amount(raw.impuestosInternos, 2),
     percepciones: amount(raw.percepciones, 2),
