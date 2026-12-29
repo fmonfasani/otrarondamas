@@ -29,6 +29,14 @@ export const customerSite = () =>
 export const separated = () => businessSite() !== null;
 
 /**
+ * Wapsell's console on its own site (Owner, 2026-12-29: PLATFORM_SITE_URL, e.g.
+ * https://platform.wapsell.com), reachable only from the computers with Wapsell's certificate
+ * (nginx). Null while it is not set up, and also without BUSINESS_SITE_URL: the console's site
+ * needs the team's site to send everything else to.
+ */
+export const platformSite = () => (separated() ? originOf(process.env.PLATFORM_SITE_URL) : null);
+
+/**
  * The host this request came to. Behind nginx (`proxy_set_header Host $host`) the request's own
  * address carries it; X-Forwarded-Host is read only when the request address has none.
  */
@@ -38,10 +46,20 @@ function hostOf(request: Request): string {
   return (request.headers.get('X-Forwarded-Host') ?? '').split(',')[0].trim().toLowerCase();
 }
 
-/** Which app this request is for. With a single site, it is the customers' one. */
+/** Whether this request came to the console's own site. */
+export function onPlatformSite(request: Request): boolean {
+  const platform = platformSite();
+  return platform !== null && hostOf(request) === new URL(platform).host;
+}
+
+/**
+ * Which app this request is for. With a single site, it is the customers' one. The console's site
+ * signs in the team the way Wapsell Negocios does (work key and second factor), so it counts as it.
+ */
 export function sitioOf(request: Request): Sitio {
   const business = businessSite();
   if (!business) return 'clientes';
+  if (onPlatformSite(request)) return 'negocios';
   return hostOf(request) === new URL(business).host ? 'negocios' : 'clientes';
 }
 
@@ -61,6 +79,15 @@ const BUSINESS_PATHS = [
   /^\/vender(?:\/|$)/,
   /^\/entrar(?:\/|$)/,
 ];
+
+/** Wapsell's console. */
+const PLATFORM_PAGE = /^\/[a-z]{2}\/platform-admin(?:\/|$)/;
+
+/** The team's second-factor steps, which the console's site serves for its own sign-in. */
+const PLATFORM_SIGN_IN = [/^\/[a-z]{2}\/auth\/(?:activar-mfa|verificacion)\/?$/];
+
+/** The site's start: the landing on the others, the console on its own site. */
+const SITE_START = [/^\/$/, /^\/_root$/, /^\/[a-z]{2}\/?$/];
 
 /** Pages both sites serve; each one answers for its own app (sign-in, password, legal, files). */
 const SHARED_PATHS = [
@@ -98,7 +125,33 @@ export function siteOfPage(pathname: string): Sitio | null {
 export function wrongSiteRedirect(request: Request): string | null {
   if (!separated()) return null;
   const url = new URL(request.url);
+  const toConsole = platformRedirect(request, url);
+  if (toConsole !== undefined) return toConsole;
   const owner = siteOfPage(url.pathname);
   if (!owner || owner === sitioOf(request)) return null;
   return onSite(owner, pageOf(url.pathname) + url.search);
+}
+
+/**
+ * Owner, 2026-12-29: the console lives only on its own site, and that site serves only the console
+ * and the steps to sign in to it. Undefined when the console's site is not set up, so the two
+ * sites' rules decide.
+ */
+function platformRedirect(request: Request, url: URL): string | null | undefined {
+  const platform = platformSite();
+  if (!platform) return undefined;
+  const page = pageOf(url.pathname);
+  const here = onPlatformSite(request);
+  if (PLATFORM_PAGE.test(page)) return here ? null : new URL(page + url.search, platform).toString();
+  if (!here) return undefined;
+  if (SITE_START.some((path) => path.test(page))) return '/es/platform-admin';
+  if (PLATFORM_SIGN_IN.some((path) => path.test(page))) return null;
+  if (SHARED_PATHS.some((path) => path.test(page))) return null;
+  return onSite(siteOfPage(page) ?? 'negocios', page + url.search);
+}
+
+/** Where the team goes after signing in on the console's site: the console page they asked for, else its start. */
+export function platformDestination(redirectTo: string | null, lang: string): string {
+  const place = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '';
+  return PLATFORM_PAGE.test(place) ? place : `/${lang}/platform-admin`;
 }

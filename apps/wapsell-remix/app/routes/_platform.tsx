@@ -1,6 +1,6 @@
 import { platformRequest } from '~/services/platform.server';
 import { PLATFORM_MFA_TEXT, PLATFORM_RESERVED_TEXT } from '~/utils/platform';
-import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
+import { Form, Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
 import { data, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 
@@ -28,6 +28,9 @@ export function ErrorBoundary() {
   const error = useRouteError();
   const denied = isRouteErrorResponse(error) && error.status === 403;
   const missing = isRouteErrorResponse(error) && error.status === 404;
+  // Without the second factor, the panel would send an internal account straight back here: the
+  // way out is to sign in again with the code.
+  const needsCode = denied && error.data === PLATFORM_MFA_TEXT;
   return (
     <main className="flex min-h-screen items-center justify-center bg-[color:var(--background-default)] p-6 text-[color:var(--text-primary)]">
       <div className="max-w-md rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-8 text-center shadow-sm">
@@ -44,9 +47,17 @@ export function ErrorBoundary() {
               ? 'Ese negocio no existe.'
               : 'Probá de nuevo en unos minutos.'}
         </p>
-        <a href="/panel" className="mt-6 inline-block text-sm font-medium text-[color:var(--action-primary-strong)] underline">
-          Ir a mi panel
-        </a>
+        {needsCode ? (
+          <Form method="post" action="/logout" className="mt-6">
+            <button type="submit" className="text-sm font-medium text-[color:var(--action-primary-strong)] underline">
+              Cerrar sesión y entrar con tu código
+            </button>
+          </Form>
+        ) : (
+          <a href="/panel" className="mt-6 inline-block text-sm font-medium text-[color:var(--action-primary-strong)] underline">
+            Ir a mi panel
+          </a>
+        )}
       </div>
     </main>
   );

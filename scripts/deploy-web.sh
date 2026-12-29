@@ -97,6 +97,12 @@ INTERNAL_API_URL="http://${API_CONTAINER}:3000" # NOSONAR (S5332) private Docker
   if [[ "$BUSINESS_SITE" =~ ^https://[a-z0-9.-]+$ ]]; then
     printf 'BUSINESS_SITE_URL=%s\n' "$BUSINESS_SITE"
   fi
+  # Owner 2026-12-29: Wapsell's console on its own site (platform.wapsell.com, behind a device
+  # certificate in nginx). The API's PLATFORM_WEB_URL; it needs BUSINESS_SITE_URL too.
+  PLATFORM_SITE="$(docker exec "$API_CONTAINER" printenv PLATFORM_WEB_URL 2>/dev/null || true)"
+  if [[ "$PLATFORM_SITE" =~ ^https://[a-z0-9.-]+$ ]]; then
+    printf 'PLATFORM_SITE_URL=%s\n' "$PLATFORM_SITE"
+  fi
 } > "$ENV_FILE"
 
 log "4/5 isolated boot test"

@@ -21,11 +21,21 @@ import {
 import { deviceFrom } from '~/services/mfa.server';
 import { buyerApi, buyerSignInCookie, type BuyerLogin } from '~/services/buyer-session.server';
 import { buyerHome, returnPlaceCookie, workDestination } from '~/utils/entrada';
-import { separated, sitioOf, type Sitio } from '~/services/sitio.server';
+import {
+  onPlatformSite,
+  platformDestination,
+  separated,
+  sitioOf,
+  type Sitio,
+} from '~/services/sitio.server';
 import { fromApp } from '~/services/modo-app.server';
 
 /** SSD-IAM-003: once the two apps have their own sites, this page signs in only this site's app. */
 const siteOf = (request: Request): Sitio | null => (separated() ? sitioOf(request) : null);
+
+/** After the work key: the console on its own site (Owner, 2026-12-29), else the team's side. */
+const destinationFor = (request: Request, asked: string | null, lang: string) =>
+  onPlatformSite(request) ? platformDestination(asked, lang) : workDestination(asked);
 
 /** Wrong email or password, with where the other kind of account goes in (BR-IAM3-002/003). */
 const WRONG: Record<Sitio | 'ambas', string> = {
@@ -53,17 +63,19 @@ async function enterAsBuyer(request: Request, login: BuyerLogin) {
 
 export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request, params }: LoaderFunctionArgs) {
   const session = await getSession(request.headers.get('Cookie'));
   const redirectTo = new URL(request.url).searchParams.get('redirectTo');
   const sitio = siteOf(request);
   // On Wapsell's site a work session is no session at all (BR-IAM3-003).
   // Already in with the work account: the team's side (never a customer place, SSD-IAM-003 PR 3).
-  if (sitio !== 'clientes' && session.get('jwt')) return redirect(workDestination(redirectTo));
+  if (sitio !== 'clientes' && session.get('jwt'))
+    return redirect(destinationFor(request, redirectTo, params.lang ?? 'es'));
   return data(
     {
       // Each one only once it is configured for this deployment.
-      google: process.env.GOOGLE_LOGIN_ENABLED === '1',
+      // Not on the console's site: Google's return lands on Wapsell Negocios' site.
+      google: process.env.GOOGLE_LOGIN_ENABLED === '1' && !onPlatformSite(request),
       // Facebook signs in buyers only: never on Wapsell Negocios' site.
       facebook: process.env.FACEBOOK_LOGIN_ENABLED === '1' && sitio !== 'negocios',
       sitio,
@@ -99,7 +111,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const result = await loginWithNestJS(email, password, await deviceFrom(request));
     const lang = params.lang ?? 'es';
     const asked = new URL(request.url).searchParams.get('redirectTo');
-    const redirectTo = workDestination(asked);
+    const redirectTo = destinationFor(request, asked, lang);
     if (isMfaStep(result)) return toSecondFactor(request, result, lang, remember, redirectTo);
     return redirect(redirectTo, {
       headers: { 'Set-Cookie': await commitApiSession(request, result, remember) },
