@@ -21,10 +21,9 @@ import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
 import { formText, type MailTemplate, type TemplateSummary } from '~/utils/platform-mail';
-import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Plantillas · Correo · Plataforma · Wapsell' }];
-export const headers = mergeRouteHeaders;
+export { mergeRouteHeaders as headers } from '~/utils/route-headers.server';
 
 /**
  * SSD-MAIL-001 v0.7 — the administrator's own templates: a subject and a formatted body that a
@@ -47,7 +46,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const base = `/${params.lang ?? 'es'}/platform-admin/correo/plantillas`;
   const id = formText(form, 'id');
-  const path = `/platform-admin/correo/plantillas${id ? `/${encodeURIComponent(id)}` : ''}`;
+  const suffix = id ? `/${encodeURIComponent(id)}` : '';
+  const path = `/platform-admin/correo/plantillas${suffix}`;
   try {
     if (formText(form, 'intent') === 'eliminar' && id) {
       await apiRequest(token, path, { method: 'DELETE' });
