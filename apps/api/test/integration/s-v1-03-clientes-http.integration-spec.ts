@@ -225,6 +225,20 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
       .expect(400);
   });
 
+  it('SV3-H-02d: deuda de un cliente de A, y 404 para uno de B (D-ACC-04)', async () => {
+    const auth = `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`;
+    const res = await request(BASE)
+      .get(`/clientes/${customerA.id}/deuda`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(res.body).toMatchObject({ clienteId: customerA.id, deuda: expect.any(String) });
+    expect(Array.isArray(res.body.ventas)).toBe(true);
+    await request(BASE)
+      .get(`/clientes/${customerB.id}/deuda`)
+      .set('Authorization', auth)
+      .expect(404);
+  });
+
   it('SV3-H-03: User sin Membership → 403 fail-closed', async () => {
     // The fixture is an existing canonical User with NO Membership at all:
     // the 403 comes from context resolution, not from an unknown

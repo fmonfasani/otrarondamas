@@ -153,3 +153,81 @@ describe('CustomersService — levels and the low (D-CUS-09, D-CUS-01)', () => {
     );
   });
 });
+
+// SPEC-ACC-001 D-ACC-04 A: a customer's debt is the sum of their confirmed sales with a balance.
+describe('CustomersService.debtOf', () => {
+  it('adds up the sales that still have a balance, oldest first', async () => {
+    const db = {
+      cliente: { findUnique: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+      venta: {
+        findMany: jest.fn().mockResolvedValue([
+          // 1000 + 200 delivery, 700 paid: 500 owed.
+          {
+            id: 'v-1',
+            numero: 1,
+            createdAt: new Date('2026-12-01T10:00:00Z'),
+            total: '1000',
+            costoEnvio: '200',
+            Pago: [{ monto: '700' }],
+          },
+          // Paid in full: left out.
+          {
+            id: 'v-2',
+            numero: 2,
+            createdAt: new Date('2026-12-02T10:00:00Z'),
+            total: '300',
+            costoEnvio: '0',
+            Pago: [{ monto: '300' }],
+          },
+          // Nothing paid: 99.99 owed.
+          {
+            id: 'v-3',
+            numero: 3,
+            createdAt: new Date('2026-12-03T10:00:00Z'),
+            total: '99.99',
+            costoEnvio: '0',
+            Pago: [],
+          },
+        ]),
+      },
+    };
+    const service = new CustomersService({ forCompany: () => db } as never);
+    const result = await service.debtOf('b', 'c-1');
+    expect(result).toEqual({
+      clienteId: 'c-1',
+      deuda: '599.99',
+      ventas: [
+        {
+          id: 'v-1',
+          numero: 1,
+          fecha: new Date('2026-12-01T10:00:00Z'),
+          total: '1200.00',
+          saldo: '500.00',
+        },
+        {
+          id: 'v-3',
+          numero: 3,
+          fecha: new Date('2026-12-03T10:00:00Z'),
+          total: '99.99',
+          saldo: '99.99',
+        },
+      ],
+    });
+    expect(db.venta.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { clienteId: 'c-1', estado: 'CONFIRMADA' },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+  });
+
+  it('answers 404 for a customer of another business or that does not exist', async () => {
+    const db = {
+      cliente: { findUnique: jest.fn().mockResolvedValue(null) },
+      venta: { findMany: jest.fn() },
+    };
+    const service = new CustomersService({ forCompany: () => db } as never);
+    await expect(service.debtOf('b', 'x')).rejects.toThrow('Cliente no encontrado');
+    expect(db.venta.findMany).not.toHaveBeenCalled();
+  });
+});

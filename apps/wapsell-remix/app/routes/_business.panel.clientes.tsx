@@ -39,6 +39,11 @@ export interface Customer {
   nivel?: 'NUEVO' | 'FRECUENTE' | 'VIP';
   createdAt: string;
 }
+/** GET /clientes/:id/deuda: the sum of the customer's sales with a balance (D-ACC-04 A). */
+interface CustomerDebt {
+  deuda: string;
+  ventas: Array<{ id: string; numero: number | null; fecha: string; total: string; saldo: string }>;
+}
 interface Order {
   id: string;
   clienteId: string;
@@ -133,10 +138,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const query = url.searchParams.get('q')?.trim() ?? '';
   const selectedId = url.searchParams.get('c');
   const nivel = LEVEL_FILTERS.some((f) => f.value === url.searchParams.get('nivel')) ? url.searchParams.get('nivel') ?? '' : '';
-  const [customers, selected, orders] = await Promise.all([
+  const [customers, selected, orders, debt] = await Promise.all([
     settle(apiRequest<Customer[]>(token, query ? `/clientes?search=${encodeURIComponent(query)}` : '/clientes')),
     selectedId ? settle(apiRequest<Customer>(token, `/clientes/${encodeURIComponent(selectedId)}`)) : null,
     selectedId ? settle(apiRequest<Order[]>(token, '/pedidos')) : null,
+    // SPEC-ACC-001 D-ACC-04 A: what the customer owes (null when the role does not see it).
+    selectedId ? settle(apiRequest<CustomerDebt>(token, `/clientes/${encodeURIComponent(selectedId)}/deuda`)) : null,
   ]);
   const all = customers ?? [];
   return data({
@@ -147,6 +154,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selected,
     selectedId,
     orders: selectedId ? (orders ?? []).filter((o) => o.clienteId === selectedId).slice(0, 10) : [],
+    debt,
   });
 }
 
@@ -392,6 +400,34 @@ export default function CustomersPage() {
                 </button>
                 {data.selected.activo !== false && <small className="ws-field__hint">Deja de aparecer al vender. Sus ventas, pedidos y chats quedan guardados.</small>}
               </Form>
+            )}
+
+            {!creating && data.debt && (
+              <div className="ws-context__group">
+                <span>SALDO PENDIENTE</span>
+                {data.debt.ventas.length === 0 ? (
+                  <p className="ws-page__lead">No debe nada.</p>
+                ) : (
+                  <>
+                    <p className="ws-page__lead">
+                      Debe <strong>{formatMoney(data.debt.deuda)}</strong> en {data.debt.ventas.length === 1 ? '1 venta' : `${data.debt.ventas.length} ventas`}.
+                    </p>
+                    <ul className="ws-batches">
+                      {data.debt.ventas.map((sale) => (
+                        <li key={sale.id}>
+                          <span>
+                            <Link className="ws-catalog__name" to={`/panel/ventas/${sale.id}`}>
+                              {sale.numero ? `Venta N.º ${sale.numero}` : 'Venta'}
+                            </Link>
+                            <small>{formatDateTime(sale.fecha)}</small>
+                          </span>
+                          <span>{formatMoney(sale.saldo)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             )}
 
             {!creating && (
