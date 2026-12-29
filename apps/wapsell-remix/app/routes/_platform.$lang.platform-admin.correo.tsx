@@ -1,11 +1,12 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
+import { MailEditor } from '~/components/platform/MailEditor';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { MAIL_TABS, inboxQuery, mailTabOf, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
+import { MAIL_TABS, inboxQuery, mailTabOf, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -31,6 +32,16 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
+  if (form.get('intent') === 'firma') {
+    const buzon = encodeURIComponent(String(form.get('buzon') ?? ''));
+    try {
+      await apiRequest(token, `/platform-admin/correo/buzones/${buzon}`, { method: 'PATCH', body: JSON.stringify({ firma: String(form.get('firma') ?? '') }) });
+      return answer(true, 'Listo, guardamos tu firma. Va a aparecer al redactar y al responder.');
+    } catch (error) {
+      if (error instanceof ApiError) return answer(false, error.message, error.status);
+      throw error;
+    }
+  }
   if (form.get('intent') !== 'crear-buzon') return answer(false, 'Acción desconocida.');
   const usuario = String(form.get('usuario') ?? '').trim();
   const dominio = String(form.get('dominio') ?? '').trim() || undefined;
@@ -43,6 +54,12 @@ export async function action({ request }: ActionFunctionArgs) {
     throw error;
   }
 }
+
+const EMPTY: Record<MailTab, string> = {
+  entrada: 'Todavía no llegó ningún correo.',
+  enviados: 'Todavía no enviaste ningún correo.',
+  archivo: 'No hay correos archivados.',
+};
 
 const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-4 sm:p-5';
 const soft = 'text-sm text-[color:var(--text-secondary)]';
@@ -69,6 +86,24 @@ export default function PlatformMail() {
             Redactar
           </Link>
         </div>
+      ) : null}
+
+      {buzones.length > 0 ? (
+        <details className={card}>
+          <summary className="cursor-pointer text-base font-semibold">Firma</summary>
+          <div className="mt-3 grid gap-4">
+            {buzones.map((b) => (
+              <Form key={b.id} method="post" className="grid gap-2">
+                <input type="hidden" name="intent" value="firma" />
+                <input type="hidden" name="buzon" value={b.id} />
+                <MailEditor name="firma" label={`Firma de ${b.direccion}`} initialHtml={b.firma ?? ''} minHeight="5rem" />
+                <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
+                  Guardar firma
+                </button>
+              </Form>
+            ))}
+          </div>
+        </details>
       ) : null}
 
       {buzones.length === 0 || dominios.length > 0 ? (
@@ -119,7 +154,7 @@ export default function PlatformMail() {
           ))}
         </nav>
         <Form method="get" role="search" className="ml-auto flex gap-2">
-          {tab === 'archivo' ? <input type="hidden" name="ver" value="archivo" /> : null}
+          {tab === 'entrada' ? null : <input type="hidden" name="ver" value={tab} />}
           <label className="sr-only" htmlFor="buscar-correo">
             Buscar por asunto o remitente
           </label>
@@ -127,13 +162,13 @@ export default function PlatformMail() {
         </Form>
       </div>
 
-      {hilos.length === 0 ? <p className={soft}>{tab === 'archivo' ? 'No hay correos archivados.' : 'Todavía no llegó ningún correo.'}</p> : null}
+      {hilos.length === 0 ? <p className={soft}>{EMPTY[tab]}</p> : null}
       <ul className="grid gap-2">
         {hilos.map((hilo) => (
           <li key={`${hilo.buzonId}|${hilo.hiloId}`}>
             <Link to={`/${lang}/platform-admin/correo/${hilo.mensajeId}`} className={`${card} flex flex-wrap items-baseline gap-x-3 gap-y-1 ${hilo.noLeidos ? 'font-semibold' : ''}`}>
               <span className="min-w-0 flex-1 truncate">{hilo.asunto || '(sin asunto)'}</span>
-              <span className={soft}>{hilo.de}</span>
+              <span className={soft}>{tab === 'enviados' ? `Para ${(hilo.para ?? []).join(', ')}` : hilo.de}</span>
               <span className={soft}>{formatDateTime(hilo.ultimo)}</span>
               <span className="w-full text-xs text-[color:var(--text-secondary)]">
                 {hilo.cantidad > 1 ? `${hilo.cantidad} correos` : '1 correo'}

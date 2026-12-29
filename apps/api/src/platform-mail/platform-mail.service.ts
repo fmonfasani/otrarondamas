@@ -20,6 +20,14 @@ import {
   replySubject,
   textToHtml,
 } from './platform-mail.rules';
+import {
+  HTML_MAX,
+  SIGNATURE_MAX,
+  cleanMailHtml,
+  hasMailContent,
+  mailDocumentHtml,
+  mailHtmlToText,
+} from './platform-mail.html';
 
 /** Longest body the administrator may type. */
 const BODY_MAX = 50_000;
@@ -30,11 +38,41 @@ type Outgoing = {
   from: string;
   to: string;
   cc: string[];
+  cco: string[];
   asunto: string;
-  cuerpo: string;
+  body: MailBody;
   inReplyTo: string | null;
   referencias: string | null;
 };
+
+/** What the editor sends: the formatted body, the plain text, or both. */
+export type MailBody = { cuerpo?: string; html?: string };
+
+/** A body ready to go out: the HTML that is sent and kept, and its plain text. */
+export function mailBody(input: MailBody): { html: string; texto: string } {
+  const html = input.html?.trim();
+  if (html) {
+    if (html.length > HTML_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+    const clean = cleanMailHtml(html);
+    if (!hasMailContent(clean)) throw new BadRequestException('Escribí el mensaje.');
+    const texto = input.cuerpo?.trim() || mailHtmlToText(clean);
+    if (texto.length > BODY_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+    return { html: clean, texto };
+  }
+  const texto = input.cuerpo?.trim() ?? '';
+  if (!texto) throw new BadRequestException('Escribí el mensaje.');
+  if (texto.length > BODY_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+  return { html: textToHtml(texto), texto };
+}
+
+/** Addresses typed by the administrator, checked and without repeats. */
+function checkedAddresses(values: string[] | undefined): string[] {
+  const out = (values ?? []).map((address) => bareAddress(address));
+  if (out.some((address) => !address)) {
+    throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
+  }
+  return [...new Set(out as string[])];
+}
 
 /** The local part of a new mailbox: letters, digits, dot, dash and underscore. */
 const LOCAL_PART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
@@ -42,7 +80,15 @@ const LOCAL_PART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 /** How many of the newest mails the inbox groups into threads. */
 const INBOX_WINDOW = 500;
 
-export type InboxFilter = { buzonId?: string; archivados?: boolean; q?: string };
+/** Recibidos: what came in; Enviados: what the administrator sent. Without it, both. */
+export type MailFolder = 'recibidos' | 'enviados';
+
+export type InboxFilter = {
+  buzonId?: string;
+  archivados?: boolean;
+  q?: string;
+  carpeta?: MailFolder;
+};
 
 export interface ThreadSummary {
   hiloId: string;
@@ -51,6 +97,8 @@ export interface ThreadSummary {
   buzonId: string;
   asunto: string;
   de: string;
+  /** Who the newest mail went to: what Enviados shows. */
+  para: string[];
   ultimo: Date;
   cantidad: number;
   noLeidos: number;
@@ -64,6 +112,7 @@ type InboxRow = {
   hiloId: string;
   asunto: string;
   de: string;
+  para: unknown;
   recibidoEn: Date;
   leidoEn: Date | null;
   sentido: string;
@@ -90,6 +139,7 @@ export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
       buzonId: row.buzonId,
       asunto: row.asunto,
       de: row.de,
+      para: Array.isArray(row.para) ? row.para.map(String) : [],
       ultimo: row.recibidoEn,
       cantidad: 1,
       noLeidos: unread,
@@ -117,8 +167,31 @@ export class PlatformMailService {
     return this.prisma.correoPlataformaBuzon.findMany({
       where: { usuarioId },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, direccion: true, activo: true, createdAt: true },
+      select: { id: true, direccion: true, activo: true, firma: true, createdAt: true },
     });
+  }
+
+  /** A mailbox's signature, written in the editor; empty removes it. */
+  async updateSignature(usuarioId: string, buzonId: string, firma: string) {
+    const mailbox = await this.prisma.correoPlataformaBuzon.findFirst({
+      where: { id: buzonId, usuarioId },
+      select: { id: true },
+    });
+    if (!mailbox) throw new NotFoundException('Ese buzón no existe.');
+    if (firma.length > SIGNATURE_MAX) throw new BadRequestException('La firma es demasiado larga.');
+    const clean = cleanMailHtml(firma);
+    const saved = await this.prisma.correoPlataformaBuzon.update({
+      where: { id: mailbox.id },
+      data: { firma: hasMailContent(clean) ? clean : null },
+      select: { id: true, direccion: true, activo: true, firma: true, createdAt: true },
+    });
+    await this.audit(
+      usuarioId,
+      'PLATFORM_MAIL_SIGNATURE_UPDATE',
+      'CorreoPlataformaBuzon',
+      saved.id,
+    );
+    return saved;
   }
 
   /** The receiving domains the Owner configured (D-MAIL-02), the default first. */
@@ -165,6 +238,12 @@ export class PlatformMailService {
         Buzon: { usuarioId },
         ...(filter.buzonId ? { buzonId: filter.buzonId } : {}),
         archivadoEn: filter.archivados ? { not: null } : null,
+        ...(filter.carpeta
+          ? {
+              sentido:
+                filter.carpeta === 'enviados' ? ('SALIENTE' as const) : ('ENTRANTE' as const),
+            }
+          : {}),
         ...(q
           ? {
               OR: [
@@ -182,6 +261,7 @@ export class PlatformMailService {
         hiloId: true,
         asunto: true,
         de: true,
+        para: true,
         recibidoEn: true,
         leidoEn: true,
         sentido: true,
@@ -205,6 +285,7 @@ export class PlatformMailService {
         de: true,
         para: true,
         cc: true,
+        cco: true,
         asunto: true,
         texto: true,
         html: true,
@@ -227,7 +308,7 @@ export class PlatformMailService {
     }
     const buzon = await this.prisma.correoPlataformaBuzon.findUnique({
       where: { id: mail.buzonId },
-      select: { id: true, direccion: true },
+      select: { id: true, direccion: true, firma: true },
     });
     return {
       buzon,
@@ -282,7 +363,11 @@ export class PlatformMailService {
   }
 
   /** Answers a mail in its thread, from the mailbox's own address (D-MAIL-04 A). */
-  async reply(usuarioId: string, mensajeId: string, input: { cuerpo: string; todos?: boolean }) {
+  async reply(
+    usuarioId: string,
+    mensajeId: string,
+    input: MailBody & { todos?: boolean; cco?: string[] },
+  ) {
     const mail = await this.prisma.correoPlataformaMensaje.findFirst({
       where: { id: mensajeId, Buzon: { usuarioId, activo: true } },
       select: {
@@ -310,8 +395,9 @@ export class PlatformMailService {
       from: own,
       to,
       cc: [...new Set(everyone)].filter((address) => address !== own && address !== to),
+      cco: checkedAddresses(input.cco),
       asunto: replySubject(mail.asunto),
-      cuerpo: input.cuerpo,
+      body: input,
       inReplyTo: mail.messageIdHeader,
       referencias: mail.messageIdHeader
         ? replyReferences(mail.referencias, mail.messageIdHeader)
@@ -323,7 +409,7 @@ export class PlatformMailService {
   async compose(
     usuarioId: string,
     buzonId: string,
-    input: { para: string; cc?: string[]; asunto: string; cuerpo: string },
+    input: MailBody & { para: string; cc?: string[]; cco?: string[]; asunto: string },
   ) {
     const mailbox = await this.prisma.correoPlataformaBuzon.findFirst({
       where: { id: buzonId, usuarioId, activo: true },
@@ -331,18 +417,20 @@ export class PlatformMailService {
     });
     if (!mailbox) throw new NotFoundException('Ese buzón no existe.');
     const to = bareAddress(input.para);
-    const cc = (input.cc ?? []).map((address) => bareAddress(address));
-    if (!to || cc.some((address) => !address)) {
-      throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
-    }
+    if (!to) throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
+    const cc = checkedAddresses(input.cc).filter((address) => address !== to);
+    const cco = checkedAddresses(input.cco).filter(
+      (address) => address !== to && !cc.includes(address),
+    );
     return this.deliver(usuarioId, {
       buzonId: mailbox.id,
       hiloId: `${mailbox.id}:${randomUUID()}`,
       from: mailbox.direccion,
       to,
-      cc: [...new Set(cc as string[])].filter((address) => address !== to),
+      cc,
+      cco,
       asunto: input.asunto.trim(),
-      cuerpo: input.cuerpo,
+      body: input,
       inReplyTo: null,
       referencias: null,
     });
@@ -353,13 +441,10 @@ export class PlatformMailService {
    * refuses it, so the inbox never shows a mail that did not go out.
    */
   private async deliver(usuarioId: string, out: Outgoing) {
-    const cuerpo = out.cuerpo.trim();
-    if (!cuerpo) throw new BadRequestException('Escribí el mensaje.');
-    if (cuerpo.length > BODY_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
-    if (1 + out.cc.length > MAX_RECIPIENTS) {
+    const { html, texto } = mailBody(out.body);
+    if (1 + out.cc.length + out.cco.length > MAX_RECIPIENTS) {
       throw new BadRequestException(`Podés mandarlo a ${MAX_RECIPIENTS} direcciones como máximo.`);
     }
-    const html = textToHtml(cuerpo);
     const headers = out.inReplyTo
       ? { 'In-Reply-To': `<${out.inReplyTo}>`, References: out.referencias ?? `<${out.inReplyTo}>` }
       : undefined;
@@ -367,9 +452,10 @@ export class PlatformMailService {
       from: out.from,
       to: out.to,
       cc: out.cc,
+      bcc: out.cco,
       subject: out.asunto,
-      html,
-      text: cuerpo,
+      html: mailDocumentHtml(html),
+      text: texto,
       headers,
     });
     if (!sent.sent) {
@@ -390,8 +476,9 @@ export class PlatformMailService {
         de: out.from,
         para: [out.to],
         cc: out.cc,
+        cco: out.cco.length ? out.cco : undefined,
         asunto: out.asunto,
-        texto: cuerpo,
+        texto,
         html,
         recibidoEn: now,
         leidoEn: now,

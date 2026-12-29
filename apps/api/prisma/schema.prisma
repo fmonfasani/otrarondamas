@@ -4454,6 +4454,8 @@ model CorreoPlataformaBuzon {
   /// D-MAIL-07 A: each mailbox has one owner, and only that owner sees it.
   usuarioId String
   activo    Boolean  @default(true)
+  /// The mailbox's signature, as sanitized HTML; the editor adds it to a new mail or a reply.
+  firma     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -4492,6 +4494,8 @@ model CorreoPlataformaMensaje {
   de               String
   para             Json
   cc               Json?
+  /// Blind copies of a sent mail: only the mailbox owner sees them.
+  cco              Json?
   asunto           String                  @default("")
   texto            String?
   /// Kept as received; it is sanitized when shown, never served as it is.

@@ -17,6 +17,7 @@ function row(id: string, hiloId: string, minute: number, extra: Record<string, u
     hiloId,
     asunto: `Asunto ${id}`,
     de: 'ana@cliente.com',
+    para: ['fede@equipo.wapsell.com'],
     recibidoEn: at(minute),
     leidoEn: null as Date | null,
     sentido: 'ENTRANTE',
@@ -38,6 +39,7 @@ describe('SSD-MAIL-001 — inbox threads', () => {
       ['h2', 'm2', 1, 1],
     ]);
     expect(threads[1].conAdjuntos).toBe(true);
+    expect(threads[0].para).toEqual(['fede@equipo.wapsell.com']);
   });
 
   it('never counts a sent mail as unread', () => {
@@ -221,6 +223,37 @@ describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
     expect(prisma.correoPlataformaMensaje.create).not.toHaveBeenCalled();
   });
 
+  it('sends the editor format, cleaned, with its plain text and blind copies', async () => {
+    const prisma = withMail();
+    const resend = fakeResend();
+    await makeService(prisma, resend).reply('u-1', 'm-1', {
+      html: '<p><strong>Gracias</strong><script>x()</script></p>',
+      cco: ['Socio@Cliente.com'],
+    });
+    const sent = resend.send.mock.calls[0][0];
+    expect(sent.html).toContain('<p><strong>Gracias</strong></p>');
+    expect(sent.html).not.toContain('script');
+    expect(sent.text).toBe('Gracias');
+    expect(sent.bcc).toEqual(['socio@cliente.com']);
+    expect(prisma.correoPlataformaMensaje.create.mock.calls[0][0].data).toMatchObject({
+      html: '<p><strong>Gracias</strong></p>',
+      texto: 'Gracias',
+      cco: ['socio@cliente.com'],
+    });
+  });
+
+  it('refuses an empty editor and too many recipients', async () => {
+    const prisma = withMail();
+    const service = makeService(prisma);
+    await expect(service.reply('u-1', 'm-1', { html: '<p> </p>' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    const many = Array.from({ length: 20 }, (_, i) => `c${i}@cliente.com`);
+    await expect(service.reply('u-1', 'm-1', { cuerpo: 'Hola', cco: many })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   it('only from a mailbox of the one who writes', async () => {
     const prisma = fakePrisma();
     const service = makeService(prisma);
@@ -230,5 +263,47 @@ describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
       id: 'm-1',
       Buzon: { usuarioId: 'u-otro', activo: true },
     });
+  });
+});
+
+describe('SSD-MAIL-001 v0.4 — signature and folders', () => {
+  it('keeps a cleaned signature on a mailbox of the one who writes, and audits it', async () => {
+    const prisma = fakePrisma();
+    const update = jest.fn().mockImplementation(({ data }) => ({ id: 'b-1', ...data }));
+    const findFirst = jest.fn().mockResolvedValue({ id: 'b-1' });
+    const buzon = { ...prisma.correoPlataformaBuzon, findFirst, update };
+    const service = makeService({ ...prisma, correoPlataformaBuzon: buzon });
+    await service.updateSignature('u-1', 'b-1', '<p>Fede<img src="https://x.test/a.png"></p>');
+    expect(findFirst.mock.calls[0][0].where).toEqual({ id: 'b-1', usuarioId: 'u-1' });
+    expect(update.mock.calls[0][0].data).toEqual({ firma: '<p>Fede</p>' });
+    expect(prisma.auditLog.create.mock.calls[0][0].data.accion).toBe(
+      'PLATFORM_MAIL_SIGNATURE_UPDATE',
+    );
+    await service.updateSignature('u-1', 'b-1', '<p></p>');
+    expect(update.mock.calls[1][0].data).toEqual({ firma: null });
+  });
+
+  it("refuses someone else's mailbox", async () => {
+    const prisma = fakePrisma();
+    const buzon = { ...prisma.correoPlataformaBuzon, findFirst: jest.fn().mockResolvedValue(null) };
+    const service = makeService({ ...prisma, correoPlataformaBuzon: buzon });
+    await expect(service.updateSignature('u-otro', 'b-1', '<p>x</p>')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('shows what came in under Recibidos and what went out under Enviados', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { ...fakePrisma(), correoPlataformaMensaje: { findMany } };
+    const service = makeService(prisma);
+    await service.inbox('u-1', { carpeta: 'enviados' });
+    await service.inbox('u-1', { carpeta: 'recibidos' });
+    await service.inbox('u-1', {});
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      Buzon: { usuarioId: 'u-1' },
+      sentido: 'SALIENTE',
+    });
+    expect(findMany.mock.calls[1][0].where.sentido).toBe('ENTRANTE');
+    expect(findMany.mock.calls[2][0].where.sentido).toBeUndefined();
   });
 });

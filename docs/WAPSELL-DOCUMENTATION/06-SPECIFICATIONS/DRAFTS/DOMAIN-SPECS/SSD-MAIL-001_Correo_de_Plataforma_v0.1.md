@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.3 (recibe en dos dominios) — sucede a 0.2 |
+| Versión | 0.4 (redactar con formato, firma, CCO, Enviados) — sucede a 0.3 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -21,6 +21,7 @@
 | 0.1 | 2026-12-29 | AS-IS de código y DNS, opciones comparadas, decisiones D-MAIL-01..08 pendientes |
 | 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. El Owner elige `business.wapsell.com` como subdominio que recibe (`PLATFORM_MAIL_DOMAIN`) |
 | 0.3 | 2026-12-29 | El Owner pasa el DNS de `wapsell.com` a «Custom MX» en Namecheap (se apaga el reenvío gratuito) y aprueba recibir también en la raíz («Sí, armá la 2»): D-MAIL-02 pasa a A + C. `PLATFORM_MAIL_DOMAIN` acepta una lista; al crear un buzón se elige el dominio (§7.2) |
+| 0.4 | 2026-12-29 | El Owner pide mejores cuerpos, tipografías, firma y funciones simples de Outlook; elige el editor Tiptap. Fases en §11; esta versión implementa la fase 1 |
 
 ---
 
@@ -285,3 +286,41 @@ El Owner pasó «Mail Settings» de `wapsell.com` a «Custom MX» en Namecheap. 
 ## 10. Pregunta abierta (no es decisión de diseño)
 
 El Owner dice que no puede entrar a la cuenta de Gmail `admin@wapsell.com`. Su captura del 2026-12-29 muestra la página de Google «Add Gmail to your Google Account» (`accounts.google.com/b/3/AddMailService`): la cuenta es una cuenta de Google **sin Gmail**, creada con `admin@wapsell.com`, y Google ofrece crear una dirección `@gmail.com` nueva y dejar `admin@wapsell.com` como dirección secundaria. Coincide con el DNS (§2.2): el dominio no tiene correo de Google y lo que llega a `admin@wapsell.com` lo reenvía Namecheap. Este documento no intenta recuperar ni modificar esa cuenta.
+
+## 11. Redactar como en un cliente de correo (v0.4, Owner 2026-12-29)
+
+Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programación de envío, y algunas features de Outlook sencillas solo para correo». Eligió **Tiptap** como editor y estas funciones: enviados, recibidos, correo con plantilla, automatizaciones (envíos masivos), borradores, reenviar, CCO, adjuntar al enviar, deshacer envío y citar.
+
+### 11.1 Fases
+
+| Fase | Qué trae | Estado |
+|---|---|---|
+| 1 | Editor con formato (negrita, cursiva, subrayado, tachado, color, listas, cita, enlaces, alineación), tipografías que tienen todos los clientes de correo, tamaños; firma por buzón; CCO; citar el original al responder; carpetas Recibidos, Enviados y Archivados | **Implementada en este PR** |
+| 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | PROPUESTO |
+| 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | PROPUESTO |
+| 4 | Plantillas | PROPUESTO |
+| 5 | Envíos masivos y automatizaciones | **PENDIENTE**: necesita las decisiones D-MAIL-09..11 antes de diseñarse |
+
+### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-010 | El cuerpo que llega del navegador se vuelve a escribir desde una lista cerrada (`platform-mail.html.ts`): solo `p, div, h1–h3, blockquote, ul, ol, li, hr, br, strong, b, em, i, u, s, span, a`; estilos solo `font-family`, `font-size`, `color`, `background-color` y `text-align` con valores acotados; enlaces solo `http`, `https` y `mailto`, siempre con `target="_blank" rel="noopener noreferrer"`. Scripts, formularios, marcos, imágenes, SVG, comentarios y atributos de evento se descartan. Es lo que sale y lo que se guarda |
+| BR-MAIL-011 | La versión de texto del correo se deriva del HTML limpio. Límites: 200 000 caracteres de HTML y 50 000 de texto; 20 destinatarios contando Para, CC y CCO |
+| BR-MAIL-012 | La firma es HTML limpio con la misma lista, guardada en el buzón (`CorreoPlataformaBuzon.firma`). Solo el dueño del buzón la cambia; el cambio se audita como `PLATFORM_MAIL_SIGNATURE_UPDATE` (solo ids) |
+| BR-MAIL-013 | CCO se manda a Resend como `bcc` y se guarda en `CorreoPlataformaMensaje.cco`; solo el dueño del buzón lo ve |
+| BR-MAIL-014 | Al responder, el original va citado debajo como **texto** escapado (nunca su HTML), con «El <fecha>, <remitente> escribió:». Se puede borrar como cualquier texto |
+| BR-MAIL-015 | Recibidos son los correos entrantes no archivados; Enviados, los salientes no archivados; Archivados, todos los archivados. En Enviados la lista muestra a quién se mandó |
+
+Datos: migración EXPAND `20270104010000_correo_firma_cco` (dos columnas nuevas que aceptan nulo, en tablas de plataforma sin `businessId` ni RLS). Rollback: borrar las dos columnas.
+
+Dependencias nuevas: en la web `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-text-style`, `@tiptap/extension-text-align` (3.35.3, licencia MIT); en la API `htmlparser2` 12.0.0 y `domhandler` 6.0.1 (MIT). Se descartó `sanitize-html`: la 2.17 tiene avisos de seguridad conocidos y la 2.19 no carga en las pruebas de la API.
+
+### 11.3 Decisiones pendientes para la fase 5 (envíos masivos)
+
+| ID | Pregunta | Por qué hace falta |
+|---|---|---|
+| D-MAIL-09 | ¿A quiénes se manda? ¿Listas cargadas a mano en Plataforma, o datos de clientes de los negocios? | Usar datos de los negocios cruza la separación entre negocios y plataforma (tenancy) y necesita base legal |
+| D-MAIL-10 | ¿Por dónde salen? ¿La misma cuenta de Resend, una cuenta o dominio aparte, o Resend Broadcasts? | La cuota se comparte con invitaciones y recuperación de contraseña (R-MAIL-01) y un envío masivo con rebotes puede dañar la reputación del dominio que manda esos correos |
+| D-MAIL-11 | ¿Cómo se da de baja quien recibe? | Un envío masivo necesita enlace de baja y encabezado `List-Unsubscribe`, y respetar la baja en los envíos siguientes |
+

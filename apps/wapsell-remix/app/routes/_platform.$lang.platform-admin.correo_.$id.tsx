@@ -1,12 +1,13 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
 import { useState } from 'react';
+import { MailEditor } from '~/components/platform/MailEditor';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { authenticityWarning, mailFrameDocument, pendingText, sizeText, type Mail, type Thread } from '~/utils/platform-mail';
+import { addressList, authenticityWarning, recipientsText, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -26,12 +27,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const id = encodeURIComponent(params.id ?? '');
   const intent = form.get('intent');
   if (intent === 'responder') {
-    const cuerpo = String(form.get('cuerpo') ?? '').trim();
-    if (!cuerpo) return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
+    const html = String(form.get('html') ?? '').trim();
+    if (!html) return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
     try {
       await apiRequest(token, `/platform-admin/correo/mensajes/${id}/responder`, {
         method: 'POST',
-        body: JSON.stringify({ cuerpo, todos: form.get('todos') === 'on' }),
+        body: JSON.stringify({ html, cco: addressList(String(form.get('cco') ?? '')), todos: form.get('todos') === 'on' }),
       });
     } catch (error) {
       if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
@@ -63,7 +64,6 @@ export default function PlatformMailThread() {
   const failed = useActionData<typeof action>();
   const [params] = useSearchParams();
   const last = thread.mensajes[thread.mensajes.length - 1];
-  const withOthers = !!last && (last.para.length > 1 || (last.cc?.length ?? 0) > 0);
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
       <div className="flex flex-wrap gap-2">
@@ -96,28 +96,37 @@ export default function PlatformMailThread() {
           </li>
         ))}
       </ol>
-      {last ? (
-        <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
-          <h2 id="responder" className="text-base font-semibold">
-            Responder
-          </h2>
-          <input type="hidden" name="intent" value="responder" />
-          <label className="grid gap-1 text-sm">
-            <span className="sr-only">Tu respuesta</span>
-            <textarea name="cuerpo" required rows={6} maxLength={50000} className="rounded-xl border border-[color:var(--border-default)] p-3" />
-          </label>
-          {withOthers ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="todos" /> Responder a todos
-            </label>
-          ) : null}
-          <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
-          <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
-            Enviar
-          </button>
-        </Form>
-      ) : null}
+      {last ? <ReplyForm thread={thread} last={last} busy={busy} /> : null}
     </PlatformShell>
+  );
+}
+
+function ReplyForm({ thread, last, busy }: Readonly<{ thread: Thread; last: Mail; busy: boolean }>) {
+  const withOthers = last.para.length > 1 || (last.cc?.length ?? 0) > 0;
+  // Like any mail client: the answer starts with the signature and the original quoted below,
+  // which can be cut like any other text.
+  const startWith = startingBody(thread.buzon?.firma, quotedMail(last, formatDateTime(last.recibidoEn)));
+  return (
+    <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
+      <h2 id="responder" className="text-base font-semibold">
+        Responder
+      </h2>
+      <input type="hidden" name="intent" value="responder" />
+      <MailEditor name="html" label="Tu respuesta (el correo original va citado abajo)" initialHtml={startWith} />
+      {withOthers ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="todos" /> Responder a todos
+        </label>
+      ) : null}
+      <label className="grid gap-1 text-sm">
+        <span>CCO (opcional: copia oculta, los demás no la ven)</span>
+        <input name="cco" maxLength={2000} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" />
+      </label>
+      <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
+      <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
+        Enviar
+      </button>
+    </Form>
   );
 }
 
@@ -131,8 +140,7 @@ function MailCard({ mail }: Readonly<{ mail: Mail }>) {
       <header className="grid gap-1">
         <p className="font-semibold">{mail.sentido === 'SALIENTE' ? 'Enviado por vos' : mail.de}</p>
         <p className={soft}>
-          Para {mail.para.join(', ')}
-          {mail.cc?.length ? ` · CC ${mail.cc.join(', ')}` : ''} · {formatDateTime(mail.recibidoEn)}
+          {recipientsText(mail)} · {formatDateTime(mail.recibidoEn)}
         </p>
       </header>
       {warning ? (
