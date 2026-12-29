@@ -58,33 +58,61 @@ export function levelOf(totalPurchases: number): LoyaltyLevel {
   return 'NUEVO';
 }
 
+/** Customers whose name or email contains the search (all of them without one). */
+function customerSearch(search?: string): Prisma.ClienteWhereInput {
+  if (!search) return {};
+  return {
+    OR: [
+      { nombre: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+    ],
+  };
+}
+
 @Injectable()
 export class CustomersService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
 
   async list(companyId: string, search?: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    const where: Prisma.ClienteWhereInput = {
-      /* eslint-disable indent -- known false positive of the base `indent`
-         rule with a ternary returning a nested object (same pattern as
-         catalog.controller.ts) */
-      ...(search
-        ? {
-            OR: [
-              { nombre: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-      /* eslint-enable indent */
-    };
     const customers = await db.cliente.findMany({
-      where,
+      where: customerSearch(search),
       orderBy: { nombre: 'asc' },
       ...(search ? { take: 50 } : {}),
     });
-    // SSD-CUS-001 D-CUS-09 A: the level of every listed customer in two grouped counts, instead
-    // of two counts per customer (the sale screen loads the whole list).
+    return this.withLevels(companyId, customers);
+  }
+
+  /**
+   * SSD-CUS-001 D-CUS-09 A: one page of the list, by name, with the total. The level is read only
+   * for the customers of the page. `GET /clientes` without `pagina` still answers the whole list,
+   * which the sale screens read.
+   */
+  async listPage(companyId: string, search: string | undefined, page: number, pageSize: number) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const where = customerSearch(search);
+    const [total, customers] = await Promise.all([
+      db.cliente.count({ where }),
+      db.cliente.findMany({
+        where,
+        orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    return {
+      clientes: await this.withLevels(companyId, customers),
+      total,
+      pagina: page,
+      porPagina: pageSize,
+    };
+  }
+
+  /** The level of every listed customer in two grouped reads, not two counts per customer. */
+  private async withLevels<T extends Parameters<typeof toCustomerView>[0] & { id: string }>(
+    companyId: string,
+    customers: T[],
+  ) {
     const purchases = await this.purchasesOf(
       companyId,
       customers.map((c) => c.id),

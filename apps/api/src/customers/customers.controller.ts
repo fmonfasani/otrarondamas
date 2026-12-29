@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -74,10 +75,26 @@ export class CustomersController {
     return this.businessContext.resolveCompanyId(context.businessId);
   }
 
+  /**
+   * Without `pagina`, the whole list (the sale screens read it). With `pagina` (from 1) and
+   * optional `porPagina` (1 to 100, 25 by default), one page and the total (SSD-CUS-001 D-CUS-09 A).
+   */
   @CanonicalPermission('CUSTOMERS_VIEW')
   @Get()
-  async list(@CurrentUser() user: AuthenticatedUser, @Query('search') search?: string) {
-    return this.customersService.list(await this.contextCompanyId(user), search);
+  async list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('search') search?: string,
+    @Query('pagina') page?: string,
+    @Query('porPagina') pageSize?: string,
+  ) {
+    const companyId = await this.contextCompanyId(user);
+    if (page === undefined) return this.customersService.list(companyId, search);
+    return this.customersService.listPage(
+      companyId,
+      search,
+      wholeNumber(page, 1, 100000, 'pagina'),
+      pageSize === undefined ? 25 : wholeNumber(pageSize, 1, 100, 'porPagina'),
+    );
   }
 
   @CanonicalPermission('CUSTOMERS_VIEW')
@@ -114,4 +131,13 @@ export class CustomersController {
     await this.assertCanSetWholesale(user, dto);
     return this.customersService.update(await this.contextCompanyId(user), id, dto, user.id);
   }
+}
+
+/** A whole number between min and max, or a 400 that names the parameter. */
+function wholeNumber(raw: string, min: number, max: number, name: string): number {
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new BadRequestException(`${name} tiene que ser un número entero entre ${min} y ${max}`);
+  }
+  return value;
 }

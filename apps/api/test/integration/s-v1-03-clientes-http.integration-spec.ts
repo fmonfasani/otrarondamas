@@ -207,6 +207,24 @@ describe('S-V1-03 — GET/POST /clientes (HTTP, stack real)', () => {
     expect(res.body.every((c: { businessId: string }) => c.businessId === companyA.id)).toBe(true);
   });
 
+  it('SV3-H-02b: con pagina, una página de A y su total (D-CUS-09)', async () => {
+    const auth = `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`;
+    const all = await request(BASE).get('/clientes').set('Authorization', auth).expect(200);
+    const res = await request(BASE)
+      .get('/clientes?pagina=1&porPagina=1')
+      .set('Authorization', auth)
+      .expect(200);
+    expect(res.body).toMatchObject({ total: all.body.length, pagina: 1, porPagina: 1 });
+    expect(res.body.clientes).toHaveLength(1);
+    expect(res.body.clientes[0].businessId).toBe(companyA.id);
+    expect(res.body.clientes[0]).toHaveProperty('nivel');
+    await request(BASE).get('/clientes?pagina=0').set('Authorization', auth).expect(400);
+    await request(BASE)
+      .get('/clientes?pagina=1&porPagina=101')
+      .set('Authorization', auth)
+      .expect(400);
+  });
+
   it('SV3-H-03: User sin Membership → 403 fail-closed', async () => {
     // The fixture is an existing canonical User with NO Membership at all:
     // the 403 comes from context resolution, not from an unknown
