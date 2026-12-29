@@ -131,4 +131,28 @@ describe('customers route', () => {
     expect(customersQuery('', '', 1)).toBe('/clientes?pagina=1&porPagina=10');
     expect(pageOf([], 0, 1)).toEqual({ rows: [], page: 1, pages: 1, total: 0, from: 0, to: 0 });
   });
+
+  it('brings what the selected customer owes, and nothing when the role does not see it (D-ACC-04)', async () => {
+    const debt = { deuda: '599.99', ventas: [{ id: 'v-1', numero: 1, fecha: '2026-12-01T10:00:00Z', total: '1200.00', saldo: '500.00' }] };
+    const page = { clientes: [{ id: 'c-1', nombre: 'Ana' }], total: 1, pagina: 1, porPagina: 10 };
+    api.mockImplementation(async (url) => {
+      if (url.endsWith('/clientes/c-1/deuda')) return ok(debt);
+      if (url.endsWith('/clientes/c-1')) return ok({ id: 'c-1', nombre: 'Ana' });
+      if (url.includes('/clientes?')) return ok(page);
+      return ok([]);
+    });
+    const load = async () => (await toResponse(await runRoute(loader, {
+      request: new Request('http://app.test/panel/clientes?c=c-1', { headers: { Cookie: await sessionCookie() } }),
+      params: { lang: 'es' },
+      context: {},
+    })).json());
+    expect((await load()).debt).toEqual(debt);
+    api.mockImplementation(async (url) => {
+      if (url.endsWith('/deuda')) return new Response(JSON.stringify({ message: 'Tu rol no ve lo que deben los clientes' }), { status: 403 });
+      if (url.endsWith('/clientes/c-1')) return ok({ id: 'c-1', nombre: 'Ana' });
+      if (url.includes('/clientes?')) return ok(page);
+      return ok([]);
+    });
+    expect((await load()).debt).toBeNull();
+  });
 });
