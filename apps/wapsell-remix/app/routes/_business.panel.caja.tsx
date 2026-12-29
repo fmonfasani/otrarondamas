@@ -90,7 +90,7 @@ export default function CashPage() {
       {opening ? (
         <>
           <ShiftStatusCard status={status} owner={currentShiftOwner(shifts)} />
-          <div className="ws-columns">
+          <div className="ws-workspace">
             <section className="ws-card" aria-labelledby="movements-title">
               <div className="ws-card__head">
                 <h2 id="movements-title" className="ws-card__title">Movimientos del turno</h2>
