@@ -76,10 +76,11 @@ export class ArcaWsaa {
     return ticket;
   }
 
-  async post(url: string, body: string): Promise<string> {
+  /** A SOAP 1.1 call; an ASMX service (WSCDC) routes by its SOAPAction, the others take it empty. */
+  async post(url: string, body: string, soapAction = ''): Promise<string> {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: '""' },
+      headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: `"${soapAction}"` },
       body,
       signal: AbortSignal.timeout(20_000),
     });

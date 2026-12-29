@@ -12,6 +12,7 @@ import { resolveCode } from '../catalog/code-resolver';
 import { classifyCode } from '../catalog/product-identifiers';
 import { isValidCuit, normalizeCuit, receiverStatus } from './cuit';
 import { ArcaPadronClient } from '../arca/arca-padron.client';
+import { SupplierDocumentArcaService } from './supplier-document-arca.service';
 import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
 import { SupplierDocumentsService } from './supplier-documents.service';
@@ -189,6 +190,7 @@ export class DocumentLoadingService {
     private readonly documents: SupplierDocumentsService,
     private readonly formats: SupplierQuantityFormatService,
     private readonly padron: ArcaPadronClient,
+    private readonly arca: SupplierDocumentArcaService,
   ) {}
 
   /**
@@ -546,7 +548,7 @@ export class DocumentLoadingService {
       }
     }
 
-    return db.$transaction(async (tx) => {
+    const loaded = await db.$transaction(async (tx) => {
       const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
       if (!supplier) throw new NotFoundException('Proveedor no encontrado');
       const duplicate = await tx.documentoProveedor.findFirst({
@@ -745,6 +747,10 @@ export class DocumentLoadingService {
         }),
       };
     });
+    // Plan v2 stage F: ARCA is asked once the load is committed, without making the person wait;
+    // what it says is kept on the document and never undoes the load.
+    this.arca.checkLater(companyId, loaded.documento.id);
+    return loaded;
   }
 
   /** D-DOC-03: the cost rule of the business, from the Owner's dossier. */

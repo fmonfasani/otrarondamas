@@ -4180,6 +4180,16 @@ enum TipoDocumentoProveedor {
   NOTA_DEBITO
 }
 
+/// Plan v2 stage F: ARCA's answer about a supplier's receipt (WSCDC).
+enum ConstatacionArca {
+  /// «A»: registered and authorized.
+  VERIFICADA
+  /// «R»: ARCA does not have it as authorized; the load stays, with the warning.
+  RECHAZADA
+  /// ARCA could not be asked (no answer, or the certificate not associated with wscdc).
+  SIN_CONSULTAR
+}
+
 /// D-PROC-05 / D-PROC-20 / D-DOC-13 / D-DOC-15 (Owner): a document of a supplier, applied to one or
 /// more of its orders. One per supplier, type, letter, point of sale and number (BR-PROC-028).
 model DocumentoProveedor {
@@ -4201,6 +4211,11 @@ model DocumentoProveedor {
   sinAutorizacion          Boolean                    @default(false)
   /// When the CAE expires, as printed (D-DOC-05).
   caeVencimiento           DateTime?
+  /// Plan v2 stage F: what ARCA said of the receipt (WSCDC), checked after the load; null = not asked.
+  arcaConstatacion         ConstatacionArca?
+  arcaConstatadaEn         DateTime?
+  /// ARCA's observations, or why it could not be asked.
+  arcaDetalle              String?
   /// Internal taxes (impuestos internos) the document charges: part of the cost of what it brings.
   impuestosInternos        Decimal                    @default(0) @db.Decimal(18, 2)
   /// IVA, IIBB and other perceptions: part of the debt, not of the cost of the goods.

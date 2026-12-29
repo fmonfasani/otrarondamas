@@ -19,6 +19,7 @@ function serviceWith(arca: ArcaLookup) {
     {} as never,
     {} as never,
     { lookup: async () => arca } as never,
+    {} as never,
   );
   return { service, created };
 }

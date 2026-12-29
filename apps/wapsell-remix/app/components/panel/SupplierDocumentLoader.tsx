@@ -50,6 +50,7 @@ import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.do
 import { DocumentAiReader } from './DocumentAiReader';
 import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
+import { arcaPill } from '~/utils/arca-check';
 
 const ACTION = '/panel/compras/documentos/carga';
 
@@ -1298,6 +1299,7 @@ export function SupplierDocumentLoader({
                   <th scope="col" className="is-num">Total</th>
                   <th scope="col">Vence</th>
                   <th scope="col">Fotos</th>
+                  <th scope="col">ARCA</th>
                 </tr>
               </thead>
               <tbody>
@@ -1326,6 +1328,9 @@ export function SupplierDocumentLoader({
                             </a>
                           ))}
                     </td>
+                    <td>
+                      <ArcaCell doc={doc} canEdit={canEdit} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1334,5 +1339,37 @@ export function SupplierDocumentLoader({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Plan v2 stage F: what ARCA said of the receipt, checked alone after the load, and «Consultar»
+ * to ask again. Nothing here changes the load (Owner: «no bloquees nada»).
+ */
+function ArcaCell({ doc, canEdit }: Readonly<{ doc: RecentDocument; canEdit: boolean }>) {
+  const fetcher = useFetcher<{ ok: boolean; message: string }>();
+  const pill = arcaPill(doc.arca);
+  const checkable = doc.tipo !== 'REMITO' && !doc.sinAutorizacion;
+  return (
+    <>
+      {pill ? (
+        <span className={`ws-pill ws-pill--${pill.tone}`} title={pill.title}>
+          {pill.label}
+        </span>
+      ) : (
+        '—'
+      )}
+      {canEdit && checkable && doc.arca?.estado !== 'VERIFICADA' && (
+        <fetcher.Form method="post" className="ws-form--inline">
+          <input type="hidden" name="intent" value="checkArca" />
+          <input type="hidden" name="proveedorId" value={doc.proveedorId} />
+          <input type="hidden" name="documentoId" value={doc.id} />
+          <button type="submit" className="ws-button ws-button--ghost ws-button--auto" disabled={fetcher.state !== 'idle'}>
+            {fetcher.state === 'idle' ? 'Consultar' : 'Consultando…'}
+          </button>
+        </fetcher.Form>
+      )}
+      {fetcher.data && <small className="ws-field__hint">{fetcher.data.message}</small>}
+    </>
   );
 }
