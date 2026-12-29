@@ -220,3 +220,166 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 export const PLATFORM_RESERVED_TEXT = 'Esta sección es solo para el equipo administrador de Wapsell.';
 export const PLATFORM_MFA_TEXT =
   'Para entrar a la plataforma tenés que pasar la verificación en dos pasos. Cerrá sesión y volvé a entrar con tu código.';
+
+// ── PLAN-PLT-USO-002: the usage map (módulo → función → subfunción) ──────────────────────
+
+export type UsageMetrics = {
+  negocios: number;
+  disponibles: number;
+  porcentaje: number;
+  eventos: number;
+  diasPromedio: number;
+  personas: number;
+  ultima: string | null;
+};
+
+export type UsageSource = 'auditoria' | 'tabla' | 'configuracion' | 'pantalla';
+export type UsagePlan = 'NEGOCIO' | 'CADENA' | 'FRANQUICIA' | 'HOLDING';
+export type UsageLevel = 'modulo' | 'funcion' | 'subfuncion';
+
+export type UsageTree = {
+  dias: number;
+  plan: UsagePlan | null;
+  negocios: number;
+  resumen: {
+    funciones: number;
+    funcionesMedibles: number;
+    subfunciones: number;
+    sinUso: Array<{ clave: string; nombre: string }>;
+  };
+  modulos: Array<{
+    clave: string;
+    nombre: string;
+    uso: UsageMetrics;
+    funciones: Array<{
+      clave: string;
+      nombre: string;
+      ruta: string;
+      uso: UsageMetrics;
+      subfunciones: Array<{
+        clave: string;
+        nombre: string;
+        medible: boolean;
+        fuentes: UsageSource[];
+        desdePlan: UsagePlan | null;
+        uso: UsageMetrics;
+      }>;
+    }>;
+  }>;
+};
+
+export type UsageDetail = {
+  nivel: UsageLevel;
+  clave: string;
+  nombre: string;
+  dias: number;
+  uso: UsageMetrics;
+  hijos: Array<{ nivel: UsageLevel; clave: string; nombre: string; uso: UsageMetrics }>;
+  negocios: Array<{
+    id: string;
+    nombre: string;
+    slug: string;
+    plan: UsagePlan;
+    disponible: boolean;
+    usa: boolean;
+    eventos: number;
+    dias: number;
+    personas: number;
+    ultima: string | null;
+  }>;
+  tendencia: Array<{ mes: string; negocios: number; eventos: number }>;
+  tendenciaParcial: boolean;
+};
+
+export type UsageModuleCell = {
+  funcionesUsadas: number;
+  funcionesDisponibles: number;
+  eventos: number;
+};
+
+export type UsageBusinessProfile = {
+  id: string;
+  nombre: string;
+  slug: string;
+  plan: UsagePlan;
+  amplitud: number;
+  funcionesUsadas: number;
+  funcionesDisponibles: number;
+  modulos: Record<string, UsageModuleCell>;
+};
+
+export type UsageMatrix = {
+  dias: number;
+  modulos: Array<{ clave: string; nombre: string }>;
+  negocios: UsageBusinessProfile[];
+};
+
+export type UsageProfile = UsageBusinessProfile & {
+  dias: number;
+  sinUsar: Array<{ modulo: string; clave: string; nombre: string }>;
+};
+
+export const USAGE_WINDOWS = [7, 30, 90] as const;
+export const USAGE_PLANS: readonly UsagePlan[] = ['NEGOCIO', 'CADENA', 'FRANQUICIA', 'HOLDING'];
+export const PLAN_LABELS: Record<UsagePlan, string> = {
+  NEGOCIO: 'Negocio',
+  CADENA: 'Cadena',
+  FRANQUICIA: 'Franquicia',
+  HOLDING: 'Holding',
+};
+export const SOURCE_LABELS: Record<UsageSource, string> = {
+  auditoria: 'auditoría',
+  tabla: 'datos',
+  configuracion: 'configuración',
+  pantalla: 'solo visitas',
+};
+
+/** The window in days from `?dias=`: 7, 30 or 90 (30 otherwise). */
+export function parseUsageWindow(value: string | null): number {
+  const n = Number(value);
+  return (USAGE_WINDOWS as readonly number[]).includes(n) ? n : 30;
+}
+
+/** The plan from `?plan=`, or null for every plan. */
+export function parseUsagePlan(value: string | null): UsagePlan | null {
+  return USAGE_PLANS.includes(value as UsagePlan) ? (value as UsagePlan) : null;
+}
+
+/** The level and key of a node from `?nivel=&clave=`, or null if they make no node. */
+export function parseUsageNode(search: URLSearchParams): { nivel: UsageLevel; clave: string } | null {
+  const nivel = search.get('nivel');
+  const clave = (search.get('clave') ?? '').trim();
+  if (!clave || (nivel !== 'modulo' && nivel !== 'funcion' && nivel !== 'subfuncion')) return null;
+  return { nivel, clave };
+}
+
+/** The query of a usage page, keeping only what it understands. */
+export function usageQuery(params: Record<string, string | number | null | undefined>) {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== '') query.set(k, String(v));
+  return query.toString();
+}
+
+/** «12 de 17 negocios», for a metric. */
+export function reachText(m: UsageMetrics) {
+  return `${numberText(m.negocios)} de ${numberText(m.disponibles)} ${m.disponibles === 1 ? 'negocio' : 'negocios'}`;
+}
+
+/** A day YYYY-MM-DD the way people read it («20 dic»), or «—». */
+export function dayText(day: string | null) {
+  if (!day) return '—';
+  const [y, m, d] = day.split('-').map(Number);
+  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  );
+}
+
+/** How strong a share is, for the heat of a cell: 0 (none) to 4 (all). */
+export function shareLevel(used: number, available: number) {
+  if (!available || !used) return 0;
+  const share = used / available;
+  if (share >= 0.75) return 4;
+  if (share >= 0.5) return 3;
+  if (share >= 0.25) return 2;
+  return 1;
+}

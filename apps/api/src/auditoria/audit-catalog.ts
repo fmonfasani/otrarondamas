@@ -133,7 +133,7 @@ export type AuditAction =
   | 'DOCUMENTO_PROVEEDOR_CARGADO'
   | 'DOCUMENTO_PROVEEDOR_ADJUNTO';
 
-const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
+export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
   NEGOCIO_IA: { tema: 'negocio', nombre: 'Activó o desactivó las Sugerencias con IA' },
   MERCADOPAGO_CONECTADO: { tema: 'negocio', nombre: 'Conectó Mercado Pago' },

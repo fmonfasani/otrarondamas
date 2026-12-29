@@ -18,6 +18,8 @@ import { LifecycleService } from './development/lifecycle.service';
 import { PlatformAdminGuard } from './platform-admin.guard';
 import { PlatformAdminService } from './platform-admin.service';
 import { PlatformInsightsService } from './platform-insights.service';
+import { PlatformUsageController } from './usage/platform-usage.controller';
+import { PlatformUsageService } from './usage/platform-usage.service';
 
 @Module({
   imports: [PrismaModule, AuthModule],
@@ -29,6 +31,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     ArchitectureController,
     PlanningController,
     LifecycleController,
+    PlatformUsageController,
   ],
   providers: [
     BusinessRolesDesignService,
@@ -41,6 +44,7 @@ import { PlatformInsightsService } from './platform-insights.service';
     PlatformAdminGuard,
     PlatformAdminService,
     PlatformInsightsService,
+    PlatformUsageService,
   ],
   exports: [PlatformAdminService],
 })
