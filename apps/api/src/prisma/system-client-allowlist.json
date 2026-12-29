@@ -67,6 +67,8 @@
     "platform-admin/development/tracking.service.ts",
     "platform-admin/platform-admin.service.ts",
     "platform-admin/platform-insights.service.ts",
+    "platform-mail/platform-mail-fetcher.ts",
+    "platform-mail/platform-mail-ingest.service.ts",
     "process-intelligence/process-check.cli.ts",
     "reports/reports.service.ts",
     "store-blocks/store-blocks.service.ts",

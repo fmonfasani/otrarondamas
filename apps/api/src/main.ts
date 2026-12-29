@@ -8,7 +8,8 @@ import { routeKey } from './performance/performance-math';
 import { PrometheusMetricsService } from './observability/prometheus-metrics.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: SSD-MAIL-001 checks Resend's signature over the body exactly as it arrived.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   // Rendimiento: how long each request takes, by its route pattern (never ids, data or who).
