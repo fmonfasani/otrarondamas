@@ -22,6 +22,9 @@ import {
   addPhotos,
   internalTaxes,
   keptCost,
+  suggestedPrice,
+  linesWithoutProduct,
+  DEFAULT_MARKUP,
   uploadProblem,
   quantityLabel,
   withFormat,
@@ -484,5 +487,31 @@ describe('plan v2 stage A — a document made out to someone else', () => {
       if (!sent.ok) throw new Error(sent.message);
       expect(sent.body).not.toHaveProperty('cuitReceptor');
     }
+  });
+});
+
+describe('plan v2 stage C: products made from the document', () => {
+  it('the suggested sale price is the cost with IVA plus 30%, editable', () => {
+    expect(DEFAULT_MARKUP).toBe(30);
+    expect(suggestedPrice({ costo: '100', alicuota: '21' }, true)).toBe(157.3);
+    expect(suggestedPrice({ costo: '121', alicuota: '21' }, false)).toBe(157.3);
+    expect(suggestedPrice({ costo: '100', alicuota: '21' }, false, 0, 50)).toBe(150);
+    expect(suggestedPrice({ costo: '100', alicuota: '21' }, false, 10)).toBe(143);
+  });
+
+  it('no cost, no suggested price', () => {
+    expect(suggestedPrice({ costo: '', alicuota: '21' }, false)).toBeNull();
+    expect(suggestedPrice({ costo: '0', alicuota: '21' }, false)).toBeNull();
+    expect(suggestedPrice({ costo: '100', alicuota: '21' }, false, 0, -5)).toBeNull();
+  });
+
+  it('only the lines without a product that say what it is are made', () => {
+    const lines = [
+      { ...emptyLine(1), descripcion: 'Takis' },
+      { ...emptyLine(2), descripcion: 'Doritos', productoId: 'p-1' },
+      { ...emptyLine(3), codigo: '7790' },
+      emptyLine(4),
+    ];
+    expect(linesWithoutProduct(lines).map((l) => l.key)).toEqual([1, 3]);
   });
 });

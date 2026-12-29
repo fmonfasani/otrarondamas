@@ -171,6 +171,47 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
     expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ desdeDocumento: true, familiaId: 'f-1', subtipoId: 'u-1', costo: 70, precioMinorista: 120 });
   });
 
+  it('plan v2 stage C: every line without a product is made at once; one that fails is told and the rest are made', async () => {
+    const api = stubApi();
+    const hierarchy = {
+      familias: [{ id: 'f-1', nombre: 'Snacks', prefijo: 'SNK' }],
+      subfamilias: [{ id: 's-1', nombre: 'General', prefijo: 'GEN', familiaId: 'f-1' }],
+      tipos: [{ id: 't-1', nombre: 'General', prefijo: 'GEN', subfamiliaId: 's-1' }],
+      subtipos: [{ id: 'u-1', nombre: 'General', prefijo: 'GEN', tipoId: 't-1' }],
+    };
+    api.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/catalogo/jerarquia')) return ok(hierarchy);
+      const body = JSON.parse(String(init?.body));
+      if (body.nombre === 'Repetido') return new Response(JSON.stringify({ message: 'Ya existe un producto con ese nombre.' }), { status: 409 });
+      return ok({ producto: { id: `p-${body.nombre}`, nombre: body.nombre, codigoInterno: 'SNK-1', costo: String(body.costo), controlaVencimiento: false } });
+    });
+    const productos = [
+      { linea: '1', clave: '8f6f0b8e-1d7a-4c51-9b51-0f3a2f8d1e21', nombre: 'Takis', costo: '70', precio: '109,82' },
+      { linea: '2', clave: '8f6f0b8e-1d7a-4c51-9b51-0f3a2f8d1e22', nombre: 'Repetido', costo: '50', precio: '78,65' },
+      { linea: '3', clave: 'no-es-uuid', nombre: 'Sin clave', costo: '50', precio: '78,65' },
+    ];
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [
+      ['intent', 'createMany'],
+      ['subfamiliaId', 's-1'],
+      ['productos', JSON.stringify(productos)],
+    ]);
+    const answer = await response.json();
+    expect(answer).toMatchObject({ ok: true, intent: 'createMany', creados: [{ linea: '1', producto: { id: 'p-Takis' } }] });
+    expect(answer.errores).toEqual([
+      { linea: '2', nombre: 'Repetido', message: 'Ya existe un producto con ese nombre.' },
+      { linea: '3', nombre: 'Sin clave', message: 'Recargá la página y probá de nuevo.' },
+    ]);
+    const sent = api.mock.calls.filter((call) => String(call[0]).endsWith('/catalogo/productos/alta-rapida'));
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(String(sent[0][1]?.body))).toMatchObject({ desdeDocumento: true, unidadBase: 'UNIDAD', costo: 70, precioMinorista: 109.82, subtipoId: 'u-1' });
+  });
+
+  it('plan v2 stage C: no lines to make is refused', async () => {
+    stubApi();
+    const response = await postTo(loadingAction, 'compras/documentos/carga', [['intent', 'createMany'], ['subfamiliaId', 's-1'], ['productos', '[]']]);
+    expect(response.status).toBe(400);
+  });
+
   it('a category and subcategory typed while making the product are made first (OR-B4-028)', async () => {
     const api = stubApi();
     const hierarchy = {
