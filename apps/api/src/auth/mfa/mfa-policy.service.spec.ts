@@ -13,6 +13,17 @@ function ownerPolicy() {
   } as unknown as PrismaService);
 }
 
+/** A Wapsell platform administrator, with or without the second factor turned on. */
+function adminPolicy(withFactor: boolean) {
+  return new MfaPolicyService({
+    mfaFactor: {
+      findUnique: jest.fn(async () => (withFactor ? { confirmedAt: new Date(NOW) } : null)),
+    },
+    usuario: { findUnique: jest.fn(async () => ({ email: 'Admin@Wapsell.com', rol: 'VENDEDOR' })) },
+    membership: { count: jest.fn(async () => 0) },
+  } as unknown as PrismaService);
+}
+
 describe('MfaPolicyService testing pause', () => {
   const previous = process.env.MFA_PAUSED_UNTIL;
   afterEach(() => {
@@ -35,6 +46,50 @@ describe('MfaPolicyService testing pause', () => {
   it('keeps the role requirement, so nobody can delete their factor during the pause', async () => {
     process.env.MFA_PAUSED_UNTIL = new Date(NOW + DAY).toISOString();
     expect(await ownerPolicy().requiredByRole('u1')).toBe(true);
+  });
+
+  describe('platform administrators (D-PLT-01 A)', () => {
+    const previousAdmins = process.env.PLATFORM_ADMIN_EMAILS;
+    beforeEach(() => {
+      process.env.PLATFORM_ADMIN_EMAILS = 'otro@wapsell.com, admin@wapsell.com';
+      process.env.MFA_PAUSED_UNTIL = new Date(NOW + DAY).toISOString();
+    });
+    afterEach(() => {
+      if (previousAdmins === undefined) delete process.env.PLATFORM_ADMIN_EMAILS;
+      else process.env.PLATFORM_ADMIN_EMAILS = previousAdmins;
+    });
+
+    it('still asks an administrator who turned the factor on, so the platform opens', async () => {
+      expect(await adminPolicy(true).requiresMfa('a1', NOW)).toBe(true);
+    });
+
+    it('lets an administrator without a factor sign in as before (they turn it on from Mi cuenta)', async () => {
+      expect(await adminPolicy(false).requiresMfa('a1', NOW)).toBe(false);
+    });
+
+    it('asks again once they turn it on (forget clears the answer)', async () => {
+      const factor = { confirmedAt: null as Date | null };
+      const policy = new MfaPolicyService({
+        mfaFactor: { findUnique: jest.fn(async () => factor) },
+        usuario: {
+          findUnique: jest.fn(async () => ({ email: 'admin@wapsell.com', rol: 'VENDEDOR' })),
+        },
+        membership: { count: jest.fn(async () => 0) },
+      } as unknown as PrismaService);
+      expect(await policy.requiresMfa('a1', NOW)).toBe(false);
+      factor.confirmedAt = new Date(NOW);
+      policy.forget('a1');
+      expect(await policy.requiresMfa('a1', NOW)).toBe(true);
+    });
+
+    it('does not change anything for an Owner of a Business with a factor', async () => {
+      expect(await ownerPolicy().requiresMfa('u1', NOW)).toBe(false);
+    });
+
+    it('does not ask an email outside the list', async () => {
+      process.env.PLATFORM_ADMIN_EMAILS = 'otro@wapsell.com';
+      expect(await adminPolicy(true).requiresMfa('a1', NOW)).toBe(false);
+    });
   });
 
   it.each([
