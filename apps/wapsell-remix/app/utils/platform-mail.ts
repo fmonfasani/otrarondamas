@@ -131,7 +131,7 @@ const BREAK_TAGS = new Set(['br', 'p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4'
 function tidyLines(text: string): string {
   const out: string[] = [];
   for (const line of text.split('\n').map((l) => l.trimEnd())) {
-    if (line === '' && out[out.length - 1] === '') continue;
+    if (line === '' && out.at(-1) === '') continue;
     out.push(line);
   }
   return out.join('\n').trim();
@@ -143,6 +143,21 @@ export function textParagraphs(text: string): string {
     .split(/\r?\n/)
     .map((line) => `<p>${escapeHtml(line)}</p>`)
     .join('');
+}
+
+/** Where the text goes on after </name> (what is inside <style>, <script>… is not text); -1 if never. */
+function afterClosingTag(lower: string, name: string, from: number): number {
+  const end = lower.indexOf(`</${name}`, from);
+  const after = end < 0 ? -1 : lower.indexOf('>', end);
+  return after < 0 ? -1 : after + 1;
+}
+
+/** «Para a@x.com · CC b@y.com · CCO c@z.com»: who a mail went to. */
+export function recipientsText(mail: Pick<Mail, 'para' | 'cc' | 'cco'>): string {
+  const parts = [`Para ${mail.para.join(', ')}`];
+  if (mail.cc?.length) parts.push(`CC ${mail.cc.join(', ')}`);
+  if (mail.cco?.length) parts.push(`CCO ${mail.cco.join(', ')}`);
+  return parts.join(' · ');
 }
 
 /**
@@ -166,11 +181,8 @@ export function htmlAsText(html: string): string {
     const name = /^\/?([a-z\d]+)/.exec(inside)?.[1] ?? '';
     at = close + 1;
     if (!inside.startsWith('/') && SKIPPED_TAGS.has(name)) {
-      // Skip what is inside <style>, <script>…: it is not text for the reader.
-      const end = lower.indexOf(`</${name}`, at);
-      const after = end < 0 ? -1 : lower.indexOf('>', end);
-      if (after < 0) break;
-      at = after + 1;
+      at = afterClosingTag(lower, name, at);
+      if (at < 0) break;
     } else if (BREAK_TAGS.has(name) && (name === 'br' || inside.startsWith('/'))) {
       out += '\n';
     }

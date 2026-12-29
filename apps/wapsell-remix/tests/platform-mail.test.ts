@@ -8,6 +8,7 @@ import {
   mailTabOf,
   pendingText,
   quotedMail,
+  recipientsText,
   sizeText,
   startingBody,
 } from '../app/utils/platform-mail';
@@ -74,5 +75,10 @@ describe('platform mail helpers', () => {
     expect(startingBody(null)).toBe('<p></p>');
     expect(startingBody('<p>Fede</p>')).toBe('<p></p><p></p><p>Fede</p>');
     expect(startingBody('<p>Fede</p>', '<blockquote>x</blockquote>')).toBe('<p></p><p></p><p>Fede</p><p></p><blockquote>x</blockquote>');
+  });
+
+  it('says who a mail went to, with copies and blind copies', () => {
+    expect(recipientsText({ para: ['a@x.com'], cc: null })).toBe('Para a@x.com');
+    expect(recipientsText({ para: ['a@x.com'], cc: ['b@y.com'], cco: ['c@z.com'] })).toBe('Para a@x.com · CC b@y.com · CCO c@z.com');
   });
 });

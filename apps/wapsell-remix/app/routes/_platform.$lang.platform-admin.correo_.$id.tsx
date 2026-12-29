@@ -7,7 +7,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { addressList, authenticityWarning, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
+import { addressList, authenticityWarning, recipientsText, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -140,9 +140,7 @@ function MailCard({ mail }: Readonly<{ mail: Mail }>) {
       <header className="grid gap-1">
         <p className="font-semibold">{mail.sentido === 'SALIENTE' ? 'Enviado por vos' : mail.de}</p>
         <p className={soft}>
-          Para {mail.para.join(', ')}
-          {mail.cc?.length ? ` · CC ${mail.cc.join(', ')}` : ''}
-          {mail.cco?.length ? ` · CCO ${mail.cco.join(', ')}` : ''} · {formatDateTime(mail.recibidoEn)}
+          {recipientsText(mail)} · {formatDateTime(mail.recibidoEn)}
         </p>
       </header>
       {warning ? (
