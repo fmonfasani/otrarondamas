@@ -48,6 +48,7 @@ import {
 } from '~/utils/document-loading';
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
+import { ArrivalScan } from './ArrivalScan';
 import { DocumentAiReader } from './DocumentAiReader';
 import { FiscalFootEditor } from './FiscalFootEditor';
 import { SupplierDocumentInbox } from './SupplierDocumentInbox';
@@ -863,6 +864,16 @@ export function SupplierDocumentLoader({
               </span>
             </label>
             <label className="ws-field">
+              <span className="ws-field__label">Llegó el</span>
+              <span className="ws-field__control">
+                <input type="date" value={header.recibidoEl ?? ''} max={today()} onChange={(e) => set({ recibidoEl: e.target.value })} />
+              </span>
+              <small className="ws-field__hint">
+                {header.notaRecepcion ? `Nota a mano: «${header.notaRecepcion}». ` : ''}
+                Vacío es hoy.
+              </small>
+            </label>
+            <label className="ws-field">
               <span className="ws-field__label">Vence (opcional)</span>
               <span className="ws-field__control">
                 <input type="date" value={header.vencimiento} onChange={(e) => set({ vencimiento: e.target.value })} />
@@ -991,6 +1002,8 @@ export function SupplierDocumentLoader({
             </div>
             <DocumentAiReader ai={ai} supplierId={header.proveedorId} photos={photos} onRead={fromReading} onProblem={setProblem} />
           </div>
+
+          <ArrivalScan lines={lines} onLines={setLines} disabled={busy} />
 
           <div className="ws-table-wrap">
             <table className="ws-table ws-table--doc-lines">

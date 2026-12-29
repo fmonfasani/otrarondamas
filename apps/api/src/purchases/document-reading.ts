@@ -42,6 +42,8 @@ export const READING_SCHEMA: Record<string, unknown> = {
         'cuitReceptor',
         'cae',
         'caeVencimiento',
+        'notaRecepcion',
+        'fechaRecepcion',
       ],
       properties: {
         tipo: {
@@ -60,6 +62,8 @@ export const READING_SCHEMA: Record<string, unknown> = {
         cuitReceptor: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         cae: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         caeVencimiento: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        notaRecepcion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        fechaRecepcion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
       },
     },
     preciosSinIva: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
@@ -152,6 +156,8 @@ Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
 - cuitReceptor: el CUIT del cliente o destinatario, solo los 11 dígitos.
 - cae: el número de CAE o CAEA si está impreso (14 dígitos).
 - caeVencimiento: la fecha de vencimiento del CAE como AAAA-MM-DD ("Fecha Vto. CAE").
+- notaRecepcion: una nota escrita A MANO sobre cuándo o cómo llegó la mercadería ("Recibido 14/11", "Recibido el viernes", "Llegó incompleto"), copiada tal cual; null si no hay.
+- fechaRecepcion: la fecha de esa nota a mano como AAAA-MM-DD, solo si tiene día y mes (el año es el de la factura); null si la nota no dice una fecha ("el viernes") o no hay nota. NUNCA la fecha impresa de la factura.
 
 Además:
 - total: el total del comprobante, como número, o null si no se ve.
@@ -193,6 +199,10 @@ export interface ReadHeader {
   cuitReceptor: string | null;
   cae: string | null;
   caeVencimiento: string | null;
+  /** Plan v2 stage H: a handwritten note on when the goods arrived («Recibido el viernes»). */
+  notaRecepcion: string | null;
+  /** That note's date, only when it has day and month; never the printed date. */
+  fechaRecepcion: string | null;
 }
 
 export interface Reading {
@@ -295,6 +305,8 @@ export function cleanHeader(value: unknown): ReadHeader {
     cuitReceptor: cuitOf(h.cuitReceptor),
     cae: /^\d{14}$/.test(cae) ? cae : null,
     caeVencimiento: day(h.caeVencimiento),
+    notaRecepcion: text(h.notaRecepcion, 120) || null,
+    fechaRecepcion: day(h.fechaRecepcion),
   };
 }
 

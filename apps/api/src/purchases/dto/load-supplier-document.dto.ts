@@ -137,6 +137,11 @@ export class LoadSupplierDocumentDto extends SupplierDocumentTaxesDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   vencimiento?: string;
 
+  /** Plan v2 stage H: the day the goods arrived, apart from the document's date; today if absent. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  fechaRecepcion?: string;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   importe: number;
@@ -221,6 +226,13 @@ export class ReadQrDto {
   @IsString()
   @Length(10, 2000)
   texto: string;
+}
+
+/** Plan v2 stage H: a code scanned on a box as the goods are unloaded. */
+export class ScanArrivalDto {
+  @IsString()
+  @Length(1, 200)
+  codigo: string;
 }
 
 /** D-DOC-11: one product of a supplier's combo and how many base units one combo brings. */

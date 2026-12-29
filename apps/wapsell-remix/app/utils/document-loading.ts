@@ -104,6 +104,10 @@ export interface DraftHeader {
   cae: string;
   /** When the CAE expires, as printed. */
   caeVencimiento: string;
+  /** Plan v2 stage H: the day the goods arrived, when it was not today (blank is today). */
+  recibidoEl?: string;
+  /** The handwritten note it came from («Recibido el viernes»), to show beside it. */
+  notaRecepcion?: string;
   /** The document's internal taxes (impuestos internos): cost of the goods, spread on the lines. */
   impuestosInternos: string;
   /** IVA, IIBB and other perceptions: owed with the document, not the goods' cost. */
@@ -413,6 +417,7 @@ export function loadBodyFrom(
       importe,
       ...(cae ? { cae } : {}),
       ...(cae && header.caeVencimiento ? { caeVencimiento: header.caeVencimiento } : {}),
+      ...(header.recibidoEl ? { fechaRecepcion: header.recibidoEl } : {}),
       ...(impuestosInternos ? { impuestosInternos } : {}),
       ...(percepciones ? { percepciones } : {}),
       ...foot.body,
@@ -548,6 +553,9 @@ export interface ReadHeader {
   cuitReceptor: string | null;
   cae: string | null;
   caeVencimiento?: string | null;
+  /** Plan v2 stage H: a handwritten note on when the goods arrived, and its date if it has one. */
+  notaRecepcion?: string | null;
+  fechaRecepcion?: string | null;
 }
 
 type SupplierSeen = { id: string; nombre: string; activo: boolean };
@@ -634,6 +642,7 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     vencimiento: blank(header.vencimiento) && e?.vencimiento ? e.vencimiento : header.vencimiento,
     cae: blank(header.cae) && e?.cae ? e.cae : header.cae,
     caeVencimiento: blank(header.caeVencimiento) && e?.caeVencimiento ? e.caeVencimiento : header.caeVencimiento,
+    ...arrivalFromReading(header, e),
     impuestosInternos:
       blank(header.impuestosInternos) && reading.impuestosInternos ? decimal(reading.impuestosInternos) : header.impuestosInternos,
     percepciones: blank(header.percepciones) && reading.percepciones ? decimal(reading.percepciones) : header.percepciones,
@@ -641,6 +650,18 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
     ...third(reading.receptor, e?.cuitReceptor),
+  };
+}
+
+/**
+ * Plan v2 stage H: the handwritten «Recibido…» note and its date, kept apart from the printed date.
+ * A date the person already typed stays; a note with no date («el viernes») is only shown.
+ */
+function arrivalFromReading(header: DraftHeader, e: DocumentReading['encabezado'] | undefined) {
+  const typed = header.recibidoEl ?? '';
+  return {
+    recibidoEl: typed || e?.fechaRecepcion || '',
+    notaRecepcion: e?.notaRecepcion ?? header.notaRecepcion ?? '',
   };
 }
 
@@ -905,4 +926,62 @@ export function inboxTitle(item: Pick<InboxItem, 'resumen'>): string {
   const kind = r.tipo === 'REMITO' ? 'Remito' : 'Factura';
   const point = String(r.puntoVenta ?? 0).padStart(4, '0');
   return `${kind}${r.letra ? ` ${r.letra}` : ''} ${point}-${String(r.numero).padStart(8, '0')}`;
+}
+
+/** Plan v2 stage H: what a scanned box is, as `POST /compras/documentos/escanear` answers. */
+export interface ScannedArrival {
+  productoId: string;
+  nombre: string;
+  /** The box or pack whose barcode was read, if it was not a unit's. */
+  presentacion: string | null;
+  /** Base units it brings: the box's factor, or 1. */
+  unidades: number;
+}
+
+/**
+ * «Escanear lo que llegó»: every line with a product starts at nothing received; each scanned box
+ * adds to its line. What is never scanned stays as «no llegó».
+ */
+export function startArrivalScan(lines: DraftLine[]): DraftLine[] {
+  return lines.map((line) => (line.productoId ? { ...line, recibido: '0' } : line));
+}
+
+export interface ArrivalTick {
+  lines: DraftLine[];
+  message: string;
+  /** ok: counted; warn: not on the document, or more than it bills. */
+  tone: 'ok' | 'warn';
+}
+
+const count = (value: string) => parseArsNumber(value.trim() === '' ? '0' : value) ?? 0;
+
+/** One scanned box ticked against the document's lines. */
+export function tickArrival(lines: DraftLine[], scanned: ScannedArrival): ArrivalTick {
+  const what = scanned.presentacion ? `${scanned.nombre} (${scanned.presentacion})` : scanned.nombre;
+  const line = lines.find((l) => l.productoId === scanned.productoId);
+  if (!line) {
+    return { lines, tone: 'warn', message: `${what} no está en este documento: apartalo y avisale al proveedor.` };
+  }
+  const billed = count(line.cantidad);
+  const next = count(line.recibido) + scanned.unidades;
+  if (billed > 0 && next > billed) {
+    return {
+      lines,
+      tone: 'warn',
+      message: `De ${scanned.nombre} ya llegó todo lo facturado (${decimal(billed)}): esta caja sobra.`,
+    };
+  }
+  const recibido = decimal(Math.round(next * 1000) / 1000);
+  return {
+    lines: lines.map((l) => (l.key === line.key ? { ...l, recibido } : l)),
+    tone: 'ok',
+    message: `${what}: llegaron ${recibido} de ${decimal(billed)}.`,
+  };
+}
+
+/** How the scan is going: lines complete, and lines still short (they load as «no llegó»). */
+export function arrivalProgress(lines: DraftLine[]): { completos: number; faltan: number } {
+  const withProduct = lines.filter((l) => l.productoId);
+  const completos = withProduct.filter((l) => count(l.recibido) >= count(l.cantidad)).length;
+  return { completos, faltan: withProduct.length - completos };
 }

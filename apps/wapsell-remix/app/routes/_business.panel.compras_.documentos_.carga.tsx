@@ -11,6 +11,7 @@ import type {
   MatchResult,
   QrReading,
   QuantityFormat,
+  ScannedArrival,
   SupplierFormat,
   SupplierMade,
 } from '~/utils/document-loading';
@@ -59,6 +60,7 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'inbox'; item: InboxItem }
   | { ok: true; intent: 'inboxRead'; item: InboxItem; lectura: DocumentReading }
   | { ok: true; intent: 'inboxDiscard'; id: string }
+  | { ok: true; intent: 'scan'; codigo: string; producto: ScannedArrival }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -74,6 +76,17 @@ async function readQr(token: string, form: Form): Promise<Answer> {
     body: JSON.stringify({ texto: text(form, 'texto') }),
   });
   return { ok: true, intent: 'qr', lectura };
+}
+
+/** Plan v2 stage H: a box scanned while the goods are unloaded. */
+async function scanArrival(token: string, form: Form): Promise<Answer> {
+  const codigo = text(form, 'codigo');
+  if (!codigo) return { ok: false, message: 'Escaneá o escribí el código.', status: 400 };
+  const producto = await apiRequest<ScannedArrival>(token, '/compras/documentos/escanear', {
+    method: 'POST',
+    body: JSON.stringify({ codigo }),
+  });
+  return { ok: true, intent: 'scan', codigo, producto };
 }
 
 async function matchLines(token: string, form: Form): Promise<Answer> {
@@ -398,6 +411,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   inboxRetry,
   inboxHold,
   inboxDiscard,
+  scan: scanArrival,
 };
 
 /**
