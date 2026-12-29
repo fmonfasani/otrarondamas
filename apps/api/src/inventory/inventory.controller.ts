@@ -158,6 +158,13 @@ export class InventoryController {
     );
   }
 
+  /** Plan v2 stage H: today's suggested count, 5 products with why each one. */
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Get('conteo/sugerido')
+  async dailyCount(@CurrentUser() user: AuthenticatedUser) {
+    return this.stockEntries.dailyCount(await this.resolveCompanyIdFromContext(user));
+  }
+
   @CanonicalPermission('INVENTORY_ADJUST')
   @Post('conteos')
   @HttpCode(HttpStatus.CREATED)

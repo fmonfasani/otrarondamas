@@ -148,7 +148,9 @@ describe('opening stock and count routes', () => {
     api.mockImplementation(async (url) =>
       url.includes('/catalogo/jerarquia')
         ? ok({ familias: [{ id: 'f-1', nombre: 'Almacén', prefijo: 'ALM' }], subfamilias: [] })
-        : ok({ hayMas: false, productos: [] }),
+        : url.includes('/inventario/conteo/sugerido')
+          ? ok([{ productoId: 'p-9', nombre: 'Yerba', codigoInterno: 'ALM-9', motivo: 'Nunca se contó' }])
+          : ok({ hayMas: false, productos: [] }),
     );
     const response = toResponse(await runRoute(countLoader, {
       request: new Request('http://app.test/panel/inventario/conteo?q=yerba&familia=f-1', {
@@ -159,6 +161,8 @@ describe('opening stock and count routes', () => {
     }));
     await expect(response.json()).resolves.toEqual({
       sheet: { hayMas: false, productos: [] },
+      // Plan v2 stage H: today's suggested count, next to the sheet.
+      daily: [{ productoId: 'p-9', nombre: 'Yerba', codigoInterno: 'ALM-9', motivo: 'Nunca se contó' }],
       families: [{ id: 'f-1', nombre: 'Almacén' }],
     });
     expect(api.mock.calls.map((call) => call[0])).toContain('http://api.test/inventario/conteo?search=yerba&familiaId=f-1');

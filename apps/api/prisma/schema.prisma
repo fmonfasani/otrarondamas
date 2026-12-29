@@ -1364,6 +1364,8 @@ model Producto {
   /// lifts it (CHECK Producto_suspendido). Null: not suspended.
   suspendidoAt            DateTime?
   suspensionMotivo        String?
+  /// Plan v2 stage H: when it was last counted, with or without a difference (the daily count).
+  contadoEn               DateTime?
   /// What the customer reads on the product page (OR-B4-046 rule 12).
   descripcion             String?
   /// SSD-CAT-ALTA-001 (D-ALTA-05 A): [{ nombre, valor }].

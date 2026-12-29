@@ -1601,3 +1601,12 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-doc-inbox__sheets { display: inline-flex; gap: var(--space-8); margin-left: auto; }
 .ws-doc-inbox__reason { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .ws-doc-inbox__exceptions { margin: 0; padding-left: var(--space-16); font-size: 13px; color: var(--text-primary); }
+
+/* Plan v2 stage H: «Para contar hoy» above the count sheet. */
+.ws-daily-count { display: flex; flex-direction: column; gap: var(--space-8); margin-bottom: var(--space-16); }
+.ws-daily-count__title { display: flex; align-items: center; gap: var(--space-8); margin: 0; font-size: 16px; }
+.ws-daily-count__lead { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.ws-daily-count__list { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-daily-count__list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); min-width: 0; overflow-wrap: anywhere; }
+.ws-daily-count__name { font-weight: 600; }
+.ws-daily-count__why { font-size: 13px; color: var(--text-secondary); }
