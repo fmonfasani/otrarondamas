@@ -153,7 +153,9 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     await prisma.documentoProveedorAdjunto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorCompra.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorIva.deleteMany({ where: { businessId: { in: companies } } });
-    await prisma.documentoProveedorPercepcion.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.documentoProveedorPercepcion.deleteMany({
+      where: { businessId: { in: companies } },
+    });
     await prisma.documentoProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
