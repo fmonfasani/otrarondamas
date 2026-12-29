@@ -3,6 +3,7 @@
  * Inventario and Compras screens. No I/O, unit-tested directly.
  */
 import { parseArsNumber } from './format';
+import type { ArcaCheck } from '~/utils/arca-check';
 
 export interface StockRow {
   productoId: string;
@@ -280,6 +281,8 @@ export interface SupplierDocument {
   vencimiento: string;
   importe: string;
   sinAutorizacion: boolean;
+  /** Plan v2 stage F: what ARCA said of the receipt, once asked. */
+  arca?: ArcaCheck | null;
   motivo: string | null;
   compras: Array<{ compraId: string; importeAplicado: string; ajuste: string; reemplazado: boolean }>;
 }

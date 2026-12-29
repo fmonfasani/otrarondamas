@@ -9,6 +9,7 @@ import { SupplierProductsService } from './supplier-products.service';
 import { SupplierDocumentsController } from './supplier-documents.controller';
 import { SupplierDocumentsService } from './supplier-documents.service';
 import { DocumentLoadingService } from './document-loading.service';
+import { SupplierDocumentArcaService } from './supplier-document-arca.service';
 import { SupplierDocumentFilesService } from './supplier-document-files.service';
 import { DocumentReadingService } from './document-reading.service';
 import { SupplierCombosService } from './supplier-combos.service';
@@ -39,6 +40,7 @@ import { SupplierDocumentInboxService } from './supplier-document-inbox.service'
     SupplierProductsService,
     SupplierDocumentsService,
     DocumentLoadingService,
+    SupplierDocumentArcaService,
     SupplierDocumentFilesService,
     DocumentReadingService,
     SupplierCombosService,

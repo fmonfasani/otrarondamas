@@ -24,6 +24,7 @@ import {
   type SupplierProduct,
   type SupplierComparison,
 } from '~/utils/inventory';
+import { arcaMessage, type ArcaCheck } from '~/utils/arca-check';
 
 /**
  * D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`,
@@ -273,6 +274,15 @@ export async function purchasesAction({ request }: ActionFunctionArgs) {
     if (intent === 'returnGoods') return await returnGoods(token, form, text('compraId'));
     // D-PROC-05 / PROC-V11: the supplier's invoice, delivery note or note, applied to this order.
     if (intent === 'createDocument') return await createSupplierDocument(token, form);
+    // Plan v2 stage F: ask ARCA again about a loaded receipt; it never changes the load.
+    if (intent === 'checkArca') {
+      const answer = await apiRequest<{ arca: ArcaCheck | null }>(
+        token,
+        `/proveedores/${encodeURIComponent(text('proveedorId'))}/documentos/${encodeURIComponent(text('documentoId'))}/arca`,
+        { method: 'POST' },
+      );
+      return data<PurchasesActionData>(arcaMessage(answer.arca));
+    }
     // D-PROC-09: cancel (draft, or issued with nothing received) or close with goods missing.
     if (intent === 'cancel' || intent === 'close') {
       const motivo = text('motivo');
