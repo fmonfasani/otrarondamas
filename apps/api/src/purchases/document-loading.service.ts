@@ -16,6 +16,7 @@ import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
 import { SupplierDocumentsService } from './supplier-documents.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
+import { takeFromInbox } from './supplier-document-inbox';
 import { documentLabel } from './supplier-documents';
 import type {
   LoadSupplierDocumentDto,
@@ -715,6 +716,8 @@ export class DocumentLoadingService {
         },
         userId,
       );
+      // Plan v2 stage G: a document from «Por revisar» leaves the tray with its photos.
+      if (dto.bandejaId) await takeFromInbox(tx, companyId, dto.bandejaId, document.id);
       // D-DOC-07: the first load that tells how this supplier writes its quantities teaches it.
       const formatoAprendido = await this.formats.learnWithin(
         tx,

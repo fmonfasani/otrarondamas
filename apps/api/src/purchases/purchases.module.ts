@@ -17,6 +17,8 @@ import { AiModule } from '../ai/ai.module';
 import { ArcaModule } from '../arca/arca.module';
 import { SupplierPriceListsController } from './supplier-price-lists.controller';
 import { SupplierPriceListsService } from './supplier-price-lists.service';
+import { SupplierDocumentInboxController } from './supplier-document-inbox.controller';
+import { SupplierDocumentInboxService } from './supplier-document-inbox.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule, InventoryModule, AiModule, ArcaModule],
@@ -24,7 +26,9 @@ import { SupplierPriceListsService } from './supplier-price-lists.service';
   // D-PROC-05 / D-PROC-20: supplier documents and what is owed; first, so `compras/a-pagar` is
   // matched before `compras/:id`.
   // D-PROC-11: a supplier's price list from a spreadsheet.
+  // Plan v2 stage G: the «Por revisar» tray, also before `compras/:id`.
   controllers: [
+    SupplierDocumentInboxController,
     SupplierDocumentsController,
     PurchasesController,
     SupplierProductsController,
@@ -40,6 +44,7 @@ import { SupplierPriceListsService } from './supplier-price-lists.service';
     SupplierCombosService,
     SupplierQuantityFormatService,
     SupplierPriceListsService,
+    SupplierDocumentInboxService,
   ],
 })
 export class PurchasesModule {}

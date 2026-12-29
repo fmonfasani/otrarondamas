@@ -121,6 +121,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'ComboProveedor',
   'ComboProveedorComponente',
   'FormatoProveedor',
+  // Plan v2 stage G: supplier documents waiting to be read and reviewed.
+  'BandejaDocumento',
   // INIT-019 PR 4, module 2: purchase and supplier return lines.
   'CompraItem',
   'DevolucionProveedorItem',

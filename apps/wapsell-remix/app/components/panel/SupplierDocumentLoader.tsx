@@ -39,6 +39,7 @@ import {
   type QuantityFormat,
   type SupplierFormat,
   type DocumentReading,
+  type InboxItem,
   type DraftHeader,
   type CostRule,
   type DraftLine,
@@ -48,6 +49,7 @@ import {
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
 import { DocumentAiReader } from './DocumentAiReader';
+import { SupplierDocumentInbox } from './SupplierDocumentInbox';
 import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
 
@@ -178,6 +180,7 @@ export function SupplierDocumentLoader({
   costRule,
   toReview,
   ai = null,
+  inbox = [],
 }: Readonly<{
   suppliers: Supplier[];
   purchases: Purchase[];
@@ -188,6 +191,8 @@ export function SupplierDocumentLoader({
   costRule: CostRule | null;
   toReview: ProductToReview[];
   ai?: AiStatus | null;
+  /** Plan v2 stage G: the documents read in the background, to review. */
+  inbox?: InboxItem[];
 }>) {
   const qr = useFetcher<DocumentLoadingAnswer>();
   const matcher = useFetcher<DocumentLoadingAnswer>();
@@ -227,6 +232,8 @@ export function SupplierDocumentLoader({
   const [done, setDone] = useState<string | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  /** Plan v2 stage G: the «Por revisar» document being loaded; its photos go with it. */
+  const [inboxId, setInboxId] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const matchedKeys = useRef<number[]>([]);
@@ -405,7 +412,8 @@ export function SupplierDocumentLoader({
     const taught = learned ? ` Aprendimos cómo escribe las cantidades este proveedor: ${learned.label.toLowerCase()}.` : '';
     setDone(`Cargaste ${answer.documento.etiqueta} en la ${purchaseNumberLabel(answer.compra)}. Queda a pagar ${owed}.${missing}${taught}`);
     setProblem(null);
-    if (photos.length > 0) void attach(answer.proveedorId, answer.documento.id, photos);
+    if (inboxId) setInboxId(null);
+    else if (photos.length > 0) void attach(answer.proveedorId, answer.documento.id, photos);
     setHeader(emptyHeader());
     setLines([emptyLine(nextKey)]);
     setNextKey((k) => k + 1);
@@ -542,6 +550,26 @@ export function SupplierDocumentLoader({
     );
   };
 
+  /** Plan v2 stage G: a «Por revisar» document opens in the load, from a clean draft. */
+  const fromInbox = (id: string, reading: DocumentReading) => {
+    setHeader(emptyHeader());
+    setLines([]);
+    setPhotos([]);
+    setInboxId(id);
+    fromReading(reading);
+    document.getElementById('doc-load-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  /** Back to an empty draft; the document stays in the tray as it was. */
+  const leaveInbox = () => {
+    setInboxId(null);
+    setHeader(emptyHeader());
+    setLines([emptyLine(nextKey)]);
+    setNextKey((k) => k + 1);
+    setDone(null);
+    setProblem(null);
+  };
+
   const openCombo = (line: DraftLine) => {
     setComboing(line.key);
     setCreating(null);
@@ -670,19 +698,29 @@ export function SupplierDocumentLoader({
     const parsed = loadBodyFrom(header, lines, (id) => Boolean(product(id)?.controlaVencimiento));
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
+    const body = inboxId ? { ...parsed.body, bandejaId: inboxId } : parsed.body;
     loader.submit(
-      { intent: 'load', proveedorId: parsed.proveedorId, cuerpo: JSON.stringify(parsed.body) },
+      { intent: 'load', proveedorId: parsed.proveedorId, cuerpo: JSON.stringify(body) },
       { method: 'post', action: ACTION },
     );
   };
 
   return (
     <div className="ws-doc-load">
+      <SupplierDocumentInbox items={inbox} canEdit={canEdit} onReview={fromInbox} onProblem={setProblem} />
       {canEdit ? (
         <section className="ws-card" aria-labelledby="doc-load-title">
           <div className="ws-card__head">
             <h2 id="doc-load-title" className="ws-card__title">Cargar factura o remito</h2>
           </div>
+          {inboxId && (
+            <p className="ws-doc-inbox__reason" role="status">
+              Estás cargando un documento de «Por revisar»: sus fotos quedan guardadas con él.{' '}
+              <button type="button" className="ws-button ws-button--ghost ws-button--auto" onClick={leaveInbox}>
+                Dejarlo en «Por revisar»
+              </button>
+            </p>
+          )}
           <p className="ws-page__lead">
             Escaneá el QR de ARCA de la factura con la cámara o el lector, o pegá su enlace: completa proveedor, número, fecha y
             total. Después cargá los renglones y marcá lo que llegó.

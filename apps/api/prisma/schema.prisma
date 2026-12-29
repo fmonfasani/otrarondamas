@@ -711,6 +711,7 @@ model Empresa {
   DocumentoProveedor      DocumentoProveedor[]
   ImportacionListaProveedor ImportacionListaProveedor[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
+  BandejaDocumento        BandejaDocumento[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
   LecturaIA               LecturaIA[]
   ComboProveedor          ComboProveedor[]
@@ -1957,6 +1958,7 @@ model Usuario {
   Pago                                             Pago[]
   PagoProveedor                                    PagoProveedor[]
   DocumentoProveedor                               DocumentoProveedor[]
+  BandejaDocumento                                 BandejaDocumento[]
   ImportacionListaProveedor                        ImportacionListaProveedor[]
   Pedido                                           Pedido[]                 @relation("PedidoToUsuario")
   PedidosRepartidor                                Pedido[]                 @relation("PedidoRepartidor")
@@ -4215,6 +4217,7 @@ model DocumentoProveedor {
   Usuario                  Usuario                    @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DocumentoProveedorCompra  DocumentoProveedorCompra[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
+  BandejaDocumento          BandejaDocumento[]
 
   @@unique([businessId, id])
   @@unique([businessId, proveedorId, tipo, letra, puntoVenta, numero])
@@ -4239,6 +4242,40 @@ model DocumentoProveedorAdjunto {
   @@unique([businessId, id])
   @@unique([documentoId, orden])
   @@index([businessId, hash])
+}
+
+/// Plan v2 stage G: a supplier document photographed and left to read in the background, until
+/// someone reviews it and loads it (or keeps it on hold, without stock or debt, or discards it).
+model BandejaDocumento {
+  id                 String                 @id @default(uuid())
+  businessId         String
+  usuarioId          String
+  estado             EstadoBandejaDocumento @default(LEYENDO)
+  /// The sheets as stored: [{storageKey, mimeType, sizeBytes, hash}], up to 5.
+  hojas              Json                   @default("[]")
+  /// What the AI read and matched, as «Leer con IA» returns it.
+  lectura            Json?
+  /// Why the reading failed, or the note of a document kept on hold.
+  motivo             String?
+  /// The document it became once loaded.
+  documentoId        String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  Empresa            Empresa                @relation(fields: [businessId], references: [id])
+  Usuario            Usuario                @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  DocumentoProveedor DocumentoProveedor?    @relation(fields: [businessId, documentoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, estado])
+}
+
+enum EstadoBandejaDocumento {
+  LEYENDO
+  POR_REVISAR
+  FALLO
+  EN_ESPERA
+  CARGADO
+  DESCARTADO
 }
 
 /// How much of a supplier document goes to one order, and how it changed what is owed on it.

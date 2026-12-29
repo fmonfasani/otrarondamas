@@ -72,7 +72,11 @@ export class DocumentReadingService {
     supplierId: string | null,
     uploads: Express.Multer.File[] | undefined,
   ) {
-    const files = DocumentReadingService.filesOf(uploads);
+    return this.readFiles(companyId, userId, supplierId, DocumentReadingService.filesOf(uploads));
+  }
+
+  /** The sheets already checked: from an upload, or from the «Por revisar» tray (stage G). */
+  async readFiles(companyId: string, userId: string, supplierId: string | null, files: AiFile[]) {
     const db = this.prismaFactory.forCompany(companyId);
     // A chosen supplier first: a wrong one never spends a reading.
     if (supplierId) {
