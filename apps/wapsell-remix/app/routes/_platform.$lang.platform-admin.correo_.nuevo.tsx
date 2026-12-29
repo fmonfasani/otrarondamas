@@ -221,9 +221,9 @@ function DraftNotices({ borrador, undone }: Readonly<{ borrador: Draft | null; u
   return (
     <>
       {undone ? (
-        <p role="status" className="text-[color:var(--status-success-strong)]">
+        <output className="block text-[color:var(--status-success-strong)]">
           Listo, no se envió. Quedó en Borradores.
-        </p>
+        </output>
       ) : null}
       {borrador?.errorMensaje ? (
         <p role="alert" className="text-[color:var(--status-danger-strong)]">

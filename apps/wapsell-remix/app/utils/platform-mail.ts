@@ -256,11 +256,17 @@ export function localToIso(local: string, offsetMinutes: number): string | null 
 }
 
 /** How the form asks to send: now (undoable), as a draft, or at a time. */
+/** A text field of a form; '' when it is missing or a file. */
+export function formText(form: FormData, key: string): string {
+  const value = form.get(key);
+  return typeof value === 'string' ? value : '';
+}
+
 export function sendChoice(form: FormData): { modo: SendMode; enviarEn?: string } | { error: string } {
-  const modo = String(form.get('modo') ?? 'enviar');
+  const modo = formText(form, 'modo') || 'enviar';
   if (modo === 'borrador') return { modo };
   if (modo !== 'programar') return { modo: 'enviar' };
-  const enviarEn = localToIso(String(form.get('cuando') ?? ''), Number(form.get('zona') ?? Number.NaN));
+  const enviarEn = localToIso(formText(form, 'cuando'), Number(formText(form, 'zona') || Number.NaN));
   return enviarEn ? { modo, enviarEn } : { error: 'Elegí el día y la hora del envío.' };
 }
 

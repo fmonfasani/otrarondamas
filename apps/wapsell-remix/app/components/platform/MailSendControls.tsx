@@ -97,9 +97,7 @@ export function UndoSendBanner() {
   const left = undoSecondsLeft(until, now);
   if (left === 0) {
     return (
-      <p role="status" className="text-[color:var(--status-success-strong)]">
-        Listo, se envió.
-      </p>
+      <output className="block text-[color:var(--status-success-strong)]">Listo, se envió.</output>
     );
   }
   return (
@@ -108,9 +106,7 @@ export function UndoSendBanner() {
       action={`/${lang}/platform-admin/correo/deshacer/${encodeURIComponent(id)}`}
       className="flex flex-wrap items-center gap-3"
     >
-      <p role="status" className="text-sm">
-        Enviando… ({left} s)
-      </p>
+      <output className="block text-sm">Enviando… ({left} s)</output>
       <button type="submit" className={button}>
         Deshacer
       </button>

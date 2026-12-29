@@ -101,9 +101,9 @@ export default function PlatformMail() {
 
       <UndoSendBanner />
       {NOTICES.filter(([key]) => params.get(key) === '1').map(([key, text]) => (
-        <p key={key} role="status" className={key === 'tarde' ? 'text-[color:var(--status-danger-strong)]' : 'text-[color:var(--status-success-strong)]'}>
+        <output key={key} className={`block ${key === 'tarde' ? 'text-[color:var(--status-danger-strong)]' : 'text-[color:var(--status-success-strong)]'}`}>
           {text}
-        </p>
+        </output>
       ))}
 
       {buzones.length > 0 ? (

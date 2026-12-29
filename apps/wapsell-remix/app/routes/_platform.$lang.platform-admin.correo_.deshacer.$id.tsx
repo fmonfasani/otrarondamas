@@ -22,6 +22,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 /** Nothing to show here: only the button posts to it. */
-export async function loader({ params }: LoaderFunctionArgs) {
+export function loader({ params }: LoaderFunctionArgs) {
   return redirect(`/${params.lang ?? 'es'}/platform-admin/correo`);
 }
