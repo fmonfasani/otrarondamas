@@ -4222,6 +4222,8 @@ model DocumentoProveedor {
   Usuario                  Usuario                    @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DocumentoProveedorCompra  DocumentoProveedorCompra[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
+  DocumentoProveedorIva     DocumentoProveedorIva[]
+  DocumentoProveedorPercepcion DocumentoProveedorPercepcion[]
   BandejaDocumento          BandejaDocumento[]
 
   @@unique([businessId, id])

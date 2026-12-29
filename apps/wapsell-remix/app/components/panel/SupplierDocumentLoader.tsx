@@ -49,6 +49,7 @@ import {
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
 import { DocumentAiReader } from './DocumentAiReader';
+import { FiscalFootEditor } from './FiscalFootEditor';
 import { SupplierDocumentInbox } from './SupplierDocumentInbox';
 import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
