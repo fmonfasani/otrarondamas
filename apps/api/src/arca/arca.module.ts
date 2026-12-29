@@ -13,6 +13,7 @@ import { BusinessCuitService } from './business-cuit.service';
   imports: [PrismaModule, BusinessContextModule, MercadoPagoModule],
   controllers: [BusinessCuitController],
   providers: [ArcaWsaa, ArcaPadronClient, ArcaA13Client, BusinessCuitService],
-  exports: [BusinessCuitService, ArcaA13Client],
+  // ArcaPadronClient: also for a supplier made from its first invoice (purchases, plan v2 stage B).
+  exports: [BusinessCuitService, ArcaA13Client, ArcaPadronClient],
 })
 export class ArcaModule {}

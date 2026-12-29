@@ -14,11 +14,12 @@ import { DocumentReadingService } from './document-reading.service';
 import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { AiModule } from '../ai/ai.module';
+import { ArcaModule } from '../arca/arca.module';
 import { SupplierPriceListsController } from './supplier-price-lists.controller';
 import { SupplierPriceListsService } from './supplier-price-lists.service';
 
 @Module({
-  imports: [PrismaModule, BusinessContextModule, InventoryModule, AiModule],
+  imports: [PrismaModule, BusinessContextModule, InventoryModule, AiModule, ArcaModule],
   // OR-B4-052 (stage D1): the products of each supplier and the purchase suggestion.
   // D-PROC-05 / D-PROC-20: supplier documents and what is owed; first, so `compras/a-pagar` is
   // matched before `compras/:id`.

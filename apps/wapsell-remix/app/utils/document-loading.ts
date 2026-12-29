@@ -574,6 +574,28 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
   };
 }
 
+/** Plan v2 stage B: an issuer CUIT that is not a supplier yet, to make it from the invoice. */
+export interface SupplierToMake {
+  cuit: string;
+  nombre: string;
+}
+
+/** Plan v2 stage B: the supplier the QR or the photo names and the Business does not have yet. */
+export function supplierToMake(reading: QrReading | DocumentReading): SupplierToMake | null {
+  if (reading.proveedor) return null;
+  const e = reading.encabezado;
+  if (!e) return null;
+  if ('cuitEmisor' in e) return e.cuitEmisor ? { cuit: e.cuitEmisor, nombre: e.nombreEmisor ?? '' } : null;
+  return e.cuit ? { cuit: e.cuit, nombre: '' } : null;
+}
+
+/** Plan v2 stage B: what the API answers for a supplier made from its invoice. */
+export interface SupplierMade {
+  proveedor: { id: string; nombre: string; activo: boolean };
+  creado: boolean;
+  avisos: string[];
+}
+
 /** D-DOC-05: what the person needs to know about the header read from the photo, or null. */
 export function readingWarnings(header: DraftHeader, reading: DocumentReading): string | null {
   const e = reading.encabezado;
@@ -582,7 +604,7 @@ export function readingWarnings(header: DraftHeader, reading: DocumentReading): 
     if (reading.proveedor && !reading.proveedor.activo) {
       warnings.push(`El proveedor ${reading.proveedor.nombre} está dado de baja: activalo en Proveedores o elegí otro.`);
     } else if (e.cuitEmisor) {
-      warnings.push(`El CUIT ${e.cuitEmisor} no está en tus proveedores: agregalo en Proveedores con ese CUIT, o elegí el proveedor a mano.`);
+      warnings.push(`El CUIT ${e.cuitEmisor} no está en tus proveedores: tocá «Crear proveedor», o elegilo a mano.`);
     } else if (reading.parecidos?.length) {
       warnings.push(`No se ve el CUIT del proveedor. ¿Es ${reading.parecidos.map((p) => p.nombre).join(' o ')}? Elegilo arriba.`);
     } else {

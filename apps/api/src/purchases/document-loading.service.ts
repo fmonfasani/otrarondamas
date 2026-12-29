@@ -10,13 +10,18 @@ import { recordAudit } from '../auditoria/audit-catalog';
 import { argentinaDay } from '../sales/sale-daily-counters';
 import { resolveCode } from '../catalog/code-resolver';
 import { classifyCode } from '../catalog/product-identifiers';
-import { normalizeCuit } from './cuit';
+import { isValidCuit, normalizeCuit } from './cuit';
+import { ArcaPadronClient } from '../arca/arca-padron.client';
 import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
 import { SupplierDocumentsService } from './supplier-documents.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { documentLabel } from './supplier-documents';
-import type { LoadSupplierDocumentDto, MatchLineDto } from './dto/load-supplier-document.dto';
+import type {
+  LoadSupplierDocumentDto,
+  MatchLineDto,
+  SupplierFromDocumentDto,
+} from './dto/load-supplier-document.dto';
 
 const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
 const money = (value: Prisma.Decimal) => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -129,7 +134,73 @@ export class DocumentLoadingService {
     private readonly purchases: PurchasesService,
     private readonly documents: SupplierDocumentsService,
     private readonly formats: SupplierQuantityFormatService,
+    private readonly padron: ArcaPadronClient,
   ) {}
+
+  /**
+   * Plan v2 stage B: the first invoice of an unknown supplier makes it, from the issuer's CUIT.
+   * ARCA's register (ws_sr_constancia_inscripcion) gives the name, the fiscal address and the IVA
+   * condition when it answers; otherwise the name read on the document is used and the person is
+   * told to check it. Nothing is refused for what ARCA says (owner's ruling: nothing is blocked):
+   * it comes back as warnings. A supplier with that CUIT already there is returned as it is.
+   */
+  async supplierFromDocument(companyId: string, dto: SupplierFromDocumentDto, userId: string) {
+    const cuit = normalizeCuit(dto.cuit);
+    if (!isValidCuit(cuit)) {
+      throw new BadRequestException('El CUIT no es válido: revisá el dígito verificador.');
+    }
+    const db = this.prismaFactory.forCompany(companyId);
+    const business = await db.empresa.findUnique({
+      where: { id: companyId },
+      select: { cuit: true },
+    });
+    // BR-DOC-001: the Business's own CUIT is the receiver, never a supplier.
+    if (business?.cuit && normalizeCuit(business.cuit) === cuit) {
+      throw new BadRequestException({
+        message: 'Ese es el CUIT del negocio, no el del proveedor.',
+        code: 'DOC_CUIT_PROPIO',
+      });
+    }
+    const view = { id: true, nombre: true, activo: true } as const;
+    const existing = await db.proveedor.findFirst({ where: { cuit }, select: view });
+    if (existing) return { proveedor: existing, creado: false, arca: null, avisos: [] };
+
+    const arca = await this.padron.lookup(cuit);
+    const found = arca.kind === 'found' ? arca : null;
+    const nombre = found?.name ?? dto.nombre?.trim() ?? '';
+    if (!nombre) {
+      throw new BadRequestException({
+        message: 'No pudimos saber el nombre del proveedor: escribilo.',
+        code: 'DOC_PROVEEDOR_SIN_NOMBRE',
+      });
+    }
+    const avisos: string[] = [];
+    if (arca.kind === 'unavailable') {
+      avisos.push(`No pudimos consultar ARCA (${arca.reason}): revisá los datos del proveedor.`);
+    } else if (arca.kind === 'missing') {
+      avisos.push('ARCA no tiene ese CUIT: revisá que esté bien leído.');
+    } else if (arca.kind === 'blocked') {
+      avisos.push(`ARCA dice: ${arca.reasons.join(' ')}`);
+    } else if (!arca.active) {
+      avisos.push(`En ARCA el CUIT figura ${arca.state.toLowerCase() || 'inactivo'}.`);
+    }
+    const created = await this.purchases.createSupplier(
+      companyId,
+      {
+        nombre: nombre.slice(0, 120),
+        cuit,
+        ...(found?.domicilio ? { direccion: found.domicilio } : {}),
+        ...(found?.condicionIva ? { condicionIva: found.condicionIva } : {}),
+      },
+      userId,
+    );
+    return {
+      proveedor: { id: created.id, nombre: created.nombre, activo: created.activo },
+      creado: true,
+      arca: arca.kind,
+      avisos,
+    };
+  }
 
   /**
    * DOC-V02: what the ARCA QR says, which supplier issued it (by CUIT, never the business's own:
