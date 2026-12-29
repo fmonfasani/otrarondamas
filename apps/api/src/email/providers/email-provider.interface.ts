@@ -12,6 +12,10 @@ export interface SendEmailOptions {
   from?: string;
   replyTo?: string;
   metadata?: Record<string, string>;
+  /** SSD-MAIL-001: copies, plain-text body and threading headers (In-Reply-To, References). */
+  cc?: string[];
+  text?: string;
+  headers?: Record<string, string>;
 }
 
 export interface EmailProviderResponse {

@@ -9,6 +9,7 @@ const SECTIONS: Array<[string, string]> = [
   ['/uso', 'Uso de funciones'],
   ['/negocios', 'Negocios'],
   ['/reportes', 'Reportes'],
+  ['/correo', 'Correo'],
   ['/desarrollo', 'Gestión de Desarrollo'],
   ['/auditoria', 'Auditoría'],
   ['/diseno', 'Diseño'],

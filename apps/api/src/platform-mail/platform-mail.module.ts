@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../prisma/prisma.module';
+import { PlatformMailWebhookController } from './platform-mail-webhook.controller';
+import { PlatformMailController } from './platform-mail.controller';
+import { PlatformMailService } from './platform-mail.service';
+import { PlatformMailIngestService } from './platform-mail-ingest.service';
+import { PlatformMailFetcher } from './platform-mail-fetcher';
+import { ResendReceivingClient } from './resend-receiving.client';
+import { ResendProvider } from '../email/providers/resend.provider';
+
+/**
+ * SSD-MAIL-001 (D-MAIL-01..08 A, Owner 2026-12-29) — the platform's own mail, for Wapsell's
+ * owner only: receiving through Resend. Separate from `email/`, which sends a business's mail and
+ * keeps it per business (EmailLog); nothing here ever carries a business (BR-MAIL-005).
+ */
+@Module({
+  imports: [PrismaModule],
+  controllers: [PlatformMailWebhookController, PlatformMailController],
+  providers: [
+    PlatformMailIngestService,
+    PlatformMailFetcher,
+    ResendReceivingClient,
+    PlatformMailService,
+    ResendProvider,
+  ],
+  exports: [PlatformMailFetcher],
+})
+export class PlatformMailModule {}

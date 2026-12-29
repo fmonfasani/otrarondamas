@@ -185,6 +185,30 @@ export function keptCost(
   return Math.round(kept * 10000) / 10000;
 }
 
+/** Plan v2 stage C (Owner, 2026-12-29: «sí, un 30% (editable)»): the default markup over cost. */
+export const DEFAULT_MARKUP = 30;
+
+/**
+ * Plan v2 stage C: a sale price for a product made from the document when none is typed: the
+ * cost with IVA (what a shelf price carries, under either IVA rule) plus the markup, to 2 decimals.
+ * The product stays in «Nuevos para revisar», so the price is checked later.
+ */
+export function suggestedPrice(
+  line: Pick<DraftLine, 'costo' | 'alicuota'>,
+  withoutIva: boolean,
+  internalTax = 0,
+  markup = DEFAULT_MARKUP,
+): number | null {
+  const withIva = keptCost(line, withoutIva, 'CON_IVA', internalTax);
+  if (withIva === null || withIva <= 0 || !Number.isFinite(markup) || markup < 0) return null;
+  return Math.round(withIva * (1 + markup / 100) * 100) / 100;
+}
+
+/** Plan v2 stage C: the lines that still have no product but say what it is. */
+export function linesWithoutProduct(lines: ReadonlyArray<DraftLine>): DraftLine[] {
+  return lines.filter((l) => !l.productoId && (l.descripcion.trim() || l.codigo.trim()));
+}
+
 const typedNumber = (value: string | undefined) => {
   const n = parseArsNumber(value ?? '');
   return n === null || Number.isNaN(n) ? null : n;

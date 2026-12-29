@@ -47,6 +47,13 @@ export type DocumentLoadingAnswer =
   | { ok: true; intent: 'combo'; linea: string; combo: MatchedCombo }
   | { ok: true; intent: 'comboBorrado'; comboId: string }
   | { ok: true; intent: 'formato'; proveedorId: string; formato: SupplierFormat | null }
+  | {
+      ok: true;
+      intent: 'createMany';
+      creados: Array<{ linea: string; producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>;
+      errores: Array<{ linea: string; nombre: string; message: string }>;
+      categoriaNueva?: string;
+    }
   | ({ ok: true; intent: 'supplier' } & SupplierMade)
   | { ok: false; message: string; code?: string };
 
@@ -172,6 +179,60 @@ async function createProduct(token: string, form: Form): Promise<Answer> {
   };
 }
 
+/** Plan v2 stage C: one product made from the document, as the quick create (SSD-CAT-ALTA-001) does. */
+type ManyItem = { linea: string; nombre: string; costo: string; precio: string; clave: string };
+
+/**
+ * Plan v2 stage C: every line without a product made at once, in one category, unpublished and
+ * waiting in «Nuevos para revisar» to complete its code, photo and price later. One that fails is
+ * told and the rest are made.
+ */
+async function createMany(token: string, form: Form): Promise<Answer> {
+  let items: ManyItem[];
+  try {
+    items = JSON.parse(text(form, 'productos')) as ManyItem[];
+  } catch {
+    return { ok: false, message: 'No pudimos leer los renglones. Probá de nuevo.', status: 400 };
+  }
+  if (!Array.isArray(items) || items.length === 0 || items.length > 120) {
+    return { ok: false, message: 'No hay renglones para crear.', status: 400 };
+  }
+  const made = await newCategory(token, form);
+  const subfamiliaId = made?.subfamiliaId ?? text(form, 'subfamiliaId');
+  const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
+  const creados: Extract<DocumentLoadingAnswer, { intent: 'createMany' }>['creados'] = [];
+  const errores: Extract<DocumentLoadingAnswer, { intent: 'createMany' }>['errores'] = [];
+  for (const item of items) {
+    const built = quickCreatePayload(
+      {
+        claveIdempotencia: String(item.clave ?? ''),
+        nombre: String(item.nombre ?? ''),
+        subfamiliaId,
+        unidadBase: 'UNIDAD',
+        costo: String(item.costo ?? ''),
+        precioMinorista: String(item.precio ?? ''),
+        crearQr: 'false',
+      },
+      hierarchy,
+    );
+    if (!built.ok) {
+      errores.push({ linea: String(item.linea), nombre: String(item.nombre ?? ''), message: built.message });
+      continue;
+    }
+    try {
+      const product = await apiRequest<{ producto: Extract<DocumentLoadingAnswer, { intent: 'create' }>['producto'] }>(token, QUICK_CREATE_PATH, {
+        method: 'POST',
+        body: JSON.stringify({ ...built.body, desdeDocumento: true, controlaVencimiento: false }),
+      });
+      creados.push({ linea: String(item.linea), producto: product.producto });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      errores.push({ linea: String(item.linea), nombre: String(item.nombre ?? ''), message: error.message });
+    }
+  }
+  return { ok: true, intent: 'createMany', creados, errores, ...(made ? { categoriaNueva: made.nombre } : {}) };
+}
+
 /** DOC-V04 «Listo»: the product leaves «Nuevos para revisar». */
 async function markReviewed(token: string, form: Form): Promise<Answer> {
   const id = text(form, 'productoId');
@@ -288,6 +349,7 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   combo: saveCombo,
   comboBorrado: deleteCombo,
   formato: supplierFormat,
+  createMany,
   supplier: makeSupplier,
 };
 
