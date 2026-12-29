@@ -53,6 +53,20 @@ const header: DraftHeader = {
 const line = (key: number, patch: Partial<ReturnType<typeof emptyLine>>) => ({ ...emptyLine(key), ...patch });
 
 describe('SSD-PROC-DOC-001 E1 — carga de documentos en el panel', () => {
+  it('plan v2 stage D: the printed description goes with the line to be learned; a combo part does not', () => {
+    const parsed = loadBodyFrom(
+      header,
+      [
+        line(0, { productoId: 'p1', descripcion: ' Gaseosa Cola 2,25 ', cantidad: '1', costo: '10' }),
+        line(1, { productoId: 'p2', descripcion: 'Takis', deCombo: 'CMB-7', cantidad: '1', costo: '10' }),
+      ],
+      () => false,
+    );
+    const sent = (parsed as unknown as { body: { renglones: Array<Record<string, unknown>> } }).body.renglones;
+    expect(sent[0]).toMatchObject({ descripcionProveedor: 'Gaseosa Cola 2,25' });
+    expect(sent[1]).not.toHaveProperty('descripcionProveedor');
+  });
+
   it('values what did not arrive at cost; a blank «Llegó» is all of it (D-DOC-08)', () => {
     const lines = [
       line(0, { cantidad: '10', costo: '60', recibido: '' }),

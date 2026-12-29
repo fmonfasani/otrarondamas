@@ -327,6 +327,7 @@ export function SupplierDocumentLoader({
           productoId: found?.id ?? line.productoId,
           costo: line.costo || (found ? plain(found.costo) : ''),
           via: result.via,
+          aviso: result.aviso ?? null,
           sugerencias: found ? [] : result.sugerencias,
         },
         ];
@@ -982,7 +983,7 @@ export function SupplierDocumentLoader({
                           value={line.productoId}
                           onChange={(e) => {
                             const picked = product(e.target.value);
-                            setLine(line.key, { productoId: e.target.value, via: null, sugerencias: [], costo: line.costo || (picked ? plain(picked.costo) : '') });
+                            setLine(line.key, { productoId: e.target.value, via: null, aviso: null, sugerencias: [], costo: line.costo || (picked ? plain(picked.costo) : '') });
                           }}
                         >
                           <option value="">Sin elegir</option>
@@ -992,6 +993,8 @@ export function SupplierDocumentLoader({
                         </select>
                         {line.via === 'CODIGO_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su código</span>}
                         {line.via === 'CODIGO_BARRAS' && <span className="ws-pill ws-pill--success">Por código de barras</span>}
+                        {line.via === 'DESCRIPCION_PROVEEDOR' && <span className="ws-pill ws-pill--success">Por su descripción</span>}
+                        {line.aviso && <span className="ws-pill ws-pill--warning" role="note">{line.aviso}</span>}
                         {line.deCombo && (
                           <span className="ws-pill">
                             Del combo {line.deCombo}

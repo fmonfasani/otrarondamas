@@ -34,6 +34,13 @@ export class LoadDocumentLineDto {
   @Length(1, 60)
   codigoProveedor?: string;
 
+  /** Plan v2 stage D: the description as printed; learned to match a document without codes. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 200)
+  descripcionProveedor?: string;
+
   /** Invoiced, in base units. */
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0.0001)
