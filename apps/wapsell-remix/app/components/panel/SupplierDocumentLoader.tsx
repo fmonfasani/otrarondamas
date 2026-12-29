@@ -48,6 +48,7 @@ import {
 import { activeSuppliers, purchaseNumberLabel, type Purchase, type RecentDocument, type Supplier } from '~/utils/inventory';
 import type { DocumentLoadingAnswer } from '~/routes/_business.panel.compras_.documentos_.carga';
 import { DocumentAiReader } from './DocumentAiReader';
+import { FiscalFootEditor } from './FiscalFootEditor';
 import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
 
@@ -858,6 +859,7 @@ export function SupplierDocumentLoader({
                 <input value={header.percepciones} onChange={(e) => set({ percepciones: e.target.value })} inputMode="decimal" placeholder="0,00" />
               </span>
             </label>
+            <FiscalFootEditor value={header.pie} onChange={(pie) => set({ pie })} perceptionsTotal={perceptions} />
             </>
             )}
           </div>

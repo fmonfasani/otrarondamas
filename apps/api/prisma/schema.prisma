@@ -712,6 +712,8 @@ model Empresa {
   ImportacionListaProveedor ImportacionListaProveedor[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
   DocumentoProveedorCompra DocumentoProveedorCompra[]
+  DocumentoProveedorIva     DocumentoProveedorIva[]
+  DocumentoProveedorPercepcion DocumentoProveedorPercepcion[]
   LecturaIA               LecturaIA[]
   ComboProveedor          ComboProveedor[]
   ComboProveedorComponente ComboProveedorComponente[]
@@ -4205,6 +4207,9 @@ model DocumentoProveedor {
   impuestosInternos        Decimal                    @default(0) @db.Decimal(18, 2)
   /// IVA, IIBB and other perceptions: part of the debt, not of the cost of the goods.
   percepciones             Decimal                    @default(0) @db.Decimal(18, 2)
+  /// Plan v2 stage E: the untaxed («no gravado») and exempt amounts of the foot.
+  netoNoGravado            Decimal                    @default(0) @db.Decimal(18, 2)
+  exento                   Decimal                    @default(0) @db.Decimal(18, 2)
   /// Why the amount differs from what was received (D-PROC-05).
   motivo                   String?
   notas                    String?
@@ -4215,9 +4220,52 @@ model DocumentoProveedor {
   Usuario                  Usuario                    @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DocumentoProveedorCompra  DocumentoProveedorCompra[]
   DocumentoProveedorAdjunto DocumentoProveedorAdjunto[]
+  DocumentoProveedorIva     DocumentoProveedorIva[]
+  DocumentoProveedorPercepcion DocumentoProveedorPercepcion[]
 
   @@unique([businessId, id])
   @@unique([businessId, proveedorId, tipo, letra, puntoVenta, numero])
+}
+
+/// Plan v2 stage E (SPEC-ACC-001 §37.3): one IVA rate of a supplier document's foot.
+model DocumentoProveedorIva {
+  id                 String             @id @default(uuid())
+  businessId         String
+  documentoId        String
+  /// The IVA rate in percent (21, 10.5, 27…).
+  alicuotaPorcentaje Decimal            @db.Decimal(5, 2)
+  neto               Decimal            @db.Decimal(18, 2)
+  iva                Decimal            @db.Decimal(18, 2)
+  createdAt          DateTime           @default(now())
+  Empresa            Empresa            @relation(fields: [businessId], references: [id])
+  DocumentoProveedor DocumentoProveedor @relation(fields: [businessId, documentoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([documentoId, alicuotaPorcentaje])
+}
+
+enum TipoPercepcion {
+  IVA
+  IIBB
+  GANANCIAS
+  OTRA
+}
+
+/// Plan v2 stage E (SPEC-ACC-001 §37.3): one perception of a supplier document, by kind.
+model DocumentoProveedorPercepcion {
+  id                 String             @id @default(uuid())
+  businessId         String
+  documentoId        String
+  tipo               TipoPercepcion
+  /// The IIBB jurisdiction when printed («Buenos Aires», «CABA»).
+  jurisdiccion       String?
+  importe            Decimal            @db.Decimal(18, 2)
+  createdAt          DateTime           @default(now())
+  Empresa            Empresa            @relation(fields: [businessId], references: [id])
+  DocumentoProveedor DocumentoProveedor @relation(fields: [businessId, documentoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([documentoId])
 }
 
 /// D-DOC-12: the photo of a supplier document (one per sheet), kept private, never published.

@@ -14,7 +14,7 @@ import { isValidCuit, normalizeCuit, receiverStatus } from './cuit';
 import { ArcaPadronClient } from '../arca/arca-padron.client';
 import { parseArcaQr } from './arca-qr';
 import { PurchasesService } from './purchases.service';
-import { SupplierDocumentsService } from './supplier-documents.service';
+import { fiscalFoot, SupplierDocumentsService } from './supplier-documents.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { documentLabel } from './supplier-documents';
 import type {
@@ -685,10 +685,11 @@ export class DocumentLoadingService {
         ? null
         : `No llegó mercadería por $${faltante.toFixed(2)}`;
       // Perceptions are owed with the document but are no goods' cost: they explain the difference.
-      const perceptionReason = dto.percepciones
-        ? `Percepciones por $${money(D(dto.percepciones)).toFixed(2)}`
+      const perceptions = fiscalFoot(dto).percepciones;
+      const perceptionReason = perceptions.greaterThan(0)
+        ? `Percepciones por $${money(perceptions).toFixed(2)}`
         : null;
-      const netReason = ivaReason(lines, applied, dto.percepciones ?? 0);
+      const netReason = ivaReason(lines, applied, perceptions.toNumber());
       const document = await this.documents.createWithin(
         tx,
         companyId,
@@ -705,6 +706,10 @@ export class DocumentLoadingService {
           caeVencimiento: dto.caeVencimiento,
           impuestosInternos: dto.impuestosInternos,
           percepciones: dto.percepciones,
+          ivas: dto.ivas,
+          netoNoGravado: dto.netoNoGravado,
+          exento: dto.exento,
+          percepcionesDetalle: dto.percepcionesDetalle,
           sinAutorizacion: dto.sinAutorizacion,
           motivo:
             [shortageReason, netReason, perceptionReason, dto.motivo].filter(Boolean).join('. ') ||
