@@ -19,7 +19,7 @@
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-29 | AS-IS de código y DNS, opciones comparadas, decisiones D-MAIL-01..08 pendientes |
-| 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
+| 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. El Owner elige `business.wapsell.com` como subdominio que recibe (`PLATFORM_MAIL_DOMAIN`) |
 
 ---
 
@@ -105,7 +105,7 @@ sequenceDiagram
   participant DB as PostgreSQL
   participant W as Tarea en segundo plano
   participant UI as Plataforma · Correo
-  Ext->>R: Correo a fede@<subdominio>.wapsell.com
+  Ext->>R: Correo a fede@business.wapsell.com
   R->>API: POST /platform-mail/webhook (email.received, solo metadatos)
   API->>API: Verifica firma Svix con el cuerpo crudo
   API->>DB: Guarda aviso (idempotente por email_id), estado RECIBIDO
@@ -228,10 +228,20 @@ Si el Owner igual quiere un servidor propio (opción C de D-MAIL-01), la sugeren
 
 Los eventos de Process Intelligence (§5.6) quedan para cuando exista el outbox de D2; mientras tanto, solo auditoría. Los tres PRs están en borrador y ninguno está mergeado: nada de esto está en producción.
 
-Configuración nueva (todas opcionales; sin ellas la función queda apagada): `PLATFORM_MAIL_DOMAIN` (dominio que recibe), `RESEND_INBOUND_WEBHOOK_SECRET` (firma del webhook) y `PLATFORM_MAIL_STORAGE_DIR` (carpeta de adjuntos).
+Configuración nueva (todas opcionales; sin ellas la función queda apagada): `PLATFORM_MAIL_DOMAIN` (dominio que recibe: `business.wapsell.com`), `RESEND_INBOUND_WEBHOOK_SECRET` (firma del webhook) y `PLATFORM_MAIL_STORAGE_DIR` (carpeta de adjuntos).
 | Fuera del repo (Owner) | Alta de recepción en Resend; registro MX del subdominio en Namecheap; secreto del webhook en el servidor | D-MAIL-02; lo hace el Owner o se pide su sí explícito |
 
 Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
+
+### 7.1 Subdominio elegido: `business.wapsell.com` (DNS público 2026-12-29)
+
+| Registro | Hoy | Para recibir |
+|---|---|---|
+| A | `89.167.96.239` (el servidor de Hetzner) | Se queda como está: un MX convive con un A |
+| CNAME | No tiene | Bien: un CNAME no podría convivir con el MX |
+| MX | No tiene | Agregar el que indique Resend al activar la recepción |
+
+Los buzones quedan como `<usuario>@business.wapsell.com`. Para enviar, Resend tiene que tener verificado `business.wapsell.com` (sus registros de envío), además de `wapsell.com`.
 
 ## 8. Riesgos
 
@@ -249,7 +259,7 @@ Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
 | ID | Pregunta | A | B | C | Sugerida y estado |
 |---|---|---|---|---|---|
 | D-MAIL-01 | ¿Cómo se arma el buzón? | Recibir con Resend, bandeja en Plataforma | Buzón en un proveedor (Migadu, Zoho Lite, Workspace) y Wapsell lo lee por IMAP/SMTP | Servidor propio (en otra máquina, no la de producción) | **A** — **APROBADA 2026-12-29** |
-| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio nuevo (p. ej. `equipo.wapsell.com`); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione — **APROBADA 2026-12-29** |
+| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio (el Owner eligió `business.wapsell.com` el 2026-12-29); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione — **APROBADA 2026-12-29** |
 | D-MAIL-03 | ¿Qué pasa con lo que llega a una dirección sin buzón? | Se descarta y se registra solo remitente, destinatario y fecha | Se guarda en «Sin destinatario» | Todo entra a la bandeja del Owner | **A** — **APROBADA 2026-12-29** |
 | D-MAIL-04 | ¿Desde qué remitente salen las respuestas? | La misma dirección del buzón, por Resend | Otro subdominio solo para correo personal, separado del transaccional | Respuestas por el proveedor de B | **A** — **APROBADA 2026-12-29** |
 | D-MAIL-05 | ¿Dónde se guardan cuerpo y adjuntos? | Cuerpo en PostgreSQL; adjuntos en el disco del servidor como las fotos de perfil (A11) | Solo metadatos; el cuerpo se pide a Resend cada vez (depende de cuánto lo guarde Resend, sin verificar) | Todo en almacenamiento de objetos (S3 o compatible) | **A** — **APROBADA 2026-12-29** |
