@@ -4470,12 +4470,17 @@ enum CorreoPlataformaSentido {
   SALIENTE
 }
 
-/// RECIBIDO: Resend said it arrived (metadata only); LISTO: body and attachments are here;
-/// ERROR: they could not be fetched after every retry.
+/// RECIBIDO: Resend said it arrived (metadata only); LISTO: body and attachments are here, or
+/// the mail went out; ERROR: they could not be fetched after every retry.
+/// Outgoing only (v0.5): BORRADOR, a draft; PROGRAMADO, waiting for `programadoPara` (also the
+/// few seconds to undo a send); ENVIANDO, the sweep took it and is sending it.
 enum CorreoPlataformaEstado {
   RECIBIDO
   LISTO
   ERROR
+  BORRADOR
+  PROGRAMADO
+  ENVIANDO
 }
 
 /// SSD-MAIL-001 §5.2 — one mail of a platform mailbox, received or sent.
@@ -4505,6 +4510,8 @@ model CorreoPlataformaMensaje {
   intentos         Int                     @default(0)
   proximoIntento   DateTime?
   errorMensaje     String?
+  /// When a scheduled (or just sent, still undoable) mail goes out.
+  programadoPara   DateTime?
   recibidoEn       DateTime                @default(now())
   leidoEn          DateTime?
   archivadoEn      DateTime?
@@ -4518,6 +4525,7 @@ model CorreoPlataformaMensaje {
   @@index([buzonId, archivadoEn, recibidoEn])
   @@index([hiloId])
   @@index([estado, proximoIntento])
+  @@index([estado, programadoPara])
 }
 
 /// SSD-MAIL-001 §5.2 — a file of a platform mail. `ruta` is null when it could not be stored.

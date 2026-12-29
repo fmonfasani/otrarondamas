@@ -1,12 +1,13 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
 import { MailEditor } from '~/components/platform/MailEditor';
+import { UndoSendBanner } from '~/components/platform/MailSendControls';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { MAIL_TABS, inboxQuery, mailTabOf, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
+import { MAIL_TABS, inboxQuery, mailTabOf, opensInEditor, threadNote, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -58,8 +59,18 @@ export async function action({ request }: ActionFunctionArgs) {
 const EMPTY: Record<MailTab, string> = {
   entrada: 'Todavía no llegó ningún correo.',
   enviados: 'Todavía no enviaste ningún correo.',
+  borradores: 'No tenés borradores.',
+  programados: 'No hay correos programados.',
   archivo: 'No hay correos archivados.',
 };
+
+/** What a redirect after keeping, scheduling or deleting a mail tells. */
+const NOTICES: [string, string][] = [
+  ['guardado', 'Listo, quedó en Borradores.'],
+  ['programado', 'Listo, quedó programado. Sale solo a la hora que elegiste.'],
+  ['eliminado', 'Listo, borramos el borrador.'],
+  ['tarde', 'Ya había salido: no se pudo deshacer.'],
+];
 
 const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-4 sm:p-5';
 const soft = 'text-sm text-[color:var(--text-secondary)]';
@@ -87,6 +98,13 @@ export default function PlatformMail() {
           </Link>
         </div>
       ) : null}
+
+      <UndoSendBanner />
+      {NOTICES.filter(([key]) => params.get(key) === '1').map(([key, text]) => (
+        <output key={key} className={`block ${key === 'tarde' ? 'text-[color:var(--status-danger-strong)]' : 'text-[color:var(--status-success-strong)]'}`}>
+          {text}
+        </output>
+      ))}
 
       {buzones.length > 0 ? (
         <details className={card}>
@@ -165,18 +183,15 @@ export default function PlatformMail() {
       {hilos.length === 0 ? <p className={soft}>{EMPTY[tab]}</p> : null}
       <ul className="grid gap-2">
         {hilos.map((hilo) => (
-          <li key={`${hilo.buzonId}|${hilo.hiloId}`}>
-            <Link to={`/${lang}/platform-admin/correo/${hilo.mensajeId}`} className={`${card} flex flex-wrap items-baseline gap-x-3 gap-y-1 ${hilo.noLeidos ? 'font-semibold' : ''}`}>
+          <li key={`${hilo.buzonId}|${hilo.mensajeId}`}>
+            <Link
+              to={opensInEditor(tab) ? `/${lang}/platform-admin/correo/nuevo?borrador=${hilo.mensajeId}` : `/${lang}/platform-admin/correo/${hilo.mensajeId}`}
+              className={`${card} flex flex-wrap items-baseline gap-x-3 gap-y-1 ${hilo.noLeidos ? 'font-semibold' : ''}`}
+            >
               <span className="min-w-0 flex-1 truncate">{hilo.asunto || '(sin asunto)'}</span>
-              <span className={soft}>{tab === 'enviados' ? `Para ${(hilo.para ?? []).join(', ')}` : hilo.de}</span>
+              <span className={soft}>{tab === 'entrada' || tab === 'archivo' ? hilo.de : `Para ${(hilo.para ?? []).join(', ') || '(sin destinatario)'}`}</span>
               <span className={soft}>{formatDateTime(hilo.ultimo)}</span>
-              <span className="w-full text-xs text-[color:var(--text-secondary)]">
-                {hilo.cantidad > 1 ? `${hilo.cantidad} correos` : '1 correo'}
-                {hilo.noLeidos ? ` · ${hilo.noLeidos} sin leer` : ''}
-                {hilo.conAdjuntos ? ' · con adjuntos' : ''}
-                {hilo.estado === 'RECIBIDO' ? ' · trayendo el contenido' : ''}
-                {hilo.estado === 'ERROR' ? ' · no se pudo traer el contenido' : ''}
-              </span>
+              <span className={`w-full text-xs ${hilo.errorMensaje ? 'text-[color:var(--status-danger-strong)]' : 'text-[color:var(--text-secondary)]'}`}>{threadNote(hilo, formatDateTime)}</span>
             </Link>
           </li>
         ))}

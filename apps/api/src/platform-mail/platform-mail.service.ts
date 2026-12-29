@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ResendProvider } from '../email/providers/resend.provider';
 import {
@@ -36,7 +37,8 @@ type Outgoing = {
   buzonId: string;
   hiloId: string;
   from: string;
-  to: string;
+  /** Null only in a draft that does not say yet who it is for. */
+  to: string | null;
   cc: string[];
   cco: string[];
   asunto: string;
@@ -47,6 +49,60 @@ type Outgoing = {
 
 /** What the editor sends: the formatted body, the plain text, or both. */
 export type MailBody = { cuerpo?: string; html?: string };
+
+/**
+ * enviar: goes out after the seconds to undo it; borrador: kept as a draft; programar: goes out at
+ * `enviarEn`.
+ */
+export type SendMode = 'enviar' | 'borrador' | 'programar';
+export type SendOptions = { modo?: SendMode; enviarEn?: string };
+
+/** Seconds a sent mail waits before it goes out, so it can be undone. */
+export const UNDO_SECONDS = 10;
+
+/** How far ahead a mail can be scheduled. */
+const SCHEDULE_MAX_DAYS = 365;
+
+/** A mail taken to be sent and not finished after this long is given back as a draft. */
+const SENDING_STUCK_MS = 10 * 60_000;
+
+/** How many due mails one sweep sends. */
+const SWEEP_BATCH = 20;
+
+/** What a mailbox's folders show: mails that came in or went out, not drafts or waiting ones. */
+const SHOWN = ['RECIBIDO', 'LISTO', 'ERROR'] as const;
+
+/** When a mail goes out for each way of sending it; null keeps it as a draft. */
+export function sendAt(options: SendOptions, now: Date): Date | null {
+  const modo = options.modo ?? 'enviar';
+  if (modo === 'borrador') return null;
+  if (modo === 'enviar') return new Date(now.getTime() + UNDO_SECONDS * 1000);
+  const at = options.enviarEn ? new Date(options.enviarEn) : null;
+  if (!at || Number.isNaN(at.getTime())) {
+    throw new BadRequestException('Elegí cuándo se envía.');
+  }
+  if (at.getTime() < now.getTime() + 60_000) {
+    throw new BadRequestException('Elegí un momento de por lo menos un minuto más adelante.');
+  }
+  if (at.getTime() > now.getTime() + SCHEDULE_MAX_DAYS * 86_400_000) {
+    throw new BadRequestException('Se puede programar hasta un año adelante.');
+  }
+  return at;
+}
+
+/** A draft keeps whatever was written so far; empty is fine. */
+function draftBody(input: MailBody): { html: string | null; texto: string | null } {
+  const html = input.html?.trim();
+  if (html) {
+    if (html.length > HTML_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+    const clean = cleanMailHtml(html);
+    return { html: clean, texto: mailHtmlToText(clean).slice(0, BODY_MAX) };
+  }
+  const texto = input.cuerpo?.trim();
+  if (!texto) return { html: null, texto: null };
+  if (texto.length > BODY_MAX) throw new BadRequestException('El mensaje es demasiado largo.');
+  return { html: textToHtml(texto), texto };
+}
 
 /** A body ready to go out: the HTML that is sent and kept, and its plain text. */
 export function mailBody(input: MailBody): { html: string; texto: string } {
@@ -74,14 +130,48 @@ function checkedAddresses(values: string[] | undefined): string[] {
   return [...new Set(out as string[])];
 }
 
+/** Para, CC and CCO as typed: checked, and nobody twice. Para may be empty only in a draft. */
+function recipients(input: { para?: string; cc?: string[]; cco?: string[] }) {
+  const typed = input.para?.trim();
+  const to = typed ? bareAddress(typed) : null;
+  if (typed && !to) throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
+  const cc = checkedAddresses(input.cc).filter((address) => address !== to);
+  const cco = checkedAddresses(input.cco).filter(
+    (address) => address !== to && !cc.includes(address),
+  );
+  return { to, cc, cco };
+}
+
 /** The local part of a new mailbox: letters, digits, dot, dash and underscore. */
 const LOCAL_PART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
 /** How many of the newest mails the inbox groups into threads. */
 const INBOX_WINDOW = 500;
 
-/** Recibidos: what came in; Enviados: what the administrator sent. Without it, both. */
-export type MailFolder = 'recibidos' | 'enviados';
+/**
+ * Recibidos: what came in; Enviados: what went out; Borradores: drafts; Programados: waiting to go
+ * out. Without it, what came in and went out.
+ */
+export type MailFolder = 'recibidos' | 'enviados' | 'borradores' | 'programados';
+
+/** The filter of each folder. */
+function folderWhere(carpeta: MailFolder | undefined) {
+  switch (carpeta) {
+    case 'recibidos':
+      return { sentido: 'ENTRANTE' as const };
+    case 'enviados':
+      return { sentido: 'SALIENTE' as const, estado: 'LISTO' as const };
+    case 'borradores':
+      return { estado: 'BORRADOR' as const };
+    case 'programados':
+      return { estado: { in: ['PROGRAMADO' as const, 'ENVIANDO' as const] } };
+    default:
+      return { estado: { in: [...SHOWN] } };
+  }
+}
+
+const isDraftFolder = (carpeta: MailFolder | undefined) =>
+  carpeta === 'borradores' || carpeta === 'programados';
 
 export type InboxFilter = {
   buzonId?: string;
@@ -104,6 +194,9 @@ export interface ThreadSummary {
   noLeidos: number;
   conAdjuntos: boolean;
   estado: string;
+  /** Borradores and Programados: when it goes out, and why it could not. */
+  programadoPara?: Date | null;
+  errorMensaje?: string | null;
 }
 
 type InboxRow = {
@@ -117,8 +210,29 @@ type InboxRow = {
   leidoEn: Date | null;
   sentido: string;
   estado: string;
+  programadoPara?: Date | null;
+  errorMensaje?: string | null;
   _count: { Adjuntos: number };
 };
+
+/** Drafts and waiting mails are listed one by one, each on its own. */
+export function singleMails(rows: InboxRow[]): ThreadSummary[] {
+  return rows.map((row) => ({
+    hiloId: row.hiloId,
+    mensajeId: row.id,
+    buzonId: row.buzonId,
+    asunto: row.asunto,
+    de: row.de,
+    para: Array.isArray(row.para) ? row.para.map(String) : [],
+    ultimo: row.recibidoEn,
+    cantidad: 1,
+    noLeidos: 0,
+    conAdjuntos: row._count.Adjuntos > 0,
+    estado: row.estado,
+    programadoPara: row.programadoPara ?? null,
+    errorMensaje: row.errorMensaje ?? null,
+  }));
+}
 
 /** Newest mails, already ordered newest first, folded into threads (newest thread first). */
 export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
@@ -233,17 +347,14 @@ export class PlatformMailService {
   /** The inbox (or the archive) of the administrator's mailboxes, as threads. */
   async inbox(usuarioId: string, filter: InboxFilter) {
     const q = filter.q?.trim();
+    const drafts = !filter.archivados && isDraftFolder(filter.carpeta);
     const rows = await this.prisma.correoPlataformaMensaje.findMany({
       where: {
         Buzon: { usuarioId },
         ...(filter.buzonId ? { buzonId: filter.buzonId } : {}),
-        archivadoEn: filter.archivados ? { not: null } : null,
-        ...(filter.carpeta
-          ? {
-              sentido:
-                filter.carpeta === 'enviados' ? ('SALIENTE' as const) : ('ENTRANTE' as const),
-            }
-          : {}),
+        // A draft stays in Borradores even when its thread was archived.
+        ...(drafts ? {} : { archivadoEn: filter.archivados ? { not: null } : null }),
+        ...folderWhere(filter.archivados ? undefined : filter.carpeta),
         ...(q
           ? {
               OR: [
@@ -253,7 +364,7 @@ export class PlatformMailService {
             }
           : {}),
       },
-      orderBy: { recibidoEn: 'desc' },
+      orderBy: drafts ? { updatedAt: 'desc' } : { recibidoEn: 'desc' },
       take: INBOX_WINDOW,
       select: {
         id: true,
@@ -266,17 +377,19 @@ export class PlatformMailService {
         leidoEn: true,
         sentido: true,
         estado: true,
+        programadoPara: true,
+        errorMensaje: true,
         _count: { select: { Adjuntos: true } },
       },
     });
-    return foldThreads(rows);
+    return drafts ? singleMails(rows) : foldThreads(rows);
   }
 
   /** A whole thread, oldest first. Opening it marks its received mails as read. */
   async thread(usuarioId: string, mensajeId: string) {
     const mail = await this.owned(usuarioId, mensajeId);
     const mails = await this.prisma.correoPlataformaMensaje.findMany({
-      where: { buzonId: mail.buzonId, hiloId: mail.hiloId },
+      where: { buzonId: mail.buzonId, hiloId: mail.hiloId, estado: { in: [...SHOWN] } },
       orderBy: { recibidoEn: 'asc' },
       select: {
         id: true,
@@ -366,10 +479,10 @@ export class PlatformMailService {
   async reply(
     usuarioId: string,
     mensajeId: string,
-    input: MailBody & { todos?: boolean; cco?: string[] },
+    input: MailBody & SendOptions & { todos?: boolean; cco?: string[] },
   ) {
     const mail = await this.prisma.correoPlataformaMensaje.findFirst({
-      where: { id: mensajeId, Buzon: { usuarioId, activo: true } },
+      where: { id: mensajeId, Buzon: { usuarioId, activo: true }, estado: { in: [...SHOWN] } },
       select: {
         buzonId: true,
         hiloId: true,
@@ -389,7 +502,7 @@ export class PlatformMailService {
     const to = mail.sentido === 'ENTRANTE' ? mail.de : para[0];
     if (!to) throw new BadRequestException('Ese correo no tiene a quién responder.');
     const everyone = input.todos ? [...para, ...bareAddresses(mail.cc)] : [];
-    return this.deliver(usuarioId, {
+    return this.queue(usuarioId, input, {
       buzonId: mail.buzonId,
       hiloId: mail.hiloId,
       from: own,
@@ -409,27 +522,23 @@ export class PlatformMailService {
   async compose(
     usuarioId: string,
     buzonId: string,
-    input: MailBody & { para: string; cc?: string[]; cco?: string[]; asunto: string },
+    input: MailBody &
+      SendOptions & { para?: string; cc?: string[]; cco?: string[]; asunto?: string },
   ) {
     const mailbox = await this.prisma.correoPlataformaBuzon.findFirst({
       where: { id: buzonId, usuarioId, activo: true },
       select: { id: true, direccion: true },
     });
     if (!mailbox) throw new NotFoundException('Ese buzón no existe.');
-    const to = bareAddress(input.para);
-    if (!to) throw new BadRequestException('Revisá las direcciones: alguna no es válida.');
-    const cc = checkedAddresses(input.cc).filter((address) => address !== to);
-    const cco = checkedAddresses(input.cco).filter(
-      (address) => address !== to && !cc.includes(address),
-    );
-    return this.deliver(usuarioId, {
+    const { to, cc, cco } = recipients(input);
+    return this.queue(usuarioId, input, {
       buzonId: mailbox.id,
       hiloId: `${mailbox.id}:${randomUUID()}`,
       from: mailbox.direccion,
       to,
       cc,
       cco,
-      asunto: input.asunto.trim(),
+      asunto: (input.asunto ?? '').trim(),
       body: input,
       inReplyTo: null,
       referencias: null,
@@ -437,56 +546,252 @@ export class PlatformMailService {
   }
 
   /**
-   * Sends through Resend and keeps the sent mail in its thread. Nothing is kept when Resend
-   * refuses it, so the inbox never shows a mail that did not go out.
+   * Keeps an outgoing mail: as a draft, scheduled, or sent (it waits UNDO_SECONDS and then the
+   * sweep sends it). A mail to go out must be complete; a draft may not be.
    */
-  private async deliver(usuarioId: string, out: Outgoing) {
-    const { html, texto } = mailBody(out.body);
-    if (1 + out.cc.length + out.cco.length > MAX_RECIPIENTS) {
-      throw new BadRequestException(`Podés mandarlo a ${MAX_RECIPIENTS} direcciones como máximo.`);
-    }
-    const headers = out.inReplyTo
-      ? { 'In-Reply-To': `<${out.inReplyTo}>`, References: out.referencias ?? `<${out.inReplyTo}>` }
-      : undefined;
-    const sent = await this.resend.send({
-      from: out.from,
-      to: out.to,
-      cc: out.cc,
-      bcc: out.cco,
-      subject: out.asunto,
-      html: mailDocumentHtml(html),
-      text: texto,
-      headers,
-    });
-    if (!sent.sent) {
-      throw new ServiceUnavailableException(
-        'No pudimos enviar el correo. Probá de nuevo en unos minutos.',
-      );
-    }
+  private async queue(usuarioId: string, options: SendOptions, out: Outgoing) {
     const now = new Date();
+    const programadoPara = sendAt(options, now);
+    const body = programadoPara ? this.checkComplete(out) : draftBody(out.body);
     const saved = await this.prisma.correoPlataformaMensaje.create({
       data: {
         buzonId: out.buzonId,
         sentido: 'SALIENTE',
-        estado: 'LISTO',
-        proveedorEmailId: sent.messageId || null,
+        estado: programadoPara ? 'PROGRAMADO' : 'BORRADOR',
+        programadoPara,
         inReplyTo: out.inReplyTo,
         referencias: out.referencias,
         hiloId: out.hiloId,
         de: out.from,
-        para: [out.to],
+        para: out.to ? [out.to] : [],
         cc: out.cc,
         cco: out.cco.length ? out.cco : undefined,
         asunto: out.asunto,
-        texto,
-        html,
+        texto: body.texto,
+        html: body.html,
         recibidoEn: now,
         leidoEn: now,
       },
+      select: { id: true, estado: true, programadoPara: true },
+    });
+    await this.auditQueued(usuarioId, options, saved.id);
+    return saved;
+  }
+
+  private async auditQueued(usuarioId: string, options: SendOptions, id: string) {
+    const modo = options.modo ?? 'enviar';
+    if (modo === 'enviar') return; // audited when it goes out (PLATFORM_MAIL_SEND)
+    const accion = modo === 'borrador' ? 'PLATFORM_MAIL_DRAFT_SAVE' : 'PLATFORM_MAIL_SCHEDULE';
+    await this.audit(usuarioId, accion, 'CorreoPlataformaMensaje', id);
+  }
+
+  /** What a mail needs to go out: someone to send it to, a body, and not too many recipients. */
+  private checkComplete(out: Outgoing) {
+    if (!out.to) throw new BadRequestException('Escribí para quién es.');
+    if (1 + out.cc.length + out.cco.length > MAX_RECIPIENTS) {
+      throw new BadRequestException(`Podés mandarlo a ${MAX_RECIPIENTS} direcciones como máximo.`);
+    }
+    return mailBody(out.body);
+  }
+
+  /** A draft or a scheduled mail of the administrator, to open it in the editor. */
+  async draft(usuarioId: string, mensajeId: string) {
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: {
+        id: mensajeId,
+        sentido: 'SALIENTE',
+        estado: { in: ['BORRADOR', 'PROGRAMADO'] },
+        Buzon: { usuarioId },
+      },
+      select: {
+        id: true,
+        buzonId: true,
+        estado: true,
+        para: true,
+        cc: true,
+        cco: true,
+        asunto: true,
+        html: true,
+        inReplyTo: true,
+        programadoPara: true,
+        errorMensaje: true,
+      },
+    });
+    if (!mail) throw new NotFoundException('Ese borrador no existe o ya se envió.');
+    return { ...mail, respuesta: mail.inReplyTo !== null };
+  }
+
+  /**
+   * Changes a draft or a scheduled mail and keeps it, schedules it or sends it. Taking it back to
+   * draft first means the sweep cannot send it while it changes; if it already went, it says so.
+   */
+  async updateDraft(
+    usuarioId: string,
+    mensajeId: string,
+    input: MailBody &
+      SendOptions & { para?: string; cc?: string[]; cco?: string[]; asunto?: string },
+  ) {
+    const taken = await this.prisma.correoPlataformaMensaje.updateMany({
+      where: {
+        id: mensajeId,
+        sentido: 'SALIENTE',
+        estado: { in: ['BORRADOR', 'PROGRAMADO'] },
+        Buzon: { usuarioId, activo: true },
+      },
+      data: { estado: 'BORRADOR', programadoPara: null },
+    });
+    if (taken.count !== 1) throw new NotFoundException('Ese borrador no existe o ya se envió.');
+    const { to, cc, cco } = recipients(input);
+    const out: Outgoing = {
+      buzonId: '',
+      hiloId: '',
+      from: '',
+      to,
+      cc,
+      cco,
+      asunto: (input.asunto ?? '').trim(),
+      body: input,
+      inReplyTo: null,
+      referencias: null,
+    };
+    const programadoPara = sendAt(input, new Date());
+    const body = programadoPara ? this.checkComplete(out) : draftBody(out.body);
+    const saved = await this.prisma.correoPlataformaMensaje.update({
+      where: { id: mensajeId },
+      data: {
+        estado: programadoPara ? 'PROGRAMADO' : 'BORRADOR',
+        programadoPara,
+        errorMensaje: null,
+        para: to ? [to] : [],
+        cc,
+        cco: cco.length ? cco : Prisma.DbNull,
+        asunto: out.asunto,
+        texto: body.texto,
+        html: body.html,
+      },
+      select: { id: true, estado: true, programadoPara: true },
+    });
+    await this.auditQueued(usuarioId, input, saved.id);
+    return saved;
+  }
+
+  /** Undo send, or stop a scheduled mail: it goes back to Borradores, if it did not go yet. */
+  async cancel(usuarioId: string, mensajeId: string) {
+    const stopped = await this.prisma.correoPlataformaMensaje.updateMany({
+      where: { id: mensajeId, estado: 'PROGRAMADO', Buzon: { usuarioId } },
+      data: { estado: 'BORRADOR', programadoPara: null },
+    });
+    if (stopped.count !== 1) {
+      throw new ConflictException('Ya salió: no se puede deshacer.');
+    }
+    await this.audit(usuarioId, 'PLATFORM_MAIL_SEND_CANCEL', 'CorreoPlataformaMensaje', mensajeId);
+    return { id: mensajeId, estado: 'BORRADOR' };
+  }
+
+  /** Throws a draft away. Only drafts: what went out stays. */
+  async deleteDraft(usuarioId: string, mensajeId: string) {
+    const removed = await this.prisma.correoPlataformaMensaje.deleteMany({
+      where: { id: mensajeId, estado: 'BORRADOR', Buzon: { usuarioId } },
+    });
+    if (removed.count !== 1) throw new NotFoundException('Ese borrador no existe.');
+    await this.audit(usuarioId, 'PLATFORM_MAIL_DRAFT_DELETE', 'CorreoPlataformaMensaje', mensajeId);
+    return { ok: true };
+  }
+
+  /**
+   * The sweep: sends the mails whose time came. Each one is taken first (PROGRAMADO → ENVIANDO),
+   * so two sweeps never send it twice and an undo after that moment says it already went. If
+   * Resend refuses it, it goes back to Borradores with the reason.
+   */
+  async sendDue(now = new Date()): Promise<number> {
+    await this.prisma.correoPlataformaMensaje.updateMany({
+      where: { estado: 'ENVIANDO', updatedAt: { lt: new Date(now.getTime() - SENDING_STUCK_MS) } },
+      data: {
+        estado: 'BORRADOR',
+        programadoPara: null,
+        errorMensaje:
+          'Se cortó mientras salía. Puede que haya llegado: fijate antes de mandarlo de nuevo.',
+      },
+    });
+    const due = await this.prisma.correoPlataformaMensaje.findMany({
+      where: { estado: 'PROGRAMADO', programadoPara: { lte: now } },
+      orderBy: { programadoPara: 'asc' },
+      take: SWEEP_BATCH,
       select: { id: true },
     });
-    await this.audit(usuarioId, 'PLATFORM_MAIL_SEND', 'CorreoPlataformaMensaje', saved.id);
-    return saved;
+    let sent = 0;
+    for (const { id } of due) {
+      // NOSONAR: one after another, each taken before it is sent
+      if (await this.sendOne(id, now)) sent += 1;
+    }
+    return sent;
+  }
+
+  private async sendOne(id: string, now: Date): Promise<boolean> {
+    const taken = await this.prisma.correoPlataformaMensaje.updateMany({
+      where: { id, estado: 'PROGRAMADO', programadoPara: { lte: now } },
+      data: { estado: 'ENVIANDO' },
+    });
+    if (taken.count !== 1) return false;
+    const mail = await this.prisma.correoPlataformaMensaje.findUnique({
+      where: { id },
+      select: {
+        de: true,
+        para: true,
+        cc: true,
+        cco: true,
+        asunto: true,
+        html: true,
+        texto: true,
+        inReplyTo: true,
+        referencias: true,
+        Buzon: { select: { usuarioId: true, activo: true } },
+      },
+    });
+    const to = mail ? bareAddresses(mail.para)[0] : undefined;
+    const backToDraft = (errorMensaje: string) =>
+      this.prisma.correoPlataformaMensaje.update({
+        where: { id },
+        data: { estado: 'BORRADOR', programadoPara: null, errorMensaje },
+      });
+    if (!mail || !to || !mail.html || !mail.Buzon.activo) {
+      await backToDraft('No se pudo enviar: revisá el buzón, el destinatario y el mensaje.');
+      return false;
+    }
+    const headers = mail.inReplyTo
+      ? {
+          'In-Reply-To': `<${mail.inReplyTo}>`,
+          References: mail.referencias ?? `<${mail.inReplyTo}>`,
+        }
+      : undefined;
+    const result = await this.resend.send({
+      from: mail.de,
+      to,
+      cc: bareAddresses(mail.cc),
+      bcc: bareAddresses(mail.cco),
+      subject: mail.asunto,
+      html: mailDocumentHtml(mail.html),
+      text: mail.texto ?? undefined,
+      headers,
+    });
+    if (!result.sent) {
+      await backToDraft('No se pudo enviar. Probá de nuevo en unos minutos.');
+      return false;
+    }
+    const sentAt = new Date();
+    await this.prisma.correoPlataformaMensaje.update({
+      where: { id },
+      data: {
+        estado: 'LISTO',
+        programadoPara: null,
+        errorMensaje: null,
+        proveedorEmailId: result.messageId || null,
+        recibidoEn: sentAt,
+        leidoEn: sentAt,
+      },
+    });
+    await this.audit(mail.Buzon.usuarioId, 'PLATFORM_MAIL_SEND', 'CorreoPlataformaMensaje', id);
+    return true;
   }
 
   private async owned(usuarioId: string, mensajeId: string) {
