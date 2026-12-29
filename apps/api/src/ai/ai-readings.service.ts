@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -39,6 +40,8 @@ export interface AiStatus {
  */
 @Injectable()
 export class AiReadingsService {
+  private readonly logger = new Logger(AiReadingsService.name);
+
   constructor(
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly ai: AiService,
@@ -157,6 +160,19 @@ export class AiReadingsService {
       return { ...result, cupoRestante: Math.max(0, status.cupo - status.usadas - 1) };
     } catch (error) {
       const failure = error instanceof AiReadingError ? error.failure : 'ERROR';
+      // Why it failed stays in the API log, so it can be told apart later: never the photo or the key.
+      this.logger.warn(
+        JSON.stringify({
+          event: 'ia.lectura.failed',
+          uso: use,
+          resultado: failure,
+          detalle: error instanceof Error ? error.message.slice(0, 300) : 'desconocido',
+          modelo: provider.model,
+          hojas: request.files.length,
+          bytes: request.files.reduce((sum, file) => sum + file.data.length, 0),
+          duracionMs: Date.now() - started,
+        }),
+      );
       await db.lecturaIA.create({
         data: {
           ...base,
@@ -187,8 +203,10 @@ export class AiReadingsService {
           HttpStatus.UNPROCESSABLE_ENTITY,
         );
       }
+      // The provider's own reason (never the key), so the panel says why without the server's log.
+      const why = error instanceof AiReadingError ? ` (${error.message.replace(/\.$/, '')})` : '';
       throw new ServiceUnavailableException({
-        message: 'La IA no respondió. Probá de nuevo en un rato o cargá los renglones a mano.',
+        message: `La IA no respondió${why}. Probá de nuevo en un rato o cargá los renglones a mano.`,
         code: 'IA_ERROR',
       });
     }

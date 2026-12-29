@@ -6,6 +6,7 @@ import { monthStart } from './ai-readings.service';
 
 type Create = (
   body: Anthropic.MessageCreateParamsNonStreaming,
+  options?: { timeout?: number },
 ) => Promise<Partial<Anthropic.Message>>;
 
 function fakeClient(create: Create) {
@@ -121,6 +122,37 @@ describe('IA compartida (D-ALTA-01, D-DOC-05)', () => {
     );
     expect(limited.failure).toBe('ERROR');
     expect(limited.message).not.toContain('test');
+  });
+
+  it('waits the limit per sheet, or what the caller asks for (SSD-PROC-DOC-001 §25)', async () => {
+    const waited: (number | undefined)[] = [];
+    const reader = provider(async (_body, options) => {
+      waited.push(options?.timeout);
+      return answer('{"renglones":[]}');
+    });
+    await reader.extract(request);
+    await reader.extract({ ...request, files: [request.files[0]] });
+    await reader.extract({ ...request, timeoutMs: 120000 });
+    expect(waited).toEqual([2000, 1000, 120000]);
+  });
+
+  it("keeps the provider's own reason for rejecting a call, never the key", async () => {
+    const rejected = await failureOf(
+      provider(async () => {
+        throw Anthropic.APIError.generate(
+          400,
+          {
+            type: 'error',
+            error: { type: 'invalid_request_error', message: 'image exceeds 5 MB maximum' },
+          },
+          undefined,
+          new Headers(),
+        );
+      }).extract(request),
+    );
+    expect(rejected.failure).toBe('ERROR');
+    expect(rejected.message).toBe('El proveedor de IA respondió 400: image exceeds 5 MB maximum.');
+    expect(rejected.message).not.toContain('test');
   });
 
   it("counts the quota by Argentina's calendar month (D-ALTA-07)", () => {

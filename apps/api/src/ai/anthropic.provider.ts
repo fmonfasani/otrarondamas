@@ -14,6 +14,15 @@ export interface AnthropicProviderOptions {
   client?: MessagesClient;
 }
 
+/** The provider's own short reason for rejecting a call, when it gives one. */
+function providerReason(error: InstanceType<typeof Anthropic.APIError>): string | null {
+  const body = error.error as { error?: { message?: unknown } } | undefined;
+  const message = body?.error?.message;
+  return typeof message === 'string' && message.trim()
+    ? message.replace(/\s+/g, ' ').trim().slice(0, 200)
+    : null;
+}
+
 /**
  * D-ALTA-01 A: Wapsell's own Anthropic account (ANTHROPIC_API_KEY). Structured outputs give back
  * JSON that follows the schema; anything else (refusal, cut answer) is a failed reading.
@@ -23,10 +32,12 @@ export class AnthropicProvider implements AiProvider {
   readonly model: string;
   private readonly client: MessagesClient;
   private readonly effort: Effort;
+  private readonly timeoutMs: number;
 
   constructor(options: AnthropicProviderOptions) {
     this.model = options.model;
     this.effort = options.effort;
+    this.timeoutMs = options.timeoutMs;
     // No retries: SSD-PROC-DOC-001 §25 wants an answer within the time limit, not later.
     this.client =
       options.client ??
@@ -57,23 +68,29 @@ export class AnthropicProvider implements AiProvider {
 
     let response: Anthropic.Message;
     try {
-      response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: request.maxOutputTokens ?? 16000,
-        output_config: {
-          effort: this.effort,
-          format: { type: 'json_schema', schema: request.schema },
+      response = await this.client.messages.create(
+        {
+          model: this.model,
+          max_tokens: request.maxOutputTokens ?? 16000,
+          output_config: {
+            effort: this.effort,
+            format: { type: 'json_schema', schema: request.schema },
+          },
+          messages: [{ role: 'user', content }],
         },
-        messages: [{ role: 'user', content }],
-      });
+        // SSD-PROC-DOC-001 §25: the limit is per sheet, not one for the whole document.
+        { timeout: request.timeoutMs ?? this.timeoutMs * Math.max(1, request.files.length) },
+      );
     } catch (error) {
       if (error instanceof Anthropic.APIConnectionTimeoutError) {
         throw new AiReadingError('TIEMPO_AGOTADO', 'La lectura tardó demasiado.');
       }
       if (error instanceof Anthropic.APIError) {
+        // Its own words say why (an image too big, a model it does not know); never the key.
+        const why = providerReason(error);
         throw new AiReadingError(
           'ERROR',
-          `El proveedor de IA respondió ${error.status ?? 'sin estado'}.`,
+          `El proveedor de IA respondió ${error.status ?? 'sin estado'}${why ? `: ${why}` : ''}.`,
         );
       }
       throw new AiReadingError('ERROR', 'No se pudo hablar con el proveedor de IA.');

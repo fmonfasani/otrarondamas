@@ -20,6 +20,11 @@ export interface AiExtractRequest {
   /** JSON Schema (object) the answer must follow. The caller validates the values again. */
   schema: Record<string, unknown>;
   maxOutputTokens?: number;
+  /**
+   * How long to wait for the answer. Default: the server's limit (AI_TIMEOUT_MS) per sheet, as
+   * SSD-PROC-DOC-001 §25 says; a reading nobody waits for (the «Por revisar» tray) can wait more.
+   */
+  timeoutMs?: number;
 }
 
 export interface AiExtractResult {

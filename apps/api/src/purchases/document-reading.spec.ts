@@ -1,5 +1,8 @@
 import {
   MAX_READ_LINES,
+  READING_SCHEMA,
+  UNION_PARAMS_LIMIT,
+  unionParams,
   cleanHeader,
   cleanReading,
   ivasOf,
@@ -27,6 +30,46 @@ const NO_HEADER = {
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
 
 describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () => {
+  it('keeps the schema within the union types Haiku 5.5 accepts, every property required', () => {
+    expect(unionParams(READING_SCHEMA)).toBeLessThanOrEqual(UNION_PARAMS_LIMIT);
+    const optional = (node: unknown): number => {
+      if (!node || typeof node !== 'object') return 0;
+      const n = node as {
+        properties?: Record<string, unknown>;
+        required?: string[];
+        items?: unknown;
+      };
+      const own = Object.keys(n.properties ?? {}).filter((k) => !(n.required ?? []).includes(k));
+      return (
+        own.length +
+        optional(n.items) +
+        Object.values(n.properties ?? {}).reduce<number>((sum, v) => sum + optional(v), 0)
+      );
+    };
+    expect(optional(READING_SCHEMA)).toBe(0);
+  });
+
+  it('reads "" and 0 as not printed, and SIN_IVA / CON_IVA as the prices', () => {
+    const reading = cleanReading({
+      legible: true,
+      preciosSinIva: 'SIN_IVA',
+      encabezado: { tipo: 'NO_SE', letra: '', puntoVenta: 0, numero: 0, fecha: '', cae: '' },
+      renglones: [{ codigo: '', descripcion: 'TAKIS', cantidadTexto: '3', cantidad: 3 }],
+    });
+    expect(reading.preciosSinIva).toBe(true);
+    expect(reading.encabezado).toMatchObject({
+      tipo: null,
+      letra: null,
+      puntoVenta: null,
+      numero: null,
+      fecha: null,
+      cae: null,
+    });
+    expect(reading.renglones[0].codigo).toBeNull();
+    expect(cleanReading({ preciosSinIva: 'CON_IVA' }).preciosSinIva).toBe(false);
+    expect(cleanReading({ preciosSinIva: 'NO_SE' }).preciosSinIva).toBeNull();
+  });
+
   it('keeps what fits and turns the rest into null, never inventing values', () => {
     const reading = cleanReading({
       legible: true,

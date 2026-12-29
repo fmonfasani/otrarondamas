@@ -41,6 +41,9 @@ const ROW = {
 
 type Row = Prisma.BandejaDocumentoGetPayload<{ select: typeof ROW }>;
 
+/** The tray reads in the background: long, dense invoices can take more than a minute. */
+export const BACKGROUND_READING_MS = 120_000;
+
 const CUT = 'La lectura se cortó antes de terminar: tocá «Leer de nuevo».';
 
 /** The reason a reading failed, as the person can act on it; never an internal error. */
@@ -168,7 +171,14 @@ export class SupplierDocumentInboxService {
   private async readNow(companyId: string, userId: string, id: string, files: AiFile[]) {
     const db = this.prismaFactory.forCompany(companyId);
     try {
-      const reading = await this.reading.readFiles(companyId, userId, null, files);
+      // Nobody waits for it: it gets the time a long invoice needs, not the 20 s of the screen.
+      const reading = await this.reading.readFiles(
+        companyId,
+        userId,
+        null,
+        files,
+        BACKGROUND_READING_MS,
+      );
       // Through JSON, as it is stored: decimals become strings.
       const lectura = JSON.parse(JSON.stringify(reading)) as Prisma.InputJsonValue;
       await db.bandejaDocumento.updateMany({

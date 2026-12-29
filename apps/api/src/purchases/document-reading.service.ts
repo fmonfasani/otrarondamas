@@ -94,7 +94,13 @@ export class DocumentReadingService {
   }
 
   /** The sheets already checked: from an upload, or from the «Por revisar» tray (stage G). */
-  async readFiles(companyId: string, userId: string, supplierId: string | null, files: AiFile[]) {
+  async readFiles(
+    companyId: string,
+    userId: string,
+    supplierId: string | null,
+    files: AiFile[],
+    timeoutMs?: number,
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
     // A chosen supplier first: a wrong one never spends a reading.
     if (supplierId) {
@@ -112,7 +118,7 @@ export class DocumentReadingService {
       companyId,
       userId,
       'DOCUMENTO_PROVEEDOR',
-      { instructions, files, schema: READING_SCHEMA },
+      { instructions, files, schema: READING_SCHEMA, timeoutMs },
       (output) => cleanReading(output).renglones.length,
     );
     const reading = cleanReading(result.output);
