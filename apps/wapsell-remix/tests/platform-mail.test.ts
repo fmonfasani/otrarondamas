@@ -63,6 +63,8 @@ describe('platform mail helpers', () => {
   it('quotes an HTML-only mail by its text, never by its markup', () => {
     const html = '<style>p{}</style><p>Uno &amp; dos</p><script>alert(1)</script><img src="https://x.test/t.gif" onerror="alert(1)"><div>tres</div>';
     expect(htmlAsText(html)).toBe('Uno & dos\ntres');
+    expect(htmlAsText('<p>a &amp;lt;b&amp;gt;</p><br/>c<script>x')).toBe('a &lt;b&gt;\n\nc');
+    expect(htmlAsText('<p>uno</p>\n\n\n\n<p>dos   </p>')).toBe('uno\n\ndos');
     const quote = quotedMail({ de: 'a@b.com', recibidoEn: '', texto: null, html }, 'hoy');
     expect(quote).not.toMatch(/<img|<script|onerror/);
     expect(quote).toContain('<p>Uno &amp; dos</p>');

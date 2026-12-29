@@ -15,9 +15,9 @@ export const HTML_MAX = 200_000;
 export const SIGNATURE_MAX = 20_000;
 
 /** Tags that are kept, with the attributes each may carry. */
-const STYLED = ['p', 'div', 'h1', 'h2', 'h3', 'blockquote', 'li', 'span'];
+const STYLED = new Set(['p', 'div', 'h1', 'h2', 'h3', 'blockquote', 'li', 'span']);
 const PLAIN = ['strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol'];
-const VOID = ['br', 'hr'];
+const VOID = new Set(['br', 'hr']);
 const KEPT = new Set([...STYLED, ...PLAIN, ...VOID, 'a']);
 
 /** Tags dropped with everything inside them: their content is not text for the reader. */
@@ -42,11 +42,13 @@ const DROPPED = new Set([
 ]);
 
 /** A font list, a size, a color, an alignment: what the editor's toolbar sets, nothing else. */
-const COLOR = /^(?:#[0-9a-f]{3,8}|rgba?\(\s*[0-9.]+%?\s*(?:,\s*[0-9.]+%?\s*){2,3}\))$/i;
-const STYLES = new Map<string, RegExp>(
+const HEX_COLOR = /^#[\da-f]{3,8}$/i;
+const RGB_COLOR = /^rgba?\([\d.%,\s]{5,40}\)$/i;
+const COLOR = { test: (value: string) => HEX_COLOR.test(value) || RGB_COLOR.test(value) };
+const STYLES = new Map<string, { test: (value: string) => boolean }>(
   Object.entries({
     'font-family': /^[\w\s,'"-]{1,120}$/,
-    'font-size': /^[0-9]{1,2}(?:\.[0-9])?(?:px|pt|em|rem)$/,
+    'font-size': /^\d{1,2}(?:\.\d)?(?:px|pt|em|rem)$/,
     color: COLOR,
     'background-color': COLOR,
     'text-align': /^(?:left|right|center|justify)$/,
@@ -57,8 +59,8 @@ const STYLES = new Map<string, RegExp>(
 const MAX_DEPTH = 64;
 
 const escapeText = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const escapeAttribute = (text: string) => escapeText(text).replace(/"/g, '&quot;');
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escapeAttribute = (text: string) => escapeText(text).replaceAll('"', '&quot;');
 
 function cleanStyle(style: string | undefined): string {
   if (!style) return '';
@@ -79,7 +81,7 @@ function cleanStyle(style: string | undefined): string {
 function cleanHref(href: string | undefined): string | null {
   const value = href?.trim() ?? '';
   // eslint-disable-next-line no-control-regex
-  if (!value || /[\u0000-\u001f\u007f\s]/.test(value)) return null;
+  if (!value || /\p{Cc}|\s/u.test(value)) return null;
   return /^(?:https?:\/\/|mailto:)/i.test(value) ? value : null;
 }
 
@@ -88,14 +90,14 @@ function writeElement(node: Element, depth: number): string {
   if (DROPPED.has(tag)) return '';
   const inner = () => writeNodes(node.children, depth + 1);
   if (!KEPT.has(tag)) return inner();
-  if (VOID.includes(tag)) return `<${tag} />`;
+  if (VOID.has(tag)) return `<${tag} />`;
   let attributes = '';
   if (tag === 'a') {
     const href = cleanHref(node.attribs.href);
     attributes =
       (href ? ` href="${escapeAttribute(href)}"` : '') +
       ' target="_blank" rel="noopener noreferrer"';
-  } else if (STYLED.includes(tag)) {
+  } else if (STYLED.has(tag)) {
     const style = cleanStyle(node.attribs.style);
     if (style) attributes = ` style="${escapeAttribute(style)}"`;
   }
@@ -120,29 +122,35 @@ export function cleanMailHtml(html: string): string {
 
 const BLOCK_END = new Set(['p', 'div', 'h1', 'h2', 'h3', 'blockquote', 'li']);
 
+function nodeText(node: ChildNode, depth: number): string {
+  if (isText(node)) return node.data.replaceAll('\u00a0', ' ');
+  if (!isTag(node)) return '';
+  const tag = node.name.toLowerCase();
+  if (DROPPED.has(tag)) return '';
+  if (tag === 'br') return '\n';
+  const inner = textOf(node.children, depth + 1);
+  if (tag === 'li') return `• ${inner}\n`;
+  return BLOCK_END.has(tag) ? `${inner}\n` : inner;
+}
+
 function textOf(nodes: ChildNode[], depth: number): string {
   if (depth > MAX_DEPTH) return '';
-  let out = '';
-  for (const node of nodes) {
-    if (isText(node)) {
-      out += node.data.replace(/\u00a0/g, ' ');
-    } else if (isTag(node)) {
-      const tag = node.name.toLowerCase();
-      if (DROPPED.has(tag)) continue;
-      if (tag === 'br') out += '\n';
-      else if (tag === 'li') out += `• ${textOf(node.children, depth + 1)}\n`;
-      else out += textOf(node.children, depth + 1) + (BLOCK_END.has(tag) ? '\n' : '');
-    }
+  return nodes.map((node) => nodeText(node, depth)).join('');
+}
+
+/** Lines without trailing blanks and at most one empty line in a row. */
+export function tidyLines(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split('\n').map((l) => l.trimEnd())) {
+    if (line === '' && out[out.length - 1] === '') continue;
+    out.push(line);
   }
-  return out;
+  return out.join('\n').trim();
 }
 
 /** The plain-text version of a body: what text-only clients and the search read. */
 export function mailHtmlToText(html: string): string {
-  return textOf(parseDocument(html).children, 0)
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return tidyLines(textOf(parseDocument(html).children, 0));
 }
 
 /** Whether a body has something to read once the markup is gone. */

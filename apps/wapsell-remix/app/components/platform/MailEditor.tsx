@@ -252,7 +252,7 @@ function Tool({
       className={tool}
       aria-label={label}
       title={label}
-      aria-pressed={pressed === undefined ? undefined : pressed}
+      aria-pressed={pressed}
       onClick={onClick}
     >
       <span aria-hidden="true">{children}</span>

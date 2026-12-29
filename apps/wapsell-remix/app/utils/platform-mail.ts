@@ -121,7 +121,21 @@ export const MAIL_SIZES = [
   ['24px', 'Muy grande'],
 ] as const;
 
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' };
+const SKIPPED_TAGS = new Set(['style', 'script', 'head', 'title']);
+const BREAK_TAGS = new Set(['br', 'p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote']);
+
+/** Lines without trailing blanks and at most one empty line in a row. */
+function tidyLines(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split('\n').map((l) => l.trimEnd())) {
+    if (line === '' && out[out.length - 1] === '') continue;
+    out.push(line);
+  }
+  return out.join('\n').trim();
+}
 
 /** Plain text as editor paragraphs (one per line). */
 export function textParagraphs(text: string): string {
@@ -136,20 +150,32 @@ export function textParagraphs(text: string): string {
  * entities out), never put in the page: the result is escaped again before it is quoted.
  */
 export function htmlAsText(html: string): string {
-  return html
-    .replace(/<(style|script|head|title)[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&amp;/gi, '&')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const lower = html.toLowerCase();
+  let out = '';
+  let at = 0;
+  while (at < html.length) {
+    const open = html.indexOf('<', at);
+    if (open < 0) {
+      out += html.slice(at);
+      break;
+    }
+    out += html.slice(at, open);
+    const close = html.indexOf('>', open);
+    if (close < 0) break;
+    const inside = lower.slice(open + 1, close);
+    const name = /^\/?([a-z\d]+)/.exec(inside)?.[1] ?? '';
+    at = close + 1;
+    if (!inside.startsWith('/') && SKIPPED_TAGS.has(name)) {
+      // Skip what is inside <style>, <script>…: it is not text for the reader.
+      const end = lower.indexOf(`</${name}`, at);
+      const after = end < 0 ? -1 : lower.indexOf('>', end);
+      if (after < 0) break;
+      at = after + 1;
+    } else if (BREAK_TAGS.has(name) && (name === 'br' || inside.startsWith('/'))) {
+      out += '\n';
+    }
+  }
+  return tidyLines(out.replace(/&(nbsp|lt|gt|quot|#39|amp);/gi, (_, entity: string) => ENTITIES[entity.toLowerCase()]));
 }
 
 /** «El 29/12/2026 14:05, ana@cliente.com escribió:» and the mail quoted below, as text. */
@@ -161,5 +187,8 @@ export function quotedMail(mail: Pick<Mail, 'de' | 'recibidoEn' | 'texto' | 'htm
 
 /** What the editor starts with: a blank line to write on, the signature, and the quoted mail. */
 export function startingBody(firma: string | null | undefined, quote = ''): string {
-  return `<p></p>${firma ? `<p></p>${firma}` : ''}${quote ? `<p></p>${quote}` : ''}`;
+  const parts = ['<p></p>'];
+  if (firma) parts.push('<p></p>', firma);
+  if (quote) parts.push('<p></p>', quote);
+  return parts.join('');
 }

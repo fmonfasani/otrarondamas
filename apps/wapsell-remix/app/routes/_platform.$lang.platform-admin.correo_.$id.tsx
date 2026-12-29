@@ -64,10 +64,6 @@ export default function PlatformMailThread() {
   const failed = useActionData<typeof action>();
   const [params] = useSearchParams();
   const last = thread.mensajes[thread.mensajes.length - 1];
-  const withOthers = !!last && (last.para.length > 1 || (last.cc?.length ?? 0) > 0);
-  // Like any mail client: the answer starts with the signature and the original quoted below,
-  // which can be cut like any other text.
-  const startWith = startingBody(thread.buzon?.firma, last ? quotedMail(last, formatDateTime(last.recibidoEn)) : '');
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
       <div className="flex flex-wrap gap-2">
@@ -100,29 +96,37 @@ export default function PlatformMailThread() {
           </li>
         ))}
       </ol>
-      {last ? (
-        <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
-          <h2 id="responder" className="text-base font-semibold">
-            Responder
-          </h2>
-          <input type="hidden" name="intent" value="responder" />
-          <MailEditor name="html" label="Tu respuesta (el correo original va citado abajo)" initialHtml={startWith} />
-          {withOthers ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="todos" /> Responder a todos
-            </label>
-          ) : null}
-          <label className="grid gap-1 text-sm">
-            <span>CCO (opcional: copia oculta, los demás no la ven)</span>
-            <input name="cco" maxLength={2000} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" />
-          </label>
-          <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
-          <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
-            Enviar
-          </button>
-        </Form>
-      ) : null}
+      {last ? <ReplyForm thread={thread} last={last} busy={busy} /> : null}
     </PlatformShell>
+  );
+}
+
+function ReplyForm({ thread, last, busy }: Readonly<{ thread: Thread; last: Mail; busy: boolean }>) {
+  const withOthers = last.para.length > 1 || (last.cc?.length ?? 0) > 0;
+  // Like any mail client: the answer starts with the signature and the original quoted below,
+  // which can be cut like any other text.
+  const startWith = startingBody(thread.buzon?.firma, quotedMail(last, formatDateTime(last.recibidoEn)));
+  return (
+    <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
+      <h2 id="responder" className="text-base font-semibold">
+        Responder
+      </h2>
+      <input type="hidden" name="intent" value="responder" />
+      <MailEditor name="html" label="Tu respuesta (el correo original va citado abajo)" initialHtml={startWith} />
+      {withOthers ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="todos" /> Responder a todos
+        </label>
+      ) : null}
+      <label className="grid gap-1 text-sm">
+        <span>CCO (opcional: copia oculta, los demás no la ven)</span>
+        <input name="cco" maxLength={2000} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" />
+      </label>
+      <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
+      <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
+        Enviar
+      </button>
+    </Form>
   );
 }
 
