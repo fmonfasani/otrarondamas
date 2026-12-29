@@ -78,10 +78,20 @@ export type FootBody = {
 };
 
 /**
- * The foot's body, or what to fix. A blank row is left out; the perceptions one by one must add up
- * to the total typed, as the API checks it.
+ * Plan v2 stage E: perceptions one by one that do not add up to the total typed. It does not stop
+ * the load (Owner: «no bloquees nada»): the document keeps both, with a note to check them.
  */
-export function footBody(foot: FiscalFoot | undefined, perceptionsTotal: number): { ok: true; body: FootBody } | { ok: false; message: string } {
+export function perceptionsGap(foot: FiscalFoot | undefined, perceptionsTotal: number): string | null {
+  if (!foot) return null;
+  const amounts = foot.percepcionesDetalle.map((p) => money(p.importe)).filter((n): n is number => !!n);
+  if (!amounts.length) return null;
+  const sum = Math.round(amounts.reduce((acc, n) => acc + n, 0) * 100) / 100;
+  if (Math.abs(sum - perceptionsTotal) <= 0.01) return null;
+  return `Las percepciones por tipo suman ${decimal(sum)} y el total de percepciones dice ${decimal(perceptionsTotal)}. Se carga igual, con una nota para revisarlas.`;
+}
+
+/** The foot's body, or what to fix in a typed amount. A blank row is left out. */
+export function footBody(foot: FiscalFoot | undefined): { ok: true; body: FootBody } | { ok: false; message: string } {
   if (!foot) return { ok: true, body: {} };
   const ivas: NonNullable<FootBody['ivas']> = [];
   for (const row of foot.ivas) {
@@ -90,7 +100,6 @@ export function footBody(foot: FiscalFoot | undefined, perceptionsTotal: number)
     const neto = money(row.neto);
     const iva = money(row.iva);
     if (neto === null || iva === null) return { ok: false, message: `Revisá el neto y el IVA del ${row.alicuota}%.` };
-    if (ivas.some((r) => r.alicuota === alicuota)) return { ok: false, message: `El IVA ${row.alicuota}% está dos veces: juntalo en una fila.` };
     ivas.push({ alicuota, neto, iva });
   }
   const detalle: NonNullable<FootBody['percepcionesDetalle']> = [];
@@ -100,13 +109,6 @@ export function footBody(foot: FiscalFoot | undefined, perceptionsTotal: number)
     if (!importe) return { ok: false, message: 'Revisá el importe de cada percepción.' };
     const jurisdiccion = row.jurisdiccion.trim().slice(0, 40);
     detalle.push({ tipo: row.tipo, ...(jurisdiccion ? { jurisdiccion } : {}), importe });
-  }
-  const sum = Math.round(detalle.reduce((acc, p) => acc + p.importe, 0) * 100) / 100;
-  if (detalle.length && Math.abs(sum - perceptionsTotal) > 0.01) {
-    return {
-      ok: false,
-      message: `Las percepciones del pie suman ${decimal(sum)} y el total de percepciones dice ${decimal(perceptionsTotal)}. Corregí una de las dos.`,
-    };
   }
   const netoNoGravado = foot.netoNoGravado.trim() ? money(foot.netoNoGravado) : 0;
   const exento = foot.exento.trim() ? money(foot.exento) : 0;

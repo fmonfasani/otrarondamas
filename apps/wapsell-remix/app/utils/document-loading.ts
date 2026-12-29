@@ -364,7 +364,7 @@ export function loadBodyFrom(
     };
   }
   const { number, importe, cae, motivo, impuestosInternos, percepciones } = fields;
-  const foot = footBody(header.pie, percepciones);
+  const foot = footBody(header.pie);
   if (!foot.ok) return foot;
   const notas = header.notas.trim();
   return {

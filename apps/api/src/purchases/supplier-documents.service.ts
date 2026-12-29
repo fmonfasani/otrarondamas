@@ -53,36 +53,34 @@ const FOOT = {
 };
 
 /**
- * Plan v2 stage E: the document's foot, checked. One line per IVA rate; the perceptions one by
- * one add up to their total (with only the detail, the total is its sum).
+ * Plan v2 stage E: the document's foot. Nothing here stops a load (Owner, 2026-12-29: «no
+ * bloquees nada»): a rate typed twice adds up into one row, and perceptions one by one that do not
+ * add up to the printed total keep both, with a note on the document to check them.
  */
 export function fiscalFoot(dto: {
   percepciones?: number;
   ivas?: Array<{ alicuota: number; neto: number; iva: number }>;
   percepcionesDetalle?: Array<{ tipo: string; jurisdiccion?: string; importe: number }>;
 }) {
-  const ivas = dto.ivas ?? [];
-  if (new Set(ivas.map((r) => r.alicuota)).size !== ivas.length) {
-    throw new BadRequestException({
-      message: 'Una alícuota de IVA está dos veces: juntala en una sola fila.',
-      code: 'DOC_ALICUOTA_REPETIDA',
-    });
+  const byRate = new Map<number, { neto: Prisma.Decimal; iva: Prisma.Decimal }>();
+  for (const r of dto.ivas ?? []) {
+    const seen = byRate.get(r.alicuota) ?? { neto: D(0), iva: D(0) };
+    byRate.set(r.alicuota, { neto: seen.neto.plus(r.neto), iva: seen.iva.plus(r.iva) });
   }
   const detalle = dto.percepcionesDetalle ?? [];
-  const sum = detalle.reduce((acc, p) => acc.plus(p.importe), D(0));
-  if (
-    detalle.length &&
-    dto.percepciones !== undefined &&
-    !sum.minus(dto.percepciones).abs().lessThanOrEqualTo(0.01)
-  ) {
-    throw new BadRequestException({
-      message: `Las percepciones suman $${sum.toFixed(2)} y el total dice $${D(dto.percepciones).toFixed(2)}. Revisalas.`,
-      code: 'DOC_PERCEPCIONES_NO_CIERRAN',
-    });
-  }
+  const sum = detalle.reduce((acc, p) => acc.plus(p.importe), D(0)).toDecimalPlaces(2);
+  const printed = dto.percepciones === undefined ? null : D(dto.percepciones);
+  const off = detalle.length > 0 && printed !== null && sum.minus(printed).abs().greaterThan(0.01);
   return {
-    percepciones: detalle.length ? sum.toDecimalPlaces(2) : D(dto.percepciones ?? 0),
-    ivas: ivas.map((r) => ({ alicuotaPorcentaje: D(r.alicuota), neto: D(r.neto), iva: D(r.iva) })),
+    percepciones: printed ?? sum,
+    aviso: off
+      ? `Las percepciones por tipo suman $${sum.toFixed(2)} y el total dice $${printed.toFixed(2)}: revisarlas`
+      : null,
+    ivas: [...byRate].map(([alicuota, r]) => ({
+      alicuotaPorcentaje: D(alicuota),
+      neto: r.neto,
+      iva: r.iva,
+    })),
     detalle: detalle.map((p) => ({
       tipo: p.tipo as 'IVA' | 'IIBB' | 'GANANCIAS' | 'OTRA',
       jurisdiccion: p.jurisdiccion || null,
@@ -329,7 +327,7 @@ export class SupplierDocumentsService {
         exento: D(dto.exento ?? 0),
         sinAutorizacion: dto.sinAutorizacion ?? false,
         motivo: dto.motivo || null,
-        notas: dto.notas || null,
+        notas: [dto.notas, fiscal.aviso].filter(Boolean).join('. ') || null,
       },
     });
     // Plan v2 stage E: the foot as printed, for the purchase book (SPEC-ACC-001 §37.3).

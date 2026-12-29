@@ -542,12 +542,21 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(mine.pie.ivas[0]).toMatchObject({ alicuota: 21 });
     expect(mine.pie.percepcionesDetalle).toHaveLength(2);
 
-    const off = await load(902, [line], { ...foot, percepciones: 100 }).expect(400);
-    expect(off.body.code).toBe('DOC_PERCEPCIONES_NO_CIERRAN');
-    const twice = await load(903, [line], {
-      ...foot,
-      ivas: [foot.ivas[0], foot.ivas[0]],
-    }).expect(400);
-    expect(twice.body.code).toBe('DOC_ALICUOTA_REPETIDA');
+    // Nothing stops the load: both are kept, with a note to check them.
+    const off = await load(902, [line], { ...foot, percepciones: 100 }).expect(201);
+    const offDoc = await prisma.documentoProveedor.findUniqueOrThrow({
+      where: { id: off.body.documento.id },
+    });
+    expect(Number(offDoc.percepciones)).toBe(100);
+    expect(offDoc.notas).toContain(
+      'Las percepciones por tipo suman $65.40 y el total dice $100.00',
+    );
+    const twice = await load(903, [line], { ...foot, ivas: [foot.ivas[0], foot.ivas[0]] }).expect(
+      201,
+    );
+    const rows = await prisma.documentoProveedorIva.findMany({
+      where: { documentoId: twice.body.documento.id },
+    });
+    expect(rows.map((r) => Number(r.neto))).toEqual([2000]);
   });
 });

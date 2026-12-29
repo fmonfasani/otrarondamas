@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFoot, footBody, footFromReading } from '../app/utils/fiscal-foot';
+import { emptyFoot, footBody, footFromReading, perceptionsGap } from '../app/utils/fiscal-foot';
 
 describe('plan v2 stage E — el pie fiscal en el panel', () => {
   it('fills the foot from the photo only while nothing was typed', () => {
@@ -34,7 +34,7 @@ describe('plan v2 stage E — el pie fiscal en el panel', () => {
         { tipo: 'IVA' as const, jurisdiccion: '', importe: '30' },
       ],
     };
-    expect(footBody(foot, 65.4)).toEqual({
+    expect(footBody(foot)).toEqual({
       ok: true,
       body: {
         ivas: [{ alicuota: 21, neto: 1000, iva: 210 }],
@@ -45,8 +45,11 @@ describe('plan v2 stage E — el pie fiscal en el panel', () => {
         ],
       },
     });
-    expect(footBody(foot, 100)).toMatchObject({ ok: false, message: expect.stringContaining('suman 65,4') });
-    expect(footBody({ ...foot, ivas: [foot.ivas[0], foot.ivas[0]] }, 65.4)).toMatchObject({ ok: false });
-    expect(footBody(undefined, 0)).toEqual({ ok: true, body: {} });
+    // Nothing stops the load: a gap is told, and the API keeps both with a note.
+    expect(perceptionsGap(foot, 100)).toContain('suman 65,4');
+    expect(perceptionsGap(foot, 65.4)).toBeNull();
+    expect(footBody({ ...foot, ivas: [foot.ivas[0], foot.ivas[0]] })).toMatchObject({ ok: true });
+    expect(footBody({ ...foot, exento: 'abc' })).toMatchObject({ ok: false });
+    expect(footBody(undefined)).toEqual({ ok: true, body: {} });
   });
 });

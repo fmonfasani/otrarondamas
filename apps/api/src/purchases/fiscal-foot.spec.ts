@@ -19,23 +19,27 @@ describe('plan v2 stage E — el pie fiscal del documento', () => {
     expect(fiscalFoot({}).percepciones.toString()).toBe('0');
   });
 
-  it('refuses a rate twice and perceptions that do not add up to their total', () => {
-    expect(() =>
-      fiscalFoot({
-        ivas: [
-          { alicuota: 21, neto: 1, iva: 0.21 },
-          { alicuota: 21, neto: 2, iva: 0.42 },
-        ],
-      }),
-    ).toThrow('dos veces');
-    expect(() =>
-      fiscalFoot({ percepciones: 100, percepcionesDetalle: [{ tipo: 'IVA', importe: 30 }] }),
-    ).toThrow('suman $30.00');
-    expect(
-      fiscalFoot({
-        percepciones: 30.01,
-        percepcionesDetalle: [{ tipo: 'IVA', importe: 30 }],
-      }).percepciones.toString(),
-    ).toBe('30');
+  it('never stops the load: a rate twice adds up, and perceptions that do not add up keep both with a note', () => {
+    const twice = fiscalFoot({
+      ivas: [
+        { alicuota: 21, neto: 1, iva: 0.21 },
+        { alicuota: 21, neto: 2, iva: 0.42 },
+      ],
+    });
+    expect(twice.ivas).toHaveLength(1);
+    expect(twice.ivas[0].neto.toString()).toBe('3');
+    const off = fiscalFoot({
+      percepciones: 100,
+      percepcionesDetalle: [{ tipo: 'IVA', importe: 30 }],
+    });
+    expect(off.percepciones.toString()).toBe('100');
+    expect(off.aviso).toBe(
+      'Las percepciones por tipo suman $30.00 y el total dice $100.00: revisarlas',
+    );
+    const close = fiscalFoot({
+      percepciones: 30.01,
+      percepcionesDetalle: [{ tipo: 'IVA', importe: 30 }],
+    });
+    expect(close.aviso).toBeNull();
   });
 });

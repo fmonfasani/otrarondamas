@@ -1,13 +1,22 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { IVA_RATES, PERCEPTION_KINDS, emptyFoot, type FiscalFoot, type FootIva, type FootPerception } from '~/utils/fiscal-foot';
+import { IVA_RATES, PERCEPTION_KINDS, emptyFoot, perceptionsGap, type FiscalFoot, type FootIva, type FootPerception } from '~/utils/fiscal-foot';
 
 /**
  * Plan v2 stage E: the foot of the document for the purchase book (SPEC-ACC-001 §37.3): net and
  * IVA by rate, untaxed, exempt and the perceptions one by one. Filled from the photo when read;
  * everything stays editable and nothing here is required.
  */
-export function FiscalFootEditor({ value, onChange }: { value: FiscalFoot | undefined; onChange: (foot: FiscalFoot) => void }) {
+export function FiscalFootEditor({
+  value,
+  onChange,
+  perceptionsTotal,
+}: {
+  value: FiscalFoot | undefined;
+  onChange: (foot: FiscalFoot) => void;
+  perceptionsTotal: number;
+}) {
   const foot = value ?? emptyFoot();
+  const gap = perceptionsGap(foot, perceptionsTotal);
   const filled = foot.ivas.length + foot.percepcionesDetalle.length;
   const setIva = (i: number, patch: Partial<FootIva>) =>
     onChange({ ...foot, ivas: foot.ivas.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
@@ -81,7 +90,11 @@ export function FiscalFootEditor({ value, onChange }: { value: FiscalFoot | unde
         >
           <Plus size={14} aria-hidden="true" /> Percepción
         </button>
-        <p className="ws-field__hint">Si las cargás una por una, tienen que sumar lo mismo que «Percepciones».</p>
+        {gap ? (
+          <p className="ws-field__hint" role="status">{gap}</p>
+        ) : (
+          <p className="ws-field__hint">Si las cargás una por una, conviene que sumen lo mismo que «Percepciones».</p>
+        )}
       </div>
     </details>
   );
