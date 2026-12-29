@@ -33,8 +33,11 @@ import {
   pickedFiles,
   sendChoice,
   startingBody,
+  templateBody,
   type Draft,
   type Mailbox,
+  type MailTemplate,
+  type TemplateSummary,
 } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
@@ -47,15 +50,24 @@ export const headers = mergeRouteHeaders;
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const draftId = new URL(request.url).searchParams.get('borrador');
-  const [{ buzones }, borrador] = await Promise.all([
+  const search = new URL(request.url).searchParams;
+  const draftId = search.get('borrador');
+  // v0.7: a new mail may start from one of the administrator's templates.
+  const templateId = draftId ? null : search.get('plantilla');
+  const [{ buzones }, borrador, { plantillas }, plantilla] = await Promise.all([
     platformRequest<{ buzones: Mailbox[] }>(token, '/correo/buzones'),
     draftId
       ? platformRequest<Draft>(token, `/correo/borradores/${encodeURIComponent(draftId)}`)
       : Promise.resolve(null),
+    draftId
+      ? Promise.resolve({ plantillas: [] as TemplateSummary[] })
+      : platformRequest<{ plantillas: TemplateSummary[] }>(token, '/correo/plantillas'),
+    templateId
+      ? platformRequest<MailTemplate>(token, `/correo/plantillas/${encodeURIComponent(templateId)}`)
+      : Promise.resolve(null),
   ]);
   return data(
-    { buzones: buzones.filter((b) => b.activo), borrador },
+    { buzones: buzones.filter((b) => b.activo), borrador, plantillas, plantilla },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }
@@ -114,7 +126,7 @@ const button =
   'rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold';
 
 export default function NewPlatformMail() {
-  const { buzones, borrador } = useLoaderData<typeof loader>();
+  const { buzones, borrador, plantillas, plantilla } = useLoaderData<typeof loader>();
   const failed = useActionData<typeof action>();
   const [params] = useSearchParams();
   const { lang = 'es' } = useParams();
@@ -142,7 +154,13 @@ export default function NewPlatformMail() {
           {failed.message}
         </p>
       ) : null}
-      <Form method="post" encType="multipart/form-data" className={`${card} grid gap-3`}>
+      {plantillas.length ? <TemplatePicker plantillas={plantillas} chosen={plantilla?.id} /> : null}
+      <Form
+        method="post"
+        encType="multipart/form-data"
+        className={`${card} grid gap-3`}
+        key={plantilla?.id ?? 'sin-plantilla'}
+      >
         {draftId ? <input type="hidden" name="borrador" value={draftId} /> : null}
         {borrador ? (
           <p className="text-sm">Desde {fromAddress}</p>
@@ -197,14 +215,14 @@ export default function NewPlatformMail() {
           <input
             name="asunto"
             maxLength={998}
-            defaultValue={borrador?.asunto ?? ''}
+            defaultValue={borrador?.asunto ?? plantilla?.asunto ?? ''}
             className={field}
           />
         </label>
         <MailEditor
           name="html"
           label="Mensaje"
-          initialHtml={borrador ? (borrador.html ?? '') : startingBody(firma)}
+          initialHtml={startHtml(borrador, plantilla, firma)}
           resetKey={from}
           minHeight="16rem"
         />
@@ -229,6 +247,41 @@ export default function NewPlatformMail() {
         </div>
       </Form>
     </PlatformShell>
+  );
+}
+
+/** What the editor starts with: the draft, the template and signature, or just the signature. */
+function startHtml(
+  borrador: Draft | null,
+  plantilla: MailTemplate | null,
+  firma: string | null | undefined,
+): string {
+  if (borrador) return borrador.html ?? '';
+  if (plantilla) return templateBody(plantilla.html, firma);
+  return startingBody(firma);
+}
+
+/** Starts the mail from a template: the page reloads with it (what was typed is replaced). */
+function TemplatePicker({
+  plantillas,
+  chosen,
+}: Readonly<{ plantillas: TemplateSummary[]; chosen?: string }>) {
+  return (
+    <Form method="get" className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1 text-sm">
+        <span>Empezar desde una plantilla</span>
+        <select name="plantilla" defaultValue={chosen ?? ''} className={field}>
+          {plantillas.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className={button}>
+        Usar plantilla
+      </button>
+    </Form>
   );
 }
 

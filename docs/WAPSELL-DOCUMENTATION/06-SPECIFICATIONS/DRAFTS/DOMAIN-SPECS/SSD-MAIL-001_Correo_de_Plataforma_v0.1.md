@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.6 (adjuntar al enviar, reenviar) — sucede a 0.5 |
+| Versión | 0.7 (plantillas) — sucede a 0.6 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -24,6 +24,7 @@
 | 0.4 | 2026-12-29 | El Owner pide mejores cuerpos, tipografías, firma y funciones simples de Outlook; elige el editor Tiptap. Fases en §11; esta versión implementa la fase 1 |
 | 0.5 | 2026-12-29 | El Owner pide seguir con la fase 2 («Seguir con fase 2»): borradores, deshacer envío y envío programado (§11.4) |
 | 0.6 | 2026-12-29 | El Owner pide seguir con la fase 3 («Seguir con fase 3»): adjuntar al enviar y reenviar (§11.5) |
+| 0.7 | 2026-12-29 | El Owner pide seguir con la fase 4 («Seguir con fase 4»): plantillas (§11.6) |
 
 ---
 
@@ -300,7 +301,7 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | 1 | Editor con formato (negrita, cursiva, subrayado, tachado, color, listas, cita, enlaces, alineación), tipografías que tienen todos los clientes de correo, tamaños; firma por buzón; CCO; citar el original al responder; carpetas Recibidos, Enviados y Archivados | **Implementada en este PR** |
 | 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | **Implementada** (v0.5, §11.4) |
 | 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | **Implementada** (v0.6, §11.5) |
-| 4 | Plantillas | PROPUESTO |
+| 4 | Plantillas | **Implementada** (v0.7, §11.6) |
 | 5 | Envíos masivos y automatizaciones | **PENDIENTE**: necesita las decisiones D-MAIL-09..11 antes de diseñarse |
 
 ### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
@@ -350,6 +351,20 @@ Datos: migración EXPAND `20270104020000_correo_borradores_programados` (tres va
 API nueva: `POST /platform-admin/correo/borradores/:id/adjuntos` (multipart, campo `adjuntos`), `DELETE /platform-admin/correo/borradores/:id/adjuntos/:adjuntoId`, `POST /platform-admin/correo/borradores/:id/enviar` `{ modo, enviarEn? }`, `POST /platform-admin/correo/mensajes/:id/reenviar`. `GET borradores/:id` suma `adjuntos`.
 
 Sin migración: usa `CorreoPlataformaAdjunto` tal como está. Infraestructura: `infra/nginx/platform.wapsell.com.conf` pasa `client_max_body_size` de 10m a 25m; hay que copiarlo al servidor y recargar nginx.
+
+### 11.6 Fase 4: plantillas (EXISTENTE desde v0.7)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-029 | Una plantilla tiene nombre, asunto (opcional) y cuerpo con formato. Es de un solo administrador: solo su dueño la ve, la cambia o la borra (como los buzones, D-MAIL-07 A); la de otro se lee como inexistente |
+| BR-MAIL-030 | El cuerpo se limpia igual que el de un correo (mismo sanitizador, mismo máximo). El nombre no se repite entre las plantillas de un administrador (409). Hasta 100 plantillas por administrador |
+| BR-MAIL-031 | Al redactar un correo nuevo, «Usar plantilla» abre el editor con su asunto y su cuerpo, y la firma del buzón abajo. Reemplaza lo escrito: se elige al empezar. Después es un correo como cualquier otro; cambiar la plantilla no cambia los correos ya escritos |
+| BR-MAIL-032 | Sin variables (como «nombre del cliente»): quedan para los envíos masivos (fase 5, D-MAIL-09..11) |
+| BR-MAIL-033 | Auditoría (solo ids): `PLATFORM_MAIL_TEMPLATE_CREATE`, `PLATFORM_MAIL_TEMPLATE_UPDATE`, `PLATFORM_MAIL_TEMPLATE_DELETE` |
+
+API nueva: `GET`/`POST /platform-admin/correo/plantillas`, `GET`/`PUT`/`DELETE /platform-admin/correo/plantillas/:id`, con la misma puerta que el correo (`PlatformAdminGuard` + `PLATFORM_MAIL`). Pantalla: Plataforma · Correo · Plantillas.
+
+Datos: migración EXPAND `20270104030000_correo_plantillas` (tabla `CorreoPlataformaPlantilla`, única por `(usuarioId, nombre)`). Sin `businessId` ni RLS, como el resto del correo: `db-roles/grants.sql` se la quita a `wapsell_app`. Rollback: borrar la tabla.
 
 ### 11.3 Decisiones pendientes para la fase 5 (envíos masivos)
 
