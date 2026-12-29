@@ -4,8 +4,10 @@ import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData, 
 import { useState, type FormEvent } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
+import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
+import { LogoAi } from '~/components/panel/LogoAi';
 import { shrink } from '~/components/panel/ProductPhotos';
+import type { LogoAiAnswer, LogoAiStatus } from '~/utils/logo-ia';
 import {
   COVER_UPLOAD_MAX_BYTES,
   FOOTER_MAX,
@@ -25,10 +27,13 @@ export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return data(await apiRequest<BrandPanel>(token, '/negocio/marca'));
+  const brand = await apiRequest<BrandPanel>(token, '/negocio/marca');
+  // Only the Owner draws logos; without an answer the page goes on without that part.
+  const logoIa = brand.puedeEditar ? await settle(apiRequest<LogoAiStatus>(token, '/negocio/marca/logo-ia')) : null;
+  return data({ ...brand, logoIa });
 }
 
-type ActionResult = { ok: boolean; message: string; intent: string };
+type ActionResult = { ok: boolean; message: string; intent: string; logos?: LogoAiAnswer };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -68,6 +73,13 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'remove-logo') {
       await apiRequest(token, '/negocio/marca/logo', { method: 'DELETE' });
       return answer(true, 'Sacamos el logo. La tienda muestra tus iniciales.');
+    }
+    if (intent === 'logo-ia') {
+      const logos = await apiRequest<LogoAiAnswer>(token, '/negocio/marca/logo-ia', {
+        method: 'POST',
+        body: JSON.stringify({ descripcion: String(form.get('descripcion') ?? ''), estilo: String(form.get('estilo') ?? '') }),
+      });
+      return data<ActionResult>({ ok: true, message: '', intent, logos });
     }
     if (intent === 'generate') {
       await apiRequest(token, '/negocio/marca', {
@@ -176,7 +188,7 @@ export default function BrandPage() {
 
           <section className="ws-card" aria-labelledby="brand-logo">
             <h2 id="brand-logo" className="ws-card__title">Logo</h2>
-            <p className="ws-meta">Subí el logo que ya tenés, o armá uno simple con tus iniciales.</p>
+            <p className="ws-meta">Subí el logo que ya tenés, creá uno con IA o armá uno simple con tus iniciales.</p>
 
             <Form method="post" encType="multipart/form-data" className="ws-brand__row">
               <input type="hidden" name="intent" value="upload" />
@@ -190,6 +202,13 @@ export default function BrandPage() {
                 <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Subir logo</button>
               )}
             </Form>
+
+            {data.logoIa?.disponible && (
+              <>
+                <p className="ws-brand__or"><span>o</span></p>
+                <LogoAi status={data.logoIa} paleta={palette} nombre={nombre} />
+              </>
+            )}
 
             <p className="ws-brand__or"><span>o</span></p>
 

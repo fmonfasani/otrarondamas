@@ -85,10 +85,14 @@ export class AiReadingsService {
     return this.status(companyId);
   }
 
-  /** Readings that count for this month's quota. */
+  /** Readings that count for this month's quota; the logos have their own, in the plan (OR-B4-069). */
   private async used(companyId: string): Promise<number> {
     return this.prismaFactory.forCompany(companyId).lecturaIA.count({
-      where: { consumeCupo: true, createdAt: { gte: monthStart(new Date()) } },
+      where: {
+        uso: { not: 'LOGO' },
+        consumeCupo: true,
+        createdAt: { gte: monthStart(new Date()) },
+      },
     });
   }
 

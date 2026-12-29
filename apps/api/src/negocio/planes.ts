@@ -13,6 +13,8 @@ export interface PlanLimits {
   equipo: number | null;
   productosPublicados: number | null;
   gruposChat: number | null;
+  /** OR-B4-069: requests of a logo drawn with AI, each calendar month. */
+  logosIA: number | null;
 }
 
 export interface PlanInfo {
@@ -30,7 +32,7 @@ export const PLANES: readonly PlanInfo[] = [
     id: 'NEGOCIO',
     nombre: 'Negocio',
     precioMensual: 39_000,
-    limites: { locales: 1, equipo: 2, productosPublicados: 300, gruposChat: 3 },
+    limites: { locales: 1, equipo: 2, productosPublicados: 300, gruposChat: 3, logosIA: 3 },
     suma: [
       'Tienda online',
       'Chat con clientes',
@@ -43,21 +45,27 @@ export const PLANES: readonly PlanInfo[] = [
     id: 'CADENA',
     nombre: 'Cadena',
     precioMensual: 89_000,
-    limites: { locales: 3, equipo: 5, productosPublicados: 2_000, gruposChat: 6 },
+    limites: { locales: 3, equipo: 5, productosPublicados: 2_000, gruposChat: 6, logosIA: 10 },
     suma: ['Envíos y repartidores', 'Mensajes programados', 'Encuestas', 'Reportes'],
   },
   {
     id: 'FRANQUICIA',
     nombre: 'Franquicia',
     precioMensual: 499_000,
-    limites: { locales: 10, equipo: 15, productosPublicados: null, gruposChat: 10 },
+    limites: { locales: 10, equipo: 15, productosPublicados: null, gruposChat: 10, logosIA: 30 },
     suma: ['Roles a medida', 'Stock por local', 'Campañas por email'],
   },
   {
     id: 'HOLDING',
     nombre: 'Holding',
     precioMensual: null,
-    limites: { locales: null, equipo: null, productosPublicados: null, gruposChat: null },
+    limites: {
+      locales: null,
+      equipo: null,
+      productosPublicados: null,
+      gruposChat: null,
+      logosIA: null,
+    },
     suma: ['Soporte dedicado', 'Integraciones'],
   },
 ];

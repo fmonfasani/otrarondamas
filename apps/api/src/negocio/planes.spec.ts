@@ -12,19 +12,33 @@ describe('D-PLT-03 Wapsell plans', () => {
 
   it('grows in locales, team and chat groups from one plan to the next', () => {
     const [negocio, cadena, franquicia, holding] = PLANES.map((p) => p.limites);
-    expect(negocio).toEqual({ locales: 1, equipo: 2, productosPublicados: 300, gruposChat: 3 });
-    expect(cadena).toEqual({ locales: 3, equipo: 5, productosPublicados: 2_000, gruposChat: 6 });
+    expect(negocio).toEqual({
+      locales: 1,
+      equipo: 2,
+      productosPublicados: 300,
+      gruposChat: 3,
+      logosIA: 3,
+    });
+    expect(cadena).toEqual({
+      locales: 3,
+      equipo: 5,
+      productosPublicados: 2_000,
+      gruposChat: 6,
+      logosIA: 10,
+    });
     expect(franquicia).toEqual({
       locales: 10,
       equipo: 15,
       productosPublicados: null,
       gruposChat: 10,
+      logosIA: 30,
     });
     expect(holding).toEqual({
       locales: null,
       equipo: null,
       productosPublicados: null,
       gruposChat: null,
+      logosIA: null,
     });
   });
 

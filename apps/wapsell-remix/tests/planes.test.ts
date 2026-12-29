@@ -8,17 +8,19 @@ describe('D-PLT-03 Wapsell plans in the panel', () => {
   });
 
   it('says the limits in plain words', () => {
-    expect(planLimits({ limites: { locales: 1, equipo: 2, productosPublicados: 300, gruposChat: 3 } })).toEqual([
+    expect(planLimits({ limites: { locales: 1, equipo: 2, productosPublicados: 300, gruposChat: 3, logosIA: 3 } })).toEqual([
       '1 local',
       '2 personas en el equipo',
       '300 productos publicados',
       '3 grupos de chat',
+      '3 pedidos de logo con IA por mes',
     ]);
-    expect(planLimits({ limites: { locales: null, equipo: null, productosPublicados: null, gruposChat: null } })).toEqual([
+    expect(planLimits({ limites: { locales: null, equipo: null, productosPublicados: null, gruposChat: null, logosIA: null } })).toEqual([
       'Locales sin límite',
       'Equipo a medida',
       'Productos sin límite',
       'Grupos de chat a medida',
+      'Logos con IA a medida',
     ]);
   });
 

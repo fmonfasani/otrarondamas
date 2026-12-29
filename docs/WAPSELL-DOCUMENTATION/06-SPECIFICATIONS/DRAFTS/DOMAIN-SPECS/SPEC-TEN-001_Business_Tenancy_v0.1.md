@@ -360,6 +360,7 @@ C4Component
 | GET, POST, PUT, DELETE | `/negocio/ubicacion`, `/buscar` | Miembro / `BRAND_MANAGE` | Ubicación con Georef |
 | GET, PUT | `/negocio/envios` | Miembro / `BRAND_MANAGE` | Envío y retiro |
 | GET, PATCH, POST, DELETE | `/negocio/marca`, `/logo`, `/portada` | Miembro / `BRAND_MANAGE` | Marca, logo y portada de Inicio (Owner, 2026-12-29) |
+| GET, POST | `/negocio/marca/logo-ia` | `BRAND_MANAGE` | Logos dibujados con IA, según el plan (OR-B4-069) |
 | GET | `/tenants/my-empresas` | Autenticado | Lista de negocios del usuario (sin uso) |
 | POST | `/platform-admin/businesses` | Plataforma + MFA | Alta |
 | — | Alta pública (`auth/signup`) | Público | Email o Google |

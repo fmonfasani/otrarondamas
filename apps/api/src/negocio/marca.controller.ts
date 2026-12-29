@@ -34,6 +34,8 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { PHOTO_MAX_BYTES } from '../catalog/product-photos';
 import { sendPhoto } from '../catalog/product-photos.service';
 import { LOGO_MAX_BYTES, NegocioService } from './negocio.service';
+import { LOGO_BRIEF_MAX, LOGO_STYLES, type LogoStyle } from './logo-ia';
+import { LogoAiService } from './logo-ia.service';
 import { FOOTER_MAX, LOGO_SHAPES, LOGO_TEXT_MAX, type LogoShape } from './marca';
 
 /* eslint-disable indent */
@@ -72,6 +74,16 @@ export class UpdateBrandDto {
   @MaxLength(FOOTER_MAX)
   pie?: string;
 }
+
+export class LogoAiDto {
+  /** What the Business sells, in the Owner's words. */
+  @IsString()
+  @MaxLength(LOGO_BRIEF_MAX)
+  descripcion: string;
+
+  @IsIn(LOGO_STYLES as unknown as string[])
+  estilo: LogoStyle;
+}
 /* eslint-enable indent */
 
 /**
@@ -85,6 +97,7 @@ export class UpdateBrandDto {
 export class MarcaController {
   constructor(
     private readonly negocio: NegocioService,
+    private readonly logoAi: LogoAiService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -150,6 +163,25 @@ export class MarcaController {
   async logo(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
     const { companyId } = await this.context(user);
     sendPhoto(res, await this.negocio.logoFile(companyId), 'private');
+  }
+
+  /** OR-B4-069: how many logos with AI are left this month in the plan. */
+  @CanonicalPermission('BRAND_MANAGE')
+  @Get('logo-ia')
+  @ApiOperation({
+    summary: 'Logos with AI: available, and the monthly requests of the plan (Owner)',
+  })
+  async logoAiStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.logoAi.status(await this.owner(user));
+  }
+
+  /** Up to four drawings to choose from. Nothing is saved: the chosen one is uploaded as a logo. */
+  @CanonicalPermission('BRAND_MANAGE')
+  @Post('logo-ia')
+  @ApiOperation({ summary: 'Draw logos with AI (Owner)' })
+  async createLogos(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogoAiDto) {
+    const companyId = await this.owner(user);
+    return this.logoAi.create(companyId, user.id, dto.descripcion, dto.estilo);
   }
 
   /** The cover (Owner, 2026-12-29), the picture on top of Inicio: JPG, PNG or WebP, up to 5 MB. */

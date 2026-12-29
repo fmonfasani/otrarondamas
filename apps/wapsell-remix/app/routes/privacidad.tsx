@@ -135,6 +135,10 @@ export default function Privacidad() {
         <li>
           <b>ARCA</b> (solo si cargás tu DNI en el legajo de un negocio).
         </li>
+        <li>
+          <b>Anthropic</b> (inteligencia artificial, solo si un negocio la usa: las fotos de facturas que
+          manda a leer y lo que escribe para crear su logo).
+        </li>
       </ul>
       <p>
         Algunos de estos proveedores procesan datos fuera de la Argentina, con medidas de protección
