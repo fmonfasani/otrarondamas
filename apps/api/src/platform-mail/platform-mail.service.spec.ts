@@ -4,6 +4,9 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PlatformMailService, UNDO_SECONDS, foldThreads, sendAt } from './platform-mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ResendProvider } from '../email/providers/resend.provider';
@@ -380,19 +383,32 @@ describe('SSD-MAIL-001 v0.5 — new mail, drafts and undo', () => {
     );
   });
 
-  it('only drafts can be thrown away', async () => {
+  it('only drafts can be thrown away, with their files', async () => {
     const prisma = fakePrisma();
     const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
-    const service = makeService({
+    const files = jest.fn().mockResolvedValue({ count: 2 });
+    const tx = {
       ...prisma,
       correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, deleteMany },
-    });
+      correoPlataformaAdjunto: { ...prisma.correoPlataformaAdjunto, deleteMany: files },
+    };
+    const service = makeService({ ...tx, $transaction: (fn: (t: object) => unknown) => fn(tx) });
     await service.deleteDraft('u-1', 'n-1');
-    expect(deleteMany.mock.calls[0][0].where).toEqual({
-      id: 'n-1',
-      estado: 'BORRADOR',
-      Buzon: { usuarioId: 'u-1' },
-    });
+    const draft = { id: 'n-1', estado: 'BORRADOR', Buzon: { usuarioId: 'u-1' } };
+    expect(deleteMany.mock.calls[0][0].where).toEqual(draft);
+    expect(files.mock.calls[0][0].where).toEqual({ mensajeId: 'n-1', Mensaje: draft });
+  });
+
+  it('a draft of someone else, or already sent, is not deleted', async () => {
+    const prisma = fakePrisma();
+    const tx = {
+      ...prisma,
+      correoPlataformaMensaje: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      correoPlataformaAdjunto: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const service = makeService({ ...tx, $transaction: (fn: (t: object) => unknown) => fn(tx) });
+    await expect(service.deleteDraft('u-1', 'n-1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
 
@@ -409,6 +425,7 @@ describe('SSD-MAIL-001 v0.5 — the sweep that sends', () => {
     inReplyTo: 'm1@cliente.com',
     referencias: '<m0@cliente.com> <m1@cliente.com>',
     Buzon: { usuarioId: 'u-1', activo: true },
+    Adjuntos: [] as { nombre: string; tipo: string; ruta: string | null }[],
   };
 
   function sweepPrisma(claimed = 1, mail: object = waiting) {
@@ -484,6 +501,180 @@ describe('SSD-MAIL-001 v0.5 — the sweep that sends', () => {
     await makeService(prisma, resend).sendDue(now);
     expect(resend.send).not.toHaveBeenCalled();
     expect(prisma.correoPlataformaMensaje.update.mock.calls[0][0].data.estado).toBe('BORRADOR');
+  });
+
+  it('sends the files kept with it', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'correo-'));
+    process.env.PLATFORM_MAIL_STORAGE_DIR = dir;
+    try {
+      await fs.mkdir(path.join(dir, 'n-1'));
+      await fs.writeFile(path.join(dir, 'n-1', 'a-1'), 'hola');
+      const file = { nombre: 'café.pdf', tipo: 'application/pdf', ruta: 'n-1/a-1' };
+      const prisma = sweepPrisma(1, { ...waiting, Adjuntos: [file] });
+      const resend = fakeResend();
+      await expect(makeService(prisma, resend).sendDue(now)).resolves.toBe(1);
+      expect(resend.send.mock.calls[0][0].attachments).toEqual([
+        { filename: 'café.pdf', content: Buffer.from('hola'), contentType: 'application/pdf' },
+      ]);
+    } finally {
+      delete process.env.PLATFORM_MAIL_STORAGE_DIR;
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not send it without a file it should carry', async () => {
+    const file = { nombre: 'a.pdf', tipo: 'application/pdf', ruta: 'n-1/falta' };
+    const prisma = sweepPrisma(1, { ...waiting, Adjuntos: [file] });
+    const resend = fakeResend();
+    await expect(makeService(prisma, resend).sendDue(now)).resolves.toBe(0);
+    expect(resend.send).not.toHaveBeenCalled();
+    expect(prisma.correoPlataformaMensaje.update.mock.calls[0][0].data).toMatchObject({
+      estado: 'BORRADOR',
+      errorMensaje: expect.stringMatching(/adjunto/),
+    });
+  });
+});
+
+describe('SSD-MAIL-001 v0.6 — files of a draft, and forwarding', () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'correo-'));
+    process.env.PLATFORM_MAIL_STORAGE_DIR = dir;
+  });
+  afterEach(async () => {
+    delete process.env.PLATFORM_MAIL_STORAGE_DIR;
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  const upload = (name: string, text = 'contenido') => ({
+    originalname: Buffer.from(name, 'utf8').toString('latin1'),
+    mimetype: 'application/pdf',
+    buffer: Buffer.from(text),
+  });
+
+  function draftPrisma(draft: object | null = { Adjuntos: [] }) {
+    const prisma = fakePrisma();
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    return {
+      ...prisma,
+      correoPlataformaMensaje: { findFirst: jest.fn().mockResolvedValue(draft) },
+      correoPlataformaAdjunto: { ...prisma.correoPlataformaAdjunto, createMany },
+    };
+  }
+
+  it('keeps each file under the draft, with its name and SHA-256', async () => {
+    const prisma = draftPrisma();
+    const result = await makeService(prisma).addFiles('u-1', 'n-1', [upload('café.pdf')]);
+    expect(prisma.correoPlataformaMensaje.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'n-1',
+      sentido: 'SALIENTE',
+      estado: 'BORRADOR',
+      Buzon: { usuarioId: 'u-1' },
+    });
+    const [row] = prisma.correoPlataformaAdjunto.createMany.mock.calls[0][0].data;
+    expect(row).toMatchObject({ mensajeId: 'n-1', nombre: 'café.pdf', tamano: 9 });
+    expect(row.ruta).toBe(`n-1/${row.id}`);
+    expect(row.sha256).toHaveLength(64);
+    await expect(fs.readFile(path.join(dir, row.ruta), 'utf8')).resolves.toBe('contenido');
+    expect(result.adjuntos).toEqual([{ id: row.id, nombre: 'café.pdf', tamano: 9 }]);
+    expect(prisma.auditLog.create.mock.calls[0][0].data.accion).toBe('PLATFORM_MAIL_ATTACH');
+  });
+
+  it('refuses programs, too many files and too much weight', async () => {
+    const service = makeService(draftPrisma());
+    await expect(service.addFiles('u-1', 'n-1', [upload('x.exe')])).rejects.toThrow(/programas/);
+    const full = makeService(draftPrisma({ Adjuntos: Array(10).fill({ tamano: 1 }) }));
+    await expect(full.addFiles('u-1', 'n-1', [upload('a.pdf')])).rejects.toThrow(/10 archivos/);
+    const heavy = makeService(draftPrisma({ Adjuntos: [{ tamano: 20 * 1024 * 1024 }] }));
+    await expect(heavy.addFiles('u-1', 'n-1', [upload('a.pdf')])).rejects.toThrow(/20 MB/);
+  });
+
+  it("only on the administrator's own drafts, and only with a folder for files", async () => {
+    const service = makeService(draftPrisma(null));
+    await expect(service.addFiles('u-1', 'n-1', [upload('a.pdf')])).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    delete process.env.PLATFORM_MAIL_STORAGE_DIR;
+    await expect(
+      makeService(draftPrisma()).addFiles('u-1', 'n-1', [upload('a.pdf')]),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it("takes a file out only of the owner's draft", async () => {
+    const prisma = fakePrisma();
+    const service = makeService(prisma);
+    await expect(service.removeFile('u-1', 'n-1', 'a-1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.correoPlataformaAdjunto.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'a-1',
+      mensajeId: 'n-1',
+      Mensaje: { sentido: 'SALIENTE', estado: 'BORRADOR', Buzon: { usuarioId: 'u-1' } },
+    });
+  });
+
+  it('lets a kept draft go only when it is complete', async () => {
+    const prisma = fakePrisma();
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue({ para: [], cc: [], cco: null, html: '<p>x</p>' });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const service = makeService({ ...prisma, correoPlataformaMensaje: { findFirst, updateMany } });
+    await expect(service.release('u-1', 'n-1', { modo: 'enviar' })).rejects.toThrow(/para quién/);
+    findFirst.mockResolvedValue({ para: ['ana@cliente.com'], cc: [], cco: null, html: '<p>x</p>' });
+    const saved = await service.release('u-1', 'n-1', { modo: 'enviar' });
+    expect(saved.estado).toBe('PROGRAMADO');
+    expect(updateMany.mock.calls[0][0].where).toEqual({ id: 'n-1', estado: 'BORRADOR' });
+  });
+
+  it('forwards as a new draft with who sent it, the mail and its files', async () => {
+    await fs.mkdir(path.join(dir, 'm-1'));
+    await fs.writeFile(path.join(dir, 'm-1', 'f-1'), 'factura');
+    const prisma = fakePrisma();
+    const original = {
+      buzonId: 'b-1',
+      de: 'ana@cliente.com',
+      para: ['fede@equipo.wapsell.com'],
+      cc: [],
+      asunto: 'Factura <marzo>',
+      html: '<p>Te mando la factura</p>',
+      texto: 'Te mando la factura',
+      recibidoEn: new Date(Date.UTC(2026, 11, 29, 15, 0)),
+      Buzon: { direccion: 'fede@equipo.wapsell.com', firma: null },
+      Adjuntos: [
+        { nombre: 'factura.pdf', tipo: 'application/pdf', tamano: 7, ruta: 'm-1/f-1' },
+        { nombre: 'virus.exe', tipo: 'application/x-msdownload', tamano: 7, ruta: 'm-1/f-2' },
+      ],
+    };
+    const create = jest.fn().mockImplementation(({ data }) => ({ id: 'n-9', ...data }));
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const service = makeService({
+      ...prisma,
+      correoPlataformaMensaje: { findFirst: jest.fn().mockResolvedValue(original), create },
+      correoPlataformaAdjunto: { createMany },
+    });
+    await expect(service.forward('u-1', 'm-1')).resolves.toEqual({ id: 'n-9', omitidos: 1 });
+    const { data } = create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      estado: 'BORRADOR',
+      asunto: 'RV: Factura <marzo>',
+      para: [],
+      inReplyTo: null,
+      de: 'fede@equipo.wapsell.com',
+    });
+    expect(data.hiloId).not.toBe(original.buzonId);
+    expect(data.html).toContain('Mensaje reenviado');
+    expect(data.html).toContain('Asunto: Factura &lt;marzo&gt;');
+    expect(data.html).toContain('Te mando la factura');
+    const [copy] = createMany.mock.calls[0][0].data;
+    expect(copy).toMatchObject({ mensajeId: 'n-9', nombre: 'factura.pdf', tamano: 7 });
+    await expect(fs.readFile(path.join(dir, copy.ruta), 'utf8')).resolves.toBe('factura');
+    const actions = prisma.auditLog.create.mock.calls.map((c) => c[0].data.accion);
+    expect(actions).toEqual(['PLATFORM_MAIL_DRAFT_SAVE', 'PLATFORM_MAIL_FORWARD']);
+  });
+
+  it('does not forward a mail of someone else', async () => {
+    await expect(makeService(fakePrisma()).forward('u-1', 'm-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });
 

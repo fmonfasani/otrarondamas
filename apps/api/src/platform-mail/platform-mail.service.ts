@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -29,6 +30,25 @@ import {
   mailDocumentHtml,
   mailHtmlToText,
 } from './platform-mail.html';
+import {
+  OUTGOING_FILES_MAX,
+  OUTGOING_FILE_MAX_BYTES,
+  OUTGOING_TOTAL_MAX_BYTES,
+  forwardHeader,
+  forwardSubject,
+  refusedFile,
+  uploadedName,
+} from './platform-mail.files';
+
+/** A file as the upload hands it over (multer, in memory). */
+export type UploadedMailFile = { originalname: string; mimetype: string; buffer: Buffer };
+
+/** The date line of a forwarded mail, in the platform's own time zone. */
+const FORWARD_DATE = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'full',
+  timeStyle: 'short',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
 
 /** Longest body the administrator may type. */
 const BODY_MAX = 50_000;
@@ -615,10 +635,15 @@ export class PlatformMailService {
         inReplyTo: true,
         programadoPara: true,
         errorMensaje: true,
+        Adjuntos: {
+          select: { id: true, nombre: true, tamano: true },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!mail) throw new NotFoundException('Ese borrador no existe o ya se envió.');
-    return { ...mail, respuesta: mail.inReplyTo !== null };
+    const { Adjuntos, ...rest } = mail;
+    return { ...rest, adjuntos: Adjuntos, respuesta: mail.inReplyTo !== null };
   }
 
   /**
@@ -690,12 +715,233 @@ export class PlatformMailService {
 
   /** Throws a draft away. Only drafts: what went out stays. */
   async deleteDraft(usuarioId: string, mensajeId: string) {
-    const removed = await this.prisma.correoPlataformaMensaje.deleteMany({
-      where: { id: mensajeId, estado: 'BORRADOR', Buzon: { usuarioId } },
+    const draft = { id: mensajeId, estado: 'BORRADOR' as const, Buzon: { usuarioId } };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.correoPlataformaAdjunto.deleteMany({ where: { mensajeId, Mensaje: draft } });
+      const removed = await tx.correoPlataformaMensaje.deleteMany({ where: draft });
+      if (removed.count !== 1) throw new NotFoundException('Ese borrador no existe.');
     });
-    if (removed.count !== 1) throw new NotFoundException('Ese borrador no existe.');
+    await this.removeStoredFiles(mensajeId);
     await this.audit(usuarioId, 'PLATFORM_MAIL_DRAFT_DELETE', 'CorreoPlataformaMensaje', mensajeId);
     return { ok: true };
+  }
+
+  /**
+   * Sends or schedules a draft as it is kept, files included: the editor first keeps the draft,
+   * then changes its files, then lets it go.
+   */
+  async release(usuarioId: string, mensajeId: string, options: SendOptions) {
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: {
+        id: mensajeId,
+        sentido: 'SALIENTE',
+        estado: 'BORRADOR',
+        Buzon: { usuarioId, activo: true },
+      },
+      select: { para: true, cc: true, cco: true, html: true },
+    });
+    if (!mail) throw new NotFoundException('Ese borrador no existe o ya se envió.');
+    const programadoPara = sendAt(options, new Date());
+    if (!programadoPara) return { id: mensajeId, estado: 'BORRADOR', programadoPara: null };
+    this.checkComplete({
+      buzonId: '',
+      hiloId: '',
+      from: '',
+      to: bareAddresses(mail.para)[0] ?? null,
+      cc: bareAddresses(mail.cc),
+      cco: bareAddresses(mail.cco),
+      asunto: '',
+      body: { html: mail.html ?? '' },
+      inReplyTo: null,
+      referencias: null,
+    });
+    const taken = await this.prisma.correoPlataformaMensaje.updateMany({
+      where: { id: mensajeId, estado: 'BORRADOR' },
+      data: { estado: 'PROGRAMADO', programadoPara, errorMensaje: null },
+    });
+    if (taken.count !== 1) throw new NotFoundException('Ese borrador no existe o ya se envió.');
+    await this.auditQueued(usuarioId, options, mensajeId);
+    return { id: mensajeId, estado: 'PROGRAMADO', programadoPara };
+  }
+
+  /** Attaches files to a draft (D-MAIL-05 A: kept in the mail folder, with their SHA-256). */
+  async addFiles(usuarioId: string, mensajeId: string, files: UploadedMailFile[]) {
+    const dir = mailStorageDir();
+    if (!dir) throw new ServiceUnavailableException('Los adjuntos no están habilitados todavía.');
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: { id: mensajeId, sentido: 'SALIENTE', estado: 'BORRADOR', Buzon: { usuarioId } },
+      select: { Adjuntos: { select: { tamano: true } } },
+    });
+    if (!mail) throw new NotFoundException('Ese borrador no existe o ya se envió.');
+    if (files.length === 0) throw new BadRequestException('Elegí al menos un archivo.');
+    if (mail.Adjuntos.length + files.length > OUTGOING_FILES_MAX) {
+      throw new BadRequestException(`Podés adjuntar ${OUTGOING_FILES_MAX} archivos como máximo.`);
+    }
+    const named = files.map((file) => ({ file, nombre: uploadedName(file.originalname) }));
+    let total = mail.Adjuntos.reduce((sum, file) => sum + file.tamano, 0);
+    for (const { file, nombre } of named) {
+      const refused = refusedFile(nombre, file.buffer.length);
+      if (refused) throw new BadRequestException(refused);
+      total += file.buffer.length;
+    }
+    if (total > OUTGOING_TOTAL_MAX_BYTES) {
+      throw new BadRequestException('Entre todos, los adjuntos no pueden pasar de 20 MB.');
+    }
+    const rows = [];
+    for (const { file, nombre } of named) {
+      // NOSONAR: one file after another, each written before its row
+      rows.push(await this.storeFile(dir, mensajeId, nombre, file.mimetype, file.buffer));
+    }
+    await this.prisma.correoPlataformaAdjunto.createMany({ data: rows });
+    await this.audit(usuarioId, 'PLATFORM_MAIL_ATTACH', 'CorreoPlataformaMensaje', mensajeId);
+    return { adjuntos: rows.map(({ id, nombre, tamano }) => ({ id, nombre, tamano })) };
+  }
+
+  /** Takes a file out of a draft. */
+  async removeFile(usuarioId: string, mensajeId: string, adjuntoId: string) {
+    const file = await this.prisma.correoPlataformaAdjunto.findFirst({
+      where: {
+        id: adjuntoId,
+        mensajeId,
+        Mensaje: { sentido: 'SALIENTE', estado: 'BORRADOR', Buzon: { usuarioId } },
+      },
+      select: { ruta: true },
+    });
+    if (!file) throw new NotFoundException('Ese adjunto no existe.');
+    await this.prisma.correoPlataformaAdjunto.delete({ where: { id: adjuntoId } });
+    const dir = mailStorageDir();
+    const full = file.ruta && dir ? mailFilePath(dir, file.ruta) : null;
+    if (full) await fs.rm(full, { force: true });
+    await this.audit(usuarioId, 'PLATFORM_MAIL_DETACH', 'CorreoPlataformaMensaje', mensajeId);
+    return { ok: true };
+  }
+
+  /**
+   * Forward: a new draft, from the same mailbox, that starts with who sent the mail and when, then
+   * the mail, with its files. The files that do not fit the limits stay out and are counted.
+   */
+  async forward(usuarioId: string, mensajeId: string) {
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: { id: mensajeId, Buzon: { usuarioId, activo: true }, estado: { in: [...SHOWN] } },
+      select: {
+        buzonId: true,
+        de: true,
+        para: true,
+        cc: true,
+        asunto: true,
+        html: true,
+        texto: true,
+        recibidoEn: true,
+        Buzon: { select: { direccion: true, firma: true } },
+        Adjuntos: {
+          where: { inline: false },
+          select: { nombre: true, tipo: true, tamano: true, ruta: true },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+    if (!mail) throw new NotFoundException('Ese correo no existe.');
+    const header = forwardHeader({
+      de: mail.de,
+      para: bareAddresses(mail.para),
+      cc: bareAddresses(mail.cc),
+      asunto: mail.asunto,
+      fecha: FORWARD_DATE.format(mail.recibidoEn),
+    });
+    const start = (mail.Buzon.firma ? `<p></p>${mail.Buzon.firma}` : '') + header;
+    let original = mail.html ?? textToHtml(mail.texto ?? '');
+    if (start.length + original.length > HTML_MAX) {
+      original = textToHtml((mail.texto ?? '').slice(0, BODY_MAX / 2));
+    }
+    const saved = await this.queue(
+      usuarioId,
+      { modo: 'borrador' },
+      {
+        buzonId: mail.buzonId,
+        hiloId: `${mail.buzonId}:${randomUUID()}`,
+        from: mail.Buzon.direccion,
+        to: null,
+        cc: [],
+        cco: [],
+        asunto: forwardSubject(mail.asunto),
+        body: { html: start + original },
+        inReplyTo: null,
+        referencias: null,
+      },
+    );
+    const omitidos = await this.copyFiles(saved.id, mail.Adjuntos);
+    await this.audit(usuarioId, 'PLATFORM_MAIL_FORWARD', 'CorreoPlataformaMensaje', saved.id);
+    return { id: saved.id, omitidos };
+  }
+
+  /** Copies a mail's stored files into a draft, while they fit; how many stayed out. */
+  private async copyFiles(
+    mensajeId: string,
+    files: { nombre: string; tipo: string; tamano: number; ruta: string | null }[],
+  ) {
+    const dir = mailStorageDir();
+    const rows = [];
+    let total = 0;
+    for (const file of files) {
+      const full = file.ruta && dir ? mailFilePath(dir, file.ruta) : null;
+      const fits =
+        rows.length < OUTGOING_FILES_MAX &&
+        total + file.tamano <= OUTGOING_TOTAL_MAX_BYTES &&
+        !refusedFile(file.nombre, file.tamano);
+      // NOSONAR: one file after another, each read before it is copied
+      const bytes = full && fits ? await fs.readFile(full).catch(() => null) : null;
+      if (!dir || !bytes || bytes.length > OUTGOING_FILE_MAX_BYTES) continue;
+      total += bytes.length;
+      rows.push(await this.storeFile(dir, mensajeId, file.nombre, file.tipo, bytes));
+    }
+    if (rows.length) await this.prisma.correoPlataformaAdjunto.createMany({ data: rows });
+    return files.length - rows.length;
+  }
+
+  /** Writes one file of a draft as `<mail id>/<attachment id>`; the row to keep for it. */
+  private async storeFile(
+    dir: string,
+    mensajeId: string,
+    nombre: string,
+    tipo: string,
+    bytes: Buffer,
+  ) {
+    const id = randomUUID();
+    const ruta = `${mensajeId}/${id}`;
+    const full = mailFilePath(dir, ruta);
+    if (!full) throw new BadRequestException('No se pudo guardar el adjunto.');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, bytes);
+    return {
+      id,
+      mensajeId,
+      nombre,
+      tipo: (tipo || 'application/octet-stream').slice(0, 255),
+      tamano: bytes.length,
+      ruta,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
+  }
+
+  /** The files of a mail as Resend takes them; null when one of them is not stored. */
+  private async filesToSend(files: { nombre: string; tipo: string; ruta: string | null }[]) {
+    const dir = mailStorageDir();
+    const out = [];
+    for (const file of files) {
+      const full = file.ruta && dir ? mailFilePath(dir, file.ruta) : null;
+      // NOSONAR: one file after another
+      const content = full ? await fs.readFile(full).catch(() => null) : null;
+      if (!content) return null;
+      out.push({ filename: file.nombre, content, contentType: file.tipo });
+    }
+    return out;
+  }
+
+  /** Removes a deleted draft's folder of files. */
+  private async removeStoredFiles(mensajeId: string) {
+    const dir = mailStorageDir();
+    const folder = dir ? mailFilePath(dir, mensajeId) : null;
+    if (folder) await fs.rm(folder, { recursive: true, force: true });
   }
 
   /**
@@ -746,6 +992,10 @@ export class PlatformMailService {
         inReplyTo: true,
         referencias: true,
         Buzon: { select: { usuarioId: true, activo: true } },
+        Adjuntos: {
+          select: { nombre: true, tipo: true, ruta: true },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     const to = mail ? bareAddresses(mail.para)[0] : undefined;
@@ -756,6 +1006,11 @@ export class PlatformMailService {
       });
     if (!mail || !to || !mail.html || !mail.Buzon.activo) {
       await backToDraft('No se pudo enviar: revisá el buzón, el destinatario y el mensaje.');
+      return false;
+    }
+    const attachments = await this.filesToSend(mail.Adjuntos);
+    if (!attachments) {
+      await backToDraft('No encontramos un adjunto: sacalo y volvé a adjuntarlo.');
       return false;
     }
     const headers = mail.inReplyTo
@@ -773,6 +1028,7 @@ export class PlatformMailService {
       html: mailDocumentHtml(mail.html),
       text: mail.texto ?? undefined,
       headers,
+      ...(attachments.length ? { attachments } : {}),
     });
     if (!result.sent) {
       await backToDraft('No se pudo enviar. Probá de nuevo en unos minutos.');
