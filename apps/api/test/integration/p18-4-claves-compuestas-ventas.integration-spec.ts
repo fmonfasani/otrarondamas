@@ -15,7 +15,6 @@ const MODULE_TABLES = [
   'VentaItem',
   'Pedido',
   'PedidoItem',
-  'Entrega',
   'DevolucionCliente',
   'DevolucionClienteItem',
   'Reembolso',
@@ -180,7 +179,6 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       await prisma.reembolso.deleteMany({ where: { businessId: empresaId } });
       await prisma.devolucionClienteItem.deleteMany({ where: { businessId: empresaId } });
       await prisma.devolucionCliente.deleteMany({ where: { businessId: empresaId } });
-      await prisma.entrega.deleteMany({ where: { businessId: empresaId } });
       await prisma.pedidoItem.deleteMany({ where: { businessId: empresaId } });
       await prisma.pedido.deleteMany({ where: { businessId: empresaId } });
       await prisma.ventaItem.deleteMany({ where: { businessId: empresaId } });
@@ -224,8 +222,8 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
     // (OR-B4-054) adds Pedido → its courier and Pedido → the courier's payout: + 2. The property
     // below holds for them too: they carry the business and restrict both ways. OR-B4-056 adds
     // Venta → the order it was born from: + 1. Mercadería F1a: CartItem, PedidoItem and VentaItem →
-    // the presentation chosen: + 3.
-    expect(fks).toHaveLength(31);
+    // the presentation chosen: + 3. D-FUL-01 A drops the unused Entrega table and its three: - 3.
+    expect(fks).toHaveLength(28);
     expect(fks.map((fk) => fk.name)).toEqual(
       expect.arrayContaining([
         'VentaItem_businessId_ofertaId_fkey',
@@ -272,7 +270,6 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
     const saleA = await sale(A);
     const saleB = await sale(B, [B.product]);
     const orderA = await order(A);
-    const orderB = await order(B);
     const returnA = await customerReturn(A, saleA.id);
     const returnB = await customerReturn(B, saleB.id);
     const cartA = await prisma.cart.findFirstOrThrow({ where: { businessId: A.id } });
@@ -361,17 +358,6 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
       [
         'an order of A taken by a user of B',
         () => prisma.pedido.update({ where: { id: orderA.id }, data: { usuarioId: B.user } }),
-      ],
-      [
-        'a delivery of A for an order of B',
-        () => prisma.entrega.create({ data: { businessId: A.id, pedidoId: orderB.id } }),
-      ],
-      [
-        'a delivery of A prepared by a user of B',
-        () =>
-          prisma.entrega.create({
-            data: { businessId: A.id, pedidoId: orderA.id, preparadorId: B.user },
-          }),
       ],
       ['a return of A on a sale of B', () => customerReturn(A, saleB.id)],
       [

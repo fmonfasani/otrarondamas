@@ -754,7 +754,6 @@ model Empresa {
   Deuda                   Deuda[]
   DevolucionCliente       DevolucionCliente[]
   DevolucionProveedor     DevolucionProveedor[]
-  Entrega                 Entrega[]
   Familia                 Familia[]
   Invitacion              Invitacion[]
   Lote                    Lote[]
@@ -877,25 +876,6 @@ model AnalyticsDashboard {
   Empresa         Empresa  @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
-}
-
-model Entrega {
-  id                                    String    @id @default(uuid())
-  businessId                            String
-  pedidoId                              String    @unique
-  preparadorId                          String?
-  repartidorId                          String?
-  resultado                             String?
-  medioCobro                            String?
-  fechaEntrega                          DateTime?
-  createdAt                             DateTime  @default(now())
-  updatedAt                             DateTime  @updatedAt
-  Empresa                               Empresa   @relation(fields: [businessId], references: [id])
-  Pedido                                Pedido    @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_Entrega_preparadorIdToUsuario Usuario?  @relation("Entrega_preparadorIdToUsuario", fields: [businessId, preparadorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([businessId, pedidoId])
 }
 
 model Familia {
@@ -1293,7 +1273,6 @@ model Pedido {
   intentosCodigo      Int                  @default(0)
   /// Fase 5: the payout that paid the courier this delivery's fee (null: still owed).
   pagoRepartidorId    String?
-  Entrega             Entrega?
   CheckoutPedido      CheckoutPedido?
   ReembolsoPedido     ReembolsoPedido[]
   Notificacion        Notificacion[]
@@ -2027,8 +2006,6 @@ model Usuario {
   Compra                                           Compra[]
   DevolucionCliente                                DevolucionCliente[]      @relation("DevolucionCliente_creadoPorIdToUsuario")
   DevolucionProveedor                              DevolucionProveedor[]
-  Entrega_Entrega_preparadorIdToUsuario            Entrega[]                @relation("Entrega_preparadorIdToUsuario")
-  Entrega_Entrega_repartidorIdToUsuario            Entrega[]                @relation("Entrega_repartidorIdToUsuario")
   MfaFactor                                        MfaFactor?
   Invitacion                                       Invitacion[]
   Legajo                                           Legajo?

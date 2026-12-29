@@ -153,7 +153,6 @@ export const MODELS_WITH_BUSINESS_ID = [
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
   'PedidoItem',
   'CheckoutPedido',
-  'Entrega',
   'PosicionRepartidor',
   'PagoRepartidor',
   // P04-V05: the customer's rating of a delivered order.
