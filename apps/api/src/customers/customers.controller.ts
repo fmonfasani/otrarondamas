@@ -105,11 +105,19 @@ export class CustomersController {
     );
   }
 
-  /** The cards of the Clientes screen (SSD-CUS-001 D-CUS-09 A). Declared before `:id`. */
-  @CanonicalPermission('CUSTOMERS_VIEW')
-  @Get('resumen')
-  async summary(@CurrentUser() user: AuthenticatedUser) {
-    return this.customersService.summary(await this.contextCompanyId(user));
+  /** SPEC-ACC-001 D-ACC-04 A: what the customer owes, from their sales with a balance. */
+  @CanonicalPermission('RECEIVABLES_VIEW')
+  @Get(':id/deuda')
+  async debt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    // Checked here too, so the rule holds in every authorization mode (OR-B4-027 pattern).
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    if (!context.role || !hasCanonicalPermission(context.role, 'RECEIVABLES_VIEW')) {
+      throw new ForbiddenException('Tu rol no ve lo que deben los clientes');
+    }
+    return this.customersService.debtOf(
+      await this.businessContext.resolveCompanyId(context.businessId),
+      id,
+    );
   }
 
   @CanonicalPermission('CUSTOMERS_VIEW')

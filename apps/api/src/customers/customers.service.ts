@@ -208,6 +208,53 @@ export class CustomersService {
     return totals;
   }
 
+  /**
+   * SPEC-ACC-001 D-ACC-04 A: what a customer owes is the sum of their confirmed sales with a
+   * balance, each balance being total + delivery fee − approved payments (BR-ACC-007, the same rule
+   * as the sale screen). Oldest first.
+   */
+  async debtOf(companyId: string, id: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const customer = await db.cliente.findUnique({ where: { id }, select: { id: true } });
+    if (!customer) {
+      throw new NotFoundException('Cliente no encontrado');
+    }
+    const sales = await db.venta.findMany({
+      where: { clienteId: id, estado: 'CONFIRMADA' },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        numero: true,
+        createdAt: true,
+        total: true,
+        costoEnvio: true,
+        Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
+      },
+    });
+    const owed = sales
+      .map((sale) => {
+        const total = new Prisma.Decimal(sale.total.toString()).plus(sale.costoEnvio.toString());
+        const paid = sale.Pago.reduce(
+          (sum, p) => sum.plus(p.monto.toString()),
+          new Prisma.Decimal(0),
+        );
+        return { sale, total, balance: total.minus(paid).toDecimalPlaces(2) };
+      })
+      .filter(({ balance }) => balance.greaterThan(0));
+    const debt = owed.reduce((sum, { balance }) => sum.plus(balance), new Prisma.Decimal(0));
+    return {
+      clienteId: id,
+      deuda: debt.toFixed(2),
+      ventas: owed.map(({ sale, total, balance }) => ({
+        id: sale.id,
+        numero: sale.numero,
+        fecha: sale.createdAt,
+        total: total.toFixed(2),
+        saldo: balance.toFixed(2),
+      })),
+    };
+  }
+
   async get(companyId: string, id: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const customer = await db.cliente.findUnique({ where: { id } });
