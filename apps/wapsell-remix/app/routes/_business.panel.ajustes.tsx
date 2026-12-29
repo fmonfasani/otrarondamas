@@ -31,7 +31,7 @@ import { parsePoint, type GeorefCandidate, type LocationPanel } from '~/utils/ma
 import { mapTiles } from '~/services/map.server';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader, ResultNote } from '~/components/panel/PageParts';
 
 export const links = () => [
   { rel: 'stylesheet', href: maplibreStyles },
@@ -201,21 +201,12 @@ export default function Ajustes() {
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const notice = (intent: string) =>
-    result?.intent === intent ? (
-      <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>
-    ) : null;
+    result?.intent === intent ? <ResultNote ok={result.ok} message={result.message} /> : null;
   const url = storeUrl(business.slug, origin);
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">AJUSTES</p>
-          <h1 className="ws-page__title">Ajustes</h1>
-          <p className="ws-page__lead">Los datos de {business.nombre} y cómo trabaja.</p>
-        </div>
-      </div>
-      <SectionTabs />
+      <PageHeader eyebrow="Ajustes" title="Ajustes" lead={<>Los datos de {business.nombre} y cómo trabaja.</>} />
 
       {business.plan && (
         <section className="ws-card" id="plan" aria-labelledby="plan-title">

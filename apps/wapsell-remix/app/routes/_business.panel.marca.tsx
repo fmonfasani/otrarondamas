@@ -15,7 +15,7 @@ import {
   type LogoShape,
 } from '~/utils/marca';
 import type { loader as businessLoader } from './_business';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader, ResultNote } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Tu marca · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -103,20 +103,15 @@ export default function BrandPage() {
   const disabled = !data.puedeEditar || busy;
   // Each section says, under its own button, whether it was saved.
   const notice = (...intents: string[]) =>
-    result && intents.includes(result.intent) ? (
-      <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>
-    ) : null;
+    result && intents.includes(result.intent) ? <ResultNote ok={result.ok} message={result.message} /> : null;
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">AJUSTES · TU MARCA</p>
-          <h1 className="ws-page__title">Una tienda que se ve como tu negocio.</h1>
-          <p className="ws-page__lead">Elegí tus colores, poné tu logo o armá uno simple, y decidí qué llevan tus comprobantes.</p>
-        </div>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="Ajustes · Tu marca"
+        title="Una tienda que se ve como tu negocio."
+        lead="Elegí tus colores, poné tu logo o armá uno simple, y decidí qué llevan tus comprobantes."
+      />
 
       {!data.puedeEditar && <p className="ws-meta">Solo el Owner cambia la marca del negocio.</p>}
 

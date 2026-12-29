@@ -1,0 +1,104 @@
+import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
+import { PlatformShell } from '~/components/platform/PlatformShell';
+import { ApiError, apiRequest } from '~/services/api.server';
+import { requireAuth } from '~/services/auth.server';
+import { platformRequest } from '~/services/platform.server';
+import { addressList, type Mailbox } from '~/utils/platform-mail';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const meta: MetaFunction = () => [{ title: 'Nuevo correo · Plataforma · Wapsell' }];
+export const headers = mergeRouteHeaders;
+
+/** SSD-MAIL-001 — a new mail from one of the administrator's own mailboxes (MAIL-V03). */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const { buzones } = await platformRequest<{ buzones: Mailbox[] }>(token, '/correo/buzones');
+  return data({ buzones: buzones.filter((b) => b.activo) }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export async function action({ request, params }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const buzon = encodeURIComponent(String(form.get('buzon') ?? ''));
+  const body = {
+    para: String(form.get('para') ?? '').trim(),
+    cc: addressList(String(form.get('cc') ?? '')),
+    asunto: String(form.get('asunto') ?? '').trim(),
+    cuerpo: String(form.get('cuerpo') ?? '').trim(),
+  };
+  if (!body.para || !body.cuerpo) return data({ message: 'Completá para quién es y el mensaje.' }, { status: 400 });
+  try {
+    const sent = await apiRequest<{ id: string }>(token, `/platform-admin/correo/buzones/${buzon}/redactar`, { method: 'POST', body: JSON.stringify(body) });
+    return redirect(`/${params.lang ?? 'es'}/platform-admin/correo/${encodeURIComponent(sent.id)}?enviado=1`);
+  } catch (error) {
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-4 sm:p-5';
+const field = 'rounded-xl border border-[color:var(--border-default)] px-3 py-2';
+const button = 'rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold';
+
+export default function NewPlatformMail() {
+  const { buzones } = useLoaderData<typeof loader>();
+  const failed = useActionData<typeof action>();
+  const { lang = 'es' } = useParams();
+  const busy = useNavigation().state !== 'idle';
+  if (buzones.length === 0) {
+    return (
+      <PlatformShell title="Nuevo correo">
+        <p className="text-[color:var(--text-secondary)]">Primero creá tu buzón en Correo.</p>
+        <Link to={`/${lang}/platform-admin/correo`} className={button}>
+          Ir a Correo
+        </Link>
+      </PlatformShell>
+    );
+  }
+  return (
+    <PlatformShell title="Nuevo correo">
+      {failed ? (
+        <p role="alert" className="text-[color:var(--status-danger-strong)]">
+          {failed.message}
+        </p>
+      ) : null}
+      <Form method="post" className={`${card} grid gap-3`}>
+        <label className="grid gap-1 text-sm">
+          <span>Desde</span>
+          <select name="buzon" className={field} defaultValue={buzones[0].id}>
+            {buzones.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.direccion}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          <span>Para</span>
+          <input name="para" type="email" required maxLength={320} className={field} />
+        </label>
+        <label className="grid gap-1 text-sm">
+          <span>CC (opcional, separadas por coma)</span>
+          <input name="cc" maxLength={2000} className={field} />
+        </label>
+        <label className="grid gap-1 text-sm">
+          <span>Asunto</span>
+          <input name="asunto" maxLength={998} className={field} />
+        </label>
+        <label className="grid gap-1 text-sm">
+          <span>Mensaje</span>
+          <textarea name="cuerpo" required rows={10} maxLength={50000} className={`${field} p-3`} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={button} disabled={busy}>
+            Enviar
+          </button>
+          <Link to={`/${lang}/platform-admin/correo`} className={button}>
+            Cancelar
+          </Link>
+        </div>
+      </Form>
+    </PlatformShell>
+  );
+}

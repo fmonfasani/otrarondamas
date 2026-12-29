@@ -42,9 +42,9 @@ export function CashAlerts({ status }: Readonly<{ status: CashStatus }>) {
   return (
     <>
       {(status.alertas ?? []).map((alert) => (
-        <p key={alert.codigo} className="ws-alert" role="status">
+        <output key={alert.codigo} className="ws-alert">
           {alert.mensaje}
-        </p>
+        </output>
       ))}
     </>
   );

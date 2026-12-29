@@ -36,7 +36,7 @@ import {
 } from '~/utils/inventory';
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
-import { KpiCards, SectionTabs } from './PageParts';
+import { KpiCards, PageHeader } from './PageParts';
 import { SupplierDocumentLoader } from './SupplierDocumentLoader';
 import {
   PAYMENT_METHODS,
@@ -76,7 +76,7 @@ export function PurchasesPage() {
   if (!data.available) {
     return (
       <div className="ws-page">
-        <h1 className="ws-page__title">Compras</h1>
+        <PageHeader title="Compras" />
         <p className="ws-alert" role="alert">No pudimos cargar las compras. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -84,19 +84,18 @@ export function PurchasesPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">{layout?.user.empresaNombre.toUpperCase()}</p>
-          <h1 className="ws-page__title">Compras</h1>
-          <p className="ws-page__lead">Pedidos a proveedores y recepción de mercadería. Al recibir, el stock entra al inventario.</p>
-        </div>
-        {can.purchases && activeSuppliers(data.suppliers).length > 0 && (
-          <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}?nueva=1`}>
-            <Plus size={16} aria-hidden="true" /> Nueva compra
-          </Link>
-        )}
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow={layout?.user.empresaNombre}
+        title="Compras"
+        lead="Pedidos a proveedores y recepción de mercadería. Al recibir, el stock entra al inventario."
+        action={
+          can.purchases && activeSuppliers(data.suppliers).length > 0 ? (
+            <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}?nueva=1`}>
+              <Plus size={16} aria-hidden="true" /> Nueva compra
+            </Link>
+          ) : null
+        }
+      />
       {data.available ? (
         <KpiCards
           label="Tus compras"
@@ -109,7 +108,7 @@ export function PurchasesPage() {
         />
       ) : null}
 
-      {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
+      {result && (result.ok ? <output className="ws-success-note">{result.message}</output> : <p className="ws-alert" role="alert">{result.message}</p>)}
 
 
       {tab === 'proveedores' || data.suppliers.length === 0 ? (

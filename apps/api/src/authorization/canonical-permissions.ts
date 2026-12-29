@@ -95,6 +95,8 @@ export const PLATFORM_PERMISSIONS = [
   'PLATFORM_DESIGN_MANAGE',
   /** OR-B4-065 (Owner, 2026-12-23): read the reports, suspend what they are about or dismiss them. */
   'PLATFORM_MODERATE',
+  /** SSD-MAIL-001 (Owner, 2026-12-29): the platform's own mail; each one reads only their own. */
+  'PLATFORM_MAIL',
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 

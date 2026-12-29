@@ -2,7 +2,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { LEVEL_LABELS, areaCount, areaLevel, type Level, type RoleCatalog } from '~/utils/roles';
 
 export const meta: MetaFunction = () => [{ title: 'Roles y permisos · Wapsell' }];
@@ -78,7 +78,7 @@ export default function RolesPage() {
   const { roles, areas } = catalog;
   return (
     <>
-      <SectionTabs />
+      <PageHeader eyebrow="Colaboradores" title="Roles y permisos" />
       <p className="ws-meta">
         ¿Necesitás que un rol haga otra cosa, o un rol nuevo?{' '}
         <Link className="ws-link" to="/panel/pedidos-wapsell">

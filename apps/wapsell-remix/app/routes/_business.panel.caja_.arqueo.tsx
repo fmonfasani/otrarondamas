@@ -47,7 +47,7 @@ export default function CashCountPage() {
       ) : null}
 
       {state.key === 'open' ? (
-        <div className="ws-columns">
+        <div className="ws-workspace">
           <CountForm candidates={candidates} alone={countsAlone(candidates)} busy={busy} />
           {status?.cobrosNoEfectivo ? (
             <aside className="ws-stack">

@@ -87,6 +87,11 @@ type RoleRow = {
         'Reporte',
         // OR-B4-065: and who blocked a store, too.
         'TiendaBloqueada',
+        // SSD-MAIL-001: the platform's own mail is Wapsell's alone.
+        'CorreoPlataformaBuzon',
+        'CorreoPlataformaMensaje',
+        'CorreoPlataformaAdjunto',
+        'CorreoPlataformaDescarte',
       ].map(async (table) => {
         await expect(
           app.$queryRawUnsafe(`SELECT count(*)::int AS n FROM "${table}"`),
