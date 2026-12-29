@@ -35,6 +35,7 @@ export type AuditAction =
   | 'NEGOCIO_ENVIOS'
   | 'NEGOCIO_MARCA'
   | 'NEGOCIO_LOGO'
+  | 'NEGOCIO_PORTADA'
   // D-ALTA-08: «Sugerencias con IA».
   | 'NEGOCIO_IA'
   // D-INT-09 A: the Owner connects or disconnects the store's Mercado Pago account.
@@ -250,6 +251,7 @@ const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   NEGOCIO_ENVIOS: { tema: 'negocio', nombre: 'Cambió los envíos y el retiro' },
   NEGOCIO_MARCA: { tema: 'negocio', nombre: 'Cambió la marca de la tienda' },
   NEGOCIO_LOGO: { tema: 'negocio', nombre: 'Cambió el logo del negocio' },
+  NEGOCIO_PORTADA: { tema: 'negocio', nombre: 'Cambió la portada del negocio' },
   MFA_BLOQUEADO: { tema: 'accesos', nombre: 'Verificación bloqueada por intentos fallidos' },
   // Older names, still in the data.
   CREAR_VENTA: { tema: 'ventas', nombre: 'Registró una venta' },

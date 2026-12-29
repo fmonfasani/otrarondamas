@@ -31,6 +31,7 @@ import {
   CanonicalPermission,
 } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { PHOTO_MAX_BYTES } from '../catalog/product-photos';
 import { sendPhoto } from '../catalog/product-photos.service';
 import { LOGO_MAX_BYTES, NegocioService } from './negocio.service';
 import { FOOTER_MAX, LOGO_SHAPES, LOGO_TEXT_MAX, type LogoShape } from './marca';
@@ -149,5 +150,36 @@ export class MarcaController {
   async logo(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
     const { companyId } = await this.context(user);
     sendPhoto(res, await this.negocio.logoFile(companyId), 'private');
+  }
+
+  /** The cover (Owner, 2026-12-29), the picture on top of Inicio: JPG, PNG or WebP, up to 5 MB. */
+  @CanonicalPermission('BRAND_MANAGE')
+  @Post('portada')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: PHOTO_MAX_BYTES + 1024 * 1024 } }),
+  )
+  @ApiOperation({ summary: 'Upload the Business cover (Owner)' })
+  async uploadCover(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const companyId = await this.owner(user);
+    return { ...(await this.negocio.setCover(companyId, user.id, file)), puedeEditar: true };
+  }
+
+  @CanonicalPermission('BRAND_MANAGE')
+  @Delete('portada')
+  @ApiOperation({ summary: 'Remove the Business cover (Owner)' })
+  async removeCover(@CurrentUser() user: AuthenticatedUser) {
+    const companyId = await this.owner(user);
+    return { ...(await this.negocio.removeCover(companyId, user.id)), puedeEditar: true };
+  }
+
+  /** The cover file, for the team's Inicio. */
+  @CanonicalPermission(AUTHENTICATED)
+  @Get('portada')
+  async cover(@CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
+    const { companyId } = await this.context(user);
+    sendPhoto(res, await this.negocio.coverFile(companyId), 'private');
   }
 }

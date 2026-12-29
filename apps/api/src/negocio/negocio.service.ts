@@ -14,7 +14,7 @@ import { deliveryOf, WAPSELL_DELIVERY, type DeliverySettings } from './envio';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { photoPath, sniffPhoto } from '../catalog/product-photos';
+import { PHOTO_MAX_BYTES, photoPath, sniffPhoto } from '../catalog/product-photos';
 import { requirePhotoDir } from '../catalog/product-photos.service';
 import {
   brandOf,
@@ -24,14 +24,17 @@ import {
   LOGO_SHAPES,
   paletteOf,
   PALETTES,
-  publicBrand,
+  panelBrand,
   storedBrand,
   type Brand,
+  type Cover,
   type LogoShape,
 } from './marca';
 
 /** The logo file: a little smaller than a product photo is enough. */
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+type UploadedPicture = { buffer: Buffer; size: number };
 
 /** What the Owner changes in «Tu marca» (everything optional; what is missing stays). */
 export type BrandChange = {
@@ -325,7 +328,7 @@ export class NegocioService {
   async brand(companyId: string) {
     const business = await this.brandRow(companyId);
     return {
-      ...publicBrand(brandOf(business.configuracion)),
+      ...panelBrand(brandOf(business.configuracion)),
       opciones: { paletas: PALETTES, formas: LOGO_SHAPES, iniciales: initialsOf(business.nombre) },
     };
   }
@@ -334,7 +337,7 @@ export class NegocioService {
   private async saveBrand(
     companyId: string,
     userId: string,
-    accion: 'NEGOCIO_MARCA' | 'NEGOCIO_LOGO',
+    accion: 'NEGOCIO_MARCA' | 'NEGOCIO_LOGO' | 'NEGOCIO_PORTADA',
     change: (current: Brand) => Brand,
   ) {
     return this.prisma.$transaction(async (tx) => {
@@ -354,8 +357,8 @@ export class NegocioService {
         accion,
         entidad: 'Empresa',
         entidadId: companyId,
-        antes: publicBrand(before),
-        despues: publicBrand(after),
+        antes: panelBrand(before),
+        despues: panelBrand(after),
       });
       return { before, after };
     });
@@ -377,6 +380,7 @@ export class NegocioService {
       userId,
       'NEGOCIO_MARCA',
       (current) => ({
+        ...current,
         paleta: data.paleta !== undefined ? paletteOf(data.paleta) : current.paleta,
         logo: generated !== undefined ? generated : current.logo,
         documentos: {
@@ -388,76 +392,118 @@ export class NegocioService {
       }),
     );
     // A generated logo (or none) replaces an uploaded file: the file goes too.
-    if (generated !== undefined) await this.deleteLogoFile(before, after);
+    if (generated !== undefined) await this.deleteOldFile(logoKey(before), logoKey(after));
     return this.brand(companyId);
   }
 
-  /** The Owner's own logo: JPG, PNG or WebP (read from its bytes), up to 2 MB. */
-  async setLogo(
+  /** Keeps a new picture of the brand and points the brand to it; if that fails, no file is left. */
+  private async storeBrandFile(
     companyId: string,
-    userId: string,
-    file: { buffer: Buffer; size: number } | undefined,
+    buffer: Buffer,
+    notAPhoto: string,
+    save: (file: Cover) => Promise<unknown>,
   ) {
-    if (!file?.buffer?.length) throw new BadRequestException('Elegí la imagen de tu logo.');
-    if (file.size > LOGO_MAX_BYTES)
-      throw new BadRequestException('El logo puede pesar hasta 2 MB.');
-    const kind = sniffPhoto(file.buffer);
-    if (!kind) throw new BadRequestException('El logo tiene que ser JPG, PNG o WebP.');
+    const kind = sniffPhoto(buffer);
+    if (!kind) throw new BadRequestException(notAPhoto);
     const dir = requirePhotoDir();
     const version = randomUUID();
     const storageKey = `marca/${companyId}/${version}.${kind.ext}`;
     const full = photoPath(dir, storageKey) as string;
     await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, file.buffer);
+    await fs.writeFile(full, buffer);
     try {
-      const { before, after } = await this.saveBrand(
-        companyId,
-        userId,
-        'NEGOCIO_LOGO',
-        (current) => ({
-          ...current,
-          logo: { tipo: 'IMAGEN', storageKey, mimeType: kind.mimeType, version },
-        }),
-      );
-      await this.deleteLogoFile(before, after);
+      await save({ storageKey, mimeType: kind.mimeType, version });
     } catch (error) {
       await fs.unlink(full).catch(() => undefined);
       throw error;
     }
-    return this.brand(companyId);
   }
 
-  async removeLogo(companyId: string, userId: string) {
+  private async saveLogo(companyId: string, userId: string, logo: Brand['logo']) {
     const { before, after } = await this.saveBrand(
       companyId,
       userId,
       'NEGOCIO_LOGO',
       (current) => ({
         ...current,
-        logo: null,
+        logo,
       }),
     );
-    await this.deleteLogoFile(before, after);
+    await this.deleteOldFile(logoKey(before), logoKey(after));
+  }
+
+  private async saveCover(companyId: string, userId: string, portada: Cover | null) {
+    const { before, after } = await this.saveBrand(
+      companyId,
+      userId,
+      'NEGOCIO_PORTADA',
+      (current) => ({ ...current, portada }),
+    );
+    await this.deleteOldFile(before.portada?.storageKey, after.portada?.storageKey);
+  }
+
+  /** The Owner's own logo: JPG, PNG or WebP (read from its bytes), up to 2 MB. */
+  async setLogo(companyId: string, userId: string, file: UploadedPicture | undefined) {
+    if (!file?.buffer?.length) throw new BadRequestException('Elegí la imagen de tu logo.');
+    if (file.size > LOGO_MAX_BYTES)
+      throw new BadRequestException('El logo puede pesar hasta 2 MB.');
+    await this.storeBrandFile(
+      companyId,
+      file.buffer,
+      'El logo tiene que ser JPG, PNG o WebP.',
+      (stored) => this.saveLogo(companyId, userId, { tipo: 'IMAGEN', ...stored }),
+    );
+    return this.brand(companyId);
+  }
+
+  async removeLogo(companyId: string, userId: string) {
+    await this.saveLogo(companyId, userId, null);
+    return this.brand(companyId);
+  }
+
+  /** The cover (Owner, 2026-12-29): the wide picture of the panel's Inicio, up to 5 MB. */
+  async setCover(companyId: string, userId: string, file: UploadedPicture | undefined) {
+    if (!file?.buffer?.length) throw new BadRequestException('Elegí la imagen de tu portada.');
+    if (file.size > PHOTO_MAX_BYTES)
+      throw new BadRequestException('La portada puede pesar hasta 5 MB.');
+    await this.storeBrandFile(
+      companyId,
+      file.buffer,
+      'La portada tiene que ser JPG, PNG o WebP.',
+      (stored) => this.saveCover(companyId, userId, stored),
+    );
+    return this.brand(companyId);
+  }
+
+  async removeCover(companyId: string, userId: string) {
+    await this.saveCover(companyId, userId, null);
     return this.brand(companyId);
   }
 
   /** The uploaded logo file of a Business, or 404. */
   async logoFile(companyId: string) {
-    const business = await this.brandRow(companyId);
-    const logo = brandOf(business.configuracion).logo;
-    const dir = requirePhotoDir();
-    const full = logo?.tipo === 'IMAGEN' ? photoPath(dir, logo.storageKey) : null;
-    if (!logo || logo.tipo !== 'IMAGEN' || !full)
-      throw new NotFoundException('Este negocio no tiene logo');
-    return { path: full, mimeType: logo.mimeType };
+    const { logo } = brandOf((await this.brandRow(companyId)).configuracion);
+    return this.brandFile(logo?.tipo === 'IMAGEN' ? logo : null, 'Este negocio no tiene logo');
+  }
+
+  /** The cover file of a Business, or 404. */
+  async coverFile(companyId: string) {
+    const { portada } = brandOf((await this.brandRow(companyId)).configuracion);
+    return this.brandFile(portada, 'Este negocio no tiene portada');
+  }
+
+  private brandFile(file: Cover | null, missing: string) {
+    const full = file && photoPath(requirePhotoDir(), file.storageKey);
+    if (!file || !full) throw new NotFoundException(missing);
+    return { path: full, mimeType: file.mimeType };
   }
 
   /** Best effort: the old file is gone once nothing points to it. */
-  private async deleteLogoFile(before: Brand, after: Brand) {
-    if (before.logo?.tipo !== 'IMAGEN') return;
-    if (after.logo?.tipo === 'IMAGEN' && after.logo.storageKey === before.logo.storageKey) return;
-    const dir = requirePhotoDir();
-    const full = photoPath(dir, before.logo.storageKey);
+  private async deleteOldFile(before: string | undefined, after: string | undefined) {
+    if (!before || before === after) return;
+    const full = photoPath(requirePhotoDir(), before);
     if (full) await fs.unlink(full).catch(() => undefined);
   }
 }
+
+const logoKey = ({ logo }: Brand) => (logo?.tipo === 'IMAGEN' ? logo.storageKey : undefined);
