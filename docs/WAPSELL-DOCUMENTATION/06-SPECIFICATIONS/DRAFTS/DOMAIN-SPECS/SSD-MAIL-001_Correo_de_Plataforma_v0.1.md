@@ -376,9 +376,9 @@ Datos: migración EXPAND `20270104030000_correo_plantillas` (tabla `CorreoPlataf
 
 Alcance que pidió el Owner (2026-12-29): además de campañas a una lista (ahora o programadas), estas automatizaciones: **bienvenida al entrar a una lista**, **campaña que se repite** (semanal o mensual) y **serie de correos** (por ejemplo día 0, 3 y 7). Subdominio de envío: **`novedades.wapsell.com`**.
 
-| ID | Pregunta pendiente | Por qué hace falta |
-|---|---|---|
-| D-MAIL-12 | El Owner pidió también **marketing en frío** (correo a personas que no se anotaron). ¿Se hace, y cómo? | Va en contra de D-MAIL-11 y de la idea de listas con permiso; los proveedores de envío suelen exigir consentimiento y pueden suspender la cuenta (la misma que manda invitaciones y recuperación de contraseña); en Argentina rige la Ley 25.326 de datos personales. Es una decisión de negocio y legal del Owner |
+| ID | Decisión |
+|---|---|
+| D-MAIL-12 | **A — Marketing en frío afuera** (Owner, 2026-12-29). El Owner lo pidió, y después de ver los riesgos eligió dejarlo fuera: los envíos masivos y las automatizaciones son solo para listas con permiso. Riesgos considerados: choca con D-MAIL-11; los proveedores de envío suelen exigir consentimiento y pueden suspender la cuenta (la misma que manda invitaciones y recuperación de contraseña); en Argentina rige la Ley 25.326 de datos personales. Si más adelante se quiere, va por otra vía y con consulta legal |
 
 Preguntas originales:
 
