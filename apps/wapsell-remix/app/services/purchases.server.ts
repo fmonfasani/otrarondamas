@@ -25,6 +25,7 @@ import {
   type SupplierComparison,
 } from '~/utils/inventory';
 import { arcaMessage, type ArcaCheck } from '~/utils/arca-check';
+import type { SupplierStanding } from '~/utils/supplier-standing';
 
 /**
  * D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`,
@@ -51,7 +52,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // D-PROC-12 / PROC-V09: the suppliers of one product, side by side.
   const comparing = tab === 'comparar';
   const compareId = comparing ? url.searchParams.get('producto') : null;
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox] = await Promise.all([
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox, standing] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
@@ -76,6 +77,8 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     compareId ? settle(apiRequest<SupplierComparison>(token, `/productos/${encodeURIComponent(compareId)}/proveedores`)) : null,
     // Plan v2 stage G: the documents photographed and read in the background, to review.
     loading ? settle(apiRequest<InboxItem[]>(token, '/compras/bandeja')) : null,
+    // Plan v2 stage I: how far the system learned the open supplier.
+    supplierId ? settle(apiRequest<SupplierStanding>(token, `/proveedores/${encodeURIComponent(supplierId)}/estado`)) : null,
   ]);
   return data({
     available: purchases !== null && suppliers !== null,
@@ -87,6 +90,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     supplierId,
     tab,
     supplierProducts: supplierProducts ?? [],
+    standing: standing ?? null,
     suggestion: suggestion ?? [],
     documents: documents ?? [],
     payables,

@@ -14,6 +14,7 @@ import { SupplierDocumentFilesService } from './supplier-document-files.service'
 import { DocumentReadingService } from './document-reading.service';
 import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
+import { SupplierStandingService } from './supplier-standing.service';
 import { AiModule } from '../ai/ai.module';
 import { ArcaModule } from '../arca/arca.module';
 import { SupplierPriceListsController } from './supplier-price-lists.controller';
@@ -45,6 +46,7 @@ import { SupplierDocumentInboxService } from './supplier-document-inbox.service'
     DocumentReadingService,
     SupplierCombosService,
     SupplierQuantityFormatService,
+    SupplierStandingService,
     SupplierPriceListsService,
     SupplierDocumentInboxService,
   ],

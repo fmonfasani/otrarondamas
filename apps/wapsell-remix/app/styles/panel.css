@@ -1617,3 +1617,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-daily-count__list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); min-width: 0; overflow-wrap: anywhere; }
 .ws-daily-count__name { font-weight: 600; }
 .ws-daily-count__why { font-size: 13px; color: var(--text-secondary); }
+
+/* Plan v2 stage I: how far the system learned a supplier, on its record. */
+.ws-supplier__learning { display: flex; flex-direction: column; gap: var(--space-4); margin: var(--space-16) 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-supplier__learning-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.ws-supplier__learning .ws-meta { margin: 0; }
