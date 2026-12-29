@@ -14,6 +14,8 @@ export interface SendEmailOptions {
   metadata?: Record<string, string>;
   /** SSD-MAIL-001: copies, plain-text body and threading headers (In-Reply-To, References). */
   cc?: string[];
+  /** SSD-MAIL-001 v0.4: blind copies. */
+  bcc?: string[];
   text?: string;
   headers?: Record<string, string>;
 }

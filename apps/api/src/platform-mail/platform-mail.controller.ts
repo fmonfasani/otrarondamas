@@ -25,7 +25,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { PlatformAdminGuard } from '../platform-admin/platform-admin.guard';
-import { PlatformMailService } from './platform-mail.service';
+import { HTML_MAX, SIGNATURE_MAX } from './platform-mail.html';
+import { PlatformMailService, type MailFolder } from './platform-mail.service';
 
 /* eslint-disable indent */
 export class CreateMailboxDto {
@@ -50,18 +51,40 @@ export class UpdateThreadDto {
   @IsBoolean()
   leido?: boolean;
 }
-export class ReplyDto {
+/** The body: the editor's HTML, its plain text, or both (at least one, checked by the service). */
+class MailBodyDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(50_000)
-  cuerpo: string;
+  cuerpo?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(HTML_MAX)
+  html?: string;
+
+  /** Blind copies. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(19)
+  @IsString({ each: true })
+  @MaxLength(320, { each: true })
+  cco?: string[];
+}
+
+export class ReplyDto extends MailBodyDto {
   @IsOptional()
   @IsBoolean()
   todos?: boolean;
 }
 
-export class ComposeDto {
+export class SignatureDto {
+  @IsString()
+  @MaxLength(SIGNATURE_MAX)
+  firma: string;
+}
+
+export class ComposeDto extends MailBodyDto {
   @IsString()
   @MaxLength(320)
   para: string;
@@ -76,11 +99,6 @@ export class ComposeDto {
   @IsString()
   @MaxLength(998)
   asunto: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(50_000)
-  cuerpo: string;
 }
 /* eslint-enable indent */
 
@@ -91,12 +109,13 @@ export class ComposeDto {
  *
  *   GET   /platform-admin/correo/buzones
  *   POST  /platform-admin/correo/buzones                 { usuario, dominio? }
- *   GET   /platform-admin/correo/mensajes?buzon=&archivados=1&q=
+ *   PATCH /platform-admin/correo/buzones/:id             { firma }
+ *   GET   /platform-admin/correo/mensajes?buzon=&archivados=1&carpeta=recibidos|enviados&q=
  *   GET   /platform-admin/correo/mensajes/:id            the whole thread
  *   PATCH /platform-admin/correo/mensajes/:id            { archivado?, leido? } for the thread
  *   GET   /platform-admin/correo/adjuntos/:id            always as a download
- *   POST  /platform-admin/correo/mensajes/:id/responder  { cuerpo, todos? }
- *   POST  /platform-admin/correo/buzones/:id/redactar    { para, cc?, asunto, cuerpo }
+ *   POST  /platform-admin/correo/mensajes/:id/responder  { html?, cuerpo?, cco?, todos? }
+ *   POST  /platform-admin/correo/buzones/:id/redactar    { para, cc?, cco?, asunto, html?, cuerpo? }
  */
 @ApiExcludeController()
 @Controller('platform-admin/correo')
@@ -120,16 +139,30 @@ export class PlatformMailController {
     return this.mail.createMailbox(admin.id, dto.usuario, dto.dominio);
   }
 
+  /** The mailbox's signature (sanitized HTML); empty removes it. */
+  @Patch('buzones/:id')
+  updateSignature(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SignatureDto,
+  ) {
+    return this.mail.updateSignature(admin.id, id, dto.firma);
+  }
+
   @Get('mensajes')
   inbox(
     @CurrentUser() admin: AuthenticatedUser,
     @Query('buzon') buzonId?: string,
     @Query('archivados') archivados?: string,
     @Query('q') q?: string,
+    @Query('carpeta') carpeta?: string,
   ) {
+    const folder: MailFolder | undefined =
+      carpeta === 'enviados' || carpeta === 'recibidos' ? carpeta : undefined;
     return this.mail.inbox(admin.id, {
       buzonId: buzonId || undefined,
       archivados: archivados === '1',
+      carpeta: folder,
       q: q?.slice(0, 200),
     });
   }

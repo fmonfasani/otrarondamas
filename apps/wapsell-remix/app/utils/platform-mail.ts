@@ -1,6 +1,6 @@
 /** SSD-MAIL-001 — the platform's own mail as Plataforma · Correo reads it (/platform-admin/correo). */
 
-export type Mailbox = { id: string; direccion: string; activo: boolean; createdAt: string };
+export type Mailbox = { id: string; direccion: string; activo: boolean; firma?: string | null; createdAt: string };
 
 export type ThreadSummary = {
   hiloId: string;
@@ -8,6 +8,7 @@ export type ThreadSummary = {
   buzonId: string;
   asunto: string;
   de: string;
+  para?: string[];
   ultimo: string;
   cantidad: number;
   noLeidos: number;
@@ -24,6 +25,7 @@ export type Mail = {
   de: string;
   para: string[];
   cc: string[] | null;
+  cco?: string[] | null;
   asunto: string;
   texto: string | null;
   html: string | null;
@@ -34,20 +36,23 @@ export type Mail = {
   adjuntos: MailAttachment[];
 };
 
-export type Thread = { buzon: { id: string; direccion: string } | null; hiloId: string; mensajes: Mail[] };
+export type Thread = { buzon: { id: string; direccion: string; firma?: string | null } | null; hiloId: string; mensajes: Mail[] };
 
 export const MAIL_TABS = [
   ['entrada', 'Recibidos'],
+  ['enviados', 'Enviados'],
   ['archivo', 'Archivados'],
 ] as const;
 export type MailTab = (typeof MAIL_TABS)[number][0];
 
-export const mailTabOf = (value: string | null): MailTab => (value === 'archivo' ? 'archivo' : 'entrada');
+export const mailTabOf = (value: string | null): MailTab => (value === 'archivo' || value === 'enviados' ? value : 'entrada');
 
-/** What the API takes as the inbox query. */
+/** What the API takes as the inbox query: Recibidos and Enviados are the mails not archived. */
 export function inboxQuery(params: URLSearchParams): string {
   const query = new URLSearchParams();
-  if (mailTabOf(params.get('ver')) === 'archivo') query.set('archivados', '1');
+  const tab = mailTabOf(params.get('ver'));
+  if (tab === 'archivo') query.set('archivados', '1');
+  else query.set('carpeta', tab === 'enviados' ? 'enviados' : 'recibidos');
   const q = (params.get('q') ?? '').trim().slice(0, 200);
   if (q) query.set('q', q);
   const text = query.toString();
@@ -95,4 +100,66 @@ export function addressList(value: string): string[] {
     if (address) out.add(address);
   }
   return [...out].slice(0, 19);
+}
+
+/** The editor's fonts: the ones every mail client has, so the mail looks as written. */
+export const MAIL_FONTS = [
+  ['Arial, Helvetica, sans-serif', 'Arial'],
+  ['Verdana, Geneva, sans-serif', 'Verdana'],
+  ['Tahoma, Geneva, sans-serif', 'Tahoma'],
+  ["'Trebuchet MS', Helvetica, sans-serif", 'Trebuchet'],
+  ['Georgia, serif', 'Georgia'],
+  ["'Times New Roman', Times, serif", 'Times New Roman'],
+  ["'Courier New', Courier, monospace", 'Courier New'],
+] as const;
+
+/** The editor's sizes. */
+export const MAIL_SIZES = [
+  ['12px', 'Chica'],
+  ['14px', 'Normal'],
+  ['18px', 'Grande'],
+  ['24px', 'Muy grande'],
+] as const;
+
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Plain text as editor paragraphs (one per line). */
+export function textParagraphs(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join('');
+}
+
+/**
+ * A received HTML body as plain text, to quote it. It is only read for its text (tags and
+ * entities out), never put in the page: the result is escaped again before it is quoted.
+ */
+export function htmlAsText(html: string): string {
+  return html
+    .replace(/<(style|script|head|title)[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** «El 29/12/2026 14:05, ana@cliente.com escribió:» and the mail quoted below, as text. */
+export function quotedMail(mail: Pick<Mail, 'de' | 'recibidoEn' | 'texto' | 'html'>, when: string): string {
+  const text = (mail.texto?.trim() || (mail.html ? htmlAsText(mail.html) : '')).slice(0, 20000);
+  if (!text) return '';
+  return `<p>El ${escapeHtml(when)}, ${escapeHtml(mail.de)} escribió:</p><blockquote>${textParagraphs(text)}</blockquote>`;
+}
+
+/** What the editor starts with: a blank line to write on, the signature, and the quoted mail. */
+export function startingBody(firma: string | null | undefined, quote = ''): string {
+  return `<p></p>${firma ? `<p></p>${firma}` : ''}${quote ? `<p></p>${quote}` : ''}`;
 }

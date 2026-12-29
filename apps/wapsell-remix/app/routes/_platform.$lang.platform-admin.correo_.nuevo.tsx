@@ -1,10 +1,12 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
+import { useState } from 'react';
+import { MailEditor } from '~/components/platform/MailEditor';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
-import { addressList, type Mailbox } from '~/utils/platform-mail';
+import { addressList, startingBody, type Mailbox } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Nuevo correo · Plataforma · Wapsell' }];
@@ -24,10 +26,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const body = {
     para: String(form.get('para') ?? '').trim(),
     cc: addressList(String(form.get('cc') ?? '')),
+    cco: addressList(String(form.get('cco') ?? '')),
     asunto: String(form.get('asunto') ?? '').trim(),
-    cuerpo: String(form.get('cuerpo') ?? '').trim(),
+    html: String(form.get('html') ?? '').trim(),
   };
-  if (!body.para || !body.cuerpo) return data({ message: 'Completá para quién es y el mensaje.' }, { status: 400 });
+  if (!body.para || !body.html) return data({ message: 'Completá para quién es y el mensaje.' }, { status: 400 });
   try {
     const sent = await apiRequest<{ id: string }>(token, `/platform-admin/correo/buzones/${buzon}/redactar`, { method: 'POST', body: JSON.stringify(body) });
     return redirect(`/${params.lang ?? 'es'}/platform-admin/correo/${encodeURIComponent(sent.id)}?enviado=1`);
@@ -46,6 +49,8 @@ export default function NewPlatformMail() {
   const failed = useActionData<typeof action>();
   const { lang = 'es' } = useParams();
   const busy = useNavigation().state !== 'idle';
+  const [from, setFrom] = useState(buzones[0]?.id ?? '');
+  const firma = buzones.find((b) => b.id === from)?.firma;
   if (buzones.length === 0) {
     return (
       <PlatformShell title="Nuevo correo">
@@ -66,7 +71,7 @@ export default function NewPlatformMail() {
       <Form method="post" className={`${card} grid gap-3`}>
         <label className="grid gap-1 text-sm">
           <span>Desde</span>
-          <select name="buzon" className={field} defaultValue={buzones[0].id}>
+          <select name="buzon" className={field} value={from} onChange={(event) => setFrom(event.target.value)}>
             {buzones.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.direccion}
@@ -83,13 +88,14 @@ export default function NewPlatformMail() {
           <input name="cc" maxLength={2000} className={field} />
         </label>
         <label className="grid gap-1 text-sm">
+          <span>CCO (opcional: copia oculta, los demás no la ven)</span>
+          <input name="cco" maxLength={2000} className={field} />
+        </label>
+        <label className="grid gap-1 text-sm">
           <span>Asunto</span>
           <input name="asunto" maxLength={998} className={field} />
         </label>
-        <label className="grid gap-1 text-sm">
-          <span>Mensaje</span>
-          <textarea name="cuerpo" required rows={10} maxLength={50000} className={`${field} p-3`} />
-        </label>
+        <MailEditor name="html" label="Mensaje" initialHtml={startingBody(firma)} resetKey={from} minHeight="16rem" />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={button} disabled={busy}>
             Enviar
