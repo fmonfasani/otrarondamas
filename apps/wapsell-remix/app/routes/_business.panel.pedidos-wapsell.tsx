@@ -2,7 +2,7 @@ import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFuncti
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import { formatDateTime } from '~/utils/format';
 import {
   PEDIDO_TIPOS,
@@ -55,7 +55,7 @@ export default function PedidosWapsell() {
   if (denied) {
     return (
       <>
-        <SectionTabs />
+        <PageHeader eyebrow="Ajustes" title="Pedidos a Wapsell" />
         <p className="ws-alert" role="alert">
           Solo el Owner hace pedidos a Wapsell.
         </p>
@@ -64,16 +64,19 @@ export default function PedidosWapsell() {
   }
   return (
     <>
-      <SectionTabs />
+      <PageHeader eyebrow="Ajustes" title="Pedidos a Wapsell" />
       <p className="ws-notice">
         Vos asignás los roles de tu equipo; qué puede hacer cada rol lo configura Wapsell. Si
         necesitás cambiar un rol o uno nuevo, pedilo acá y te respondemos en esta misma página.
       </p>
-      {result && (
-        <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
-          {result.message}
-        </p>
-      )}
+      {result &&
+        (result.ok ? (
+          <output className="ws-notice">{result.message}</output>
+        ) : (
+          <p className="ws-alert" role="alert">
+            {result.message}
+          </p>
+        ))}
 
       <section className="ws-card" aria-labelledby="pedido-nuevo">
         <h2 id="pedido-nuevo" className="ws-card__title">

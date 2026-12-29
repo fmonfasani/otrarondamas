@@ -104,7 +104,7 @@ La tabla usa la misma leyenda que el 2026-12-18. Una pantalla con encabezado arm
 | **Compras (PROC)** | `compras` y 7 tabs: a pagar, comparar, documentos, listas, proveedores, sugerencia, carga de documentos | 🟥 | 🟥 (mejoró) | Ahora tiene tabs como rutas hermanas, `SectionTabs` y `KpiCards` (`components/panel/PurchasesPage.tsx`), pero el encabezado sigue armado a mano, sin `PageHeader`. Sin filtros, paginación ni 7/5. |
 | Pedidos (ORD) | `pedidos`, `_.$id`, `_.entregas`, `_.vivo` | 🟩 / 🟧 | 🟩 / 🟧 | La lista y Entregas cumplen; En vivo no tiene filtros. Ya no hay hex suelto en `pedidos_.$id`. |
 | Pedidos Wapsell (ORD) | `pedidos-wapsell` | 🟥 | 🟥 | Tiene `SectionTabs`, sin encabezado del marco. |
-| Entregas (FUL) | `entregas`, `_.posicion` | 🟥 | 🟥 | Sin `handle` ni encabezado. Sigue por verificar si es la vista del repartidor. |
+| Entregas (FUL) | `entregas`, `_.posicion` | 🟥 | ➖ | Es la vista del repartidor (mapa a pantalla completa, `wc-courier`): exenta por D-UI-08 A (2026-12-29). |
 | **Mercadería (CAT)** | `mercaderia` y 10 tabs | 🟥 | **🟧** | **#735 a #738:** `PageHeader` en la principal y en actividad, actualizaciones, catálogo base, categorías, importar, ofertas, precios y propuestas; KPIs en la principal. Faltan filtros, paginación y 7/5. `mercaderia_.nuevo` (alta rápida, SSD-CAT-ALTA-001) no usa `PageHeader`. |
 | **Inventario (INV)** | `inventario`, `_.conteo`, `_.carga-inicial`, `_.etiquetas` (+ detalle e impresión), `_.sesiones` (+ detalle y diferencias) | 🟥 / 🟧 | **🟩 / 🟧** | **#734:** la principal, Etiquetas y Sesiones tienen `PageHeader`, KPIs, filtros, paginación y `ws-workspace`. Conteo y Carga inicial, solo encabezado. Es el primer módulo con el 7/5. |
 | Clientes (CUS) | `clientes` | 🟩 | 🟩 | Sin cambios. |
@@ -175,6 +175,7 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | D-UI-05 | ¿Qué llevan las pantallas de formulario (Ajustes, Marca, Perfil, Mi legajo)? | Encabezado del módulo y tabs; formulario en tarjetas de 12 columnas, sin KPIs ni 7/5 | Marco completo, con KPIs inventados si hace falta | Libres, sin marco | **A** |
 | D-UI-06 | ¿El detalle de venta (`ventas_.$id`) lleva `PageHeader`? Su título vive dentro del comprobante que se imprime | **Queda como está:** el título sigue dentro del comprobante; la pantalla queda exenta de L2 | Título arriba con `PageHeader`, como las demás pantallas; el comprobante no cambia al imprimir | — | **A — APROBADA por el Owner el 2026-12-29** («A») |
 | D-UI-07 | Caja muestra 6 KPIs con «Ventas del turno» (pedida por el Owner el 2026-12-17); el marco pide 4 o 5 | **Dejar las 6:** Caja queda como excepción a L5 | Juntar dos tarjetas (por ejemplo Ingresos y Egresos) para quedar en 5 | — | **A — APROBADA por el Owner el 2026-12-29** («si deja 6») |
+| D-UI-08 | ¿Entregas (`entregas`, `entregas_.posicion`) usa el marco del panel? Es la vista del repartidor: mapa a pantalla completa en el celular | **Queda exenta:** conserva su diseño propio (`wc-courier`), como Mensajería | Llevar `PageHeader` y tabs del panel arriba del mapa | — | **A — APROBADA por el Owner el 2026-12-29** («a») |
 
 ### Ola 1 — Cerrar lo ya especificado (sin escribir SSD nuevos)
 

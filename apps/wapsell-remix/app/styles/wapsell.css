@@ -766,6 +766,7 @@
 
 /* Not in Figma: short confirmation shown after "Reenviar enlace". */
 .ws-notice {
+  display: block;
   margin: 0;
   width: 100%;
   font-size: 12px;

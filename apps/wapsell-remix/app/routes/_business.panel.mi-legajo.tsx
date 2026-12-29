@@ -9,7 +9,7 @@ import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
 import { formatDateTime } from '~/utils/format';
-import { SectionTabs } from '~/components/panel/PageParts';
+import { PageHeader } from '~/components/panel/PageParts';
 import {
   DOCUMENT_TYPES,
   IDENTITY_CONSENT,
@@ -179,23 +179,21 @@ export default function MyDossier() {
 
   return (
     <div className="ws-page">
-      <div className="ws-page__head ws-page__head--wide">
-        <div className="ws-page__titles">
-          <p className="ws-page__eyebrow">TUS DATOS</p>
-          <h1 className="ws-page__title">Mi legajo</h1>
-          <p className="ws-page__lead">
-            Lo que el negocio necesita de vos para que puedas operar. Solo lo ve el Owner.
-          </p>
-        </div>
-        <span className={`ws-chip ws-chip--${progress.tone}`}>{progress.label}</span>
-      </div>
-      <SectionTabs />
+      <PageHeader
+        eyebrow="Tus datos"
+        title="Mi legajo"
+        lead="Lo que el negocio necesita de vos para que puedas operar. Solo lo ve el Owner."
+        action={<span className={`ws-chip ws-chip--${progress.tone}`}>{progress.label}</span>}
+      />
 
-      {result && (
-        <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
-          {result.message}
-        </p>
-      )}
+      {result &&
+        (result.ok ? (
+          <output className="ws-notice">{result.message}</output>
+        ) : (
+          <p className="ws-alert" role="alert">
+            {result.message}
+          </p>
+        ))}
       {progress.hint && (
         <p className={missing.length || estadoLegajo === 'RECHAZADO' ? 'ws-alert' : 'ws-notice'}>
           {progress.hint}

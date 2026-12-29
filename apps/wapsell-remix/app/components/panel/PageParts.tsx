@@ -234,3 +234,13 @@ export function StatusPill({ tone, children }: Readonly<{ tone: string; children
 export function SectionTabs() {
   return <>{useContext(SectionTabsContext)}</>;
 }
+
+/** Result of an action: success as <output> (no role="status", marco v1.1), error as an alert. */
+export function ResultNote({ ok, message }: Readonly<{ ok: boolean; message: string }>) {
+  if (ok) return <output className="ws-notice">{message}</output>;
+  return (
+    <p className="ws-alert" role="alert">
+      {message}
+    </p>
+  );
+}
