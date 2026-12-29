@@ -137,6 +137,12 @@ export class LoadSupplierDocumentDto extends SupplierDocumentTaxesDto {
   @IsBoolean()
   sinAutorizacion?: boolean;
 
+  /** Plan v2 stage A: the receiver's CUIT printed on the document; another CUIT is kept as the reason. */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') : value))
+  @Matches(/^\d{11}$/, { message: 'El CUIT del receptor tiene 11 números.' })
+  cuitReceptor?: string;
+
   @IsOptional()
   @Transform(trim)
   @IsString()

@@ -76,6 +76,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
           'alicuotaIva',
           'importe',
           'impuestoInterno',
+          'bonificacion',
         ],
         properties: {
           codigo: { anyOf: [{ type: 'string' }, { type: 'null' }] },
@@ -86,6 +87,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
           alicuotaIva: { anyOf: [{ type: 'number' }, { type: 'null' }] },
           importe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
           impuestoInterno: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          bonificacion: { anyOf: [{ type: 'number' }, { type: 'null' }] },
         },
       },
     },
@@ -104,6 +106,7 @@ Para cada renglón devolvé:
 - precioUnitario: el precio unitario impreso, como número.
 - alicuotaIva: la alícuota de IVA del renglón si está impresa (21, 10.5, 27, 5, 2.5 o 0), si no null.
 - importe: el importe del renglón impreso, como número.
+- bonificacion: el porcentaje de bonificación o descuento del renglón si está impreso (columna "Bonif.", "Dto." o "%"; "26,00" es 26), solo el número; si no hay, null. El precioUnitario es siempre el precio impreso ANTES de esa bonificación.
 - impuestoInterno: los impuestos internos del renglón si están impresos en el renglón (columna "Imp. Int." o "I.I."), como importe del renglón; si no, null.
 
 Del encabezado (encabezado), cada dato solo si está impreso; si no, null:
@@ -137,6 +140,8 @@ export interface ReadLine {
   alicuotaIva: number | null;
   importe: number | null;
   impuestoInterno: number | null;
+  /** The line's discount, in percent (more than 0, less than 100), or null. */
+  bonificacion: number | null;
 }
 
 /** What the header says, checked: each value is null unless it fits (D-DOC-05, BR-DOC-001). */
@@ -223,6 +228,22 @@ function amount(value: unknown, decimals: number): number | null {
   return Math.round(value * factor) / factor;
 }
 
+/** A line's discount percent: more than 0 and less than 100, 2 decimals; anything else is null. */
+function discountOf(value: unknown): number | null {
+  const percent = amount(value, 2);
+  return percent !== null && percent > 0 && percent < 100 ? percent : null;
+}
+
+/**
+ * Plan v2 stage A: the line's price after its discount (Delinter prints the list price and «26,00»
+ * of bonification): the cost is what is paid, 4 decimals like the load takes it.
+ */
+export function netPrice(line: Pick<ReadLine, 'precioUnitario' | 'bonificacion'>): number | null {
+  if (line.precioUnitario === null) return null;
+  if (!line.bonificacion) return line.precioUnitario;
+  return Math.round(line.precioUnitario * (1 - line.bonificacion / 100) * 10000) / 10000;
+}
+
 /**
  * The provider's answer, checked again: whatever does not fit becomes null or is dropped, so a
  * wrong reading never reaches the form as something it is not. Never throws.
@@ -249,6 +270,7 @@ export function cleanReading(output: unknown): Reading {
       alicuotaIva: rate,
       importe: amount(r.importe, 2),
       impuestoInterno: amount(r.impuestoInterno, 2),
+      bonificacion: discountOf(r.bonificacion),
     });
   }
   return {

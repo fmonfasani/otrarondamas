@@ -1,4 +1,4 @@
-import { MAX_READ_LINES, cleanHeader, cleanReading } from './document-reading';
+import { MAX_READ_LINES, cleanHeader, cleanReading, netPrice } from './document-reading';
 import { DocumentReadingService } from './document-reading.service';
 
 const NO_HEADER = {
@@ -63,6 +63,7 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
           alicuotaIva: 21,
           importe: 4501.5,
           impuestoInterno: null,
+          bonificacion: null,
         },
         {
           codigo: null,
@@ -73,9 +74,32 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
           alicuotaIva: null,
           importe: null,
           impuestoInterno: null,
+          bonificacion: null,
         },
       ],
     });
+  });
+
+  it('keeps a line discount between 0 and 100 and costs the line after it (plan v2 stage A)', () => {
+    const line = (bonificacion: unknown) =>
+      cleanReading({
+        renglones: [
+          { descripcion: 'COMBO 6UN', cantidadTexto: '1', precioUnitario: 1000, bonificacion },
+        ],
+      }).renglones[0].bonificacion;
+    expect(line(26)).toBe(26);
+    expect(line(12.345)).toBe(12.35);
+    expect([line(0), line(100), line(-5), line('26'), line(null)]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(netPrice({ precioUnitario: 1000, bonificacion: 26 })).toBe(740);
+    expect(netPrice({ precioUnitario: 38164.04, bonificacion: 12.5 })).toBe(33393.535);
+    expect(netPrice({ precioUnitario: 1000, bonificacion: null })).toBe(1000);
+    expect(netPrice({ precioUnitario: null, bonificacion: 26 })).toBeNull();
   });
 
   it('is unreadable when the AI says so or brings no lines, and never throws on garbage', () => {

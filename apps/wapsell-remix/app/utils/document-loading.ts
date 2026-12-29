@@ -47,10 +47,15 @@ export interface QrReading {
     letra: string;
     importe: number;
     cae: string;
+    receptorDocumento?: string | null;
   };
+  /** Plan v2 stage A: whether it is made out to the Business, another CUIT, or nothing to compare. */
+  receptor?: ReceiverStatus;
   proveedor: { id: string; nombre: string; activo: boolean } | null;
   repetido: { id: string; fecha: string } | null;
 }
+
+export type ReceiverStatus = 'NEGOCIO' | 'OTRO' | 'SIN_DATO';
 
 /** One line of the document as the person types it (strings, as the inputs hold them). */
 export interface DraftLine {
@@ -102,6 +107,14 @@ export interface DraftHeader {
   preciosSinIva: boolean;
   motivo: string;
   notas: string;
+  /**
+   * Plan v2 stage A: the receiver's CUIT when the document is made out to someone else. Nothing is
+   * refused for it (owner's ruling): the person says whether it goes into the inventory, and it is
+   * kept with that note.
+   */
+  cuitTercero?: string;
+  /** The person said it goes into the inventory anyway. */
+  terceroConfirmado?: boolean;
 }
 
 /** The IVA rates a line can carry. */
@@ -340,6 +353,13 @@ export function loadBodyFrom(
   if (!renglones.some((r) => r.recibido > 0)) {
     return { ok: false, message: 'Marcá lo que llegó: no hay nada para sumar al stock.' };
   }
+  const tercero = header.cuitTercero ?? '';
+  if (tercero && !header.terceroConfirmado) {
+    return {
+      ok: false,
+      message: `La factura está a nombre de otro CUIT (${tercero}). Marcá «Agregarla al inventario igual» para cargarla con esa observación.`,
+    };
+  }
   const { number, importe, cae, motivo, impuestosInternos, percepciones } = fields;
   const notas = header.notas.trim();
   return {
@@ -358,6 +378,7 @@ export function loadBodyFrom(
       ...(impuestosInternos ? { impuestosInternos } : {}),
       ...(percepciones ? { percepciones } : {}),
       sinAutorizacion: header.sinAutorizacion,
+      ...(tercero ? { cuitReceptor: tercero } : {}),
       ...(header.preciosSinIva ? { preciosSinIva: true } : {}),
       ...(motivo ? { motivo } : {}),
       ...(notas ? { notas } : {}),
@@ -382,6 +403,7 @@ export function headerFromQr(header: DraftHeader, reading: QrReading): DraftHead
     sinAutorizacion: false,
     // An «A» invoice shows each line without IVA and adds it at the foot.
     preciosSinIva: e.letra === 'A',
+    ...third(reading.receptor, e.receptorDocumento),
   };
 }
 
@@ -499,6 +521,7 @@ export interface DocumentReading {
   percepciones?: number | null;
   /** D-DOC-05: the header, the supplier with the issuer's CUIT, similar names, and a repeat. */
   encabezado?: ReadHeader;
+  receptor?: ReceiverStatus;
   proveedor?: SupplierSeen | null;
   parecidos?: SupplierSeen[];
   repetido?: { id: string; fecha: string } | null;
@@ -571,7 +594,13 @@ export function headerFromReading(header: DraftHeader, reading: DocumentReading)
     percepciones: blank(header.percepciones) && reading.percepciones ? decimal(reading.percepciones) : header.percepciones,
     importe: keep ? header.importe : decimal(reading.total ?? 0),
     preciosSinIva: reading.preciosSinIva ?? header.preciosSinIva,
+    ...third(reading.receptor, e?.cuitReceptor),
   };
+}
+
+/** Plan v2 stage A: a document read anew says again whether it is made out to someone else. */
+function third(status: ReceiverStatus | undefined, cuit: string | null | undefined) {
+  return { cuitTercero: status === 'OTRO' && cuit ? cuit : '', terceroConfirmado: false };
 }
 
 /** D-DOC-05: what the person needs to know about the header read from the photo, or null. */
@@ -592,6 +621,9 @@ export function readingWarnings(header: DraftHeader, reading: DocumentReading): 
   }
   if (e?.tipo === 'NOTA_CREDITO' || e?.tipo === 'NOTA_DEBITO') {
     warnings.push('Es una nota de crédito o de débito: cargala desde la orden, en «Factura y deuda».');
+  }
+  if (header.cuitTercero) {
+    warnings.push(`Está a nombre de otro CUIT (${header.cuitTercero}): marcá «Agregarla al inventario igual» si es tuya.`);
   }
   if (reading.repetido) warnings.push(`Ya cargaste este documento el ${reading.repetido.fecha.split('-').reverse().join('/')}.`);
   return warnings.length ? warnings.join(' ') : null;

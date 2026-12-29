@@ -1,4 +1,4 @@
-import { isValidCuit, normalizeCuit } from './cuit';
+import { isValidCuit, normalizeCuit, receiverStatus } from './cuit';
 import { cheaperThan, purchaseQuantity, suggestedQuantity } from './supplier-products.service';
 
 describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () => {
@@ -12,6 +12,15 @@ describe('supplier data and the purchase suggestion (OR-B4-052, stage D1)', () =
     expect(isValidCuit('20-12345678-0')).toBe(false);
     expect(isValidCuit('2012345678')).toBe(false);
     expect(isValidCuit('20-1234567A-6')).toBe(false);
+  });
+
+  it('tells whether a document is made out to the Business (plan v2 stage A)', () => {
+    expect(receiverStatus('20-12345678-6', '20123456786')).toBe('NEGOCIO');
+    expect(receiverStatus('20123456786', '30712345671')).toBe('OTRO');
+    // A «B» to Consumidor Final, a DNI or a Business without a CUIT: nothing to compare.
+    expect(receiverStatus('20123456786', null)).toBe('SIN_DATO');
+    expect(receiverStatus('20123456786', '12345678')).toBe('SIN_DATO');
+    expect(receiverStatus(null, '30712345671')).toBe('SIN_DATO');
   });
 
   it('suggests bringing a product to twice its minimum, at least one unit', () => {
