@@ -1,6 +1,6 @@
 import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
 import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
-import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ImagePlus, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
@@ -9,6 +9,7 @@ import { missingPhoto, type Product } from '~/utils/catalog';
 import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import type { DeliveryPanel } from '~/utils/envios';
 import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
+import { panelCoverUrl, type BrandPanel } from '~/utils/marca';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
@@ -44,7 +45,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Fase 5: a courier's panel is their deliveries.
   if (user?.rol === 'REPARTIDOR') throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
-  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit] = await Promise.all([
+  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit, brand] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
     settle(apiRequest<Alerts>(token, '/inventario/alertas')),
@@ -55,6 +56,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     owner ? settle(apiRequest<{ available: boolean; connected: boolean }>(token, '/cobros/mercadopago')) : null,
     owner ? settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')) : null,
     owner ? settle(apiRequest<CuitStatus>(token, '/negocio/cuit')) : null,
+    settle(apiRequest<BrandPanel>(token, '/negocio/marca')),
   ]);
   // Onboarding: the Owner sees the guide until every step is done; each one ticks from real data.
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
@@ -77,6 +79,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     alertCount: alerts ? alerts.stockBajo.length + alerts.lotesPorVencer.length : null,
     customerCount: customers?.length ?? null,
     firstSteps,
+    // The cover everyone in the team sees; only the Owner is offered to add one.
+    portada: brand?.portada?.version ?? null,
+    offerCover: brand !== null && !brand.portada && brand.puedeEditar,
     // OR-B4-058: from day 60 without a validated CUIT the Owner is warned; after 90 days the
     // store takes no online orders.
     cuitNotice: cuit && (cuit.avisar || cuit.limitado) ? { limitado: cuit.limitado, dias: cuit.diasRestantes } : null,
@@ -111,6 +116,7 @@ export default function DashboardHome() {
 
   return (
     <div className="ws-page">
+      <Cover version={data.portada} offer={data.offerCover} nombre={layout?.user.empresaNombre ?? 'tu negocio'} />
       <PageHeader
         eyebrow={layout?.user.empresaNombre}
         title={`Hola, ${firstName(layout?.user.nombre ?? '')}.`}
@@ -165,6 +171,17 @@ export default function DashboardHome() {
         )}
       </section>
     </div>
+  );
+}
+
+/** The business's cover (Owner, 2026-12-29); without one, the Owner is offered to add it. */
+function Cover({ version, offer, nombre }: Readonly<{ version: string | null; offer: boolean; nombre: string }>) {
+  if (version) return <img className="ws-cover" src={panelCoverUrl(version)} alt={`Portada de ${nombre}`} />;
+  if (!offer) return null;
+  return (
+    <Link className="ws-cover ws-cover--empty" to="/panel/marca#brand-cover">
+      <ImagePlus size={18} aria-hidden="true" /> Agregá la portada de tu negocio
+    </Link>
   );
 }
 

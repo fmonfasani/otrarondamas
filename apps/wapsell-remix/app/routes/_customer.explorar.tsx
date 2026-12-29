@@ -34,11 +34,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const showing = showingOf(searchParams);
   const zona = zoneOf(request.headers.get('Cookie'));
   const buyer = await getBuyer(request);
-  const [found, explorer, favs, compras] = await Promise.all([
+  const [found, explorer, favs, compras, me] = await Promise.all([
     fetchExplorerSearch(showingQuery(showing, zona), buyer).catch(() => null),
     fetchExplorer(buyer).catch(() => null),
     favoriteIds(buyer),
     buyer ? buyerApi<Purchases>('/compras', { jwt: buyer.jwt }).catch(() => null) : Promise.resolve(null),
+    buyer ? buyerApi<{ foto: string | null }>('/me', { jwt: buyer.jwt }).catch(() => null) : Promise.resolve(null),
   ]);
   const { negocios, carruseles, tendencias } = explorer ?? EMPTY_EXPLORER;
   return data(
@@ -48,6 +49,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       failed: !found,
       zona: zona?.nombre ?? null,
       nombre: buyer?.nombre ?? null,
+      // Their photo (the one from Google, if they did not pick another); initials without one.
+      foto: me?.ok ? me.data.foto : null,
       favs,
       ofertas: carruseles.ofertas,
       negocios: suggestedStores(carruseles.masPedidos, negocios, 8),
@@ -69,7 +72,7 @@ function useGoing(showing: Showing): { to: Showing; more: boolean } | null {
 }
 
 export default function Inicio() {
-  const { showing, found, failed, zona, nombre, favs, ofertas, negocios, populares, frecuentes } = useLoaderData<typeof loader>();
+  const { showing, found, failed, zona, nombre, foto, favs, ofertas, negocios, populares, frecuentes } = useLoaderData<typeof loader>();
   const going = useGoing(showing);
   const everything = !showing.categoria && !showing.oferta;
   const signedIn = nombre !== null;
@@ -89,7 +92,7 @@ export default function Inicio() {
 
   return (
     <div className="wx">
-      <HomeTop nombre={nombre} zona={zona} />
+      <HomeTop nombre={nombre} foto={foto} zona={zona} />
       <h1 className="wx-sr">Comprar en Wapsell</h1>
       {/* Step 3: Enter searches every store; the suggestions come while typing. */}
       <ExplorerSearch popular={populares} placeholder="Buscá productos, marcas o negocios" />

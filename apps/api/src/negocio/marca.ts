@@ -69,6 +69,8 @@ export type UploadedLogo = {
   version: string;
 };
 export type Logo = GeneratedLogo | UploadedLogo;
+/** The wide picture at the top of the panel's Inicio (Owner, 2026-12-29). Same file rules as the logo. */
+export type Cover = Omit<UploadedLogo, 'tipo'>;
 
 /** What the documents the Business prints carry (receipts today; other documents later). */
 export type DocumentSettings = {
@@ -83,6 +85,7 @@ export type DocumentSettings = {
 export type Brand = {
   paleta: Palette;
   logo: Logo | null;
+  portada: Cover | null;
   documentos: DocumentSettings;
 };
 
@@ -113,6 +116,19 @@ export function initialsOf(nombre: string): string {
   return logoText(raw) ?? 'W';
 }
 
+/** A stored file: its key, its type and the version that names it. */
+function fileOf(raw: Record<string, unknown>): Cover | null {
+  const { storageKey, mimeType, version } = raw;
+  if (
+    typeof storageKey !== 'string' ||
+    typeof mimeType !== 'string' ||
+    typeof version !== 'string'
+  ) {
+    return null;
+  }
+  return { storageKey, mimeType, version };
+}
+
 function logoOf(raw: unknown): Logo | null {
   if (!raw || typeof raw !== 'object') return null;
   const logo = raw as Record<string, unknown>;
@@ -123,20 +139,8 @@ function logoOf(raw: unknown): Logo | null {
       : 'CIRCULO';
     return texto ? { tipo: 'GENERADO', texto, forma } : null;
   }
-  if (
-    logo.tipo === 'IMAGEN' &&
-    typeof logo.storageKey === 'string' &&
-    typeof logo.mimeType === 'string' &&
-    typeof logo.version === 'string'
-  ) {
-    return {
-      tipo: 'IMAGEN',
-      storageKey: logo.storageKey,
-      mimeType: logo.mimeType,
-      version: logo.version,
-    };
-  }
-  return null;
+  const file = logo.tipo === 'IMAGEN' ? fileOf(logo) : null;
+  return file && { tipo: 'IMAGEN', ...file };
 }
 
 export function brandOf(configuracion: Prisma.JsonValue | null): Brand {
@@ -145,6 +149,7 @@ export function brandOf(configuracion: Prisma.JsonValue | null): Brand {
   return {
     paleta: paletteOf(raw.paleta),
     logo: logoOf(raw.logo),
+    portada: fileOf((raw.portada ?? {}) as Record<string, unknown>),
     documentos: {
       logoEnComprobantes: docs.logoEnComprobantes !== false,
       contactoEnComprobantes: docs.contactoEnComprobantes !== false,
@@ -155,7 +160,12 @@ export function brandOf(configuracion: Prisma.JsonValue | null): Brand {
 
 /** What is stored in configuracion.marca (the palette by id; the logo as it is). */
 export function storedBrand(brand: Brand) {
-  return { paleta: brand.paleta.id, logo: brand.logo, documentos: brand.documentos };
+  return {
+    paleta: brand.paleta.id,
+    logo: brand.logo,
+    portada: brand.portada,
+    documentos: brand.documentos,
+  };
 }
 
 /**
@@ -168,4 +178,12 @@ export function publicBrand(brand: Brand) {
       ? { tipo: 'IMAGEN' as const, version: brand.logo.version }
       : brand.logo;
   return { paleta: brand.paleta, logo, documentos: brand.documentos };
+}
+
+/** What the team sees: the public brand plus the cover, which the store does not show. */
+export function panelBrand(brand: Brand) {
+  return {
+    ...publicBrand(brand),
+    portada: brand.portada && { version: brand.portada.version },
+  };
 }

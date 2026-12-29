@@ -61,6 +61,7 @@
   cursor: pointer;
   list-style: none;
 }
+.ws-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .ws-avatar::-webkit-details-marker { display: none; }
 .ws-panel__menu { position: relative; }
 .ws-panel__menu-list {
@@ -1166,6 +1167,10 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-brand__swatch:focus-within, .ws-brand__shape:focus-within { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .ws-brand__shapes { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 12px; }
 .ws-brand__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+/* The cover (Owner, 2026-12-29): on top of Inicio, and its preview in Tu marca. */
+.ws-cover { display: block; width: 100%; aspect-ratio: 4 / 1; border-radius: var(--radius-card); background: var(--background-subtle); object-fit: cover; }
+@media (max-width: 640px) { .ws-cover { aspect-ratio: 5 / 2; } }
+.ws-cover--empty { display: flex; align-items: center; justify-content: center; gap: var(--space-8); aspect-ratio: auto; min-height: 64px; padding: var(--space-12); border: 1px dashed var(--border-default); color: var(--text-secondary); font-size: 14px; text-decoration: none; }
 .ws-brand__or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
 .ws-brand__or::before, .ws-brand__or::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
 .ws-brand__preview { display: grid; gap: 10px; position: sticky; top: 16px; }

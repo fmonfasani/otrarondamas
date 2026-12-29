@@ -4,6 +4,7 @@ import {
   logoText,
   PALETTES,
   paletteOf,
+  panelBrand,
   publicBrand,
   storedBrand,
 } from './marca';
@@ -43,6 +44,7 @@ describe('Tu marca', () => {
     expect(brandOf(null)).toEqual({
       paleta: paletteOf('naranja'),
       logo: null,
+      portada: null,
       documentos: { logoEnComprobantes: true, contactoEnComprobantes: true, pie: '' },
     });
   });
@@ -77,6 +79,15 @@ describe('Tu marca', () => {
     });
     expect(publicBrand(brand).logo).toEqual({ tipo: 'IMAGEN', version: 'v1' });
     expect(JSON.stringify(publicBrand(brand))).not.toContain('storageKey');
+  });
+
+  it('the cover is for the team: kept with the brand, never in what the store shows', () => {
+    const portada = { storageKey: 'marca/x/y.png', mimeType: 'image/png', version: 'y' };
+    const brand = brandOf({ marca: { portada } });
+    expect(storedBrand(brand).portada).toEqual(portada);
+    expect(panelBrand(brand).portada).toEqual({ version: 'y' });
+    expect(publicBrand(brand)).not.toHaveProperty('portada');
+    expect(brandOf({ marca: { portada: { version: 'y' } } }).portada).toBeNull();
   });
 
   it('stores the palette by id', () => {

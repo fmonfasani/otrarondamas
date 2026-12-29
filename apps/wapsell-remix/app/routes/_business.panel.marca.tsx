@@ -1,14 +1,17 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { parseFormData } from '@remix-run/form-data-parser';
-import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
-import { useState } from 'react';
+import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSubmit } from 'react-router';
+import { useState, type FormEvent } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
+import { shrink } from '~/components/panel/ProductPhotos';
 import {
+  COVER_UPLOAD_MAX_BYTES,
   FOOTER_MAX,
   LOGO_TEXT_MAX,
   LOGO_UPLOAD_MAX_BYTES,
+  panelCoverUrl,
   panelLogoUrl,
   SHAPE_LABELS,
   type BrandPanel,
@@ -32,22 +35,35 @@ export async function action({ request }: ActionFunctionArgs) {
   const multipart = (request.headers.get('Content-Type') ?? '').includes('multipart/form-data');
   const form = multipart
     ? await parseFormData(request, {
-        maxFileSize: LOGO_UPLOAD_MAX_BYTES + 512 * 1024,
+        maxFileSize: COVER_UPLOAD_MAX_BYTES + 512 * 1024,
         maxFiles: 1,
-        maxTotalSize: LOGO_UPLOAD_MAX_BYTES + 1024 * 1024,
+        maxTotalSize: COVER_UPLOAD_MAX_BYTES + 1024 * 1024,
       }).catch(() => null)
     : await request.formData();
   const intent = String(form?.get('intent') ?? 'upload');
   const answer = (ok: boolean, message: string) => data<ActionResult>({ ok, message, intent }, { status: ok ? 200 : 400 });
-  if (!form) return answer(false, 'El logo puede pesar hasta 2 MB.');
+  if (!form) return answer(false, 'La imagen es muy pesada: el logo puede pesar hasta 2 MB y la portada hasta 5 MB.');
   try {
     if (intent === 'upload') {
       const file = form.get('archivo');
       if (!(file instanceof File) || file.size === 0) return answer(false, 'Elegí la imagen de tu logo.');
+      if (file.size > LOGO_UPLOAD_MAX_BYTES) return answer(false, 'El logo puede pesar hasta 2 MB.');
       const upload = new FormData();
       upload.append('archivo', file, file.name || 'logo.png');
       await apiUpload(token, '/negocio/marca/logo', upload);
       return answer(true, 'Listo: tu logo ya está en la tienda.');
+    }
+    if (intent === 'cover') {
+      const file = form.get('archivo');
+      if (!(file instanceof File) || file.size === 0) return answer(false, 'Elegí la imagen de tu portada.');
+      const upload = new FormData();
+      upload.append('archivo', file, file.name || 'portada.jpg');
+      await apiUpload(token, '/negocio/marca/portada', upload);
+      return answer(true, 'Listo: tu portada ya está en Inicio.');
+    }
+    if (intent === 'remove-cover') {
+      await apiRequest(token, '/negocio/marca/portada', { method: 'DELETE' });
+      return answer(true, 'Sacamos la portada.');
     }
     if (intent === 'remove-logo') {
       await apiRequest(token, '/negocio/marca/logo', { method: 'DELETE' });
@@ -86,12 +102,23 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+/** Photos from a phone weigh more than 5 MB: the longest side is brought down before sending. */
+const COVER_MAX_SIDE = 2000;
+
 /** Tu marca: the store's colors, its logo (uploaded or a simple generated one) and the receipts. */
 export default function BrandPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const busy = useNavigation().state !== 'idle';
+  const submit = useSubmit();
+  const sendCover = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = new FormData(event.currentTarget);
+    const file = body.get('archivo');
+    if (file instanceof File && file.size > 0) body.set('archivo', await shrink(file, COVER_MAX_SIDE), file.name);
+    await submit(body, { method: 'post', encType: 'multipart/form-data' });
+  };
   const nombre = layout?.user.empresaNombre ?? 'Tu negocio';
 
   const [paletteId, setPaletteId] = useState(data.paleta.id);
@@ -110,7 +137,7 @@ export default function BrandPage() {
       <PageHeader
         eyebrow="Ajustes · Tu marca"
         title="Una tienda que se ve como tu negocio."
-        lead="Elegí tus colores, poné tu logo o armá uno simple, y decidí qué llevan tus comprobantes."
+        lead="Elegí tus colores, poné tu logo y tu portada, y decidí qué llevan tus comprobantes."
       />
 
       {!data.puedeEditar && <p className="ws-meta">Solo el Owner cambia la marca del negocio.</p>}
@@ -203,6 +230,31 @@ export default function BrandPage() {
               <Form method="post">
                 <input type="hidden" name="intent" value="remove-logo" />
                 <button className="ws-link" type="submit" disabled={busy}>Sacar el logo</button>
+              </Form>
+            )}
+          </section>
+
+          <section className="ws-card" aria-labelledby="brand-cover">
+            <h2 id="brand-cover" className="ws-card__title">Portada</h2>
+            <p className="ws-meta">Una foto ancha de tu local o de tus productos. La ve tu equipo arriba de todo, en Inicio.</p>
+            {data.portada && <img className="ws-cover" src={panelCoverUrl(data.portada.version)} alt={`Portada de ${nombre}`} />}
+            <Form method="post" encType="multipart/form-data" className="ws-brand__row" onSubmit={sendCover}>
+              <input type="hidden" name="intent" value="cover" />
+              <label className="ws-field">
+                <span className="ws-field__label">{data.portada ? 'Cambiar la portada' : 'Tu portada'} (JPG, PNG o WebP)</span>
+                <span className="ws-field__control">
+                  <input type="file" name="archivo" accept="image/jpeg,image/png,image/webp" disabled={disabled} required />
+                </span>
+              </label>
+              {data.puedeEditar && (
+                <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Subir portada</button>
+              )}
+            </Form>
+            {notice('cover', 'remove-cover')}
+            {data.portada && data.puedeEditar && (
+              <Form method="post">
+                <input type="hidden" name="intent" value="remove-cover" />
+                <button className="ws-link" type="submit" disabled={busy}>Sacar la portada</button>
               </Form>
             )}
           </section>

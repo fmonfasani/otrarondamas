@@ -359,7 +359,7 @@ C4Component
 | PATCH | `/negocio/precios` | `PRICING_CHANGE` | `descuentoEfectivo`, `descuentoTransferencia` |
 | GET, POST, PUT, DELETE | `/negocio/ubicacion`, `/buscar` | Miembro / `BRAND_MANAGE` | Ubicación con Georef |
 | GET, PUT | `/negocio/envios` | Miembro / `BRAND_MANAGE` | Envío y retiro |
-| GET, PATCH, POST, DELETE | `/negocio/marca`, `/logo` | Miembro / `BRAND_MANAGE` | Marca y logo |
+| GET, PATCH, POST, DELETE | `/negocio/marca`, `/logo`, `/portada` | Miembro / `BRAND_MANAGE` | Marca, logo y portada de Inicio (Owner, 2026-12-29) |
 | GET | `/tenants/my-empresas` | Autenticado | Lista de negocios del usuario (sin uso) |
 | POST | `/platform-admin/businesses` | Plataforma + MFA | Alta |
 | — | Alta pública (`auth/signup`) | Público | Email o Google |

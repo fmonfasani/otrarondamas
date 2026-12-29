@@ -9,6 +9,8 @@ export type BrandLogo = { tipo: 'GENERADO'; texto: string; forma: LogoShape } | 
 export type DocumentSettings = { logoEnComprobantes: boolean; contactoEnComprobantes: boolean; pie: string };
 export type Brand = { paleta: Palette; logo: BrandLogo | null; documentos: DocumentSettings };
 export type BrandPanel = Brand & {
+  /** The wide picture on top of the panel's Inicio; only the team sees it. */
+  portada: { version: string } | null;
   opciones: { paletas: Palette[]; formas: LogoShape[]; iniciales: string };
   puedeEditar: boolean;
 };
@@ -37,7 +39,11 @@ export const storeLogoUrl = (slug: string, version: string) =>
 /** The panel's copy of the logo (private to the team). */
 export const panelLogoUrl = (version: string) => `/panel/marca/logo?v=${encodeURIComponent(version)}`;
 
+/** The cover of the panel's Inicio (private to the team). */
+export const panelCoverUrl = (version: string) => `/panel/marca/portada?v=${encodeURIComponent(version)}`;
+
 /** Text field limits, as the API checks them. */
 export const LOGO_TEXT_MAX = 3;
 export const FOOTER_MAX = 200;
 export const LOGO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
+export const COVER_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
