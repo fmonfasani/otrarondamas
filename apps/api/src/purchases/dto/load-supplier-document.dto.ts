@@ -11,6 +11,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -106,6 +107,11 @@ export class LoadSupplierDocumentDto extends SupplierDocumentTaxesDto {
   @IsOptional()
   @IsString()
   compraId?: string;
+
+  /** Plan v2 stage G: the «Por revisar» document this load comes from; its photos go with it. */
+  @IsOptional()
+  @IsUUID()
+  bandejaId?: string;
 
   @IsIn(['FACTURA', 'REMITO'])
   tipo: 'FACTURA' | 'REMITO';

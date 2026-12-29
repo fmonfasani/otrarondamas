@@ -4,7 +4,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import type { Hierarchy, Product } from '~/utils/catalog';
 import type { CashStatus } from '~/utils/cash';
-import type { AiStatus, CostRule, ProductToReview } from '~/utils/document-loading';
+import type { AiStatus, CostRule, InboxItem, ProductToReview } from '~/utils/document-loading';
 import { paymentFrom, paymentMethodLabel, returnFrom, returnableLines, type SupplierPayment, type SupplierReturn } from '~/utils/supplier-payments';
 import { formatMoney } from '~/utils/format';
 import {
@@ -51,7 +51,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // D-PROC-12 / PROC-V09: the suppliers of one product, side by side.
   const comparing = tab === 'comparar';
   const compareId = comparing ? url.searchParams.get('producto') : null;
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison] = await Promise.all([
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox] = await Promise.all([
     settle(apiRequest<Purchase[]>(token, '/compras')),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
@@ -74,6 +74,8 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     selectedId ? settle(apiRequest<SupplierReturn[]>(token, `/compras/${encodeURIComponent(selectedId)}/devoluciones`)) : null,
     selectedId ? settle(apiRequest<CashStatus>(token, '/caja/estado')) : null,
     compareId ? settle(apiRequest<SupplierComparison>(token, `/productos/${encodeURIComponent(compareId)}/proveedores`)) : null,
+    // Plan v2 stage G: the documents photographed and read in the background, to review.
+    loading ? settle(apiRequest<InboxItem[]>(token, '/compras/bandeja')) : null,
   ]);
   return data({
     available: purchases !== null && suppliers !== null,
@@ -92,6 +94,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     hierarchy,
     costRule: loadSettings?.costoCon ?? null,
     toReview: toReview ?? [],
+    inbox: inbox ?? [],
     ai,
     // D-PROC-13: sending the same receipt form again (double click, retry) records it once.
     receiptKey: randomUUID(),

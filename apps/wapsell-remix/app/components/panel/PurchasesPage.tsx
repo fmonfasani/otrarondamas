@@ -183,6 +183,7 @@ export function PurchasesPage() {
           costRule={data.costRule}
           toReview={data.toReview}
           ai={data.ai}
+          inbox={data.inbox}
         />
       ) : tab === 'comparar' ? (
         <SupplierComparisonView

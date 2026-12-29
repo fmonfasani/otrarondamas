@@ -6,6 +6,7 @@ import type { Hierarchy } from '~/utils/catalog';
 import type {
   AiStatus,
   DocumentReading,
+  InboxItem,
   MatchedCombo,
   MatchResult,
   QrReading,
@@ -55,6 +56,9 @@ export type DocumentLoadingAnswer =
       categoriaNueva?: string;
     }
   | ({ ok: true; intent: 'supplier' } & SupplierMade)
+  | { ok: true; intent: 'inbox'; item: InboxItem }
+  | { ok: true; intent: 'inboxRead'; item: InboxItem; lectura: DocumentReading }
+  | { ok: true; intent: 'inboxDiscard'; id: string }
   | { ok: false; message: string; code?: string };
 
 type Form = FormData;
@@ -336,6 +340,44 @@ async function makeSupplier(token: string, form: Form): Promise<Answer> {
   return { ok: true, intent: 'supplier', ...made };
 }
 
+const inboxOf = (form: Form) => `/compras/bandeja/${encodeURIComponent(text(form, 'bandejaId'))}`;
+
+/** Plan v2 stage G: the photos go to «Por revisar» and are read in the background. */
+async function inboxAdd(token: string, form: Form): Promise<Answer> {
+  const files = form.getAll('archivo').filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { ok: false, message: 'Elegí la foto o el PDF del documento.', status: 400 };
+  const upload = new FormData();
+  for (const file of files.slice(0, MAX_SHEETS)) upload.append('hojas', file, file.name || 'hoja.jpg');
+  const item = await apiUpload<InboxItem>(token, '/compras/bandeja', upload);
+  return { ok: true, intent: 'inbox', item };
+}
+
+/** A document of «Por revisar» with all it read, to review it in the load. */
+async function inboxRead(token: string, form: Form): Promise<Answer> {
+  const item = await apiRequest<InboxItem & { lectura: DocumentReading | null }>(token, inboxOf(form));
+  if (!item.lectura) return { ok: false, message: 'Ese documento todavía no tiene lectura.', status: 409 };
+  return { ok: true, intent: 'inboxRead', item, lectura: item.lectura };
+}
+
+async function inboxRetry(token: string, form: Form): Promise<Answer> {
+  const item = await apiRequest<InboxItem>(token, `${inboxOf(form)}/leer`, { method: 'POST' });
+  return { ok: true, intent: 'inbox', item };
+}
+
+/** On hold: no stock and no debt until someone decides. */
+async function inboxHold(token: string, form: Form): Promise<Answer> {
+  const item = await apiRequest<InboxItem>(token, `${inboxOf(form)}/espera`, {
+    method: 'POST',
+    body: JSON.stringify({ nota: text(form, 'nota') }),
+  });
+  return { ok: true, intent: 'inbox', item };
+}
+
+async function inboxDiscard(token: string, form: Form): Promise<Answer> {
+  await apiRequest(token, `${inboxOf(form)}/descartar`, { method: 'POST' });
+  return { ok: true, intent: 'inboxDiscard', id: text(form, 'bandejaId') };
+}
+
 const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   qr: readQr,
   match: matchLines,
@@ -351,6 +393,11 @@ const STEPS: Record<string, (token: string, form: Form) => Promise<Answer>> = {
   formato: supplierFormat,
   createMany,
   supplier: makeSupplier,
+  inboxAdd,
+  inboxRead,
+  inboxRetry,
+  inboxHold,
+  inboxDiscard,
 };
 
 /**

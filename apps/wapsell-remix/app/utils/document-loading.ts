@@ -859,3 +859,50 @@ export function comboBodyFrom(
   }
   return { ok: true, body: { codigo, descripcion: (line.descripcion.trim() || codigo).slice(0, 200), componentes } };
 }
+
+/** Plan v2 stage G: where a document of «Por revisar» stands. */
+export type InboxState = 'LEYENDO' | 'POR_REVISAR' | 'FALLO' | 'EN_ESPERA';
+
+/** A document of «Por revisar»: its photos are kept, it is read in the background. */
+export interface InboxItem {
+  id: string;
+  estado: InboxState;
+  /** Why the reading failed, or why it waits on hold. */
+  motivo: string | null;
+  hojas: number;
+  subidoPor: string | null;
+  creadoEn: string;
+  resumen: {
+    proveedor: string | null;
+    tipo: string | null;
+    letra: string | null;
+    puntoVenta: number | null;
+    numero: number | null;
+    total: number | null;
+    renglones: number;
+  } | null;
+  /** Revisión por excepción: only what does not close, one sentence each. */
+  excepciones: string[];
+}
+
+const INBOX_STATES: Record<InboxState, { label: string; tone: string }> = {
+  LEYENDO: { label: 'Leyendo', tone: 'info' },
+  POR_REVISAR: { label: 'Por revisar', tone: 'success' },
+  FALLO: { label: 'No se pudo leer', tone: 'danger' },
+  EN_ESPERA: { label: 'En espera', tone: 'warning' },
+};
+
+/** The pill of a «Por revisar» state; a reading without exceptions is ready to confirm. */
+export function inboxPill(item: Pick<InboxItem, 'estado' | 'excepciones'>): { label: string; tone: string } {
+  if (item.estado === 'POR_REVISAR' && item.excepciones.length === 0) return { label: 'Lista para confirmar', tone: 'success' };
+  return INBOX_STATES[item.estado];
+}
+
+/** «Factura A 0008-00900001», or what is known of it. */
+export function inboxTitle(item: Pick<InboxItem, 'resumen'>): string {
+  const r = item.resumen;
+  if (!r?.numero) return 'Documento sin leer';
+  const kind = r.tipo === 'REMITO' ? 'Remito' : 'Factura';
+  const point = String(r.puntoVenta ?? 0).padStart(4, '0');
+  return `${kind}${r.letra ? ` ${r.letra}` : ''} ${point}-${String(r.numero).padStart(8, '0')}`;
+}
