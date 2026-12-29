@@ -19,7 +19,14 @@ import {
 } from './document-reading';
 import { receiverStatus } from './cuit';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
-import { boxSizeFromDescription, quantityMeanings, unitCostOf, unitsOf } from './quantity-format';
+import {
+  boxSizeFromDescription,
+  quantityMeanings,
+  unitCostOf,
+  unitsOf,
+  type QuantityExample,
+} from './quantity-format';
+import { MAX_HINT_CODES, MAX_HINT_COMBOS, supplierHints } from './supplier-hints';
 
 type Db = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
@@ -32,6 +39,17 @@ const NAME_NOISE = new Set([
   'DISTRIBUIDORA',
   'COMERCIAL',
 ]);
+
+/** The stored examples of a learned format, keeping only well-formed ones. */
+function examplesOf(raw: unknown): QuantityExample[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((e: unknown) => {
+    const x = e as Partial<QuantityExample> | null;
+    if (!x || typeof x.texto !== 'string' || typeof x.unidades !== 'number') return [];
+    const porBulto = typeof x.porBulto === 'number' ? x.porBulto : null;
+    return [{ texto: x.texto, unidades: x.unidades, porBulto }];
+  });
+}
 
 const AI_TYPES = new Set<AiFileType>(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -86,12 +104,15 @@ export class DocumentReadingService {
       });
       if (!chosen) throw new NotFoundException('Proveedor no encontrado');
     }
+    // Plan v2 stage I: what was learned of a supplier known before the reading goes with it.
+    const hints = supplierId ? await this.hintsFor(db, supplierId) : null;
+    const instructions = hints ? `${READING_INSTRUCTIONS}\n\n${hints}` : READING_INSTRUCTIONS;
 
     const result = await this.readings.read(
       companyId,
       userId,
       'DOCUMENTO_PROVEEDOR',
-      { instructions: READING_INSTRUCTIONS, files, schema: READING_SCHEMA },
+      { instructions, files, schema: READING_SCHEMA },
       (output) => cleanReading(output).renglones.length,
     );
     const reading = cleanReading(result.output);
@@ -159,8 +180,43 @@ export class DocumentReadingService {
         proveedor: result.provider,
         modelo: result.model,
         cupoRestante: result.cupoRestante,
+        conLoAprendido: hints !== null,
       },
     };
+  }
+
+  /**
+   * Plan v2 stage I: the supplier's quantity format, its codes already matched (most recently
+   * bought first) and its combos, as instructions for the reading. Only what the supplier prints.
+   */
+  private async hintsFor(db: Db, supplierId: string) {
+    const [format, links, combos] = await Promise.all([
+      db.formatoProveedor.findFirst({
+        where: { proveedorId: supplierId },
+        select: { cantidad: true, ejemplos: true },
+      }),
+      db.productoProveedor.findMany({
+        where: { proveedorId: supplierId, codigoProveedor: { not: null } },
+        select: { codigoProveedor: true, descripcionProveedor: true },
+        orderBy: [{ ultimaCompra: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
+        take: MAX_HINT_CODES * 2,
+      }),
+      db.comboProveedor.findMany({
+        where: { proveedorId: supplierId },
+        select: { codigoProveedor: true, descripcion: true },
+        orderBy: { updatedAt: 'desc' },
+        take: MAX_HINT_COMBOS,
+      }),
+    ]);
+    return supplierHints({
+      formato: format?.cantidad ?? null,
+      ejemplos: examplesOf(format?.ejemplos),
+      codigos: links.map((l) => ({
+        codigo: l.codigoProveedor ?? '',
+        descripcion: l.descripcionProveedor,
+      })),
+      combos: combos.map((c) => ({ codigo: c.codigoProveedor, descripcion: c.descripcion })),
+    });
   }
 
   /**

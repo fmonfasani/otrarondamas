@@ -57,7 +57,9 @@ export function DocumentAiReader({
         <p className="ws-page__lead">
           Con «Sugerencias con IA» los renglones se leen de la foto. La foto se manda tal cual a{' '}
           {status.proveedor === 'anthropic' ? 'Anthropic (Claude)' : 'el proveedor de IA'} para leerla: también llega lo que tenga
-          impreso, como la razón social y el CUIT de tu negocio. Wapsell no le manda ningún otro dato tuyo. Incluye {status.cupo}{' '}
+          impreso, como la razón social y el CUIT de tu negocio. Si elegiste el proveedor, también van los códigos, las descripciones y el
+          formato de cantidades que ese proveedor imprimió en sus facturas anteriores, para leer mejor. Wapsell no le manda ningún otro
+          dato tuyo. Incluye {status.cupo}{' '}
           lecturas por mes.
         </p>
         {status.puedeCambiar ? (
