@@ -79,8 +79,9 @@ describe('D-DOC F — constatación del comprobante con ARCA', () => {
   beforeAll(async () => {
     // A throwaway certificate: the fake ARCA does not check the signature.
     certDir = mkdtempSync(join(tmpdir(), 'd-doc-f-arca-'));
+    // By absolute path, as the API runs it (never looked up in PATH).
     execFileSync(
-      'openssl',
+      process.env.ARCA_OPENSSL_PATH || '/usr/bin/openssl',
       [
         'req',
         '-x509',
@@ -120,12 +121,7 @@ describe('D-DOC F — constatación del comprobante con ARCA', () => {
             '</expirationTime></header><credentials><token>TOKEN-F</token><sign>SIGN-F</sign></credentials></loginTicketResponse>';
           return xml(
             200,
-            `<soapenv:Envelope><soapenv:Body><loginCmsResponse><loginCmsReturn>${ta
-              .replace(/</g, '&lt;')
-              .replace(
-                />/g,
-                '&gt;',
-              )}</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`,
+            `<soapenv:Envelope><soapenv:Body><loginCmsResponse><loginCmsReturn>${ta.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`,
           );
         }
         if (req.url === '/wscdc') {

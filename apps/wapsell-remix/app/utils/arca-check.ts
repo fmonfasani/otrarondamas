@@ -28,7 +28,8 @@ export function arcaMessage(arca: ArcaCheck | null): { ok: boolean; message: str
   if (!arca) return { ok: true, message: 'Este documento no se consulta en ARCA (remito, letra X o sin CAE).' };
   if (arca.estado === 'VERIFICADA') return { ok: true, message: 'ARCA la tiene registrada y autorizada.' };
   if (arca.estado === 'RECHAZADA') {
-    return { ok: false, message: `ARCA no la tiene como autorizada${arca.detalle ? `: ${arca.detalle}` : ''}. La carga queda igual.` };
+    const why = arca.detalle ? ': ' + arca.detalle : '';
+    return { ok: false, message: `ARCA no la tiene como autorizada${why}. La carga queda igual.` };
   }
   return { ok: false, message: `${arca.detalle ?? 'No se pudo consultar a ARCA'}. La carga queda igual.` };
 }

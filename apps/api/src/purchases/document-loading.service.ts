@@ -174,6 +174,40 @@ export function lineCost(
   return { costo: four(costo), bruto: four(bruto) };
 }
 
+/** DOC-V03: what a load must have before anything is written. */
+function assertLoadable(dto: LoadSupplierDocumentDto) {
+  if (dto.fecha > argentinaDay(new Date())) {
+    throw new BadRequestException('La fecha del documento no puede ser posterior a hoy.');
+  }
+  const productIds = dto.renglones.map((l) => l.productoId);
+  if (new Set(productIds).size !== productIds.length) {
+    throw new BadRequestException('Un producto está en dos renglones: juntalos en uno.');
+  }
+  if (dto.renglones.some((line) => line.recibido > line.cantidad)) {
+    throw new BadRequestException(
+      'Lo que llegó no puede ser más que lo facturado. Corregí la cantidad facturada.',
+    );
+  }
+  if (!dto.renglones.some((l) => l.recibido > 0)) {
+    throw new BadRequestException('Marcá lo que llegó: no hay nada para sumar al stock.');
+  }
+}
+
+/** A product that controls expiry needs the lot's date for what arrived. */
+function assertExpiries(
+  dto: LoadSupplierDocumentDto,
+  productById: Map<string, { nombre: string; controlaVencimiento: boolean }>,
+) {
+  for (const line of dto.renglones) {
+    const product = productById.get(line.productoId);
+    if (product?.controlaVencimiento && line.recibido > 0 && !line.vencimiento) {
+      throw new BadRequestException(
+        `«${product.nombre}» controla vencimiento: indicá la fecha del lote.`,
+      );
+    }
+  }
+}
+
 /**
  * SSD-PROC-DOC-001 stage E1 (D-DOC-05, 06, 08, 09, 13, 17; Owner 2026-12-28): the supplier's
  * invoice or delivery note loaded in one step. The header can come from the ARCA QR, the lines
@@ -493,23 +527,8 @@ export class DocumentLoadingService {
    * is owed). The document's number checks a second load (D-DOC-13).
    */
   async load(companyId: string, supplierId: string, dto: LoadSupplierDocumentDto, userId: string) {
-    if (dto.fecha > argentinaDay(new Date())) {
-      throw new BadRequestException('La fecha del documento no puede ser posterior a hoy.');
-    }
+    assertLoadable(dto);
     const productIds = dto.renglones.map((l) => l.productoId);
-    if (new Set(productIds).size !== productIds.length) {
-      throw new BadRequestException('Un producto está en dos renglones: juntalos en uno.');
-    }
-    for (const line of dto.renglones) {
-      if (line.recibido > line.cantidad) {
-        throw new BadRequestException(
-          'Lo que llegó no puede ser más que lo facturado. Corregí la cantidad facturada.',
-        );
-      }
-    }
-    if (!dto.renglones.some((l) => l.recibido > 0)) {
-      throw new BadRequestException('Marcá lo que llegó: no hay nada para sumar al stock.');
-    }
     const db = this.prismaFactory.forCompany(companyId);
     const receiverReason = await this.receiverReason(db, companyId, dto.cuitReceptor);
     const rule = await this.costRule(db);
@@ -538,15 +557,7 @@ export class DocumentLoadingService {
     });
     if (products.length !== productIds.length)
       throw new NotFoundException('Producto no encontrado');
-    const productById = new Map(products.map((p) => [p.id, p]));
-    for (const line of dto.renglones) {
-      const product = productById.get(line.productoId)!;
-      if (product.controlaVencimiento && line.recibido > 0 && !line.vencimiento) {
-        throw new BadRequestException(
-          `«${product.nombre}» controla vencimiento: indicá la fecha del lote.`,
-        );
-      }
-    }
+    assertExpiries(dto, new Map(products.map((p) => [p.id, p])));
 
     const loaded = await db.$transaction(async (tx) => {
       const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
@@ -592,96 +603,7 @@ export class DocumentLoadingService {
         userId,
       );
 
-      // BR-DOC-009: the next document of this supplier matches by these codes on its own. A
-      // combo's code (D-DOC-11) stays the combo's: its components never take it.
-      const comboCodes = new Set(
-        (
-          await tx.comboProveedor.findMany({
-            where: {
-              proveedorId: supplierId,
-              codigoProveedor: {
-                in: dto.renglones.flatMap((l) =>
-                  l.codigoProveedor ? [l.codigoProveedor.toUpperCase()] : [],
-                ),
-              },
-            },
-            select: { codigoProveedor: true },
-          })
-        ).map((c) => c.codigoProveedor),
-      );
-      for (const line of dto.renglones) {
-        const isCombo =
-          !!line.codigoProveedor && comboCodes.has(line.codigoProveedor.toUpperCase());
-        if (isCombo) continue;
-        const code = line.codigoProveedor;
-        // Plan v2 stage D: the printed description is learned too, so a document without codes
-        // matches the next time, and a code that changes product is noticed.
-        const description = line.descripcionProveedor
-          ? supplierDescription(line.descripcionProveedor)
-          : '';
-        // Plan v2 stage D: a box the line was read in («x12») that the product already has as a
-        // presentation becomes this supplier's box, so its next documents count it on their own.
-        const box =
-          line.porBulto && line.porBulto > 1
-            ? await tx.presentacion.findFirst({
-                where: {
-                  productoId: line.productoId,
-                  activo: true,
-                  factorConversion: line.porBulto,
-                },
-                select: { id: true },
-              })
-            : null;
-        if (!code && !description && !box) continue;
-        // The person just confirmed which product this code (and description) is: no other keeps it.
-        if (code) {
-          await tx.productoProveedor.updateMany({
-            where: {
-              proveedorId: supplierId,
-              productoId: { not: line.productoId },
-              codigoProveedor: { equals: code, mode: 'insensitive' },
-            },
-            data: { codigoProveedor: null },
-          });
-        }
-        if (description) {
-          await tx.productoProveedor.updateMany({
-            where: {
-              proveedorId: supplierId,
-              productoId: { not: line.productoId },
-              descripcionProveedor: description,
-            },
-            data: { descripcionProveedor: null },
-          });
-        }
-        const learned = {
-          ...(code ? { codigoProveedor: code } : {}),
-          ...(description ? { descripcionProveedor: description } : {}),
-        };
-        // The scoped client has no upsert: find the link (reception may have just made it).
-        const link = await tx.productoProveedor.findFirst({
-          where: { productoId: line.productoId, proveedorId: supplierId },
-          select: { id: true, presentacionId: true },
-        });
-        if (link) {
-          // A box chosen by hand (F2b) is kept.
-          const kept = box && !link.presentacionId ? { presentacionId: box.id } : {};
-          await tx.productoProveedor.update({
-            where: { id: link.id },
-            data: { ...learned, ...kept },
-          });
-        } else {
-          await tx.productoProveedor.create({
-            data: {
-              businessId: companyId,
-              productoId: line.productoId,
-              proveedorId: supplierId,
-              ...learned,
-              ...(box ? { presentacionId: box.id } : {}),
-            },
-          });
-        }
-      }
+      await this.learnFromLines(tx, companyId, supplierId, dto);
 
       const shortageReason = faltante.isZero()
         ? null
@@ -751,6 +673,107 @@ export class DocumentLoadingService {
     // what it says is kept on the document and never undoes the load.
     this.arca.checkLater(companyId, loaded.documento.id);
     return loaded;
+  }
+
+  /**
+   * BR-DOC-009 and plan v2 stage D: what the confirmed lines teach about this supplier: its codes,
+   * its printed descriptions and its box, so its next documents match on their own.
+   */
+  private async learnFromLines(
+    tx: Parameters<PurchasesService['receiveWithin']>[0],
+    companyId: string,
+    supplierId: string,
+    dto: LoadSupplierDocumentDto,
+  ) {
+    // BR-DOC-009: the next document of this supplier matches by these codes on its own. A
+    // combo's code (D-DOC-11) stays the combo's: its components never take it.
+    const comboCodes = new Set(
+      (
+        await tx.comboProveedor.findMany({
+          where: {
+            proveedorId: supplierId,
+            codigoProveedor: {
+              in: dto.renglones.flatMap((l) =>
+                l.codigoProveedor ? [l.codigoProveedor.toUpperCase()] : [],
+              ),
+            },
+          },
+          select: { codigoProveedor: true },
+        })
+      ).map((c) => c.codigoProveedor),
+    );
+    for (const line of dto.renglones) {
+      const isCombo = !!line.codigoProveedor && comboCodes.has(line.codigoProveedor.toUpperCase());
+      if (isCombo) continue;
+      const code = line.codigoProveedor;
+      // Plan v2 stage D: the printed description is learned too, so a document without codes
+      // matches the next time, and a code that changes product is noticed.
+      const description = line.descripcionProveedor
+        ? supplierDescription(line.descripcionProveedor)
+        : '';
+      // Plan v2 stage D: a box the line was read in («x12») that the product already has as a
+      // presentation becomes this supplier's box, so its next documents count it on their own.
+      const box =
+        line.porBulto && line.porBulto > 1
+          ? await tx.presentacion.findFirst({
+              where: {
+                productoId: line.productoId,
+                activo: true,
+                factorConversion: line.porBulto,
+              },
+              select: { id: true },
+            })
+          : null;
+      if (!code && !description && !box) continue;
+      // The person just confirmed which product this code (and description) is: no other keeps it.
+      if (code) {
+        await tx.productoProveedor.updateMany({
+          where: {
+            proveedorId: supplierId,
+            productoId: { not: line.productoId },
+            codigoProveedor: { equals: code, mode: 'insensitive' },
+          },
+          data: { codigoProveedor: null },
+        });
+      }
+      if (description) {
+        await tx.productoProveedor.updateMany({
+          where: {
+            proveedorId: supplierId,
+            productoId: { not: line.productoId },
+            descripcionProveedor: description,
+          },
+          data: { descripcionProveedor: null },
+        });
+      }
+      const learned = {
+        ...(code ? { codigoProveedor: code } : {}),
+        ...(description ? { descripcionProveedor: description } : {}),
+      };
+      // The scoped client has no upsert: find the link (reception may have just made it).
+      const link = await tx.productoProveedor.findFirst({
+        where: { productoId: line.productoId, proveedorId: supplierId },
+        select: { id: true, presentacionId: true },
+      });
+      if (link) {
+        // A box chosen by hand (F2b) is kept.
+        const kept = box && !link.presentacionId ? { presentacionId: box.id } : {};
+        await tx.productoProveedor.update({
+          where: { id: link.id },
+          data: { ...learned, ...kept },
+        });
+      } else {
+        await tx.productoProveedor.create({
+          data: {
+            businessId: companyId,
+            productoId: line.productoId,
+            proveedorId: supplierId,
+            ...learned,
+            ...(box ? { presentacionId: box.id } : {}),
+          },
+        });
+      }
+    }
   }
 
   /** D-DOC-03: the cost rule of the business, from the Owner's dossier. */

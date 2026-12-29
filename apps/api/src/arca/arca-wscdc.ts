@@ -14,7 +14,8 @@ export const WSCDC_URLS = {
   homo: 'https://wswhomo.afip.gob.ar/WSCDC/service.asmx',
   prod: 'https://servicios1.arca.gob.ar/WSCDC/service.asmx',
 };
-const NAMESPACE = 'http://servicios1.afip.gob.ar/wscdc/';
+// The XML namespace ARCA's WSDL declares: an identifier that is never fetched, so it stays http.
+const NAMESPACE = 'http://servicios1.afip.gob.ar/wscdc/'; // NOSONAR
 export const WSCDC_ACTION = `${NAMESPACE}ComprobanteConstatar`;
 
 export type ReceiptKind = 'FACTURA' | 'REMITO' | 'NOTA_CREDITO' | 'NOTA_DEBITO';
@@ -74,11 +75,13 @@ export const NOT_AUTHORIZED =
   'ARCA no autorizó la consulta: falta asociar el servicio de constatación (wscdc) al certificado';
 
 const messages = (xml: string, group: string, item: string) => {
-  const inner = new RegExp(`<${group}>([\\s\\S]*?)</${group}>`).exec(xml)?.[1] ?? '';
-  return [...inner.matchAll(new RegExp(`<${item}>([\\s\\S]*?)</${item}>`, 'g'))].map((m) => ({
-    code: Number(/<Code>(\d+)<\/Code>/.exec(m[1])?.[1] ?? NaN),
-    msg: unescapeXml(/<Msg>([\s\S]*?)<\/Msg>/.exec(m[1])?.[1] ?? '').trim(),
-  }));
+  const inner = new RegExp(String.raw`<${group}>([\s\S]*?)</${group}>`).exec(xml)?.[1] ?? '';
+  return [...inner.matchAll(new RegExp(String.raw`<${item}>([\s\S]*?)</${item}>`, 'g'))].map(
+    (m) => ({
+      code: Number(/<Code>(\d+)<\/Code>/.exec(m[1])?.[1] ?? Number.NaN),
+      msg: unescapeXml(/<Msg>([\s\S]*?)<\/Msg>/.exec(m[1])?.[1] ?? '').trim(),
+    }),
+  );
 };
 
 /**
@@ -104,6 +107,6 @@ export function parseConstatacion(xml: string): Constatacion {
 
 /** WSAA's refusal to give a ticket for a service the certificate is not associated with. */
 export function wsaaRefusal(error: unknown): string {
-  const text = String(error);
+  const text = error instanceof Error ? error.message : String(error);
   return /notAuthorized|no autorizad/i.test(text) ? NOT_AUTHORIZED : 'ARCA no respondió';
 }
