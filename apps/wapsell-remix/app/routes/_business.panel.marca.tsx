@@ -15,7 +15,7 @@ import {
   type LogoShape,
 } from '~/utils/marca';
 import type { loader as businessLoader } from './_business';
-import { PageHeader } from '~/components/panel/PageParts';
+import { PageHeader, ResultNote } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Tu marca · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -103,9 +103,7 @@ export default function BrandPage() {
   const disabled = !data.puedeEditar || busy;
   // Each section says, under its own button, whether it was saved.
   const notice = (...intents: string[]) =>
-    result && intents.includes(result.intent) ? (
-      result.ok ? <output className="ws-notice">{result.message}</output> : <p className="ws-alert" role="alert">{result.message}</p>
-    ) : null;
+    result && intents.includes(result.intent) ? <ResultNote ok={result.ok} message={result.message} /> : null;
 
   return (
     <div className="ws-page">

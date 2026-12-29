@@ -31,7 +31,7 @@ import { parsePoint, type GeorefCandidate, type LocationPanel } from '~/utils/ma
 import { mapTiles } from '~/services/map.server';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
-import { PageHeader } from '~/components/panel/PageParts';
+import { PageHeader, ResultNote } from '~/components/panel/PageParts';
 
 export const links = () => [
   { rel: 'stylesheet', href: maplibreStyles },
@@ -201,9 +201,7 @@ export default function Ajustes() {
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const notice = (intent: string) =>
-    result?.intent === intent ? (
-      result.ok ? <output className="ws-notice">{result.message}</output> : <p className="ws-alert" role="alert">{result.message}</p>
-    ) : null;
+    result?.intent === intent ? <ResultNote ok={result.ok} message={result.message} /> : null;
   const url = storeUrl(business.slug, origin);
 
   return (
