@@ -6,6 +6,7 @@ import {
   headerFromQr,
   headerFromReading,
   readingWarnings,
+  supplierToMake,
   looksLikeArcaQr,
   linesFromReading,
   mergeReadLines,
@@ -484,5 +485,30 @@ describe('plan v2 stage A — a document made out to someone else', () => {
       if (!sent.ok) throw new Error(sent.message);
       expect(sent.body).not.toHaveProperty('cuitReceptor');
     }
+  });
+});
+
+describe('plan v2 stage B — a supplier made from its first invoice', () => {
+  it('offers to make the issuer of a QR or a photo that is not a supplier yet', () => {
+    const qr: QrReading = {
+      encabezado: { cuit: '30712345671', fecha: '2026-12-07', puntoVenta: 8, numero: 1, tipo: 'FACTURA', letra: 'A', importe: 100, cae: '1' },
+      proveedor: null,
+      repetido: null,
+    };
+    expect(supplierToMake(qr)).toEqual({ cuit: '30712345671', nombre: '' });
+    expect(supplierToMake({ ...qr, proveedor: { id: 'p', nombre: 'D', activo: true } })).toBeNull();
+    const photo = {
+      preciosSinIva: true,
+      total: 100,
+      renglones: [],
+      lectura: { proveedor: 'anthropic', modelo: 'm', cupoRestante: 1 },
+      proveedor: null,
+      encabezado: {
+        tipo: 'FACTURA', letra: 'A', puntoVenta: 8, numero: 1, fecha: null, vencimiento: null,
+        cuitEmisor: '30712345671', nombreEmisor: 'DELINTER SA', cuitReceptor: null, cae: null,
+      },
+    } as DocumentReading;
+    expect(supplierToMake(photo)).toEqual({ cuit: '30712345671', nombre: 'DELINTER SA' });
+    expect(supplierToMake({ ...photo, encabezado: { ...photo.encabezado!, cuitEmisor: null } })).toBeNull();
   });
 });

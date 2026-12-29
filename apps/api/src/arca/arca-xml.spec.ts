@@ -19,7 +19,35 @@ describe('ARCA padrón answers (OR-B4-058)', () => {
       state: 'ACTIVO',
       name: 'EMPRESA & CIA SA',
       warnings: [],
+      domicilio: 'X 1',
     });
+  });
+
+  it('reads the fiscal address and the IVA condition, for a supplier made from its invoice', () => {
+    const ri = envelope(
+      '<datosGenerales><domicilioFiscal><codPostal>5000</codPostal>' +
+        '<descripcionProvincia>CORDOBA</descripcionProvincia><direccion>SANTA FE 7516</direccion>' +
+        '<localidad>BARRIO YAPEYU                    *</localidad></domicilioFiscal>' +
+        '<estadoClave>ACTIVO</estadoClave><razonSocial>DISTRIBUIDORA SA</razonSocial></datosGenerales>' +
+        '<datosRegimenGeneral><impuesto><descripcionImpuesto>GANANCIAS</descripcionImpuesto>' +
+        '<idImpuesto>10</idImpuesto></impuesto><impuesto><descripcionImpuesto>IVA</descripcionImpuesto>' +
+        '<idImpuesto>30</idImpuesto></impuesto></datosRegimenGeneral>',
+    );
+    expect(parsePersona(ri)).toMatchObject({
+      domicilio: 'SANTA FE 7516, BARRIO YAPEYU, CORDOBA',
+      condicionIva: 'RESPONSABLE_INSCRIPTO',
+    });
+    const mono = envelope(
+      '<datosGenerales><apellido>PEREZ</apellido><estadoClave>ACTIVO</estadoClave></datosGenerales>' +
+        '<datosMonotributo><impuesto><idImpuesto>20</idImpuesto></impuesto></datosMonotributo>',
+    );
+    expect(parsePersona(mono)).toMatchObject({ condicionIva: 'MONOTRIBUTO' });
+    // Another regime only (a specific duty): nothing is guessed.
+    const other = envelope(
+      '<datosGenerales><apellido>X</apellido><estadoClave>ACTIVO</estadoClave></datosGenerales>' +
+        '<datosRegimenGeneral><impuesto><idImpuesto>2015</idImpuesto></impuesto></datosRegimenGeneral>',
+    );
+    expect(parsePersona(other)).not.toHaveProperty('condicionIva');
   });
 
   it('reads an active person with ARCA warnings', () => {

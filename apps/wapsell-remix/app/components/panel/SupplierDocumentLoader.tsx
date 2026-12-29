@@ -21,6 +21,8 @@ import {
   headerFromQr,
   headerFromReading,
   readingWarnings,
+  supplierToMake,
+  type SupplierToMake,
   linesFromReading,
   looksLikeArcaQr,
   mergeReadLines,
@@ -143,6 +145,8 @@ export function SupplierDocumentLoader({
   const [comboing, setComboing] = useState<number | null>(null);
   const [parts, setParts] = useState<ComboPart[]>([]);
   const former = useFetcher<DocumentLoadingAnswer>();
+  const supplierMaker = useFetcher<DocumentLoadingAnswer>();
+  const [toMake, setToMake] = useState<SupplierToMake | null>(null);
   const [format, setFormat] = useState<SupplierFormat | null>(null);
   const [made, setMade] = useState<Product[]>([]);
   const [creating, setCreating] = useState<number | null>(null);
@@ -225,9 +229,10 @@ export function SupplierDocumentLoader({
     setQrProblem(null);
     const reading = answer.lectura;
     setHeader((h) => headerFromQr(h, reading));
+    setToMake(supplierToMake(reading));
     const warnings = [];
     if (!reading.proveedor) {
-      warnings.push(`El CUIT ${reading.encabezado.cuit} no está en tus proveedores: agregalo en Proveedores con ese CUIT, o elegí el proveedor a mano.`);
+      warnings.push(`El CUIT ${reading.encabezado.cuit} no está en tus proveedores: tocá «Crear proveedor», o elegilo a mano.`);
     }
     if (reading.repetido) {
       warnings.push(`Ya cargaste este documento el ${reading.repetido.fecha.split('-').reverse().join('/')}.`);
@@ -383,12 +388,36 @@ export function SupplierDocumentLoader({
     if (answer.categoriaNueva) revalidator.revalidate();
   }, [creator.data]);
 
+  // Plan v2 stage B: the supplier made from the invoice is chosen, and the list reloads with it.
+  useEffect(() => {
+    const answer = supplierMaker.data;
+    if (!answer) return;
+    if (!answer.ok) return setProblem(answer.message);
+    if (answer.intent !== 'supplier') return;
+    setToMake(null);
+    setHeader((h) => ({ ...h, proveedorId: answer.proveedor.id, compraId: '' }));
+    setDone(
+      [
+        answer.creado ? `Creaste el proveedor «${answer.proveedor.nombre}».` : `«${answer.proveedor.nombre}» ya estaba en tus proveedores.`,
+        ...answer.avisos,
+        'Tocá «Buscar productos» para emparejar los renglones.',
+      ].join(' '),
+    );
+    revalidator.revalidate();
+  }, [supplierMaker.data]);
+
+  const makeSupplier = () => {
+    if (!toMake) return;
+    supplierMaker.submit({ intent: 'supplier', cuit: toMake.cuit, nombre: toMake.nombre.trim() }, { method: 'post', action: ACTION });
+  };
+
   /** E2: the lines read from the photo join the draft; the person reviews them before confirming. */
   const fromReading = (reading: DocumentReading) => {
     const read = linesFromReading(reading, nextKey);
     setLines((all) => mergeReadLines(all, read));
     setNextKey((k) => k + read.length);
     setHeader((h) => headerFromReading(h, reading));
+    setToMake(header.proveedorId ? null : supplierToMake(reading));
     if (reading.formato) setFormat((f) => (f && f.cantidad === reading.formato!.cantidad ? f : { ...reading.formato! }));
     const unsure = read.filter((l) => !l.cantidad).length;
     const notes = [
@@ -595,6 +624,23 @@ export function SupplierDocumentLoader({
                 </select>
               </span>
             </label>
+            {toMake && !header.proveedorId && (
+              <div className="ws-field">
+                <span className="ws-field__label">Proveedor nuevo, CUIT {toMake.cuit}</span>
+                <span className="ws-field__control">
+                  <input
+                    value={toMake.nombre}
+                    placeholder="Nombre (si ARCA no responde)"
+                    aria-label="Nombre del proveedor nuevo"
+                    onChange={(e) => setToMake({ ...toMake, nombre: e.target.value })}
+                  />
+                </span>
+                <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={makeSupplier} disabled={supplierMaker.state !== 'idle'}>
+                  {supplierMaker.state !== 'idle' ? 'Creando…' : 'Crear proveedor'}
+                </button>
+                <small className="ws-field__hint">Toma el nombre, el domicilio y la condición de IVA de ARCA cuando responde.</small>
+              </div>
+            )}
             {hasSupplier && (
               <label className="ws-field">
                 <span className="ws-field__label">Cómo escribe las cantidades</span>
