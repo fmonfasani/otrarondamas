@@ -1,4 +1,11 @@
-import { MAX_READ_LINES, cleanHeader, cleanReading, netPrice } from './document-reading';
+import {
+  MAX_READ_LINES,
+  cleanHeader,
+  cleanReading,
+  ivasOf,
+  netPrice,
+  perceptionsOf,
+} from './document-reading';
 import { DocumentReadingService } from './document-reading.service';
 
 const NO_HEADER = {
@@ -53,6 +60,10 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       total: 12345.68,
       impuestosInternos: null,
       percepciones: null,
+      netoNoGravado: null,
+      exento: null,
+      ivas: [],
+      percepcionesDetalle: [],
       renglones: [
         {
           codigo: '4432',
@@ -115,6 +126,10 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
       total: null,
       impuestosInternos: null,
       percepciones: null,
+      netoNoGravado: null,
+      exento: null,
+      ivas: [],
+      percepcionesDetalle: [],
       renglones: [],
     });
     const many = Array.from({ length: MAX_READ_LINES + 10 }, (_, i) => ({
@@ -171,5 +186,39 @@ describe('SSD-PROC-DOC-001 E2 — lectura de renglones con IA (D-DOC-05)', () =>
     expect(() => DocumentReadingService.filesOf([file(Buffer.from('hola, soy texto'))])).toThrow(
       'fotos',
     );
+  });
+});
+
+describe('plan v2 stage E — el pie fiscal leído con IA', () => {
+  it('keeps one row per known IVA rate, with both amounts', () => {
+    expect(
+      ivasOf([
+        { alicuota: 21, neto: 1000, iva: 210 },
+        { alicuota: 10.5, neto: 200, iva: 21 },
+        { alicuota: 21, neto: 5, iva: 1 },
+        { alicuota: 19, neto: 10, iva: 1.9 },
+        { alicuota: 27, neto: null, iva: 3 },
+        'basura',
+      ]),
+    ).toEqual([
+      { alicuota: 21, neto: 1000, iva: 210 },
+      { alicuota: 10.5, neto: 200, iva: 21 },
+    ]);
+    expect(ivasOf(null)).toEqual([]);
+  });
+
+  it('keeps each perception with its kind and jurisdiction; an unknown kind is OTRA', () => {
+    expect(
+      perceptionsOf([
+        { tipo: 'IIBB', jurisdiccion: ' Buenos Aires ', importe: 35.5 },
+        { tipo: 'IVA', jurisdiccion: null, importe: 30 },
+        { tipo: 'SELLOS', jurisdiccion: '', importe: 2 },
+        { tipo: 'IVA', jurisdiccion: null, importe: 0 },
+      ]),
+    ).toEqual([
+      { tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: 35.5 },
+      { tipo: 'IVA', jurisdiccion: null, importe: 30 },
+      { tipo: 'OTRA', jurisdiccion: null, importe: 2 },
+    ]);
   });
 });

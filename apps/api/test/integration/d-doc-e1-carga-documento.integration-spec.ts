@@ -152,6 +152,10 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorAdjunto.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.documentoProveedorCompra.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.documentoProveedorIva.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.documentoProveedorPercepcion.deleteMany({
+      where: { businessId: { in: companies } },
+    });
     await prisma.documentoProveedor.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.movimientoStock.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.recepcionCompra.deleteMany({ where: { businessId: { in: companies } } });
@@ -612,5 +616,69 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     const again = await prisma.productoProveedor.findFirstOrThrow({ where: { id: link.id } });
     expect(again.presentacionId).toBe(box.id);
     expect(other.id).not.toBe(box.id);
+  });
+
+  it('DL-17: the foot is kept by IVA rate, untaxed, exempt and perceptions by kind (plan v2 stage E)', async () => {
+    const line = { productoId: soda, cantidad: 1, costoUnitario: 100, recibido: 1 };
+    const foot = {
+      importe: 1312.5,
+      motivo: 'Prueba',
+      ivas: [
+        { alicuota: 21, neto: 1000, iva: 210 },
+        { alicuota: 10.5, neto: 20, iva: 2.1 },
+      ],
+      netoNoGravado: 5,
+      exento: 10,
+      percepcionesDetalle: [
+        { tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: 35.4 },
+        { tipo: 'IVA', importe: 30 },
+      ],
+    };
+    const res = await load(901, [line], foot).expect(201);
+    const doc = await prisma.documentoProveedor.findUniqueOrThrow({
+      where: { id: res.body.documento.id },
+      include: { DocumentoProveedorIva: true, DocumentoProveedorPercepcion: true },
+    });
+    expect(Number(doc.percepciones)).toBeCloseTo(65.4, 2);
+    expect(doc.motivo).toContain('Percepciones por $65.40');
+    expect(Number(doc.netoNoGravado)).toBe(5);
+    expect(Number(doc.exento)).toBe(10);
+    expect(
+      doc.DocumentoProveedorIva.map((r) => [Number(r.alicuotaPorcentaje), Number(r.iva)]).sort(),
+    ).toEqual([
+      [10.5, 2.1],
+      [21, 210],
+    ]);
+    expect(doc.DocumentoProveedorPercepcion).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tipo: 'IIBB',
+          jurisdiccion: 'Buenos Aires',
+          businessId: shop.id,
+        }),
+        expect.objectContaining({ tipo: 'IVA', jurisdiccion: null }),
+      ]),
+    );
+    const listed = await api('get', `/proveedores/${supplierId}/documentos`).expect(200);
+    const mine = listed.body.find((d: { id: string }) => d.id === doc.id);
+    expect(mine.pie.ivas[0]).toMatchObject({ alicuota: 21 });
+    expect(mine.pie.percepcionesDetalle).toHaveLength(2);
+
+    // Nothing stops the load: both are kept, with a note to check them.
+    const off = await load(902, [line], { ...foot, percepciones: 100 }).expect(201);
+    const offDoc = await prisma.documentoProveedor.findUniqueOrThrow({
+      where: { id: off.body.documento.id },
+    });
+    expect(Number(offDoc.percepciones)).toBe(100);
+    expect(offDoc.notas).toContain(
+      'Las percepciones por tipo suman $65.40 y el total dice $100.00',
+    );
+    const twice = await load(903, [line], { ...foot, ivas: [foot.ivas[0], foot.ivas[0]] }).expect(
+      201,
+    );
+    const rows = await prisma.documentoProveedorIva.findMany({
+      where: { documentoId: twice.body.documento.id },
+    });
+    expect(rows.map((r) => Number(r.neto))).toEqual([2000]);
   });
 });

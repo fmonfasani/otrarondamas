@@ -30,6 +30,38 @@ export class SupplierDocumentApplicationDto {
   importeAplicado: number;
 }
 
+/** Plan v2 stage E: one IVA rate of the document's foot: the net it taxes and the IVA it charges. */
+export class SupplierDocumentIvaDto {
+  @IsIn([0, 2.5, 5, 10.5, 21, 27])
+  alicuota: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  neto: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  iva: number;
+}
+
+export const PERCEPTION_KINDS = ['IVA', 'IIBB', 'GANANCIAS', 'OTRA'] as const;
+
+/** Plan v2 stage E: one perception of the foot, by kind; IIBB says its jurisdiction when printed. */
+export class SupplierDocumentPerceptionDto {
+  @IsIn(PERCEPTION_KINDS)
+  tipo: (typeof PERCEPTION_KINDS)[number];
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 40)
+  jurisdiccion?: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  importe: number;
+}
+
 /** D-PROC-05 / PROC-V11: a document of the supplier, applied to one or more of its orders. */
 /** What the document charges besides the goods, and when its CAE expires (D-DOC-05). */
 export class SupplierDocumentTaxesDto {
@@ -49,6 +81,34 @@ export class SupplierDocumentTaxesDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   percepciones?: number;
+
+  /** Plan v2 stage E (SPEC-ACC-001 §37.3): net and IVA by rate, as the foot prints them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => SupplierDocumentIvaDto)
+  ivas?: SupplierDocumentIvaDto[];
+
+  /** Plan v2 stage E: the untaxed amount («no gravado»). */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  netoNoGravado?: number;
+
+  /** Plan v2 stage E: the exempt amount («exento»). */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  exento?: number;
+
+  /** Plan v2 stage E: the perceptions one by one; their sum is «percepciones». */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => SupplierDocumentPerceptionDto)
+  percepcionesDetalle?: SupplierDocumentPerceptionDto[];
 }
 
 export class CreateSupplierDocumentDto extends SupplierDocumentTaxesDto {
