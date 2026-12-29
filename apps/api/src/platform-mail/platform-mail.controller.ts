@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UseGuards,
@@ -15,6 +17,8 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
+  IsISO8601,
   IsOptional,
   IsString,
   MaxLength,
@@ -26,7 +30,9 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { PlatformAdminGuard } from '../platform-admin/platform-admin.guard';
 import { HTML_MAX, SIGNATURE_MAX } from './platform-mail.html';
-import { PlatformMailService, type MailFolder } from './platform-mail.service';
+import { PlatformMailService, type MailFolder, type SendMode } from './platform-mail.service';
+
+const FOLDERS: readonly MailFolder[] = ['recibidos', 'enviados', 'borradores', 'programados'];
 
 /* eslint-disable indent */
 export class CreateMailboxDto {
@@ -70,6 +76,15 @@ class MailBodyDto {
   @IsString({ each: true })
   @MaxLength(320, { each: true })
   cco?: string[];
+
+  /** Send (with the seconds to undo it), keep as a draft, or schedule for `enviarEn`. */
+  @IsOptional()
+  @IsIn(['enviar', 'borrador', 'programar'])
+  modo?: SendMode;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  enviarEn?: string;
 }
 
 export class ReplyDto extends MailBodyDto {
@@ -84,10 +99,12 @@ export class SignatureDto {
   firma: string;
 }
 
+/** A new mail, or a draft being changed. Para may be empty only while it is a draft. */
 export class ComposeDto extends MailBodyDto {
+  @IsOptional()
   @IsString()
   @MaxLength(320)
-  para: string;
+  para?: string;
 
   @IsOptional()
   @IsArray()
@@ -96,9 +113,10 @@ export class ComposeDto extends MailBodyDto {
   @MaxLength(320, { each: true })
   cc?: string[];
 
+  @IsOptional()
   @IsString()
   @MaxLength(998)
-  asunto: string;
+  asunto?: string;
 }
 /* eslint-enable indent */
 
@@ -110,12 +128,18 @@ export class ComposeDto extends MailBodyDto {
  *   GET   /platform-admin/correo/buzones
  *   POST  /platform-admin/correo/buzones                 { usuario, dominio? }
  *   PATCH /platform-admin/correo/buzones/:id             { firma }
- *   GET   /platform-admin/correo/mensajes?buzon=&archivados=1&carpeta=recibidos|enviados&q=
+ *   GET   /platform-admin/correo/mensajes?buzon=&archivados=1&carpeta=recibidos|enviados|borradores|programados&q=
  *   GET   /platform-admin/correo/mensajes/:id            the whole thread
  *   PATCH /platform-admin/correo/mensajes/:id            { archivado?, leido? } for the thread
  *   GET   /platform-admin/correo/adjuntos/:id            always as a download
- *   POST  /platform-admin/correo/mensajes/:id/responder  { html?, cuerpo?, cco?, todos? }
- *   POST  /platform-admin/correo/buzones/:id/redactar    { para, cc?, cco?, asunto, html?, cuerpo? }
+ *   POST  /platform-admin/correo/mensajes/:id/responder  { html?, cuerpo?, cco?, todos?, modo?, enviarEn? }
+ *   POST  /platform-admin/correo/buzones/:id/redactar    { para?, cc?, cco?, asunto?, html?, cuerpo?, modo?, enviarEn? }
+ *   GET   /platform-admin/correo/borradores/:id          a draft or a scheduled mail, to edit it
+ *   PUT   /platform-admin/correo/borradores/:id          same body as redactar
+ *   DELETE /platform-admin/correo/borradores/:id
+ *   POST  /platform-admin/correo/mensajes/:id/deshacer   undo send / stop a scheduled mail
+ *
+ * modo: enviar (default; it waits UNDO_SECONDS so it can be undone), borrador, programar.
  */
 @ApiExcludeController()
 @Controller('platform-admin/correo')
@@ -157,8 +181,7 @@ export class PlatformMailController {
     @Query('q') q?: string,
     @Query('carpeta') carpeta?: string,
   ) {
-    const folder: MailFolder | undefined =
-      carpeta === 'enviados' || carpeta === 'recibidos' ? carpeta : undefined;
+    const folder = FOLDERS.find((name) => name === carpeta);
     return this.mail.inbox(admin.id, {
       buzonId: buzonId || undefined,
       archivados: archivados === '1',
@@ -199,6 +222,31 @@ export class PlatformMailController {
     @Body() dto: ComposeDto,
   ) {
     return this.mail.compose(admin.id, id, dto);
+  }
+
+  @Get('borradores/:id')
+  draft(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.mail.draft(admin.id, id);
+  }
+
+  @Put('borradores/:id')
+  updateDraft(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ComposeDto,
+  ) {
+    return this.mail.updateDraft(admin.id, id, dto);
+  }
+
+  @Delete('borradores/:id')
+  deleteDraft(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.mail.deleteDraft(admin.id, id);
+  }
+
+  /** Undo send, or stop a scheduled mail: back to Borradores. 409 when it already went. */
+  @Post('mensajes/:id/deshacer')
+  cancel(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.mail.cancel(admin.id, id);
   }
 
   /**

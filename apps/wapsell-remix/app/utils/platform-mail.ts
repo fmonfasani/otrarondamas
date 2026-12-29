@@ -13,7 +13,27 @@ export type ThreadSummary = {
   cantidad: number;
   noLeidos: number;
   conAdjuntos: boolean;
-  estado: 'RECIBIDO' | 'LISTO' | 'ERROR';
+  estado: MailState;
+  /** Borradores and Programados: when it goes out, and why it could not. */
+  programadoPara?: string | null;
+  errorMensaje?: string | null;
+};
+
+export type MailState = 'RECIBIDO' | 'LISTO' | 'ERROR' | 'BORRADOR' | 'PROGRAMADO' | 'ENVIANDO';
+
+/** A draft or a scheduled mail, as the editor opens it. */
+export type Draft = {
+  id: string;
+  buzonId: string;
+  estado: 'BORRADOR' | 'PROGRAMADO';
+  para: string[];
+  cc: string[] | null;
+  cco: string[] | null;
+  asunto: string;
+  html: string | null;
+  respuesta: boolean;
+  programadoPara: string | null;
+  errorMensaje: string | null;
 };
 
 export type MailAttachment = { id: string; nombre: string; tipo: string; tamano: number; inline: boolean; disponible: boolean };
@@ -41,18 +61,31 @@ export type Thread = { buzon: { id: string; direccion: string; firma?: string | 
 export const MAIL_TABS = [
   ['entrada', 'Recibidos'],
   ['enviados', 'Enviados'],
+  ['borradores', 'Borradores'],
+  ['programados', 'Programados'],
   ['archivo', 'Archivados'],
 ] as const;
 export type MailTab = (typeof MAIL_TABS)[number][0];
 
-export const mailTabOf = (value: string | null): MailTab => (value === 'archivo' || value === 'enviados' ? value : 'entrada');
+export const mailTabOf = (value: string | null): MailTab => MAIL_TABS.find(([key]) => key === value)?.[0] ?? 'entrada';
 
-/** What the API takes as the inbox query: Recibidos and Enviados are the mails not archived. */
+/** The folder each tab asks the API for. */
+const FOLDER_OF: Record<Exclude<MailTab, 'archivo'>, string> = {
+  entrada: 'recibidos',
+  enviados: 'enviados',
+  borradores: 'borradores',
+  programados: 'programados',
+};
+
+/** Drafts and scheduled mails open in the editor, not as a thread. */
+export const opensInEditor = (tab: MailTab) => tab === 'borradores' || tab === 'programados';
+
+/** What the API takes as the inbox query: every folder but Archivados is the mails not archived. */
 export function inboxQuery(params: URLSearchParams): string {
   const query = new URLSearchParams();
   const tab = mailTabOf(params.get('ver'));
   if (tab === 'archivo') query.set('archivados', '1');
-  else query.set('carpeta', tab === 'enviados' ? 'enviados' : 'recibidos');
+  else query.set('carpeta', FOLDER_OF[tab]);
   const q = (params.get('q') ?? '').trim().slice(0, 200);
   if (q) query.set('q', q);
   const text = query.toString();
@@ -203,4 +236,59 @@ export function startingBody(firma: string | null | undefined, quote = ''): stri
   if (firma) parts.push('<p></p>', firma);
   if (quote) parts.push('<p></p>', quote);
   return parts.join('');
+}
+
+/** Seconds a sent mail can still be undone (the API waits this long before sending it). */
+export const UNDO_SECONDS = 10;
+
+export type SendMode = 'enviar' | 'borrador' | 'programar';
+
+/**
+ * The «when» typed in the browser («2026-12-30T09:15», its own clock) as an instant, with the
+ * browser's offset from UTC in minutes (what `Date#getTimezoneOffset` gives: 180 in Argentina).
+ */
+export function localToIso(local: string, offsetMinutes: number): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
+  if (!match || !Number.isFinite(offsetMinutes)) return null;
+  const [, y, mo, d, h, mi] = match.map(Number);
+  const utc = Date.UTC(y, mo - 1, d, h, mi) + offsetMinutes * 60_000;
+  return Number.isNaN(utc) ? null : new Date(utc).toISOString();
+}
+
+/** How the form asks to send: now (undoable), as a draft, or at a time. */
+export function sendChoice(form: FormData): { modo: SendMode; enviarEn?: string } | { error: string } {
+  const modo = String(form.get('modo') ?? 'enviar');
+  if (modo === 'borrador') return { modo };
+  if (modo !== 'programar') return { modo: 'enviar' };
+  const enviarEn = localToIso(String(form.get('cuando') ?? ''), Number(form.get('zona') ?? Number.NaN));
+  return enviarEn ? { modo, enviarEn } : { error: 'Elegí el día y la hora del envío.' };
+}
+
+/** Where the administrator lands after sending, keeping, or scheduling a mail. */
+export function afterSend(base: string, saved: { id: string; programadoPara: string | null }, modo: SendMode): string {
+  if (modo === 'borrador') return `${base}?ver=borradores&guardado=1`;
+  if (modo === 'programar') return `${base}?ver=programados&programado=1`;
+  const query = new URLSearchParams({ enviando: saved.id, hasta: saved.programadoPara ?? '' });
+  return `${base}?${query.toString()}`;
+}
+
+/** Whole seconds left to undo a send, from the time the API gave; 0 when it is over. */
+export function undoSecondsLeft(until: string | null, now: number): number {
+  const end = until ? Date.parse(until) : Number.NaN;
+  if (Number.isNaN(end)) return 0;
+  return Math.max(0, Math.min(UNDO_SECONDS, Math.ceil((end - now) / 1000)));
+}
+
+/** The small line under a mail in a folder: how many, unread, files, and where it stands. */
+export function threadNote(hilo: ThreadSummary, when: (iso: string) => string): string {
+  if (hilo.errorMensaje) return hilo.errorMensaje;
+  if (hilo.estado === 'ENVIANDO') return 'Saliendo ahora';
+  if (hilo.estado === 'PROGRAMADO' && hilo.programadoPara) return `Sale el ${when(hilo.programadoPara)}`;
+  if (hilo.estado === 'BORRADOR') return 'Borrador';
+  const parts = [hilo.cantidad > 1 ? `${hilo.cantidad} correos` : '1 correo'];
+  if (hilo.noLeidos) parts.push(`${hilo.noLeidos} sin leer`);
+  if (hilo.conAdjuntos) parts.push('con adjuntos');
+  if (hilo.estado === 'RECIBIDO') parts.push('trayendo el contenido');
+  if (hilo.estado === 'ERROR') parts.push('no se pudo traer el contenido');
+  return parts.join(' · ');
 }

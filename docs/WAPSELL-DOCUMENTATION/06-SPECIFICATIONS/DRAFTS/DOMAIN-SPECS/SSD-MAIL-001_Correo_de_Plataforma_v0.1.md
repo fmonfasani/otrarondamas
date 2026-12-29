@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.4 (redactar con formato, firma, CCO, Enviados) — sucede a 0.3 |
+| Versión | 0.5 (borradores, deshacer envío, envío programado) — sucede a 0.4 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -22,6 +22,7 @@
 | 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. El Owner elige `business.wapsell.com` como subdominio que recibe (`PLATFORM_MAIL_DOMAIN`) |
 | 0.3 | 2026-12-29 | El Owner pasa el DNS de `wapsell.com` a «Custom MX» en Namecheap (se apaga el reenvío gratuito) y aprueba recibir también en la raíz («Sí, armá la 2»): D-MAIL-02 pasa a A + C. `PLATFORM_MAIL_DOMAIN` acepta una lista; al crear un buzón se elige el dominio (§7.2) |
 | 0.4 | 2026-12-29 | El Owner pide mejores cuerpos, tipografías, firma y funciones simples de Outlook; elige el editor Tiptap. Fases en §11; esta versión implementa la fase 1 |
+| 0.5 | 2026-12-29 | El Owner pide seguir con la fase 2 («Seguir con fase 2»): borradores, deshacer envío y envío programado (§11.4) |
 
 ---
 
@@ -296,7 +297,7 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | Fase | Qué trae | Estado |
 |---|---|---|
 | 1 | Editor con formato (negrita, cursiva, subrayado, tachado, color, listas, cita, enlaces, alineación), tipografías que tienen todos los clientes de correo, tamaños; firma por buzón; CCO; citar el original al responder; carpetas Recibidos, Enviados y Archivados | **Implementada en este PR** |
-| 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | PROPUESTO |
+| 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | **Implementada** (v0.5, §11.4) |
 | 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | PROPUESTO |
 | 4 | Plantillas | PROPUESTO |
 | 5 | Envíos masivos y automatizaciones | **PENDIENTE**: necesita las decisiones D-MAIL-09..11 antes de diseñarse |
@@ -315,6 +316,23 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 Datos: migración EXPAND `20270104010000_correo_firma_cco` (dos columnas nuevas que aceptan nulo, en tablas de plataforma sin `businessId` ni RLS). Rollback: borrar las dos columnas.
 
 Dependencias nuevas: en la web `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-text-style`, `@tiptap/extension-text-align` (3.35.3, licencia MIT); en la API `htmlparser2` 12.0.0 y `domhandler` 6.0.1 (MIT). Se descartó `sanitize-html`: la 2.17 tiene avisos de seguridad conocidos y la 2.19 no carga en las pruebas de la API.
+
+### 11.4 Fase 2: borradores, deshacer y programar (EXISTENTE desde v0.5)
+
+Todo ocurre en el servidor: funciona aunque se cierre la pestaña.
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-016 | Un correo saliente pasa por estos estados: `BORRADOR` (guardado, puede estar incompleto), `PROGRAMADO` (espera `programadoPara`), `ENVIANDO` (el barrido lo tomó) y `LISTO` (salió). Recibidos, Enviados, Archivados y el hilo muestran solo `RECIBIDO`, `LISTO` y `ERROR` |
+| BR-MAIL-017 | «Enviar» no manda en el momento: deja el correo `PROGRAMADO` para dentro de 10 segundos (`UNDO_SECONDS`). Mientras tanto «Deshacer» lo devuelve a `BORRADOR`. El barrido corre cada 5 segundos, así que sale entre 10 y 15 segundos después |
+| BR-MAIL-018 | Programar: entre 1 minuto y 1 año adelante. La hora se elige con el reloj del navegador y se guarda como instante UTC |
+| BR-MAIL-019 | El barrido toma cada correo antes de mandarlo (`PROGRAMADO` → `ENVIANDO`, con una actualización condicional), así dos barridos no lo mandan dos veces y deshacer después de ese momento responde «ya salió» (409). Si Resend no lo acepta, o el buzón fue desactivado, vuelve a `BORRADOR` con el motivo. Si quedó `ENVIANDO` más de 10 minutos (se cortó el proceso), vuelve a `BORRADOR` avisando que puede haber llegado |
+| BR-MAIL-020 | Cambiar un borrador o un programado primero lo saca de la programación, así no puede salir a medio cambiar. Solo se borran borradores; lo que salió queda. Un borrador de respuesta conserva su hilo y sus encabezados |
+| BR-MAIL-021 | Auditoría (solo ids): `PLATFORM_MAIL_DRAFT_SAVE`, `PLATFORM_MAIL_SCHEDULE`, `PLATFORM_MAIL_SEND_CANCEL`, `PLATFORM_MAIL_DRAFT_DELETE`, y `PLATFORM_MAIL_SEND` cuando sale de verdad |
+
+API nueva: `GET`/`PUT`/`DELETE /platform-admin/correo/borradores/:id`, `POST /platform-admin/correo/mensajes/:id/deshacer`, y `modo` (`enviar`, `borrador`, `programar`) y `enviarEn` en redactar y responder. Carpetas `borradores` y `programados`.
+
+Datos: migración EXPAND `20270104020000_correo_borradores_programados` (tres valores del enum, la columna `programadoPara`, que acepta nulo, y un índice `(estado, programadoPara)`). Rollback: borrar el índice y la columna; los valores del enum quedan sin usar.
 
 ### 11.3 Decisiones pendientes para la fase 5 (envíos masivos)
 

@@ -1,13 +1,14 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { useState } from 'react';
 import { MailEditor } from '~/components/platform/MailEditor';
+import { SendButtons, UndoSendBanner } from '~/components/platform/MailSendControls';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { addressList, authenticityWarning, recipientsText, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
+import { addressList, afterSend, authenticityWarning, recipientsText, sendChoice, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -28,17 +29,21 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const intent = form.get('intent');
   if (intent === 'responder') {
     const html = String(form.get('html') ?? '').trim();
-    if (!html) return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
+    const choice = sendChoice(form);
+    if ('error' in choice) return data({ ok: false, message: choice.error }, { status: 400 });
+    if (!html && choice.modo !== 'borrador') return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
+    const inbox = `/${params.lang ?? 'es'}/platform-admin/correo`;
     try {
-      await apiRequest(token, `/platform-admin/correo/mensajes/${id}/responder`, {
+      const saved = await apiRequest<{ id: string; programadoPara: string | null }>(token, `/platform-admin/correo/mensajes/${id}/responder`, {
         method: 'POST',
-        body: JSON.stringify({ html, cco: addressList(String(form.get('cco') ?? '')), todos: form.get('todos') === 'on' }),
+        body: JSON.stringify({ html, cco: addressList(String(form.get('cco') ?? '')), todos: form.get('todos') === 'on', ...choice }),
       });
+      // Sent: stay in the thread with «Deshacer»; kept or scheduled: to its folder.
+      return redirect(afterSend(choice.modo === 'enviar' ? `${inbox}/${id}` : inbox, saved, choice.modo));
     } catch (error) {
       if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
       throw error;
     }
-    return redirect(`/${params.lang ?? 'es'}/platform-admin/correo/${id}?enviado=1`);
   }
   const change = intent === 'archivar' ? { archivado: true } : intent === 'desarchivar' ? { archivado: false } : intent === 'no-leido' ? { leido: false } : null;
   if (!change) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
@@ -62,7 +67,6 @@ export default function PlatformMailThread() {
   const archived = thread.mensajes.some((mail) => mail.archivadoEn);
   const subject = thread.mensajes[thread.mensajes.length - 1]?.asunto || '(sin asunto)';
   const failed = useActionData<typeof action>();
-  const [params] = useSearchParams();
   const last = thread.mensajes[thread.mensajes.length - 1];
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
@@ -84,11 +88,7 @@ export default function PlatformMailThread() {
           {failed.message}
         </p>
       ) : null}
-      {params.get('enviado') === '1' && !failed ? (
-        <p role="status" className="text-[color:var(--status-success-strong)]">
-          Listo, se envió tu respuesta.
-        </p>
-      ) : null}
+      {failed ? null : <UndoSendBanner />}
       <ol className="grid gap-4">
         {thread.mensajes.map((mail) => (
           <li key={mail.id}>
@@ -123,9 +123,7 @@ function ReplyForm({ thread, last, busy }: Readonly<{ thread: Thread; last: Mail
         <input name="cco" maxLength={2000} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" />
       </label>
       <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
-      <button type="submit" className={`${button} justify-self-start`} disabled={busy}>
-        Enviar
-      </button>
+      <SendButtons busy={busy} />
     </Form>
   );
 }

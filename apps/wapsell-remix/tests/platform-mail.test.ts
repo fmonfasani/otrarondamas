@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addressList,
+  afterSend,
+  localToIso,
+  opensInEditor,
+  sendChoice,
+  threadNote,
+  undoSecondsLeft,
   authenticityWarning,
   htmlAsText,
   inboxQuery,
@@ -21,6 +27,10 @@ describe('platform mail helpers', () => {
     expect(mailTabOf('cualquiera')).toBe('entrada');
     expect(inboxQuery(new URLSearchParams(''))).toBe('?carpeta=recibidos');
     expect(inboxQuery(new URLSearchParams('ver=enviados'))).toBe('?carpeta=enviados');
+    expect(inboxQuery(new URLSearchParams('ver=borradores'))).toBe('?carpeta=borradores');
+    expect(inboxQuery(new URLSearchParams('ver=programados'))).toBe('?carpeta=programados');
+    expect(opensInEditor('borradores')).toBe(true);
+    expect(opensInEditor('enviados')).toBe(false);
     expect(inboxQuery(new URLSearchParams('ver=archivo&q=%20factura%20'))).toBe('?archivados=1&q=factura');
   });
 
@@ -80,5 +90,50 @@ describe('platform mail helpers', () => {
   it('says who a mail went to, with copies and blind copies', () => {
     expect(recipientsText({ para: ['a@x.com'], cc: null })).toBe('Para a@x.com');
     expect(recipientsText({ para: ['a@x.com'], cc: ['b@y.com'], cco: ['c@z.com'] })).toBe('Para a@x.com · CC b@y.com · CCO c@z.com');
+  });
+
+  it('turns the browser clock into an instant', () => {
+    // 09:15 in Argentina (UTC-3, offset 180) is 12:15 UTC.
+    expect(localToIso('2026-12-30T09:15', 180)).toBe('2026-12-30T12:15:00.000Z');
+    expect(localToIso('2026-12-30T09:15', -60)).toBe('2026-12-30T08:15:00.000Z');
+    expect(localToIso('mañana', 180)).toBeNull();
+    expect(localToIso('2026-12-30T09:15', Number.NaN)).toBeNull();
+  });
+
+  it('reads how the form asks to send', () => {
+    const form = (entries: Record<string, string>) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(entries)) data.set(key, value);
+      return data;
+    };
+    expect(sendChoice(form({}))).toEqual({ modo: 'enviar' });
+    expect(sendChoice(form({ modo: 'borrador' }))).toEqual({ modo: 'borrador' });
+    expect(sendChoice(form({ modo: 'programar', cuando: '2026-12-30T09:15', zona: '180' }))).toEqual({ modo: 'programar', enviarEn: '2026-12-30T12:15:00.000Z' });
+    expect(sendChoice(form({ modo: 'programar', cuando: '' }))).toEqual({ error: 'Elegí el día y la hora del envío.' });
+  });
+
+  it('lands on the undo notice, Borradores or Programados', () => {
+    const saved = { id: 'm-1', programadoPara: '2026-12-29T12:00:10.000Z' };
+    expect(afterSend('/es/platform-admin/correo', saved, 'enviar')).toBe('/es/platform-admin/correo?enviando=m-1&hasta=2026-12-29T12%3A00%3A10.000Z');
+    expect(afterSend('/es/platform-admin/correo', saved, 'borrador')).toBe('/es/platform-admin/correo?ver=borradores&guardado=1');
+    expect(afterSend('/es/platform-admin/correo', saved, 'programar')).toBe('/es/platform-admin/correo?ver=programados&programado=1');
+  });
+
+  it('counts the seconds left to undo, never more than the wait', () => {
+    const until = '2026-12-29T12:00:10.000Z';
+    expect(undoSecondsLeft(until, Date.parse('2026-12-29T12:00:00.000Z'))).toBe(10);
+    expect(undoSecondsLeft(until, Date.parse('2026-12-29T12:00:07.400Z'))).toBe(3);
+    expect(undoSecondsLeft(until, Date.parse('2026-12-29T12:00:11.000Z'))).toBe(0);
+    expect(undoSecondsLeft('2027-01-01T00:00:00.000Z', Date.parse('2026-12-29T12:00:00.000Z'))).toBe(10);
+    expect(undoSecondsLeft(null, 0)).toBe(0);
+  });
+
+  it('says where a mail stands in its folder', () => {
+    const base = { hiloId: 'h', mensajeId: 'm', buzonId: 'b', asunto: '', de: 'a@b.com', ultimo: '', cantidad: 2, noLeidos: 1, conAdjuntos: true, estado: 'LISTO' as const };
+    const when = (iso: string) => `[${iso}]`;
+    expect(threadNote(base, when)).toBe('2 correos · 1 sin leer · con adjuntos');
+    expect(threadNote({ ...base, estado: 'PROGRAMADO', programadoPara: 'x' }, when)).toBe('Sale el [x]');
+    expect(threadNote({ ...base, estado: 'BORRADOR' }, when)).toBe('Borrador');
+    expect(threadNote({ ...base, estado: 'BORRADOR', errorMensaje: 'No se pudo enviar.' }, when)).toBe('No se pudo enviar.');
   });
 });

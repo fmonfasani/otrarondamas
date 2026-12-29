@@ -4,7 +4,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { PlatformMailService, foldThreads } from './platform-mail.service';
+import { PlatformMailService, UNDO_SECONDS, foldThreads, sendAt } from './platform-mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ResendProvider } from '../email/providers/resend.provider';
 
@@ -162,7 +162,7 @@ describe('SSD-MAIL-001 — opening a mailbox', () => {
   });
 });
 
-describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
+describe('SSD-MAIL-001 — answering (D-MAIL-04 A), sent after the seconds to undo it', () => {
   const answered = {
     buzonId: 'b-1',
     hiloId: 'h-1',
@@ -179,62 +179,60 @@ describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
   function withMail() {
     const prisma = fakePrisma();
     prisma.correoPlataformaMensaje.findFirst.mockResolvedValue(answered);
-    const create = jest.fn().mockResolvedValue({ id: 's-1' });
+    const create = jest.fn().mockImplementation(({ data }) => ({
+      id: 's-1',
+      estado: data.estado,
+      programadoPara: data.programadoPara,
+    }));
     return { ...prisma, correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, create } };
   }
 
-  it('answers the sender in the thread, from the mailbox, with the threading headers', async () => {
+  it('keeps the answer in the thread, from the mailbox, to go out in a few seconds', async () => {
     const prisma = withMail();
     const resend = fakeResend();
-    const service = makeService(prisma, resend);
+    const before = Date.now();
 
-    const sending = service.reply('u-1', 'm-1', { cuerpo: 'Gracias' });
-    await expect(sending).resolves.toEqual({ id: 's-1' });
+    const saved = await makeService(prisma, resend).reply('u-1', 'm-1', { cuerpo: 'Gracias' });
 
-    expect(resend.send.mock.calls[0][0]).toMatchObject({
-      from: 'fede@equipo.wapsell.com',
-      to: 'ana@cliente.com',
-      cc: [],
-      subject: 'Re: Factura',
-      text: 'Gracias',
-      headers: {
-        'In-Reply-To': '<m1@cliente.com>',
-        References: '<m0@cliente.com> <m1@cliente.com>',
-      },
-    });
+    expect(saved.estado).toBe('PROGRAMADO');
+    const wait = (saved.programadoPara as Date).getTime() - before;
+    expect(wait).toBeGreaterThanOrEqual(UNDO_SECONDS * 1000);
+    expect(wait).toBeLessThan(UNDO_SECONDS * 1000 + 2000);
+    expect(resend.send).not.toHaveBeenCalled();
     expect(prisma.correoPlataformaMensaje.create.mock.calls[0][0].data).toMatchObject({
       sentido: 'SALIENTE',
+      estado: 'PROGRAMADO',
       hiloId: 'h-1',
-      proveedorEmailId: 'r-1',
+      de: 'fede@equipo.wapsell.com',
+      para: ['ana@cliente.com'],
+      cc: [],
+      asunto: 'Re: Factura',
+      texto: 'Gracias',
+      inReplyTo: 'm1@cliente.com',
+      referencias: '<m0@cliente.com> <m1@cliente.com>',
+    });
+    expect(prisma.correoPlataformaMensaje.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'm-1',
+      Buzon: { usuarioId: 'u-1', activo: true },
+      estado: { in: ['RECIBIDO', 'LISTO', 'ERROR'] },
     });
   });
 
   it('to everyone: the others in copy, never the mailbox itself', async () => {
     const prisma = withMail();
-    const resend = fakeResend();
-    await makeService(prisma, resend).reply('u-1', 'm-1', { cuerpo: 'Hola', todos: true });
-    expect(resend.send.mock.calls[0][0].cc).toEqual(['otro@cliente.com', 'jefa@cliente.com']);
+    await makeService(prisma).reply('u-1', 'm-1', { cuerpo: 'Hola', todos: true });
+    expect(prisma.correoPlataformaMensaje.create.mock.calls[0][0].data.cc).toEqual([
+      'otro@cliente.com',
+      'jefa@cliente.com',
+    ]);
   });
 
-  it('keeps nothing when Resend does not send it', async () => {
+  it('keeps the editor format cleaned, with its plain text and blind copies', async () => {
     const prisma = withMail();
-    const sending = makeService(prisma, fakeResend(false)).reply('u-1', 'm-1', { cuerpo: 'Hola' });
-    await expect(sending).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(prisma.correoPlataformaMensaje.create).not.toHaveBeenCalled();
-  });
-
-  it('sends the editor format, cleaned, with its plain text and blind copies', async () => {
-    const prisma = withMail();
-    const resend = fakeResend();
-    await makeService(prisma, resend).reply('u-1', 'm-1', {
+    await makeService(prisma).reply('u-1', 'm-1', {
       html: '<p><strong>Gracias</strong><script>x()</script></p>',
       cco: ['Socio@Cliente.com'],
     });
-    const sent = resend.send.mock.calls[0][0];
-    expect(sent.html).toContain('<p><strong>Gracias</strong></p>');
-    expect(sent.html).not.toContain('script');
-    expect(sent.text).toBe('Gracias');
-    expect(sent.bcc).toEqual(['socio@cliente.com']);
     expect(prisma.correoPlataformaMensaje.create.mock.calls[0][0].data).toMatchObject({
       html: '<p><strong>Gracias</strong></p>',
       texto: 'Gracias',
@@ -242,9 +240,8 @@ describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
     });
   });
 
-  it('refuses an empty editor and too many recipients', async () => {
-    const prisma = withMail();
-    const service = makeService(prisma);
+  it('refuses to send an empty editor or too many recipients', async () => {
+    const service = makeService(withMail());
     await expect(service.reply('u-1', 'm-1', { html: '<p> </p>' })).rejects.toBeInstanceOf(
       BadRequestException,
     );
@@ -254,15 +251,239 @@ describe('SSD-MAIL-001 — answering (D-MAIL-04 A)', () => {
     );
   });
 
+  it('keeps a draft as it is, even empty, and audits it', async () => {
+    const prisma = withMail();
+    const saved = await makeService(prisma).reply('u-1', 'm-1', {
+      html: '<p></p>',
+      modo: 'borrador',
+    });
+    expect(saved).toMatchObject({ estado: 'BORRADOR', programadoPara: null });
+    expect(prisma.auditLog.create.mock.calls[0][0].data.accion).toBe('PLATFORM_MAIL_DRAFT_SAVE');
+  });
+
+  it('schedules it for the time chosen, and audits it', async () => {
+    const prisma = withMail();
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    const saved = await makeService(prisma).reply('u-1', 'm-1', {
+      cuerpo: 'Hola',
+      modo: 'programar',
+      enviarEn: at,
+    });
+    expect(saved).toMatchObject({ estado: 'PROGRAMADO', programadoPara: new Date(at) });
+    expect(prisma.auditLog.create.mock.calls[0][0].data.accion).toBe('PLATFORM_MAIL_SCHEDULE');
+  });
+
   it('only from a mailbox of the one who writes', async () => {
     const prisma = fakePrisma();
-    const service = makeService(prisma);
-    const sending = service.reply('u-otro', 'm-1', { cuerpo: 'Hola' });
+    const sending = makeService(prisma).reply('u-otro', 'm-1', { cuerpo: 'Hola' });
     await expect(sending).rejects.toBeInstanceOf(NotFoundException);
-    expect(prisma.correoPlataformaMensaje.findFirst.mock.calls[0][0].where).toEqual({
-      id: 'm-1',
-      Buzon: { usuarioId: 'u-otro', activo: true },
+  });
+});
+
+describe('SSD-MAIL-001 v0.5 — when a mail goes out', () => {
+  const now = new Date(Date.UTC(2026, 11, 29, 12, 0));
+
+  it('sent: after the seconds to undo it; draft: never by itself', () => {
+    expect(sendAt({}, now)).toEqual(new Date(now.getTime() + UNDO_SECONDS * 1000));
+    expect(sendAt({ modo: 'borrador' }, now)).toBeNull();
+  });
+
+  it('scheduled: at least a minute ahead and at most a year', () => {
+    const inAnHour = new Date(now.getTime() + 3_600_000);
+    expect(sendAt({ modo: 'programar', enviarEn: inAnHour.toISOString() }, now)).toEqual(inAnHour);
+    for (const enviarEn of [undefined, 'mañana', new Date(now.getTime() + 30_000).toISOString()]) {
+      expect(() => sendAt({ modo: 'programar', enviarEn }, now)).toThrow(BadRequestException);
+    }
+    const tooFar = new Date(now.getTime() + 366 * 86_400_000).toISOString();
+    expect(() => sendAt({ modo: 'programar', enviarEn: tooFar }, now)).toThrow(BadRequestException);
+  });
+});
+
+describe('SSD-MAIL-001 v0.5 — new mail, drafts and undo', () => {
+  function withMailbox() {
+    const prisma = fakePrisma();
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue({ id: 'b-1', direccion: 'fede@equipo.wapsell.com' });
+    const create = jest.fn().mockImplementation(({ data }) => ({ id: 'n-1', ...data }));
+    return {
+      ...prisma,
+      correoPlataformaBuzon: { ...prisma.correoPlataformaBuzon, findFirst },
+      correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, create },
+    };
+  }
+
+  it('a new mail needs someone to send it to; a draft does not', async () => {
+    const prisma = withMailbox();
+    const service = makeService(prisma);
+    await expect(service.compose('u-1', 'b-1', { cuerpo: 'Hola' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await service.compose('u-1', 'b-1', { cuerpo: 'Hola', modo: 'borrador' });
+    expect(prisma.correoPlataformaMensaje.create.mock.calls[0][0].data).toMatchObject({
+      estado: 'BORRADOR',
+      para: [],
+      asunto: '',
     });
+  });
+
+  it('undo: back to Borradores only while it is waiting, and audited', async () => {
+    const prisma = fakePrisma();
+    const updateMany = jest
+      .fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    const service = makeService({
+      ...prisma,
+      correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, updateMany },
+    });
+    await expect(service.cancel('u-1', 'n-1')).resolves.toMatchObject({ estado: 'BORRADOR' });
+    expect(updateMany.mock.calls[0][0]).toEqual({
+      where: { id: 'n-1', estado: 'PROGRAMADO', Buzon: { usuarioId: 'u-1' } },
+      data: { estado: 'BORRADOR', programadoPara: null },
+    });
+    expect(prisma.auditLog.create.mock.calls[0][0].data.accion).toBe('PLATFORM_MAIL_SEND_CANCEL');
+    await expect(service.cancel('u-1', 'n-1')).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('changing a draft first stops it, then keeps it as asked', async () => {
+    const prisma = fakePrisma();
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const update = jest.fn().mockImplementation(({ data }) => ({ id: 'n-1', ...data }));
+    const service = makeService({
+      ...prisma,
+      correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, updateMany, update },
+    });
+    await service.updateDraft('u-1', 'n-1', { para: 'Ana@Cliente.com', cuerpo: 'Listo' });
+    expect(updateMany.mock.calls[0][0].where).toMatchObject({
+      id: 'n-1',
+      estado: { in: ['BORRADOR', 'PROGRAMADO'] },
+      Buzon: { usuarioId: 'u-1', activo: true },
+    });
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      estado: 'PROGRAMADO',
+      para: ['ana@cliente.com'],
+      texto: 'Listo',
+      errorMensaje: null,
+    });
+  });
+
+  it('a draft that already went (or is not yours) cannot be changed', async () => {
+    const prisma = fakePrisma();
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const service = makeService({
+      ...prisma,
+      correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, updateMany },
+    });
+    await expect(service.updateDraft('u-otro', 'n-1', { cuerpo: 'x' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('only drafts can be thrown away', async () => {
+    const prisma = fakePrisma();
+    const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const service = makeService({
+      ...prisma,
+      correoPlataformaMensaje: { ...prisma.correoPlataformaMensaje, deleteMany },
+    });
+    await service.deleteDraft('u-1', 'n-1');
+    expect(deleteMany.mock.calls[0][0].where).toEqual({
+      id: 'n-1',
+      estado: 'BORRADOR',
+      Buzon: { usuarioId: 'u-1' },
+    });
+  });
+});
+
+describe('SSD-MAIL-001 v0.5 — the sweep that sends', () => {
+  const now = new Date(Date.UTC(2026, 11, 29, 12, 0));
+  const waiting = {
+    de: 'fede@equipo.wapsell.com',
+    para: ['ana@cliente.com'],
+    cc: ['jefa@cliente.com'],
+    cco: ['socio@cliente.com'],
+    asunto: 'Re: Factura',
+    html: '<p>Gracias</p>',
+    texto: 'Gracias',
+    inReplyTo: 'm1@cliente.com',
+    referencias: '<m0@cliente.com> <m1@cliente.com>',
+    Buzon: { usuarioId: 'u-1', activo: true },
+  };
+
+  function sweepPrisma(claimed = 1, mail: object = waiting) {
+    const prisma = fakePrisma();
+    const updateMany = jest
+      .fn()
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValue({ count: claimed });
+    const findMany = jest.fn().mockResolvedValue([{ id: 'n-1' }]);
+    const findUnique = jest.fn().mockResolvedValue(mail);
+    const update = jest.fn().mockResolvedValue({});
+    return {
+      ...prisma,
+      correoPlataformaMensaje: { updateMany, findMany, findUnique, update },
+    };
+  }
+
+  it('takes each due mail before sending it, and sends it as it was written', async () => {
+    const prisma = sweepPrisma();
+    const resend = fakeResend();
+    await expect(makeService(prisma, resend).sendDue(now)).resolves.toBe(1);
+
+    const [stuck, take] = prisma.correoPlataformaMensaje.updateMany.mock.calls;
+    expect(stuck[0].where.estado).toBe('ENVIANDO');
+    expect(take[0]).toEqual({
+      where: { id: 'n-1', estado: 'PROGRAMADO', programadoPara: { lte: now } },
+      data: { estado: 'ENVIANDO' },
+    });
+    expect(resend.send.mock.calls[0][0]).toMatchObject({
+      from: 'fede@equipo.wapsell.com',
+      to: 'ana@cliente.com',
+      cc: ['jefa@cliente.com'],
+      bcc: ['socio@cliente.com'],
+      subject: 'Re: Factura',
+      text: 'Gracias',
+      headers: {
+        'In-Reply-To': '<m1@cliente.com>',
+        References: '<m0@cliente.com> <m1@cliente.com>',
+      },
+    });
+    expect(prisma.correoPlataformaMensaje.update.mock.calls[0][0].data).toMatchObject({
+      estado: 'LISTO',
+      proveedorEmailId: 'r-1',
+      programadoPara: null,
+    });
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+      accion: 'PLATFORM_MAIL_SEND',
+      usuarioId: 'u-1',
+      entidadId: 'n-1',
+    });
+  });
+
+  it('does not send one that was undone in the meantime', async () => {
+    const prisma = sweepPrisma(0);
+    const resend = fakeResend();
+    await expect(makeService(prisma, resend).sendDue(now)).resolves.toBe(0);
+    expect(resend.send).not.toHaveBeenCalled();
+  });
+
+  it('gives it back as a draft, with the reason, when Resend does not send it', async () => {
+    const prisma = sweepPrisma();
+    await expect(makeService(prisma, fakeResend(false)).sendDue(now)).resolves.toBe(0);
+    expect(prisma.correoPlataformaMensaje.update.mock.calls[0][0].data).toMatchObject({
+      estado: 'BORRADOR',
+      errorMensaje: expect.stringMatching(/No se pudo enviar/),
+    });
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('does not send from a mailbox that was turned off', async () => {
+    const prisma = sweepPrisma(1, { ...waiting, Buzon: { usuarioId: 'u-1', activo: false } });
+    const resend = fakeResend();
+    await makeService(prisma, resend).sendDue(now);
+    expect(resend.send).not.toHaveBeenCalled();
+    expect(prisma.correoPlataformaMensaje.update.mock.calls[0][0].data.estado).toBe('BORRADOR');
   });
 });
 
@@ -305,5 +526,28 @@ describe('SSD-MAIL-001 v0.4 — signature and folders', () => {
     });
     expect(findMany.mock.calls[1][0].where.sentido).toBe('ENTRANTE');
     expect(findMany.mock.calls[2][0].where.sentido).toBeUndefined();
+    expect(findMany.mock.calls[2][0].where.estado).toEqual({ in: ['RECIBIDO', 'LISTO', 'ERROR'] });
+  });
+
+  it('lists drafts and waiting mails one by one, even from an archived thread', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      row('d1', 'h1', 30, {
+        sentido: 'SALIENTE',
+        estado: 'BORRADOR',
+        errorMensaje: 'No se pudo',
+      }),
+      row('d2', 'h1', 20, { sentido: 'SALIENTE', estado: 'BORRADOR' }),
+    ]);
+    const prisma = { ...fakePrisma(), correoPlataformaMensaje: { findMany } };
+    const service = makeService(prisma);
+    const drafts = await service.inbox('u-1', { carpeta: 'borradores' });
+    expect(drafts.map((d) => [d.mensajeId, d.cantidad, d.errorMensaje])).toEqual([
+      ['d1', 1, 'No se pudo'],
+      ['d2', 1, null],
+    ]);
+    expect(findMany.mock.calls[0][0].where.estado).toBe('BORRADOR');
+    expect(findMany.mock.calls[0][0].where).not.toHaveProperty('archivadoEn');
+    await service.inbox('u-1', { carpeta: 'programados' });
+    expect(findMany.mock.calls[1][0].where.estado).toEqual({ in: ['PROGRAMADO', 'ENVIANDO'] });
   });
 });

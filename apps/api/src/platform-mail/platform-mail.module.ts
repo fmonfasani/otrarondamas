@@ -3,6 +3,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PlatformMailWebhookController } from './platform-mail-webhook.controller';
 import { PlatformMailController } from './platform-mail.controller';
 import { PlatformMailService } from './platform-mail.service';
+import { PlatformMailSender } from './platform-mail.sender';
 import { PlatformMailIngestService } from './platform-mail-ingest.service';
 import { PlatformMailFetcher } from './platform-mail-fetcher';
 import { ResendReceivingClient } from './resend-receiving.client';
@@ -21,6 +22,7 @@ import { ResendProvider } from '../email/providers/resend.provider';
     PlatformMailFetcher,
     ResendReceivingClient,
     PlatformMailService,
+    PlatformMailSender,
     ResendProvider,
   ],
   exports: [PlatformMailFetcher],
