@@ -592,7 +592,20 @@ export class DocumentLoadingService {
         const description = line.descripcionProveedor
           ? supplierDescription(line.descripcionProveedor)
           : '';
-        if (!code && !description) continue;
+        // Plan v2 stage D: a box the line was read in («x12») that the product already has as a
+        // presentation becomes this supplier's box, so its next documents count it on their own.
+        const box =
+          line.porBulto && line.porBulto > 1
+            ? await tx.presentacion.findFirst({
+                where: {
+                  productoId: line.productoId,
+                  activo: true,
+                  factorConversion: line.porBulto,
+                },
+                select: { id: true },
+              })
+            : null;
+        if (!code && !description && !box) continue;
         // The person just confirmed which product this code (and description) is: no other keeps it.
         if (code) {
           await tx.productoProveedor.updateMany({
@@ -621,10 +634,15 @@ export class DocumentLoadingService {
         // The scoped client has no upsert: find the link (reception may have just made it).
         const link = await tx.productoProveedor.findFirst({
           where: { productoId: line.productoId, proveedorId: supplierId },
-          select: { id: true },
+          select: { id: true, presentacionId: true },
         });
         if (link) {
-          await tx.productoProveedor.update({ where: { id: link.id }, data: learned });
+          // A box chosen by hand (F2b) is kept.
+          const kept = box && !link.presentacionId ? { presentacionId: box.id } : {};
+          await tx.productoProveedor.update({
+            where: { id: link.id },
+            data: { ...learned, ...kept },
+          });
         } else {
           await tx.productoProveedor.create({
             data: {
@@ -632,6 +650,7 @@ export class DocumentLoadingService {
               productoId: line.productoId,
               proveedorId: supplierId,
               ...learned,
+              ...(box ? { presentacionId: box.id } : {}),
             },
           });
         }

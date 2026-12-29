@@ -547,4 +547,49 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
       .expect(200);
     expect(theirs.body[0].via).toBeNull();
   });
+
+  it('DL-16: a line read in a box the product has as a presentation teaches this supplier its box; one chosen by hand is kept (plan v2 stage D)', async () => {
+    const box = await prisma.presentacion.create({
+      data: { businessId: shop.id, productoId: chips, nombre: 'Caja x12', factorConversion: 12 },
+    });
+    await load(
+      803,
+      [
+        {
+          productoId: chips,
+          cantidad: 24,
+          costoUnitario: 10,
+          recibido: 24,
+          cantidadTexto: '2',
+          porBulto: 12,
+        },
+      ],
+      { importe: 240, motivo: 'Prueba' },
+    ).expect(201);
+    const link = await prisma.productoProveedor.findFirstOrThrow({
+      where: { productoId: chips, proveedorId: supplierId },
+    });
+    expect(link.presentacionId).toBe(box.id);
+
+    const other = await prisma.presentacion.create({
+      data: { businessId: shop.id, productoId: chips, nombre: 'Pack x6', factorConversion: 6 },
+    });
+    await load(
+      804,
+      [
+        {
+          productoId: chips,
+          cantidad: 6,
+          costoUnitario: 10,
+          recibido: 6,
+          cantidadTexto: '1',
+          porBulto: 6,
+        },
+      ],
+      { importe: 60, motivo: 'Prueba' },
+    ).expect(201);
+    const again = await prisma.productoProveedor.findFirstOrThrow({ where: { id: link.id } });
+    expect(again.presentacionId).toBe(box.id);
+    expect(other.id).not.toBe(box.id);
+  });
 });
