@@ -38,6 +38,7 @@ import {
   LoadSupplierDocumentDto,
   MatchLinesDto,
   ReadQrDto,
+  SupplierFromDocumentDto,
   SupplierComboDto,
   SupplierQuantityFormatDto,
 } from './dto/load-supplier-document.dto';
@@ -98,6 +99,17 @@ export class SupplierDocumentsController {
   @HttpCode(HttpStatus.OK)
   async readQr(@Body() dto: ReadQrDto, @CurrentUser() user: AuthenticatedUser) {
     return this.loading.readQr(await this.companyOf(user), dto.texto);
+  }
+
+  /** Plan v2 stage B: the supplier of a first invoice, by the issuer's CUIT and ARCA's register. */
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('compras/documentos/proveedor')
+  @HttpCode(HttpStatus.OK)
+  async supplierFromDocument(
+    @Body() dto: SupplierFromDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.loading.supplierFromDocument(await this.companyOf(user), dto, user.id);
   }
 
   /** DOC-V03 (D-DOC-06): each line's product, by supplier code, barcode or name suggestion. */
