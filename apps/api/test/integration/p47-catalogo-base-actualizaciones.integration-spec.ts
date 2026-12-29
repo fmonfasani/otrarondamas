@@ -2,7 +2,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { TenantPrismaService } from '../../src/prisma/tenant-prisma.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { CatalogStructureService } from '../../src/catalog/catalog-structure.service';
-import { BaseCatalogAdminService } from '../../src/catalog/base/base-catalog-admin.service';
+import { BaseCatalogAdminService } from '../../src/platform-admin/catalogos-base/base-catalog-admin.service';
 import { BaseCatalogAdoptService } from '../../src/catalog/base/base-catalog-adopt.service';
 import { BaseCatalogUpdatesService } from '../../src/catalog/base/base-catalog-updates.service';
 import { writeXlsx } from '../../src/catalog/import/xlsx';

@@ -1,9 +1,7 @@
 import { BaseCatalogUpdatesService } from './base/base-catalog-updates.service';
 import { BaseCatalogAdoptService } from './base/base-catalog-adopt.service';
-import { BaseCatalogAdminController, BaseCatalogController } from './base/base-catalog.controller';
+import { BaseCatalogController } from './base/base-catalog.controller';
 import { BaseCatalogService } from './base/base-catalog.service';
-import { BaseCatalogAdminService } from './base/base-catalog-admin.service';
-import { PlatformAdminGuard } from '../platform-admin/platform-admin.guard';
 import { Module } from '@nestjs/common';
 import { CatalogController } from './catalog.controller';
 import { CatalogHierarchyController } from './catalog-hierarchy.controller';
@@ -33,7 +31,6 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     CatalogImportController,
     PresentationsController,
     ProductIdentificationController,
-    BaseCatalogAdminController,
     BaseCatalogController,
   ],
   providers: [
@@ -42,10 +39,8 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     CatalogImportService,
     PresentationsService,
     BaseCatalogService,
-    BaseCatalogAdminService,
     BaseCatalogAdoptService,
     BaseCatalogUpdatesService,
-    PlatformAdminGuard,
     ProductIdentificationService,
     LabelPrintService,
   ],

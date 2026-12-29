@@ -11,6 +11,7 @@ import { ModerationModule } from './moderation/moderation.module';
 import { StoreBlocksModule } from './store-blocks/store-blocks.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
+import { PlatformCatalogModule } from './platform-admin/catalogos-base/platform-catalog.module';
 import { OffersModule } from './offers/offers.module';
 import { SalesModule } from './sales/sales.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -68,6 +69,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     StoreBlocksModule,
     CatalogModule,
     BaseCatalogProposalsModule,
+    PlatformCatalogModule,
     OffersModule,
     SalesModule,
     PaymentsModule,

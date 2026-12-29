@@ -1,9 +1,9 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { TenantPrismaService } from '../../src/prisma/tenant-prisma.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
-import { BaseCatalogAdminService } from '../../src/catalog/base/base-catalog-admin.service';
+import { BaseCatalogAdminService } from '../../src/platform-admin/catalogos-base/base-catalog-admin.service';
 import { BaseCatalogProposalsService } from '../../src/catalog/base/base-catalog-proposals.service';
-import { BaseCatalogProposalsAdminService } from '../../src/catalog/base/base-catalog-proposals-admin.service';
+import { BaseCatalogProposalsAdminService } from '../../src/platform-admin/catalogos-base/base-catalog-proposals-admin.service';
 import { createStoreProduct, deleteStoreCompanies } from './helpers/store-catalog.fixture';
 
 /**

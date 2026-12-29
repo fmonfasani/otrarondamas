@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { BaseCatalogAdminService } from '../../src/catalog/base/base-catalog-admin.service';
+import { BaseCatalogAdminService } from '../../src/platform-admin/catalogos-base/base-catalog-admin.service';
 import { gtinCheckDigit } from '../../src/catalog/gtin';
 import { writeXlsx } from '../../src/catalog/import/xlsx';
 import { spawnApi } from './helpers/api-server.fixture';

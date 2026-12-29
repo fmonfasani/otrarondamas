@@ -1,7 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { proposalSelect, type ProposalData } from './base-catalog-proposals.service';
+import {
+  proposalSelect,
+  type ProposalData,
+} from '../../catalog/base/base-catalog-proposals.service';
 
 /**
  * F1e E5 — Wapsell reviews the businesses' proposals. They span every business, so this runs on
