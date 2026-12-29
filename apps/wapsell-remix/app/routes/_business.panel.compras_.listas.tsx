@@ -138,7 +138,7 @@ export default function SupplierPriceListRoute() {
     <div className="ws-page ws-page--wide">
       <PageHeader
         eyebrow="Compras"
-        title={`Lista de precios${supplier ? ` de ${supplier.nombre}` : ''}`}
+        title={supplier ? `Lista de precios de ${supplier.nombre}` : 'Lista de precios'}
         lead="Subí la lista del proveedor y revisala antes de aplicarla: cambian sus costos y códigos, nunca tus precios de venta."
         action={
           <Link className="ws-button ws-button--ghost ws-button--auto" to={back}>
