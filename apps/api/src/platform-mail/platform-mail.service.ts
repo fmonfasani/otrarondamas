@@ -1,0 +1,274 @@
+import { promises as fs } from 'node:fs';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { mailFilePath, mailStorageDir } from './platform-mail.rules';
+
+/** The local part of a new mailbox: letters, digits, dot, dash and underscore. */
+const LOCAL_PART = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
+
+/** How many of the newest mails the inbox groups into threads. */
+const INBOX_WINDOW = 500;
+
+export type InboxFilter = { buzonId?: string; archivados?: boolean; q?: string };
+
+export interface ThreadSummary {
+  hiloId: string;
+  /** The newest mail of the thread: opening it shows the whole thread. */
+  mensajeId: string;
+  buzonId: string;
+  asunto: string;
+  de: string;
+  ultimo: Date;
+  cantidad: number;
+  noLeidos: number;
+  conAdjuntos: boolean;
+  estado: string;
+}
+
+type InboxRow = {
+  id: string;
+  buzonId: string;
+  hiloId: string;
+  asunto: string;
+  de: string;
+  recibidoEn: Date;
+  leidoEn: Date | null;
+  sentido: string;
+  estado: string;
+  _count: { Adjuntos: number };
+};
+
+/** Newest mails, already ordered newest first, folded into threads (newest thread first). */
+export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
+  const threads = new Map<string, ThreadSummary>();
+  for (const row of rows) {
+    const key = `${row.buzonId}|${row.hiloId}`;
+    const unread = row.sentido === 'ENTRANTE' && row.leidoEn === null ? 1 : 0;
+    const known = threads.get(key);
+    if (known) {
+      known.cantidad += 1;
+      known.noLeidos += unread;
+      known.conAdjuntos ||= row._count.Adjuntos > 0;
+      continue;
+    }
+    threads.set(key, {
+      hiloId: row.hiloId,
+      mensajeId: row.id,
+      buzonId: row.buzonId,
+      asunto: row.asunto,
+      de: row.de,
+      ultimo: row.recibidoEn,
+      cantidad: 1,
+      noLeidos: unread,
+      conAdjuntos: row._count.Adjuntos > 0,
+      estado: row.estado,
+    });
+  }
+  return [...threads.values()];
+}
+
+/**
+ * SSD-MAIL-001 PR 2 — reading the platform's own mail. Every read starts from the mailboxes of
+ * the signed-in administrator: one never sees another one's mail (D-MAIL-07 A). Opening a thread
+ * and archiving one go to the administrator's audit log (BR-MAIL-006), with ids only, never
+ * addresses or content.
+ */
+@Injectable()
+export class PlatformMailService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  mailboxes(usuarioId: string) {
+    return this.prisma.correoPlataformaBuzon.findMany({
+      where: { usuarioId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, direccion: true, activo: true, createdAt: true },
+    });
+  }
+
+  /** The receiving domain the Owner configured (D-MAIL-02 A), or null while there is none. */
+  domain(): string | null {
+    const domain = (process.env.PLATFORM_MAIL_DOMAIN ?? '').trim().toLowerCase();
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ? domain : null;
+  }
+
+  /** D-MAIL-07 A — the administrator opens a mailbox of their own on the receiving domain. */
+  async createMailbox(usuarioId: string, localPart: string) {
+    const domain = this.domain();
+    if (!domain) {
+      throw new ServiceUnavailableException(
+        'Falta configurar el dominio del correo de la plataforma (PLATFORM_MAIL_DOMAIN).',
+      );
+    }
+    const local = localPart.trim().toLowerCase();
+    if (!LOCAL_PART.test(local)) {
+      throw new ConflictException('Usá solo letras, números, punto, guion o guion bajo.');
+    }
+    const direccion = `${local}@${domain}`;
+    const taken = await this.prisma.correoPlataformaBuzon.findUnique({ where: { direccion } });
+    if (taken) throw new ConflictException('Esa dirección ya existe.');
+    const created = await this.prisma.correoPlataformaBuzon.create({
+      data: { direccion, usuarioId },
+      select: { id: true, direccion: true, activo: true, createdAt: true },
+    });
+    const accion = 'PLATFORM_MAIL_MAILBOX_CREATE';
+    await this.audit(usuarioId, accion, 'CorreoPlataformaBuzon', created.id);
+    return created;
+  }
+
+  /** The inbox (or the archive) of the administrator's mailboxes, as threads. */
+  async inbox(usuarioId: string, filter: InboxFilter) {
+    const q = filter.q?.trim();
+    const rows = await this.prisma.correoPlataformaMensaje.findMany({
+      where: {
+        Buzon: { usuarioId },
+        ...(filter.buzonId ? { buzonId: filter.buzonId } : {}),
+        archivadoEn: filter.archivados ? { not: null } : null,
+        ...(q
+          ? {
+              OR: [
+                { asunto: { contains: q, mode: 'insensitive' as const } },
+                { de: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { recibidoEn: 'desc' },
+      take: INBOX_WINDOW,
+      select: {
+        id: true,
+        buzonId: true,
+        hiloId: true,
+        asunto: true,
+        de: true,
+        recibidoEn: true,
+        leidoEn: true,
+        sentido: true,
+        estado: true,
+        _count: { select: { Adjuntos: true } },
+      },
+    });
+    return foldThreads(rows);
+  }
+
+  /** A whole thread, oldest first. Opening it marks its received mails as read. */
+  async thread(usuarioId: string, mensajeId: string) {
+    const mail = await this.owned(usuarioId, mensajeId);
+    const mails = await this.prisma.correoPlataformaMensaje.findMany({
+      where: { buzonId: mail.buzonId, hiloId: mail.hiloId },
+      orderBy: { recibidoEn: 'asc' },
+      select: {
+        id: true,
+        sentido: true,
+        estado: true,
+        de: true,
+        para: true,
+        cc: true,
+        asunto: true,
+        texto: true,
+        html: true,
+        autenticacion: true,
+        recibidoEn: true,
+        leidoEn: true,
+        archivadoEn: true,
+        Adjuntos: {
+          select: { id: true, nombre: true, tipo: true, tamano: true, inline: true, ruta: true },
+        },
+      },
+    });
+    const unread = mails.filter((m) => m.sentido === 'ENTRANTE' && m.leidoEn === null);
+    if (unread.length) {
+      await this.prisma.correoPlataformaMensaje.updateMany({
+        where: { id: { in: unread.map((m) => m.id) }, leidoEn: null },
+        data: { leidoEn: new Date() },
+      });
+      await this.audit(usuarioId, 'PLATFORM_MAIL_READ', 'CorreoPlataformaMensaje', mail.id);
+    }
+    const buzon = await this.prisma.correoPlataformaBuzon.findUnique({
+      where: { id: mail.buzonId },
+      select: { id: true, direccion: true },
+    });
+    return {
+      buzon,
+      hiloId: mail.hiloId,
+      mensajes: mails.map(({ Adjuntos, ...rest }) => ({
+        ...rest,
+        adjuntos: Adjuntos.map(({ ruta, ...file }) => ({ ...file, disponible: ruta !== null })),
+      })),
+    };
+  }
+
+  /** Archive or bring back a whole thread; mark it unread again. */
+  async update(
+    usuarioId: string,
+    mensajeId: string,
+    change: { archivado?: boolean; leido?: boolean },
+  ) {
+    const mail = await this.owned(usuarioId, mensajeId);
+    const where = { buzonId: mail.buzonId, hiloId: mail.hiloId };
+    if (change.archivado !== undefined) {
+      await this.prisma.correoPlataformaMensaje.updateMany({
+        where,
+        data: { archivadoEn: change.archivado ? new Date() : null },
+      });
+      const accion = change.archivado ? 'PLATFORM_MAIL_ARCHIVE' : 'PLATFORM_MAIL_UNARCHIVE';
+      await this.audit(usuarioId, accion, 'CorreoPlataformaMensaje', mail.id);
+    }
+    if (change.leido !== undefined) {
+      await this.prisma.correoPlataformaMensaje.updateMany({
+        where: { ...where, sentido: 'ENTRANTE' },
+        data: { leidoEn: change.leido ? new Date() : null },
+      });
+    }
+    return { ok: true };
+  }
+
+  /** An attachment of one of the administrator's mails, if it was stored. */
+  async attachment(usuarioId: string, adjuntoId: string) {
+    const file = await this.prisma.correoPlataformaAdjunto.findFirst({
+      where: { id: adjuntoId, Mensaje: { Buzon: { usuarioId } } },
+      select: { nombre: true, ruta: true },
+    });
+    const dir = mailStorageDir();
+    const full = file?.ruta && dir ? mailFilePath(dir, file.ruta) : null;
+    if (!file || !full) throw new NotFoundException('Ese adjunto no está guardado.');
+    try {
+      await fs.access(full);
+    } catch {
+      throw new NotFoundException('Ese adjunto no está guardado.');
+    }
+    return { path: full, filename: file.nombre };
+  }
+
+  private async owned(usuarioId: string, mensajeId: string) {
+    const mail = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: { id: mensajeId, Buzon: { usuarioId } },
+      select: { id: true, buzonId: true, hiloId: true },
+    });
+    // Another administrator's mail reads as missing: its existence is not confirmed.
+    if (!mail) throw new NotFoundException('Ese correo no existe.');
+    return mail;
+  }
+
+  /** Written to the administrator's own Business audit log, like the design system's changes. */
+  private async audit(usuarioId: string, accion: string, entidad: string, entidadId: string) {
+    const actor = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { businessId: true },
+    });
+    if (!actor) return;
+    await this.prisma.auditLog.create({
+      data: {
+        businessId: actor.businessId,
+        usuarioId,
+        accion,
+        entidadAfectada: entidad,
+        entidadId,
+      },
+    });
+  }
+}
