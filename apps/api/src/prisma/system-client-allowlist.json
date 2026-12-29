@@ -67,6 +67,7 @@
     "platform-admin/development/tracking.service.ts",
     "platform-admin/platform-admin.service.ts",
     "platform-admin/platform-insights.service.ts",
+    "platform-admin/usage/platform-usage.service.ts",
     "platform-mail/platform-mail-fetcher.ts",
     "platform-mail/platform-mail-ingest.service.ts",
     "platform-mail/platform-mail.service.ts",

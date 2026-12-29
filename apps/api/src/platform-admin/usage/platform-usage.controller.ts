@@ -2,7 +2,6 @@ import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
-import { PrismaService } from '../../prisma/prisma.service';
 import { PlatformAdminGuard } from '../platform-admin.guard';
 import { PlatformUsageService } from './platform-usage.service';
 
@@ -13,10 +12,7 @@ import { PlatformUsageService } from './platform-usage.service';
 @Controller('platform-admin')
 @UseGuards(PlatformAdminGuard)
 export class PlatformUsageController {
-  constructor(
-    private readonly usage: PlatformUsageService,
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly usage: PlatformUsageService) {}
 
   /** The whole tree, optionally for one plan. */
   @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
@@ -49,21 +45,11 @@ export class PlatformUsageController {
    */
   @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
   @Get('businesses/:id/usage')
-  async businessProfile(
+  businessProfile(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Query('dias') dias?: string,
   ) {
-    const profile = await this.usage.businessProfile(id, Number(dias) || 30);
-    await this.prisma.auditLog.create({
-      data: {
-        businessId: id,
-        usuarioId: user.id,
-        accion: 'PLATFORM_VIEW',
-        entidadAfectada: 'Empresa',
-        entidadId: id,
-      },
-    });
-    return profile;
+    return this.usage.businessProfile(id, Number(dias) || 30, user.id);
   }
 }

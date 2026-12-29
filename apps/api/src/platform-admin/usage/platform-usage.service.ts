@@ -231,15 +231,26 @@ export class PlatformUsageService {
 
   /**
    * Usage profile of one Business (PLAN-PLT-USO-002 §7): what it uses, what its plan includes and
-   * it does not use. The caller audits the view (`PLATFORM_VIEW`), as with its detail.
+   * it does not use. Like its detail, looking at one Business is written to that Business's own
+   * audit log (`PLATFORM_VIEW`, OR-B4-038), when a viewer is given.
    */
-  async businessProfile(businessId: string, dias = 30, now = new Date()) {
+  async businessProfile(businessId: string, dias = 30, viewerUsuarioId?: string, now = new Date()) {
     const window = windowOf(dias);
     const [business] = await this.businesses(undefined, businessId);
     if (!business) throw new NotFoundException('Negocio no encontrado');
     const since = new Date(now.getTime() - window * DAY_MS);
     const uses = await this.collect(allSubfunctions(), [business], since);
     const profile = profileOf(business, uses);
+    if (viewerUsuarioId)
+      await this.prisma.auditLog.create({
+        data: {
+          businessId,
+          usuarioId: viewerUsuarioId,
+          accion: 'PLATFORM_VIEW',
+          entidadAfectada: 'Empresa',
+          entidadId: businessId,
+        },
+      });
     const sinUsar = MODULES.flatMap((m) =>
       m.funciones
         .filter((f) => f.subfunciones.some((s) => measurable(s) && includedIn(s, business.plan)))

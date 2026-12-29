@@ -44,6 +44,7 @@ describe('PlatformUsageService', () => {
       user: {
         findMany: jest.fn(async () => [{ id: 'user-1', usuarioId: 'u1' }]),
       },
+      auditLog: { create: jest.fn(async () => ({})) },
       $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = textOf(strings, values);
         if (text.includes('"AuditLog"')) {
@@ -170,13 +171,24 @@ describe('PlatformUsageService', () => {
     const { usage } = service({
       audit: [{ b: 'b1', a: 'VENTA_ANULADA', d: '2026-12-20', n: 1, p: ['u1'] }],
     });
-    const profile = await usage.businessProfile('b1', 30, now);
+    const profile = await usage.businessProfile('b1', 30, undefined, now);
     expect(profile.funcionesUsadas).toBe(1);
     expect(profile.amplitud).toBeGreaterThan(0);
     expect(profile.sinUsar.map((f) => f.clave)).toContain('caja');
     expect(profile.sinUsar.map((f) => f.clave)).not.toContain('historial');
     // Roles a medida is from Franquicia on: not offered to a Negocio plan.
     expect(profile.sinUsar.map((f) => f.clave)).not.toContain('roles');
-    await expect(usage.businessProfile('nope', 30, now)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(usage.businessProfile('nope', 30, undefined, now)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('writes looking at one Business to that Business's audit log, and only when it exists', async () => {
+    const { usage, prisma } = service({});
+    await usage.businessProfile('b2', 30, 'viewer-1', now);
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ businessId: 'b2', usuarioId: 'viewer-1', accion: 'PLATFORM_VIEW' }),
+    });
+    prisma.auditLog.create.mockClear();
+    await expect(usage.businessProfile('nope', 30, 'viewer-1', now)).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
