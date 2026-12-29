@@ -21,11 +21,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  */
 /** In byte order, the order of `COLLATE "C"` in the queries below. */
 const DOMAIN = [
-  'AplicacionPago',
   'CheckoutPedido',
   'Cliente',
-  'CuentaCorriente',
-  'Deuda',
   'DevolucionCliente',
   'DevolucionClienteItem',
   'Pago',

@@ -44,7 +44,6 @@ const listSelect = {
   createdAt: true,
   ventaId: true,
   pedidoId: true,
-  deudaId: true,
   Venta: { select: { numero: true } },
   Pedido: { select: { numero: true } },
 } satisfies Prisma.PagoSelect;
