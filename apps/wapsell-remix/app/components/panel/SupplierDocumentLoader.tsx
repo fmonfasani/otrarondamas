@@ -105,6 +105,58 @@ function newCategoryFields(draft: { subfamiliaId: string; nuevaCategoria: string
   return { subfamiliaId: draft.subfamiliaId };
 }
 
+type CategoryFields = { subfamiliaId: string; nuevaCategoria: string; nuevaSubcategoria: string };
+
+/** The name still missing for a new category or subcategory, if any. */
+function categoryProblem(value: CategoryFields): string | null {
+  if (value.subfamiliaId === NEW_CATEGORY && !value.nuevaCategoria.trim()) return 'Escribí el nombre de la categoría nueva.';
+  if (value.subfamiliaId.startsWith(NEW_SUB) && !value.nuevaSubcategoria.trim()) return 'Escribí el nombre de la subcategoría nueva.';
+  return null;
+}
+
+/** The category of a product made from the document: one there, or a new category or subcategory. */
+function CategoryChoice({
+  label,
+  value,
+  onChange,
+  categories,
+}: {
+  label: string;
+  value: CategoryFields;
+  onChange: (patch: Partial<CategoryFields>) => void;
+  categories: ReturnType<typeof categoryOptions>;
+}) {
+  const isNew = value.subfamiliaId === NEW_CATEGORY;
+  return (
+    <>
+      <select aria-label={label} value={value.subfamiliaId} onChange={(e) => onChange({ subfamiliaId: e.target.value })}>
+        <option value="">Categoría</option>
+        {categories.map((c) => (
+          <optgroup key={c.familia.id} label={c.familia.nombre}>
+            {c.subcategories.map((sub) => (
+              <option key={sub.id} value={sub.id}>{sub.label}</option>
+            ))}
+            <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
+          </optgroup>
+        ))}
+        <option value={NEW_CATEGORY}>+ Categoría nueva</option>
+      </select>
+      {isNew && (
+        <input aria-label="Nombre de la categoría nueva" value={value.nuevaCategoria} onChange={(e) => onChange({ nuevaCategoria: e.target.value })} placeholder="Categoría nueva, por ejemplo Cervezas" maxLength={80} />
+      )}
+      {(isNew || value.subfamiliaId.startsWith(NEW_SUB)) && (
+        <input
+          aria-label="Nombre de la subcategoría nueva"
+          value={value.nuevaSubcategoria}
+          onChange={(e) => onChange({ nuevaSubcategoria: e.target.value })}
+          placeholder={isNew ? 'Subcategoría (opcional)' : 'Subcategoría nueva'}
+          maxLength={80}
+        />
+      )}
+    </>
+  );
+}
+
 const plain = (value: string | number) => String(Number(value)).replace('.', ',');
 
 /**
@@ -418,8 +470,8 @@ export function SupplierDocumentLoader({
     const margen = Number(batch.margen.replace(',', '.'));
     if (!Number.isFinite(margen) || margen < 0) return setProblem('El margen tiene que ser un número, por ejemplo 30.');
     if (!batch.subfamiliaId) return setProblem('Elegí la categoría de los productos nuevos.');
-    if (batch.subfamiliaId === NEW_CATEGORY && !batch.nuevaCategoria.trim()) return setProblem('Escribí el nombre de la categoría nueva.');
-    if (batch.subfamiliaId.startsWith(NEW_SUB) && !batch.nuevaSubcategoria.trim()) return setProblem('Escribí el nombre de la subcategoría nueva.');
+    const missingName = categoryProblem(batch);
+    if (missingName) return setProblem(missingName);
     const productos = [];
     const sinCosto = [];
     for (const line of missing) {
@@ -497,10 +549,8 @@ export function SupplierDocumentLoader({
   const create = (line: DraftLine) => {
     const cost = keptCost(line, header.preciosSinIva, rule, taxes.get(line.key));
     if (cost === null || cost <= 0) return setProblem('Escribí el costo del renglón antes de crear el producto.');
-    if (draft.subfamiliaId === NEW_CATEGORY && !draft.nuevaCategoria.trim()) return setProblem('Escribí el nombre de la categoría nueva.');
-    if (draft.subfamiliaId.startsWith(NEW_SUB) && !draft.nuevaSubcategoria.trim()) {
-      return setProblem('Escribí el nombre de la subcategoría nueva.');
-    }
+    const missingName = categoryProblem(draft);
+    if (missingName) return setProblem(missingName);
     creator.submit(
       {
         intent: 'create',
@@ -975,30 +1025,7 @@ export function SupplierDocumentLoader({
                         {creating === line.key && (
                           <div className="ws-doc-load__create" role="group" aria-label="Producto nuevo">
                             <input aria-label="Nombre del producto nuevo" value={draft.nombre} onChange={(e) => setDraft({ ...draft, nombre: e.target.value })} placeholder="Nombre" />
-                            <select aria-label="Categoría" value={draft.subfamiliaId} onChange={(e) => setDraft({ ...draft, subfamiliaId: e.target.value })}>
-                              <option value="">Categoría</option>
-                              {categories.map((c) => (
-                                <optgroup key={c.familia.id} label={c.familia.nombre}>
-                                  {c.subcategories.map((sub) => (
-                                    <option key={sub.id} value={sub.id}>{sub.label}</option>
-                                  ))}
-                                  <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
-                                </optgroup>
-                              ))}
-                              <option value={NEW_CATEGORY}>+ Categoría nueva</option>
-                            </select>
-                            {draft.subfamiliaId === NEW_CATEGORY && (
-                              <input aria-label="Nombre de la categoría nueva" value={draft.nuevaCategoria} onChange={(e) => setDraft({ ...draft, nuevaCategoria: e.target.value })} placeholder="Categoría nueva, por ejemplo Cervezas" maxLength={80} />
-                            )}
-                            {(draft.subfamiliaId === NEW_CATEGORY || draft.subfamiliaId.startsWith(NEW_SUB)) && (
-                              <input
-                                aria-label="Nombre de la subcategoría nueva"
-                                value={draft.nuevaSubcategoria}
-                                onChange={(e) => setDraft({ ...draft, nuevaSubcategoria: e.target.value })}
-                                placeholder={draft.subfamiliaId === NEW_CATEGORY ? 'Subcategoría (opcional)' : 'Subcategoría nueva'}
-                                maxLength={80}
-                              />
-                            )}
+                            <CategoryChoice label="Categoría" value={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} categories={categories} />
                             <select aria-label="Unidad" value={draft.unidadBase} onChange={(e) => setDraft({ ...draft, unidadBase: e.target.value })}>
                               {UNITS.map((u) => (
                                 <option key={u.value} value={u.value}>{u.label}</option>
@@ -1114,24 +1141,7 @@ export function SupplierDocumentLoader({
                 Se crean sin publicar, con el nombre del renglón, y quedan en «Nuevos para revisar» para completar código, foto y precio después.
                 El precio de venta es el costo con IVA más el margen.
               </p>
-              <select aria-label="Categoría de los productos nuevos" value={batch.subfamiliaId} onChange={(e) => setBatch({ ...batch, subfamiliaId: e.target.value })}>
-                <option value="">Categoría</option>
-                {categories.map((c) => (
-                  <optgroup key={c.familia.id} label={c.familia.nombre}>
-                    {c.subcategories.map((sub) => (
-                      <option key={sub.id} value={sub.id}>{sub.label}</option>
-                    ))}
-                    <option value={`${NEW_SUB}${c.familia.id}`}>+ Subcategoría nueva en {c.familia.nombre}</option>
-                  </optgroup>
-                ))}
-                <option value={NEW_CATEGORY}>+ Categoría nueva</option>
-              </select>
-              {batch.subfamiliaId === NEW_CATEGORY && (
-                <input aria-label="Nombre de la categoría nueva" value={batch.nuevaCategoria} onChange={(e) => setBatch({ ...batch, nuevaCategoria: e.target.value })} placeholder="Categoría nueva" maxLength={80} />
-              )}
-              {(batch.subfamiliaId === NEW_CATEGORY || batch.subfamiliaId.startsWith(NEW_SUB)) && (
-                <input aria-label="Nombre de la subcategoría nueva" value={batch.nuevaSubcategoria} onChange={(e) => setBatch({ ...batch, nuevaSubcategoria: e.target.value })} placeholder="Subcategoría" maxLength={80} />
-              )}
+              <CategoryChoice label="Categoría de los productos nuevos" value={batch} onChange={(patch) => setBatch({ ...batch, ...patch })} categories={categories} />
               <label className="ws-doc-load__inline-check">
                 Margen %
                 <input aria-label="Margen sobre el costo" value={batch.margen} onChange={(e) => setBatch({ ...batch, margen: e.target.value })} inputMode="decimal" size={4} />
