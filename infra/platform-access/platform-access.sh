@@ -111,7 +111,7 @@ cmd_device() {
     echo "Choose a password for $name.p12 (asked again when you install it):"; fi
   openssl pkcs12 -export -inkey "$dir/device.key" -in "$dir/device.crt" -certfile "$CA_DIR/ca.crt" \
     -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 "${pass[@]}" \
-    -name "Wapsell · $name" -out "$dir/$name.p12"
+    -name "Wapsell - $name" -out "$dir/$name.p12"
   echo "Ready: $dir/$name.p12 — install it on that computer (README, step «Instalar»)."
 }
 

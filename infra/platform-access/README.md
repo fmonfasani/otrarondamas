@@ -59,7 +59,7 @@ Llevá el `.p12` a la computadora (pendrive; no por mail ni chat) y:
 - **Linux con Chrome:** `chrome://settings/certificates` → Sus certificados → Importar.
 
 La primera vez que abras `https://platform.wapsell.com`, el navegador pregunta qué certificado usar:
-elegí «Wapsell · notebook-casa». Después borrá el `.p12` del pendrive.
+elegí «Wapsell - notebook-casa». Después borrá el `.p12` del pendrive.
 
 ## 3. Preparar el servidor (una sola vez)
 
