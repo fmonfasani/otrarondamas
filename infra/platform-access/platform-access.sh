@@ -23,7 +23,10 @@ die() { echo "platform-access: $*" >&2; exit 1; }
 need_ca() { [[ -f "$CA_DIR/ca.key" ]] || die "no authority in $CA_DIR (run: $0 init)"; }
 
 # Lowercase letters, digits and dashes: it becomes a file name and the certificate's name.
-valid_name() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{1,40}$ ]] || die "name: lowercase letters, digits and dashes (e.g. notebook-casa)"; }
+valid_name() {
+  local name="$1"
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]{1,40}$ ]] || die "name: lowercase letters, digits and dashes (e.g. notebook-casa)"
+}
 
 write_config() {
   cat > "$CA_DIR/openssl.cnf" <<CNF
