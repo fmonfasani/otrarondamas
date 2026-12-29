@@ -131,7 +131,9 @@ describe('PermissionsGuard (single canonical engine)', () => {
     );
     await expect(
       guard.canActivate(contextFor('CATALOG_VIEW', user({ type: 'cliente' }))),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toThrow(
+      new ForbiddenException('Los clientes no pueden acceder a endpoints internos'),
+    );
     expect(findUnique).not.toHaveBeenCalled();
   });
 

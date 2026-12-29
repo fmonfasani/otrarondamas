@@ -52,7 +52,7 @@ export class PermissionsGuard implements CanActivate {
     if (user.type !== 'usuario') {
       // Customers hold no staff permissions (StaffIdentityGuard also refuses them).
       if (staffPermission) {
-        throw new ForbiddenException('Este permiso requiere una identidad de usuario interno');
+        throw new ForbiddenException('Los clientes no pueden acceder a endpoints internos');
       }
       return true;
     }
