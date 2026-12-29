@@ -1,9 +1,10 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
-import { PageHeader, StatusPill } from '~/components/panel/PageParts';
+import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
+import { paginate } from '~/utils/panel-list';
 import { methodName } from '~/utils/reports';
 import {
   REFUND_ERRORS,
@@ -23,14 +24,15 @@ export const handle = { pageHeader: true };
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const vista = refundView(new URL(request.url).searchParams.get('vista'));
+  const params = new URL(request.url).searchParams;
+  const vista = refundView(params.get('vista'));
   try {
     const refunds = await apiRequest<RefundRow[]>(token, `/cobros/reembolsos?vista=${vista}`);
-    return data({ refunds, vista, denied: false, error: null as string | null });
+    return data({ page: paginate(refunds, params.get('pagina')), vista, denied: false, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError) {
       return data({
-        refunds: [] as RefundRow[],
+        page: paginate([] as RefundRow[], null),
         vista,
         denied: error.status === 403,
         error: error.status === 403 ? null : 'No pudimos cargar los reembolsos. Probá de nuevo.',
@@ -67,7 +69,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function RefundsTray() {
-  const { refunds, vista, denied, error } = useLoaderData<typeof loader>();
+  const { page, vista, denied, error } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
@@ -91,7 +93,7 @@ export default function RefundsTray() {
 
       <section className="ws-card ws-card--table" aria-labelledby="refunds-title">
         <h2 id="refunds-title" className="ws-card__title">{vista === 'hechos' ? 'Reembolsos hechos' : 'Reembolsos para hacer'}</h2>
-        {refunds.length === 0 ? (
+        {page.total === 0 ? (
           <p className="ws-empty">{vista === 'hechos' ? 'Todavía no hay reembolsos hechos a mano.' : 'No hay devoluciones de plata pendientes.'}</p>
         ) : (
           <div className="ws-table-wrap">
@@ -108,7 +110,7 @@ export default function RefundsTray() {
                 </tr>
               </thead>
               <tbody>
-                {refunds.map((r) => {
+                {page.rows.map((r) => {
                   const state = refundStateLabel(r);
                   const source = refundSource(r);
                   return (
@@ -160,6 +162,7 @@ export default function RefundsTray() {
             </table>
           </div>
         )}
+        <Pagination page={page} noun={page.total === 1 ? 'reembolso' : 'reembolsos'} />
       </section>
     </div>
   );

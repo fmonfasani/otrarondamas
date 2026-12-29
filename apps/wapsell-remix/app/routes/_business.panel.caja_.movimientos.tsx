@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { useActionData, useLoaderData, useNavigation } from 'react-router';
+import { useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { Tag, UserRound } from 'lucide-react';
-import { FilterBar, PageHeader } from '~/components/panel/PageParts';
+import { FilterBar, PageHeader, Pagination } from '~/components/panel/PageParts';
 import { CashNotice, CashResult, MovementForm, MovementsTable } from '~/components/panel/CashParts';
 import { requireAuth } from '~/services/auth.server';
 import { cashAction, loadCash } from '~/services/cash.server';
 import { cashState, filterMovements, movementFilterOptions, movementFilters, shiftTotals } from '~/utils/cash';
 import { formatMoney } from '~/utils/format';
+import { paginate } from '~/utils/panel-list';
 
 export const meta: MetaFunction = () => [{ title: 'Movimientos · Caja · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -28,12 +29,14 @@ export default function CashMovementsPage() {
   const { status, movements, filters, movementKey } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state === 'submitting';
+  const [params] = useSearchParams();
   const state = cashState(status?.caja.estado);
   const open = state.key === 'open';
   // The net and the reversal checks use the whole shift; the filters only choose the rows shown.
   const totals = shiftTotals(Number(status?.aperturaVigente?.montoInicial ?? 0), movements);
   const shown = filterMovements(movements, filters);
   const options = movementFilterOptions(movements);
+  const page = paginate(shown, params.get('pagina'));
 
   return (
     <div className="ws-page ws-page--wide">
@@ -66,9 +69,10 @@ export default function CashMovementsPage() {
               />
             ) : null}
             {shown.length < movements.length ? (
-              <p className="ws-field__hint">Mostrando {shown.length} de {movements.length} movimientos.</p>
+              <p className="ws-field__hint">Coinciden {shown.length} de {movements.length} movimientos.</p>
             ) : null}
-            <MovementsTable movements={shown} all={movements} canAct={open} busy={busy} showUser />
+            <MovementsTable movements={page.rows} all={movements} canAct={open} busy={busy} showUser />
+            <Pagination page={page} noun={page.total === 1 ? 'movimiento' : 'movimientos'} />
           </section>
           {open ? (
             <aside className="ws-stack">
