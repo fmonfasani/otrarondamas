@@ -21,6 +21,7 @@ import { applyEntryCosts } from '../catalog/product-cost';
 import { isValidCuit, normalizeCuit } from './cuit';
 import { recordAudit, recordAuditMany } from '../auditoria/audit-catalog';
 import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
+import { argentinaDay } from '../sales/sale-daily-counters';
 
 /**
  * D-CASH-23: the supplier payment method is still free text (the typed method of D-PROC-07 stays
@@ -146,6 +147,25 @@ export function expectedReceptionDate(value: string | null | undefined): Date | 
   if (value === undefined) return undefined;
   if (value === null || value.trim() === '') return null;
   return new Date(value);
+}
+
+/**
+ * Plan v2 stage H: the day the goods arrived. Today is now; an earlier day is kept at noon in
+ * Argentina, so it reads as that day everywhere. Never a day to come, nor more than a year back.
+ */
+export function receptionDate(day: string, now = new Date()): Date {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
+    throw new BadRequestException('La fecha de recepción no es válida.');
+  }
+  const today = argentinaDay(now);
+  if (day > today) throw new BadRequestException('La mercadería no puede llegar después de hoy.');
+  if (day === today) return now;
+  const yearAgo = argentinaDay(new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000));
+  if (day < yearAgo) {
+    throw new BadRequestException('La fecha de recepción es de hace más de un año: revisala.');
+  }
+  return new Date(`${day}T12:00:00-03:00`);
 }
 
 function supplierTaxData(dto: { cuit?: string }): { cuit?: string | null } {
@@ -796,6 +816,7 @@ export class PurchasesService {
       usuarioId: userId,
       observaciones: dto.observaciones,
       idempotencyKey: dto.idempotencyKey ?? null,
+      ...(dto.fechaRecepcion ? { fechaRecepcion: receptionDate(dto.fechaRecepcion) } : {}),
     };
     const reception = await tx.recepcionCompra.create({ data: receptionPayload });
 

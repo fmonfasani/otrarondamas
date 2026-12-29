@@ -4,6 +4,7 @@ import {
   expectedReceptionDate,
   isCashMethod,
   PurchasesService,
+  receptionDate,
   supplierPaymentMethod,
 } from './purchases.service';
 
@@ -381,5 +382,21 @@ describe('expected reception date of a purchase', () => {
     const saved = create.mock.calls[0][0].data.fechaRecepcionEsperada;
     expect(saved).toBeInstanceOf(Date);
     expect(saved.toISOString()).toBe('2026-12-30T00:00:00.000Z');
+  });
+});
+
+describe('plan v2 stage H — the day the goods arrived', () => {
+  // 2026-12-29 15:00 in Argentina.
+  const now = new Date('2026-12-29T18:00:00.000Z');
+
+  it('keeps today as now and an earlier day at noon in Argentina', () => {
+    expect(receptionDate('2026-12-29', now)).toBe(now);
+    expect(receptionDate('2026-12-25', now)).toEqual(new Date('2026-12-25T15:00:00.000Z'));
+  });
+
+  it('refuses a day to come, a day that does not exist and one more than a year back', () => {
+    expect(() => receptionDate('2026-12-30', now)).toThrow('después de hoy');
+    expect(() => receptionDate('2026-02-30', now)).toThrow('no es válida');
+    expect(() => receptionDate('2025-12-01', now)).toThrow('más de un año');
   });
 });

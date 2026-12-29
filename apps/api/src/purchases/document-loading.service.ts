@@ -513,6 +513,20 @@ export class DocumentLoadingService {
     return { producto: null, via: null, sugerencias, aviso: null };
   }
 
+  /**
+   * Plan v2 stage H «Recepción escaneando»: what a scanned box or unit is, and how many base units
+   * it brings (a box's barcode counts its presentation). Inside this business only.
+   */
+  async scanArrival(companyId: string, code: string) {
+    const found = await resolveCode(this.prismaFactory.forCompany(companyId), code.trim());
+    return {
+      productoId: found.producto.id,
+      nombre: found.producto.nombre,
+      presentacion: found.presentacion?.nombre ?? null,
+      unidades: found.presentacion?.factorConversion ?? 1,
+    };
+  }
+
   /** A barcode (GTIN) read as the scanner reads it; anything else is not one. */
   private async byBarcode(db: ScopedClient, code: string) {
     if (classifyCode(code)?.kind !== 'gtin') return null;
@@ -600,6 +614,7 @@ export class DocumentLoadingService {
               ...(l.numeroLote ? { numeroLote: l.numeroLote } : {}),
             })),
           observaciones: `${dto.tipo === 'REMITO' ? 'Remito' : 'Factura'} ${dto.letra} ${dto.puntoVenta}-${dto.numero}`,
+          ...(dto.fechaRecepcion ? { fechaRecepcion: dto.fechaRecepcion } : {}),
         },
         userId,
       );
