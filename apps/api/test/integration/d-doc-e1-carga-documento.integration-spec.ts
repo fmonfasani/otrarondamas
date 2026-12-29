@@ -418,4 +418,23 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(doc.caeVencimiento?.toISOString().slice(0, 10)).toBe('2026-12-17');
     expect(doc.motivo).toContain('Percepciones por $5.00');
   });
+
+  it('DL-13: an RI loads an invoice that arrived in full with no reason of its own: the IVA is it (D-DOC-03)', async () => {
+    // The business is an RI since DL-10: the cost is net and the document charges the IVA too.
+    const line = {
+      productoId: soda,
+      cantidad: 1,
+      costoUnitario: 100,
+      alicuotaIva: 21,
+      recibido: 1,
+    };
+    await load(701, [line], { importe: 121, preciosSinIva: true }).expect(201);
+    const doc = await prisma.documentoProveedor.findFirstOrThrow({
+      where: { businessId: shop.id, puntoVenta: 8, numero: 701 },
+    });
+    expect(doc.motivo).toBe('IVA por $21.00 (crédito fiscal, fuera del costo)');
+    // A difference the IVA does not explain still asks for the reason.
+    const off = await load(702, [line], { importe: 150, preciosSinIva: true }).expect(400);
+    expect(off.body.code).toBe('DOCUMENT_ADJUSTMENT_REASON_REQUIRED');
+  });
 });

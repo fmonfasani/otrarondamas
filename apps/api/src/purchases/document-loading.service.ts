@@ -77,6 +77,31 @@ export function shortageOf(
   );
 }
 
+/**
+ * D-DOC-03 A: a «responsable inscripto» keeps the cost net, so what arrived is worth less than the
+ * document charges for it. When the IVA of what arrived (plus perceptions) is the whole
+ * difference, that is its reason; any other difference still needs the person's own (1 peso of
+ * rounding allowed). Null when nothing is left out of the cost.
+ */
+export function ivaReason(
+  lines: Array<{ recibido: number; costoUnitario: number; bruto: number }>,
+  applied: Prisma.Decimal,
+  perceptions = 0,
+): string | null {
+  const iva = money(
+    lines.reduce(
+      (sum, l) => sum.plus(D(l.recibido).times(D(l.bruto).minus(l.costoUnitario))),
+      D(0),
+    ),
+  );
+  if (!iva.greaterThan(0)) return null;
+  const received = lines.reduce((sum, l) => sum.plus(D(l.recibido).times(l.costoUnitario)), D(0));
+  const left = applied.minus(received).minus(iva).minus(perceptions).abs();
+  return left.lessThanOrEqualTo(1)
+    ? `IVA por $${iva.toFixed(2)} (crédito fiscal, fuera del costo)`
+    : null;
+}
+
 /** D-DOC-03: how a cost is kept, by the business's IVA condition. */
 export type CostRule = 'CON_IVA' | 'NETO';
 
@@ -438,6 +463,7 @@ export class DocumentLoadingService {
       const perceptionReason = dto.percepciones
         ? `Percepciones por $${money(D(dto.percepciones)).toFixed(2)}`
         : null;
+      const netReason = ivaReason(lines, applied, dto.percepciones ?? 0);
       const document = await this.documents.createWithin(
         tx,
         companyId,
@@ -456,7 +482,8 @@ export class DocumentLoadingService {
           percepciones: dto.percepciones,
           sinAutorizacion: dto.sinAutorizacion,
           motivo:
-            [shortageReason, perceptionReason, dto.motivo].filter(Boolean).join('. ') || undefined,
+            [shortageReason, netReason, perceptionReason, dto.motivo].filter(Boolean).join('. ') ||
+            undefined,
           notas: dto.notas,
           compras: [{ compraId: purchase.id, importeAplicado: applied.toNumber() }],
         },
