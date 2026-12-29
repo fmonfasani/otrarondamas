@@ -98,7 +98,7 @@ La tabla usa la misma leyenda que el 2026-12-18. Una pantalla con encabezado arm
 | Módulo (SPEC) | Pantallas | 2026-12-18 | 2026-12-29 | Detalle (2026-12-29) |
 |---|---|---|---|---|
 | Caja (CASH) | `caja`, `caja_.movimientos`, `.arqueo`, `.cierres`, `.turnos.$id` | 🟧 | 🟧 | Sin cambios: `PageHeader` en todas, KPIs en la principal, `FilterBar` solo en Movimientos; sin `Pagination` ni 7/5. |
-| Ventas (SAL) | `ventas`, `ventas_.historial`, `ventas_.$id` | 🟧 | 🟧 | Sin cambios: la principal no tiene filtros ni paginación; Historial tiene paginación. **`ventas_.$id` sigue sin `PageHeader`** (encabezado a mano). |
+| Ventas (SAL) | `ventas`, `ventas_.historial`, `ventas_.$id` | 🟧 | 🟧 | Sin cambios: la principal no tiene filtros ni paginación; Historial tiene paginación. `ventas_.$id` sin `PageHeader`: queda así por D-UI-06 A (el título es parte del comprobante). |
 | Devoluciones | `devoluciones`, `_.$id`, `_.nueva` | 🟩 / 🟧 | 🟩 / 🟧 | Sin cambios. |
 | Cobros (PAY) | `cobros`, `_.movimientos`, `_.movimientos_.$id`, `_.reembolsos` | 🟧 | 🟧 | Sin cambios: **`cobros` sigue sin `PageHeader`** (encabezado a mano). |
 | **Compras (PROC)** | `compras` y 7 tabs: a pagar, comparar, documentos, listas, proveedores, sugerencia, carga de documentos | 🟥 | 🟥 (mejoró) | Ahora tiene tabs como rutas hermanas, `SectionTabs` y `KpiCards` (`components/panel/PurchasesPage.tsx`), pero el encabezado sigue armado a mano, sin `PageHeader`. Sin filtros, paginación ni 7/5. |
@@ -173,6 +173,7 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | D-UI-03 | ¿Cortes por tamaño de pantalla? | Adoptar 768/1280 del marco y quitar 640/1024 | Mantener 640/1024/1280 y corregir la lámina | Mantener los actuales y sumar 768 solo para apilar el detalle debajo de la lista | **C** |
 | D-UI-04 | ¿Mensajería sigue la plantilla? | Exenta como Inicio: header y sidebar comunes; adentro, chats a la izquierda y conversación a la derecha | Marco completo: encabezado, tabs, KPIs y filtros | Exenta, pero con encabezado del módulo y tabs (Chats, Destacados, Avisos) | **A** |
 | D-UI-05 | ¿Qué llevan las pantallas de formulario (Ajustes, Marca, Perfil, Mi legajo)? | Encabezado del módulo y tabs; formulario en tarjetas de 12 columnas, sin KPIs ni 7/5 | Marco completo, con KPIs inventados si hace falta | Libres, sin marco | **A** |
+| D-UI-06 | ¿El detalle de venta (`ventas_.$id`) lleva `PageHeader`? Su título vive dentro del comprobante que se imprime | **Queda como está:** el título sigue dentro del comprobante; la pantalla queda exenta de L2 | Título arriba con `PageHeader`, como las demás pantallas; el comprobante no cambia al imprimir | — | **A — APROBADA por el Owner el 2026-12-29** («A») |
 
 ### Ola 1 — Cerrar lo ya especificado (sin escribir SSD nuevos)
 
@@ -264,5 +265,5 @@ Las dos correcciones del 2026-12-18 (M17 Compras y M14 Creadores) ya están en e
 ## 8. Próximo paso sugerido (2026-12-29)
 
 1. **Ola 0:** reabrir `feat/panel-ola0-base` cuando termine Compras, como pidió el Owner. Mientras tanto, cada módulo que se normaliza usa la clase `.ws-workspace` que ya existe.
-2. **Ola 1, sin decisiones nuevas:** normalizar Ventas (1.4) y Cobros (1.3): `PageHeader` en `ventas_.$id` y en `cobros`, y filtros o paginación donde el loader ya los soporta. Un PR de layout por módulo, con auditoría `/panel-layout` antes y después.
+2. **Ola 1, sin decisiones nuevas:** normalizar Ventas (1.4) y Cobros (1.3): `PageHeader` en `cobros` (`ventas_.$id` queda exenta por D-UI-06 A), y filtros o paginación donde el loader ya los soporta. Un PR de layout por módulo, con auditoría `/panel-layout` antes y después.
 3. Compras (1.2) se normaliza cuando paren los PRs de lógica, para no pisarse con ellos.
