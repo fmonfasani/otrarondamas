@@ -17,8 +17,9 @@ export function platformAdminEmails(): Set<string> {
 }
 
 /**
- * Testing pause: while the instant in MFA_PAUSED_UNTIL (ISO date) is ahead, no staff account is
- * asked for the second factor. It ends by itself. A missing or unreadable value, or one further
+ * Testing pause: while the instant in MFA_PAUSED_UNTIL (ISO date) is ahead, no Business account is
+ * asked for the second factor; a Wapsell platform administrator with a factor already turned on
+ * still is (D-PLT-01 A), so that their session can open the platform. It ends by itself. A missing or unreadable value, or one further
  * away than MAX_PAUSE_MS, is not a pause: a typo never leaves the second factor off.
  */
 export function mfaIsPaused(now = Date.now()): boolean {
@@ -40,15 +41,37 @@ export class MfaPolicyService {
 
   forget(usuarioId: string) {
     this.cache.delete(usuarioId);
+    this.cache.delete(`pausa:${usuarioId}`);
   }
 
   async requiresMfa(usuarioId: string, now = Date.now()): Promise<boolean> {
-    if (mfaIsPaused(now)) return false;
-    const hit = this.cache.get(usuarioId);
+    const paused = mfaIsPaused(now);
+    const key = paused ? `pausa:${usuarioId}` : usuarioId;
+    const hit = this.cache.get(key);
     if (hit && hit.until > now) return hit.value;
-    const value = await this.compute(usuarioId);
-    this.cache.set(usuarioId, { value, until: now + CACHE_MS });
+    const value = paused
+      ? await this.platformAdminWithFactor(usuarioId)
+      : await this.compute(usuarioId);
+    this.cache.set(key, { value, until: now + CACHE_MS });
     return value;
+  }
+
+  /**
+   * D-PLT-01 A during the pause: the platform only takes a session that passed the second factor,
+   * so a platform administrator who already turned it on is asked for the code at sign-in. One who
+   * has not signs in as before and turns it on from «Mi cuenta» (that session then opens the platform).
+   */
+  private async platformAdminWithFactor(usuarioId: string): Promise<boolean> {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { email: true },
+    });
+    if (!usuario || !platformAdminEmails().has(usuario.email.toLowerCase())) return false;
+    const factor = await this.prisma.mfaFactor.findUnique({
+      where: { usuarioId },
+      select: { confirmedAt: true },
+    });
+    return Boolean(factor?.confirmedAt);
   }
 
   private async compute(usuarioId: string): Promise<boolean> {

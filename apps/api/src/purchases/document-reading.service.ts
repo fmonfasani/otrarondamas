@@ -130,6 +130,10 @@ export class DocumentReadingService {
       total: reading.total,
       impuestosInternos: reading.impuestosInternos,
       percepciones: reading.percepciones,
+      netoNoGravado: reading.netoNoGravado,
+      exento: reading.exento,
+      ivas: reading.ivas,
+      percepcionesDetalle: reading.percepcionesDetalle,
       ...header,
       formato: formato ? { cantidad: formato.cantidad, origen: formato.origen } : null,
       renglones: reading.renglones.map((line, i) => {

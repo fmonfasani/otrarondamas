@@ -114,6 +114,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   'DocumentoProveedor',
   'DocumentoProveedorCompra',
   'DocumentoProveedorAdjunto',
+  // Plan v2 stage E: the document's foot by IVA rate and its perceptions by kind.
+  'DocumentoProveedorIva',
+  'DocumentoProveedorPercepcion',
   // D-PROC-11: a supplier's price list loaded from a spreadsheet, in review until applied.
   'ImportacionListaProveedor',
   // SSD-CAT-ALTA-001 §18: the AI readings log (quota and cost).

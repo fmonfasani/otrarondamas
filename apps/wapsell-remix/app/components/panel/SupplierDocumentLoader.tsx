@@ -896,6 +896,7 @@ export function SupplierDocumentLoader({
                 <input value={header.percepciones} onChange={(e) => set({ percepciones: e.target.value })} inputMode="decimal" placeholder="0,00" />
               </span>
             </label>
+            <FiscalFootEditor value={header.pie} onChange={(pie) => set({ pie })} perceptionsTotal={perceptions} />
             </>
             )}
           </div>

@@ -18,6 +18,10 @@ export const READING_SCHEMA: Record<string, unknown> = {
     'total',
     'impuestosInternos',
     'percepciones',
+    'netoNoGravado',
+    'exento',
+    'ivas',
+    'percepcionesDetalle',
     'encabezado',
     'renglones',
   ],
@@ -62,6 +66,34 @@ export const READING_SCHEMA: Record<string, unknown> = {
     total: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     impuestosInternos: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     percepciones: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    netoNoGravado: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    exento: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    ivas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['alicuota', 'neto', 'iva'],
+        properties: {
+          alicuota: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          neto: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          iva: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+        },
+      },
+    },
+    percepcionesDetalle: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['tipo', 'jurisdiccion', 'importe'],
+        properties: {
+          tipo: { type: 'string', enum: ['IVA', 'IIBB', 'GANANCIAS', 'OTRA'] },
+          jurisdiccion: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          importe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+        },
+      },
+    },
     renglones: {
       type: 'array',
       items: {
@@ -125,6 +157,10 @@ Además:
 - total: el total del comprobante, como número, o null si no se ve.
 - impuestosInternos: el total de impuestos internos del pie del comprobante, como número; 0 si figura en cero; null si no figura.
 - percepciones: la suma de todas las percepciones del pie (IVA, Ingresos Brutos, RG 5329 u otras), como número; 0 si figuran en cero; null si no figura ninguna.
+- ivas: el pie por alícuota de IVA, una fila por alícuota impresa ("Neto gravado 21%", "IVA 21%", "IVA 10,5%"): alicuota (21, 10.5, 27, 5, 2.5 o 0), neto (el neto gravado a esa alícuota) e iva (el IVA de esa alícuota). Lista vacía si el pie no discrimina el IVA (factura B o C).
+- netoNoGravado: el importe "No gravado" o "Conceptos no gravados" del pie; 0 si figura en cero; null si no figura.
+- exento: el importe "Exento" del pie; 0 si figura en cero; null si no figura.
+- percepcionesDetalle: cada percepción del pie por separado: tipo IVA ("Percepción IVA", "RG 3337", "RG 5329"), IIBB ("Perc. IIBB", "Ingresos Brutos"), GANANCIAS u OTRA; jurisdiccion de IIBB si está impresa ("Buenos Aires", "CABA", "Córdoba"), si no null; importe. Lista vacía si no hay.
 - preciosSinIva: true si los precios de los renglones son sin IVA (factura A o columna "neto"), false si incluyen IVA, null si no se sabe.
 - legible: false si la imagen no es un comprobante o no se pueden leer los renglones.
 
@@ -166,7 +202,53 @@ export interface Reading {
   total: number | null;
   impuestosInternos: number | null;
   percepciones: number | null;
+  /** Plan v2 stage E: the foot by IVA rate, untaxed, exempt and the perceptions one by one. */
+  netoNoGravado: number | null;
+  exento: number | null;
+  ivas: Array<{ alicuota: number; neto: number; iva: number }>;
+  percepcionesDetalle: Array<{
+    tipo: PerceptionKind;
+    jurisdiccion: string | null;
+    importe: number;
+  }>;
   renglones: ReadLine[];
+}
+
+export type PerceptionKind = 'IVA' | 'IIBB' | 'GANANCIAS' | 'OTRA';
+const PERCEPTION_KINDS = new Set<string>(['IVA', 'IIBB', 'GANANCIAS', 'OTRA']);
+
+/** Plan v2 stage E: the foot's IVA rows the AI read, one per known rate, with both amounts. */
+export function ivasOf(raw: unknown): Reading['ivas'] {
+  if (!Array.isArray(raw)) return [];
+  const byRate = new Map<number, { alicuota: number; neto: number; iva: number }>();
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Record<string, unknown>;
+    const rate = typeof r.alicuota === 'number' && IVA_RATES.has(r.alicuota) ? r.alicuota : null;
+    const neto = amount(r.neto, 2);
+    const iva = amount(r.iva, 2);
+    if (rate === null || neto === null || iva === null || neto < 0 || iva < 0) continue;
+    if (!byRate.has(rate)) byRate.set(rate, { alicuota: rate, neto, iva });
+  }
+  return [...byRate.values()].slice(0, 6);
+}
+
+/** Plan v2 stage E: the foot's perceptions the AI read, by kind, each with a positive amount. */
+export function perceptionsOf(raw: unknown): Reading['percepcionesDetalle'] {
+  if (!Array.isArray(raw)) return [];
+  const found: Reading['percepcionesDetalle'] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Record<string, unknown>;
+    const importe = amount(r.importe, 2);
+    if (!importe || importe <= 0) continue;
+    const tipo =
+      typeof r.tipo === 'string' && PERCEPTION_KINDS.has(r.tipo)
+        ? (r.tipo as PerceptionKind)
+        : 'OTRA';
+    found.push({ tipo, jurisdiccion: text(r.jurisdiccion, 40) || null, importe });
+  }
+  return found.slice(0, 12);
 }
 
 const IVA_RATES = new Set([0, 2.5, 5, 10.5, 21, 27]);
@@ -280,6 +362,10 @@ export function cleanReading(output: unknown): Reading {
     total: amount(raw.total, 2),
     impuestosInternos: amount(raw.impuestosInternos, 2),
     percepciones: amount(raw.percepciones, 2),
+    netoNoGravado: amount(raw.netoNoGravado, 2),
+    exento: amount(raw.exento, 2),
+    ivas: ivasOf(raw.ivas),
+    percepcionesDetalle: perceptionsOf(raw.percepcionesDetalle),
     renglones,
   };
 }
