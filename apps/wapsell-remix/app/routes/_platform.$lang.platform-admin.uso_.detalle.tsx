@@ -93,7 +93,8 @@ export default function PlatformUsageDetail() {
         </ol>
         {report.tendenciaParcial ? (
           <p className="mt-3 text-xs text-[color:var(--text-secondary)]">
-            Lo configurado no tiene historia todavía: la tendencia cuenta solo lo que tiene fecha.
+            Lo configurado (Mercado Pago, CUIT, respuestas rápidas) cuenta desde que se guarda la
+            foto diaria de uso; antes, la tendencia muestra solo lo que tiene fecha.
           </p>
         ) : null}
       </section>

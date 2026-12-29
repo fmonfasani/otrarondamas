@@ -57,3 +57,7 @@ REVOKE ALL ON "TiendaBloqueada" FROM wapsell_app;
 -- SSD-MAIL-001 (D-MAIL-01 A): the platform's own mail, for Wapsell's owner only. Platform-level,
 -- no business column; only the platform-admin path (wapsell_system) reads or writes it.
 REVOKE ALL ON "CorreoPlataformaBuzon", "CorreoPlataformaMensaje", "CorreoPlataformaAdjunto", "CorreoPlataformaDescarte" FROM wapsell_app;
+
+-- PLAN-PLT-USO-002 fase 2: the daily usage snapshot is the platform's (D-PLT-USO-10 A). Only the
+-- platform-admin path (wapsell_system) writes and reads it; never inside a business.
+REVOKE ALL ON "UsoFuncionDiario" FROM wapsell_app;

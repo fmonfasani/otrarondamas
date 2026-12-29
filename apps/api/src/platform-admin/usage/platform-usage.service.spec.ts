@@ -53,6 +53,10 @@ describe('PlatformUsageService', () => {
         findMany: jest.fn(async () => [{ id: 'user-1', usuarioId: 'u1' }]),
       },
       auditLog: { create: jest.fn(async () => ({})) },
+      usoFuncionDiario: {
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })),
+        deleteMany: jest.fn(async () => ({ count: 2 })),
+      },
       $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = textOf(strings, values);
         if (text.includes('"AuditLog"')) {
@@ -204,5 +208,32 @@ describe('PlatformUsageService', () => {
     const missing = usage.businessProfile('nope', 30, 'viewer-1', now);
     await expect(missing).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('writes yesterday (Argentina) once a day and keeps 13 months', async () => {
+    const { usage, prisma } = service({
+      audit: [{ b: 'b1', a: 'VENTA_ANULADA', d: '2026-12-28', n: 2, p: ['u1'] }],
+    });
+    const result = await usage.snapshot(now);
+    expect(result).toMatchObject({ dia: '2026-12-28', borradas: 2 });
+    const [[{ data, skipDuplicates }]] = prisma.usoFuncionDiario.createMany.mock.calls as [
+      [{ data: Array<Record<string, unknown>>; skipDuplicates: boolean }],
+    ];
+    expect(skipDuplicates).toBe(true);
+    expect(data).toContainEqual({
+      businessId: 'b1',
+      dia: new Date('2026-12-28T00:00:00Z'),
+      subfuncion: 'historial.anular',
+      eventos: 2,
+      personas: 1,
+      configurado: false,
+    });
+    // What is set up is written every day, so its history builds up.
+    expect(data).toContainEqual(
+      expect.objectContaining({ businessId: 'b2', subfuncion: 'cobros-configuracion.mercadopago' }),
+    );
+    expect(prisma.usoFuncionDiario.deleteMany).toHaveBeenCalledWith({
+      where: { dia: { lt: new Date('2025-11-28T00:00:00Z') } },
+    });
   });
 });
