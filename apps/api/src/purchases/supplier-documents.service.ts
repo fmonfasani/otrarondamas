@@ -46,6 +46,51 @@ interface OrderPlan {
  * Everything goes through the business's scoped client; each order is locked while its saldo
  * changes, the same lock payments and returns take.
  */
+/** Plan v2 stage E: the document's foot by IVA rate and its perceptions, in order. */
+const FOOT = {
+  DocumentoProveedorIva: { orderBy: { alicuotaPorcentaje: 'desc' as const } },
+  DocumentoProveedorPercepcion: { orderBy: { createdAt: 'asc' as const } },
+};
+
+/**
+ * Plan v2 stage E: the document's foot, checked. One line per IVA rate; the perceptions one by
+ * one add up to their total (with only the detail, the total is its sum).
+ */
+export function fiscalFoot(dto: {
+  percepciones?: number;
+  ivas?: Array<{ alicuota: number; neto: number; iva: number }>;
+  percepcionesDetalle?: Array<{ tipo: string; jurisdiccion?: string; importe: number }>;
+}) {
+  const ivas = dto.ivas ?? [];
+  if (new Set(ivas.map((r) => r.alicuota)).size !== ivas.length) {
+    throw new BadRequestException({
+      message: 'Una alícuota de IVA está dos veces: juntala en una sola fila.',
+      code: 'DOC_ALICUOTA_REPETIDA',
+    });
+  }
+  const detalle = dto.percepcionesDetalle ?? [];
+  const sum = detalle.reduce((acc, p) => acc.plus(p.importe), D(0));
+  if (
+    detalle.length &&
+    dto.percepciones !== undefined &&
+    !sum.minus(dto.percepciones).abs().lessThanOrEqualTo(0.01)
+  ) {
+    throw new BadRequestException({
+      message: `Las percepciones suman $${sum.toFixed(2)} y el total dice $${D(dto.percepciones).toFixed(2)}. Revisalas.`,
+      code: 'DOC_PERCEPCIONES_NO_CIERRAN',
+    });
+  }
+  return {
+    percepciones: detalle.length ? sum.toDecimalPlaces(2) : D(dto.percepciones ?? 0),
+    ivas: ivas.map((r) => ({ alicuotaPorcentaje: D(r.alicuota), neto: D(r.neto), iva: D(r.iva) })),
+    detalle: detalle.map((p) => ({
+      tipo: p.tipo as 'IVA' | 'IIBB' | 'GANANCIAS' | 'OTRA',
+      jurisdiccion: p.jurisdiccion || null,
+      importe: D(p.importe),
+    })),
+  };
+}
+
 @Injectable()
 export class SupplierDocumentsService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
@@ -56,7 +101,7 @@ export class SupplierDocumentsService {
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const docs = await db.documentoProveedor.findMany({
       where: { proveedorId: supplierId },
-      include: { DocumentoProveedorCompra: true },
+      include: { DocumentoProveedorCompra: true, ...FOOT },
       orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
     });
     return docs.map((doc) => this.view(doc));
@@ -70,6 +115,7 @@ export class SupplierDocumentsService {
         DocumentoProveedorCompra: true,
         Proveedor: { select: { nombre: true } },
         DocumentoProveedorAdjunto: { select: { id: true }, orderBy: { orden: 'asc' } },
+        ...FOOT,
       },
       orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
       take: 100,
@@ -233,6 +279,7 @@ export class SupplierDocumentsService {
     userId: string,
   ) {
     const fecha = calendarDay(dto.fecha);
+    const fiscal = fiscalFoot(dto);
     const supplier = await tx.proveedor.findUnique({ where: { id: supplierId } });
     if (!supplier) throw new NotFoundException('Proveedor no encontrado');
     const duplicate = await tx.documentoProveedor.findFirst({
@@ -277,12 +324,25 @@ export class SupplierDocumentsService {
         cae: dto.cae || null,
         caeVencimiento: dto.caeVencimiento ? calendarDay(dto.caeVencimiento) : null,
         impuestosInternos: D(dto.impuestosInternos ?? 0),
-        percepciones: D(dto.percepciones ?? 0),
+        percepciones: fiscal.percepciones,
+        netoNoGravado: D(dto.netoNoGravado ?? 0),
+        exento: D(dto.exento ?? 0),
         sinAutorizacion: dto.sinAutorizacion ?? false,
         motivo: dto.motivo || null,
         notas: dto.notas || null,
       },
     });
+    // Plan v2 stage E: the foot as printed, for the purchase book (SPEC-ACC-001 §37.3).
+    for (const rate of fiscal.ivas) {
+      await tx.documentoProveedorIva.create({
+        data: { businessId: companyId, documentoId: doc.id, ...rate },
+      });
+    }
+    for (const perception of fiscal.detalle) {
+      await tx.documentoProveedorPercepcion.create({
+        data: { businessId: companyId, documentoId: doc.id, ...perception },
+      });
+    }
     const now = new Date();
     for (const plan of plans) {
       if (plan.reemplaza.length) {
@@ -326,7 +386,7 @@ export class SupplierDocumentsService {
     });
     const created = await tx.documentoProveedor.findUniqueOrThrow({
       where: { id: doc.id },
-      include: { DocumentoProveedorCompra: true },
+      include: { DocumentoProveedorCompra: true, ...FOOT },
     });
     return this.view(created);
   }
@@ -392,7 +452,8 @@ export class SupplierDocumentsService {
   }
 
   private view(
-    doc: Prisma.DocumentoProveedorGetPayload<{ include: { DocumentoProveedorCompra: true } }>,
+    doc: Prisma.DocumentoProveedorGetPayload<{ include: { DocumentoProveedorCompra: true } }> &
+      Partial<Prisma.DocumentoProveedorGetPayload<{ include: typeof FOOT }>>,
   ) {
     return {
       id: doc.id,
@@ -410,6 +471,23 @@ export class SupplierDocumentsService {
       motivo: doc.motivo,
       notas: doc.notas,
       createdAt: doc.createdAt,
+      // Plan v2 stage E: the foot as printed, for the purchase book (SPEC-ACC-001 §37.3).
+      pie: {
+        impuestosInternos: doc.impuestosInternos,
+        percepciones: doc.percepciones,
+        netoNoGravado: doc.netoNoGravado,
+        exento: doc.exento,
+        ivas: (doc.DocumentoProveedorIva ?? []).map((r) => ({
+          alicuota: Number(r.alicuotaPorcentaje),
+          neto: r.neto,
+          iva: r.iva,
+        })),
+        percepcionesDetalle: (doc.DocumentoProveedorPercepcion ?? []).map((p) => ({
+          tipo: p.tipo,
+          jurisdiccion: p.jurisdiccion,
+          importe: p.importe,
+        })),
+      },
       compras: doc.DocumentoProveedorCompra.map((a) => ({
         compraId: a.compraId,
         importeAplicado: a.importeAplicado,

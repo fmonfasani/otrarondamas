@@ -495,4 +495,59 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(mine.body.code).toBe('DOC_CUIT_PROPIO');
     await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: null } });
   });
+
+  it('DL-17: the foot is kept by IVA rate, untaxed, exempt and perceptions by kind (plan v2 stage E)', async () => {
+    const line = { productoId: soda, cantidad: 1, costoUnitario: 100, recibido: 1 };
+    const foot = {
+      importe: 1312.5,
+      motivo: 'Prueba',
+      ivas: [
+        { alicuota: 21, neto: 1000, iva: 210 },
+        { alicuota: 10.5, neto: 20, iva: 2.1 },
+      ],
+      netoNoGravado: 5,
+      exento: 10,
+      percepcionesDetalle: [
+        { tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: 35.4 },
+        { tipo: 'IVA', importe: 30 },
+      ],
+    };
+    const res = await load(901, [line], foot).expect(201);
+    const doc = await prisma.documentoProveedor.findUniqueOrThrow({
+      where: { id: res.body.documento.id },
+      include: { DocumentoProveedorIva: true, DocumentoProveedorPercepcion: true },
+    });
+    expect(Number(doc.percepciones)).toBe(65.4);
+    expect(doc.motivo).toContain('Percepciones por $65.40');
+    expect(Number(doc.netoNoGravado)).toBe(5);
+    expect(Number(doc.exento)).toBe(10);
+    expect(
+      doc.DocumentoProveedorIva.map((r) => [Number(r.alicuotaPorcentaje), Number(r.iva)]).sort(),
+    ).toEqual([
+      [10.5, 2.1],
+      [21, 210],
+    ]);
+    expect(doc.DocumentoProveedorPercepcion).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tipo: 'IIBB',
+          jurisdiccion: 'Buenos Aires',
+          businessId: shop.id,
+        }),
+        expect.objectContaining({ tipo: 'IVA', jurisdiccion: null }),
+      ]),
+    );
+    const listed = await api('get', `/proveedores/${supplierId}/documentos`).expect(200);
+    const mine = listed.body.find((d: { id: string }) => d.id === doc.id);
+    expect(mine.pie.ivas[0]).toMatchObject({ alicuota: 21 });
+    expect(mine.pie.percepcionesDetalle).toHaveLength(2);
+
+    const off = await load(902, [line], { ...foot, percepciones: 100 }).expect(400);
+    expect(off.body.code).toBe('DOC_PERCEPCIONES_NO_CIERRAN');
+    const twice = await load(903, [line], {
+      ...foot,
+      ivas: [foot.ivas[0], foot.ivas[0]],
+    }).expect(400);
+    expect(twice.body.code).toBe('DOC_ALICUOTA_REPETIDA');
+  });
 });

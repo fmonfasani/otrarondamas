@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { emptyFoot, footBody, footFromReading } from '../app/utils/fiscal-foot';
+
+describe('plan v2 stage E — el pie fiscal en el panel', () => {
+  it('fills the foot from the photo only while nothing was typed', () => {
+    const read = {
+      ivas: [{ alicuota: 21, neto: 1000, iva: 210 }],
+      netoNoGravado: 5,
+      exento: null,
+      percepcionesDetalle: [{ tipo: 'IIBB' as const, jurisdiccion: 'Buenos Aires', importe: 35.4 }],
+    };
+    const filled = footFromReading(undefined, read);
+    expect(filled).toEqual({
+      ivas: [{ alicuota: '21', neto: '1000', iva: '210' }],
+      netoNoGravado: '5',
+      exento: '',
+      percepcionesDetalle: [{ tipo: 'IIBB', jurisdiccion: 'Buenos Aires', importe: '35,4' }],
+    });
+    const typed = { ...emptyFoot(), exento: '9' };
+    expect(footFromReading(typed, read)).toBe(typed);
+    expect(footFromReading(undefined, {})).toBeUndefined();
+  });
+
+  it('sends numbers, leaves blank rows out and checks the perceptions add up', () => {
+    const foot = {
+      ivas: [
+        { alicuota: '21', neto: '1.000,00', iva: '210' },
+        { alicuota: '10,5', neto: '', iva: '' },
+      ],
+      netoNoGravado: '',
+      exento: '10',
+      percepcionesDetalle: [
+        { tipo: 'IIBB' as const, jurisdiccion: ' CABA ', importe: '35,40' },
+        { tipo: 'IVA' as const, jurisdiccion: '', importe: '30' },
+      ],
+    };
+    expect(footBody(foot, 65.4)).toEqual({
+      ok: true,
+      body: {
+        ivas: [{ alicuota: 21, neto: 1000, iva: 210 }],
+        exento: 10,
+        percepcionesDetalle: [
+          { tipo: 'IIBB', jurisdiccion: 'CABA', importe: 35.4 },
+          { tipo: 'IVA', importe: 30 },
+        ],
+      },
+    });
+    expect(footBody(foot, 100)).toMatchObject({ ok: false, message: expect.stringContaining('suman 65,4') });
+    expect(footBody({ ...foot, ivas: [foot.ivas[0], foot.ivas[0]] }, 65.4)).toMatchObject({ ok: false });
+    expect(footBody(undefined, 0)).toEqual({ ok: true, body: {} });
+  });
+});
