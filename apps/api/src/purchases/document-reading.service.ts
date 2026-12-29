@@ -14,8 +14,10 @@ import {
   READING_INSTRUCTIONS,
   READING_SCHEMA,
   cleanReading,
+  netPrice,
   type ReadHeader,
 } from './document-reading';
+import { receiverStatus } from './cuit';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
 import { boxSizeFromDescription, quantityMeanings, unitCostOf, unitsOf } from './quantity-format';
 
@@ -132,7 +134,7 @@ export class DocumentReadingService {
         const cantidades = quantityMeanings(line.cantidadTexto, porBulto);
         const cantidad = unitsOf(cantidades, formato?.cantidad ?? null, line.cantidad);
         // A box price over loose units (Delinter) becomes the cost of one unit.
-        const cost = unitCostOf(cantidad, line.precioUnitario, line.importe, porBulto);
+        const cost = unitCostOf(cantidad, netPrice(line), line.importe, porBulto);
         return {
           ...line,
           cantidad,
@@ -167,7 +169,10 @@ export class DocumentReadingService {
     const issuer = read.cuitEmisor && read.cuitEmisor !== own ? read.cuitEmisor : null;
     const cuit =
       issuer ?? (read.cuitEmisor === own && read.cuitReceptor !== own ? read.cuitReceptor : null);
-    const encabezado = { ...read, cuitEmisor: cuit };
+    // The AI took the Business's CUIT as the issuer's: then the Business is the receiver.
+    const swapped = !!own && read.cuitEmisor === own;
+    const cuitReceptor = swapped ? own : read.cuitReceptor;
+    const encabezado = { ...read, cuitEmisor: cuit, cuitReceptor };
     const view = { id: true, nombre: true, activo: true } as const;
     const proveedor = cuit ? await db.proveedor.findFirst({ where: { cuit }, select: view }) : null;
     const words = (read.nombreEmisor ?? '')
@@ -194,6 +199,7 @@ export class DocumentReadingService {
         : null;
     return {
       encabezado,
+      receptor: receiverStatus(own, cuitReceptor),
       proveedor,
       parecidos,
       repetido: repeated ? { id: repeated.id, fecha: argentinaDay(repeated.createdAt) } : null,

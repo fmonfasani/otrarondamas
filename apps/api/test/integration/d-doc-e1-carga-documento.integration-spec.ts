@@ -418,4 +418,40 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     expect(doc.caeVencimiento?.toISOString().slice(0, 10)).toBe('2026-12-17');
     expect(doc.motivo).toContain('Percepciones por $5.00');
   });
+  it('DL-12: a document made out to another CUIT loads, marked with that reason (plan v2 stage A)', async () => {
+    // A valid CUIT of this run's Business (the CUIT is unique among businesses).
+    const ten = `20${String(suffix).slice(-8)}`;
+    const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+    const rest = 11 - (weights.reduce((acc, w, i) => acc + w * Number(ten[i]), 0) % 11);
+    const own = `${ten}${rest === 11 ? 0 : rest === 10 ? 9 : rest}`;
+    await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: own } });
+
+    const read = await api('post', '/compras/documentos/qr')
+      .send({ texto: qr(604, 1000) })
+      .expect(200);
+    expect(read.body.receptor).toBe('OTRO');
+
+    // The business is an RI since DL-10: its cost is net, so the amount with IVA needs a reason.
+    const line = {
+      productoId: soda,
+      cantidad: 1,
+      costoUnitario: 100,
+      alicuotaIva: 21,
+      recibido: 1,
+    };
+    const doc = (numero: number) =>
+      prisma.documentoProveedor.findFirstOrThrow({
+        where: { businessId: shop.id, puntoVenta: 8, numero },
+      });
+    const total = { importe: 121, preciosSinIva: true, motivo: 'IVA' };
+    await load(604, [line], { ...total, cuitReceptor: '20111111112' }).expect(201);
+    await load(605, [line], { ...total, cuitReceptor: own }).expect(201);
+    await load(606, [line], total).expect(201);
+    // The mark goes to the notes, apart from the reason of a difference in the amount.
+    expect(await doc(604)).toMatchObject({
+      notas: 'A nombre de otro CUIT (20111111112)',
+      motivo: 'IVA',
+    });
+    expect([(await doc(605)).notas, (await doc(606)).notas]).toEqual([null, null]);
+  });
 });

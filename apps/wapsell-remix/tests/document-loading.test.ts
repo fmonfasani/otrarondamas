@@ -446,3 +446,43 @@ describe('the date read from the photo', () => {
     expect(headerFromReading({ ...today, numero: '0001-00000001' }, reading).fecha).toBe('2026-12-28');
   });
 });
+
+describe('plan v2 stage A — a document made out to someone else', () => {
+  const qrOf = (receptor: QrReading['receptor']): QrReading => ({
+    encabezado: {
+      cuit: '30712345674',
+      fecha: '2026-12-07',
+      puntoVenta: 8,
+      numero: 475318,
+      tipo: 'FACTURA',
+      letra: 'B',
+      importe: 14794.96,
+      cae: '86496306037650',
+      receptorDocumento: '20111111112',
+    },
+    receptor,
+    proveedor: { id: 'prov-1', nombre: 'Delinter', activo: true },
+    repetido: null,
+  });
+  const lines = [line(1, { productoId: 'p1', cantidad: '1', costo: '100' })];
+
+  it('asks before loading it, then sends the receiver with the note', () => {
+    const read = headerFromQr(header, qrOf('OTRO'));
+    expect(read).toMatchObject({ cuitTercero: '20111111112', terceroConfirmado: false });
+    const asked = loadBodyFrom({ ...read, importe: '100' }, lines, () => false);
+    expect(asked).toMatchObject({ ok: false, message: expect.stringContaining('20111111112') });
+    const sent = loadBodyFrom({ ...read, importe: '100', terceroConfirmado: true }, lines, () => false);
+    if (!sent.ok) throw new Error(sent.message);
+    expect(sent.body).toMatchObject({ cuitReceptor: '20111111112' });
+  });
+
+  it('says nothing for the Business’s own CUIT or without one to compare', () => {
+    for (const status of ['NEGOCIO', 'SIN_DATO', undefined] as const) {
+      const read = headerFromQr(header, qrOf(status));
+      expect(read.cuitTercero).toBe('');
+      const sent = loadBodyFrom({ ...read, importe: '100' }, lines, () => false);
+      if (!sent.ok) throw new Error(sent.message);
+      expect(sent.body).not.toHaveProperty('cuitReceptor');
+    }
+  });
+});
