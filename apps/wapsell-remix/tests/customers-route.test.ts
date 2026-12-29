@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
-import { action, customerAbilities, customerBody, loader } from '../app/routes/_business.panel.clientes';
+import { action, customerAbilities, customerBody, customersQuery, loader, pageOf } from '../app/routes/_business.panel.clientes';
 
 const formOf = (pairs: Array<[string, string]>) => {
   const form = new FormData();
@@ -87,7 +87,7 @@ describe('customers route', () => {
 
   it('shows only this customer orders in the card', async () => {
     api.mockImplementation(async (url) => {
-      if (url.endsWith('/clientes')) return ok([{ id: 'c-1', nombre: 'Ana' }]);
+      if (url.includes('/clientes?')) return ok({ clientes: [{ id: 'c-1', nombre: 'Ana' }], total: 1, pagina: 1, porPagina: 10 });
       if (url.endsWith('/clientes/c-1')) return ok({ id: 'c-1', nombre: 'Ana' });
       if (url.endsWith('/pedidos'))
         return ok([

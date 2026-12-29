@@ -9,7 +9,6 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { CatalogStructureService } from './catalog-structure.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -86,7 +85,6 @@ export class CatalogHierarchyController {
    * so products can be created right away. Same guards as product creation.
    */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('categorias')
   async createCategory(@Body() dto: CreateCategoryDto, @CurrentUser() user: AuthenticatedUser) {
@@ -100,7 +98,6 @@ export class CatalogHierarchyController {
 
   /** OR-B4-028 — a subcategory (Subfamilia) inside a category of the actor's company. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('categorias/:familiaId/subcategorias')
   async createSubcategory(
@@ -119,7 +116,6 @@ export class CatalogHierarchyController {
 
   /** F2a — rename and/or (de)activate a category of the actor's company. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Patch('categorias/:familiaId')
   async updateCategory(
@@ -139,7 +135,6 @@ export class CatalogHierarchyController {
 
   /** F2a — rename, (de)activate and/or move a subcategory to another category. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Patch('subcategorias/:subfamiliaId')
   async updateSubcategory(
@@ -159,7 +154,6 @@ export class CatalogHierarchyController {
 
   /** F2a — move products (all, or the listed ones) of a subcategory to another one. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('subcategorias/:subfamiliaId/mover-productos')
   async moveProducts(
@@ -180,7 +174,6 @@ export class CatalogHierarchyController {
 
   /** F1d — one place up or down in the manual order of categories. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('categorias/:familiaId/orden')
   async moveCategory(
@@ -201,7 +194,6 @@ export class CatalogHierarchyController {
 
   /** F1d — one place up or down among the subcategories of its category. */
   @UseGuards(ApprovedDossierGuard)
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('subcategorias/:subfamiliaId/orden')
   async moveSubcategory(

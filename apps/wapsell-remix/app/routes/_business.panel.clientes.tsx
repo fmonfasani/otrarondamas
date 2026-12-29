@@ -17,7 +17,7 @@ import {
 import { Crown, Eye, MessagesSquare, Plus, Repeat, Store, UserPlus, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { initials } from '~/components/panel/AppShell';
-import { inPeriod, paginate } from '~/utils/panel-list';
+import type { Page } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
@@ -70,24 +70,6 @@ const LEVEL_FILTERS = [
   { value: 'MAYORISTA', label: 'Mayoristas' },
 ];
 
-/** The cards: how many customers, new in 30 days, frequent, VIP and wholesale. */
-export function customerKpis(customers: ReadonlyArray<Pick<Customer, 'nivel' | 'esMayorista' | 'createdAt'>>, now = new Date()) {
-  return {
-    total: customers.length,
-    recent: customers.filter((c) => !Number.isNaN(Date.parse(c.createdAt)) && inPeriod(c.createdAt, '30d', now)).length,
-    frequent: customers.filter((c) => c.nivel === 'FRECUENTE').length,
-    vip: customers.filter((c) => c.nivel === 'VIP').length,
-    wholesale: customers.filter((c) => c.esMayorista).length,
-  };
-}
-
-/** Whether a customer matches the level filter (wholesale is its own filter). */
-export function matchesLevel(c: Pick<Customer, 'nivel' | 'esMayorista'>, level: string): boolean {
-  if (!level) return true;
-  if (level === 'MAYORISTA') return Boolean(c.esMayorista);
-  return (c.nivel ?? 'NUEVO') === level;
-}
-
 export const LEVELS: Record<string, { label: string; tone: string }> = {
   NUEVO: { label: 'Nuevo', tone: 'muted' },
   FRECUENTE: { label: 'Frecuente', tone: 'secondary' },
@@ -132,6 +114,50 @@ export function customerBody(
   return { ok: true, body };
 }
 
+/** SSD-CUS-001 D-CUS-09 A: the API pages the list; the screen shows 10 customers a page. */
+export const PAGE_SIZE = 10;
+
+interface CustomerPage {
+  clientes: Customer[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
+
+interface CustomerSummary {
+  total: number;
+  recientes: number;
+  frecuentes: number;
+  vip: number;
+  mayoristas: number;
+}
+
+/** The API query for one page of the list, from the page URL. */
+export function customersQuery(query: string, nivel: string, page: number): string {
+  const params = new URLSearchParams({ pagina: String(page), porPagina: String(PAGE_SIZE) });
+  if (query) params.set('search', query);
+  if (nivel) params.set('nivel', nivel);
+  return `/clientes?${params}`;
+}
+
+/** The panel's page shape, from the API's page and total. */
+export function pageOf<T>(rows: T[], total: number, page: number): Page<T> {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  return { rows, page, pages, total, from, to: total === 0 ? 0 : Math.min(total, from + rows.length - 1) };
+}
+
+/** The cards, from GET /clientes/resumen. */
+export function kpisOf(summary: CustomerSummary | null) {
+  return {
+    total: summary?.total ?? 0,
+    recent: summary?.recientes ?? 0,
+    frequent: summary?.frecuentes ?? 0,
+    vip: summary?.vip ?? 0,
+    wholesale: summary?.mayoristas ?? 0,
+  };
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const url = new URL(request.url);
@@ -145,11 +171,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // SPEC-ACC-001 D-ACC-04 A: what the customer owes (null when the role does not see it).
     selectedId ? settle(apiRequest<CustomerDebt>(token, `/clientes/${encodeURIComponent(selectedId)}/deuda`)) : null,
   ]);
-  const all = customers ?? [];
+  let result = firstPage;
+  // A page past the end (the list got shorter): show the last one.
+  const last = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
+  if (result && page > last) {
+    page = last;
+    result = await settle(apiRequest<CustomerPage>(token, customersQuery(query, nivel, page)));
+  }
   return data({
-    available: customers !== null,
-    kpis: customerKpis(all),
-    page: paginate(all.filter((c) => matchesLevel(c, nivel)), url.searchParams.get('pagina')),
+    available: result !== null,
+    kpis: kpisOf(summary),
+    page: pageOf(result?.clientes ?? [], result?.total ?? 0, page),
     nivel,
     selected,
     selectedId,

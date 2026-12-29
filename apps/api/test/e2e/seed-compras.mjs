@@ -32,11 +32,7 @@ try {
     }),
   );
   const businessId = made.businessId;
-  // The legacy guards (AUTHZ_ENGINE_MODE=shadow) read these; the canonical matrix reads the role.
-  for (const nombre of ['compras.gestionar', 'compras.ver', 'productos.gestionar']) {
-    const permiso = await prisma.permiso.upsert({ where: { nombre }, update: {}, create: { nombre }, select: { id: true } });
-    await prisma.usuarioPermiso.create({ data: { businessId, usuarioId: made.usuarioId, permisoId: permiso.id } });
-  }
+  // The role matrix decides (#161): the Owner role is all the seed needs.
   const family = await prisma.familia.create({ data: { businessId, nombre: 'Bebidas', prefijo: 'BEB' } });
   const subfamily = await prisma.subfamilia.create({
     data: { businessId, familiaId: family.id, nombre: 'Aperitivos', prefijo: 'APE' },

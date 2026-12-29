@@ -7,7 +7,6 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import {
   deleteUsuarioPermissionsForCompanies,
   seedUsuarioPermissions,
-  AUTHZ_ENFORCE,
   NO_STAFF_ROLE,
   withUsuarioRole,
 } from './helpers/usuario-permissions.fixture';
@@ -485,12 +484,8 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
           .set('Authorization', `Bearer ${tokenFor(legacyUserNoPerms.id, companyA.id, [])}`)
           .send({ motivo: 'Testing forbidden' })
           .expect(403);
-      // Enforce mode (OR-B4-026): the role decides — one without staff permissions.
-      if (AUTHZ_ENFORCE) {
-        await withUsuarioRole(prisma, legacyUserNoPerms.id, NO_STAFF_ROLE, attempt);
-      } else {
-        await attempt();
-      }
+      // The role decides (#161) — one without staff permissions.
+      await withUsuarioRole(prisma, legacyUserNoPerms.id, NO_STAFF_ROLE, attempt);
     });
 
     it('P2-3-006: EN_PREPARACION can still be cancelled: the stock has not left (OR-B4-049)', async () => {

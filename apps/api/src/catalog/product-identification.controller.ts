@@ -13,7 +13,6 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
@@ -75,7 +74,6 @@ export class ProductIdentificationController {
     return this.identification.detail(await this.companyOf(user), productoId);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('productos/:productoId/qr')
   @HttpCode(HttpStatus.OK)
@@ -86,7 +84,6 @@ export class ProductIdentificationController {
     return this.identification.generateQr(await this.companyOf(user), productoId, user.id);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('productos/:productoId/identificadores')
   @HttpCode(HttpStatus.CREATED)
@@ -98,7 +95,6 @@ export class ProductIdentificationController {
     return this.identification.addIdentifier(await this.companyOf(user), productoId, dto, user.id);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('productos/:productoId/identificadores/:identificadorId/desactivar')
   @HttpCode(HttpStatus.OK)
@@ -122,7 +118,6 @@ export class ProductIdentificationController {
     return this.identification.resolve(await this.companyOf(user), dto.codigo);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('etiquetas/impresiones')
   @HttpCode(HttpStatus.CREATED)
@@ -149,7 +144,6 @@ export class ProductIdentificationController {
     return this.labels.get(await this.companyOf(user), trabajoId);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('etiquetas/impresiones/:trabajoId/resultado')
   @HttpCode(HttpStatus.OK)
@@ -161,7 +155,6 @@ export class ProductIdentificationController {
     return this.labels.report(await this.companyOf(user), trabajoId, dto);
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post('etiquetas/impresiones/:trabajoId/reintentar')
   @HttpCode(HttpStatus.OK)

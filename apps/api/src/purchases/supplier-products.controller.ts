@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -45,7 +44,6 @@ export class SupplierProductsController {
     return this.supplierProducts.list(await this.companyOf(user), id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Put('proveedores/:id/productos/:productoId')
   async save(
@@ -57,7 +55,6 @@ export class SupplierProductsController {
     return this.supplierProducts.save(await this.companyOf(user), id, productoId, dto);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Delete('proveedores/:id/productos/:productoId')
   async remove(
@@ -81,7 +78,6 @@ export class SupplierProductsController {
     return this.supplierProducts.suggestion(await this.companyOf(user));
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('sugerencia-compra/orden')
   async draft(@Body() dto: DraftFromSuggestionDto, @CurrentUser() user: AuthenticatedUser) {

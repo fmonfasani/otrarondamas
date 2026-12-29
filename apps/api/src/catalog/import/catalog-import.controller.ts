@@ -17,7 +17,6 @@ import 'multer';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { BusinessContextService } from '../../business-context/business-context.service';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
@@ -37,7 +36,6 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 @ApiBearerAuth()
 @Controller('catalogo/importaciones')
 @UseGuards(ApprovedDossierGuard)
-@RequirePermission('productos.gestionar')
 @CanonicalPermission(['CATALOG_MANAGE', 'PRICING_CHANGE'])
 export class CatalogImportController {
   constructor(

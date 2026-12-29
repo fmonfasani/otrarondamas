@@ -16,7 +16,6 @@
     "auth/auth.google.service.ts",
     "auth/auth.service.ts",
     "auth/comprador/comprador.service.ts",
-    "auth/guards/authorization.guard.ts",
     "auth/guards/permissions.guard.ts",
     "auth/mfa/mfa-policy.service.ts",
     "auth/mfa/mfa.controller.ts",

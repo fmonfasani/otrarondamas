@@ -21,7 +21,6 @@ import 'multer';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -94,7 +93,6 @@ export class SupplierDocumentsController {
   }
 
   /** DOC-V02 (D-DOC-05): the header from the ARCA QR, its supplier and whether it was loaded. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/documentos/qr')
   @HttpCode(HttpStatus.OK)
@@ -103,7 +101,6 @@ export class SupplierDocumentsController {
   }
 
   /** DOC-V03 (D-DOC-06): each line's product, by supplier code, barcode or name suggestion. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos/emparejar')
   @HttpCode(HttpStatus.OK)
@@ -123,7 +120,6 @@ export class SupplierDocumentsController {
    * D-DOC-05: the whole document from its photos, without choosing the supplier first (the ARCA QR
    * is not always readable): header, supplier by the issuer's CUIT, and lines.
    */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/documentos/leer')
   @HttpCode(HttpStatus.OK)
@@ -139,7 +135,6 @@ export class SupplierDocumentsController {
     return this.reading.read(await this.companyOf(user), user.id, null, files);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos/leer')
   @HttpCode(HttpStatus.OK)
@@ -164,7 +159,6 @@ export class SupplierDocumentsController {
   }
 
   /** D-DOC-11: maps a combo code once to its components (same code: replaces them). */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/combos')
   @HttpCode(HttpStatus.OK)
@@ -176,7 +170,6 @@ export class SupplierDocumentsController {
     return this.combos.save(await this.companyOf(user), user.id, id, dto);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Delete('proveedores/:id/combos/:comboId')
   async removeCombo(
@@ -198,7 +191,6 @@ export class SupplierDocumentsController {
   }
 
   /** DOC-V06: set it by hand, or `null` so the next confirmed load learns it again. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Put('proveedores/:id/formato')
   async setQuantityFormat(
@@ -216,7 +208,6 @@ export class SupplierDocumentsController {
   }
 
   /** DOC-V03 «Confirmar» (E1): order, reception, supplier codes and document in one step. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos/cargar')
   @HttpCode(HttpStatus.CREATED)
@@ -246,7 +237,6 @@ export class SupplierDocumentsController {
     return this.documents.listForSupplier(await this.companyOf(user), id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos')
   @HttpCode(HttpStatus.CREATED)
@@ -270,7 +260,6 @@ export class SupplierDocumentsController {
   }
 
   /** Adds a sheet (JPG, PNG, WebP or PDF, up to 10 MB, up to 5 per document). */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/documentos/:documentoId/hojas')
   // A little above the limit, so a slightly bigger file gets the Business's own message.

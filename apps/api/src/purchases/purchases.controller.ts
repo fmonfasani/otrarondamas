@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -57,7 +56,6 @@ export class PurchasesController {
     return this.purchasesService.listSuppliers(await this.resolveCompanyIdFromContext(user));
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores')
   async createSupplier(@Body() dto: CreateSupplierDto, @CurrentUser() user: AuthenticatedUser) {
@@ -68,7 +66,6 @@ export class PurchasesController {
     );
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Patch('proveedores/:id')
   async updateSupplier(
@@ -85,7 +82,6 @@ export class PurchasesController {
   }
 
   /** D-PROC-15 / BR-PROC-005: soft delete, with its reason. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/baja')
   @HttpCode(HttpStatus.OK)
@@ -103,7 +99,6 @@ export class PurchasesController {
   }
 
   /** D-PROC-15: back to active. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('proveedores/:id/reactivar')
   @HttpCode(HttpStatus.OK)
@@ -127,7 +122,6 @@ export class PurchasesController {
     return this.purchasesService.getPurchase(await this.resolveCompanyIdFromContext(user), id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras')
   async createPurchase(@Body() dto: CreatePurchaseDto, @CurrentUser() user: AuthenticatedUser) {
@@ -138,7 +132,6 @@ export class PurchasesController {
     );
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/emitir')
   @HttpCode(HttpStatus.OK)
@@ -151,7 +144,6 @@ export class PurchasesController {
   }
 
   /** D-PROC-09 / BR-PROC-016: corrects a draft; `items` replaces every line. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Patch('compras/:id')
   async updatePurchase(
@@ -168,7 +160,6 @@ export class PurchasesController {
   }
 
   /** D-PROC-09 / BR-PROC-017: a draft or an issued order with nothing received. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/cancelar')
   @HttpCode(HttpStatus.OK)
@@ -186,7 +177,6 @@ export class PurchasesController {
   }
 
   /** D-PROC-09 / BR-PROC-018: a partly received order whose rest is no longer expected. */
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/cerrar')
   @HttpCode(HttpStatus.OK)
@@ -203,7 +193,6 @@ export class PurchasesController {
     );
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/recepciones')
   @HttpCode(HttpStatus.CREATED)
@@ -226,7 +215,6 @@ export class PurchasesController {
     return this.purchasesService.listPayments(await this.resolveCompanyIdFromContext(user), id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/pagos')
   @HttpCode(HttpStatus.CREATED)
@@ -249,7 +237,6 @@ export class PurchasesController {
     return this.purchasesService.listReturns(await this.resolveCompanyIdFromContext(user), id);
   }
 
-  @RequirePermission('compras.gestionar')
   @CanonicalPermission('PURCHASES_MANAGE')
   @Post('compras/:id/devoluciones')
   @HttpCode(HttpStatus.CREATED)

@@ -9,7 +9,6 @@ import {
   replaceUsuarioPermissions,
   seedUsuarioPermissions,
   withRevokedUsuarioPermissions,
-  AUTHZ_ENFORCE,
   NO_STAFF_ROLE,
   withUsuarioRole,
 } from './helpers/usuario-permissions.fixture';
@@ -842,13 +841,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         .set('Authorization', vendedor)
         .expect(200);
       expect(settings.body).toEqual({ topeDescuentoManual: 10 });
-      if (AUTHZ_ENFORCE) {
-        await request(BASE)
-          .put('/ventas/configuracion')
-          .set('Authorization', vendedor)
-          .send({ topeDescuentoManual: 90 })
-          .expect(403);
-      }
+      await request(BASE)
+        .put('/ventas/configuracion')
+        .set('Authorization', vendedor)
+        .send({ topeDescuentoManual: 90 })
+        .expect(403);
 
       // Within the cap: 5 % of the line.
       const within = await request(BASE)
@@ -910,13 +907,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       });
 
       // SALES_ADJUST (the Owner) discounts over the cap without anyone else.
-      if (AUTHZ_ENFORCE) {
-        await request(BASE)
-          .post('/ventas')
-          .set('Authorization', owner)
-          .send({ canal: 'presencial', clienteId: customerA.id, items: [line(50)] })
-          .expect(201);
-      }
+      await request(BASE)
+        .post('/ventas')
+        .set('Authorization', owner)
+        .send({ canal: 'presencial', clienteId: customerA.id, items: [line(50)] })
+        .expect(201);
     } finally {
       await request(BASE)
         .put('/ventas/configuracion')
@@ -1208,8 +1203,8 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     expect(Number(movements[0].monto)).toBe(4);
   });
 
-  // D-SAL-02 (SSD-SAL-001): void a counter sale the same day, with a reason. The seed gives the
-  // Owner ventas.anular (legacy rule, shadow); the role matrix gives SALES_CANCEL (enforce).
+  // D-SAL-02 (SSD-SAL-001): void a counter sale the same day, with a reason. The role matrix
+  // gives the Owner SALES_CANCEL (#161).
   const VOID_GRANTS = ['ventas.crear', 'ventas.ver', 'ventas.anular'];
   it('SV7-H-18e: POST /ventas/:id/anular → stock a su lote, efectivo sale de la caja, pagos cancelados, auditoría', async () => {
     const productA = await mkProduct(companyA.id, hierA);
@@ -1237,14 +1232,6 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       .expect(201);
     expect(await batchQuantity(batchA.id)).toBe(7);
 
-    // Legacy rule (shadow): without the ventas.anular grant the void is refused.
-    if (!AUTHZ_ENFORCE) {
-      await request(BASE)
-        .post(`/ventas/${sale.body.id}/anular`)
-        .set('Authorization', auth)
-        .send({ motivo: 'sin permiso' })
-        .expect(403);
-    }
     await replaceUsuarioPermissions(prisma, legacyUserA.id, VOID_GRANTS);
     try {
       await request(BASE)
@@ -1598,27 +1585,21 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         expect(await prisma.venta.count({ where: { idempotencyKey: key } })).toBe(0);
         expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(0);
 
-        // No @RequirePermission on these two: in shadow mode Membership alone is enough.
-        // In enforce mode they declare CATALOG_VIEW / PAYMENTS_VIEW (AUTH-10), which a role
-        // without staff permissions does not hold (OR-B4-006, OR-B4-026).
-        const openStatus = AUTHZ_ENFORCE ? 403 : 200;
+        // They declare CATALOG_VIEW / PAYMENTS_VIEW (AUTH-10), which a role without staff
+        // permissions does not hold (OR-B4-006).
         await request(BASE)
           .get('/ventas/productos?search=ab')
           .set('Authorization', auth)
-          .expect(openStatus);
-        await request(BASE)
-          .get(`/ventas/${saleA.id}/pagos`)
-          .set('Authorization', auth)
-          .expect(openStatus);
+          .expect(403);
+        await request(BASE).get(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).expect(403);
       },
     );
   });
 
-  it('SV7-H-22 (enforce): el rol en la base de datos, no el JWT, determina acceso de lectura', async () => {
-    if (!AUTHZ_ENFORCE) return; // shadow mode: the legacy variant below
+  it('SV7-H-22: el rol en la base de datos, no el JWT, determina acceso de lectura', async () => {
     const productA = await mkProduct(companyA.id, hierA);
     const saleA = await mkSale(companyA.id, legacyUserA.id, productA.id);
-    // The JWT claims ventas.ver; the database role decides (OR-B4-026).
+    // The JWT claims ventas.ver; the database role decides (#161).
     const auth = bearer(legacyUserA.id, companyA.id, ['ventas.ver']);
     const reads = ['/ventas', `/ventas/${saleA.id}`, `/ventas/${saleA.id}/comprobante`];
 
@@ -1633,35 +1614,6 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         await request(BASE).get(path).set('Authorization', auth).expect(200);
       }
     });
-  });
-
-  it('SV7-H-22 (ventas.ver): la base de datos, no el JWT, determina acceso de lectura', async () => {
-    // Legacy rule (per-user assignments); in enforce mode the role decides (variant above).
-    if (AUTHZ_ENFORCE) return;
-    await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear']);
-    const productA = await mkProduct(companyA.id, hierA);
-    const saleA = await mkSale(companyA.id, legacyUserA.id, productA.id);
-    const seededOnly = bearer(legacyUserA.id, companyA.id, ['ventas.crear']);
-    const withView = bearer(legacyUserA.id, companyA.id, ['ventas.ver']);
-
-    // Seed catalog / AUTH-001 only carry ventas.crear and ventas.anular, so a
-    // seeded user cannot read sales. NOT fixed here (SAL-007-04).
-    await request(BASE).get('/ventas').set('Authorization', seededOnly).expect(403);
-    await request(BASE).get(`/ventas/${saleA.id}`).set('Authorization', seededOnly).expect(403);
-    await request(BASE)
-      .get(`/ventas/${saleA.id}/comprobante`)
-      .set('Authorization', seededOnly)
-      .expect(403);
-
-    // The DB grant, not the JWT claim, enables sales reads.
-    await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.ver']);
-    await request(BASE).get('/ventas').set('Authorization', withView).expect(200);
-    await request(BASE).get(`/ventas/${saleA.id}`).set('Authorization', withView).expect(200);
-    await request(BASE)
-      .get(`/ventas/${saleA.id}/comprobante`)
-      .set('Authorization', withView)
-      .expect(200);
-    await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear', 'ventas.ver']);
   });
 
   // ------------------------------------------------------------------ J1

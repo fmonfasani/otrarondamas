@@ -1,18 +1,13 @@
-import { Controller, Get, UseGuards, Query, BadRequestException } from '@nestjs/common';
-import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
-import { AuthorizationGuard } from '../../auth/guards/authorization.guard';
-import { Authorize } from '../../auth/decorators/authorize.decorator';
+import { Controller, Get, Query, BadRequestException } from '@nestjs/common';
 import { ExtractBusinessContext } from '../../business-context/extract-business-context.decorator';
 import { AnalyticsDashboardService } from '../services/analytics-dashboard.service';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
 
 @Controller('admin/dashboard')
-@UseGuards(JwtAuthGuard, AuthorizationGuard)
 export class DashboardController {
   constructor(private readonly analyticsService: AnalyticsDashboardService) {}
 
   @Get('kpis')
-  @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
   async getDashboardKPIs(
     @ExtractBusinessContext() businessId: string,
@@ -26,7 +21,6 @@ export class DashboardController {
   }
 
   @Get('trends')
-  @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
   async getTrendChart(
     @ExtractBusinessContext() businessId: string,
@@ -43,7 +37,6 @@ export class DashboardController {
   }
 
   @Get('top-products')
-  @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
   async getTopProducts(
     @ExtractBusinessContext() businessId: string,
@@ -61,7 +54,6 @@ export class DashboardController {
   }
 
   @Get('channel-breakdown')
-  @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
   async getChannelBreakdown(
     @ExtractBusinessContext() businessId: string,
@@ -74,7 +66,6 @@ export class DashboardController {
   }
 
   @Get('geographic-breakdown')
-  @Authorize('dashboard.view')
   @CanonicalPermission('REPORTS_VIEW')
   async getGeographicBreakdown(
     @ExtractBusinessContext() businessId: string,

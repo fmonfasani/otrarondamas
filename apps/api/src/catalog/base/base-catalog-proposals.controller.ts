@@ -11,7 +11,6 @@ import {
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
-import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 import { BusinessContextService } from '../../business-context/business-context.service';
 import { PlatformAdminGuard } from '../../platform-admin/platform-admin.guard';
 import {
@@ -42,7 +41,6 @@ export class BaseCatalogProposalsController {
     return this.proposals.mine(await this.companyOf(user));
   }
 
-  @RequirePermission('productos.gestionar')
   @CanonicalPermission('CATALOG_MANAGE')
   @Post()
   async propose(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateBaseProposalDto) {

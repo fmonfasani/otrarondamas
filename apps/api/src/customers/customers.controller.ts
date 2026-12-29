@@ -11,11 +11,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CustomersService } from './customers.service';
+import {
+  CUSTOMER_LEVEL_FILTERS,
+  type CustomerLevelFilter,
+  CustomersService,
+} from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
@@ -28,7 +31,7 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 /**
  * Phase 1 of the Loyalty roadmap: minimal Cliente CRUD.
  *
- * GET without @RequirePermission — same criterion as catalog.controller.ts
+ * GET without a staff permission — same criterion as catalog.controller.ts
  * and purchases.controller.ts (listSuppliers): any logged-in seller can
  * search/view a customer to associate them to a sale (Phase 2 of the
  * roadmap), just as they can already search products. Mutations
@@ -86,14 +89,19 @@ export class CustomersController {
     @Query('search') search?: string,
     @Query('pagina') page?: string,
     @Query('porPagina') pageSize?: string,
+    @Query('nivel') level?: string,
   ) {
     const companyId = await this.contextCompanyId(user);
     if (page === undefined) return this.customersService.list(companyId, search);
+    if (level && !CUSTOMER_LEVEL_FILTERS.includes(level as CustomerLevelFilter)) {
+      throw new BadRequestException(`nivel tiene que ser ${CUSTOMER_LEVEL_FILTERS.join(', ')}`);
+    }
     return this.customersService.listPage(
       companyId,
       search,
       wholeNumber(page, 1, 100000, 'pagina'),
       pageSize === undefined ? 25 : wholeNumber(pageSize, 1, 100, 'porPagina'),
+      (level || undefined) as CustomerLevelFilter | undefined,
     );
   }
 
@@ -127,7 +135,6 @@ export class CustomersController {
     }
   }
 
-  @RequirePermission('clientes.gestionar')
   @CanonicalPermission(CUSTOMER_WRITE)
   @Post()
   async create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthenticatedUser) {
@@ -135,7 +142,6 @@ export class CustomersController {
     return this.customersService.create(await this.contextCompanyId(user), dto, user.id);
   }
 
-  @RequirePermission('clientes.gestionar')
   @CanonicalPermission(CUSTOMER_WRITE)
   @Patch(':id')
   async update(

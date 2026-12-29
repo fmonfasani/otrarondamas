@@ -7,10 +7,9 @@ import {
 } from './canonical-permissions';
 
 /**
- * Stage 3 of the Authorization spec (§5.3, #161 / #168): every endpoint protected by a
- * legacy `@RequirePermission` / `@Authorize` also declares the exact canonical permission
- * it needs. The canonical engine (authoritative since OR-B4-026) uses this declaration instead of the
- * coarse legacy translation. The legacy decorators still decide.
+ * Authorization spec §5.3 (#161 / #168): every routed endpoint declares the exact canonical
+ * permission (or policy) it needs, and the single engine decides with it (AUTH-10: an endpoint
+ * without a declaration fails closed). Since stage 5 there is no other authorization decorator.
  */
 export const CANONICAL_PERMISSION_KEY = 'canonicalPermission';
 
@@ -53,8 +52,8 @@ export const CanonicalPermission = (requirement: CanonicalRequirement) =>
   SetMetadata(CANONICAL_PERMISSION_KEY, requirement);
 
 /**
- * Reads the handler's (or else the controller's) declaration. Never throws: the shadow
- * engine must not be able to break a request.
+ * Reads the handler's (or else the controller's) declaration. Never throws: an unreadable
+ * declaration counts as none, which fails closed.
  */
 export function readCanonicalRequirement(context: {
   getHandler: () => unknown;

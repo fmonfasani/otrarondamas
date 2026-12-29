@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from '../auth.types';
 /**
  * SMS Authentication Guard.
  *
- * Simpler than AuthorizationGuard: just checks that:
+ * Simpler than PermissionsGuard: just checks that:
  * 1. Request has a valid JWT token (populated by JwtAuthGuard upstream)
  * 2. User is authenticated (request.user exists)
  * 3. No capability check (SMS endpoints have per-operation authorization)
