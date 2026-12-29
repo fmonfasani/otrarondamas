@@ -1,14 +1,16 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
 import { useState } from 'react';
+import { MailAttachments } from '~/components/platform/MailAttachments';
 import { MailEditor } from '~/components/platform/MailEditor';
 import { SendButtons, UndoSendBanner } from '~/components/platform/MailSendControls';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
+import { KeptDraftError, TOO_BIG, readMailForm, saveMail } from '~/services/platform-mail.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { addressList, afterSend, authenticityWarning, recipientsText, sendChoice, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
+import { addressList, afterSend, authenticityWarning, filesProblem, formText, pickedFiles, recipientsText, sendChoice, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -24,23 +26,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const form = await request.formData();
+  const form = await readMailForm(request);
+  if (!form) return data({ ok: false, message: TOO_BIG }, { status: 413 });
   const id = encodeURIComponent(params.id ?? '');
   const intent = form.get('intent');
   if (intent === 'responder') {
-    const html = String(form.get('html') ?? '').trim();
+    const html = formText(form, 'html').trim();
     const choice = sendChoice(form);
     if ('error' in choice) return data({ ok: false, message: choice.error }, { status: 400 });
     if (!html && choice.modo !== 'borrador') return data({ ok: false, message: 'Escribí la respuesta.' }, { status: 400 });
+    const add = pickedFiles(form);
+    const tooMany = filesProblem(add, []);
+    if (tooMany) return data({ ok: false, message: tooMany }, { status: 400 });
     const inbox = `/${params.lang ?? 'es'}/platform-admin/correo`;
     try {
-      const saved = await apiRequest<{ id: string; programadoPara: string | null }>(token, `/platform-admin/correo/mensajes/${id}/responder`, {
-        method: 'POST',
-        body: JSON.stringify({ html, cco: addressList(String(form.get('cco') ?? '')), todos: form.get('todos') === 'on', ...choice }),
-      });
+      const body = { html, cco: addressList(formText(form, 'cco')), todos: form.get('todos') === 'on' };
+      const saved = await saveMail(token, { draftId: null, createPath: `/platform-admin/correo/mensajes/${id}/responder` }, body, choice, { add, remove: [] });
       // Sent: stay in the thread with «Deshacer»; kept or scheduled: to its folder.
       return redirect(afterSend(choice.modo === 'enviar' ? `${inbox}/${id}` : inbox, saved, choice.modo));
     } catch (error) {
+      if (error instanceof KeptDraftError) return data({ ok: false, message: `${error.message} La respuesta quedó en Borradores.` }, { status: error.status });
       if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
       throw error;
     }
@@ -67,6 +72,7 @@ export default function PlatformMailThread() {
   const archived = thread.mensajes.some((mail) => mail.archivadoEn);
   const subject = thread.mensajes[thread.mensajes.length - 1]?.asunto || '(sin asunto)';
   const failed = useActionData<typeof action>();
+  const [params] = useSearchParams();
   const last = thread.mensajes[thread.mensajes.length - 1];
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
@@ -83,6 +89,11 @@ export default function PlatformMailThread() {
           </button>
         </Form>
       </div>
+      {params.get('reenvio') === 'fallo' ? (
+        <p role="alert" className="text-[color:var(--status-danger-strong)]">
+          No se pudo reenviar ese correo. Probá de nuevo.
+        </p>
+      ) : null}
       {failed && !failed.ok ? (
         <p role="alert" className="text-[color:var(--status-danger-strong)]">
           {failed.message}
@@ -107,7 +118,7 @@ function ReplyForm({ thread, last, busy }: Readonly<{ thread: Thread; last: Mail
   // which can be cut like any other text.
   const startWith = startingBody(thread.buzon?.firma, quotedMail(last, formatDateTime(last.recibidoEn)));
   return (
-    <Form method="post" className={`${card} grid gap-3`} aria-labelledby="responder">
+    <Form method="post" encType="multipart/form-data" className={`${card} grid gap-3`} aria-labelledby="responder">
       <h2 id="responder" className="text-base font-semibold">
         Responder
       </h2>
@@ -122,6 +133,7 @@ function ReplyForm({ thread, last, busy }: Readonly<{ thread: Thread; last: Mail
         <span>CCO (opcional: copia oculta, los demás no la ven)</span>
         <input name="cco" maxLength={2000} className="rounded-xl border border-[color:var(--border-default)] px-3 py-2" />
       </label>
+      <MailAttachments />
       <p className={soft}>Sale desde {thread.buzon?.direccion}.</p>
       <SendButtons busy={busy} />
     </Form>
@@ -157,6 +169,11 @@ function MailCard({ mail }: Readonly<{ mail: Mail }>) {
         </button>
       ) : null}
       {mail.html && !asText ? <p className="text-xs text-[color:var(--text-secondary)]">Las imágenes de afuera del correo no se cargan, para que nadie sepa cuándo lo abriste.</p> : null}
+      <Form method="post" action={`/${lang}/platform-admin/correo/reenviar/${encodeURIComponent(mail.id)}`} className="justify-self-start">
+        <button type="submit" className="text-sm underline">
+          Reenviar
+        </button>
+      </Form>
       {mail.adjuntos.length ? (
         <ul className="grid gap-1 text-sm" aria-label="Adjuntos">
           {mail.adjuntos.map((file) => (

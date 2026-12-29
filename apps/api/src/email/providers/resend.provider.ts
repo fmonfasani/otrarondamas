@@ -62,6 +62,7 @@ export class ResendProvider implements IEmailProvider {
         ...(options.bcc?.length ? { bcc: options.bcc } : {}),
         ...(options.text ? { text: options.text } : {}),
         ...(options.headers ? { headers: options.headers } : {}),
+        ...(options.attachments?.length ? { attachments: options.attachments } : {}),
       });
 
       if (response.error) {

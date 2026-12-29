@@ -18,6 +18,8 @@ export interface SendEmailOptions {
   bcc?: string[];
   text?: string;
   headers?: Record<string, string>;
+  /** SSD-MAIL-001 v0.6: files sent with the mail. */
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }
 
 export interface EmailProviderResponse {

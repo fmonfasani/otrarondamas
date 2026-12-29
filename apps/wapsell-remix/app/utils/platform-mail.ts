@@ -34,7 +34,35 @@ export type Draft = {
   respuesta: boolean;
   programadoPara: string | null;
   errorMensaje: string | null;
+  /** v0.6: the files kept with the draft. */
+  adjuntos: DraftFile[];
 };
+
+export type DraftFile = { id: string; nombre: string; tamano: number };
+
+/** SSD-MAIL-001 v0.6 — files sent with a mail (the API checks them again). */
+export const OUTGOING_FILES_MAX = 10;
+export const OUTGOING_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const OUTGOING_TOTAL_MAX_BYTES = 20 * 1024 * 1024;
+
+/** The files picked in a form: an empty picker still sends one nameless, empty file. */
+export function pickedFiles(form: FormData, name = 'adjuntos'): File[] {
+  return form.getAll(name).filter((value): value is File => value instanceof File && value.size > 0 && value.name !== '');
+}
+
+/** The kept files ticked to take out. */
+export function filesToRemove(form: FormData): string[] {
+  return form.getAll('quitar').filter((value): value is string => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value));
+}
+
+/** Why the picked files cannot go, before they travel to the API; null when they can. */
+export function filesProblem(picked: { size: number }[], kept: DraftFile[]): string | null {
+  if (picked.length + kept.length > OUTGOING_FILES_MAX) return `Podés adjuntar ${OUTGOING_FILES_MAX} archivos como máximo.`;
+  if (picked.some((file) => file.size > OUTGOING_FILE_MAX_BYTES)) return 'Cada archivo puede pesar hasta 10 MB.';
+  const total = [...picked.map((file) => file.size), ...kept.map((file) => file.tamano)].reduce((sum, size) => sum + size, 0);
+  if (total > OUTGOING_TOTAL_MAX_BYTES) return 'Entre todos, los adjuntos no pueden pasar de 20 MB.';
+  return null;
+}
 
 export type MailAttachment = { id: string; nombre: string; tipo: string; tamano: number; inline: boolean; disponible: boolean };
 

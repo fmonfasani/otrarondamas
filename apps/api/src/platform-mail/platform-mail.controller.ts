@@ -10,8 +10,12 @@ import {
   Put,
   Query,
   Res,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import 'multer';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -30,6 +34,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { PlatformAdminGuard } from '../platform-admin/platform-admin.guard';
 import { HTML_MAX, SIGNATURE_MAX } from './platform-mail.html';
+import { OUTGOING_FILES_MAX, OUTGOING_FILE_MAX_BYTES } from './platform-mail.files';
 import { PlatformMailService, type MailFolder, type SendMode } from './platform-mail.service';
 
 const FOLDERS: readonly MailFolder[] = ['recibidos', 'enviados', 'borradores', 'programados'];
@@ -87,6 +92,16 @@ class MailBodyDto {
   enviarEn?: string;
 }
 
+/** Lets a kept draft go: send it (with the seconds to undo) or schedule it. */
+export class ReleaseDto {
+  @IsIn(['enviar', 'borrador', 'programar'])
+  modo: SendMode;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  enviarEn?: string;
+}
+
 export class ReplyDto extends MailBodyDto {
   @IsOptional()
   @IsBoolean()
@@ -138,6 +153,10 @@ export class ComposeDto extends MailBodyDto {
  *   PUT   /platform-admin/correo/borradores/:id          same body as redactar
  *   DELETE /platform-admin/correo/borradores/:id
  *   POST  /platform-admin/correo/mensajes/:id/deshacer   undo send / stop a scheduled mail
+ *   POST  /platform-admin/correo/borradores/:id/enviar   { modo, enviarEn? } the draft as kept
+ *   POST  /platform-admin/correo/borradores/:id/adjuntos multipart «adjuntos» (v0.6)
+ *   DELETE /platform-admin/correo/borradores/:id/adjuntos/:adjuntoId
+ *   POST  /platform-admin/correo/mensajes/:id/reenviar   a new draft with the mail and its files
  *
  * modo: enviar (default; it waits UNDO_SECONDS so it can be undone), borrador, programar.
  */
@@ -241,6 +260,44 @@ export class PlatformMailController {
   @Delete('borradores/:id')
   deleteDraft(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.mail.deleteDraft(admin.id, id);
+  }
+
+  @Post('borradores/:id/enviar')
+  release(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReleaseDto,
+  ) {
+    return this.mail.release(admin.id, id, dto);
+  }
+
+  /** Files over the size limit are refused by the upload itself (413). */
+  @Post('borradores/:id/adjuntos')
+  @UseInterceptors(
+    FilesInterceptor('adjuntos', OUTGOING_FILES_MAX, {
+      limits: { fileSize: OUTGOING_FILE_MAX_BYTES, files: OUTGOING_FILES_MAX },
+    }),
+  )
+  addFiles(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFiles() files: Express.Multer.File[] | undefined,
+  ) {
+    return this.mail.addFiles(admin.id, id, files ?? []);
+  }
+
+  @Delete('borradores/:id/adjuntos/:adjuntoId')
+  removeFile(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('adjuntoId', ParseUUIDPipe) adjuntoId: string,
+  ) {
+    return this.mail.removeFile(admin.id, id, adjuntoId);
+  }
+
+  @Post('mensajes/:id/reenviar')
+  forward(@CurrentUser() admin: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.mail.forward(admin.id, id);
   }
 
   /** Undo send, or stop a scheduled mail: back to Borradores. 409 when it already went. */

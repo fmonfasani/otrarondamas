@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.5 (borradores, deshacer envío, envío programado) — sucede a 0.4 |
+| Versión | 0.6 (adjuntar al enviar, reenviar) — sucede a 0.5 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -23,6 +23,7 @@
 | 0.3 | 2026-12-29 | El Owner pasa el DNS de `wapsell.com` a «Custom MX» en Namecheap (se apaga el reenvío gratuito) y aprueba recibir también en la raíz («Sí, armá la 2»): D-MAIL-02 pasa a A + C. `PLATFORM_MAIL_DOMAIN` acepta una lista; al crear un buzón se elige el dominio (§7.2) |
 | 0.4 | 2026-12-29 | El Owner pide mejores cuerpos, tipografías, firma y funciones simples de Outlook; elige el editor Tiptap. Fases en §11; esta versión implementa la fase 1 |
 | 0.5 | 2026-12-29 | El Owner pide seguir con la fase 2 («Seguir con fase 2»): borradores, deshacer envío y envío programado (§11.4) |
+| 0.6 | 2026-12-29 | El Owner pide seguir con la fase 3 («Seguir con fase 3»): adjuntar al enviar y reenviar (§11.5) |
 
 ---
 
@@ -298,7 +299,7 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 |---|---|---|
 | 1 | Editor con formato (negrita, cursiva, subrayado, tachado, color, listas, cita, enlaces, alineación), tipografías que tienen todos los clientes de correo, tamaños; firma por buzón; CCO; citar el original al responder; carpetas Recibidos, Enviados y Archivados | **Implementada en este PR** |
 | 2 | Borradores, deshacer envío (unos segundos de espera antes de salir) y envío programado, con un barrido como el de los mensajes programados (`scheduled-messages.sender.ts`) | **Implementada** (v0.5, §11.4) |
-| 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | PROPUESTO |
+| 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | **Implementada** (v0.6, §11.5) |
 | 4 | Plantillas | PROPUESTO |
 | 5 | Envíos masivos y automatizaciones | **PENDIENTE**: necesita las decisiones D-MAIL-09..11 antes de diseñarse |
 
@@ -333,6 +334,22 @@ Todo ocurre en el servidor: funciona aunque se cierre la pestaña.
 API nueva: `GET`/`PUT`/`DELETE /platform-admin/correo/borradores/:id`, `POST /platform-admin/correo/mensajes/:id/deshacer`, y `modo` (`enviar`, `borrador`, `programar`) y `enviarEn` en redactar y responder. Carpetas `borradores` y `programados`.
 
 Datos: migración EXPAND `20270104020000_correo_borradores_programados` (tres valores del enum, la columna `programadoPara`, que acepta nulo, y un índice `(estado, programadoPara)`). Rollback: borrar el índice y la columna; los valores del enum quedan sin usar.
+
+### 11.5 Fase 3: adjuntar al enviar y reenviar (EXISTENTE desde v0.6)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-022 | Un correo saliente lleva hasta 10 archivos, de hasta 10 MB cada uno y 20 MB entre todos (Resend acepta 40 MB ya codificados). No se adjuntan programas ni scripts (`exe`, `bat`, `js`, `ps1`, `sh` y parecidos) ni archivos vacíos |
+| BR-MAIL-023 | Los archivos se guardan como los recibidos (D-MAIL-05 A): en la carpeta de correo, `<id del correo>/<id del adjunto>`, con SHA-256. Sin carpeta configurada, adjuntar responde 503. El nombre se toma como lo escribió la persona, sin carpetas ni caracteres de control |
+| BR-MAIL-024 | Solo se cambian los archivos de un `BORRADOR` propio. La pantalla primero guarda el correo como borrador, después quita y agrega archivos, y recién entonces lo manda o lo programa (`POST borradores/:id/enviar`), así nunca sale a medio adjuntar. Si un archivo falla, el correo queda en Borradores y la pantalla lo dice |
+| BR-MAIL-025 | Al salir, el barrido lee los archivos guardados y los manda con el correo. Si falta alguno, no sale: vuelve a Borradores con el motivo |
+| BR-MAIL-026 | Reenviar crea un borrador nuevo (hilo nuevo, sin destinatario) desde el mismo buzón: «RV: asunto», la firma, un bloque con De, Fecha (hora de Argentina), Asunto, Para y CC, y el correo original. Copia los archivos guardados que no son imágenes del cuerpo, mientras entren en los límites; los que no entran se cuentan y la pantalla lo avisa |
+| BR-MAIL-027 | Borrar un borrador borra sus archivos. Lo que salió conserva los suyos |
+| BR-MAIL-028 | Auditoría (solo ids): `PLATFORM_MAIL_ATTACH`, `PLATFORM_MAIL_DETACH`, `PLATFORM_MAIL_FORWARD` |
+
+API nueva: `POST /platform-admin/correo/borradores/:id/adjuntos` (multipart, campo `adjuntos`), `DELETE /platform-admin/correo/borradores/:id/adjuntos/:adjuntoId`, `POST /platform-admin/correo/borradores/:id/enviar` `{ modo, enviarEn? }`, `POST /platform-admin/correo/mensajes/:id/reenviar`. `GET borradores/:id` suma `adjuntos`.
+
+Sin migración: usa `CorreoPlataformaAdjunto` tal como está. Infraestructura: `infra/nginx/platform.wapsell.com.conf` pasa `client_max_body_size` de 10m a 25m; hay que copiarlo al servidor y recargar nginx.
 
 ### 11.3 Decisiones pendientes para la fase 5 (envíos masivos)
 
