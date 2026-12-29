@@ -17,6 +17,12 @@ No cuesta nada: todo se hace con `openssl`.
 El script es `infra/platform-access/platform-access.sh`. Corre en Linux, macOS o Windows con
 Git Bash / WSL; necesita `openssl` 1.1 o 3.
 
+En **Windows**, desde Git Bash, no hace falta configurar nada: el script les pasa a openssl las
+rutas al estilo `C:/...`, y la autoridad queda en `C:\Users\<usuario>\wapsell-platform-ca`. No
+exportes `MSYS_NO_PATHCONV` en la terminal: con eso, `git clone ~/carpeta` termina en `C:\c\...`.
+Si git dejó el script con finales de línea de Windows, corregilo con
+`sed -i 's/\r$//' infra/platform-access/platform-access.sh`.
+
 ---
 
 ## 1. Crear la autoridad (una sola vez, en tu computadora)
