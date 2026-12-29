@@ -473,4 +473,46 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
     const off = await load(702, [line], { importe: 150, preciosSinIva: true }).expect(400);
     expect(off.body.code).toBe('DOCUMENT_ADJUSTMENT_REASON_REQUIRED');
   });
+
+  it('DL-14: a first invoice makes its supplier from the issuer CUIT; again, it is the same one (plan v2 stage B)', async () => {
+    // Valid CUITs of this run (a CUIT is unique among suppliers of a business, and businesses).
+    const cuitOf = (prefix: string) => {
+      const ten = `${prefix}${String(suffix).slice(-8)}`;
+      const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+      const rest = 11 - (weights.reduce((acc, w, i) => acc + w * Number(ten[i]), 0) % 11);
+      return `${ten}${rest === 11 ? 0 : rest === 10 ? 9 : rest}`;
+    };
+    const [newcomer, nameless, own] = [cuitOf('30'), cuitOf('33'), cuitOf('20')];
+    const made = await api('post', '/compras/documentos/proveedor')
+      .send({ cuit: newcomer, nombre: 'Distribuidora Nueva SRL' })
+      .expect(200);
+    // This server has no ARCA certificate: the name read on the invoice, with a warning.
+    expect(made.body).toMatchObject({
+      creado: true,
+      arca: 'unavailable',
+      proveedor: { nombre: 'Distribuidora Nueva SRL', activo: true },
+    });
+    expect(made.body.avisos).toHaveLength(1);
+    const saved = await prisma.proveedor.findFirstOrThrow({
+      where: { id: made.body.proveedor.id },
+    });
+    expect(saved).toMatchObject({ businessId: shop.id, cuit: newcomer });
+
+    const again = await api('post', '/compras/documentos/proveedor')
+      .send({ cuit: newcomer })
+      .expect(200);
+    expect(again.body).toMatchObject({ creado: false, proveedor: { id: made.body.proveedor.id } });
+
+    const noName = await api('post', '/compras/documentos/proveedor')
+      .send({ cuit: nameless })
+      .expect(400);
+    expect(noName.body.code).toBe('DOC_PROVEEDOR_SIN_NOMBRE');
+
+    await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: own } });
+    const mine = await api('post', '/compras/documentos/proveedor')
+      .send({ cuit: own, nombre: 'Yo' })
+      .expect(400);
+    expect(mine.body.code).toBe('DOC_CUIT_PROPIO');
+    await prisma.empresa.update({ where: { id: shop.id }, data: { cuit: null } });
+  });
 });

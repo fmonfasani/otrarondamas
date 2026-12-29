@@ -1,7 +1,7 @@
 # Roadmap de actualización de módulos: SSD + marco del panel
 
 **Estado:** DRAFT. Propuesta para el Owner; no aprueba nada.
-**Fecha:** 2026-12-18 · **Base medida:** `origin/main` @ `c642037b`
+**Fecha:** 2026-12-18, **remedido el 2026-12-29** · **Base medida:** `origin/main` @ `7fce67a` (la medición anterior, del 2026-12-18, fue sobre `c642037b`)
 **Complementa a:** [01-SSD-BACKLOG-ROADMAP.md](01-SSD-BACKLOG-ROADMAP.md) (backlog de 37 módulos). Este documento agrega dos cosas que el backlog no tiene:
 1. el estado de cada pantalla del panel frente al marco `panel-layout`;
 2. un orden de trabajo donde **cada módulo se especifica y enseguida se programa**.
@@ -30,43 +30,54 @@
 
 ---
 
-## 2. Resultado: especificaciones
+## 2. Resultado: especificaciones (2026-12-29)
 
-### 2.1 Ya pasaron por `ssd-modulo` (🟩)
+**Cambio desde el 2026-12-18:** los 17 SPEC que seguían en el SPEC base v0.1 pasaron por `ssd-modulo` entre el 2026-12-19 y el 2026-12-28 (PRs #614 a #632). Hoy **los 21 SPEC de dominio están 🟩**. El estado de cada decisión y de la implementación sigue en [01-SSD-BACKLOG-ROADMAP.md](01-SSD-BACKLOG-ROADMAP.md); acá solo va el tamaño de cada documento.
 
-| Módulo | Documento | Decisiones | Implementación |
+### 2.1 SPEC de dominio (todos 🟩)
+
+Columnas: líneas · vistas `XXX-Vnn` distintas · reglas `BR-` distintas · decisiones `D-` distintas · bloques Mermaid · archivos BPMN.
+
+| SPEC | Dominio | Líneas | Vistas | BR | D | Mermaid | BPMN |
+|---|---|---|---|---|---|---|---|
+| CASH-001 | Caja | 2.326 | 26 | 43 | 32 | 30 | 2 |
+| PROC-001 | Compras | 1.616 | 28 | 42 | 29 | 14 | 2 |
+| PAY-001 | Pagos | 1.295 | 8 | 33 | 31 | 19 | 2 |
+| SAL-001 | Ventas | 1.217 | 11 | 29 | 24 | 16 | 2 |
+| ORD-001 | Pedidos | 1.207 | 8 | 26 | 11 | 15 | 2 |
+| CAT-001 | Catálogo | 1.164 | 13 | 26 | 11 | 17 | 2 |
+| IAM-001 | Identidad y acceso | 1.002 | 9 | 30 | 17 | 15 | 2 |
+| MSG-001 | Mensajería | 960 | 4 | 24 | 15 | 16 | 2 |
+| FUL-001 | Entregas | 851 | 7 | 22 | 10 | 14 | 2 |
+| INV-001 | Inventario | 844 | 5 | 23 | 11 | 15 | 2 |
+| CHK-001 | Carrito y checkout | 832 | 5 | 20 | 11 | 15 | 2 |
+| CUS-001 | Clientes | 799 | 3 | 16 | 13 | 16 | 2 |
+| ORG-001 | Organización | 755 | 2 | 16 | 15 | 15 | 2 |
+| PI-001 | Process Intelligence | 727 | 4 | 11 | 14 | 15 | 2 |
+| BPM-001 | Workflow / BPM | 721 | 6 | 11 | 13 | 15 | 2 |
+| BIL-001 | Facturación | 716 | 4 | 14 | 15 | 15 | 2 |
+| RPT-001 | Reportes | 691 | 4 | 13 | 12 | 15 | 2 |
+| TEN-001 | Negocios | 657 | 4 | 11 | 11 | 15 | 2 |
+| PLT-001 | Plataforma | 636 | 4 | 9 | 11 | 15 | 2 |
+| INT-001 | Integraciones | 624 | 4 | 9 | 11 | 15 | 2 |
+| ACC-001 | Contabilidad | 617 | 4 | 9 | 16 | 15 | 2 |
+
+Los que tienen menos vistas (ORG 2, CUS 3, y 4 en ACC, BIL, INT, MSG, PI, PLT, RPT y TEN) son los candidatos a ampliar la §27 cuando se trabaje su panel.
+
+### 2.2 SSD de la Red y de iniciativas
+
+Con el esqueleto completo (40 secciones, vistas, reglas y BPMN): ATR, BST, CAT-ALTA, COL, CRE, EXP-RED, INV-QR, JOB, OFF-LOY-RED, PRF, PROC-DOC, RED-000, REP, SCM, SOC y STL. CAT-ALTA, COL, PRF y PROC-DOC tienen 1 archivo BPMN en lugar de 2.
+
+Sin el esqueleto completo:
+
+| Documento | Líneas | Qué es | Estado en el backlog 01 |
 |---|---|---|---|
-| Caja | SPEC-CASH-001 (+BPMN), 2.326 líneas | Aprobadas 2026-12-15 | En curso (#521…#581). D-CASH-13 espera el outbox D2 |
-| Ventas | SPEC-SAL-001 (+BPMN) | Decididas 2026-12-15 | En curso (#537–#560). D-SAL-11 espera D2 |
-| Pagos | SPEC-PAY-001 (+BPMN) | D-PAY-01..20 aprobadas 2026-12-17 | En curso. Faltan D-PAY-04, D-PAY-10 (migración de enum) y D-PAY-14 |
-| **Compras** | SPEC-PROC-001 (+BPMN) | **22 `D-PROC` PENDIENTES** (§37.2 del SPEC) | No arrancó contra el SSD |
-| Red: Perfiles, Colaboraciones | SSD-PRF-001, SSD-COL-001 | Aprobadas 2026-12-17 | PRF en curso; COL sin empezar |
+| SSD-IAM-002 Identidad única | 831 | 43 secciones, sin vistas numeradas ni BPMN | ↪ absorbido en SPEC-IAM-001 (propuesto en #635) |
+| SSD-IAM-003 Separación por app | 113 | Nota de diseño de 7 secciones (PRs #714, #721, #722, #741, #744, #748) | **No tiene fila** (ver §6) |
+| Adenda ORD/SAL RED-001 | 140 | Adenda de 10 secciones | ↪ absorbida (#635) |
+| WAP-INV-CV-001 Smart Inventory Vision | 607 | Iniciativa del Owner, 27 secciones | 🟨 M38 |
 
-### 2.2 Siguen en el SPEC base v0.1 (🟨): 17 módulos
-
-Todos tienen alrededor de 300 líneas y fecha 2026-12-14. No tienen vistas, reglas `BR-`, decisiones `D-`, BPMN ni Process Intelligence.
-
-| SPEC | Dominio | Se usa en |
-|---|---|---|
-| ORD-001 | Pedidos | Ambos |
-| IAM-001 | Identidad y acceso | Ambos |
-| CAT-001 | Catálogo (Mercadería) | Ambos |
-| INV-001 | Inventario | Panel |
-| MSG-001 | Mensajería | Ambos |
-| CUS-001 | Clientes | Panel |
-| FUL-001 | Entregas | Ambos |
-| ORG-001 | Organización (equipo, legajo) | Panel |
-| CHK-001 | Carrito y checkout | App Cliente |
-| PI-001 | Process Intelligence | Panel |
-| RPT-001 | Reportes | Panel |
-| BIL-001 | Facturación y fiscal | Panel |
-| PLT-001 | Plataforma (admin) | Plataforma |
-| TEN-001 | Negocios (tenancy) | Plataforma |
-| INT-001 | Integraciones | Panel |
-| BPM-001 | Workflow / BPM | Panel |
-| ACC-001 | Contabilidad | Panel |
-
----
+Partes del producto que existen y no tienen SPEC: Explorar (M41) y Ofertas y Fidelización (M42).
 
 ## 3. Resultado: pantallas del panel frente a `panel-layout`
 
@@ -76,38 +87,45 @@ Todos tienen alrededor de 300 líneas y fecha 2026-12-14. No tienen vistas, regl
 - 🟥 = fuera del marco: sin `PageHeader`, con encabezado propio.
 - ➖ = no aplica (Inicio, redirecciones, descargas o endpoints de recursos).
 
-**Hallazgo transversal:** **ninguna** pantalla usa un contenedor común de listado + detalle 7/5 (`ws-workspace`). No existe en `panel.css`. La skill ya lo registra como diferencia abierta (§9), junto con el alto del header (64 px contra 68–72 px) y los breakpoints (640/1024/1280 contra 768/1280).
+**Hallazgo transversal (2026-12-29):**
+- El contenedor común listado + detalle 7/5 **ya existe**: `.ws-workspace` en `apps/wapsell-remix/app/styles/panel.css:1436`, con el 7/5 desde 1280 px. Lo usan solo las 7 pantallas de Inventario (#734). No hay todavía un componente `Workspace` en `PageParts.tsx`: la rama `feat/panel-ola0-base` (Ola 0) sigue sin mergear.
+- El alto del header sigue en 64 px en celular y tablet (`panel.css:16`) y 72 px desde 1024 px (`panel.css:189`). D-UI-02 no se aplicó.
+- Los cortes siguen en 640/1024/1280 (D-UI-03 C: se suma 768 solo para apilar el detalle, que tampoco se aplicó).
+- Ninguna ruta tiene colores hex sueltos (el de `pedidos_.$id` ya no está).
 
-| Módulo (SPEC) | Pantallas | Estado | Detalle |
-|---|---|---|---|
-| Caja (CASH) | `caja`, `caja_.movimientos`, `.arqueo`, `.cierres`, `.turnos.$id` | 🟧 | `PageHeader` en todas y KPIs en la principal. `FilterBar` solo en Movimientos; sin `Pagination` ni marco 7/5. Es la pantalla de referencia de la lámina. |
-| Ventas (SAL) | `ventas`, `ventas_.historial`, `ventas_.$id` | 🟧 | La principal tiene encabezado y KPIs, pero no filtros ni paginación. Historial está bien. **`ventas_.$id` no tiene encabezado.** |
-| Devoluciones (TO-BE 09) | `devoluciones`, `_.$id`, `_.nueva` | 🟩 / 🟧 | La lista cumple; el detalle y el alta tienen solo el encabezado. |
-| Cobros (PAY) | `cobros`, `_.movimientos`, `_.movimientos_.$id`, `_.reembolsos` | 🟧 | **`cobros` (principal) no tiene `PageHeader`.** Movimientos tiene paginación. |
-| **Compras (PROC)** | `compras` (906 líneas) | 🟥 | Sin `PageHeader`, con 5 bloques de KPIs propios. Sin filtros ni paginación. |
-| Pedidos (ORD) | `pedidos`, `_.$id`, `_.entregas`, `_.vivo` | 🟩 / 🟧 | La lista y Entregas cumplen. En vivo no tiene filtros. **`pedidos_.$id` tiene 1 color hex suelto.** |
-| Pedidos Wapsell (ORD) | `pedidos-wapsell` | 🟥 | Sin encabezado del marco. |
-| Entregas (FUL) | `entregas`, `_.posicion` | 🟥 | Sin `handle` ni encabezado. Verificar si es la vista del repartidor y si le aplica el marco. |
-| **Mercadería (CAT)** | `mercaderia` (830 líneas) y 11 tabs: actividad, actualizaciones, catálogo base, categorías, importar, ofertas, precios, presentaciones, propuestas, fotos… | 🟥 | **Ninguna usa `PageHeader`.** Es el módulo con más pantallas fuera del marco. |
-| **Inventario (INV)** | `inventario`, `_.conteo`, `_.carga-inicial` | 🟥 / 🟧 | La principal no tiene `PageHeader`; Conteo y Carga inicial sí. |
-| Clientes (CUS) | `clientes` | 🟩 | `PageHeader`, KPIs, filtros y paginación. |
-| Creadores (Red) | `creadores`, `_.favoritos` | 🟩 | Hecha con el marco (#599). |
-| Mensajería (MSG) | `mensajes` (2.181 líneas) y 9 endpoints de recursos | 🟥 (¿exenta?) | Diseño propio de chat. **Decisión:** ¿queda fuera de la plantilla, como Inicio? |
-| Equipo (ORG) | `equipo` | 🟧 | Encabezado y KPIs, sin filtros ni paginación. |
-| Mi legajo (ORG) | `mi-legajo` | 🟥 | — |
-| Roles (IAM) | `roles` | 🟥 | — |
-| Perfil (IAM) | `perfil` | 🟧 | — |
-| Reportes (RPT) | `reportes`, `auditoria`, `auditoria_.$id` | 🟥 | Tienen KPIs, pero no `PageHeader`. Solo el detalle de auditoría lo tiene. |
-| Ajustes / Marca (TEN/PLT) | `ajustes`, `marca` | 🟥 | Pantallas de formulario. Decidir qué partes del marco les aplican: probablemente encabezado y tabs, sin KPIs. |
-| Inicio | `_index` | ➖ | Exenta por la regla 10. |
+La tabla usa la misma leyenda que el 2026-12-18. Una pantalla con encabezado armado a mano (clases `ws-page__*` sin `<PageHeader>`) cuenta como sin `PageHeader`, igual que antes, y se aclara en el detalle.
+
+| Módulo (SPEC) | Pantallas | 2026-12-18 | 2026-12-29 | Detalle (2026-12-29) |
+|---|---|---|---|---|
+| Caja (CASH) | `caja`, `caja_.movimientos`, `.arqueo`, `.cierres`, `.turnos.$id` | 🟧 | 🟧 | Sin cambios: `PageHeader` en todas, KPIs en la principal, `FilterBar` solo en Movimientos; sin `Pagination` ni 7/5. |
+| Ventas (SAL) | `ventas`, `ventas_.historial`, `ventas_.$id` | 🟧 | 🟧 | Sin cambios: la principal no tiene filtros ni paginación; Historial tiene paginación. `ventas_.$id` sin `PageHeader`: queda así por D-UI-06 A (el título es parte del comprobante). |
+| Devoluciones | `devoluciones`, `_.$id`, `_.nueva` | 🟩 / 🟧 | 🟩 / 🟧 | Sin cambios. |
+| Cobros (PAY) | `cobros`, `_.movimientos`, `_.movimientos_.$id`, `_.reembolsos` | 🟧 | 🟧 | Sin cambios: **`cobros` sigue sin `PageHeader`** (encabezado a mano). |
+| **Compras (PROC)** | `compras` y 7 tabs: a pagar, comparar, documentos, listas, proveedores, sugerencia, carga de documentos | 🟥 | 🟥 (mejoró) | Ahora tiene tabs como rutas hermanas, `SectionTabs` y `KpiCards` (`components/panel/PurchasesPage.tsx`), pero el encabezado sigue armado a mano, sin `PageHeader`. Sin filtros, paginación ni 7/5. |
+| Pedidos (ORD) | `pedidos`, `_.$id`, `_.entregas`, `_.vivo` | 🟩 / 🟧 | 🟩 / 🟧 | La lista y Entregas cumplen; En vivo no tiene filtros. Ya no hay hex suelto en `pedidos_.$id`. |
+| Pedidos Wapsell (ORD) | `pedidos-wapsell` | 🟥 | 🟥 | Tiene `SectionTabs`, sin encabezado del marco. |
+| Entregas (FUL) | `entregas`, `_.posicion` | 🟥 | 🟥 | Sin `handle` ni encabezado. Sigue por verificar si es la vista del repartidor. |
+| **Mercadería (CAT)** | `mercaderia` y 10 tabs | 🟥 | **🟧** | **#735 a #738:** `PageHeader` en la principal y en actividad, actualizaciones, catálogo base, categorías, importar, ofertas, precios y propuestas; KPIs en la principal. Faltan filtros, paginación y 7/5. `mercaderia_.nuevo` (alta rápida, SSD-CAT-ALTA-001) no usa `PageHeader`. |
+| **Inventario (INV)** | `inventario`, `_.conteo`, `_.carga-inicial`, `_.etiquetas` (+ detalle e impresión), `_.sesiones` (+ detalle y diferencias) | 🟥 / 🟧 | **🟩 / 🟧** | **#734:** la principal, Etiquetas y Sesiones tienen `PageHeader`, KPIs, filtros, paginación y `ws-workspace`. Conteo y Carga inicial, solo encabezado. Es el primer módulo con el 7/5. |
+| Clientes (CUS) | `clientes` | 🟩 | 🟩 | Sin cambios. |
+| Creadores (Red) | `creadores` | 🟩 | 🟩 | Sin cambios. |
+| Mensajería (MSG) | `mensajes` y sus endpoints | 🟥 (¿exenta?) | ➖ | Exenta por D-UI-04 A (2026-12-18). |
+| Equipo (ORG) | `equipo` | 🟧 | 🟧 | Sin cambios: encabezado y KPIs, sin filtros ni paginación. |
+| Mi legajo (ORG) | `mi-legajo` | 🟥 | 🟥 | Encabezado a mano. Por D-UI-05 A lleva encabezado y tabs, sin KPIs. |
+| Roles (IAM) | `roles` | 🟥 | 🟥 | Tiene `SectionTabs`, sin encabezado del marco. |
+| Perfil (IAM) | `perfil` | 🟧 | 🟧 | Sin cambios (D-UI-05 A: sin KPIs). |
+| **Reportes (RPT)** | `reportes`, `auditoria`, `auditoria_.$id` | 🟥 | **🟧** | **#743:** `PageHeader` en las tres; KPIs en Reportes. Sin filtros ni paginación. |
+| Ajustes / Marca (TEN/PLT) | `ajustes`, `marca` | 🟥 | 🟥 | Encabezado a mano. Por D-UI-05 A llevan encabezado y tabs, sin KPIs. |
+| Inicio | `_index` | ➖ | ➖ | Exenta por la regla 10. |
 
 **Conteo de pantallas principales:**
 
-| Estado | Cantidad | Cuáles |
-|---|---|---|
-| 🟩 | 4 | Clientes, Creadores, Pedidos, Devoluciones |
-| 🟧 | 6 | Caja, Ventas, Cobros, Equipo, Perfil, Inventario (tabs) |
-| 🟥 | 11 | Compras, Mercadería, Inventario, Mensajería, Entregas, Pedidos Wapsell, Mi legajo, Roles, Reportes, Ajustes, Marca |
+| Estado | 2026-12-18 | 2026-12-29 | Cuáles (2026-12-29) |
+|---|---|---|---|
+| 🟩 | 4 | 5 | Clientes, Creadores, Pedidos, Devoluciones, Inventario |
+| 🟧 | 6 | 8 | Caja, Ventas, Cobros, Equipo, Perfil, Mercadería, Reportes, tabs de Inventario |
+| 🟥 | 11 | 7 | Compras, Entregas, Pedidos Wapsell, Mi legajo, Roles, Ajustes, Marca |
+| ➖ | 1 | 2 | Inicio, Mensajería |
 
 ---
 
@@ -155,8 +173,11 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | D-UI-03 | ¿Cortes por tamaño de pantalla? | Adoptar 768/1280 del marco y quitar 640/1024 | Mantener 640/1024/1280 y corregir la lámina | Mantener los actuales y sumar 768 solo para apilar el detalle debajo de la lista | **C** |
 | D-UI-04 | ¿Mensajería sigue la plantilla? | Exenta como Inicio: header y sidebar comunes; adentro, chats a la izquierda y conversación a la derecha | Marco completo: encabezado, tabs, KPIs y filtros | Exenta, pero con encabezado del módulo y tabs (Chats, Destacados, Avisos) | **A** |
 | D-UI-05 | ¿Qué llevan las pantallas de formulario (Ajustes, Marca, Perfil, Mi legajo)? | Encabezado del módulo y tabs; formulario en tarjetas de 12 columnas, sin KPIs ni 7/5 | Marco completo, con KPIs inventados si hace falta | Libres, sin marco | **A** |
+| D-UI-06 | ¿El detalle de venta (`ventas_.$id`) lleva `PageHeader`? Su título vive dentro del comprobante que se imprime | **Queda como está:** el título sigue dentro del comprobante; la pantalla queda exenta de L2 | Título arriba con `PageHeader`, como las demás pantallas; el comprobante no cambia al imprimir | — | **A — APROBADA por el Owner el 2026-12-29** («A») |
 
 ### Ola 1 — Cerrar lo ya especificado (sin escribir SSD nuevos)
+
+> **Estado 2026-12-29:** 1.1 Creadores ya es 🟩 (SSD-CRE-001 completo) y está en curso. 1.2 Compras: pasos 1 a 3 y la carga desde documentos (SSD-PROC-DOC-001) en curso; el panel mejoró pero sigue 🟥. 1.3, 1.4 y 1.5 sin cambios en el panel.
 
 | Orden | Módulo | SSD | Panel | Qué falta |
 |---|---|---|---|---|
@@ -168,6 +189,8 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 
 ### Ola 2 — Núcleo operativo (P0/P1, SSD nuevo + mucha deuda de panel)
 
+> **Estado 2026-12-29:** los cuatro SSD están 🟩 (#614, #616, #617, #618). Panel: Inventario 🟩 (#734) y Mercadería 🟧 (#735 a #738); Pedidos Wapsell, Entregas y Roles siguen 🟥.
+
 | Orden | Módulo | SSD | Panel | Notas |
 |---|---|---|---|---|
 | 2.1 | **Pedidos** (+ Entregas y adenda de captura de la Red) | 🟨 → 🟩 | 🟩/🟧, Pedidos Wapsell y Entregas 🟥 | P0. Absorbe SSD-ORD-SAL-ADENDA-RED-001 y OR-B4-054 (pedidos tipo Uber). |
@@ -176,6 +199,8 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | 2.4 | **Inventario** | 🟨 → 🟩 | 🟥 / 🟧 | P1. Va junto con Catálogo. Ideas TO-BE: alertas de stock bajo y lotes por vencer. |
 
 ### Ola 3 — Relación con el cliente y equipo (P2)
+
+> **Estado 2026-12-29:** los cinco SSD están 🟩 (#615, #619 a #623). Mensajería exenta (D-UI-04 A). Panel sin cambios en Equipo y Mi legajo.
 
 | Orden | Módulo | SSD | Panel | Notas |
 |---|---|---|---|---|
@@ -186,6 +211,8 @@ Un PR chico en `PageParts.tsx` y `panel.css`. **Necesita decisión del Owner**, 
 | 3.5 | Process Intelligence | 🟨 → 🟩 | — | Va atado al outbox D2 de Process Platform (decisiones D1/D2/D4 abiertas). |
 
 ### Ola 4 — Soporte y plataforma (P3)
+
+> **Estado 2026-12-29:** los seis SSD están 🟩 (#624 a #629, #632). Facturación (D-BIL-01..09) y BPM (D-BPM-01..08) tienen decisiones pendientes. Reportes pasó a 🟧 (#743).
 
 | Orden | Módulo | SSD | Panel |
 |---|---|---|---|
@@ -202,12 +229,12 @@ Los módulos de la Red que todavía no tienen documento (Trabajo, Comisiones, So
 
 ## 6. Correcciones al backlog 01 detectadas en esta medición
 
+Las dos correcciones del 2026-12-18 (M17 Compras y M14 Creadores) ya están en el backlog. Nuevas al 2026-12-29:
+
 | Fila | Dice | Debería decir | Evidencia |
 |---|---|---|---|
-| M17 Compras | Decisiones «A verificar» | **PENDIENTES (22 `D-PROC`)**; implementación NOT_STARTED contra el SSD | Campo «Estado» de SPEC-PROC-001 |
-| M14 Creadores | NOT_STARTED | **IN_PROGRESS**: tablas, API, pantallas de la App y el panel, mensajería y chat del creador | PRs #595–#602 mergeados; #603 abierto |
-
----
+| (falta) | — | Una fila para **SSD-IAM-003 Separación por app**, o una nota en M02 que diga que IAM-003 se sigue ahí | `SSD-IAM-003_Separacion_por_App_v0.1.md`; PRs #714, #721, #722, #741, #744 y #748 |
+| M04, M13, M36 | ↪ absorbido (PROPUESTO en #635) | Sin cambios hasta que el Owner confirme #635 | — |
 
 ## 7. Reglas de trabajo para quien ejecute el roadmap
 
@@ -221,7 +248,7 @@ Los módulos de la Red que todavía no tienen documento (Trabajo, Comisiones, So
 
 **Seguridad**
 - Multi-negocio: cada consulta, del controlador a Prisma, queda acotada al negocio.
-- Las pruebas de integración corren en los modos `shadow` y `enforce`.
+- Las pruebas de integración corren con el único motor de permisos (el modo `shadow` se retiró el 2026-12-29, OR-B4-068).
 - No se debilitan pruebas de seguridad.
 
 **Panel**
@@ -235,7 +262,8 @@ Los módulos de la Red que todavía no tienen documento (Trabajo, Comisiones, So
 
 ---
 
-## 8. Próximo paso sugerido
+## 8. Próximo paso sugerido (2026-12-29)
 
-1. El Owner resuelve **D-UI-01..05** (Ola 0) y las **22 `D-PROC`** (Ola 1.2).
-2. Mientras tanto: `/ssd-modulo Pedidos` (Ola 2.1) y `/panel-layout compras` en modo Auditar.
+1. **Ola 0:** reabrir `feat/panel-ola0-base` cuando termine Compras, como pidió el Owner. Mientras tanto, cada módulo que se normaliza usa la clase `.ws-workspace` que ya existe.
+2. **Ola 1, sin decisiones nuevas:** normalizar Ventas (1.4) y Cobros (1.3): `PageHeader` en `cobros` (`ventas_.$id` queda exenta por D-UI-06 A), y filtros o paginación donde el loader ya los soporta. Un PR de layout por módulo, con auditoría `/panel-layout` antes y después.
+3. Compras (1.2) se normaliza cuando paren los PRs de lógica, para no pisarse con ellos.

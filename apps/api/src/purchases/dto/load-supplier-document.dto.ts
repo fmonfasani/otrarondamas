@@ -187,6 +187,22 @@ export class MatchLinesDto {
   renglones: MatchLineDto[];
 }
 
+/**
+ * Plan v2 stage B: the supplier of a first invoice, made from what it prints. The name comes from
+ * ARCA's register when it answers; the name read on the document is the fallback.
+ */
+export class SupplierFromDocumentDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') : value))
+  @Matches(/^\d{11}$/, { message: 'El CUIT tiene 11 números.' })
+  cuit: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(0, 120)
+  nombre?: string;
+}
+
 /** D-DOC-05: the text the camera or a scanner read from the ARCA QR. */
 export class ReadQrDto {
   @IsString()
