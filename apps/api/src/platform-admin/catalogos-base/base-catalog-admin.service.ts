@@ -6,10 +6,14 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { readXlsx, XlsxError } from '../import/xlsx';
-import { baseItemChanged, baseItemKey, parseBaseSheet } from './base-catalog-sheet';
-import type { CreateBaseCatalogDto, UpdateBaseCatalogDto } from './base-catalog.dto';
-import { MAX_FILE_BYTES, shown, storeTypes, summary } from './base-catalog.shared';
+import { readXlsx, XlsxError } from '../../catalog/import/xlsx';
+import {
+  baseItemChanged,
+  baseItemKey,
+  parseBaseSheet,
+} from '../../catalog/base/base-catalog-sheet';
+import type { CreateBaseCatalogDto, UpdateBaseCatalogDto } from './catalogos-base.dto';
+import { MAX_FILE_BYTES, shown, storeTypes, summary } from '../../catalog/base/base-catalog.shared';
 
 /**
  * F1e E1 — Wapsell's side of the base catalogs: create, load from Excel and publish. They belong
