@@ -431,7 +431,7 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
       .expect(200);
     expect(read.body.receptor).toBe('OTRO');
 
-    // The business is an RI since DL-10: its cost is net, so the amount with IVA needs a reason.
+    // The business is an RI since DL-10: the IVA explains the amount (DL-13).
     const line = {
       productoId: soda,
       cantidad: 1,
@@ -443,17 +443,37 @@ describe('D-DOC E1 — carga de un documento del proveedor en un paso', () => {
       prisma.documentoProveedor.findFirstOrThrow({
         where: { businessId: shop.id, puntoVenta: 8, numero },
       });
-    const total = { importe: 121, preciosSinIva: true, motivo: 'IVA' };
+    const total = { importe: 121, preciosSinIva: true };
     await load(604, [line], { ...total, cuitReceptor: '20111111112' }).expect(201);
     await load(605, [line], { ...total, cuitReceptor: own }).expect(201);
     await load(606, [line], total).expect(201);
     // The mark goes to the notes, apart from the reason of a difference in the amount.
     expect(await doc(604)).toMatchObject({
       notas: 'A nombre de otro CUIT (20111111112)',
-      motivo: 'IVA',
+      motivo: 'IVA por $21.00 (crédito fiscal, fuera del costo)',
     });
     expect([(await doc(605)).notas, (await doc(606)).notas]).toEqual([null, null]);
   });
+
+  it('DL-13: an RI loads an invoice that arrived in full with no reason of its own: the IVA is it (D-DOC-03)', async () => {
+    // The business is an RI since DL-10: the cost is net and the document charges the IVA too.
+    const line = {
+      productoId: soda,
+      cantidad: 1,
+      costoUnitario: 100,
+      alicuotaIva: 21,
+      recibido: 1,
+    };
+    await load(701, [line], { importe: 121, preciosSinIva: true }).expect(201);
+    const doc = await prisma.documentoProveedor.findFirstOrThrow({
+      where: { businessId: shop.id, puntoVenta: 8, numero: 701 },
+    });
+    expect(doc.motivo).toBe('IVA por $21.00 (crédito fiscal, fuera del costo)');
+    // A difference the IVA does not explain still asks for the reason.
+    const off = await load(702, [line], { importe: 150, preciosSinIva: true }).expect(400);
+    expect(off.body.code).toBe('DOCUMENT_ADJUSTMENT_REASON_REQUIRED');
+  });
+
   it('DL-14: a first invoice makes its supplier from the issuer CUIT; again, it is the same one (plan v2 stage B)', async () => {
     // Valid CUITs of this run (a CUIT is unique among suppliers of a business, and businesses).
     const cuitOf = (prefix: string) => {

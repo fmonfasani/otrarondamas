@@ -1,4 +1,11 @@
-import { costRuleOf, lineCost, searchWords, shortageOf } from './document-loading.service';
+import { Prisma } from '@prisma/client';
+import {
+  costRuleOf,
+  ivaReason,
+  lineCost,
+  searchWords,
+  shortageOf,
+} from './document-loading.service';
 import { sniffSheet } from './supplier-document-files.service';
 
 describe('SSD-PROC-DOC-001 E1 — carga de documentos (reglas puras)', () => {
@@ -68,5 +75,17 @@ describe('D-DOC-03 — el costo según la condición de IVA del negocio', () => 
       '28899.0125',
       '34227.626',
     ]);
+  });
+
+  it('an RI says the IVA is the difference only when it is all of it (D-DOC-03)', () => {
+    const net = { recibido: 2, costoUnitario: 100, bruto: 121 };
+    const D = (v: number) => new Prisma.Decimal(v);
+    expect(ivaReason([net], D(242))).toBe('IVA por $42.00 (crédito fiscal, fuera del costo)');
+    // With perceptions, and up to 1 peso of rounding.
+    expect(ivaReason([net], D(247.6), 5)).toBe('IVA por $42.00 (crédito fiscal, fuera del costo)');
+    // A price difference still needs the person's own reason.
+    expect(ivaReason([net], D(260))).toBeNull();
+    // A monotributista keeps the IVA in the cost: nothing to say.
+    expect(ivaReason([{ recibido: 2, costoUnitario: 121, bruto: 121 }], D(242))).toBeNull();
   });
 });
