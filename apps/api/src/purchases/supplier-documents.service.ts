@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { arcaView } from './supplier-document-arca.service';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { argentinaDay } from '../sales/sale-daily-counters';
 import { CreateSupplierDocumentDto } from './dto/create-supplier-document.dto';
@@ -466,6 +467,8 @@ export class SupplierDocumentsService {
       importe: doc.importe,
       cae: doc.cae,
       sinAutorizacion: doc.sinAutorizacion,
+      // Plan v2 stage F: ARCA's answer about the receipt, once asked.
+      arca: arcaView(doc),
       motivo: doc.motivo,
       notas: doc.notas,
       createdAt: doc.createdAt,

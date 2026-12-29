@@ -44,6 +44,7 @@ import {
 } from './dto/load-supplier-document.dto';
 import { SupplierCombosService } from './supplier-combos.service';
 import { SupplierQuantityFormatService } from './supplier-quantity-format.service';
+import { SupplierDocumentArcaService } from './supplier-document-arca.service';
 
 /**
  * D-PROC-05 / D-PROC-20 — the documents of each supplier (PROC-V11) and what is owed and when
@@ -62,6 +63,7 @@ export class SupplierDocumentsController {
     private readonly reading: DocumentReadingService,
     private readonly combos: SupplierCombosService,
     private readonly formats: SupplierQuantityFormatService,
+    private readonly arca: SupplierDocumentArcaService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -229,6 +231,18 @@ export class SupplierDocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.loading.load(await this.companyOf(user), id, dto, user.id);
+  }
+
+  /** Plan v2 stage F: «Consultar en ARCA» again (it ran alone after the load). */
+  @CanonicalPermission('PURCHASES_MANAGE')
+  @Post('proveedores/:id/documentos/:documentoId/arca')
+  @HttpCode(HttpStatus.OK)
+  async checkWithArca(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentoId', ParseUUIDPipe) documentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { arca: await this.arca.check(await this.companyOf(user), documentId, id) };
   }
 
   @CanonicalPermission('PURCHASES_VIEW')
