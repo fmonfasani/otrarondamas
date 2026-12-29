@@ -121,6 +121,20 @@ export function nextAttempt(attempts: number, now: Date): Date | null {
   return new Date(now.getTime() + minutes * 60_000);
 }
 
+/**
+ * The receiving domains the Owner configured: PLATFORM_MAIL_DOMAIN, one or several separated by
+ * commas (Owner 2026-12-29: business.wapsell.com and wapsell.com). Lower case, without repeats;
+ * anything that is not a domain name is left out. The first one is the default.
+ */
+export function mailDomains(env: NodeJS.ProcessEnv = process.env): string[] {
+  const out = new Set<string>();
+  for (const part of (env.PLATFORM_MAIL_DOMAIN ?? '').split(',')) {
+    const domain = part.trim().toLowerCase();
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) out.add(domain);
+  }
+  return [...out];
+}
+
 /** Folder of the platform mail's attachments (D-MAIL-05 A); null: they are not stored. */
 export function mailStorageDir(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.PLATFORM_MAIL_STORAGE_DIR) return env.PLATFORM_MAIL_STORAGE_DIR;

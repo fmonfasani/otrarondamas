@@ -13,6 +13,7 @@ import {
   MAX_RECIPIENTS,
   bareAddress,
   bareAddresses,
+  mailDomains,
   mailFilePath,
   mailStorageDir,
   replyReferences,
@@ -120,19 +121,25 @@ export class PlatformMailService {
     });
   }
 
-  /** The receiving domain the Owner configured (D-MAIL-02 A), or null while there is none. */
-  domain(): string | null {
-    const domain = (process.env.PLATFORM_MAIL_DOMAIN ?? '').trim().toLowerCase();
-    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ? domain : null;
+  /** The receiving domains the Owner configured (D-MAIL-02), the default first. */
+  domains(): string[] {
+    return mailDomains();
   }
 
-  /** D-MAIL-07 A — the administrator opens a mailbox of their own on the receiving domain. */
-  async createMailbox(usuarioId: string, localPart: string) {
-    const domain = this.domain();
-    if (!domain) {
+  /**
+   * D-MAIL-07 A — the administrator opens a mailbox of their own on one of the receiving domains
+   * (the first one when none is chosen). A domain outside the list is refused.
+   */
+  async createMailbox(usuarioId: string, localPart: string, dominio?: string) {
+    const domains = this.domains();
+    if (domains.length === 0) {
       throw new ServiceUnavailableException(
         'Falta configurar el dominio del correo de la plataforma (PLATFORM_MAIL_DOMAIN).',
       );
+    }
+    const domain = dominio?.trim().toLowerCase() || domains[0];
+    if (!domains.includes(domain)) {
+      throw new BadRequestException('Ese dominio no recibe el correo de la plataforma.');
     }
     const local = localPart.trim().toLowerCase();
     if (!LOCAL_PART.test(local)) {

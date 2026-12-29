@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.2 (decisiones aprobadas) — sucede a 0.1 |
+| Versión | 0.3 (recibe en dos dominios) — sucede a 0.2 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -20,6 +20,7 @@
 |---|---|---|
 | 0.1 | 2026-12-29 | AS-IS de código y DNS, opciones comparadas, decisiones D-MAIL-01..08 pendientes |
 | 0.2 | 2026-12-29 | El Owner aprueba las 8 decisiones con la opción sugerida. §7 pasa a 3 PRs. Lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO. El Owner elige `business.wapsell.com` como subdominio que recibe (`PLATFORM_MAIL_DOMAIN`) |
+| 0.3 | 2026-12-29 | El Owner pasa el DNS de `wapsell.com` a «Custom MX» en Namecheap (se apaga el reenvío gratuito) y aprueba recibir también en la raíz («Sí, armá la 2»): D-MAIL-02 pasa a A + C. `PLATFORM_MAIL_DOMAIN` acepta una lista; al crear un buzón se elige el dominio (§7.2) |
 
 ---
 
@@ -228,7 +229,7 @@ Si el Owner igual quiere un servidor propio (opción C de D-MAIL-01), la sugeren
 
 Los eventos de Process Intelligence (§5.6) quedan para cuando exista el outbox de D2; mientras tanto, solo auditoría. Los tres PRs están en borrador y ninguno está mergeado: nada de esto está en producción.
 
-Configuración nueva (todas opcionales; sin ellas la función queda apagada): `PLATFORM_MAIL_DOMAIN` (dominio que recibe: `business.wapsell.com`), `RESEND_INBOUND_WEBHOOK_SECRET` (firma del webhook) y `PLATFORM_MAIL_STORAGE_DIR` (carpeta de adjuntos).
+Configuración nueva (todas opcionales; sin ellas la función queda apagada): `PLATFORM_MAIL_DOMAIN` (dominios que reciben, separados por coma: `business.wapsell.com,wapsell.com`), `RESEND_INBOUND_WEBHOOK_SECRET` (firma del webhook) y `PLATFORM_MAIL_STORAGE_DIR` (carpeta de adjuntos).
 | Fuera del repo (Owner) | Alta de recepción en Resend; registro MX del subdominio en Namecheap; secreto del webhook en el servidor | D-MAIL-02; lo hace el Owner o se pide su sí explícito |
 
 Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
@@ -242,6 +243,20 @@ Recordatorio: mergear a `main` despliega solo en Hetzner con migraciones.
 | MX | No tiene | Agregar el que indique Resend al activar la recepción |
 
 Los buzones quedan como `<usuario>@business.wapsell.com`. Para enviar, Resend tiene que tener verificado `business.wapsell.com` (sus registros de envío), además de `wapsell.com`.
+
+### 7.2 También la raíz: `wapsell.com` (Owner 2026-12-29)
+
+El Owner pasó «Mail Settings» de `wapsell.com` a «Custom MX» en Namecheap. Con eso se apagó el reenvío gratuito y la raíz quedó **sin MX** (DNS público, 2026-12-29): lo que se manda a `admin@wapsell.com` hoy no llega a ningún lado. El Owner aprobó recibirlo en Wapsell.
+
+| Tema | Qué pasa | Clase |
+|---|---|---|
+| Configuración | `PLATFORM_MAIL_DOMAIN=business.wapsell.com,wapsell.com`: el primero es el que se ofrece por defecto | PROPUESTO |
+| Alta de buzón | Plataforma · Correo deja elegir el dominio; la API rechaza uno fuera de la lista (400) | PROPUESTO |
+| Recepción | El webhook ya busca la dirección completa entre los buzones activos, sin mirar el dominio (`platform-mail-ingest.service.ts`): no cambia | EXISTENTE |
+| Envío transaccional desde `wapsell.com` | No choca. Resend permite activar la recepción en un dominio que ya envía, sin volver a verificarlo ([Resend](https://www.resend.com/docs/dashboard/receiving/custom-domains.md)). El retorno de rebotes vive en `send.wapsell.com` (§2.2), que no se toca. **No** hay que apagar «Enable Sending» en `wapsell.com`: lo usan las invitaciones y la recuperación de contraseña | EXISTENTE |
+| Respuestas a la dirección transaccional | Si alguien responde a la dirección de `RESEND_FROM_EMAIL` (p. ej. `noreply@wapsell.com`) y no hay buzón con esa dirección, se descarta y solo queda remitente, destinatario y fecha (D-MAIL-03 A). Cada correo recibido cuenta en la cuota de Resend (R-MAIL-01) | EXISTENTE |
+| MX | El de Resend tiene que ser el de menor prioridad del dominio; no hay otro MX en la raíz | PENDIENTE (Owner) |
+| SPF de la raíz | Todavía puede nombrar al reenvío de Namecheap (`include:spf.efwd.registrar-servers.com`); ya no hace falta, pero no afecta a Resend | PENDIENTE verificar |
 
 ## 8. Riesgos
 
@@ -259,7 +274,7 @@ Los buzones quedan como `<usuario>@business.wapsell.com`. Para enviar, Resend ti
 | ID | Pregunta | A | B | C | Sugerida y estado |
 |---|---|---|---|---|---|
 | D-MAIL-01 | ¿Cómo se arma el buzón? | Recibir con Resend, bandeja en Plataforma | Buzón en un proveedor (Migadu, Zoho Lite, Workspace) y Wapsell lo lee por IMAP/SMTP | Servidor propio (en otra máquina, no la de producción) | **A** — **APROBADA 2026-12-29** |
-| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio (el Owner eligió `business.wapsell.com` el 2026-12-29); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione — **APROBADA 2026-12-29** |
+| D-MAIL-02 | ¿Qué dominio recibe? | Un subdominio (el Owner eligió `business.wapsell.com` el 2026-12-29); la raíz sigue con el reenvío de Namecheap | La raíz `wapsell.com`, reemplazando el reenvío (cambia adónde llega `admin@`) | La raíz, pero recién después de resolver el acceso a `admin@wapsell.com` (D-MAIL-08) | **A** para empezar; pasar a C cuando todo funcione — **APROBADA 2026-12-29**. **A + C** desde el 2026-12-29: el Owner apagó el reenvío de Namecheap y recibe en los dos (§7.2) |
 | D-MAIL-03 | ¿Qué pasa con lo que llega a una dirección sin buzón? | Se descarta y se registra solo remitente, destinatario y fecha | Se guarda en «Sin destinatario» | Todo entra a la bandeja del Owner | **A** — **APROBADA 2026-12-29** |
 | D-MAIL-04 | ¿Desde qué remitente salen las respuestas? | La misma dirección del buzón, por Resend | Otro subdominio solo para correo personal, separado del transaccional | Respuestas por el proveedor de B | **A** — **APROBADA 2026-12-29** |
 | D-MAIL-05 | ¿Dónde se guardan cuerpo y adjuntos? | Cuerpo en PostgreSQL; adjuntos en el disco del servidor como las fotos de perfil (A11) | Solo metadatos; el cuerpo se pide a Resend cada vez (depende de cuánto lo guarde Resend, sin verificar) | Todo en almacenamiento de objetos (S3 o compatible) | **A** — **APROBADA 2026-12-29** |

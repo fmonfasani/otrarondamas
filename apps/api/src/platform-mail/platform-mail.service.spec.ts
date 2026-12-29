@@ -1,4 +1,9 @@
-import { ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PlatformMailService, foldThreads } from './platform-mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { ResendProvider } from '../email/providers/resend.provider';
@@ -119,6 +124,29 @@ describe('SSD-MAIL-001 — opening a mailbox', () => {
       usuarioId: 'u-1',
       accion: 'PLATFORM_MAIL_MAILBOX_CREATE',
     });
+  });
+
+  it('opens it on the domain chosen among the configured ones (Owner 2026-12-29)', async () => {
+    process.env.PLATFORM_MAIL_DOMAIN = 'business.wapsell.com, Wapsell.com';
+    const prisma = fakePrisma();
+    const service = makeService(prisma);
+
+    await service.createMailbox('u-1', 'admin', 'WAPSELL.com');
+
+    const { data } = prisma.correoPlataformaBuzon.create.mock.calls[0][0];
+    expect(data.direccion).toBe('admin@wapsell.com');
+  });
+
+  it('uses the first domain when none is chosen, and refuses one outside the list', async () => {
+    process.env.PLATFORM_MAIL_DOMAIN = 'business.wapsell.com,wapsell.com';
+    const prisma = fakePrisma();
+    const service = makeService(prisma);
+
+    await service.createMailbox('u-1', 'fede');
+    const { data } = prisma.correoPlataformaBuzon.create.mock.calls[0][0];
+    expect(data.direccion).toBe('fede@business.wapsell.com');
+    const outside = service.createMailbox('u-1', 'fede', 'gmail.com');
+    await expect(outside).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('refuses odd characters and an address that exists', async () => {
