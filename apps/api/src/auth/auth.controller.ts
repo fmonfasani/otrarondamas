@@ -57,6 +57,7 @@ import {
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
 import { separatedSites } from '../common/web-sites';
+import { pauseAt, unpaidSince } from '../suscripcion/suscripcion-rules';
 
 const googleLogger = new Logger('GoogleSignIn');
 
@@ -174,7 +175,19 @@ export class AuthController {
         desde: userRecord.Empresa.suspendidaAt.toISOString(),
         motivo: userRecord.Empresa.suspensionMotivo ?? '',
       },
+      planImpago: await this.unpaidPlan(userRecord.businessId, userRecord.Empresa.pausadaPorPagoAt),
     };
+  }
+
+  /** OR-B4-072: whether the Business's Wapsell plan is unpaid, for the panel's warning. */
+  private async unpaidPlan(businessId: string, pausadaPorPagoAt: Date | null) {
+    if (pausadaPorPagoAt) return { pausada: true, pausaEl: null };
+    const sub = await this.prisma.suscripcionWapsell.findFirst({
+      where: { businessId, estado: { in: ['ACTIVA', 'EN_MORA'] } },
+      select: { estado: true, enMoraDesde: true, pagadoHasta: true },
+    });
+    const since = sub ? unpaidSince(sub, new Date()) : null;
+    return since ? { pausada: false, pausaEl: pauseAt(since).toISOString() } : null;
   }
 
   /** Mi perfil — your photo (the stored copy), for the panel. */

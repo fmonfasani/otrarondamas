@@ -86,6 +86,11 @@ export interface UserProfile extends AuthenticatedUser {
   foto?: string | null;
   /** OR-B4-065: Wapsell suspended the business's store, and why; null when it did not. */
   suspension?: { desde: string; motivo: string } | null;
+  /**
+   * OR-B4-072: the Wapsell plan is unpaid — `pausada` once the store paused, otherwise the date it
+   * will (`pausaEl`). Null while it is paid or there is no subscription.
+   */
+  planImpago?: { pausada: boolean; pausaEl: string | null } | null;
   metodoLogin: 'google' | 'password';
   createdAt: string;
   // Multi-business: list of companies the user has access to (fresh from DB)
