@@ -27,9 +27,11 @@ import { CashProcessService } from '../process-intelligence/cash-process.service
 import { PurchasesProcessService } from '../process-intelligence/purchases-process.service';
 import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
 import { UsageVisitCollector } from './usage/usage-visit.collector';
+import { UsageGuideService } from './usage/usage-guide.service';
+import { PlatformMailModule } from '../platform-mail/platform-mail.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, PlatformMailModule],
   controllers: [
     PlatformAdminController,
     DevelopmentController,
@@ -59,6 +61,7 @@ import { UsageVisitCollector } from './usage/usage-visit.collector';
     PurchasesProcessService,
     UsageSnapshotScheduler,
     UsageVisitCollector,
+    UsageGuideService,
   ],
   exports: [PlatformAdminService, UsageVisitCollector],
 })

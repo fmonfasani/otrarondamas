@@ -269,7 +269,13 @@ export class PlatformUsageService {
       m.funciones
         .filter((f) => f.subfunciones.some((s) => measurable(s) && includedIn(s, business.plan)))
         .filter((f) => !f.subfunciones.some((s) => used(uses.get(key(business.id, s.clave)))))
-        .map((f) => ({ modulo: m.nombre, clave: f.clave, nombre: f.nombre })),
+        // guia: it has a screen in the panel, so Plataforma can prepare its guide (fase 5).
+        .map((f) => ({
+          modulo: m.nombre,
+          clave: f.clave,
+          nombre: f.nombre,
+          guia: !f.ruta.startsWith('#'),
+        })),
     );
     return { dias: window, ...profile, sinUsar };
   }

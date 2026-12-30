@@ -1,10 +1,23 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import { CanonicalPermission } from '../../authorization/canonical-permission.decorator';
 import { PlatformAdminGuard } from '../platform-admin.guard';
 import { PlatformFlowsService } from './platform-flows.service';
 import { PlatformUsageService } from './platform-usage.service';
+import { UsageGuideService } from './usage-guide.service';
+
+/** Which guide to prepare, and from which of the administrator's mailboxes (optional). */
+class PrepareGuideDto {
+  @IsString()
+  @MaxLength(80)
+  funcion!: string;
+
+  @IsOptional()
+  @IsUUID()
+  buzonId?: string;
+}
 
 /**
  * PLAN-PLT-USO-002 — the use of Wapsell by módulo, función and subfunción. Read-only and
@@ -16,6 +29,7 @@ export class PlatformUsageController {
   constructor(
     private readonly usage: PlatformUsageService,
     private readonly flows: PlatformFlowsService,
+    private readonly guides: UsageGuideService,
   ) {}
 
   /** The whole tree, optionally for one plan. */
@@ -62,5 +76,19 @@ export class PlatformUsageController {
     @Query('dias') dias?: string,
   ) {
     return this.usage.businessProfile(id, Number(dias) || 30, user.id);
+  }
+
+  /**
+   * PLAN-PLT-USO-002 fase 5 (D-PLT-USO-01 B): prepares the fixed guide of a función the Business
+   * did not use, for its Owner, as a draft in the administrator's mailbox. Sends nothing.
+   */
+  @CanonicalPermission('PLATFORM_MAIL')
+  @Post('businesses/:id/usage/guia')
+  prepareGuide(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: PrepareGuideDto,
+  ) {
+    return this.guides.prepare(user.id, id, body.funcion, body.buzonId);
   }
 }

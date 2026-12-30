@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie, stubApi, runRoute } from './helpers/route';
+import { ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
+import { action as businessAction } from '../app/routes/_platform.$lang.platform-admin.negocios_.$id';
 import { loader as treeLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
 import { loader as detailLoader } from '../app/routes/_platform.$lang.platform-admin.uso_.detalle';
 import { loader as matrixLoader } from '../app/routes/_platform.$lang.platform-admin.uso_.negocios';
@@ -93,5 +94,39 @@ describe('usage routes', () => {
     await expect(runRoute(matrixLoader, await args('/es/platform-admin/uso/negocios'))).rejects.toMatchObject({
       status: 403,
     });
+  });
+
+  // PLAN-PLT-USO-002 fase 5: the guide becomes a draft in Correo; this page sends nothing.
+  const guide = async (funcion: string) =>
+    toResponse(
+      await runRoute(businessAction, {
+        request: new Request('http://app.test/es/platform-admin/negocios/b-1', {
+          method: 'POST',
+          body: new URLSearchParams([
+            ['intent', 'guia'],
+            ['funcion', funcion],
+          ]),
+          headers: { Cookie: await sessionCookie() },
+        }),
+        params: { lang: 'es', id: 'b-1' },
+        context: {},
+      }),
+    );
+
+  it('prepares the guide as a draft and opens it in Correo', async () => {
+    api.mockImplementation(async () => ok({ mensajeId: 'm-1', para: 'ana@kiosco.test' }));
+    const response = await guide('reportes');
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/businesses/b-1/usage/guia');
+    expect(api.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ funcion: 'reportes' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe('/es/platform-admin/correo/nuevo?borrador=m-1');
+  });
+
+  it('says why when the guide cannot be prepared', async () => {
+    api.mockResolvedValue(new Response(JSON.stringify({ message: 'Ese negocio ya usa esa función.' }), { status: 409 }));
+    const response = await guide('reportes');
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, intent: 'guia' });
   });
 });

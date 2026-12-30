@@ -1,5 +1,5 @@
 import { platformRequest } from '~/services/platform.server';
-import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -20,7 +20,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ business, origin: new URL(request.url).origin });
 }
 
-type ActionData = { ok: boolean; message: string };
+type ActionData = { ok: boolean; message: string; intent?: 'guia' };
 
 /** D-PLT-03 — Wapsell gives the Business a plan (audited in the Business's log by the API). */
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -28,6 +28,21 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const plan = String(form.get('plan') ?? '');
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
+  // PLAN-PLT-USO-002 fase 5: the fixed guide of a función it did not use, as a draft for its Owner.
+  // Nothing is sent: the draft opens in Correo, where the administrator reads it and sends it.
+  if (form.get('intent') === 'guia') {
+    try {
+      const draft = await apiRequest<{ mensajeId: string }>(
+        token,
+        `/platform-admin/businesses/${encodeURIComponent(params.id ?? '')}/usage/guia`,
+        { method: 'POST', body: JSON.stringify({ funcion: String(form.get('funcion') ?? '') }) },
+      );
+      return redirect(`/${params.lang ?? 'es'}/platform-admin/correo/nuevo?borrador=${encodeURIComponent(draft.mensajeId)}`);
+    } catch (error) {
+      if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message, intent: 'guia' }, { status: error.status });
+      throw error;
+    }
+  }
   try {
     await apiRequest(token, `/platform-admin/businesses/${encodeURIComponent(params.id ?? '')}/plan`, {
       method: 'PATCH',
@@ -109,7 +124,7 @@ export default function PlatformBusiness() {
         <p className="mt-1 text-sm text-[color:var(--text-secondary)]">
           {planPrice(b.plan)} · desde el {new Date(b.plan.desde).toLocaleDateString('es-AR')} · {planLimits(b.plan).join(' · ')}
         </p>
-        {result && (
+        {result && result.intent !== 'guia' && (
           <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'mt-3 text-sm text-[color:var(--status-success-strong)]' : 'mt-3 text-sm text-[color:var(--status-danger-strong)]'}>
             {result.message}
           </p>
@@ -146,6 +161,15 @@ export default function PlatformBusiness() {
           {b.uso.sinUsar.length > 0 ? (
             <>
               <h3 className="mt-4 text-sm font-semibold">Tiene y no usó</h3>
+              <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+                «Preparar guía» deja en tu Correo un borrador para el Owner con la guía fija de esa función. No se manda
+                hasta que lo revises y lo envíes desde ahí.
+              </p>
+              {result?.intent === 'guia' ? (
+                <p role="alert" className="mt-2 text-sm text-[color:var(--status-danger-strong)]">
+                  {result.message}
+                </p>
+              ) : null}
               <ul className="mt-2 flex flex-wrap gap-2 text-xs">
                 {b.uso.sinUsar.map((f) => (
                   <li key={f.clave}>
@@ -155,6 +179,20 @@ export default function PlatformBusiness() {
                     >
                       {f.modulo} · {f.nombre}
                     </Link>
+                    {f.guia ? (
+                      <Form method="post" className="ml-1 inline">
+                        <input type="hidden" name="intent" value="guia" />
+                        <input type="hidden" name="funcion" value={f.clave} />
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="font-medium text-[color:var(--action-primary-strong)] underline disabled:opacity-60"
+                          aria-label={`Preparar la guía de ${f.nombre} para el Owner`}
+                        >
+                          Preparar guía
+                        </button>
+                      </Form>
+                    ) : null}
                   </li>
                 ))}
               </ul>

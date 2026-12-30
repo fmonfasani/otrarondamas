@@ -298,6 +298,11 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
     tema: 'plataforma',
     nombre: 'Wapsell levantó la suspensión de un producto',
   },
+  // PLAN-PLT-USO-002 fase 5: a guide for the Owner, prepared as a draft in Plataforma's mail.
+  PLATFORM_GUIA_PREPARADA: {
+    tema: 'plataforma',
+    nombre: 'Wapsell preparó una guía para el Owner',
+  },
   PEDIDO_WAPSELL_CREADO: { tema: 'plataforma', nombre: 'Hizo un pedido a Wapsell' },
   // D-PLT-09 A: the design system's changes, written since DSM Stage 3 under these names.
   DESIGN_DRAFT_SAVE: { tema: 'plataforma', nombre: 'Wapsell guardó un borrador del diseño' },

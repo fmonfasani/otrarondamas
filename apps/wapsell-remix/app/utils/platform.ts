@@ -318,7 +318,8 @@ export type UsageMatrix = {
 
 export type UsageProfile = UsageBusinessProfile & {
   dias: number;
-  sinUsar: Array<{ modulo: string; clave: string; nombre: string }>;
+  /** guia: Plataforma can prepare its guide for the Owner (PLAN-PLT-USO-002 fase 5). */
+  sinUsar: Array<{ modulo: string; clave: string; nombre: string; guia?: boolean }>;
 };
 
 export const USAGE_WINDOWS = [7, 30, 90] as const;
