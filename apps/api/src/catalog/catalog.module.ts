@@ -14,6 +14,7 @@ import { PresentationsController } from './presentations.controller';
 import { PresentationsService } from './presentations.service';
 import { ProductIdentificationController } from './product-identification.controller';
 import { ProductIdentificationService } from './product-identification.service';
+import { ProductSearchService } from './product-search.service';
 import { LabelPrintService } from './label-print.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
@@ -43,6 +44,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     BaseCatalogUpdatesService,
     ProductIdentificationService,
     LabelPrintService,
+    ProductSearchService,
   ],
   // SSD-INV-QR-001: the store resolves the public QR URL with it.
   exports: [ProductIdentificationService],

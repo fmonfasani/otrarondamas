@@ -49,6 +49,8 @@ import {
 } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { PRICE_HISTORY_READ, priceHistory } from './price-history';
+import { canSeeCost, hideCost } from './cost-visibility';
+import { ProductSearchService } from './product-search.service';
 import { assertCanPublish } from '../negocio/plan-limits';
 
 type CompanyScopedTx = Parameters<
@@ -100,6 +102,7 @@ export class CatalogController {
     private readonly structure: CatalogStructureService,
     private readonly photos: ProductPhotosService,
     private readonly identification: ProductIdentificationService,
+    private readonly productSearch: ProductSearchService,
   ) {}
 
   /**
@@ -113,6 +116,38 @@ export class CatalogController {
     return this.businessContext.resolveCompanyId(context.businessId);
   }
 
+  /** The Business and the actor's role in it, for what depends on both (D-SRC-05: costs). */
+  private async resolveActor(user: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return { companyId, role: context.role };
+  }
+
+  /**
+   * SSD-SRC-001 stage 1: the search of the Business's products, with its filters, cards and
+   * options. The whole query string is read by productSearchParams (unknown filters are ignored).
+   */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('buscar')
+  async searchProducts(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const { companyId, role } = await this.resolveActor(user);
+    return this.productSearch.search(companyId, role, query);
+  }
+
+  /** BR-SRC-010: the products of every page, for an action over all the results. */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('buscar/ids')
+  async searchProductIds(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const { companyId, role } = await this.resolveActor(user);
+    return this.productSearch.ids(companyId, role, query);
+  }
+
   @CanonicalPermission('CATALOG_VIEW')
   @Get()
   async listProducts(
@@ -120,7 +155,8 @@ export class CatalogController {
     @Query('activo') active?: string,
     @Query('search') search?: string,
   ) {
-    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    const { companyId, role } = await this.resolveActor(user);
+    const db = this.prismaFactory.forCompany(companyId);
     const where: Prisma.ProductoWhereInput = {
       ...(active === undefined ? {} : { activo: active === 'true' }),
       // Simple search by name or internal code, case-insensitive.
@@ -142,13 +178,15 @@ export class CatalogController {
         : {}),
       /* eslint-enable indent */
     };
-    return db.producto.findMany({
+    const products = await db.producto.findMany({
       where,
       orderBy: { nombre: 'asc' },
       // Owner 2026-12-25: the panel marks a published product without a photo («Falta foto»).
       include: { _count: { select: { ProductoFoto: true } } },
       ...(search ? { take: 50 } : {}),
     });
+    const costs = canSeeCost(role);
+    return products.map((p) => hideCost(p, costs));
   }
 
   /**
@@ -158,8 +196,9 @@ export class CatalogController {
   @CanonicalPermission('CATALOG_VIEW')
   @Get('para-revisar')
   async toReview(@CurrentUser() user: AuthenticatedUser) {
-    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
-    return db.producto.findMany({
+    const { companyId, role } = await this.resolveActor(user);
+    const db = this.prismaFactory.forCompany(companyId);
+    const products = await db.producto.findMany({
       where: { revisarDesdeDocumento: true, activo: true },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -174,6 +213,8 @@ export class CatalogController {
         _count: { select: { ProductoFoto: true } },
       },
     });
+    const costs = canSeeCost(role);
+    return products.map((p) => hideCost(p, costs));
   }
 
   /** DOC-V04: «Listo»: the product leaves «Nuevos para revisar» (published or not). */
@@ -209,12 +250,13 @@ export class CatalogController {
     // (see company-scope.extension.ts): if the product belongs to another
     // company, this query simply does not find it, without this controller
     // having to know anything about isolation.
-    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    const { companyId, role } = await this.resolveActor(user);
+    const db = this.prismaFactory.forCompany(companyId);
     const product = await db.producto.findUnique({ where: { id } });
     if (!product) {
       throw new NotFoundException('Producto no encontrado');
     }
-    return product;
+    return hideCost(product, canSeeCost(role));
   }
 
   /**
@@ -241,6 +283,7 @@ export class CatalogController {
     return priceHistory(rows, {
       usuarioId: user.id,
       todo: hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL'),
+      costos: canSeeCost(context.role),
     });
   }
 

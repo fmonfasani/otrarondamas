@@ -48,13 +48,17 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The HETZNER_* secrets live in the `production` environment (the deploy job reads them
+    # the same way). Without it every run failed with "missing server host" (last on 2026-12-07).
+    environment:
+      name: production
     env:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_OPS }}
       SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
 
     steps:
       - name: Notify backup started
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.SLACK_WEBHOOK_URL != ''
         continue-on-error: true
         uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:
@@ -165,7 +169,7 @@ jobs:
             echo "Backup directory usage: $(du -sh "${BACKUP_DIR}" | cut -f1)"
 
       - name: Notify backup success
-        if: success() && github.event_name != 'pull_request'
+        if: success() && github.event_name != 'pull_request' && env.SLACK_WEBHOOK_URL != ''
         continue-on-error: true
         uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:
@@ -182,7 +186,7 @@ jobs:
             }
 
       - name: Notify backup failure
-        if: failure() && github.event_name != 'pull_request'
+        if: failure() && github.event_name != 'pull_request' && env.SLACK_WEBHOOK_URL != ''
         continue-on-error: true
         uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
         with:

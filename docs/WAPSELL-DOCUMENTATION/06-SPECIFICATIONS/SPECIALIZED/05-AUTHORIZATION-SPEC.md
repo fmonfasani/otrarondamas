@@ -1,6 +1,6 @@
 # Wapsell — Authorization Specification
 
-**Version:** 0.7 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041, OR-B4-065, OR-B4-068 | **Date:** 2026-12-29
+**Version:** 0.8 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041, OR-B4-054 (decision 1, recorded from the code), OR-B4-065, OR-B4-068 | **Date:** 2026-12-30
 
 > Specialized spec required by the General SPEC v0.5 §6.1 (`OR-B4-007`). It defines the canonical Permission
 > catalogue, the Role → Permission matrix and the transition from the two AS-IS mechanisms. Backlog: #161.
@@ -18,7 +18,8 @@
 | `AUTH-04` | Fixed `Role → Permission` matrix; no per-Membership grants or denials in the MVP. |
 | `AUTH-08` / `AUTH-10` | One engine; `@Authorize` and `@RequirePermission` are transitional adapters; unknown policy fails closed. |
 | `AUTH-11` / `AUTH-12` | Reviewed mapping from `UsuarioPermiso`; incremental, reversible, tested migration. |
-| `OR-B4-006` | Transitional `ASISTENTE_LOCAL → VENDEDOR`; `PROVEEDOR` and `REPARTIDOR` are not Membership Roles. |
+| `OR-B4-006` | Transitional `ASISTENTE_LOCAL → VENDEDOR`; `PROVEEDOR` is not a Membership Role. Its "`REPARTIDOR` is not a Membership Role" is amended by OR-B4-054. |
+| `OR-B4-054` decision 1 | `REPARTIDOR` is a Membership Role again (Owner, 2026-11-27; recorded from the code, pending Owner confirmation). |
 | `OR-B4-020` | Platform admin permissions are defined here, outside Membership Roles. |
 | `OR-B4-001` | Incremental implementation authorised through gated, tested PRs. |
 
@@ -69,6 +70,8 @@ Naming: `DOMAIN_ACTION`, upper snake case, English, matching the identifiers alr
 | orders | `ORDERS_MANAGE` | Create orders, move fulfillment states |
 | orders | `ORDER_CONFIRM` ★ | Commercially confirm an order (generates the Sale) |
 | orders | `ORDER_CANCEL` ★ | Cancel an order |
+| orders | `DELIVERIES_OWN` | Carry the orders assigned to oneself: the address, the customer's phone during the delivery, the code check and sharing one's location (`OR-B4-054` decision 1) |
+| orders | `COURIER_PAYOUTS` ★ | Pay each courier the fees of their deliveries (`OR-B4-054` #10) |
 | sales | `SALES_VIEW` | See sales |
 | sales | `SALES_CREATE` | Register a counter sale |
 | sales | `SALES_CANCEL` ★ | Cancel or revert a sale |
@@ -123,50 +126,53 @@ Who holds them and how they are granted: `OPEN` (Security spec); until then only
 ## 4. Role → Permission matrix — `APPROVED` (OR-B4-024, OR-B4-025)
 
 `●` granted, `—` not granted. Principles: Owner has everything in the Business; Admin is delegated administration;
-Vendedor runs the counter and conversations; Gestor de Stock runs the warehouse.
+Vendedor runs the counter and conversations; Gestor de Stock runs the warehouse; Repartidor only carries their own
+deliveries (`OR-B4-054` decision 1).
 
-| Permission | OWNER | ADMIN | VENDEDOR | GESTOR_DE_STOCK |
-|---|:-:|:-:|:-:|:-:|
-| `USERS_VIEW` | ● | ● | — | — |
-| `USERS_MANAGE` | ● | ● ¹ | — | — |
-| `CUSTOMERS_VIEW` | ● | ● | ● | — |
-| `CUSTOMERS_MANAGE` | ● | ● | ● | — |
-| `CATALOG_VIEW` | ● | ● | ● | ● |
-| `CATALOG_MANAGE` | ● | ● | — | ● |
-| `PRICING_CHANGE` | ● | ● | — | — |
-| `ORDERS_VIEW` | ● | ● | ● | ● |
-| `ORDERS_MANAGE` | ● | ● | ● | ● ² |
-| `ORDER_CONFIRM` | ● | ● | ● | — |
-| `ORDER_CANCEL` | ● | ● | — | — |
-| `SALES_VIEW` | ● | ● | ● | — |
-| `SALES_CREATE` | ● | ● | ● | — |
-| `SALES_CANCEL` | ● | ● | — | — |
-| `REFUNDS_MANAGE` | ● | ● | — | — |
-| `RETURNS_VIEW` | ● | ● | ● | ● |
-| `RETURNS_RECEIVE` | ● | ● | — | ● |
-| `INVENTORY_VIEW` | ● | ● | ● | ● |
-| `INVENTORY_MOVE` | ● | ● | — | ● |
-| `INVENTORY_ADJUST` | ● | ● | — | ● |
-| `CASH_VIEW` | ● | ● | ● | — |
-| `CASH_OPEN` | ● | ● | ● | — |
-| `CASH_CLOSE` | ● | ● | ● | — |
-| `CASH_EXPENSE` | ● | ● | ● | — |
-| `CASH_ADJUST` | ● | ● | — | — |
-| `CASH_WITHDRAW` | ● | ● | — | — |
-| `PAYMENTS_VIEW` | ● | ● | ● | — |
-| `PAYMENTS_REGISTER` | ● | ● | ● | — |
-| `PAYMENTS_REFUND` | ● | ● | — | — |
-| `PAYMENTS_CONFIGURE` | ● | — | — | — |
-| `RECEIVABLES_VIEW` | ● | ● | ● | — |
-| `RECEIVABLES_MANAGE` | ● | ● | — | — |
-| `PURCHASES_VIEW` | ● | ● | — | ● |
-| `PURCHASES_MANAGE` | ● | ● | — | ● |
-| `MESSAGING_USE` | ● | ● | ● | ● |
-| `MESSAGING_MANAGE` | ● | ● | — | — |
-| `BRAND_MANAGE` | ● | — | — | — |
-| `REPORTS_VIEW` | ● | ● | — | — |
-| `AUDIT_VIEW_OWN` | ● | ● | ● | ● |
-| `AUDIT_VIEW_ALL` | ● | — | — | — |
+| Permission | OWNER | ADMIN | VENDEDOR | GESTOR_DE_STOCK | REPARTIDOR |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `USERS_VIEW` | ● | ● | — | — | — |
+| `USERS_MANAGE` | ● | ● ¹ | — | — | — |
+| `CUSTOMERS_VIEW` | ● | ● | ● | — | — |
+| `CUSTOMERS_MANAGE` | ● | ● | ● | — | — |
+| `CATALOG_VIEW` | ● | ● | ● | ● | — |
+| `CATALOG_MANAGE` | ● | ● | — | ● | — |
+| `PRICING_CHANGE` | ● | ● | — | — | — |
+| `ORDERS_VIEW` | ● | ● | ● | ● | — |
+| `ORDERS_MANAGE` | ● | ● | ● | ● ² | — |
+| `ORDER_CONFIRM` | ● | ● | ● | — | — |
+| `ORDER_CANCEL` | ● | ● | — | — | — |
+| `DELIVERIES_OWN` | ● | ● | ● | ● | ● |
+| `COURIER_PAYOUTS` | ● | ● | — | — | — |
+| `SALES_VIEW` | ● | ● | ● | — | — |
+| `SALES_CREATE` | ● | ● | ● | — | — |
+| `SALES_CANCEL` | ● | ● | — | — | — |
+| `REFUNDS_MANAGE` | ● | ● | — | — | — |
+| `RETURNS_VIEW` | ● | ● | ● | ● | — |
+| `RETURNS_RECEIVE` | ● | ● | — | ● | — |
+| `INVENTORY_VIEW` | ● | ● | ● | ● | — |
+| `INVENTORY_MOVE` | ● | ● | — | ● | — |
+| `INVENTORY_ADJUST` | ● | ● | — | ● | — |
+| `CASH_VIEW` | ● | ● | ● | — | — |
+| `CASH_OPEN` | ● | ● | ● | — | — |
+| `CASH_CLOSE` | ● | ● | ● | — | — |
+| `CASH_EXPENSE` | ● | ● | ● | — | — |
+| `CASH_ADJUST` | ● | ● | — | — | — |
+| `CASH_WITHDRAW` | ● | ● | — | — | — |
+| `PAYMENTS_VIEW` | ● | ● | ● | — | — |
+| `PAYMENTS_REGISTER` | ● | ● | ● | — | — |
+| `PAYMENTS_REFUND` | ● | ● | — | — | — |
+| `PAYMENTS_CONFIGURE` | ● | — | — | — | — |
+| `RECEIVABLES_VIEW` | ● | ● | ● | — | — |
+| `RECEIVABLES_MANAGE` | ● | ● | — | — | — |
+| `PURCHASES_VIEW` | ● | ● | — | ● | — |
+| `PURCHASES_MANAGE` | ● | ● | — | ● | — |
+| `MESSAGING_USE` | ● | ● | ● | ● | — |
+| `MESSAGING_MANAGE` | ● | ● | — | — | — |
+| `BRAND_MANAGE` | ● | — | — | — | — |
+| `REPORTS_VIEW` | ● | ● | — | — | — |
+| `AUDIT_VIEW_OWN` | ● | ● | ● | ● | ● |
+| `AUDIT_VIEW_ALL` | ● | — | — | — | — |
 
 ¹ An Admin cannot change, suspend or deactivate an Owner Membership, nor grant `OWNER` (Owner ≠ Admin, `OR-B2-009`).
 ² Fulfillment states only (preparation, ready, stock exit); not commercial confirmation or cancellation.
@@ -215,7 +221,7 @@ Owner decisions on this matrix (`OR-B4-024`, 2026-11-10; the rest follows the pr
 | `OWNER` | `OWNER` |
 | `ASISTENTE_LOCAL` | `VENDEDOR` (transitional mapping, with deadline) |
 | `PROVEEDOR` | none — becomes a Supplier entity, not a Membership |
-| `REPARTIDOR` | none — `FUTURE / OPEN` (Fulfillment) |
+| `REPARTIDOR` | `REPARTIDOR` (`OR-B4-054` decision 1, 2026-11-27) |
 
 `ADMIN` and `GESTOR_DE_STOCK` have no AS-IS equivalent; they are new. Since OR-B4-027 the four canonical roles exist in `RolUsuario`; `ASISTENTE_LOCAL` remains a
 VENDEDOR alias until 2026-12-31.
@@ -343,4 +349,5 @@ divergences and an activation with immediate rollback — which the Owner approv
 | **0.4** | **2026-11-13** | **OR-B4-035 rule 11:** `RETURNS_RECEIVE` added (40 permissions with `PAYMENTS_CONFIGURE` of OR-B4-033): Owner, Admin and Gestor de Stock receive and inspect returns; legacy `orders.process_returns` maps to it. |
 | **0.6** | **2026-12-23** | **OR-B4-065:** `PLATFORM_MODERATE` added to the platform scope (reports: read, suspend, dismiss, lift); endpoints for reporting. |
 | **0.7** | **2026-12-29** | **OR-B4-068:** stage 5 — the legacy authorization code is retired (single engine, no shadow mode); the legacy tables stay, unread. |
+| **0.8** | **2026-12-30** | **OR-B4-054 decision 1** (recorded from the code): `REPARTIDOR` is a Membership Role with `DELIVERIES_OWN` and `AUDIT_VIEW_OWN`; `DELIVERIES_OWN` (every role) and `COURIER_PAYOUTS` ★ (Owner, Admin) added to the catalogue and the matrix. |
 | **0.7** | **2026-12-24** | **OR-B4-067:** a business reports and blocks a person of a chat (`MESSAGING_USE`); `PLATFORM_MODERATE` also suspends a customer from writing. |

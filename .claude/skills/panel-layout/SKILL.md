@@ -1,11 +1,25 @@
 ---
 name: panel-layout
-description: Marco estándar de layout del panel admin de Wapsell (Admin Web v1.1, lámina «Vista Caja»). Usar al crear, rediseñar, revisar o auditar cualquier pantalla de un módulo del panel (`apps/wapsell-remix/app/routes/_business.panel.*`): header global, sidebar, encabezado del módulo, tabs, KPIs, sub-tabs de estado, filtros, espacio de trabajo listado+detalle, grilla de 12 columnas, medidas, tokens y responsive. También con «/panel-layout <módulo>», «normalizá la vista de X», «¿cumple el marco?».
+description: Marco estándar de layout del panel admin de Wapsell (Admin Web v1.2, lámina «Vista Caja» + lo que ya implementa el frontend). Usar al crear, rediseñar, revisar o auditar cualquier pantalla de un módulo del panel (`apps/wapsell-remix/app/routes/_business.panel.*`): header global, sidebar, encabezado del módulo, tabs, KPIs, sub-tabs de estado, filtros, espacio de trabajo listado+detalle, tablas, estados, colores, tokens, tipografía y responsive. También con «/panel-layout <módulo>», «normalizá la vista de X», «¿cumple el marco?».
 ---
 
-# Marco estándar — Vista de módulo del panel admin (v1.1)
+# Marco estándar — Vista de módulo del panel admin (v1.2)
 
-Referencia visual oficial: [marco-estandar-caja-v1.1.png](marco-estandar-caja-v1.1.png) (aplicada al módulo Caja). Esta lámina es **la norma**. Si el código existente la contradice, se reporta la diferencia; no se cambia la norma para que coincida con el código.
+**Qué cambió respecto de v1.1 (2026-12-17):** v1.2 (2026-12-30) incorpora lo que el frontend ya resolvió en `main` (`bc24a4f`): el catálogo real de componentes y clases, los tokens del Design System 2.0, la semántica de colores de KPIs y estados, los anchos de página y las reglas de estados de carga, vacío y error. Donde la lámina y el código no coinciden, la diferencia queda como **decisión de layout (DL-xx)** con opción sugerida en [normalizaciones.md](normalizaciones.md). No se resolvió ninguna en silencio.
+
+Archivos de esta skill:
+
+| Archivo | Para qué |
+|---|---|
+| [marco-estandar-caja-v1.1.png](marco-estandar-caja-v1.1.png) | Lámina de referencia (módulo Caja). Sigue siendo la norma de **estructura y jerarquía** |
+| [conformidad.md](conformidad.md) | Matriz de conformidad por módulo y ruta, medida sobre `main` |
+| [normalizaciones.md](normalizaciones.md) | Decisiones pendientes (DL-01…DL-13) y backlog de normalizaciones (N-01…N-20) con opción sugerida |
+
+Jerarquía de fuentes cuando algo no coincide:
+1. Una decisión del Owner registrada (DL-xx resuelta, D-xx de un SSD).
+2. La lámina, para estructura, orden y jerarquía (§1, §2).
+3. Los tokens de `app/styles/wapsell.css` (`:root`), para valores de color, radio, espacio y tipografía.
+4. El código existente, como evidencia AS-IS. Nunca es norma solo por existir.
 
 ## Modos de uso
 
@@ -22,77 +36,146 @@ Argumento: nombre del módulo o ruta (`caja`, `ventas`, `_business.panel.pedidos
 ## 1. Anatomía de la vista (de arriba hacia abajo)
 
 ```
-┌──────────────────────────── Header global (fijo, 68–72 px, #FFFFFF) ───────────────────────────┐
-│ «  [logo] wapsell.        TIENDA / Módulo ▾                      🔔  [Rol]  (Avatar)          │
+┌──────────── Header global (fijo; 64 px en < 1024, 72 px en ≥ 1024; --surface-card) ────────────┐
+│ «  [logo] wapsell.        Negocio / Sección                         🔔  [Rol]  (Avatar)         │
 ├──────────┬──────────────────────────────────────────────────────────────────────────────────────┤
-│ Sidebar  │ ① Encabezado del módulo (104–120 px): icono · EYEBROW · Título · descripción │ selectores │
-│ fijo     │ ② Tabs del módulo (48–52 px)                                                          │
-│ 248 px   │ ③ KPIs: 4–5 tarjetas de igual altura (88–104 px)                                       │
-│ (64–72   │ ④ Sub-tabs / franja de estado (opcional, 48 px)                                        │
-│ colapsa- │ ⑤ Espacio de trabajo                                                                   │
-│ do)      │    ┌── Listado / tabla ≈58–62 % (7 col) ──┐ 16px ┌── Detalle / contexto ≈38–42 % (5 col) ┐│
-│ #FAF8F5  │    │ título · barra de filtros (44–48 px)  │      │ título ··· · datos · totales · acciones ││
-│          │    │ tabla (filas 52–60 px) · paginación   │      │                                          ││
-│          │    └───────────────────────────────────────┘      └──────────────────────────────────────────┘│
+│ Sidebar  │ ① Encabezado del módulo: EYEBROW · Título · descripción │ selectores · acción principal│
+│ (≥ 1024) │ ② Tabs del módulo (≈ 48 px, indicador abajo)                                           │
+│ 248 px   │ ③ KPIs: 4–5 tarjetas de igual altura (88 px con los tokens actuales)                   │
+│ 64 px    │ ④ Sub-tabs / franja de estado (opcional)                                               │
+│ cerrada  │ ⑤ Espacio de trabajo `.ws-workspace`                                                   │
+│ --bg-    │    ┌── Listado / tabla 7fr ──────────────┐ 16px ┌── Detalle / contexto 5fr ────────────┐│
+│ default  │    │ título · FilterBar                   │      │ título ··· · datos · totales · acciones││
+│          │    │ tabla · Pagination                   │      │                                        ││
+│          │    └──────────────────────────────────────┘      └────────────────────────────────────────┘│
 └──────────┴──────────────────────────────────────────────────────────────────────────────────────┘
-   padding del contenido: 24 px desktop / 16 px tablet · contenido principal flex, mínimo 960 px
+  < 1024 px: la sidebar pasa a una barra inferior fija de iconos y el contenido va en una columna.
+  Contenido: `.ws-page` (máx. 1200 px) o `.ws-page.ws-page--wide` (máx. 1440 px), 24 px entre bloques.
 ```
 
 ## 2. Las 10 reglas de normalización (obligatorias)
 
-1. **Header global único y fijo en toda la app** (68–72 px, fondo `#FFFFFF`):
-   - a la izquierda, colapsar/expandir y el logo;
-   - en el centro, el selector de tienda y módulo (`TIENDA / Módulo ▾`);
-   - a la derecha, notificaciones, el rol (pill) y el avatar.
-2. **Sidebar fija debajo del header**: 248 px expandida, 64–72 px colapsada, fondo `#FAF8F5`. La navegación es la misma en todos los módulos; el ítem activo va resaltado con fondo naranja suave y texto en acento.
-3. **El encabezado del módulo va antes de las tabs**: icono del módulo, eyebrow (nombre en mayúsculas), título, descripción de una línea y, a la derecha, los selectores contextuales (Local, Caja, Fecha…).
-4. **Las tabs del módulo van siempre antes de las tarjetas de KPIs.**
-5. **KPIs**: entre 4 y 5 tarjetas de igual altura (88–104 px), con el resumen clave del módulo. Cada tarjeta lleva un icono en contenedor de color, el valor grande y una etiqueta corta.
-6. **Los filtros van después de los KPIs**, y después de las sub-tabs de estado cuando existan.
-7. **Tabla o listado y detalle dentro de un mismo marco**, con proporción ≈ 58–62 % / 38–42 %.
+1. **Header global único y fijo en toda la app** (`AppShell`): a la izquierda, colapsar/expandir y el logo; en el centro, negocio y sección; a la derecha, avisos, el rol (pill) y el avatar. Ningún módulo dibuja su propio header global.
+2. **Sidebar fija debajo del header** en ≥ 1024 px: 248 px abierta, 64 px cerrada, fondo `--background-default`. La navegación es la misma en todos los módulos; el ítem activo usa `--nav-active-bg` y el icono en `--action-primary`. En < 1024 px es una barra inferior de iconos.
+3. **El encabezado del módulo va antes de las tabs**, siempre con `PageHeader`: eyebrow, título, descripción de una línea y, a la derecha, los selectores contextuales (Local, Caja, Fecha…) y la acción principal. El icono del módulo en el encabezado depende de DL-06.
+4. **Las tabs del módulo van siempre antes de las tarjetas de KPIs.** Las coloca `PageHeader`; la ruta no las dibuja.
+5. **KPIs**: entre 4 y 5 tarjetas de igual altura con `KpiCards`. Cada tarjeta lleva un `IconContainer` con tono, el valor grande y una etiqueta corta. El tono sigue la semántica de §3.4.
+6. **Los filtros van después de los KPIs**, y después de las sub-tabs de estado cuando existan. Se usa `FilterBar`.
+7. **Tabla o listado y detalle dentro de un mismo marco**: `.ws-workspace`, 7fr / 5fr desde 1280 px.
 8. **No duplicar la navegación global como tabs.** Las tabs solo representan secciones internas del módulo.
 9. **No mover el navbar ni la estructura según el módulo.** La estructura y la jerarquía se mantienen en todas las vistas.
-10. **Inicio queda fuera de esta plantilla**: tiene su propio diseño y widgets.
+10. **Inicio queda fuera de esta plantilla**: tiene su propio diseño y widgets. Mensajería, el POS de Ventas y la pantalla del repartidor también son exenciones de estructura (§9).
 
-## 3. Medidas, grilla y tokens
+## 3. Medidas, grilla, tokens y colores
 
 ### 3.1 Medidas
 
-| Elemento | Medida | Elemento | Medida |
-|---|---|---|---|
-| Header global (fijo) | 68–72 px | Filtros / controles | 44–48 px de alto |
-| Sidebar expandida | 248 px | Filas de tabla | 52–60 px |
-| Sidebar colapsada | 64–72 px | Padding principal | 24 px desktop / 16 px tablet |
-| Encabezado del módulo | 104–120 px | Radio de borde | 12 px tarjetas / 8 px controles |
-| Tabs (altura) | 48–52 px | Borde | 1 px, `#E9E3DB` aprox. |
-| Tarjetas KPI (altura) | 88–104 px | Gutter entre columnas | 16 px |
-| Sub-tabs de estado | 48 px (opcional) | Contenido principal | flex, mínimo 960 px |
+La columna **Construí con** es lo que usás hoy en código nuevo: siempre el token o la clase común, nunca el número suelto. Si una decisión DL cambia el valor, cambia el token y todas las pantallas lo siguen.
 
-### 3.2 Grilla de 12 columnas
+| Elemento | Lámina v1.1 | Código en `main` | Construí con | Decisión |
+|---|---|---|---|---|
+| Header global | 68–72 px | 64 px; 72 px desde 1024 (`panel.css:16`, `:190`) | `--panel-toolbar-h` | DL-02 |
+| Sidebar abierta / cerrada | 248 / 64–72 px | 248 / 64 px (`panel.css:17-18`) | `--panel-rail-w`, `--panel-rail-closed-w` | ✅ alineado |
+| Padding del contenido | 24 desktop / 16 tablet | 24 · 16 en < 1024; 32 · 40 en ≥ 1024 (`panel.css:128`, `:225`) | `.ws-panel__main` (no lo redefinas) | DL-03 |
+| Ancho máximo del contenido | flex, mínimo 960 | `.ws-page` 1200 px; `.ws-page--wide` 1440 px (`panel.css:264`, `:589`) | §3.2 | DL-10 |
+| Separación entre bloques | — | 24 px (gap de `.ws-page`) | `.ws-page` | ✅ |
+| Tabs (altura) | 48–52 px | ≈ 48 px (padding 12 + texto 14 + indicador 3) | `--tabs-*` | ✅ |
+| Tarjeta KPI | 88–104 px | 88 px (padding 20 + icono 48) | `--metric-card-*` | ✅ |
+| Filtros y controles | 44–48 px | `--button-min-height: 48px` | `FilterBar`, `.ws-button` | ✅ |
+| Filas de tabla | 52–60 px | ≈ 44 px (padding 12 + texto 13) (`panel.css:361`) | `.ws-table` | DL-05 |
+| Radio de tarjetas / controles | 12 / 8 px | 14 / 10 px (`--radius-card`, `--radius-control`) | los tokens | DL-01 |
+| Borde | 1 px `#E9E3DB` aprox. | 1 px `--border-default` (`#e8e4dc`) | `--border-default` | ✅ |
+| Gutter entre columnas | 16 px | 16 px (`.ws-workspace`, `.ws-kpis`) | las clases | ✅ |
 
-- Contenedor: 12 columnas, gutter de 16 px.
-- Listado o tabla: **7 columnas** (≈ 58–62 %).
-- Detalle o contexto: **5 columnas** (≈ 38–42 %).
-- KPIs: una fila de 4 o 5 tarjetas que ocupan las 12 columnas, todas del mismo ancho.
-- Un módulo sin panel de detalle usa las 12 columnas para el listado; no inventa un panel vacío.
+### 3.2 Grilla y anchos de página
 
-### 3.3 Colores y tokens
+- **Listado + detalle**: `.ws-workspace` (7 + 5), una sola columna debajo de 1280 px. Es la única clase de dos columnas para vistas nuevas. Los contenedores propios que existen (`.ws-columns`, `.ws-catalog--two`, `.ws-team`) son deuda (N-11), salvo las exenciones de §9.
+- **KPIs**: `.ws-kpis`, una fila de 4 o 5 tarjetas del mismo ancho (`auto-fit`, mínimo 210 px).
+- Un módulo sin panel de detalle usa todo el ancho para el listado; no inventa un panel vacío.
+- **Ancho de página** (es lo que ya hace el código; se confirma en DL-10):
+  - `ws-page ws-page--wide` (1440 px) para vistas de trabajo: listados, tableros, tablas con detalle.
+  - `ws-page` (1200 px) para formularios, ajustes, perfiles y el detalle de una entidad (pedido, venta, devolución, movimiento).
+- Toda pantalla del panel envuelve su contenido en `.ws-page`. No uses un fragmento suelto: hoy fallan `roles` y `pedidos-wapsell` (N-08).
 
-Usá **siempre** los tokens del Design System 2.0 (registro DSM). No escribas hex sueltos en componentes.
+### 3.3 Tokens (Design System 2.0)
 
-| Uso | Token existente (verificar en `app/styles/panel.css` / `wapsell.css`) |
+Fuente única: el `:root` de `app/styles/wapsell.css`. El registro DSM de la API (`apps/api/src/design-system/design-tokens.snapshot.ts`) es una copia generada. Si agregás o cambiás un token en `wapsell.css`, corré `node scripts/dsm-snapshot.mjs` desde `apps/api`, porque el test `DSM-AC-01` exige que sean iguales. Los tokens propios del panel (`--panel-*`, `--nav-active-bg`) viven en `.ws-panel` de `panel.css`.
+
+| Uso | Token |
 |---|---|
-| Fondo del lienzo / sidebar | `--background-canvas`, `--background-subtle` |
-| Superficie de tarjetas y header | `--background-default` |
-| Bordes | `--border-subtle`, `--border-default` |
+| Lienzo y sidebar | `--background-default` (`--background-canvas`), `--background-subtle` |
+| Superficie de tarjetas, header y tablas | `--surface-card` (`--surface-default`) |
+| Texto | `--text-primary`, `--text-secondary`, `--text-muted` |
+| Bordes | `--border-default`, `--border-subtle`, `--border-strong`; foco `--border-focus` |
 | Acento / acción primaria | `--action-primary`, `--action-primary-hover`, `--button-primary-*` |
+| Acción secundaria / informativa | `--action-secondary`, `--button-secondary-*` |
 | Ítem de nav activo | `--nav-active-bg` |
-| Estados (Ingreso/Egreso/Abierta…) | `--badge-success-*`, `--badge-danger-*`, `--badge-warning-*`, `--badge-info-*`, `--badge-muted-*` |
-| KPIs | `--metric-card-*`, `--icon-container-*` |
+| Tabs | `--tabs-padding-*`, `--tabs-font-size`, `--tabs-indicator`, `--tabs-active-bg` |
+| KPIs | `--metric-card-*`, `--icon-container-*`, `--tone-{blue,orange,green,red,yellow}-{bg,fg}` |
+| Estados (pills) | `--badge-{success,warning,info,danger,muted}-{bg,fg}`, `--badge-dot-size` |
+| Etiquetas que elige el usuario | `--label-{gris,rojo,naranja,amarillo,verde,celeste,azul,violeta}-{bg,ink,dot}` |
+| Espacios | `--space-{0,4,8,12,16,24,32,48}` |
+| Radios | `--radius-small` 6, `--radius-control` 10, `--radius-card` 14, `--radius-modal` 20, `--radius-pill` 28, `--radius-button` 999 |
 | Layout | `--panel-toolbar-h`, `--panel-rail-w`, `--panel-rail-closed-w` |
-| Tipografía | `--font-sans` |
+| Tipografía | `--font-sans` (Inter) |
 
-Montos: positivos en verde con `+ $`, negativos en rojo con `- $`, alineados a la derecha, con separador de miles argentino (`$ 1.482.900`).
+Reglas:
+- **Sin hex ni rgb en rutas, componentes ni `panel.css`.** Hoy `panel.css` no tiene ninguno; mantenelo así. La única excepción son los valores que se pintan en un `<canvas>` (por ejemplo, `ProductPhotos.tsx`).
+- **Las mezclas de color van con `color-mix(in oklch, …)`**, como el resto del registro.
+- **`style={{…}}` solo para valores que salen de datos**: el alto de una barra, el ancho de un progreso, el color que eligió el usuario. Nunca para color, espacio o radio fijos.
+- **No hay modo oscuro.** No agregues `prefers-color-scheme` en una pantalla suelta; si se decide, entra por tokens.
+- **Nada de Tailwind en el panel.** El panel usa clases `ws-*`. Hoy solo el stub `/panel/negocios` usa Tailwind (DL-12).
+
+### 3.4 Semántica de color (KPIs y estados)
+
+El color nunca es la única señal: la etiqueta o el texto llevan el significado.
+
+**Tonos de KPI** (`Kpi.tone`), tomados de lo que ya usan Caja, Pedidos, Inventario, Devoluciones y Entregas:
+
+| Tono | Significa | Ejemplos en `main` |
+|---|---|---|
+| `blue` | Volumen o total del período; el dato principal | Pedidos hoy, Clientes, Productos activos, Monto inicial |
+| `green` | Resultado bueno, ingreso, completado | Ingresos, Entregadas, Coinciden, Reembolsadas |
+| `orange` | Pendiente o en curso; pide seguimiento | Por confirmar, Por cobrar, Por asignar, Contando ahora |
+| `red` | Problema, egreso o pérdida | Egresos, Con inconveniente, Alertas de stock, Unidades que faltan |
+| `yellow` | A revisar o a aprobar | Por aprobar, Efectivo esperado, Con vencimiento |
+| `neutral` | Conteo informativo, sin juicio | Movimientos, Borradores, Sin publicar |
+
+Un promedio o un indicador neutro no va en rojo ni en naranja. Hoy «Ticket promedio» es rojo en Ventas y naranja en Reportes (N-05).
+
+**Estados** (`StatusPill`, tonos de `.ws-pill--*`):
+
+| Tono | Uso |
+|---|---|
+| `success` | Terminado bien: Entregado, Cobrado, Activo, OK, Aprobado |
+| `warning` | Pendiente o con atención: Por confirmar, Stock bajo, Falta foto |
+| `secondary` | Informativo o en curso: En preparación, En camino, Todo reservado |
+| `danger` | Error, rechazo, suspensión, cancelado |
+| `muted` | Inactivo, borrador, sin publicar, sin stock |
+
+El mismo estado de negocio usa el mismo tono en todas las pantallas. Por ejemplo, «Sin publicar» es `muted` en Mercadería y en cualquier otra vista.
+
+### 3.5 Tipografía
+
+Familia única: `--font-sans`. Esta es la escala que ya usa el panel (todavía sin tokens, N-10):
+
+| Rol | Tamaño | Peso | Clase |
+|---|---|---|---|
+| Título de página | 32 px, interlineado 1.1, tracking −1 px | 700 | `.ws-page__title` |
+| Valor de KPI | `clamp(18px, 1.45vw, 24px)` | 700 | `.ws-kpi__value` |
+| Título de tarjeta | 16 px | 600 | `.ws-card__title` |
+| Texto base, tabs, filtros | 14 px | 400 / 600 | — |
+| Celdas de tabla | 13 px | 400 | `.ws-table` |
+| Etiqueta de KPI y pills | 12–14 px | 500–600 | `--metric-card-label-size`, `--badge-pill-font-size` |
+| Eyebrow y encabezado de tabla | 11 px, tracking 0.5–1 px | 600 | `.ws-page__eyebrow`, `.ws-table thead th` |
+
+No agregues tamaños nuevos (hoy también hay 10, 15 y 28 px sueltos). Si falta uno, se propone en N-10.
+
+### 3.6 Montos, cantidades y fechas
+
+- Montos con `formatMoney` (`~/utils/format`), con separador de miles argentino (`$ 1.482.900`), en celdas con `className="is-num"` (alineado a la derecha, sin corte). Cuando la columna mezcla signos, los positivos llevan `+ $` en verde y los negativos `- $` en rojo.
+- Fechas y horas con `formatDateTime` y `formatTime`. No uses `toLocaleString` suelto en una ruta.
+- Cantidades de stock con decimales: hoy cada ruta de inventario tiene su propio `qty()`, que va a un helper común (N-13).
 
 ## 4. Esqueleto de una ruta de módulo
 
@@ -101,77 +184,122 @@ Montos: positivos en verde con `+ $`, negativos en rojo con `- $`, alineados a l
 export const handle = { pageHeader: true }; // AppShell no dibuja las tabs por segunda vez
 
 export default function ModuloPage() {
+  const navigation = useNavigation();
   return (
-    <>
-      <PageHeader                         // ① encabezado + ② tabs (las coloca debajo)
-        eyebrow="CAJA"
+    <div className="ws-page ws-page--wide">              {/* §3.2: --wide para vistas de trabajo */}
+      <PageHeader                                         // ① encabezado + ② tabs (las coloca debajo)
+        eyebrow="Caja"                                    // §6.1: la etiqueta de la sección en la sidebar
         title="Caja"
         lead="Controlá la apertura, movimientos y cierre de caja de tu negocio."
         selectors={<>{/* Local ▾  Caja ▾  Fecha ▾ */}</>}
+        action={<Link className="ws-button ws-button--primary" to="nuevo">Nuevo movimiento</Link>}
       />
-      <KpiCards label="Resumen de caja" items={kpis} />   {/* ③ 4–5 tarjetas */}
-      {/* ④ franja o sub-tabs de estado (opcional), p. ej. «Caja abierta» */}
-      <div className="ws-workspace">                     {/* ⑤ 7 + 5 columnas */}
-        <section className="ws-card ws-workspace__list">
+      {result ? <ResultNote ok={result.ok} message={result.message} /> : null}
+      <KpiCards label="Resumen de caja" items={kpis} />   {/* ③ 4–5 tarjetas, tonos de §3.4 */}
+      {/* ④ franja o sub-tabs de estado (opcional) */}
+      <div className="ws-workspace">                      {/* ⑤ 7 + 5 */}
+        <section className="ws-card" aria-busy={navigation.state === 'loading'}>
           <h2 className="ws-card__title">Movimientos de caja (Hoy)</h2>
-          <FilterBar /* búsqueda, fecha, canal, más filtros */ />
-          <table>{/* con <thead>; filas 52–60 px; acciones «…» al final */}</table>
+          <FilterBar search={search} selects={selects} />
+          {page.total === 0 ? (
+            <p className="ws-empty"><b>Todavía no hay movimientos.</b> Aparecen acá cuando registrás uno.</p>
+          ) : (
+            <div className="ws-table-wrap">
+              <table className="ws-table">{/* <thead>; montos en .is-num; estados con StatusPill */}</table>
+            </div>
+          )}
           <Pagination page={page} noun="movimientos" />
         </section>
-        <aside className="ws-card ws-workspace__detail">
+        <aside className="ws-card">
           {/* título + menú «…», datos clave, totales, acciones al pie */}
         </aside>
       </div>
-    </>
+    </div>
   );
 }
 ```
 
-## 5. Componentes que se reutilizan (no crear duplicados)
+## 5. Componentes y clases que se reutilizan (no crear duplicados)
 
-| Pieza | Componente existente |
+| Pieza | Usá | No uses |
+|---|---|---|
+| Header global, sidebar y tabs de sección | `components/panel/AppShell.tsx` (`navGroups`, `SectionTabsContext`) | Un header propio en la ruta |
+| Encabezado del módulo + tabs | `PageHeader` (`PageParts.tsx`) con `handle.pageHeader`; `SectionTabs` solo si la ruta conserva su propio marcado | `ws-page__head` a mano (hoy: `mercaderia/nuevo`, `ventas/$id`) |
+| KPIs | `KpiCards`, `MetricCard`, `IconContainer` | `.ws-stats` / `.ws-stat` en vistas nuevas |
+| Filtros | `FilterBar` (búsqueda + selects) | `.ws-audit-filters`, `.ws-report-filters` o un `<Form className="ws-filters">` a mano. Si te falta un rango de fechas, se agrega a `FilterBar` (N-03) |
+| Filtros rápidos tipo chip | `.ws-chip` como `Link`, con `aria-current` en el activo | `.ws-chip--secondary` como marca de «seleccionado» (N-06) |
+| Paginación | `Pagination` + `~/utils/panel-list` | `.ws-audit-pager` (N-04) |
+| Estados de negocio | `StatusPill` (`.ws-pill--*`) | `.ws-chip--*` para estados (N-06) |
+| Etiquetas que elige el usuario | `.ws-label--{color}` | Pills de estado |
+| Tarjeta o panel | `.ws-card`, `.ws-card__head`, `.ws-card__title` | Bordes y fondos propios |
+| Listado + detalle | `.ws-workspace` | `.ws-columns`, `.ws-catalog--two`, `.ws-team` (N-11) |
+| Tabla | `.ws-table` dentro de `.ws-table-wrap`; `.is-num`; `tr.is-selected` | Tablas sin `<thead>` |
+| Botones | `.ws-button.ws-button--primary`, `--secondary`, `--outline`, `--auto`; `.ws-icon-button` con `aria-label` | Botones con estilos propios |
+| Formularios | `.ws-field`, `.ws-field__control`, `.ws-settings-fields`, `.ws-checkbox`, `.ws-radio` | Inputs sin `<label>` |
+| Resultado de una acción | `ResultNote` (éxito como `<output>`, error como `role="alert"`) | `role="status"`: rompe Sonar y hoy está en 7 componentes (N-02) |
+| Vacío | `.ws-empty` con una línea en `<b>` y qué hacer | Tablas vacías sin texto |
+| Error parcial de carga | `settle()` en el loader y `.ws-alert` en la tarjeta afectada | Tirar toda la página por un dato secundario |
+| Ejemplos de referencia | Caja (`CashParts.tsx`) e Inventario por escaneo (`_business.panel.inventario_.sesiones*.tsx`) | — |
+
+Antes de usarlos, leé sus props actuales. Si falta una pieza común, verificá primero que no exista con otro nombre (`grep -n "grid-template-columns" app/styles/panel.css`). Recién después agregala **una sola vez** en `panel.css` y en `PageParts.tsx`, nunca dentro de una ruta.
+
+## 6. Encabezado y tabs por módulo
+
+### 6.1 Eyebrow y título (propuesta, DL-07)
+
+Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): el nombre de la sección, el nombre del negocio, la entidad, «Sección · Subsección» y textos sueltos. La regla propuesta es:
+
+- **Vista principal o tab de un módulo:** el eyebrow es la etiqueta de la sección en la sidebar (`NavGroup.label`): «Pedidos», «Caja», «Gestión de Inventario», «Pasarelas de pago».
+- **Detalle de una entidad:** el eyebrow es la sección más el identificador, por ejemplo «Pedidos · Nº 1234» o «Ventas · Devolución 0007». El título es el nombre de la entidad (cliente, producto).
+- **El nombre del negocio no va en el eyebrow**, porque ya está en el header global.
+- Escribilo en minúscula normal: `PageHeader` lo pasa a mayúsculas. No escribas «REPORTES» ni «MERCADERÍA» a mano.
+- La descripción (`lead`) es una sola línea en voz activa que dice qué se hace en la vista.
+
+### 6.2 Tabs
+
+- Las tabs son **secciones internas** del módulo: cada una es una ruta hermana (`_business.panel.caja_.movimientos.tsx`), no un estado local. Así el link se puede compartir y el botón Atrás funciona.
+- Estas son las tabs reales en `main` (`AppShell.tsx`, `allGroups`):
+
+| Sección | Tabs |
 |---|---|
-| Header global + sidebar + tabs de sección | `components/panel/AppShell.tsx` (`navItems`) |
-| Encabezado del módulo + tabs | `PageHeader` y `SectionTabs` en `components/panel/PageParts.tsx` |
-| KPIs | `KpiCards`, `MetricCard`, `IconContainer` (`PageParts.tsx`) |
-| Filtros | `FilterBar` (`PageParts.tsx`) |
-| Paginación | `Pagination` (`PageParts.tsx`) |
-| Estados | `StatusPill` (`PageParts.tsx`), clases `ws-pill--*` |
-| Tarjetas | `.ws-card`, `.ws-card__head`, `.ws-card__title` |
-| Ejemplo de referencia | Caja: `components/panel/CashParts.tsx` (`ShiftKpis`, `ShiftStatusCard`, `MovementsTable`, `ShiftSummaryCard`) |
+| Pedidos | Pedidos · Pedidos en vivo · Entregas · Transferencias |
+| Ventas | Ventas · Historial · Devoluciones |
+| Caja | Caja · Movimientos · Arqueo · Cierres |
+| Gestión de Inventario | Productos · Stock · Etiquetas y QR · Inventarios · Categorías · Ofertas · Precios · Importar · Fotos · Actividad |
+| Compras | Compras · Proveedores · Sugerencia · Comparar · A pagar · Facturas y remitos |
+| Colaboradores | Equipo · Mi legajo · Roles y permisos |
+| Pasarelas de pago | Cobros · Reembolsos · Configuración · Mercado Pago y CUIT |
+| Red | Creadores · Favoritos |
+| Reportes | Reportes · Auditoría |
+| Ajustes | Ajustes · Tu marca · Tu plan · Pedidos a Wapsell |
 
-Antes de usarlos, leé sus props actuales. Si falta una pieza, por ejemplo el contenedor 7+5 `ws-workspace`, verificá primero que no exista con otro nombre (`grep -n "grid-template-columns" app/styles/panel.css`). Recién después agregala **una sola vez** en `panel.css` y en `PageParts.tsx`, nunca dentro de una ruta.
-
-## 6. Tabs por módulo
-
-- Las tabs son **secciones internas** del módulo: cada una es una ruta hermana (`_business.panel.caja_.movimientos.tsx`) y no un estado local. Así el link se puede compartir y el botón Atrás funciona.
-- Ejemplos de la lámina:
-
-| Módulo | Tabs |
-|---|---|
-| Caja | Caja · Movimientos · Arqueo · Cierres · Historial |
-| Ventas | Ventas · Historial · Devoluciones · Local · Online · Delivery |
-| Pedidos | Pedidos · En vivo · Entregas |
-
-- La primera tab lleva el nombre del módulo y es su vista principal (`end: true` en `navItems`).
-- Cada tab se oculta según los roles que la pueden ver (`roles` en `navItems`). Una tab vacía para un rol no se muestra.
+- La primera tab es la vista principal del módulo (con `end: true` cuando otra tab comparte su prefijo). Su etiqueta es el nombre del módulo o la entidad principal (Productos, Cobros, Equipo, Creadores), según DL-08.
+- Las etiquetas son cortas, de 1 a 3 palabras. «Configuración · Mercado Pago y CUIT» es la que falta acortar (N-20).
+- Cada tab se oculta según los roles que la pueden ver (`roles` en el ítem). Una sección sin tabs para el rol no se muestra.
+- **Cada tab abre una pantalla.** Hoy «Fotos» apunta a `/panel/mercaderia/fotos`, que solo tiene `action` (DL-13).
 - Nunca repitas como tab un ítem de la sidebar (regla 8).
+- Los filtros rápidos dentro de una vista (por ejemplo, «Activos / Inactivos» en Productos) no son tabs: van como chips de filtro (§5), no con `.ws-tabs` ni `.ws-sectabs`.
 
 ## 7. Responsive
 
+Breakpoints del shell, que son los que valen para vistas nuevas (DL-04):
+
 | Ancho | Comportamiento |
 |---|---|
-| **Desktop ≥ 1280 px** | Vista completa: listado y detalle lado a lado (7+5), sidebar expandida |
-| **Tablet ≥ 768 y < 1280 px** | El detalle se apila debajo del listado; padding de 16 px; KPIs en 2–3 columnas |
-| **Mobile < 768 px** | La navbar colapsa a una barra de iconos (≈ 72 px) o a un drawer; el contenido va en una sola columna; las tablas pasan a tarjetas o a scroll horizontal dentro de su contenedor; la página nunca hace scroll horizontal |
+| **< 640 px** | Ajustes de móvil chico: columnas a una y textos más cortos |
+| **< 1024 px** | Header de 64 px; navegación en barra inferior fija de iconos; contenido en una columna con padding de 16 px; KPIs que se acomodan solos (`auto-fit`, mínimo 210 px por tarjeta); tablas con scroll horizontal dentro de `.ws-table-wrap`. La página nunca hace scroll horizontal |
+| **≥ 1024 px** | Header de 72 px; sidebar a la izquierda (248 / 64 px); padding del contenido de 32 · 40 px |
+| **≥ 1280 px** | `.ws-workspace` en 7 + 5, con listado y detalle lado a lado |
+
+No agregues breakpoints nuevos en una pantalla (hoy hay 768, 900 y 1100 sueltos, N-16).
 
 Accesibilidad mínima:
-- las tabs usan `role="tablist"` o `<nav>` con `aria-current="page"`;
+- las tabs son un `<nav>` con `aria-current="page"` (ya lo hace `AppShell`);
 - los botones de solo icono llevan `aria-label`;
-- el foco se ve con `--border-focus`;
-- el contraste es AA.
-
-No uses `role="status"`, porque rompe el gate de Sonar.
+- el foco se ve con `outline: 2px solid var(--border-focus); outline-offset: 2px` (N-09);
+- el contraste es AA (el registro DSM lo valida para los tokens editables);
+- `KpiCards`, `FilterBar` y `Pagination` tienen nombre accesible (ya lo traen);
+- no uses `role="status"`: el éxito va con `<output>` (`ResultNote`).
 
 ## 8. Checklist de conformidad (auditar / normalizar)
 
@@ -180,44 +308,53 @@ Informá cada punto como ✅ / ❌ / N/A, con la evidencia (`archivo:línea`):
 | # | Punto | Cómo se verifica |
 |---|---|---|
 | L1 | Usa el `AppShell` sin alterar header ni sidebar | La ruta cuelga de `_business.panel` y no redefine la navegación |
-| L2 | Encabezado del módulo con icono, eyebrow, título, descripción y selectores | Usa `PageHeader` y exporta `handle.pageHeader` |
+| L2 | Encabezado con `PageHeader`, eyebrow según §6.1, título, descripción y, si hay, selectores y acción | Exporta `handle.pageHeader` |
 | L3 | Las tabs van justo debajo del encabezado y antes de los KPIs | El orden en el JSX |
-| L4 | Las tabs son secciones internas, sin duplicar la sidebar | Se compara con `navItems` |
-| L5 | Tiene 4–5 KPIs de igual altura | `KpiCards` con 4 o 5 ítems |
+| L4 | Las tabs son secciones internas, no duplican la sidebar y cada una abre una pantalla | Se compara con `allGroups` |
+| L5 | Tiene 4–5 KPIs de igual altura, con los tonos de §3.4 | `KpiCards` con 4 o 5 ítems |
 | L6 | La franja o sub-tabs de estado, si existe, va entre los KPIs y los filtros | El orden en el JSX |
-| L7 | Los filtros van después de los KPIs y del estado, con altura de 44–48 px | `FilterBar` en esa posición |
-| L8 | Listado y detalle en un mismo marco, en proporción 7/5 | Contenedor de grilla 7+5 |
-| L9 | Las tablas tienen `<thead>`, filas de 52–60 px, montos a la derecha y acciones «…» | El marcado |
+| L7 | Los filtros van después de los KPIs y del estado, con `FilterBar` | `FilterBar` en esa posición |
+| L8 | Listado y detalle en `.ws-workspace` | La clase del contenedor |
+| L9 | Las tablas tienen `<thead>`, montos en `.is-num`, acciones «…» al final, dentro de `.ws-table-wrap` | El marcado |
 | L10 | Paginación con «Mostrando X–Y de N» | Usa `Pagination` |
-| L11 | Solo tokens, sin hex ni px mágicos fuera de las medidas del §3 | `grep -nE "#[0-9a-fA-F]{3,6}"` en la ruta y en sus componentes |
-| L12 | Radios de 12 px en tarjetas y 8 px en controles; borde de 1 px | CSS |
-| L13 | Responsive de §7 (desktop, tablet, mobile) | Prueba con el navegador en 1280, 1024 y 390 px |
-| L14 | Estados de carga, vacío, error y éxito presentes | Se revisan el loader, el action y los vacíos |
+| L11 | Solo tokens, sin hex ni medidas sueltas fuera de §3 | `grep -nE "#[0-9a-fA-F]{3,6}\|[0-9]+px"` en la ruta, sus componentes y su bloque de CSS |
+| L12 | Radios y bordes con `--radius-card`, `--radius-control` y `--border-default` | CSS |
+| L13 | Responsive de §7 | Prueba con el navegador en 1280, 1024 y 390 px |
+| L14 | Estados de carga, vacío, error y éxito presentes | `useNavigation` / `useFetcher` o `aria-busy`; `.ws-empty`; `settle()` + `.ws-alert`; `ResultNote` |
 | L15 | Textos en español rioplatense, cortos y en voz activa | Lectura |
 | L16 | Inicio no se fuerza a esta plantilla | Solo si el módulo es Inicio |
+| L17 | Envuelve el contenido en `.ws-page` con el ancho de §3.2 | La clase del contenedor raíz |
+| L18 | Estados con `StatusPill` y el tono de §3.4; `.ws-chip` solo para filtros | `grep -n "ws-chip--"` |
+| L19 | Montos y fechas con los helpers de `~/utils/format` | `grep -n "toLocaleString"` |
+| L20 | Sin `role="status"`, sin `style` con valores fijos y sin Tailwind | `grep` |
 
-## 9. Diferencias conocidas entre el marco y el código (verificar antes de tocar)
+## 9. Exenciones y diferencias conocidas
 
-Esto es lo que había al 2026-12-17. **No lo corrijas en silencio**: si tu tarea lo toca, informalo y pedí decisión, porque cambia todas las pantallas a la vez.
+**Exenciones de estructura.** Estas pantallas no se fuerzan a la plantilla, pero sí usan tokens y componentes:
 
-| Tema | Marco v1.1 | Código hoy | Dónde |
-|---|---|---|---|
-| Altura del header global | 68–72 px | `--panel-toolbar-h: 64px` | `app/styles/panel.css:16` |
-| Breakpoints | 768 / 1280 px | Media queries en 640 / 1024 / 1280 px | `app/styles/panel.css` (`@media`) |
-| Contenedor listado+detalle 7/5 | Obligatorio | No hay una clase común; cada módulo arma la suya | buscar `grid-template-columns` |
-| Sidebar colapsada | 64–72 px | `--panel-rail-closed-w: 64px` | ✅ dentro del rango |
-| Sidebar expandida | 248 px | `--panel-rail-w: 248px` | ✅ |
+| Pantalla | Por qué | Qué sí cumple |
+|---|---|---|
+| Inicio (`_index`) | Regla 10 | Tokens, `KpiCards` |
+| Mensajería (`mensajes`) | Bandeja de 3 columnas a pantalla completa | Tokens |
+| POS de Ventas (`ventas`) y comprobante (`ventas/$id`) | Flujo de cobro; quedan congelados hasta después del lanzamiento del 1/1 | Tokens; en la normalización posterior, `PageHeader` en el comprobante |
+| Repartidor (`entregas`) | Pantalla de calle del rol REPARTIDOR, con mapa a pantalla completa | Tokens |
+| Alta rápida de producto (`mercaderia/nuevo`) | Flujo de escaneo y fotos en pasos | Tokens; `PageHeader` pendiente (N-08) |
+| Editor de Productos (`mercaderia`) | Lista, editor y jerarquía en 3 columnas (`.ws-catalog`) | Tokens, `KpiCards`; `Pagination` pendiente (N-04) |
+
+**Diferencias entre la lámina y el código:** son las medidas de §3.1 con columna «Decisión» y las DL-01…DL-13 de [normalizaciones.md](normalizaciones.md). **No las corrijas en silencio dentro de una tarea de un solo módulo**, porque cambian todas las pantallas a la vez. Informalas y pedí decisión.
 
 ## 10. Flujo de trabajo
 
 1. **Inspeccioná**:
-   - la ruta del módulo, sus tabs (rutas hermanas) y su entrada en `navItems`;
+   - la ruta del módulo, sus tabs (rutas hermanas) y su entrada en `allGroups`;
+   - su fila en [conformidad.md](conformidad.md);
    - los componentes de `PageParts.tsx` que ya usa;
    - la lámina, para comparar.
 2. **Auditá** con el checklist del §8 y armá la lista de diferencias.
 3. Si el modo es construir o normalizar:
    - corregí solo el layout, sin tocar loaders, actions, reglas de negocio ni contratos;
-   - lo que falte en común va a `PageParts.tsx` o a `panel.css`, una sola vez.
+   - lo que falte en común va a `PageParts.tsx` o a `panel.css`, una sola vez;
+   - si tocás tokens de `wapsell.css`, regenerá el snapshot DSM (§3.3).
 4. **Verificá**:
    - `npx vitest run --pool=vmThreads` en `apps/wapsell-remix`;
    - el build, que se corre desde la unidad `D:` en mayúscula;
@@ -226,16 +363,19 @@ Esto es lo que había al 2026-12-17. **No lo corrijas en silencio**: si tu tarea
    - el checklist antes y después;
    - los archivos tocados;
    - las capturas;
-   - las diferencias del §9 que quedan pendientes de decisión.
-6. Commit, push o PR **solo con autorización explícita** del Owner. Cada PR sale de `origin/main`. No uses «Update branch» en GitHub.
+   - las DL que siguen pendientes y la fila actualizada de [conformidad.md](conformidad.md).
+6. Commit, push o PR **solo con autorización explícita** del Owner. Cada PR sale de `origin/main`. No uses «Update branch» en GitHub. Mergear a `main` despliega a producción, así que el merge es del Owner.
 
 ## 11. Qué no hacer
 
 - Inventar un header o una sidebar propios en un módulo.
 - Poner los KPIs antes de las tabs, o los filtros antes de los KPIs.
-- Usar tabs para cosas que ya están en la sidebar.
-- Hacer tarjetas KPI de alturas distintas, o tener más de 5 en una fila.
-- Escribir colores en hex, sombras o radios fuera de los tokens.
+- Usar tabs para cosas que ya están en la sidebar, o para filtros rápidos.
+- Hacer tarjetas KPI de alturas distintas, o poner más de 5 en una fila.
+- Escribir colores en hex, sombras, radios o tamaños de letra fuera de los tokens.
+- Usar `.ws-chip--*` para un estado de negocio, o un tono que contradiga §3.4.
+- Crear otro contenedor de dos columnas en vez de usar `.ws-workspace`.
 - Dejar un panel de detalle vacío solo por cumplir la grilla.
-- Aplicar la plantilla a Inicio.
-- Cambiar los valores globales del §9 dentro de una tarea de un solo módulo.
+- Usar `role="status"` o Tailwind en el panel.
+- Aplicar la plantilla a Inicio, Mensajería, el POS o la pantalla del repartidor.
+- Cambiar los valores globales de §3.1 dentro de una tarea de un solo módulo.
