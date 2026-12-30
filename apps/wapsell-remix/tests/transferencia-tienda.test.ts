@@ -5,6 +5,7 @@ import { action as storeAction } from '../app/routes/_customer.tienda_.$slug';
 import { afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
 import { action as transferAction, loader as transferLoader } from '../app/routes/_customer.tienda_.$slug_.transferencia.$checkoutId';
 import { action as panelAction, loader as panelLoader } from '../app/routes/_business.panel.pedidos_.transferencias';
+import { action as boardAction, loader as boardLoader } from '../app/routes/_business.panel.pedidos_.vivo';
 import { paymentText } from '../app/components/tiendas/StoreProfile';
 import { signInCookie } from '../app/services/customer-session.server';
 import {
@@ -224,5 +225,49 @@ describe('Pedidos › Transferencias (panel)', () => {
     const response = await postTo(panelAction, 'pedidos/transferencias', [['intent', 'confirmar'], ['id', '../negocio']]);
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
+  });
+});
+
+describe('Pedidos en vivo — transferencias para confirmar (D-PAY-24)', () => {
+  let api: ReturnType<typeof stubApi>;
+  beforeEach(() => {
+    api = stubApi('OWNER');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('brings the transfers waiting next to the orders, and none to a role that cannot see them', async () => {
+    const { sessionCookie } = await import('./helpers/route');
+    const load = async () =>
+      toResponse(await runRoute(boardLoader as never, {
+        request: new Request('http://app.test/panel/pedidos/vivo', { headers: { Cookie: await sessionCookie() } }),
+        params: { lang: 'es' },
+        context: {},
+      }));
+    let transfers: Response = ok([{ id: ID, cliente: 'Ana', monto: 14500 }]);
+    api.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.endsWith('/cobros/transferencias')
+          ? transfers
+          : url.endsWith('/pedidos/tablero')
+            ? ok({ pausadoHasta: null, pedidos: [] })
+            : ok([]),
+      ),
+    );
+    await expect((await load()).json()).resolves.toMatchObject({ transfers: [{ id: ID, cliente: 'Ana' }] });
+    transfers = new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 });
+    await expect((await load()).json()).resolves.toMatchObject({ transfers: [], error: null });
+  });
+
+  it('answers a transfer from the board, as from Transferencias', async () => {
+    api.mockResolvedValueOnce(ok({ pedidoId: 'p-1', numero: 7, aceptado: true }));
+    const response = await postTo(boardAction, 'pedidos/vivo', [['intent', 'confirmar'], ['id', ID]]);
+    await expect(response.json()).resolves.toEqual({ ok: true, message: 'Listo: El pedido N° 7 entró pagado y aceptado.' });
+    expect(api.mock.calls[0][0]).toBe(`http://api.test/cobros/transferencias/${ID}/confirmar`);
+    api.mockResolvedValueOnce(ok({ id: ID, estado: 'TRANSFERENCIA_RECHAZADA' }));
+    await postTo(boardAction, 'pedidos/vivo', [['intent', 'rechazar'], ['id', ID]]);
+    expect(api.mock.calls[1][0]).toBe(`http://api.test/cobros/transferencias/${ID}/rechazar`);
+    const bad = await postTo(boardAction, 'pedidos/vivo', [['intent', 'rechazar'], ['id', 'x/../y']]);
+    expect(bad.status).toBe(400);
+    expect(api).toHaveBeenCalledTimes(2);
   });
 });
