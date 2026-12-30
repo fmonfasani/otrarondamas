@@ -43,6 +43,22 @@ type AuthorizedPayment = {
 
 const VIGENTE: EstadoSuscripcion[] = ['PENDIENTE', 'ACTIVA', 'EN_MORA'];
 
+/** The audit cites the person's Usuario (ADR-DAT-020), linked from their User. */
+type UserReader = {
+  user: {
+    findUnique(args: {
+      where: { id: string };
+      select: { usuarioId: true };
+    }): Promise<{ usuarioId: string | null } | null>;
+  };
+};
+
+async function auditPerson(tx: UserReader, userId: string | null) {
+  if (!userId) return null;
+  const person = await tx.user.findUnique({ where: { id: userId }, select: { usuarioId: true } });
+  return person?.usuarioId ?? null;
+}
+
 /** The external reference Wapsell gives a preapproval: whose and which subscription. */
 export const referenceOf = (businessId: string, subscriptionId: string) =>
   `wapsell-plan:${businessId}:${subscriptionId}`;
@@ -188,7 +204,7 @@ export class SuscripcionService {
       const sub = await tx.suscripcionWapsell.create({
         data: { businessId, plan, montoMensual: price, emailPagador: payer },
       });
-      await recordAudit(tx, businessId, userId, {
+      await recordAudit(tx, businessId, await auditPerson(tx, userId), {
         accion: 'SUSCRIPCION_INICIADA',
         entidad: 'SuscripcionWapsell',
         entidadId: sub.id,
@@ -270,7 +286,7 @@ export class SuscripcionService {
         where: { id: sub.id },
         data: { estado: 'CANCELADA', canceladaAt: new Date() },
       });
-      await recordAudit(tx, businessId, userId, {
+      await recordAudit(tx, businessId, await auditPerson(tx, userId), {
         accion: 'SUSCRIPCION_CANCELADA',
         entidad: 'SuscripcionWapsell',
         entidadId: sub.id,

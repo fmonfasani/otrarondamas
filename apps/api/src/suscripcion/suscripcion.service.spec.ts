@@ -84,6 +84,12 @@ function fakeDb(businessId: string) {
         Object.assign(empresa, data),
       ),
     },
+    // The audit cites the person's Usuario, linked from the session's User.
+    user: {
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+        usuarioId: `usuario-of-${where.id}`,
+      })),
+    },
     auditLog: {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: `audit-${++seq}`, ...data };
@@ -201,6 +207,7 @@ describe('OR-B4-072 SuscripcionService', () => {
       mpPreapprovalId: 'pre-1',
     });
     expect(audit.map((a) => a.accion)).toEqual(['SUSCRIPCION_INICIADA']);
+    expect(audit[0].usuarioId).toBe('usuario-of-u1');
   });
 
   it('does not take a second subscription while one is paying', async () => {
