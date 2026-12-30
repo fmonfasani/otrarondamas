@@ -126,9 +126,15 @@ const ENTITIES: Record<string, string> = {
 const escapeHtml = (text: string) => text.replaceAll(/[&<>"']/g, (c) => ENTITIES[c] ?? c);
 const NAME_FIELD = /\{\{\s*nombre\s*\}\}/gi;
 
-/** «{{nombre}}» becomes the person's name (escaped in the HTML); empty when there is none. */
+const NAME_FIELD_WITH_SPACE = /[ \t]*\{\{\s*nombre\s*\}\}/gi;
+
+/**
+ * «{{nombre}}» becomes the person's name (escaped in the HTML). Without a name it goes away with
+ * the space before it, so «Hola {{nombre}}:» reads «Hola:», not «Hola :».
+ */
 export function personalize(text: string, nombre: string | null, html: boolean): string {
   const value = nombre?.trim() ?? '';
+  if (!value) return text.replaceAll(NAME_FIELD_WITH_SPACE, '');
   return text.replaceAll(NAME_FIELD, html ? escapeHtml(value) : value);
 }
 
@@ -143,4 +149,43 @@ export function unsubscribeFooter(url: string): { html: string; text: string } {
 /** RFC 8058 one-click unsubscribe, which Gmail and Yahoo ask of bulk senders. */
 export function unsubscribeHeaders(url: string): Record<string, string> {
   return { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+}
+
+/** SSD-MAIL-001 v0.9 — a list's welcome and series (D-MAIL-13 A) and repeating campaigns (D-MAIL-14 A). */
+export const STEPS_MAX = 10;
+export const STEP_DAYS_MAX = 365;
+/** A repeating campaign's next draft appears this long before its date, to review it in time. */
+export const REPEAT_DRAFT_AHEAD_MS = 2 * 24 * 60 * 60_000;
+export const DAY_MS = 24 * 60 * 60_000;
+
+export type Repeat = 'NUNCA' | 'SEMANAL' | 'MENSUAL';
+
+/**
+ * The date of the next one: a week later, or the same day of the next month (the 31st becomes the
+ * month's last day). Null when it does not repeat.
+ */
+export function nextDate(from: Date, repetir: Repeat): Date | null {
+  if (repetir === 'SEMANAL') return new Date(from.getTime() + 7 * DAY_MS);
+  if (repetir !== 'MENSUAL') return null;
+  const next = new Date(from.getTime());
+  const day = next.getUTCDate();
+  next.setUTCDate(1);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(day, last));
+  return next;
+}
+
+/**
+ * Who a step is for (D-MAIL-13 A): people who joined after the series was turned on and after the
+ * step was added, at least `dias` days ago. The window's limits, as join dates.
+ */
+export function stepWindow(
+  step: { dias: number; createdAt: Date },
+  activadaEn: Date,
+  now: Date,
+): { desde: Date; hasta: Date } | null {
+  const desde = new Date(Math.max(activadaEn.getTime(), step.createdAt.getTime()));
+  const hasta = new Date(now.getTime() - step.dias * DAY_MS);
+  return hasta.getTime() >= desde.getTime() ? { desde, hasta } : null;
 }

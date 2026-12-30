@@ -3,9 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ResendProvider } from '../email/providers/resend.provider';
 import { mailDocumentHtml, mailHtmlToText } from '../platform-mail/platform-mail.html';
 import {
+  DAY_MS,
   MASS_BATCH,
   massDailyMax,
   massFrom,
+  nextDate,
   personalize,
   publicSite,
   unsubscribeFooter,
@@ -15,12 +17,21 @@ import {
 } from './mass-mail.rules';
 
 const STUCK_MS = 10 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
+
+type Pending = {
+  id: string;
+  campanaId: string | null;
+  pasoId: string | null;
+  email: string;
+  nombre: string | null;
+};
 
 /**
  * SSD-MAIL-001 v0.8 — how a campaign goes out (D-MAIL-10 A): when its time comes it takes the
  * people of its list once (without those who unsubscribed), and then a few mails per sweep, never
  * more than the daily limit. Each mail is taken before it is sent, so it never goes twice.
+ * v0.9: the mails of a list's series (MassMailAutomation queues them) go out the same way, under
+ * the same daily limit.
  */
 @Injectable()
 export class MassMailDelivery {
@@ -45,7 +56,7 @@ export class MassMailDelivery {
   private async startDue(now: Date) {
     const due = await this.prisma.correoMasivoCampana.findMany({
       where: { estado: 'PROGRAMADA', programadaPara: { lte: now } },
-      select: { id: true, listaId: true },
+      select: { id: true, listaId: true, programadaPara: true, repetir: true },
       take: 5,
     });
     for (const campaign of due) {
@@ -53,7 +64,12 @@ export class MassMailDelivery {
       await this.prisma.$transaction(async (tx) => {
         const taken = await tx.correoMasivoCampana.updateMany({
           where: { id: campaign.id, estado: 'PROGRAMADA' },
-          data: { estado: 'ENVIANDO', iniciadaEn: now },
+          // D-MAIL-14 A: a repeating one keeps the date of the next one, for its draft.
+          data: {
+            estado: 'ENVIANDO',
+            iniciadaEn: now,
+            siguienteEn: nextDate(campaign.programadaPara ?? now, campaign.repetir),
+          },
         });
         if (taken.count !== 1) return;
         const people = await tx.correoMasivoContacto.findMany({
@@ -86,10 +102,13 @@ export class MassMailDelivery {
     const room = Math.min(MASS_BATCH, massDailyMax() - sentToday);
     if (room <= 0) return 0;
     const next = await this.prisma.correoMasivoEnvio.findMany({
-      where: { estado: 'PENDIENTE', Campana: { estado: 'ENVIANDO' } },
+      where: {
+        estado: 'PENDIENTE',
+        OR: [{ Campana: { estado: 'ENVIANDO' } }, { Paso: { Lista: { serieActiva: true } } }],
+      },
       orderBy: { createdAt: 'asc' },
       take: room,
-      select: { id: true, campanaId: true, email: true, nombre: true },
+      select: { id: true, campanaId: true, pasoId: true, email: true, nombre: true },
     });
     let sent = 0;
     for (const mail of next) {
@@ -100,7 +119,7 @@ export class MassMailDelivery {
   }
 
   private async sendOne(
-    mail: { id: string; campanaId: string; email: string; nombre: string | null },
+    mail: Pending,
     config: { from: string; secret: string; site: string },
   ): Promise<boolean> {
     const taken = await this.prisma.correoMasivoEnvio.updateMany({
@@ -116,11 +135,11 @@ export class MassMailDelivery {
       await this.mark(mail.id, { estado: 'OMITIDO', error: 'Se dio de baja.' });
       return false;
     }
-    const campaign = await this.prisma.correoMasivoCampana.findUnique({
-      where: { id: mail.campanaId },
-      select: { asunto: true, html: true },
-    });
-    if (!campaign) return false;
+    const campaign = await this.content(mail);
+    if (!campaign) {
+      await this.mark(mail.id, { estado: 'OMITIDO', error: 'Ya no existe.' });
+      return false;
+    }
     const url = unsubscribeUrl(config.site, mail.email, config.secret);
     const footer = unsubscribeFooter(url);
     const body = personalize(campaign.html, mail.nombre, true);
@@ -142,6 +161,18 @@ export class MassMailDelivery {
       proveedorEmailId: result.messageId || null,
     });
     return true;
+  }
+
+  /** What the mail says: its campaign's, or its series step's. */
+  private content(mail: Pending): Promise<{ asunto: string; html: string } | null> {
+    const select = { asunto: true, html: true };
+    if (mail.campanaId) {
+      return this.prisma.correoMasivoCampana.findUnique({ where: { id: mail.campanaId }, select });
+    }
+    if (mail.pasoId) {
+      return this.prisma.correoMasivoPaso.findUnique({ where: { id: mail.pasoId }, select });
+    }
+    return Promise.resolve(null);
   }
 
   private mark(id: string, data: Record<string, unknown>) {

@@ -10,6 +10,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { HTML_MAX, cleanMailHtml, hasMailContent } from '../platform-mail/platform-mail.html';
 import {
   LIST_MAX_CONTACTS,
+  STEPS_MAX,
+  STEP_DAYS_MAX,
   massFrom,
   parseContacts,
   publicSite,
@@ -20,7 +22,9 @@ import {
 const SCHEDULE_MAX_DAYS = 365;
 const PAGE = 200;
 
-export type CampaignInput = { listaId: string; asunto?: string; html?: string };
+export type Repeat = 'NUNCA' | 'SEMANAL' | 'MENSUAL';
+export type CampaignInput = { listaId: string; asunto?: string; html?: string; repetir?: Repeat };
+export type StepInput = { dias: number; asunto?: string; html?: string };
 
 /**
  * SSD-MAIL-001 v0.8 — Plataforma · Correo · Envíos masivos: lists of people who agreed to get
@@ -137,6 +141,8 @@ export class MassMailService {
         programadaPara: true,
         iniciadaEn: true,
         terminadaEn: true,
+        repetir: true,
+        sugeridaPara: true,
         createdAt: true,
         Lista: { select: { id: true, nombre: true } },
       },
@@ -157,6 +163,9 @@ export class MassMailService {
         programadaPara: true,
         iniciadaEn: true,
         terminadaEn: true,
+        repetir: true,
+        siguienteEn: true,
+        sugeridaPara: true,
         Lista: { select: { nombre: true } },
       },
     });
@@ -206,11 +215,7 @@ export class MassMailService {
    * subdomain and the unsubscribe link configured, a subject, a text and someone to send it to.
    */
   async schedule(usuarioId: string, id: string, enviarEn?: string) {
-    if (!massFrom() || !unsubscribeSecret() || !publicSite()) {
-      throw new ServiceUnavailableException(
-        'Los envíos masivos no están configurados todavía (remitente, clave de baja o sitio público).',
-      );
-    }
+    this.requireSending();
     const row = await this.prisma.correoMasivoCampana.findFirst({
       where: { id, usuarioId, estado: 'BORRADOR' },
       select: { asunto: true, html: true, listaId: true },
@@ -252,7 +257,8 @@ export class MassMailService {
     if (back.count !== 1) {
       const stopped = await this.prisma.correoMasivoCampana.updateMany({
         where: { id, usuarioId, estado: 'ENVIANDO' },
-        data: { estado: 'CANCELADA', terminadaEn: new Date() },
+        // A stopped campaign does not leave its next draft either.
+        data: { estado: 'CANCELADA', terminadaEn: new Date(), siguienteEn: null },
       });
       if (stopped.count !== 1) throw new ConflictException('Esa campaña ya no se puede frenar.');
       await this.prisma.correoMasivoEnvio.updateMany({
@@ -263,6 +269,134 @@ export class MassMailService {
     }
     await this.audit(usuarioId, 'PLATFORM_MASS_CAMPAIGN_CANCEL', 'CorreoMasivoCampana', id);
     return { id, estado };
+  }
+
+  /**
+   * SSD-MAIL-001 v0.9 (D-MAIL-13 A) — a list's welcome and series: its steps in order of days,
+   * with how many went out of each.
+   */
+  async steps(usuarioId: string, listaId: string) {
+    const lista = await this.ownList(usuarioId, listaId);
+    const pasos = await this.prisma.correoMasivoPaso.findMany({
+      where: { listaId },
+      orderBy: [{ dias: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, dias: true, asunto: true, createdAt: true },
+    });
+    const sent = pasos.length
+      ? await this.prisma.correoMasivoEnvio.groupBy({
+          by: ['pasoId'],
+          where: { pasoId: { in: pasos.map((p) => p.id) }, estado: 'ENVIADO' },
+          _count: { _all: true },
+        })
+      : [];
+    const count = new Map(sent.map((row) => [row.pasoId, row._count._all]));
+    return {
+      activa: lista.serieActiva,
+      activadaEn: lista.serieActivadaEn,
+      pasos: pasos.map((p) => ({ ...p, enviados: count.get(p.id) ?? 0 })),
+    };
+  }
+
+  async step(usuarioId: string, listaId: string, pasoId: string) {
+    const paso = await this.prisma.correoMasivoPaso.findFirst({
+      where: { id: pasoId, listaId, Lista: { usuarioId } },
+      select: { id: true, dias: true, asunto: true, html: true },
+    });
+    if (!paso) throw new NotFoundException('Ese correo de la serie no existe.');
+    return paso;
+  }
+
+  async createStep(usuarioId: string, listaId: string, input: StepInput) {
+    await this.ownList(usuarioId, listaId);
+    const total = await this.prisma.correoMasivoPaso.count({ where: { listaId } });
+    if (total >= STEPS_MAX) {
+      throw new BadRequestException(`Una serie tiene hasta ${STEPS_MAX} correos.`);
+    }
+    const saved = await this.prisma.correoMasivoPaso.create({
+      data: { listaId, ...this.stepContent(input) },
+      select: { id: true },
+    });
+    await this.audit(usuarioId, 'PLATFORM_MASS_STEP_CREATE', 'CorreoMasivoPaso', saved.id);
+    return saved;
+  }
+
+  /** A change applies to the mails of this step that have not gone out yet. */
+  async updateStep(usuarioId: string, listaId: string, pasoId: string, input: StepInput) {
+    const changed = await this.prisma.correoMasivoPaso.updateMany({
+      where: { id: pasoId, listaId, Lista: { usuarioId } },
+      data: this.stepContent(input),
+    });
+    if (changed.count !== 1) throw new NotFoundException('Ese correo de la serie no existe.');
+    await this.audit(usuarioId, 'PLATFORM_MASS_STEP_UPDATE', 'CorreoMasivoPaso', pasoId);
+    return { id: pasoId };
+  }
+
+  /** Its mails go with it, those already sent included (they stop counting). */
+  async deleteStep(usuarioId: string, listaId: string, pasoId: string) {
+    const removed = await this.prisma.correoMasivoPaso.deleteMany({
+      where: { id: pasoId, listaId, Lista: { usuarioId } },
+    });
+    if (removed.count !== 1) throw new NotFoundException('Ese correo de la serie no existe.');
+    await this.audit(usuarioId, 'PLATFORM_MASS_STEP_DELETE', 'CorreoMasivoPaso', pasoId);
+    return { ok: true };
+  }
+
+  /**
+   * Turns the series on: from now on, whoever joins the list gets its mails (D-MAIL-13 A: nobody
+   * who was already there). Needs sending configured and at least one mail with subject and text.
+   */
+  async activateSeries(usuarioId: string, listaId: string) {
+    this.requireSending();
+    await this.ownList(usuarioId, listaId);
+    const pasos = await this.prisma.correoMasivoPaso.findMany({
+      where: { listaId },
+      select: { asunto: true, html: true },
+    });
+    if (pasos.length === 0) throw new BadRequestException('Agregá al menos un correo a la serie.');
+    if (pasos.some((p) => !p.asunto.trim() || !hasMailContent(p.html))) {
+      throw new BadRequestException('Cada correo de la serie necesita asunto y texto.');
+    }
+    const changed = await this.prisma.correoMasivoLista.updateMany({
+      where: { id: listaId, usuarioId, serieActiva: false },
+      data: { serieActiva: true, serieActivadaEn: new Date() },
+    });
+    if (changed.count !== 1) throw new ConflictException('La serie ya está activa.');
+    await this.audit(usuarioId, 'PLATFORM_MASS_SERIES_ON', 'CorreoMasivoLista', listaId);
+    return { activa: true };
+  }
+
+  /**
+   * Pauses it: what had not gone out is left out, and turning it on again only reaches people who
+   * join after that.
+   */
+  async pauseSeries(usuarioId: string, listaId: string) {
+    const changed = await this.prisma.correoMasivoLista.updateMany({
+      where: { id: listaId, usuarioId, serieActiva: true },
+      data: { serieActiva: false },
+    });
+    if (changed.count !== 1) throw new ConflictException('La serie no está activa.');
+    await this.prisma.correoMasivoEnvio.updateMany({
+      where: { estado: 'PENDIENTE', Paso: { listaId } },
+      data: { estado: 'OMITIDO', error: 'Serie pausada.' },
+    });
+    await this.audit(usuarioId, 'PLATFORM_MASS_SERIES_OFF', 'CorreoMasivoLista', listaId);
+    return { activa: false };
+  }
+
+  private stepContent(input: StepInput) {
+    if (!Number.isInteger(input.dias) || input.dias < 0 || input.dias > STEP_DAYS_MAX) {
+      throw new BadRequestException(`Los días van de 0 a ${STEP_DAYS_MAX}.`);
+    }
+    const { asunto, html } = this.content({ listaId: '', asunto: input.asunto, html: input.html });
+    return { dias: input.dias, asunto, html };
+  }
+
+  private requireSending() {
+    if (!massFrom() || !unsubscribeSecret() || !publicSite()) {
+      throw new ServiceUnavailableException(
+        'Los envíos masivos no están configurados todavía (remitente, clave de baja o sitio público).',
+      );
+    }
   }
 
   /**
@@ -287,6 +421,7 @@ export class MassMailService {
     return {
       asunto: (input.asunto ?? '').trim().slice(0, 998),
       html: html ? cleanMailHtml(html) : '',
+      ...(input.repetir ? { repetir: input.repetir } : {}),
     };
   }
 
@@ -313,7 +448,7 @@ export class MassMailService {
   private async ownList(usuarioId: string, listaId: string) {
     const lista = await this.prisma.correoMasivoLista.findFirst({
       where: { id: listaId, usuarioId },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, serieActiva: true, serieActivadaEn: true },
     });
     // Another administrator's list reads as missing.
     if (!lista) throw new NotFoundException('Esa lista no existe.');

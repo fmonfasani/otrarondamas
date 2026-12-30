@@ -4534,12 +4534,17 @@ model CorreoMasivoLista {
   id        String   @id @default(uuid())
   usuarioId String
   nombre    String
+  /// SSD-MAIL-001 v0.9 (D-MAIL-13 A) — the list's welcome and series: on, and since when (only
+  /// people who join after that get them).
+  serieActiva     Boolean   @default(false)
+  serieActivadaEn DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   Usuario   Usuario                @relation("CorreoMasivoLista_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   Contactos CorreoMasivoContacto[]
   Campanas  CorreoMasivoCampana[]
+  Pasos     CorreoMasivoPaso[]
 
   @@unique([usuarioId, nombre])
 }
@@ -4572,6 +4577,13 @@ enum CorreoMasivoCampanaEstado {
   CANCELADA
 }
 
+/// D-MAIL-14 A: a repeating campaign leaves a new draft every week or month.
+enum CorreoMasivoRepetir {
+  NUNCA
+  SEMANAL
+  MENSUAL
+}
+
 enum CorreoMasivoEnvioEstado {
   PENDIENTE
   ENVIANDO
@@ -4592,6 +4604,11 @@ model CorreoMasivoCampana {
   programadaPara DateTime?
   iniciadaEn     DateTime?
   terminadaEn    DateTime?
+  repetir        CorreoMasivoRepetir       @default(NUNCA)
+  /// When it went out, the date of the next one; its draft is made a little before.
+  siguienteEn    DateTime?
+  /// On a draft made by a repeating campaign: the date it is meant for.
+  sugeridaPara   DateTime?
   createdAt      DateTime                  @default(now())
   updatedAt      DateTime                  @updatedAt
 
@@ -4600,12 +4617,33 @@ model CorreoMasivoCampana {
   Envios  CorreoMasivoEnvio[]
 
   @@index([estado, programadaPara])
+  @@index([repetir, siguienteEn])
 }
 
-/// One person of a campaign, fixed when it starts: the list may change afterwards.
+/// D-MAIL-13 A — one mail of a list's welcome and series: it goes `dias` days after a person
+/// joins (0: the welcome). Only to people who joined after the series was turned on and after
+/// this step was added.
+model CorreoMasivoPaso {
+  id        String   @id @default(uuid())
+  listaId   String
+  dias      Int
+  asunto    String   @default("")
+  html      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Lista  CorreoMasivoLista   @relation(fields: [listaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  Envios CorreoMasivoEnvio[]
+
+  @@index([listaId, dias])
+}
+
+/// One mail to one person: of a campaign (fixed when it starts) or of a series step.
+/// Exactly one of campanaId and pasoId is set.
 model CorreoMasivoEnvio {
   id               String                  @id @default(uuid())
-  campanaId        String
+  campanaId        String?
+  pasoId           String?
   email            String
   nombre           String?
   estado           CorreoMasivoEnvioEstado @default(PENDIENTE)
@@ -4615,9 +4653,11 @@ model CorreoMasivoEnvio {
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  Campana CorreoMasivoCampana @relation(fields: [campanaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  Campana CorreoMasivoCampana? @relation(fields: [campanaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  Paso    CorreoMasivoPaso?    @relation(fields: [pasoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@unique([campanaId, email])
+  @@unique([pasoId, email])
   @@index([estado, campanaId])
   @@index([estado, enviadoEn])
 }

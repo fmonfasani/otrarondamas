@@ -1,11 +1,14 @@
 import {
+  DAY_MS,
   massDailyMax,
+  nextDate,
   parseContacts,
   personalize,
   unsubscribeEmail,
   unsubscribeFooter,
   unsubscribeHeaders,
   unsubscribeUrl,
+  stepWindow,
 } from './mass-mail.rules';
 
 const SECRET = 'x'.repeat(40);
@@ -45,7 +48,10 @@ describe('SSD-MAIL-001 v0.8 — reglas de envíos masivos', () => {
     expect(personalize('<p>Hola {{ nombre }}</p>', '<b>Ana</b>', true)).toBe(
       '<p>Hola &lt;b&gt;Ana&lt;/b&gt;</p>',
     );
-    expect(personalize('Hola {{nombre}}', null, false)).toBe('Hola ');
+    expect(personalize('Hola {{nombre}}:', null, false)).toBe('Hola:');
+    expect(personalize('<p>Gracias {{nombre}}, listo</p>', '  ', true)).toBe(
+      '<p>Gracias, listo</p>',
+    );
   });
 
   it('cada correo trae la baja de un clic (RFC 8058)', () => {
@@ -62,5 +68,26 @@ describe('SSD-MAIL-001 v0.8 — reglas de envíos masivos', () => {
     expect(massDailyMax({ MASS_MAIL_DAILY_MAX: '50' })).toBe(50);
     expect(massDailyMax({ MASS_MAIL_DAILY_MAX: 'mucho' })).toBe(300);
     expect(massDailyMax({})).toBe(300);
+  });
+
+  it('la próxima repetición: una semana, o el mismo día del mes siguiente', () => {
+    const at = new Date('2027-01-31T12:00:00Z');
+    expect(nextDate(at, 'SEMANAL')?.toISOString()).toBe('2027-02-07T12:00:00.000Z');
+    expect(nextDate(at, 'MENSUAL')?.toISOString()).toBe('2027-02-28T12:00:00.000Z');
+    expect(nextDate(new Date('2027-03-15T09:30:00Z'), 'MENSUAL')?.toISOString()).toBe(
+      '2027-04-15T09:30:00.000Z',
+    );
+    expect(nextDate(at, 'NUNCA')).toBeNull();
+  });
+
+  it('un paso es solo para quien entró después de activar y de crear el paso', () => {
+    const now = new Date('2027-01-10T00:00:00Z');
+    const activadaEn = new Date('2027-01-01T00:00:00Z');
+    const step = { dias: 3, createdAt: new Date('2027-01-02T00:00:00Z') };
+    expect(stepWindow(step, activadaEn, now)).toEqual({
+      desde: step.createdAt,
+      hasta: new Date(now.getTime() - 3 * DAY_MS),
+    });
+    expect(stepWindow({ dias: 30, createdAt: activadaEn }, activadaEn, now)).toBeNull();
   });
 });
