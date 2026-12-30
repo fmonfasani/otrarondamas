@@ -194,7 +194,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
       });
       if (order)
         await this.notices?.refunded(refund.businessId, order, refund.id, {
-          monto: String(refund.monto),
+          monto: Number(refund.monto),
           medio: 'MERCADOPAGO',
         });
     } catch (error) {
