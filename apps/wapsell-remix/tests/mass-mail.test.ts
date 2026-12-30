@@ -64,9 +64,15 @@ describe('SSD-MAIL-001 v0.8 — envíos masivos en Plataforma', () => {
 /** SSD-MAIL-001 v0.11 (D-MAIL-19) — aperturas y clics. */
 describe('openText', () => {
   it('cuenta aperturas y clics sobre lo enviado', () => {
-    expect(openText(0, 0, 0)).toBeNull();
-    expect(openText(28, 12)).toBe('La abrieron 12 de 28 (43 %)');
-    expect(openText(28, 12, 1)).toBe('La abrieron 12 de 28 (43 %) · 1 tocó un enlace');
-    expect(openText(4, 4, 3)).toBe('La abrieron 4 de 4 (100 %) · 3 tocaron un enlace');
+    const base = { total: 28, PENDIENTE: 0, ENVIANDO: 0, ENVIADO: 28, ERROR: 0, OMITIDO: 0 };
+    expect(openText(undefined)).toBeNull();
+    expect(openText({ ...base, ENVIADO: 0 })).toBeNull();
+    expect(openText({ ...base, abiertos: 12 })).toBe('La abrieron 12 de 28 (43 %)');
+    expect(openText({ ...base, abiertos: 12, conClic: 1 })).toBe(
+      'La abrieron 12 de 28 (43 %) · 1 tocó un enlace',
+    );
+    expect(openText({ ...base, ENVIADO: 4, abiertos: 4, conClic: 3 })).toBe(
+      'La abrieron 4 de 4 (100 %) · 3 tocaron un enlace',
+    );
   });
 });

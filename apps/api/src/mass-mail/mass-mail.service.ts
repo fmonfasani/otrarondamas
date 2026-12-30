@@ -463,24 +463,27 @@ export class MassMailService {
       row[group.estado] = group._count._all;
       row.total += group._count._all;
     }
-    // D-MAIL-19: how many opened it and how many touched a link, as Resend reports them.
+    await this.addOpens(ids, out);
+    return out;
+  }
+
+  /** D-MAIL-19: how many opened each campaign and how many touched a link, as Resend reports. */
+  private async addOpens(ids: string[], out: Map<string, Record<string, number>>) {
+    if (!ids.length) return;
     for (const [key, field] of [
       ['abiertos', 'abiertoEn'],
       ['conClic', 'clicEn'],
     ] as const) {
-      const seen = ids.length
-        ? await this.prisma.correoMasivoEnvio.groupBy({
-            by: ['campanaId'],
-            where: { campanaId: { in: ids }, [field]: { not: null } },
-            _count: { _all: true },
-          })
-        : [];
+      const seen = await this.prisma.correoMasivoEnvio.groupBy({
+        by: ['campanaId'],
+        where: { campanaId: { in: ids }, [field]: { not: null } },
+        _count: { _all: true },
+      });
       for (const group of seen) {
         const row = group.campanaId ? out.get(group.campanaId) : undefined;
         if (row) row[key] = group._count._all;
       }
     }
-    return out;
   }
 
   private async ownList(usuarioId: string, listaId: string) {

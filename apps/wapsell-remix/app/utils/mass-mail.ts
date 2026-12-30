@@ -137,12 +137,16 @@ export function campaignMissText(counts: CampaignCounts | undefined): string | n
  * SSD-MAIL-001 v0.11 (D-MAIL-19) — «La abrieron 12 de 28 (43 %) · 3 tocaron un enlace», or null
  * before anything went out. An estimate: some programs block the picture that counts the opens.
  */
-export function openText(sent: number, opened = 0, clicked = 0): string | null {
+export function openText(counts: CampaignCounts | undefined): string | null {
+  const sent = counts?.ENVIADO ?? 0;
   if (!sent) return null;
-  const share = (n: number) => `${Math.round((n / sent) * 100)} %`;
-  const opens = `La abrieron ${opened} de ${sent} (${share(opened)})`;
+  const opened = counts?.abiertos ?? 0;
+  const clicked = counts?.conClic ?? 0;
+  const share = Math.round((opened / sent) * 100);
+  const opens = `La abrieron ${opened} de ${sent} (${share} %)`;
   if (!clicked) return opens;
-  return `${opens} · ${clicked === 1 ? '1 tocó' : `${clicked} tocaron`} un enlace`;
+  const who = clicked === 1 ? '1 tocó' : `${clicked} tocaron`;
+  return `${opens} · ${who} un enlace`;
 }
 
 /** What a list import added, in a sentence. */

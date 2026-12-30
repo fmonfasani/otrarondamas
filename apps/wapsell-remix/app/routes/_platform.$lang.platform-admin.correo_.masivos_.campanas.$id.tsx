@@ -175,9 +175,7 @@ export default function PlatformMassCampaign() {
   const editable = !campana || campana.estado === 'BORRADOR';
   const stoppable = campana?.estado === 'PROGRAMADA' || campana?.estado === 'ENVIANDO';
   const miss = campaignMissText(campana?.envios);
-  const opens = campana?.envios
-    ? openText(campana.envios.ENVIADO, campana.envios.abiertos, campana.envios.conClic)
-    : null;
+  const opens = openText(campana?.envios);
   const startHtml = campana?.html || plantilla?.html || '<p></p>';
   return (
     <PlatformShell
