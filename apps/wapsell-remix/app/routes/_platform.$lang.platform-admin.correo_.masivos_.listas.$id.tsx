@@ -14,11 +14,12 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
+import { MassSeries } from '~/components/platform/MassSeries';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
-import { IMPORT_MAX_BYTES, importText, type MassContact } from '~/utils/mass-mail';
+import { IMPORT_MAX_BYTES, importText, type MassContact, type Series } from '~/utils/mass-mail';
 import { formText } from '~/utils/platform-mail';
 
 export const meta: MetaFunction = () => [
@@ -38,11 +39,12 @@ type Page = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const page = new URL(request.url).searchParams.get('pagina') ?? '0';
-  const lista = await platformRequest<Page>(
-    token,
-    `/correo/masivos/listas/${encodeURIComponent(params.id ?? '')}?pagina=${encodeURIComponent(page)}`,
-  );
-  return data(lista, { headers: { 'Cache-Control': 'private, no-store' } });
+  const path = `/correo/masivos/listas/${encodeURIComponent(params.id ?? '')}`;
+  const [lista, serie] = await Promise.all([
+    platformRequest<Page>(token, `${path}?pagina=${encodeURIComponent(page)}`),
+    platformRequest<Series>(token, `${path}/serie`),
+  ]);
+  return data({ ...lista, serie }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 async function importedText(form: FormData): Promise<string | { error: string }> {
@@ -67,6 +69,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (intent === 'eliminar') {
       await apiRequest(token, api, { method: 'DELETE' });
       return redirect(`${here}?listaEliminada=1`);
+    }
+    if (intent === 'activarSerie' || intent === 'pausarSerie') {
+      const on = intent === 'activarSerie';
+      await apiRequest(token, `${api}/serie/${on ? 'activar' : 'pausar'}`, { method: 'POST' });
+      return data({
+        ok: on
+          ? 'Listo, la serie está activa: le llega a quien entre desde ahora.'
+          : 'Listo, pausamos la serie.',
+      });
     }
     if (intent === 'quitar') {
       const contacto = encodeURIComponent(formText(form, 'contacto'));
@@ -96,7 +107,7 @@ const button =
 const soft = 'text-sm text-[color:var(--text-secondary)]';
 
 export default function PlatformMassList() {
-  const { lista, total, pagina, porPagina, contactos } = useLoaderData<typeof loader>();
+  const { lista, total, pagina, porPagina, contactos, serie } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const [params] = useSearchParams();
   const { lang = 'es' } = useParams();
@@ -110,6 +121,16 @@ export default function PlatformMassList() {
           Volver a Envíos masivos
         </Link>
       </div>
+      {params.get('pasoGuardado') === '1' ? (
+        <output className="block text-[color:var(--status-success-strong)]">
+          Listo, guardamos el correo de la serie.
+        </output>
+      ) : null}
+      {params.get('pasoEliminado') === '1' ? (
+        <output className="block text-[color:var(--status-success-strong)]">
+          Listo, sacamos el correo de la serie.
+        </output>
+      ) : null}
       {params.get('creada') === '1' ? (
         <output className="block text-[color:var(--status-success-strong)]">
           Listo, creamos la lista. Ahora sumá a la gente.
@@ -123,6 +144,8 @@ export default function PlatformMassList() {
           {result.message}
         </p>
       ) : null}
+
+      <MassSeries serie={serie} base={`${back}/listas/${lista.id}`} busy={busy} />
 
       <Form method="post" encType="multipart/form-data" className={`${card} grid gap-3`}>
         <h2 className="text-base font-semibold">Sumar gente</h2>

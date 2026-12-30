@@ -4,6 +4,7 @@ import { ResendProvider } from '../email/providers/resend.provider';
 import { MassMailController } from './mass-mail.controller';
 import { MassMailUnsubscribeController } from './mass-mail-unsubscribe.controller';
 import { MassMailDelivery } from './mass-mail.delivery';
+import { MassMailAutomation } from './mass-mail.automation';
 import { MassMailSender } from './mass-mail.sender';
 import { MassMailService } from './mass-mail.service';
 
@@ -14,6 +15,12 @@ import { MassMailService } from './mass-mail.service';
 @Module({
   imports: [PrismaModule],
   controllers: [MassMailController, MassMailUnsubscribeController],
-  providers: [MassMailService, MassMailDelivery, MassMailSender, ResendProvider],
+  providers: [
+    MassMailService,
+    MassMailDelivery,
+    MassMailAutomation,
+    MassMailSender,
+    ResendProvider,
+  ],
 })
 export class MassMailModule {}

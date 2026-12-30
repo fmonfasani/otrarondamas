@@ -12,6 +12,44 @@ export type MassContact = {
 
 export type CampaignState = 'BORRADOR' | 'PROGRAMADA' | 'ENVIANDO' | 'ENVIADA' | 'CANCELADA';
 
+/** SSD-MAIL-001 v0.9 (D-MAIL-14 A): a repeating campaign leaves a new draft every week or month. */
+export type Repeat = 'NUNCA' | 'SEMANAL' | 'MENSUAL';
+
+export const REPEAT_OPTIONS: [Repeat, string][] = [
+  ['NUNCA', 'No se repite'],
+  ['SEMANAL', 'Cada semana'],
+  ['MENSUAL', 'Cada mes'],
+];
+
+/** «se repite cada semana», or null. */
+export function repeatText(repetir: Repeat | undefined): string | null {
+  if (repetir === 'SEMANAL') return 'Se repite cada semana';
+  if (repetir === 'MENSUAL') return 'Se repite cada mes';
+  return null;
+}
+
+export const asRepeat = (value: string): Repeat =>
+  REPEAT_OPTIONS.find(([key]) => key === value)?.[0] ?? 'NUNCA';
+
+/** SSD-MAIL-001 v0.9 (D-MAIL-13 A) — a list's welcome and series. */
+export type SeriesStep = {
+  id: string;
+  dias: number;
+  asunto: string;
+  createdAt: string;
+  enviados: number;
+};
+export type Series = { activa: boolean; activadaEn: string | null; pasos: SeriesStep[] };
+export type SeriesStepFull = { id: string; dias: number; asunto: string; html: string };
+export const STEPS_MAX = 10;
+export const STEP_DAYS_MAX = 365;
+
+/** «Al entrar» for the welcome; «A los 3 días» for the others. */
+export function stepWhen(dias: number): string {
+  if (dias === 0) return 'Al entrar (bienvenida)';
+  return dias === 1 ? 'Al día siguiente' : `A los ${dias} días`;
+}
+
 export type CampaignCounts = {
   total: number;
   PENDIENTE: number;
@@ -31,6 +69,8 @@ export type CampaignSummary = {
   createdAt: string;
   lista: { id: string; nombre: string };
   envios?: CampaignCounts;
+  repetir?: Repeat;
+  sugeridaPara?: string | null;
 };
 
 export type Campaign = {
@@ -44,6 +84,9 @@ export type Campaign = {
   terminadaEn: string | null;
   lista: string;
   envios?: CampaignCounts;
+  repetir?: Repeat;
+  siguienteEn?: string | null;
+  sugeridaPara?: string | null;
 };
 
 export type MassStatus = { remitente: string | null; topeDiario: number };
@@ -53,13 +96,18 @@ export const IMPORT_MAX_BYTES = 1024 * 1024;
 
 /** Where a campaign stands, in a few words. */
 export function campaignStateText(
-  campaign: Pick<CampaignSummary, 'estado' | 'programadaPara' | 'envios'>,
+  campaign: Pick<CampaignSummary, 'estado' | 'programadaPara' | 'envios'> & {
+    sugeridaPara?: string | null;
+  },
   when: (iso: string) => string,
 ): string {
   const counts = campaign.envios;
   switch (campaign.estado) {
     case 'BORRADOR':
-      return 'Borrador';
+      // D-MAIL-14 A: the new draft a repeating campaign left, waiting to be reviewed.
+      return campaign.sugeridaPara
+        ? `Borrador para revisar (va el ${when(campaign.sugeridaPara)})`
+        : 'Borrador';
     case 'PROGRAMADA':
       return campaign.programadaPara ? `Sale el ${when(campaign.programadaPara)}` : 'Programada';
     case 'ENVIANDO':
