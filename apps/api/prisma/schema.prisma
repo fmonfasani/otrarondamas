@@ -2406,6 +2406,15 @@ model CheckoutPedido {
   conversationId      String?
   pedidoId            String?
   venceAt             DateTime
+  /// D-PAY-22: 'MERCADOPAGO' or 'transferencia' (CHECK CheckoutPedido_medioPago_catalogo).
+  medioPago               String    @default("MERCADOPAGO")
+  /// D-PAY-24: when the customer said «Ya transferí», and until when the business may confirm it.
+  transferenciaAvisadaAt  DateTime?
+  confirmarAntes          DateTime?
+  /// D-PAY-23: the operation number the customer typed, and their receipt photo, both optional.
+  referenciaTransferencia String?
+  comprobanteKey          String?
+  comprobanteMime         String?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
   Empresa             Empresa        @relation(fields: [businessId], references: [id])
@@ -2415,6 +2424,7 @@ model CheckoutPedido {
   @@unique([businessId, id])
   @@unique([businessId, pedidoId])
   @@index([estado, venceAt])
+  @@index([estado, confirmarAntes])
 }
 
 /// OR-B4-055 (Owner, 2026-11-27) — the refund of a paid order the store did not take: rejected
@@ -2459,6 +2469,10 @@ enum EstadoCheckout {
   PENDIENTE
   PAGADO
   VENCIDO
+  /// D-PAY-24: the customer said they transferred; the business has until confirmarAntes.
+  ESPERA_TRANSFERENCIA
+  /// D-PAY-27: the business said the transfer did not arrive.
+  TRANSFERENCIA_RECHAZADA
 }
 
 /// OR-B4-054: delivered by the store's courier, or picked up at the store.

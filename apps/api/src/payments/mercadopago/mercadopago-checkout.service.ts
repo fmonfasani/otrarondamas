@@ -141,13 +141,21 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
     if (this.sweep) clearInterval(this.sweep);
   }
 
-  /** Checkouts still waiting for their payment after `venceAt` lapse (every business). */
+  /**
+   * Checkouts still waiting for their payment after `venceAt` lapse (every business). D-PAY-24: a
+   * transfer the business did not confirm in its 30 minutes (confirmarAntes) lapses too, and its
+   * units stop being held.
+   */
   async expireUnpaid(now = new Date()) {
     const lapsed = await this.prisma.checkoutPedido.updateMany({
       where: { estado: 'PENDIENTE', venceAt: { lt: now } },
       data: { estado: 'VENCIDO' },
     });
-    return lapsed.count;
+    const unconfirmed = await this.prisma.checkoutPedido.updateMany({
+      where: { estado: 'ESPERA_TRANSFERENCIA', confirmarAntes: { lt: now } },
+      data: { estado: 'VENCIDO' },
+    });
+    return lapsed.count + unconfirmed.count;
   }
 
   /**
@@ -169,11 +177,16 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
         venceAt: true,
         total: true,
         costoEnvio: true,
+        medioPago: true,
         Cliente: { select: { email: true } },
         Empresa: { select: { nombre: true } },
       },
     });
     if (!checkout) throw new NotFoundException('Pedido no encontrado');
+    // D-PAY-22: a checkout to pay by transfer is never sent to Mercado Pago.
+    if (checkout.medioPago !== 'MERCADOPAGO') {
+      throw new ConflictException('Este pedido se paga por transferencia.');
+    }
     if (checkout.estado === 'PAGADO') throw new ConflictException('El pedido ya está pagado');
     if (checkout.estado === 'VENCIDO' || checkout.venceAt < new Date()) {
       throw new ConflictException('Pasaron 30 minutos sin pagar: armá el pedido de nuevo.');
