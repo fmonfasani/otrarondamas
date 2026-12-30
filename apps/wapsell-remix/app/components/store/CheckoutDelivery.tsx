@@ -228,7 +228,7 @@ function NewAddress({
         tiles={tiles}
         center={view.at}
         zoom={view.zoom}
-        editable={{ ...pin, zona: false }}
+        editable={{ ...pin, zona: false, tipo: 'destino' }}
         onMove={(at) => {
           setPin(at);
           setView({ at, zoom: Math.max(view.zoom, 16) });

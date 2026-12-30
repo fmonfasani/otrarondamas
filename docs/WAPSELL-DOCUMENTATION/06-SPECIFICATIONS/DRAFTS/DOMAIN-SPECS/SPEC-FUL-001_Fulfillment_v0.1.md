@@ -7,7 +7,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-FUL-001. El archivo conserva el nombre `SPEC-FUL-001_Fulfillment_v0.1.md` (ver D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.5 (pago al repartidor desde la caja) — sucede a 0.4 |
+| Versión | 0.6 (pines distintos en el mapa) — sucede a 0.5 |
 | Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2). **Implementadas: D-FUL-01, D-FUL-03, D-FUL-04 y D-FUL-06. Faltan: D-FUL-02 y D-FUL-05.** Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
 | Fecha | 2026-12-19 |
 | Dominio | Fulfillment (Entregas) |
@@ -24,6 +24,7 @@
 | 0.3 | 2026-12-28 | El Owner aprueba D-FUL con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 | 0.4 | 2026-12-29 | Estado real de las seis decisiones contra el código. Seguimiento en el mapa: tiempo estimado, tramo que falta, aviso de ubicación vieja y pantalla del repartidor encendida; nueva vista FUL-V05, mapa en vivo del negocio (rama `feat/seguimiento-mapa`). Nueva decisión pendiente D-FUL-07 |
 | 0.5 | 2026-12-30 | D-FUL-04 A: el pago en efectivo al repartidor sale de la caja abierta (BR-FUL-021); opción «por otro medio» |
+| 0.6 | 2026-12-30 | En los mapas, el local y el destino se distinguen por dibujo y color (FUL-V03, V04 y V05) |
 
 ## 2. Resumen ejecutivo
 
@@ -623,6 +624,8 @@ stateDiagram-v2
 Parte de ORD-V07: muestra el código con el texto «Decíselo a … cuando llegue. Sin el código no puede entregarte el pedido.», el nombre del repartidor y el mapa con su posición mientras está en camino.
 
 Desde 0.4 suma el tiempo estimado (BR-FUL-019), los kilómetros que faltan, el tramo pendiente en línea de puntos, el aviso de ubicación vieja (BR-FUL-020) y el encuadre del recorrido completo. El tramo pendiente es una línea recta, no un camino por calles (D-FUL-07).
+
+En todos los mapas de entregas el local es un pin coral con una tienda y el destino un pin azul con una casa: se distinguen también sin ver el color. El repartidor sigue siendo un punto redondo.
 
 ### FUL-V05 — En la calle ahora (panel, equipo)
 

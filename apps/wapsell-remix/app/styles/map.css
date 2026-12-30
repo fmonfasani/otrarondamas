@@ -3,8 +3,12 @@
 .wmap--oscuro { background: #0e1014; }
 .wmap__fail { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; margin: 0; padding: 16px; background: inherit; color: var(--text-secondary); font-size: 14px; text-align: center; }
 .wmap-pin { width: 32px; height: 32px; cursor: pointer; }
-.wmap-pin span { display: block; width: 26px; height: 26px; border: 3px solid var(--surface-card); border-radius: 50% 50% 50% 0; background: var(--action-primary); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transform: rotate(-45deg); }
-.wmap-pin.is-edit span { background: var(--text-primary); cursor: grab; }
+.wmap-pin span { display: block; box-sizing: content-box; width: 26px; height: 26px; border: 3px solid var(--surface-card); border-radius: 50% 50% 50% 0; background: var(--action-primary); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transform: rotate(-45deg); }
+.wmap-pin.is-edit span { cursor: grab; }
+/* Which is which: the store is coral with a shop front, the address is blue with a house. */
+.wmap-pin svg { display: block; width: 18px; height: 18px; margin: 4px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(45deg); }
+.wmap-pin.is-tienda span { background: var(--action-primary); color: var(--text-primary); }
+.wmap-pin.is-destino span { background: var(--status-info-fg); color: var(--surface-card); }
 .wmap-pin.is-me { width: 24px; height: 24px; cursor: default; }
 .wmap-pin.is-me span { width: 18px; height: 18px; border-radius: 50%; background: var(--status-info-fg); transform: none; }
 /* Fase 5: where the courier is now. */
