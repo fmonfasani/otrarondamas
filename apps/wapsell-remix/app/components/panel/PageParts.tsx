@@ -71,6 +71,8 @@ export interface Kpi {
   delta?: { text: string; trend: 'up' | 'down' | 'flat' } | null;
   /** Makes the card a link (e.g. to the list filtered by that state). */
   to?: string;
+  /** SSD-SRC-001: the list below shows only this now. */
+  active?: boolean;
 }
 
 /**
@@ -110,7 +112,7 @@ export function MetricCard({ kpi }: Readonly<{ kpi: Kpi }>) {
     </>
   );
   return kpi.to ? (
-    <Link to={kpi.to} className={`ws-kpi ws-kpi--${kpi.tone}`}>
+    <Link to={kpi.to} className={`ws-kpi ws-kpi--${kpi.tone}`} aria-current={kpi.active ? 'true' : undefined}>
       {body}
     </Link>
   ) : (

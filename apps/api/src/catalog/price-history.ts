@@ -1,4 +1,5 @@
 import { describeAction } from '../auditoria/audit-catalog';
+import { COST_FIELDS } from './cost-visibility';
 
 /**
  * SSD-CAT-001 D-CAT-04 A (Owner, 2026-12-21): the price history of a product is read from the
@@ -77,16 +78,18 @@ export function priceChangesOf(antes: unknown, despues: unknown): PriceHistoryLi
 /**
  * The history lines of a product, newest first. Who made each change follows the audit rule
  * (OR-B4-041): whoever sees the whole trail (AUDIT_VIEW_ALL) sees every name; anyone else sees
- * only their own and the rest without a name. The prices themselves are not hidden: whoever
- * sees the catalog already sees them.
+ * only their own and the rest without a name. Prices are not hidden: whoever sees the catalog
+ * already sees them. Costs are, from who may not see them (SSD-SRC-001 D-SRC-05 A).
  */
 export function priceHistory(
   rows: readonly PriceHistoryRow[],
-  viewer: { usuarioId: string; todo: boolean },
+  viewer: { usuarioId: string; todo: boolean; costos?: boolean },
 ): PriceHistoryLine[] {
   const lines: PriceHistoryLine[] = [];
   for (const row of rows) {
-    const cambios = priceChangesOf(row.valoresAnteriores, row.valoresPosteriores);
+    const cambios = priceChangesOf(row.valoresAnteriores, row.valoresPosteriores).filter(
+      (c) => viewer.costos !== false || !(COST_FIELDS as readonly string[]).includes(c.campo),
+    );
     if (cambios.length === 0) continue;
     const visible = viewer.todo || (row.usuarioId !== null && row.usuarioId === viewer.usuarioId);
     lines.push({

@@ -592,33 +592,10 @@
 .ws-table tr.is-selected td { background: var(--background-default); }
 .ws-catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); align-items: start; }
 @media (max-width: 639px) {
-  .ws-table--catalog:not(.has-pick) th:nth-child(2), .ws-table--catalog:not(.has-pick) td:nth-child(2),
-  .ws-table--catalog:not(.has-pick) th:nth-child(3), .ws-table--catalog:not(.has-pick) td:nth-child(3),
-  .ws-table--catalog.has-pick th:nth-child(3), .ws-table--catalog.has-pick td:nth-child(3),
-  .ws-table--catalog.has-pick th:nth-child(4), .ws-table--catalog.has-pick td:nth-child(4),
-  .ws-table--catalog:not(.has-pick) th:nth-child(6), .ws-table--catalog:not(.has-pick) td:nth-child(6),
-  .ws-table--catalog.has-pick th:nth-child(7), .ws-table--catalog.has-pick td:nth-child(7),
   .ws-table--stock th:nth-child(2), .ws-table--stock td:nth-child(2),
   .ws-table--stock th:nth-child(6), .ws-table--stock td:nth-child(6),
   .ws-table--customers th:nth-child(2), .ws-table--customers td:nth-child(2) { display: none; }
 }
-.ws-catalog__categories { gap: var(--space-12); }
-.ws-catalog__cats { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.ws-catalog__cat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-control);
-  font-size: 13px;
-  text-decoration: none;
-}
-.ws-catalog__cat:hover, .ws-catalog__cat.is-active { background: var(--background-default); }
-.ws-catalog__cat.is-active { font-weight: 600; }
-.ws-catalog__cat small { font-size: 11px; }
-.ws-catalog__subs { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; font-size: 12px; }
-.ws-catalog__subs li { padding: 4px 10px; border: 1px solid var(--text-muted); border-radius: var(--radius-pill); }
 .ws-catalog__add summary { font-size: 13px; font-weight: 600; cursor: pointer; }
 .ws-catalog__add[open] summary { margin-bottom: var(--space-12); }
 .ws-catalog__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
@@ -633,9 +610,6 @@
 /* OR-B4-046: publish many at once, and the store fields of a product. */
 .ws-table__pick { width: 32px; }
 .ws-table__pick input { width: 16px; height: 16px; cursor: pointer; }
-.ws-bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); padding: var(--space-12); border: 1px solid var(--text-muted); border-radius: var(--radius-control); background: var(--background-default); }
-.ws-bulkbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
-.ws-bulkbar__count { font-size: 13px; }
 .ws-catalog__store { gap: var(--space-8); }
 .ws-catalog__store .ws-field__control { align-items: stretch; }
 .ws-catalog__store textarea, .ws-field__control textarea { flex: 1 0 0; min-width: 1px; width: 100%; border: 0; outline: 0; padding: 0; background: transparent; resize: vertical; color: var(--text-primary); font: inherit; font-size: 14px; line-height: 1.45; }
@@ -647,9 +621,6 @@
 .ws-catalog__suggested h3 { margin: 0; font-size: 15px; }
 .ws-catalog__suggested p { margin: 0; font-size: 14px; line-height: 1.45; }
 .ws-catalog__suggested-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.ws-catalog__review-mark { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
-.ws-catalog__review { gap: var(--space-8); }
-.ws-catalog__review .ws-button { align-self: flex-start; justify-self: start; }
 /* A stable slot keeps the editor's children in place whether or not there is a suggestion. */
 .ws-catalog__suggested-slot:empty { display: none; }
 /* OR-B4-046 stage C2: bulk price update. */
@@ -687,7 +658,6 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-settings-fields--pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-12); }
 @media (min-width: 1024px) {
   .ws-catalog { grid-template-columns: 220px minmax(0, 1fr); }
-  .ws-catalog__cats { flex-direction: column; flex-wrap: nowrap; }
   .ws-catalog:has(.ws-catalog__editor) { grid-template-columns: 220px minmax(0, 1fr) 360px; }
   .ws-catalog__editor { position: sticky; top: calc(var(--panel-toolbar-h) + 24px); max-height: calc(100vh - var(--panel-toolbar-h) - 48px); overflow-y: auto; }
 }
@@ -1672,3 +1642,155 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-supplier__learning { display: flex; flex-direction: column; gap: var(--space-4); margin: var(--space-16) 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
 .ws-supplier__learning-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .ws-supplier__learning .ws-meta { margin: 0; }
+
+/* ------------------------------------------------ SSD-SRC-001: the one search of every list.
+   Light blue with an edge always means «chosen». */
+a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0 0 0 1px var(--badge-info-fg); }
+.ws-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.ws-search__top { display: flex; gap: var(--space-8); }
+.ws-search__box {
+  position: relative; display: flex; flex: 1; align-items: center; gap: var(--space-8); min-width: 0; height: 48px;
+  padding: 0 var(--space-4) 0 14px; border: 1px solid var(--text-muted); border-radius: var(--radius-control); background: var(--surface-card);
+}
+.ws-search__box:focus-within { border-color: var(--border-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action-secondary) 25%, transparent); }
+.ws-search__box > svg { flex: none; }
+.ws-search__box > input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.ws-search__box > input::-webkit-search-cancel-button { display: none; }
+.ws-search__erase { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; cursor: pointer; }
+.ws-search__suggested {
+  position: absolute; z-index: 12; top: calc(100% + 6px); right: 0; left: 0; margin: 0; padding: 6px; list-style: none;
+  border: 1px solid var(--border-default); border-radius: var(--radius-card); background: var(--surface-card); box-shadow: 0 12px 32px color-mix(in srgb, var(--text-primary) 15%, transparent);
+}
+.ws-search__suggested button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); width: 100%; min-height: 44px; padding: 6px 10px;
+  border: 0; border-radius: var(--radius-small); background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.ws-search__suggested button:hover, .ws-search__suggested button:focus-visible, .ws-search__erase:hover, .ws-search__option:hover { background: var(--background-subtle); }
+.ws-search__suggested small { flex: none; color: var(--text-secondary); font-size: 13px; }
+.ws-search__open, .ws-search__filter > button {
+  display: inline-flex; align-items: center; gap: var(--space-8); min-height: 44px; padding: 0 14px; border: 1px solid var(--text-muted);
+  border-radius: var(--radius-control); background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.ws-search__open { flex: none; padding: 0 18px; border-radius: var(--radius-pill); font-size: 15px; font-weight: 600; }
+.ws-search__count {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
+  background: var(--badge-info-fg); color: var(--surface-card); font-size: 13px; font-weight: 600;
+}
+.ws-search__row, .ws-search__applied { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.ws-search__chip {
+  display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: var(--radius-pill);
+  background: var(--surface-card); color: var(--text-primary); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.ws-search__chip:hover, .ws-search__open:hover, .ws-search__filter > button:hover { background: var(--background-subtle); }
+.ws-search__chip small { color: var(--text-secondary); font-size: 13px; }
+.ws-search__chip[aria-current], .ws-search__chip:has(input:checked), .ws-search__filter > button.is-on { border-color: var(--badge-info-fg); background: var(--tone-blue-bg); }
+.ws-search__chip[aria-current] small { color: inherit; }
+.ws-search__chip:focus-visible, .ws-search__on:focus-visible, .ws-search button:focus-visible, .ws-search__order select:focus-visible, .ws-tag:focus-visible, .ws-search__option:has(input:focus-visible) { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.ws-search__on {
+  display: inline-flex; align-items: center; gap: var(--space-8); max-width: 100%; min-height: 44px; padding: 0 12px; border-radius: var(--radius-small);
+  background: var(--tone-blue-bg); color: var(--text-primary); font-size: 14px; text-decoration: none;
+}
+.ws-search__on > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-search__on i { color: var(--text-secondary); font-style: normal; }
+.ws-search__on svg { flex: none; }
+.ws-search__clear { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-8); font-size: 14px; }
+.ws-search__filter { position: relative; flex: none; }
+.ws-search__menu {
+  position: absolute; z-index: 12; top: calc(100% + 6px); left: 0; width: 300px; padding: var(--space-8);
+  border: 1px solid var(--border-default); border-radius: var(--radius-card); background: var(--surface-card); box-shadow: 0 12px 32px color-mix(in srgb, var(--text-primary) 15%, transparent);
+}
+.ws-search__menu-head, .ws-search__scrim { display: none; }
+.ws-search__options { max-height: 300px; overflow-y: auto; }
+.ws-search__option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border-radius: var(--radius-small); font-size: 15px; cursor: pointer; }
+.ws-search__option span { min-width: 0; overflow-wrap: anywhere; }
+.ws-search__option small { margin-left: auto; color: var(--text-secondary); font-size: 13px; }
+.ws-search__option.is-empty { color: var(--text-secondary); }
+.ws-search input[type='checkbox'], .ws-search input[type='radio'], .ws-search__pick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--badge-info-fg); cursor: pointer; }
+.ws-search__find, .ws-search__range input {
+  width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--text-muted); border-radius: var(--radius-control); background: var(--surface-card); color: inherit; font: inherit; font-size: 16px;
+}
+.ws-search__find { margin-bottom: var(--space-8); }
+.ws-search__foot { margin-top: var(--space-8); padding: var(--space-12) 8px 4px; border-top: 1px solid var(--border-default); font-size: 14px; }
+.ws-search__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding-bottom: var(--space-8); border-bottom: 1px solid var(--border-default); }
+.ws-search__total { display: flex; align-items: center; gap: var(--space-4); font-size: 15px; }
+.ws-search__pick { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-left: -12px; cursor: pointer; }
+.ws-search__order { position: relative; display: flex; align-items: center; min-width: 0; }
+.ws-search__order select {
+  max-width: 100%; height: 44px; padding: 0 36px 0 12px; border: 1px solid var(--border-default); border-radius: var(--radius-control); appearance: none;
+  background: var(--surface-card); color: inherit; font: inherit; font-size: 15px; text-overflow: ellipsis; cursor: pointer;
+}
+.ws-search__order svg { position: absolute; right: 12px; pointer-events: none; }
+.ws-search[aria-busy='true'] ~ .ws-found { opacity: 0.55; }
+
+.ws-search__sheet { width: 440px; max-width: 100vw; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--surface-card); color: var(--text-primary); }
+.ws-search__sheet::backdrop { background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
+.ws-search__sheet-in { display: flex; flex-direction: column; height: 100%; }
+.ws-search__sheet header, .ws-search__sheet footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); }
+.ws-search__sheet header { border-bottom: 1px solid var(--border-default); }
+.ws-search__sheet footer { padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-default); }
+.ws-search__sheet h2 { margin: 0; font-size: 20px; }
+.ws-search__sheet-body { flex: 1; overflow-y: auto; padding: 0 var(--space-16) var(--space-16); }
+.ws-search__sheet details { border-bottom: 1px solid var(--border-default); }
+.ws-search__sheet details[open] { padding-bottom: var(--space-12); }
+.ws-search__sheet summary { display: flex; align-items: center; gap: var(--space-8); min-height: 52px; font-weight: 600; list-style: none; cursor: pointer; }
+.ws-search__sheet summary::-webkit-details-marker { display: none; }
+.ws-search__sheet summary::after { content: '+'; margin-left: auto; font-size: 22px; font-weight: 400; }
+.ws-search__sheet details[open] > summary::after { content: '−'; }
+.ws-search__choice, .ws-search__range { display: flex; flex-wrap: wrap; gap: var(--space-8); min-width: 0; margin: 0; padding: 0 0 var(--space-16); border: 0; border-bottom: 1px solid var(--border-default); }
+.ws-search__choice legend, .ws-search__range legend { padding: var(--space-16) 0 var(--space-8); font-weight: 600; }
+.ws-search__range label { flex: 1 1 0; min-width: 0; font-size: 14px; }
+
+/* The one notice above the list: a line, so it never pushes the list out of sight. */
+.ws-catalog__notice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); margin: 0; padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--button-primary-border); border-radius: var(--radius-card); background: var(--surface-card); font-size: 14px; line-height: 1.45;
+}
+.ws-catalog__notice span { flex: 1 1 280px; }
+
+/* The rows: what it is and how it stands on the left, the figures on the right. */
+.ws-found { margin: 0; padding: 0; list-style: none; }
+.ws-found__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-12); align-items: center; padding: var(--space-12) var(--space-4); border-bottom: 1px solid var(--border-default); }
+.ws-found__row.has-pick { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.ws-found__row.is-selected, .ws-found__row:has(.ws-search__pick input:checked) { background: color-mix(in srgb, var(--tone-blue-bg) 45%, var(--surface-card)); }
+.ws-found__row .ws-search__pick { margin-left: -8px; }
+.ws-found__row .ws-catalog__name { font-size: 16px; overflow-wrap: anywhere; }
+.ws-found__meta { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.ws-found__marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.ws-found__figure { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-found__figure small { display: block; color: var(--text-secondary); font-size: 13px; }
+.ws-found__figure small.is-out { color: var(--badge-danger-fg); font-weight: 600; }
+/* A Tag: a feature, square and without a dot, so nobody takes it for a state. Tapping it filters. */
+.ws-tag { position: relative; padding: 3px 8px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--background-subtle); color: var(--text-primary); font-size: 13px; line-height: 1.3; text-decoration: none; }
+.ws-tag::after { content: ''; position: absolute; inset: -8px -3px; }
+.ws-tag:hover { border-color: var(--text-muted); }
+.ws-picked {
+  position: sticky; z-index: 10; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding: 10px 14px;
+  border: 1px solid var(--badge-info-fg); border-radius: var(--radius-card); background: var(--tone-blue-bg); box-shadow: 0 8px 24px color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+.ws-picked__count { margin-right: auto; font-size: 15px; }
+.ws-picked__more { min-height: 44px; padding: 0 var(--space-8); border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ws-picked .ws-button { min-height: 44px; }
+
+@media (max-width: 1023px) {
+  /* Above the bottom bar; the editor opens before the list, under the toolbar. */
+  .ws-picked { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ws-catalog:has(.ws-search) .ws-catalog__editor { order: -1; scroll-margin-top: calc(var(--panel-toolbar-h) + 12px); }
+}
+@media (max-width: 639px) {
+  .ws-search__open { padding: 0 14px; }
+  .ws-search__open > span:nth-of-type(1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ws-search__row { flex-wrap: nowrap; margin-inline: calc(-1 * var(--space-4)); padding: 2px var(--space-4); overflow-x: auto; scrollbar-width: none; }
+  .ws-search__row::-webkit-scrollbar { display: none; }
+  /* The list of a filter comes up from the bottom, over everything. */
+  .ws-search__scrim { position: fixed; z-index: 30; inset: 0; display: block; background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
+  .ws-search__menu { position: fixed; z-index: 31; top: auto; right: 0; bottom: 0; width: 100%; padding: var(--space-16) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; }
+  .ws-search__menu-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 17px; }
+  .ws-search__menu-head button { min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
+  .ws-search__menu .ws-search__options { max-height: 50dvh; }
+  /* The figures go under the name, so a long name has the whole width. */
+  .ws-found__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .ws-found__row.has-pick { grid-template-columns: 32px minmax(0, 1fr); }
+  .ws-found__figure { display: flex; align-items: baseline; gap: var(--space-12); text-align: left; }
+  .ws-found__row.has-pick .ws-found__figure { grid-column: 2; }
+  .ws-picked .ws-button { flex: 1 1 auto; justify-content: center; padding-inline: 10px; }
+}
