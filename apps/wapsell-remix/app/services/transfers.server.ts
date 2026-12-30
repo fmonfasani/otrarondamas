@@ -9,8 +9,8 @@ export type TransferAnswer = { ok: boolean; message: string; pedidoId?: string; 
  * accepted; «No me llegó» (`rechazar`) closes it without an order. The API checks who may answer.
  */
 export async function answerTransfer(token: string, form: FormData): Promise<TransferAnswer> {
-  const id = String(form.get('id') ?? '');
-  const intent = String(form.get('intent') ?? '');
+  const id = field(form, 'id');
+  const intent = field(form, 'intent');
   if (!isCheckoutId(id) || !['confirmar', 'rechazar'].includes(intent)) {
     return { ok: false, message: 'Transferencia no encontrada.', status: 400 };
   }
@@ -38,4 +38,10 @@ export async function answerTransfer(token: string, form: FormData): Promise<Tra
 }
 
 /** Whether a board's form is an answer to a transfer (and not to an order). */
-export const isTransferAnswer = (form: FormData) => ['confirmar', 'rechazar'].includes(String(form.get('intent') ?? ''));
+export const isTransferAnswer = (form: FormData) => ['confirmar', 'rechazar'].includes(field(form, 'intent'));
+
+/** A text field of the form; a file or a missing field reads as ''. */
+function field(form: FormData, key: string): string {
+  const value = form.get(key);
+  return typeof value === 'string' ? value : '';
+}

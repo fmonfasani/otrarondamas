@@ -483,7 +483,7 @@ export class MessagingGateway
       .catch((error: unknown) =>
         this.logger.warn(
           `order push failed for ${event.orderId}: ${
-            error instanceof Error ? error.message : String(error)
+            error instanceof Error ? error.message : 'unknown error'
           }`,
         ),
       );
