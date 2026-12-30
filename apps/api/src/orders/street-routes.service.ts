@@ -68,10 +68,10 @@ export class StreetRoutesService {
   private restUntil = 0;
 
   async left(orderId: string, from: Point | null, to: Point | null): Promise<StreetRoute | null> {
-    const base = process.env.ROUTES_URL?.replace(/\/+$/, '');
+    const base = process.env.ROUTES_URL;
     if (!base || !from || !to) return null;
     const known = this.planned.get(orderId);
-    if (known && known.to.lat === to.lat && known.to.lng === to.lng) {
+    if (known?.to.lat === to.lat && known.to.lng === to.lng) {
       const { rest, away } = ahead(known.path, from);
       if (away <= OFF_ROUTE_M) return this.drawn(from, rest, to, known.plan);
     }
@@ -94,7 +94,10 @@ export class StreetRoutesService {
   private async ask(base: string, from: Point, to: Point): Promise<Point[] | null> {
     try {
       const response = await fetch(
-        `${base}/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`,
+        new URL(
+          `/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`,
+          base,
+        ).href,
         { signal: AbortSignal.timeout(TIMEOUT_MS) },
       );
       // 400 is an answer too: «no way between these two places».

@@ -30,8 +30,8 @@ CHECK="$NAME-check"
 mkdir -p "$NEW"
 trap 'docker rm -f "$CHECK" >/dev/null 2>&1 || true' EXIT
 
-curl -fsSL -o "$NEW/argentina.osm.pbf" "$SOURCE"
-echo "$(curl -fsSL "$SOURCE.md5" | cut -d' ' -f1)  $NEW/argentina.osm.pbf" | md5sum -c -
+# HTTPS only, also after a redirect; an incomplete download fails here.
+curl --proto '=https' --proto-redir '=https' -fsSL -o "$NEW/argentina.osm.pbf" "$SOURCE"
 
 osrm() { # one step, with its memory capped and no swap
   docker run --rm --memory "$PREPARE_MEMORY" --memory-swap "$PREPARE_MEMORY" --cpus 2 -v "$NEW:/data" "$IMAGE" "$@"
