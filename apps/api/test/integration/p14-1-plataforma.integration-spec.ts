@@ -306,14 +306,39 @@ describe('P14-1 — administración de la plataforma', () => {
       expect(await prisma.empresa.count({ where: { slug: valid().slug } })).toBe(0);
     });
 
+    it('OR-B4-075: Wapsell can give the new Business a plan it pays, or refuse one that has no price', async () => {
+      const paying = {
+        nombre: `P14-1 Nuevo pago ${suffix}`,
+        slug: `p14-1-nuevo-${suffix}-pago`,
+        ownerNombre: 'Dueño Pago',
+        ownerEmail: `p14-1-pago-${suffix}@example.test`,
+      };
+      expect((await post({ ...paying, cobro: 'HOLDING' })).status).toBe(400);
+      const res = await post({ ...paying, cobro: 'CADENA' }).expect(201);
+      expect(res.body.cobro).toBe('CADENA');
+      const row = await prisma.empresa.findUniqueOrThrow({
+        where: { id: res.body.id },
+        select: { plan: true, cobroPlanDesde: true },
+      });
+      expect(row.plan).toBe('CADENA');
+      expect(row.cobroPlanDesde).not.toBeNull();
+    });
+
     it('creates the Business with its Owner, audited, with a link that lets the Owner in', async () => {
       const res = await post(valid()).expect(201);
       expect(res.body).toMatchObject({
         nombre: valid().nombre,
         slug: valid().slug,
         owner: { nombre: 'Dueña Nueva', email: valid().ownerEmail },
+        cobro: 'GRATIS', // OR-B4-075: free unless Wapsell gives it a plan
         mailEnviado: false, // no email provider in tests: the link is shown instead
       });
+      expect(
+        await prisma.empresa.findUniqueOrThrow({
+          where: { id: res.body.id },
+          select: { cobroPlanDesde: true },
+        }),
+      ).toEqual({ cobroPlanDesde: null });
       const owner = await prisma.usuario.findFirstOrThrow({
         where: { email: valid().ownerEmail },
       });

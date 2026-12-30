@@ -88,10 +88,17 @@ export function slugFrom(name: string) {
 }
 
 /** OR-B4-039 — the new Business form, checked like the API does. */
+/** OR-B4-075: what the new Business pays — nothing, or one of the plans with a price. */
+export const COBROS = ['GRATIS', 'NEGOCIO', 'CADENA', 'FRANQUICIA'] as const;
+export type Cobro = (typeof COBROS)[number];
+
 export function newBusinessFrom(
   form: FormData,
 ):
-  | { ok: true; data: { nombre: string; slug: string; ownerNombre: string; ownerEmail: string } }
+  | {
+      ok: true;
+      data: { nombre: string; slug: string; ownerNombre: string; ownerEmail: string; cobro: Cobro };
+    }
   | { ok: false; message: string } {
   const nombre = String(form.get('nombre') ?? '').trim();
   const slug = String(form.get('slug') ?? '')
@@ -111,7 +118,9 @@ export function newBusinessFrom(
   if (ownerNombre.length < 2) return { ok: false, message: 'Escribí el nombre del Owner.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail))
     return { ok: false, message: 'Revisá el email del Owner.' };
-  return { ok: true, data: { nombre, slug, ownerNombre, ownerEmail } };
+  const cobro = String(form.get('cobro') ?? 'GRATIS') as Cobro;
+  if (!COBROS.includes(cobro)) return { ok: false, message: 'Elegí si el negocio es gratis o qué plan paga.' };
+  return { ok: true, data: { nombre, slug, ownerNombre, ownerEmail, cobro } };
 }
 
 /* ---- OR-B4-040: platform insights ---- */

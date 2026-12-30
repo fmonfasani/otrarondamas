@@ -188,7 +188,6 @@ export class AuthController {
     businessId: string,
     empresa: { cobroPlanDesde: Date | null; pausadaPorPagoAt: Date | null },
   ) {
-    if (!empresa.cobroPlanDesde) return null;
     const dates = { estado: true, enMoraDesde: true, pagadoHasta: true } as const;
     const [paying, ended] = await Promise.all([
       this.prisma.suscripcionWapsell.findFirst({

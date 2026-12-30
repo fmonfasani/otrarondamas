@@ -115,7 +115,8 @@ export type PlanNotice = {
 /**
  * OR-B4-074/075 — what the plan's payment means for the store now. `paying` is the subscription
  * that pays (ACTIVA or EN_MORA); `ended` the last cancelled one that ever paid. A Business that
- * does not pay its plan (no `cobroPlanDesde`: it existed before OR-B4-075) is never stopped.
+ * does not have to pay (no `cobroPlanDesde`) needs no card and no plan, but a subscription it
+ * takes and does not pay pauses it like any other (Owner 2026-12-30).
  */
 export function planNotice(
   input: {
@@ -126,10 +127,8 @@ export function planNotice(
   },
   now: Date,
 ): PlanNotice | null {
-  if (input.cobroPlanDesde === null) return null;
-  // Without plan payments on the server, a missing card stops nothing (see subscriptionsOn).
-  if (!input.paying && !input.ended && !subscriptionsOn()) return null;
   const pausada = input.pausadaPorPagoAt !== null;
+  // Any subscription not paid pauses the store (Owner 2026-12-30), whoever the Business is.
   if (input.paying) {
     const since = unpaidSince(input.paying, now);
     if (since) return { motivo: 'MORA', pausada, pausaEl: pausada ? null : pauseAt(since) };
@@ -137,6 +136,15 @@ export function planNotice(
     return pausada ? { motivo: 'MORA', pausada, pausaEl: null } : null;
   }
   const ended = input.ended;
+  if (input.cobroPlanDesde === null) {
+    // A Business that does not have to pay: only a subscription it left unpaid stops it.
+    if (ended?.enMoraDesde) {
+      return { motivo: 'MORA', pausada, pausaEl: pausada ? null : pauseAt(ended.enMoraDesde) };
+    }
+    return pausada ? { motivo: 'MORA', pausada, pausaEl: null } : null;
+  }
+  // Without plan payments on the server, a missing card stops nothing (see subscriptionsOn).
+  if (!ended && !subscriptionsOn()) return null;
   if (!ended || (!ended.pagadoHasta && !ended.enMoraDesde)) {
     return { motivo: 'SIN_TARJETA', pausada, pausaEl: null };
   }

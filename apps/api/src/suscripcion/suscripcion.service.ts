@@ -562,8 +562,8 @@ export class SuscripcionService {
 
   /**
    * The hourly sweep's decision for one Business (OR-B4-074/075): no card yet, a debit unpaid for
-   * GRACE_DAYS, or an ended debit past its last paid day pauses the store. Never a Business that
-   * does not pay its plan.
+   * GRACE_DAYS (any Business), or an ended debit past its last paid day pauses the store. A
+   * Business that does not have to pay is never paused for lacking a card.
    */
   async pauseIfDue(businessId: string, now = new Date()) {
     return this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {

@@ -13,6 +13,8 @@ import { ticketEstadoForPedido } from './development/ticket-states';
 import { notFoundPedido, validateAnswer } from '../pedidos-wapsell/pedidos-wapsell.service';
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
+import { isPlan } from '../negocio/planes';
+import { monthlyPrice } from '../suscripcion/suscripcion-rules';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
 import { BASELINE_CSS, BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
 import { DESIGN_PRESETS, PRESETS_BY_ID } from '../design-system/design-presets';
@@ -74,7 +76,13 @@ export class PlatformAdminService {
    * Business's audit log.
    */
   async createBusiness(
-    input: { nombre: string; slug: string; ownerNombre: string; ownerEmail: string },
+    input: {
+      nombre: string;
+      slug: string;
+      ownerNombre: string;
+      ownerEmail: string;
+      cobro?: string;
+    },
     viewerUsuarioId: string,
   ) {
     // OR-B4-044: only an administrator with MFA active (OR-B4-009).
@@ -83,6 +91,11 @@ export class PlatformAdminService {
     const slug = input.slug.trim().toLowerCase();
     const ownerNombre = input.ownerNombre.trim();
     const ownerEmail = input.ownerEmail.trim().toLowerCase();
+    // OR-B4-075: free unless Wapsell gives it a plan it pays (the DTO allows only priced plans).
+    const paidPlan =
+      input.cobro && input.cobro !== 'GRATIS' && isPlan(input.cobro) && monthlyPrice(input.cobro)
+        ? input.cobro
+        : null;
     if (!SLUG_PATTERN.test(slug) || slug.length < 3 || slug.length > 40) {
       throw new BadRequestException(
         'La dirección de la tienda va en minúsculas, números y guiones (3 a 40).',
@@ -101,7 +114,13 @@ export class PlatformAdminService {
     if (byEmail) throw new ConflictException('Ese email ya tiene una cuenta en Wapsell.');
 
     const created = await this.prisma.$transaction(async (tx) => {
-      const result = await createBusinessWithOwner(tx, { nombre, slug, ownerNombre, ownerEmail });
+      const result = await createBusinessWithOwner(tx, {
+        nombre,
+        slug,
+        ownerNombre,
+        ownerEmail,
+        ...(paidPlan ? { cobraPlan: true, plan: paidPlan } : {}),
+      });
       await tx.auditLog.create({
         data: {
           businessId: result.businessId,
@@ -109,7 +128,13 @@ export class PlatformAdminService {
           accion: 'PLATFORM_CREATE',
           entidadAfectada: 'Empresa',
           entidadId: result.businessId,
-          valoresPosteriores: { nombre, slug, ownerNombre, ownerEmail },
+          valoresPosteriores: {
+            nombre,
+            slug,
+            ownerNombre,
+            ownerEmail,
+            cobro: paidPlan ?? 'GRATIS',
+          },
         },
       });
       return result;
@@ -120,6 +145,7 @@ export class PlatformAdminService {
       nombre,
       slug,
       owner: { nombre: ownerNombre, email: ownerEmail },
+      cobro: paidPlan ?? 'GRATIS',
       enlace: welcome.link,
       mailEnviado: welcome.sent,
       venceEl: welcome.expiresAt,

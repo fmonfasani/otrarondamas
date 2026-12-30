@@ -1696,6 +1696,7 @@ How it is built (engineering choices within that ruling):
 | Un negocio que se registra desde ahora, ¿cuánto tiempo puede usar Wapsell antes de tener que cargar la tarjeta? | "14 días de prueba (Recomendado)" |
 | (message) | "A pesar de los 14 días d prueba deben poner la tarjeta de crédito o debio" |
 | Un negocio nuevo que todavía no cargó la tarjeta, ¿qué puede hacer? | "Nada hasta cargarla" |
+| (message, on a business from before that pays a higher plan and stops; and the ones Wapsell creates) | "1 cual quiere suscripción que no pague se pone en  pausa, los que crear wapsell es opcional o le asigna un plan o lo deja gratis" |
 
 What was approved:
 
@@ -1703,15 +1704,20 @@ What was approved:
 - A new business enters its credit or debit card first. Until it does, it cannot use the panel, and its store is not open.
 - From the card on, 14 days are free; the first monthly debit comes after them.
 - A business that ends its debit keeps its plan until the last paid day; then its store pauses as for not paying.
+- Any subscription that is not paid pauses the store, whichever the business (also one that existed before).
+- When Wapsell's platform administration creates a business, it chooses: free, or a plan the business pays (card first and
+  14 free days, like a business that registers itself).
 
 How it is built (engineering choices within that ruling):
 
-- `Empresa.cobroPlanDesde` marks a business that pays: set when a business registers itself; null for the existing ones and
-  for the ones Wapsell's platform administration creates (sales-led, not decided here).
+- `Empresa.cobroPlanDesde` marks a business that has to pay: set when a business registers itself, or when the platform
+  administration creates it with a plan (Holding, «a consultar», cannot be given this way); null for the existing ones and the
+  free ones.
 - A new business starts paused (`pausadaPorPagoAt`) and the panel sends it to «Tu plan». When Mercado Pago authorizes its card
   the store opens and the 14 days count as paid; the preapproval's first debit is dated at their end.
 - The hourly sweep pauses a paying business with no card, or whose cancelled subscription reached its last paid day.
-- A business that does not pay is never paused for its plan.
+- A business with no `cobroPlanDesde` is never asked for a card; a subscription it takes and leaves unpaid pauses it after the
+  grace days. Ending one it paid leaves it free again; its plan stays as it is (not decided otherwise).
 - This entry does not prove implementation.
 
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
