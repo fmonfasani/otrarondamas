@@ -3,8 +3,9 @@ import type { GeoJSONSource, Map as MLMap, Marker, PopupOptions } from 'maplibre
 import type { Protocol } from 'pmtiles';
 import { ZONE_RADIUS_M, circleRing, type LatLng } from '~/utils/map';
 import type { MapTheme } from '~/utils/map-style';
+import { PIN_ICONS, editLabel, pinClass, type PinKind } from '~/utils/map-pins';
 
-export type MapPin = LatLng & { id: string; label: string; href?: string; zona?: boolean; detail?: string };
+export type MapPin = LatLng & { id: string; label: string; href?: string; zona?: boolean; detail?: string; tipo?: PinKind };
 
 export type MapCourier = LatLng & { id: string; label: string };
 
@@ -12,8 +13,8 @@ type Props = Readonly<{
   center: LatLng;
   zoom: number;
   pins?: MapPin[];
-  /** The Owner's pin: draggable; every move is reported. */
-  editable?: (LatLng & { zona: boolean }) | null;
+  /** The draggable pin, the store's or the customer's address; every move is reported. */
+  editable?: (LatLng & { zona: boolean; tipo: PinKind }) | null;
   onMove?: (point: LatLng) => void;
   /** The customer's own place («cerca mío»), as a blue dot. */
   me?: LatLng | null;
@@ -94,13 +95,27 @@ const POPUP_OFFSET: PopupOptions['offset'] = {
   right: [-18, -23],
 };
 
-function pinElement(kind: '' | 'is-edit' | 'is-me' | 'is-courier', label: string, role: 'button' | 'img'): HTMLElement {
+/** The drawing inside a pin: a shop front or a house. */
+function pinIcon(tipo: PinKind): SVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', PIN_ICONS[tipo]);
+  svg.append(path);
+  return svg;
+}
+
+function pinElement(kind: '' | 'is-edit' | 'is-me' | 'is-courier', label: string, role: 'button' | 'img', tipo?: PinKind): HTMLElement {
   const el = document.createElement('div');
-  el.className = `wmap-pin ${kind}`.trim();
+  el.className = pinClass(kind, tipo);
   el.setAttribute('aria-label', label);
   el.setAttribute('role', role);
   el.title = label;
-  el.append(document.createElement('span'));
+  const head = document.createElement('span');
+  if (tipo) head.append(pinIcon(tipo));
+  el.append(head);
   return el;
 }
 
@@ -210,7 +225,7 @@ function warnOnce(m: MLMap) {
 /**
  * OR-B4-054 — Wapsell's own map (MapLibre over our Protomaps extract, OpenStreetMap when our
  * file cannot be read), only in the browser: the server renders an empty box of the same size.
- * Pins are Wapsell's orange drops; a store that shows only its zone is a soft circle, never a
+ * Pins are Wapsell's drops, with a shop front for the store and a house for the address; a store that shows only its zone is a soft circle, never a
  * dot on a door.
  */
 export function WapsellMap({
@@ -406,14 +421,14 @@ export function WapsellMap({
     paintPending(m);
     for (const pin of all.filter((p) => !p.zona)) {
       const popup = new ml.Popup({ offset: POPUP_OFFSET }).setDOMContent(popupNode(pin));
-      const marker = new ml.Marker({ element: pinElement('', pin.label, 'button'), anchor: 'bottom', offset: PIN_OFFSET })
+      const marker = new ml.Marker({ element: pinElement('', pin.label, 'button', pin.tipo), anchor: 'bottom', offset: PIN_OFFSET })
         .setLngLat([pin.lng, pin.lat])
         .setPopup(popup)
         .addTo(m);
       markers.current.push(marker);
     }
     if (own) {
-      const marker = new ml.Marker({ element: pinElement('is-edit', 'Tu negocio (arrastralo)', 'img'), anchor: 'bottom', offset: PIN_OFFSET, draggable: true })
+      const marker = new ml.Marker({ element: pinElement('is-edit', editLabel(own.tipo), 'img', own.tipo), anchor: 'bottom', offset: PIN_OFFSET, draggable: true })
         .setLngLat([own.lng, own.lat])
         .addTo(m);
       marker.on('dragend', () => {

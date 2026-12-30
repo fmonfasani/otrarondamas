@@ -127,8 +127,8 @@ export function LocationEditor({ data, tiles }: Readonly<{ data: LocationPanel; 
           tiles={tiles}
           center={center}
           zoom={zoom}
-          editable={point && data.puedeEditar ? { ...point, zona } : null}
-          pins={!data.puedeEditar && saved ? [{ id: 'yo', label: 'Tu negocio', lat: saved.lat, lng: saved.lng, zona: saved.zona }] : []}
+          editable={point && data.puedeEditar ? { ...point, zona, tipo: 'tienda' } : null}
+          pins={!data.puedeEditar && saved ? [{ id: 'yo', label: 'Tu negocio', tipo: 'tienda', lat: saved.lat, lng: saved.lng, zona: saved.zona }] : []}
           onMove={(p) => {
             setPoint(p);
             setCenter(p);

@@ -123,8 +123,8 @@ export default function TrackOrder() {
   const stepTimes = trackingStepTimes(tracked);
   const delivery = isDelivery(tracked);
   const pins: MapPin[] = [];
-  if (store.centro) pins.push({ id: 'tienda', label: store.nombre, ...store.centro });
-  if (delivery && tracked.destino) pins.push({ id: 'destino', label: 'Tu dirección', ...tracked.destino });
+  if (store.centro) pins.push({ id: 'tienda', label: store.nombre, tipo: 'tienda', ...store.centro });
+  if (delivery && tracked.destino) pins.push({ id: 'destino', label: 'Tu dirección', tipo: 'destino', ...tracked.destino });
   const path = tracked.recorrido ?? [];
   const courierAt = tracked.estado === 'EN_CAMINO' ? path.at(-1) ?? null : null;
   const center = courierAt ?? ((delivery && tracked.destino) || store.centro);

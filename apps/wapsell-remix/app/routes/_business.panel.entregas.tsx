@@ -180,7 +180,7 @@ export default function CourierPage() {
             theme="oscuro"
             center={here ?? job.destino}
             zoom={15}
-            pins={[{ id: 'destino', label: 'Destino', ...job.destino }]}
+            pins={[{ id: 'destino', label: 'Destino', tipo: 'destino', ...job.destino }]}
             courier={here}
             pending={here && onTheWay ? [[here, job.destino]] : []}
           />
