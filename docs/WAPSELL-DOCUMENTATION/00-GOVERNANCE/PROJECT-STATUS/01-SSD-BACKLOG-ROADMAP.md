@@ -1,7 +1,7 @@
 # Backlog SSD — hoja de ruta por módulo
 
 **Estado del documento:** DRAFT (hoja de trabajo viva)
-**Creado:** 2026-12-17 · **Actualizado:** 2026-12-29
+**Creado:** 2026-12-17 · **Actualizado:** 2026-12-30
 **Patrón de referencia:** skill `ssd-modulo`, con 40 secciones, frontend vista por vista, Process Intelligence, Mermaid y BPMN. El modelo es SSD-CASH-001.
 **Fuente del orden de la Red:** [Plan maestro Wapsell Red, entregable 6](../../09-TRANSFORMATION/WAPSELL-RED-PLAN-MAESTRO-SSD-v0.1.md).
 
@@ -36,8 +36,9 @@ La columna **Se usa en** dice dónde lo ve la gente.
 | 🟩 Completo | 36 | 35 |
 | ↪ Absorbido | 3 (M04 IAM-002 en M02, M13 adenda ORD/SAL en M01/M12, M36 adenda PI en M22) | 3 |
 | 🟨 SPEC base | 1 (M38) | 1 |
+| 🟧 Compacto | 1 (M43 Correo de Plataforma) | 0 |
 | ⬜ No escrito | 2 (M41 Explorar, M42 Ofertas y Fidelización: existen sin SPEC) | 0 |
-| **Total** | **42** | **39** |
+| **Total** | **43** | **39** |
 
 Decisiones: todas aprobadas salvo **Facturación** (M28, D-BIL-01..09, espera al contador) y **Workflow / BPM** (M32, D-BPM-01..08, en pausa desde el 2026-12-15).
 
@@ -52,9 +53,9 @@ Qué falta para cerrar el circuito de documentación:
 |---|---|
 | P0 | 6 |
 | P1 | 12 |
-| P2 | 11 |
+| P2 | 12 |
 | P3 | 13 |
-| **Total** | **42** |
+| **Total** | **43** |
 
 ## Orden de trabajo sugerido
 
@@ -109,6 +110,7 @@ Qué falta para cerrar el circuito de documentación:
 | M40 | Carga desde documentos del proveedor (foto de la factura → compra, control y stock) | [SSD-PROC-DOC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md) (SSD v0.1, + BPMN) | Panel | Base | 🟩 | D-DOC-01..16 APROBADAS 2026-12-28 | IN_PROGRESS (extiende SPEC-PROC-001 paso 6 y reutiliza SSD-CAT-ALTA-001 y SSD-INV-QR-001) | P1 | E0 hecha (PR #715); E1 (carga sin IA con QR de ARCA y foto adjunta) en el PR #717 y #718; E2 (lectura con IA, cupo y «Sugerencias con IA») en su PR; sigue E3 | — |
 | M41 | Explorar (marketplace AS-IS) | Sin SPEC (abierta por D-EXP-06 A, 2026-12-28) | App Cliente | Base | ⬜ | — | IMPLEMENTED (AS-IS; productos y tiendas, sin SPEC) | P3 | Escribir SPEC-EXP-001 del Explorar que ya existe | — |
 | M42 | Ofertas y Fidelización | Sin SPEC (abierta por D-OFL-07 A, 2026-12-28) | Panel | Base | ⬜ | — | IMPLEMENTED (AS-IS; ofertas, reglas de fidelización y mejor precio D5, sin SPEC) | P3 | Escribir el SPEC de Ofertas y Fidelización | — |
+| M43 | Correo de Plataforma (buzones, envíos masivos y automatizaciones) | [SSD-MAIL-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-MAIL-001_Correo_de_Plataforma_v0.1.md) (SSD v0.11, sin esqueleto `ssd-modulo`) | Plataforma | Base | 🟧 | APROBADAS 2026-12-29 y 2026-12-30 (D-MAIL-01..19) | IMPLEMENTED (fases 1 a 7: bandeja, editor, borradores, adjuntos, plantillas, envíos masivos, bienvenida y serie, Papelera, etiquetas, filtros, aperturas y clics) | P2 | **Pendiente del Owner, sin código:** (1) activar en Resend el seguimiento de aperturas y clics del dominio de envíos masivos y sumar `email.opened` y `email.clicked` al webhook (D-MAIL-19, BR-MAIL-054); hasta entonces no se cuenta nada. (2) Sumar `novedades.wapsell.com` a `PLATFORM_MAIL_DOMAIN` y crear el buzón `hola@novedades.wapsell.com`. (3) Rotar `RESEND_INBOUND_WEBHOOK_SECRET` | #804, #806, #809, #812, #814, #817, #825, #829, #830 |
 
 ## Postergados (fuera del backlog por ahora)
 
