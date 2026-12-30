@@ -20,6 +20,7 @@ import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-a
 import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 import { PauseOrdersDto, UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { AssignCourierDto } from './dto/assign-courier.dto';
+import { PayCourierDto } from './dto/pay-courier.dto';
 import { DeliveriesService } from './deliveries.service';
 import { CancelOrderDto, RequestOrderChangeDto } from './dto/cancel-order.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -124,9 +125,12 @@ export class OrdersController {
   @HttpCode(HttpStatus.OK)
   async payCourier(
     @Param('usuarioId', new ParseUUIDPipe()) courierId: string,
+    @Body() dto: PayCourierDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.couriers().pay(await this.resolveCompanyIdFromContext(user), courierId, user.id);
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    // A request without a body is a cash payment, as the screen did before D-FUL-04.
+    return this.couriers().pay(companyId, courierId, user.id, dto?.deCaja ?? true);
   }
 
   /** Fase 3 — stop taking new orders for 30 minutes ({ minutos: 30 }), or take them again (0). */

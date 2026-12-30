@@ -31,7 +31,7 @@ import { playChime, setSoundWanted, soundReady, soundWanted, unlockSound } from 
 import { formatMoney } from '~/utils/format';
 import { clockOf } from '~/utils/tracking';
 import { MOVABLE_STATES, ORDER_MOVES, orderAbilities } from '~/utils/orders';
-import { COURIER_ONLY_STATES, courierLabel, type Courier, type CourierOwed } from '~/utils/deliveries';
+import { COURIER_ONLY_STATES, courierLabel, courierPaidMessage, type Courier, type CourierOwed, type CourierPaid } from '~/utils/deliveries';
 import type { OrderState } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Pedidos en vivo · Wapsell' }];
@@ -112,8 +112,9 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'payCourier') {
       const courier = encodeURIComponent(String(form.get('usuarioId') ?? ''));
-      const paid = await apiRequest<{ envios: number; monto: string }>(token, `/pedidos/repartidores/${courier}/pagar`, { method: 'POST' });
-      return data<ActionData>({ ok: true, message: `Pagado: ${formatMoney(paid.monto)} de ${paid.envios} envíos.` });
+      const cash = form.get('medio') !== 'otro';
+      const paid = await apiRequest<CourierPaid>(token, `/pedidos/repartidores/${courier}/pagar`, { method: 'POST', body: JSON.stringify({ deCaja: cash }) });
+      return data<ActionData>({ ok: true, message: courierPaidMessage(paid, cash) });
     }
     if (intent === 'pause') {
       const minutos = form.get('minutos') === '30' ? 30 : 0;
@@ -264,7 +265,7 @@ function CourierPayouts({ owed, busy }: Readonly<{ owed: CourierOwed[]; busy: bo
   return (
     <section className="ws-card ws-board__payouts" aria-labelledby="pagar-titulo">
       <h2 id="pagar-titulo" className="ws-board__title">A pagar a cada repartidor</h2>
-      <p className="ws-board__muted">El envío es 100 % del repartidor: entra con el pago del cliente y se le paga a él.</p>
+      <p className="ws-board__muted">El envío es 100 % del repartidor: entra con el pago del cliente y se le paga a él. Si le pagás en efectivo con la caja abierta, la plata sale de la caja.</p>
       {owed.length === 0 ? (
         <p className="ws-board__empty">No le debés nada a ningún repartidor.</p>
       ) : (
@@ -285,11 +286,14 @@ function CourierPayouts({ owed, busy }: Readonly<{ owed: CourierOwed[]; busy: bo
                   <td>{row.envios}</td>
                   <td><strong>{formatMoney(row.monto)}</strong></td>
                   <td>
-                    <Form method="post">
+                    <Form method="post" className="ws-board__pay">
                       <input type="hidden" name="intent" value="payCourier" />
                       <input type="hidden" name="usuarioId" value={row.repartidorId} />
-                      <button type="submit" className="ws-button ws-button--outline" disabled={busy}>
-                        Marcar pagado
+                      <button type="submit" name="medio" value="efectivo" className="ws-button ws-button--outline" aria-label={`Pagué en efectivo a ${row.nombre}`} disabled={busy}>
+                        Pagué en efectivo
+                      </button>
+                      <button type="submit" name="medio" value="otro" className="ws-button ws-button--outline" aria-label={`Pagué por otro medio a ${row.nombre}`} disabled={busy}>
+                        Pagué por otro medio
                       </button>
                     </Form>
                   </td>

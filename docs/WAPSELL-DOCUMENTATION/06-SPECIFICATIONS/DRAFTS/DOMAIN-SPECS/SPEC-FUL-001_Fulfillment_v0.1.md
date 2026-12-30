@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-FUL-001. El archivo conserva el nombre `SPEC-FUL-001_Fulfillment_v0.1.md` (ver D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.4 (estado real y seguimiento en el mapa) — sucede a 0.3 |
-| Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2). **Implementadas: D-FUL-01, D-FUL-03 y D-FUL-06. Faltan: D-FUL-02, D-FUL-04 y D-FUL-05.** Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
+| Versión | 0.5 (pago al repartidor desde la caja) — sucede a 0.4 |
+| Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2). **Implementadas: D-FUL-01, D-FUL-03, D-FUL-04 y D-FUL-06. Faltan: D-FUL-02 y D-FUL-05.** Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
 | Fecha | 2026-12-19 |
 | Dominio | Fulfillment (Entregas) |
 | Se usa en | **Ambos**: panel (Entregas del negocio, asignación en En vivo, pago a repartidores, «Mis entregas» del repartidor) y App Cliente (código de entrega y mapa en el seguimiento) |
@@ -23,6 +23,7 @@
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado, 4 vistas, Process Intelligence, Mermaid, 2 BPMN con DI y decisiones `D-FUL-01..06`. Lo no implementado de 0.1 (picking, empaquetado, sustituciones) queda como TO-BE pendiente de decisión |
 | 0.3 | 2026-12-28 | El Owner aprueba D-FUL con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
 | 0.4 | 2026-12-29 | Estado real de las seis decisiones contra el código. Seguimiento en el mapa: tiempo estimado, tramo que falta, aviso de ubicación vieja y pantalla del repartidor encendida; nueva vista FUL-V05, mapa en vivo del negocio (rama `feat/seguimiento-mapa`). Nueva decisión pendiente D-FUL-07 |
+| 0.5 | 2026-12-30 | D-FUL-04 A: el pago en efectivo al repartidor sale de la caja abierta (BR-FUL-021); opción «por otro medio» |
 
 ## 2. Resumen ejecutivo
 
@@ -115,7 +116,7 @@ flowchart LR
 |---|---|---|
 | FUL → ORD | Partnership dentro del mismo módulo: FUL mueve el pedido por el servicio de ORD, que aplica `NEXT_STATES` y el stock | EXISTENTE |
 | FUL → ORG | Customer/Supplier: legajo `APROBADO` y miembro activo | EXISTENTE |
-| FUL → CASH | El pago al repartidor no registra egreso en caja | PROPUESTO (D-FUL-04 A, aprobada 2026-12-28) |
+| FUL → CASH | El pago en efectivo al repartidor registra un egreso en la caja abierta | EXISTENTE (D-FUL-04 A) |
 
 ## 9. Dependencias con otros dominios
 
@@ -125,7 +126,7 @@ flowchart LR
 | INV | Salida y vuelta de stock vía ORD | EXISTENTE |
 | ORG | `Usuario.activo`, `estadoLegajo` | EXISTENTE |
 | Tiempo real | `OrderEventsService.changed(…, team: false)` para la posición | EXISTENTE |
-| CASH | Egreso del pago | PROPUESTO (D-FUL-04 A, aprobada 2026-12-28) |
+| CASH | Egreso del pago, con el bloqueo de caja de BR-CASH-032 (`cash-lock.ts`) | EXISTENTE (D-FUL-04 A) |
 | Process Platform D2 | Outbox | PENDIENTE |
 
 ## 10. Glosario
@@ -167,7 +168,7 @@ flowchart LR
 |---|---|---|
 | P-FUL-04 | Entrega parcial con cantidades por ítem (habilita `PARCIALMENTE_ENTREGADO`) | PROPUESTO (D-FUL-02 A y D-ORD-01 A, aprobadas 2026-12-28) |
 | Picking y empaquetado | Tareas de preparación y paquetes (modelo de v0.1) | FUERA DEL MVP (D-FUL-02 A, aprobada 2026-12-28: solo entrega parcial por ítem) |
-| P-FUL-07 | Egreso en la caja abierta al pagar al repartidor | PROPUESTO (D-FUL-04 A, aprobada 2026-12-28) |
+| P-FUL-07 | Egreso en la caja abierta al pagar al repartidor | HECHO (D-FUL-04 A) |
 | Todos | Eventos por outbox | PROPUESTO (D-FUL-05 A, aprobada 2026-12-28) |
 | Modelo | Retirar `Entrega` | HECHO (D-FUL-01 A, migración `20270102010000_borrar_tabla_entrega`) |
 | Datos del cliente al repartidor | El teléfono, solo mientras la entrega está en camino | HECHO (D-FUL-06 A, `7de82fc4`) |
@@ -231,6 +232,7 @@ flowchart LR
 | BR-FUL-016 | Las posiciones se borran a los **30 días** | `POSITION_RETENTION_DAYS = 30` | EXISTENTE |
 | BR-FUL-017 | El costo de envío es 100 % del repartidor; se gana al salir y entregar, o al salir y que después se cancele | `EARNED` | EXISTENTE |
 | BR-FUL-018 | Un envío se paga una sola vez | `pagoRepartidorId: null` en el `updateMany` del pago | EXISTENTE |
+| BR-FUL-021 | Pagar en efectivo con un turno abierto registra un movimiento `PagoRepartidor` (salida) en la misma transacción. Sin turno abierto, o con la caja en arqueo, queda solo el pago. Si se pagó por otro medio, la caja no se toca | `DeliveriesService.pay` | EXISTENTE (0.5) |
 | BR-FUL-019 | Un pedido de retiro se entrega desde el panel sin repartidor | SSD-ORD-001 P-ORD-03 | EXISTENTE |
 
 ## 17. Validaciones y excepciones
@@ -465,7 +467,7 @@ C4Component
 | `GET /pedidos/repartidores` | `ORDERS_MANAGE` | Quiénes pueden llevar y quién está afuera |
 | `PUT /pedidos/:id/repartidor` | `ORDERS_MANAGE` | `AssignCourierDto { usuarioId: uuid }` |
 | `GET /pedidos/repartidores/a-pagar` | `COURIER_PAYOUTS` | Lo ganado por repartidor |
-| `POST /pedidos/repartidores/:usuarioId/pagar` | `COURIER_PAYOUTS` | → `{ envios, monto }` |
+| `POST /pedidos/repartidores/:usuarioId/pagar` | `COURIER_PAYOUTS` | `{ deCaja? }` (sin dato, sí) → `{ envios, monto, deCaja }`; `deCaja` dice si salió de la caja |
 | `GET /pedidos/entregas` | `ORDERS_VIEW` | Entregas recientes |
 
 ### 24.3 Cliente
@@ -597,7 +599,7 @@ stateDiagram-v2
 | Atributo | Especificación |
 |---|---|
 | Asignar | Selector de repartidor en la tarjeta de un envío LISTO, ASIGNADO o ENTREGA_FALLIDA (`intent=assign`) |
-| Pagar | Sección «A pagar a cada repartidor» con el monto y el botón Pagar (`intent=payCourier`), visible con `COURIER_PAYOUTS` |
+| Pagar | Sección «A pagar a cada repartidor» con el monto y los botones «Pagué en efectivo» y «Pagué por otro medio» (`intent=payCourier`), visible con `COURIER_PAYOUTS` |
 | Mensajes | Resultado del pago con envíos y monto |
 | Criterios | Un pedido de retiro no ofrece repartidor; pagar dos veces no paga dos veces |
 
@@ -771,7 +773,7 @@ Se conservan UAT-FUL-001..010 de v0.1 (actor autorizado, sin permiso, otro negoc
 | ID | Riesgo | Mitigación |
 |---|---|---|
 | R-FUL-01 | Tabla `Entrega` sin uso confunde a quien lee el schema | RESUELTO (D-FUL-01 A) |
-| R-FUL-02 | El pago al repartidor no sale de la caja: el arqueo no lo refleja | D-FUL-04 |
+| R-FUL-02 | El pago al repartidor no sale de la caja: el arqueo no lo refleja | RESUELTO (D-FUL-04 A) |
 | R-FUL-03 | Bus en memoria: con varias instancias, el mapa del cliente se congela | Pub/sub compartido al escalar |
 | R-FUL-04 | El teléfono del cliente queda a la vista del repartidor | RESUELTO (D-FUL-06 A): solo en camino |
 | R-FUL-05 | Los permisos propuestos en v0.1 nunca se crearon | D-FUL-03 |
@@ -787,7 +789,7 @@ Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apru
 | D-FUL-01 | ¿Qué hacemos con la tabla `Entrega`, que nadie usa? | Marcarla `DEPRECADO` y borrarla en una migración, después de verificar que no tiene filas | Usarla como agregado de Entregas y mover ahí las columnas de FUL que hoy están en `Pedido` | Dejarla como está | **A — APROBADA 2026-12-28**. HECHA |
 | D-FUL-02 | ¿Picking, faltantes y sustituciones (v0.1)? | Solo entrega parcial con cantidades por ítem, junto con D-ORD-01 A | El modelo completo de v0.1: tareas de picking, paquetes y prueba con foto | Fuera de alcance | **A — APROBADA 2026-12-28**. FALTA |
 | D-FUL-03 | ¿Qué permisos de entregas quedan? | Los implementados (`DELIVERIES_OWN`, `COURIER_PAYOUTS`, `ORDERS_MANAGE` para asignar, rol REPARTIDOR) y se retira la propuesta de v0.1 | Crear `FULFILLMENT_EXECUTE`, `DELIVERY_CONFIRM` y `DRIVER_ASSIGN` | Mezcla: sumar solo `DRIVER_ASSIGN` | **A — APROBADA 2026-12-28**. HECHA |
-| D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28**. FALTA: `pay()` no toca la caja |
+| D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28**. HECHA; suma «por otro medio» para no descontar de la caja una transferencia |
 | D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A — APROBADA 2026-12-28**. FALTA: espera el outbox de D2 |
 | D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A — APROBADA 2026-12-28**. HECHA |
 | D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **PENDIENTE** |
@@ -841,14 +843,18 @@ sequenceDiagram
   participant DB as PostgreSQL
   U->>P: Pagar a Juan
   P->>DS: pay(companyId, courierId, actorId)
-  DS->>DB: BEGIN, envíos ganados sin pago
+  DS->>DB: BEGIN, bloquea la caja si pagó en efectivo
+  DS->>DB: envíos ganados sin pago
   alt ninguno
     DS-->>P: 409 No hay envíos para pagarle
   else
     DS->>DB: crea PagoRepartidor con monto y envíos
     DS->>DB: updateMany pedidos con pagoRepartidorId null
+    opt efectivo y turno abierto
+      DS->>DB: crea MovimientoCaja PagoRepartidor
+    end
     DS->>DB: auditoría REPARTIDOR_PAGADO y COMMIT
-    DS-->>P: envíos y monto
+    DS-->>P: envíos, monto y si salió de la caja
   end
 ```
 

@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import { locationOf } from '../negocio/ubicacion';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrderEventsService } from './order-events.service';
@@ -405,11 +406,18 @@ export class DeliveriesService {
     }));
   }
 
-  /** The store paid a courier everything owed to them now; kept, and those fees are settled. */
-  async pay(companyId: string, courierId: string, actorId: string) {
+  /**
+   * The store paid a courier everything owed to them now; kept, and those fees are settled.
+   * D-FUL-04 A: paid in cash with a shift open, the money leaves the register in the same
+   * transaction (a 'PagoRepartidor' movement that points at the payment). Without an open shift, or
+   * with the cash already counted, only the payment is kept; `deCaja` in the answer says which.
+   */
+  async pay(companyId: string, courierId: string, actorId: string, cash = true) {
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(
       async (tx) => {
+        // The register first, as every cash write (cash-lock.ts): the count never misses it.
+        const register = cash ? await lockOpenRegisterForCash(tx, companyId) : null;
         const due = await tx.pedido.findMany({
           where: { ...EARNED, repartidorId: courierId },
           select: { id: true, costoEnvio: true },
@@ -430,15 +438,37 @@ export class DeliveriesService {
         });
         if (settled.count !== due.length)
           throw new ConflictException('Otro pago se hizo al mismo tiempo. Actualizá.');
+        if (register) {
+          const courier = await tx.usuario.findUnique({
+            where: { id: courierId },
+            select: { nombre: true },
+          });
+          const deliveries = due.length === 1 ? '1 envío' : `${due.length} envíos`;
+          await tx.movimientoCaja.create({
+            data: {
+              businessId: companyId,
+              cajaId: register.cajaId,
+              aperturaCajaId: register.aperturaCajaId,
+              usuarioId: actorId,
+              tipo: 'PagoRepartidor',
+              monto: total,
+              descripcion: `Pago a ${courier?.nombre ?? 'repartidor'}, ${deliveries}`.slice(0, 200),
+              referenciaId: payout.id,
+            },
+          });
+        }
+        const deCaja = register !== null;
         await recordAudit(tx, companyId, actorId, {
           accion: 'REPARTIDOR_PAGADO',
           entidad: 'PagoRepartidor',
           entidadId: payout.id,
-          despues: { repartidorId: courierId, envios: due.length, monto: total.toFixed(2) },
+          despues: { repartidorId: courierId, envios: due.length, monto: total.toFixed(2), deCaja },
         });
-        return { id: payout.id, envios: due.length, monto: total.toFixed(2) };
+        return { id: payout.id, envios: due.length, monto: total.toFixed(2), deCaja };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      // The lock and the conditional update decide who pays; under Serializable, a sale collected at
+      // the same moment would make this payment fail.
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
   }
 }

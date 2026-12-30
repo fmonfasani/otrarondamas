@@ -187,7 +187,7 @@ export class OrderIntegrityService {
     );
     if (!referenced.length) return [];
     const refs = [...new Set(referenced.map((c) => c.ref))];
-    const [sales, payments, returns, supplierPayments] = await Promise.all([
+    const [sales, payments, returns, supplierPayments, courierPayments] = await Promise.all([
       db.venta.findMany({
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
@@ -206,16 +206,21 @@ export class OrderIntegrityService {
         where: { businessId: companyId, id: { in: refs } },
         select: { id: true },
       }),
+      // D-FUL-04: a courier paid in cash (tipo PagoRepartidor) names the courier's payment.
+      db.pagoRepartidor.findMany({
+        where: { businessId: companyId, id: { in: refs } },
+        select: { id: true },
+      }),
     ]);
     const known = new Set(
-      [...sales, ...payments, ...returns, ...supplierPayments].map((r) => r.id),
+      [...sales, ...payments, ...returns, ...supplierPayments, ...courierPayments].map((r) => r.id),
     );
     return referenced
       .filter((c) => !known.has(c.ref))
       .map((c) => ({
         invariant: 'INV-7' as const,
         id: c.id,
-        detail: `referencia ${c.ref} no es una venta, un pago, una devolución ni un pago a proveedor del negocio`,
+        detail: `referencia ${c.ref} no es una venta, un pago, una devolución ni un pago a proveedor o repartidor del negocio`,
       }));
   }
 

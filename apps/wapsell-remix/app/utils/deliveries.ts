@@ -1,3 +1,4 @@
+import { formatMoney } from './format';
 /**
  * Fase 5 (OR-B4-054) — the courier's screen and the store's couriers. Pure helpers; the API checks
  * every step again (only the courier given the order reaches it).
@@ -70,3 +71,13 @@ export function courierLabel(courier: Courier): string {
 
 /** The steps a store may still take on a delivery from the panel (the rest are the courier's). */
 export const COURIER_ONLY_STATES = new Set(['EN_CAMINO', 'ENTREGADO', 'ENTREGA_FALLIDA']);
+
+/** What the API answers when the store pays a courier. */
+export type CourierPaid = { envios: number; monto: string; deCaja: boolean };
+
+/** D-FUL-04 — says whether the cash left the register, so the count never surprises. */
+export function courierPaidMessage(paid: CourierPaid, cash: boolean): string {
+  const base = `Pagado: ${formatMoney(paid.monto)} de ${paid.envios === 1 ? '1 envío' : `${paid.envios} envíos`}.`;
+  if (paid.deCaja) return `${base} La plata salió de la caja.`;
+  return cash ? `${base} No había un turno de caja abierto: quedó anotado el pago, sin tocar la caja.` : base;
+}

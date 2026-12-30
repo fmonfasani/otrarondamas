@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { navItems } from '../app/components/panel/AppShell';
-import { courierLabel, currentJob, isDeliveryCode, navigationLinks, validPosition, type CourierJob } from '../app/utils/deliveries';
+import { courierLabel, courierPaidMessage, currentJob, isDeliveryCode, navigationLinks, validPosition, type CourierJob } from '../app/utils/deliveries';
 import { trackingHeadline, type TrackedOrder } from '../app/utils/tracking';
 
 const job = (id: string, estado: string): CourierJob => ({
@@ -62,5 +62,22 @@ describe('courier screen', () => {
     expect(trackingHeadline(order, Date.now()).detail).toBe('Martín lo lleva: salió del local a las 12:05.');
     expect(trackingHeadline({ ...order, estado: 'ASIGNADO' }, Date.now()).detail).toBe('Martín lo va a buscar al local.');
     expect(trackingHeadline({ ...order, repartidor: null }, Date.now()).detail).toBe('Salió del local a las 12:05.');
+  });
+});
+
+// D-FUL-04 — the answer says whether the cash left the register.
+describe('courier payment message', () => {
+  const paid = { envios: 1, monto: '3500.00', deCaja: true };
+
+  it('says the cash left the register', () => {
+    expect(courierPaidMessage(paid, true)).toContain('de 1 envío. La plata salió de la caja.');
+  });
+
+  it('says it did not when no shift was open', () => {
+    expect(courierPaidMessage({ ...paid, envios: 3, deCaja: false }, true)).toMatch(/de 3 envíos\. No había un turno de caja abierto/);
+  });
+
+  it('says nothing of the register when it was paid another way', () => {
+    expect(courierPaidMessage({ ...paid, deCaja: false }, false)).not.toContain('caja');
   });
 });
