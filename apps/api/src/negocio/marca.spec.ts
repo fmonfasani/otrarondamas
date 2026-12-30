@@ -10,6 +10,7 @@ import {
   publicBrand,
   storedBrand,
 } from './marca';
+import { productStyleOf } from './publicacion';
 
 describe('Tu marca', () => {
   it('every palette keeps text readable on its main color and on white (WCAG AA)', () => {
@@ -56,6 +57,7 @@ describe('Tu marca', () => {
       logo: null,
       portada: null,
       documentos: { logoEnComprobantes: true, contactoEnComprobantes: true, pie: '' },
+      publicacion: productStyleOf(undefined),
     });
   });
 

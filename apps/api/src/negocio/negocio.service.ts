@@ -33,6 +33,7 @@ import {
   type LogoLetters,
   type LogoShape,
 } from './marca';
+import { productStyleOf, type ProductStyle } from './publicacion';
 
 /** The logo file: a little smaller than a product photo is enough. */
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
@@ -40,6 +41,10 @@ export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 type UploadedPicture = { buffer: Buffer; size: number };
 
 /** What the Owner changes in «Tu marca» (everything optional; what is missing stays). */
+/** The fields that came with a value: a DTO carries the missing ones as undefined. */
+const given = (change: object = {}) =>
+  Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
+
 export type BrandChange = {
   paleta?: string;
   /** A generated logo; null removes the logo (an uploaded file is removed with removeLogo). */
@@ -53,6 +58,8 @@ export type BrandChange = {
   logoEnComprobantes?: boolean;
   contactoEnComprobantes?: boolean;
   pie?: string;
+  /** OR-B4-072: only what changes; the rest of the style stays. */
+  publicacion?: Partial<ProductStyle>;
 };
 
 /** What a customer can see of the Business: kept in Empresa.configuracion.negocio. */
@@ -389,6 +396,10 @@ export class NegocioService {
       }
       generated = { tipo: 'GENERADO', texto, forma, relleno, letra, color: own?.id ?? null };
     }
+    const styleColor = data.publicacion?.color ?? null;
+    if (styleColor !== null && !knownPalette(styleColor)) {
+      throw new BadRequestException('Elegí un color para el fondo, como #1D4ED8.');
+    }
     const { before, after } = await this.saveBrand(
       companyId,
       userId,
@@ -403,6 +414,7 @@ export class NegocioService {
             data.contactoEnComprobantes ?? current.documentos.contactoEnComprobantes,
           pie: (data.pie ?? current.documentos.pie).trim().slice(0, FOOTER_MAX),
         },
+        publicacion: productStyleOf({ ...current.publicacion, ...given(data.publicacion) }),
       }),
     );
     // A generated logo (or none) replaces an uploaded file: the file goes too.

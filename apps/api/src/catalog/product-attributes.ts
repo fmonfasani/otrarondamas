@@ -25,3 +25,13 @@ export function cleanAttributes(
   }
   return { ok: true, atributos };
 }
+
+/** The attributes as they are stored (JSON); anything that is not a name with its value is left out. */
+export function storedAttributes(raw: unknown): ProductAttribute[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item: Partial<ProductAttribute> | null) =>
+    typeof item?.nombre === 'string' && typeof item.valor === 'string'
+      ? [{ nombre: item.nombre, valor: item.valor }]
+      : [],
+  );
+}

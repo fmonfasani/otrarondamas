@@ -41,7 +41,7 @@ import {
 } from '../catalog/product-photos.service';
 import { ProductIdentificationService } from '../catalog/product-identification.service';
 import { photoPath } from '../catalog/product-photos';
-import { brandOf, publicBrand } from '../negocio/marca';
+import { brandOf, storeBrand } from '../negocio/marca';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import { MercadoPagoCheckoutService } from '../payments/mercadopago/mercadopago-checkout.service';
 import { DevolucionesService } from '../devoluciones/devoluciones.service';
@@ -127,8 +127,8 @@ export class PublicStoreController {
       entrega: offeredDelivery(shown),
       // Where the map opens: the same point Wapsell's map shows (a zone stays rounded).
       centro: publicLocation(locationOf(shown)),
-      // Tu marca (2026-12-01): the store's palette and logo.
-      marca: publicBrand(brandOf(shown)),
+      // Tu marca (2026-12-01): the store's palette and logo, and how its products are shown.
+      marca: storeBrand(brandOf(shown)),
     };
   }
 
@@ -232,7 +232,15 @@ export class PublicStoreController {
     @Param('businessSlug') businessSlug: string,
     @Param('productoId') productId: string,
   ) {
-    return this.storeCatalog.product(await this.companyId(businessSlug), productId);
+    const businessId = await this.companyId(businessSlug);
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: businessId },
+      select: { configuracion: true },
+    });
+    // OR-B4-072: the attributes are public only once the Owner chose to show them.
+    const layout = brandOf(business?.configuracion ?? null).publicacion.atributos;
+    const { atributos, ...product } = await this.storeCatalog.product(businessId, productId);
+    return { ...product, atributos: layout === 'NO' ? [] : atributos };
   }
 
   /**
