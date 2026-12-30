@@ -53,3 +53,17 @@ export function deliveryKpis(rows: readonly DeliveryRow[], now = new Date()) {
     failed: rows.filter((d) => d.estado === 'ENTREGA_FALLIDA').length,
   };
 }
+
+/** SSD-FUL-001 FUL-V05 — what the live map reads (GET /pedidos/entregas/en-camino). */
+export interface LiveDeliveries {
+  local: { nombre: string; lat: number; lng: number } | null;
+  entregas: Array<{
+    id: string;
+    numero: number | null;
+    repartidor: string | null;
+    direccion: string | null;
+    salioAt: string | null;
+    destino: { lat: number; lng: number } | null;
+    posicion: { lat: number; lng: number; at: string } | null;
+  }>;
+}

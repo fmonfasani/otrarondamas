@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
-import { isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '../app/utils/tracking';
+import { arrivalOf, arrivalText, isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '../app/utils/tracking';
 
 const ORDER_ID = '7d8f2c1e-4b6a-4c3d-9e2f-1a2b3c4d5e6f';
 const order = (extra: Partial<TrackedOrder>): TrackedOrder => ({
@@ -84,5 +84,36 @@ describe('trackingStepTimes (P04-V04)', () => {
     expect(times[0]).toBeTruthy();
     expect(times[1]).toBeTruthy();
     expect(times.slice(2).every((t) => t === null)).toBe(true);
+  });
+});
+
+// SSD-FUL-001 v0.4 — how long the courier takes, always as an estimate.
+describe('courier arrival', () => {
+  const now = Date.parse('2026-12-30T15:00:00.000Z');
+  const home = { lat: -32.95, lng: -60.65 };
+  const north = (km: number) => ({ lat: home.lat + km / 111.19, lng: home.lng });
+
+  it('estimates minutes and kilometres over the straight line', () => {
+    const arrival = arrivalOf(north(2), home, '2026-12-30T14:59:50.000Z', now);
+    expect(arrival).toMatchObject({ minutes: 8, arriving: false, staleMinutes: null });
+    expect(arrival?.km).toBeCloseTo(2.6, 1);
+    expect(arrivalText(arrival!)).toBe('Llega en unos 8 min');
+    expect(trackingHeadline(order({ estado: 'EN_CAMINO' }), now, arrival).title).toBe('Llega en unos 8 min');
+  });
+
+  it('says it is arriving within 250 m', () => {
+    expect(arrivalText(arrivalOf(north(0.2), home, '2026-12-30T15:00:00.000Z', now)!)).toBe('Está llegando');
+  });
+
+  it('promises nothing with an old position', () => {
+    const arrival = arrivalOf(north(0.1), home, '2026-12-30T14:52:00.000Z', now);
+    expect(arrival).toMatchObject({ minutes: null, arriving: false, staleMinutes: 8 });
+    expect(arrivalText(arrival!)).toBe('Última ubicación hace 8 min');
+    expect(trackingHeadline(order({ estado: 'EN_CAMINO' }), now, arrival).title).toBe('En camino');
+  });
+
+  it('is null without a position or a destination', () => {
+    expect(arrivalOf(null, home, null, now)).toBeNull();
+    expect(arrivalOf(home, null, null, now)).toBeNull();
   });
 });

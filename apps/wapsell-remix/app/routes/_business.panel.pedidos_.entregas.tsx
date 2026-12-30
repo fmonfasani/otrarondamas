@@ -1,12 +1,22 @@
-import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 import { CalendarDays, CheckCircle2, Clock, Eye, MapPin, Tag, Truck, User, XCircle } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { DeliveriesMap } from '~/components/panel/DeliveriesMap';
 import { requireAuth } from '~/services/auth.server';
+import { mapTiles } from '~/services/map.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatTime } from '~/utils/format';
-import { deliveryKpis, deliveryState, DELIVERY_FILTERS, type DeliveryRow } from '~/utils/deliveries-panel';
+import { deliveryKpis, deliveryState, DELIVERY_FILTERS, type DeliveryRow, type LiveDeliveries } from '~/utils/deliveries-panel';
 import { PERIODS, deltaVsYesterday, inPeriod, matchesSearch, paginate, parsePeriod } from '~/utils/panel-list';
+
+import maplibreStyles from '../styles/maplibre-gl.css?url';
+import mapStyles from '../styles/map.css?url';
+
+export const links: LinksFunction = () => [
+  { rel: 'stylesheet', href: maplibreStyles },
+  { rel: 'stylesheet', href: mapStyles },
+];
 
 export const meta: MetaFunction = () => [{ title: 'Entregas · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -22,6 +32,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let all: DeliveryRow[] = [];
   let error: string | null = null;
+  // The live map is extra: if it cannot be read, the list still works.
+  const reading = apiRequest<LiveDeliveries>(token, '/pedidos/entregas/en-camino').catch(() => null);
   try {
     all = await apiRequest<DeliveryRow[]>(token, '/pedidos/entregas');
   } catch (error_) {
@@ -29,6 +41,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     error = error_.message;
   }
 
+  const live = await reading;
   const now = new Date();
   const couriers = [...new Map(all.filter((d) => d.repartidorId).map((d) => [d.repartidorId as string, d.repartidor ?? 'Repartidor'])).entries()]
     .map(([value, label]) => ({ value, label }))
@@ -40,11 +53,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
       inPeriod(d.createdAt, periodo, now) &&
       matchesSearch(q, d.numero, d.numero ? `N° ${d.numero}` : null, d.cliente, d.repartidor, d.direccion),
   );
-  return data({ page: paginate(filtered, params.get('pagina')), kpis: deliveryKpis(all, now), couriers, filters: { estado, periodo, repartidor, q }, error });
+  return data({ page: paginate(filtered, params.get('pagina')), kpis: deliveryKpis(all, now), couriers, filters: { estado, periodo, repartidor, q }, error, live, tiles: mapTiles(), ahora: now.getTime() });
 }
 
 export default function DeliveriesPage() {
-  const { page, kpis, couriers, filters, error } = useLoaderData<typeof loader>();
+  const { page, kpis, couriers, filters, error, live, tiles, ahora } = useLoaderData<typeof loader>();
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
@@ -68,6 +81,8 @@ export default function DeliveriesPage() {
           { icon: XCircle, tone: 'red', value: kpis.failed, label: 'Con inconveniente', to: '?estado=fallida&periodo=todo' },
         ]}
       />
+
+      {live && live.entregas.length > 0 ? <DeliveriesMap live={live} tiles={tiles} ahora={ahora} /> : null}
 
       <section className="ws-card ws-card--table">
         <FilterBar

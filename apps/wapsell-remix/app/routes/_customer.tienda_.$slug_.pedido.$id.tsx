@@ -16,8 +16,9 @@ import { MAX_COMMENT, STAR_LABELS, starsFrom, starsText } from '~/utils/ratings'
 import { useLiveSource } from '~/hooks/useLiveUpdates';
 import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
-import { isActive, isDelivery, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '~/utils/tracking';
+import { arrivalOf, arrivalText, isActive, isDelivery, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '~/utils/tracking';
 import { formatMoney } from '~/utils/format';
+import { distanceLabel, type LatLng } from '~/utils/map';
 import { trackP02 } from '~/utils/tiendas';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
@@ -118,7 +119,6 @@ export default function TrackOrder() {
   }, [order.id]);
 
   const tracked = order as TrackedOrder;
-  const headline = trackingHeadline(tracked, now);
   const steps = trackingSteps(tracked);
   const stepTimes = trackingStepTimes(tracked);
   const delivery = isDelivery(tracked);
@@ -128,6 +128,11 @@ export default function TrackOrder() {
   const path = tracked.recorrido ?? [];
   const courierAt = tracked.estado === 'EN_CAMINO' ? path.at(-1) ?? null : null;
   const center = courierAt ?? ((delivery && tracked.destino) || store.centro);
+  const arrival = arrivalOf(courierAt, tracked.destino, tracked.ultimaPosicionAt, now);
+  const headline = trackingHeadline(tracked, now, arrival);
+  const places = [courierAt, ...pins].filter((p): p is LatLng => p !== null);
+  // Framed again at each step and when the courier is near, not at every position.
+  const fitKey = `${tracked.estado}:${courierAt ? 'con' : 'sin'}:${arrival ? Math.ceil(Math.log2(arrival.km + 0.1)) : ''}`;
 
   return (
     <main className="wt-track">
@@ -143,6 +148,9 @@ export default function TrackOrder() {
             pins={pins}
             route={path}
             courier={courierAt}
+            pending={courierAt && tracked.destino ? [[courierAt, tracked.destino]] : []}
+            fit={places.length > 1 ? places : undefined}
+            fitKey={fitKey}
           />
         ) : null}
         <div className="wt-track__top">
@@ -163,6 +171,11 @@ export default function TrackOrder() {
           <div>
             <h1>{headline.title}</h1>
             {headline.detail ? <p>{headline.detail}</p> : null}
+            {arrival ? (
+              <p className="wt-track__arrival">
+                {arrival.staleMinutes === null ? `Está ${distanceLabel(arrival.km)} de tu dirección. El tiempo es estimado.` : `${arrivalText(arrival)}.`}
+              </p>
+            ) : null}
           </div>
           <span className={`wt-track__chip ${tracked.estado === 'CANCELADO' ? 'wt-track__chip--off' : ''}`}>{headline.chip}</span>
         </div>
