@@ -1,4 +1,4 @@
-import { Boxes, CheckCircle2, ReceiptText, ShoppingCart, Truck } from 'lucide-react';
+import { Boxes, CheckCircle2, KeyRound, MapPin, ReceiptText, ShoppingCart, Timer, Truck } from 'lucide-react';
 import { DemoVideo } from './DemoVideo';
 
 /** The daily work, shown with the real panel: what each clip shows is what the panel does today. */
@@ -22,6 +22,17 @@ export function TourSection() {
         <DemoVideo clip="venta" label="Una venta en el mostrador, de la búsqueda al comprobante" />
       </div>
       <div className="lp-inner lp-split lp-split--video lp-split--flip">
+        <div className="lp-intro lp-intro--left">
+          <h3 className="lp-tour__title">Seguí cada pedido en el mapa</h3>
+          <ul className="lp-checks lp-checks--col">
+            <li><MapPin size={18} aria-hidden="true" /> Vos y quien compra ven por dónde viene</li>
+            <li><Timer size={18} aria-hidden="true" /> El tiempo estimado se actualiza en el camino</li>
+            <li><KeyRound size={18} aria-hidden="true" /> Se entrega con un código, sin confusiones</li>
+          </ul>
+        </div>
+        <DemoVideo clip="seguimiento" label="Un pedido en camino, visto por quien compra y por quien reparte, hasta la entrega con código" />
+      </div>
+      <div className="lp-inner lp-split lp-split--video">
         <div className="lp-intro lp-intro--left">
           <h3 className="lp-tour__title">Sabé qué reponer y a quién pedirle</h3>
           <ul className="lp-checks lp-checks--col">

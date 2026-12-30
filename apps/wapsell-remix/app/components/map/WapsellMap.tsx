@@ -6,6 +6,8 @@ import type { MapTheme } from '~/utils/map-style';
 
 export type MapPin = LatLng & { id: string; label: string; href?: string; zona?: boolean; detail?: string };
 
+export type MapCourier = LatLng & { id: string; label: string };
+
 type Props = Readonly<{
   center: LatLng;
   zoom: number;
@@ -23,6 +25,13 @@ type Props = Readonly<{
   /** Fase 5: the path the courier already did, drawn as a line, and where they are now. */
   route?: LatLng[];
   courier?: LatLng | null;
+  /** Several couriers at once (the store's map), each with its name. */
+  couriers?: MapCourier[];
+  /** What is left to do: dashed straight lines, one per delivery. */
+  pending?: Array<[LatLng, LatLng]>;
+  /** Frames these places instead of using center and zoom; again when `fitKey` changes. */
+  fit?: LatLng[];
+  fitKey?: string;
 }>;
 
 type Maplibre = typeof import('maplibre-gl');
@@ -65,7 +74,11 @@ const glZoom = (zoom: number) => Math.max(0, zoom - 1);
 
 const ZONES = 'wapsell-zonas';
 const ROUTE = 'wapsell-recorrido';
+const PENDING = 'wapsell-falta';
 const CORAL = '#f68677';
+const BLUE = '#6a9bcc';
+/** The courier's dot glides to its new place instead of jumping. */
+const GLIDE_MS = 1200;
 /** The teardrop pin's tip sits 7 px below its 32 px box: lift it so the tip marks the place. */
 const PIN_OFFSET: [number, number] = [0, -7];
 /** Its round head then spans 39 px to 7 px above the place: bubbles open clear of it. */
@@ -122,6 +135,38 @@ function addRouteLayer(m: MLMap) {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': CORAL, 'line-width': 5 },
   });
+}
+
+/** What is left of each delivery, under the path and the pins. */
+function addPendingLayer(m: MLMap) {
+  if (m.getSource(PENDING)) return;
+  m.addSource(PENDING, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  m.addLayer({
+    id: PENDING,
+    type: 'line',
+    source: PENDING,
+    layout: { 'line-cap': 'round' },
+    paint: { 'line-color': BLUE, 'line-width': 4, 'line-dasharray': [0.5, 2] },
+  });
+}
+
+/** Moves a marker smoothly; at once for people who asked for less motion, or after a long jump. */
+function glide(marker: Marker, to: LatLng) {
+  const from = marker.getLngLat();
+  const far = Math.abs(from.lat - to.lat) + Math.abs(from.lng - to.lng) > 0.02;
+  if (far || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    marker.setLngLat([to.lng, to.lat]);
+    return () => undefined;
+  }
+  const start = performance.now();
+  let frame = 0;
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / GLIDE_MS);
+    marker.setLngLat([from.lng + (to.lng - from.lng) * t, from.lat + (to.lat - from.lat) * t]);
+    if (t < 1) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
 }
 
 function zoneFeature(center: LatLng, opacity: number, id: string | null): GeoJSON.Feature<GeoJSON.Polygon> {
@@ -181,17 +226,23 @@ export function WapsellMap({
   theme = 'claro',
   route = [],
   courier = null,
+  couriers = [],
+  pending = [],
+  fit,
+  fitKey = '',
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const lib = useRef<Maplibre | null>(null);
   const markers = useRef<Marker[]>([]);
+  const riders = useRef(new Map<string, { marker: Marker; stop: () => void }>());
+  const onRoad = courier ? [...couriers, { ...courier, id: 'repartidor', label: 'El repartidor' }] : couriers;
   const [source, setSource] = useState<'cargando' | 'propio' | 'osm'>('cargando');
   const [failed, setFailed] = useState(false);
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
-  const latest = useRef({ pins, editable, me, center, zoom, route, courier });
-  latest.current = { pins, editable, me, center, zoom, route, courier };
+  const latest = useRef({ pins, editable, me, center, zoom, route, pending, fit, riders: onRoad });
+  latest.current = { pins, editable, me, center, zoom, route, pending, fit, riders: onRoad };
 
   // Create the map (again only if the file or the style changes).
   useEffect(() => {
@@ -224,14 +275,18 @@ export function WapsellMap({
         warnOnce(m);
         m.on('load', () => {
           addZoneLayer(m, ml, (id) => latest.current.pins.find((p) => p.id === id));
+          addPendingLayer(m);
           addRouteLayer(m);
           paintZones(m);
           paintRoute(m);
+          paintPending(m);
         });
         lib.current = ml;
         map.current = m;
         setSource(own ? 'propio' : 'osm');
         draw();
+        drawRiders();
+        frame(false);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -240,6 +295,11 @@ export function WapsellMap({
       cancelled = true;
       markers.current.forEach((marker) => marker.remove());
       markers.current = [];
+      riders.current.forEach((rider) => {
+        rider.stop();
+        rider.marker.remove();
+      });
+      riders.current.clear();
       created?.remove();
       map.current = null;
     };
@@ -248,9 +308,18 @@ export function WapsellMap({
   // Redraw the pins when they change; recentre when asked.
   useEffect(() => {
     draw();
-  }, [JSON.stringify(pins), JSON.stringify(editable), JSON.stringify(me), JSON.stringify(route), JSON.stringify(courier)]);
+  }, [JSON.stringify(pins), JSON.stringify(editable), JSON.stringify(me), JSON.stringify(route), JSON.stringify(pending)]);
 
   useEffect(() => {
+    drawRiders();
+  }, [JSON.stringify(onRoad)]);
+
+  useEffect(() => {
+    frame(true);
+  }, [fitKey]);
+
+  useEffect(() => {
+    if (latest.current.fit) return; // framed by its places, not by a centre
     map.current?.jumpTo({ center: [center.lng, center.lat], zoom: glZoom(zoom) });
   }, [center.lat, center.lng, zoom]);
 
@@ -273,19 +342,68 @@ export function WapsellMap({
     });
   }
 
+  function paintPending(m: MLMap) {
+    const lines = m.getSource(PENDING) as GeoJSONSource | undefined;
+    if (!lines) return; // the style is still loading: 'load' paints it
+    lines.setData({
+      type: 'FeatureCollection',
+      features: latest.current.pending.map((leg) => ({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: leg.map((p) => [p.lng, p.lat]) },
+      })),
+    });
+  }
+
+  /** Every place of `fit` on screen, clear of the buttons. */
+  function frame(animate: boolean) {
+    const m = map.current;
+    const places = latest.current.fit;
+    if (!m || !places?.length) return;
+    const lngs = places.map((p) => p.lng);
+    const lats = places.map((p) => p.lat);
+    m.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 90, bottom: 60, left: 60, right: 60 }, maxZoom: glZoom(17), animate },
+    );
+  }
+
+  /** The couriers keep their marker between updates, so each one glides to its new place. */
+  function drawRiders() {
+    const m = map.current;
+    const ml = lib.current;
+    if (!m || !ml) return;
+    const now = latest.current.riders;
+    for (const [id, rider] of riders.current) {
+      if (now.some((r) => r.id === id)) continue;
+      rider.stop();
+      rider.marker.remove();
+      riders.current.delete(id);
+    }
+    for (const rider of now) {
+      const known = riders.current.get(rider.id);
+      if (known) {
+        known.stop();
+        known.stop = glide(known.marker, rider);
+        continue;
+      }
+      const marker = new ml.Marker({ element: pinElement('is-courier', rider.label, 'img'), anchor: 'center' }).setLngLat([rider.lng, rider.lat]).addTo(m);
+      riders.current.set(rider.id, { marker, stop: () => undefined });
+    }
+  }
+
   function draw() {
     const m = map.current;
     const ml = lib.current;
     if (!m || !ml) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = [];
-    const { pins: all, editable: own, me: here, courier: rider } = latest.current;
-    if (rider) {
-      markers.current.push(
-        new ml.Marker({ element: pinElement('is-courier', 'El repartidor', 'img'), anchor: 'center' }).setLngLat([rider.lng, rider.lat]).addTo(m),
-      );
-    }
+    const { pins: all, editable: own, me: here } = latest.current;
     paintRoute(m);
+    paintPending(m);
     for (const pin of all.filter((p) => !p.zona)) {
       const popup = new ml.Popup({ offset: POPUP_OFFSET }).setDOMContent(popupNode(pin));
       const marker = new ml.Marker({ element: pinElement('', pin.label, 'button'), anchor: 'bottom', offset: PIN_OFFSET })

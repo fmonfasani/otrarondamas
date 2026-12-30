@@ -111,6 +111,35 @@ function useShareLocation(orderId: string | null) {
   return { sharing, here };
 }
 
+/**
+ * While a delivery is on its way the phone's screen stays on: with it off the browser stops giving
+ * positions and the customer loses the courier. Asked again each time the page comes back to view.
+ */
+function useScreenOn(active: boolean) {
+  useEffect(() => {
+    if (!active || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let done = false;
+    const ask = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const got = await navigator.wakeLock.request('screen');
+        if (done) await got.release();
+        else lock = got;
+      } catch {
+        // Battery saver or an old phone: the delivery works the same.
+      }
+    };
+    void ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [active]);
+}
+
 const SHARING_TEXT: Record<Sharing, string> = {
   on: 'Compartiendo tu ubicación',
   off: 'Buscando tu ubicación…',
@@ -127,6 +156,7 @@ export default function CourierPage() {
   const job = currentJob(day.entregas);
   const onTheWay = job?.estado === 'EN_CAMINO';
   const { sharing, here } = useShareLocation(onTheWay ? job.id : null);
+  useScreenOn(Boolean(onTheWay));
 
   const revalidator = useRevalidator();
   const revalidate = useRef(revalidator.revalidate);
@@ -152,6 +182,7 @@ export default function CourierPage() {
             zoom={15}
             pins={[{ id: 'destino', label: 'Destino', ...job.destino }]}
             courier={here}
+            pending={here && onTheWay ? [[here, job.destino]] : []}
           />
           <div className="wc-courier__top">
             {onTheWay ? (

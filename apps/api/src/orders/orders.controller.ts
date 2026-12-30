@@ -95,6 +95,13 @@ export class OrdersController {
     return this.ordersService.deliveries(await this.resolveCompanyIdFromContext(user));
   }
 
+  /** SSD-FUL-001 FUL-V05 — the deliveries on their way now, with where each courier was last seen. */
+  @CanonicalPermission('ORDERS_VIEW')
+  @Get('entregas/en-camino')
+  async deliveriesOnTheWay(@CurrentUser() user: AuthenticatedUser) {
+    return this.couriers().onTheWay(await this.resolveCompanyIdFromContext(user));
+  }
+
   /** Fase 5 — who can carry an order (couriers first), and how many each is carrying now. */
   @CanonicalPermission('ORDERS_MANAGE')
   @Get('repartidores')

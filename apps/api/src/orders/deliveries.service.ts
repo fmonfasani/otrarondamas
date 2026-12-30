@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { locationOf } from '../negocio/ubicacion';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService } from './orders.service';
@@ -21,6 +22,8 @@ import { ASSIGNABLE_STATES } from './order-states';
 export const CODE_ATTEMPTS = 5;
 /** A courier's position is kept at most this often while carrying an order. */
 const POSITION_EVERY_MS = 5_000;
+/** The live map draws at most this many deliveries. */
+const ON_THE_WAY_LIMIT = 50;
 /** Orders a courier may be given: ready, already given (to change who), or back after a failure. */
 /** The courier's own deliveries still to do. */
 const CARRYING = ['ASIGNADO', 'EN_CAMINO'] as const;
@@ -175,6 +178,63 @@ export class DeliveriesService {
         intentosRestantes: Math.max(0, CODE_ATTEMPTS - order.intentosCodigo),
         items: order.PedidoItem.map((item) => soldAs(item)),
       })),
+    };
+  }
+
+  /**
+   * SSD-FUL-001 FUL-V05 — the store's live map: every delivery on its way, where its courier was
+   * last seen and when. Never the delivery code, nor the customer's phone.
+   */
+  async onTheWay(companyId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const [business, orders] = await Promise.all([
+      db.empresa.findUnique({
+        where: { id: companyId },
+        select: { nombre: true, configuracion: true },
+      }),
+      db.pedido.findMany({
+        where: { tipoEntrega: 'ENVIO', estado: 'EN_CAMINO' },
+        orderBy: { salioAt: 'asc' },
+        take: ON_THE_WAY_LIMIT,
+        select: {
+          id: true,
+          numero: true,
+          direccionEntrega: true,
+          latEntrega: true,
+          lngEntrega: true,
+          salioAt: true,
+          repartidorId: true,
+          Repartidor: { select: { nombre: true } },
+        },
+      }),
+    ]);
+    const last = await Promise.all(
+      orders.map((order) =>
+        db.posicionRepartidor.findFirst({
+          where: { pedidoId: order.id, usuarioId: order.repartidorId ?? '' },
+          orderBy: { createdAt: 'desc' },
+          select: { lat: true, lng: true, createdAt: true },
+        }),
+      ),
+    );
+    const place = locationOf(business?.configuracion ?? null);
+    return {
+      local: place ? { nombre: business?.nombre ?? '', lat: place.lat, lng: place.lng } : null,
+      entregas: orders.map((order, index) => {
+        const seen = last[index];
+        return {
+          id: order.id,
+          numero: order.numero,
+          repartidor: order.Repartidor?.nombre ?? null,
+          direccion: order.direccionEntrega,
+          salioAt: order.salioAt,
+          destino:
+            order.latEntrega != null && order.lngEntrega != null
+              ? { lat: order.latEntrega, lng: order.lngEntrega }
+              : null,
+          posicion: seen ? { lat: seen.lat, lng: seen.lng, at: seen.createdAt } : null,
+        };
+      }),
     };
   }
 
