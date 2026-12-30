@@ -169,6 +169,8 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await deleteOrderSales(prisma, companies);
   // D-ORD-03: a paid checkout leaves a «Entró un pedido pagado» row, which restricts its business.
   await prisma.auditLog.deleteMany(scope);
+  // OR-B4-076: Wapsell's gratificaciones restrict deleting their business.
+  await prisma.gratificacionPlan.deleteMany(scope);
   // OR-B4-055: payments and checkouts point at the orders they paid.
   await prisma.reembolsoPedido.deleteMany(scope);
   await prisma.pago.deleteMany(scope);

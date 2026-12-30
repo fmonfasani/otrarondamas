@@ -1720,18 +1720,47 @@ How it is built (engineering choices within that ruling):
   grace days. Ending one it paid leaves it free again; its plan stays as it is (not decided otherwise).
 - This entry does not prove implementation.
 
-### OR-B4-076 — A customer's comment can be reported — 2026-12-30
+### OR-B4-076 — Gratificaciones of the plan, and plan changes at month end — 2026-12-30
 
-**Status:** PROPOSED — the Owner approves it by merging its pull request. It extends OR-B4-065 to the one content written by
-people that had no «Reportar»; Google Play asks for it in apps with content written by their users.
+**Status:** APPROVED — OWNER RULING. The Owner's messages and answers the same day (the questions are summarized; the answers
+are verbatim):
 
-- Each comment in a store's «Opiniones» has «Reportar», for a buyer or a customer of that store. A rating without words has
-  nothing to report.
-- Wapsell suspends it or dismisses the report, as with the rest. Suspending hides only the words: the stars keep counting, so
-  a report never improves a store's average.
-- Whoever wrote it gets an email with the reason and never learns who reported it. The store's audit trail shows that Wapsell
-  did it.
-- `ValoracionPedido.suspendidoAt` and `suspensionMotivo`; `Reporte.tipo = 'OPINION'` with `opinionId`.
+| Asked | Answer |
+|---|---|
+| (message, on the scenarios of OR-B4-075) | "A1, si se sube de plan lo hago yo (wapsell)no puede subirse ni bajarse , si lo paso a otro plan sigue sin pagar , b todo perfecto los puntos , cuando wapsell crea es siempre gratis salvo que se le asigna un plan, al momento de asignarle un plan y se obliga a pagar pasa a comportarse como cualquier owner ,quizás en vez de tanto lío podemos hacer una en vez de tanto quilombo , una series de gratificaciones y yo le asignó como wapsell a los que están suscriptora , una gratificación del 100% renovable cad  6 meses ( si no recuerdo de volver a gratificar no pausar ni nada solo comunicarme , se entiende" |
+| Which percentages can a gratificación have? | «Cualquier porcentaje» |
+| The businesses that exist today: how do they get theirs? | «Automática, 100% por 6 meses (Recomendado)» |
+| How is Wapsell told that one ends unrenewed? | «Panel de Wapsell y email (Recomendado)» |
+| Can a business choose its plan? (message, replacing "no puede subirse ni bajarse") | "En realidad el negocio tiene que tener la facultad de elegir el plan cambiarlo subirse y bajarse , siempre a mes vencido los cambios" |
+| What does the percentage apply to? | «El % vale para el plan que tenga (Recomendado)» |
+| When Wapsell removes or lowers one, for a business with no card? | «Aviso y 7 días para la tarjeta (Recomendado)» |
+| From when does «a mes vencido» count? | «Desde el día del débito (Recomendado)» |
+
+What was approved:
+
+- Wapsell gives a business a gratificación: any percentage (1 to 100) of the plan it has, for 6 months, renewable. The
+  card is debited the plan's price less that share; with 100 % nothing is debited and no card is asked for.
+- Every business that existed before OR-B4-075 gets 100 % for 6 months, automatically.
+- A business Wapsell creates «Gratis» gets 100 % for 6 months; one created with a plan pays it like any Owner.
+- When a gratificación ends and Wapsell did not renew it, nothing pauses and nothing changes for the business: Wapsell is told
+  in its panel and by email (also some days before it ends).
+- When Wapsell lowers or removes one from a business with no card, the business is told and has 7 days to enter its card;
+  then it behaves like any business that pays.
+- The business chooses its plan, up or down, whenever it wants; the change applies from the day of its next debit, or the
+  1st of next month when it pays nothing.
+
+How it is built (engineering choices within that ruling):
+
+- Table `GratificacionPlan` (business-scoped, RLS): percentage, from, until, reason, when Wapsell was told; one in force per
+  business (`finalizadaAt` null). One that passed its date stays in force until Wapsell renews, changes or removes it.
+- Renewing with the same percentage adds the months after the current end; another percentage starts today.
+- `Empresa.planSiguiente` / `planSiguienteDesde`: the plan the Owner chose and from when; the hourly sweep applies it. The
+  Mercado Pago debit is updated at once to the price of the next debit. Holding («a consultar») is arranged with Wapsell.
+- When Wapsell changes a business's plan itself, it applies at once; a business that now has to pay and never did gets the
+  same 7 days for its card.
+- The hourly sweep emails the addresses in `PLATFORM_ADMIN_EMAILS` the gratificaciones ending within 14 days and the ones that
+  ended; each is told once of each.
+- Only a business that never had a card nor a gratificación is limited to «Tu plan» until it enters one (OR-B4-075).
 - This entry does not prove implementation.
 
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28

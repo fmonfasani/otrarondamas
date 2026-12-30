@@ -15,7 +15,7 @@ import {
 import { BusinessRolesDesignService } from './business-roles-design.service';
 import { CreateBusinessRoleDto, UpdateBusinessRoleDto } from './dto/business-role.dto';
 import { AnswerPedidoWapsellDto } from '../pedidos-wapsell/dto/pedido-wapsell.dto';
-import { ChangeBusinessPlanDto } from './dto/business-plan.dto';
+import { ChangeBusinessPlanDto, SetGratificationDto } from './dto/business-plan.dto';
 import { PLANES } from '../negocio/planes';
 import {
   IsEmail,
@@ -204,6 +204,25 @@ export class PlatformAdminController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.platform.changePlan(id, dto.plan, user.id);
+  }
+
+  /** OR-B4-076 — the gratificaciones in force, the ended and about-to-end ones first. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
+  @Get('gratificaciones')
+  listGratifications() {
+    return this.platform.listGratifications();
+  }
+
+  /** OR-B4-076 — give, renew, change or remove (0 %) a Business's gratificación. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_MANAGE')
+  @Post('businesses/:id/gratificacion')
+  @HttpCode(200)
+  setGratification(
+    @Param('id') id: string,
+    @Body() dto: SetGratificationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.platform.setGratification(id, dto, user.id);
   }
 
   /** DSM-WAPSELL-001 Stage 2 — design tokens: definitions + published/draft values. */

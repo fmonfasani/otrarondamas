@@ -36,6 +36,10 @@ export type BusinessDetail = Omit<BusinessRow, 'plan'> & {
   /** D-PLT-03: the Business's plan, and every plan to change it to. */
   plan: BusinessPlan;
   planes: PlanInfo[];
+  /** OR-B4-076: Wapsell's share of the plan, in force (an ended one still counts until renewed). */
+  gratificacion?: Gratificacion | null;
+  /** What the Business is debited a month with that share; null for a plan «a consultar». */
+  montoAPagar?: number | null;
   /** PLAN-PLT-USO-002: what the Business uses of Wapsell in the last 30 days. */
   uso?: UsageProfile;
   telefono: string;
@@ -407,4 +411,19 @@ export type UsageFlows = {
     negocios: number;
     pasos: Array<{ nombre: string; casos: number; porcentaje: number }>;
   }>;
+};
+
+/** OR-B4-076 — Wapsell's gratificación of a Business's plan. */
+export type Gratificacion = {
+  porcentaje: number;
+  desde: string;
+  hasta: string;
+  motivo: string | null;
+  estado: 'VIGENTE' | 'POR_VENCER' | 'VENCIDA';
+};
+
+export const GRATIFICACION_ESTADOS: Record<Gratificacion['estado'], string> = {
+  VIGENTE: 'Vigente',
+  POR_VENCER: 'Por vencer',
+  VENCIDA: 'Vencida: el negocio sigue igual hasta que decidas',
 };

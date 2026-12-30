@@ -29,9 +29,10 @@ import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
 import { UsageVisitCollector } from './usage/usage-visit.collector';
 import { UsageGuideService } from './usage/usage-guide.service';
 import { PlatformMailModule } from '../platform-mail/platform-mail.module';
+import { SuscripcionModule } from '../suscripcion/suscripcion.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, PlatformMailModule],
+  imports: [PrismaModule, AuthModule, PlatformMailModule, SuscripcionModule],
   controllers: [
     PlatformAdminController,
     DevelopmentController,

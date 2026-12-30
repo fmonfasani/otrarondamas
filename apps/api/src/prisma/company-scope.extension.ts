@@ -146,6 +146,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   // OR-B4-074: what the Business pays Wapsell for its plan, and each charge.
   'SuscripcionWapsell',
   'PagoSuscripcion',
+  // OR-B4-076: Wapsell's share of the plan.
+  'GratificacionPlan',
   // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
   // database column "businessId"; "empresaId" was dropped in phase 6b.
   'Caja',

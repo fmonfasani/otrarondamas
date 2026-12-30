@@ -14,7 +14,13 @@ import { businessWebUrl } from '../common/web-sites';
 import { validMercadoPagoSignature } from '../payments/mercadopago/mercadopago-checkout.service';
 import {
   GRACE_DAYS,
+  CARD_DAYS_AFTER_GRATIFICATION,
+  GRATIFICATION_MONTHS,
+  addMonths,
+  monthlyAmount,
   monthlyPrice,
+  owesPlan,
+  planChangeAt,
   paidUntilAfter,
   pauseAt,
   planNotice,
@@ -56,6 +62,10 @@ export const ENDED_WHERE = {
 export const ENDED_ORDER = { canceladaAt: 'desc' as const };
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
+
+/** OR-B4-076: the current gratificación of a Business (one not ended). */
+export const CURRENT_GRANT = { finalizadaAt: null };
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The audit cites the person's Usuario (ADR-DAT-020), linked from their User. */
 type UserReader = {
@@ -176,7 +186,21 @@ export class SuscripcionService {
       aviso: state.notice,
       diasDePrueba: TRIAL_DAYS,
       conPrueba: state.firstCard,
-      planes: PLANES.map((p) => ({ id: p.id, nombre: p.nombre, precioMensual: p.precioMensual })),
+      // OR-B4-076: Wapsell's share, what each plan costs with it, and a plan chosen for later.
+      gratificacion: state.grant && {
+        porcentaje: state.grant.porcentaje,
+        hasta: state.grant.hasta,
+      },
+      montoAPagar: monthlyAmount(state.plan, state.porcentaje),
+      planSiguiente: state.business?.planSiguiente
+        ? { plan: state.business.planSiguiente, desde: state.business.planSiguienteDesde }
+        : null,
+      planes: PLANES.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        precioMensual: p.precioMensual,
+        precioConGratificacion: monthlyAmount(p.id, state.porcentaje),
+      })),
       suscripcion: sub && {
         id: sub.id,
         plan: sub.plan,
@@ -193,40 +217,65 @@ export class SuscripcionService {
 
   /** OR-B4-074/075: the plan's state for a Business, with its own client or inside a transaction. */
   private async readPlan(
-    db: Pick<ScopedDb, 'empresa' | 'suscripcionWapsell'>,
+    db: Pick<ScopedDb, 'empresa' | 'suscripcionWapsell' | 'gratificacionPlan'>,
     businessId: string,
     now: Date,
   ) {
-    const [business, paying, ended] = await Promise.all([
+    const [business, paying, ended, grant, grants] = await Promise.all([
       db.empresa.findUnique({
         where: { id: businessId },
-        select: { cobroPlanDesde: true, pausadaPorPagoAt: true },
+        select: {
+          plan: true,
+          planSiguiente: true,
+          planSiguienteDesde: true,
+          cobroPlanDesde: true,
+          pausadaPorPagoAt: true,
+        },
       }),
       db.suscripcionWapsell.findFirst({ where: { businessId, ...PAYING_WHERE } }),
       db.suscripcionWapsell.findFirst({
         where: { businessId, ...ENDED_WHERE },
         orderBy: ENDED_ORDER,
       }),
+      db.gratificacionPlan.findFirst({ where: { businessId, ...CURRENT_GRANT } }),
+      db.gratificacionPlan.count({ where: { businessId } }),
     ]);
+    const plan = business?.plan ?? 'NEGOCIO';
+    // OR-B4-076: Wapsell's share, over whatever plan the Business has (an expired one still counts).
+    const porcentaje = grant?.porcentaje ?? 0;
+    const owes = owesPlan(plan, porcentaje);
     const cobra = business?.cobroPlanDesde != null;
     const notice = planNotice(
       {
         cobroPlanDesde: business?.cobroPlanDesde ?? null,
         pausadaPorPagoAt: business?.pausadaPorPagoAt ?? null,
+        owes,
         paying,
         ended,
       },
       now,
     );
-    // The first card of a Business that pays gets the free days (OR-B4-075).
-    const firstCard = cobra && !paying && !ended;
+    // The first card of a new Business gets the free days (OR-B4-075): not after a gratificación.
+    const firstCard = cobra && owes && !paying && !ended && grants === 0;
     // What a new card does not charge yet: the free days, or what an ended one already paid.
     const paidAhead = firstCard
       ? trialEnd(now)
       : ended?.pagadoHasta && ended.pagadoHasta.getTime() > now.getTime()
         ? ended.pagadoHasta
         : null;
-    return { cobra, notice, paying, ended, firstCard, paidAhead };
+    return {
+      cobra,
+      notice,
+      paying,
+      ended,
+      firstCard,
+      paidAhead,
+      business,
+      plan,
+      porcentaje,
+      owes,
+      grant,
+    };
   }
 
   /**
@@ -239,8 +288,7 @@ export class SuscripcionService {
     }
     if (!isPlan(planValue)) throw new BadRequestException('Elegí un plan');
     const plan: PlanWapsell = planValue;
-    const price = monthlyPrice(plan);
-    if (price === null) {
+    if (monthlyPrice(plan) === null) {
       throw new BadRequestException(
         'Ese plan se arregla con Wapsell: escribinos para contratarlo.',
       );
@@ -251,6 +299,14 @@ export class SuscripcionService {
     const payer = email.trim().toLowerCase();
     const db = this.prismaFactory.forCompany(businessId);
     const now = new Date();
+    // OR-B4-076: the plan's price less Wapsell's share.
+    const grant = await db.gratificacionPlan.findFirst({ where: { businessId, ...CURRENT_GRANT } });
+    const price = monthlyAmount(plan, grant?.porcentaje ?? 0) ?? 0;
+    if (price <= 0) {
+      throw new ConflictException(
+        'Wapsell te bonifica el plan completo: no hace falta cargar tarjeta.',
+      );
+    }
 
     const created = await db.$transaction(async (tx) => {
       const current = await tx.suscripcionWapsell.findFirst({
@@ -447,6 +503,8 @@ export class SuscripcionService {
         data: {
           plan: sub.plan,
           planDesde: new Date(),
+          planSiguiente: null,
+          planSiguienteDesde: null,
           ...(paidAhead ? { pausadaPorPagoAt: null } : {}),
         },
       });
@@ -558,6 +616,235 @@ export class SuscripcionService {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
     return { handled: true };
+  }
+
+  /**
+   * OR-B4-076 — the Owner chooses another plan, up or down. It applies from the day of the next
+   * debit (or the 1st of next month when nothing is paid); Mercado Pago debits the new price from
+   * that debit on. Choosing the current plan again drops a pending change.
+   */
+  async changePlan(
+    businessId: string,
+    userId: string | null,
+    planValue: unknown,
+    now = new Date(),
+  ) {
+    if (!isPlan(planValue)) throw new BadRequestException('Elegí un plan');
+    const plan: PlanWapsell = planValue;
+    if (monthlyPrice(plan) === null) {
+      throw new BadRequestException(
+        'Ese plan se arregla con Wapsell: escribinos para contratarlo.',
+      );
+    }
+    const db = this.prismaFactory.forCompany(businessId);
+    const result = await db.$transaction(async (tx) => {
+      const state = await this.readPlan(tx, businessId, now);
+      const current = state.plan;
+      const desde = plan === current ? null : planChangeAt(state.paying?.pagadoHasta ?? null, now);
+      await tx.empresa.update({
+        where: { id: businessId },
+        data: { planSiguiente: plan === current ? null : plan, planSiguienteDesde: desde },
+      });
+      await recordAudit(tx, businessId, await auditPerson(tx, userId), {
+        accion: 'SUSCRIPCION_CAMBIO_PLAN',
+        entidad: 'Empresa',
+        entidadId: businessId,
+        antes: { plan: current, planSiguiente: state.business?.planSiguiente ?? null },
+        despues: {
+          planSiguiente: plan === current ? null : plan,
+          desde: desde?.toISOString() ?? null,
+        },
+      });
+      return { planSiguiente: plan === current ? null : plan, desde };
+    });
+    await this.syncAmount(businessId, userId);
+    return result;
+  }
+
+  /** OR-B4-076 — the hourly sweep: a plan the Owner chose, once its day came. */
+  async applyPlanChange(businessId: string, now = new Date()) {
+    const applied = await this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: businessId },
+        select: { plan: true, planSiguiente: true, planSiguienteDesde: true },
+      });
+      if (!business?.planSiguiente || !business.planSiguienteDesde) return false;
+      if (business.planSiguienteDesde.getTime() > now.getTime()) return false;
+      await tx.empresa.update({
+        where: { id: businessId },
+        data: {
+          plan: business.planSiguiente,
+          planDesde: now,
+          planSiguiente: null,
+          planSiguienteDesde: null,
+        },
+      });
+      await tx.suscripcionWapsell.updateMany({
+        where: { businessId, ...PAYING_WHERE },
+        data: { plan: business.planSiguiente },
+      });
+      await recordAudit(tx, businessId, null, {
+        accion: 'SUSCRIPCION_PLAN_APLICADO',
+        entidad: 'Empresa',
+        entidadId: businessId,
+        antes: { plan: business.plan },
+        despues: { plan: business.planSiguiente },
+      });
+      return true;
+    });
+    if (applied) await this.syncAmount(businessId, null);
+    return applied;
+  }
+
+  /**
+   * OR-B4-076 — keeps the monthly debit equal to the plan of the next debit less Wapsell's share.
+   * Nothing to pay ends the debit; a new amount goes to Mercado Pago for the next debit.
+   */
+  async syncAmount(businessId: string, userId: string | null, now = new Date()) {
+    if (!this.available()) return;
+    const db = this.prismaFactory.forCompany(businessId);
+    const state = await this.readPlan(db, businessId, now);
+    const paying = state.paying;
+    if (!paying) return;
+    const next = state.business?.planSiguiente ?? state.plan;
+    const amount = monthlyAmount(next, state.porcentaje) ?? 0;
+    if (amount <= 0) {
+      // Wapsell gives it all: the card is not debited any more.
+      if (paying.mpPreapprovalId) await this.cancelInMercadoPago(paying.mpPreapprovalId);
+      await this.markCancelled(businessId, paying.id, userId);
+      return;
+    }
+    if (Number(paying.montoMensual) === amount && paying.plan === next) return;
+    if (paying.mpPreapprovalId) {
+      await this.mp(`/preapproval/${encodeURIComponent(paying.mpPreapprovalId)}`, {
+        method: 'PUT',
+        body: { auto_recurring: { transaction_amount: amount, currency_id: 'ARS' } },
+      });
+    }
+    await db.suscripcionWapsell.update({
+      where: { id: paying.id },
+      data: { montoMensual: amount },
+    });
+  }
+
+  /**
+   * OR-B4-076 — Wapsell gives a Business a share of its plan (1 to 100), for `meses` (6 unless
+   * said otherwise), counted from the end of the current one when it has not ended. 0 removes it.
+   * When it now has to pay and has no card, it gets CARD_DAYS_AFTER_GRATIFICATION days for it;
+   * when it pays nothing any more, a store paused only for its card opens.
+   */
+  async setGratification(
+    businessId: string,
+    actorUsuarioId: string | null,
+    input: { porcentaje: number; meses?: number; motivo?: string | null },
+    now = new Date(),
+  ) {
+    const porcentaje = Math.round(input.porcentaje);
+    if (!(porcentaje >= 0 && porcentaje <= 100)) {
+      throw new BadRequestException('La gratificación va de 0 a 100 %.');
+    }
+    const meses = Math.round(input.meses ?? GRATIFICATION_MONTHS);
+    if (!(meses >= 1 && meses <= 24)) throw new BadRequestException('De 1 a 24 meses.');
+    const db = this.prismaFactory.forCompany(businessId);
+    const saved = await db.$transaction(async (tx) => {
+      const before = await this.readPlan(tx, businessId, now);
+      const current = before.grant;
+      if (current) {
+        await tx.gratificacionPlan.update({
+          where: { id: current.id },
+          data: { finalizadaAt: now },
+        });
+      }
+      // Renewing the same share adds months after the current end; a new share starts today.
+      const from =
+        current && current.porcentaje === porcentaje && current.hasta.getTime() > now.getTime()
+          ? current.hasta
+          : now;
+      const grant =
+        porcentaje > 0
+          ? await tx.gratificacionPlan.create({
+              data: {
+                businessId,
+                porcentaje,
+                desde: now,
+                hasta: addMonths(from, meses),
+                motivo: input.motivo?.trim() || null,
+              },
+            })
+          : null;
+      const owesNow = owesPlan(before.plan, porcentaje);
+      if (owesNow && !before.owes && !before.paying) {
+        // It did not pay and now it does: days to enter the card (OR-B4-076).
+        await tx.empresa.update({
+          where: { id: businessId },
+          data: {
+            cobroPlanDesde: new Date(now.getTime() + CARD_DAYS_AFTER_GRATIFICATION * DAY_MS),
+          },
+        });
+      }
+      if (!owesNow && before.notice?.pausada && before.notice.motivo !== 'MORA') {
+        await tx.empresa.update({ where: { id: businessId }, data: { pausadaPorPagoAt: null } });
+      }
+      await recordAudit(tx, businessId, actorUsuarioId, {
+        accion: 'PLATFORM_GRATIFICACION',
+        entidad: 'GratificacionPlan',
+        entidadId: grant?.id ?? current?.id ?? businessId,
+        antes: {
+          porcentaje: current?.porcentaje ?? 0,
+          hasta: current?.hasta.toISOString() ?? null,
+        },
+        despues: { porcentaje, hasta: grant?.hasta.toISOString() ?? null },
+      });
+      return grant;
+    });
+    await this.syncAmount(businessId, null, now);
+    return saved
+      ? {
+          porcentaje: saved.porcentaje,
+          desde: saved.desde,
+          hasta: saved.hasta,
+          motivo: saved.motivo,
+        }
+      : null;
+  }
+
+  /**
+   * OR-B4-076: Wapsell changed this Business's plan. A pending change chosen by its Owner is
+   * dropped; if it now has to pay and never was asked for a card, it has the same days a
+   * lowered gratificación gives; and the debit follows the new price.
+   */
+  async platformPlanChanged(businessId: string, now = new Date()) {
+    const db = this.prismaFactory.forCompany(businessId);
+    await db.$transaction(async (tx) => {
+      const state = await this.readPlan(tx, businessId, now);
+      await tx.empresa.update({
+        where: { id: businessId },
+        data: {
+          planSiguiente: null,
+          planSiguienteDesde: null,
+          ...(state.owes && !state.paying && state.business.cobroPlanDesde === null
+            ? { cobroPlanDesde: new Date(now.getTime() + CARD_DAYS_AFTER_GRATIFICATION * DAY_MS) }
+            : {}),
+        },
+      });
+    });
+    await this.syncAmount(businessId, null, now);
+  }
+
+  /** OR-B4-076: Wapsell was told about this gratificación (about to end, or ended). */
+  async markGratificationNotice(
+    businessId: string,
+    grantId: string,
+    kind: 'POR_VENCER' | 'VENCIDA',
+    now = new Date(),
+  ) {
+    await this.prismaFactory.forCompany(businessId).gratificacionPlan.updateMany({
+      where: { id: grantId, businessId },
+      data:
+        kind === 'POR_VENCER'
+          ? { avisoPorVencerAt: now }
+          : { avisoVencidaAt: now, avisoPorVencerAt: now },
+    });
   }
 
   /**

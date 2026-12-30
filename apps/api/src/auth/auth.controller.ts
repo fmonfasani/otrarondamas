@@ -57,8 +57,14 @@ import {
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
 import { separatedSites } from '../common/web-sites';
-import { planNotice } from '../suscripcion/suscripcion-rules';
-import { ENDED_ORDER, ENDED_WHERE, PAYING_WHERE } from '../suscripcion/suscripcion.service';
+import { owesPlan, planNotice } from '../suscripcion/suscripcion-rules';
+import {
+  CURRENT_GRANT,
+  ENDED_ORDER,
+  ENDED_WHERE,
+  PAYING_WHERE,
+} from '../suscripcion/suscripcion.service';
+import type { PlanWapsell } from '@prisma/client';
 
 const googleLogger = new Logger('GoogleSignIn');
 
@@ -186,10 +192,10 @@ export class AuthController {
    */
   private async unpaidPlan(
     businessId: string,
-    empresa: { cobroPlanDesde: Date | null; pausadaPorPagoAt: Date | null },
+    empresa: { cobroPlanDesde: Date | null; pausadaPorPagoAt: Date | null; plan: PlanWapsell },
   ) {
     const dates = { estado: true, enMoraDesde: true, pagadoHasta: true } as const;
-    const [paying, ended] = await Promise.all([
+    const [paying, ended, grant, grants] = await Promise.all([
       this.prisma.suscripcionWapsell.findFirst({
         where: { businessId, ...PAYING_WHERE },
         select: dates,
@@ -199,13 +205,32 @@ export class AuthController {
         orderBy: ENDED_ORDER,
         select: dates,
       }),
+      // OR-B4-076: Wapsell's share of the plan.
+      this.prisma.gratificacionPlan.findFirst({
+        where: { businessId, ...CURRENT_GRANT },
+        select: { porcentaje: true },
+      }),
+      this.prisma.gratificacionPlan.count({ where: { businessId } }),
     ]);
-    const notice = planNotice({ ...empresa, paying, ended }, new Date());
+    const owes = owesPlan(empresa.plan, grant?.porcentaje ?? 0);
+    const notice = planNotice(
+      {
+        cobroPlanDesde: empresa.cobroPlanDesde,
+        pausadaPorPagoAt: empresa.pausadaPorPagoAt,
+        owes,
+        paying,
+        ended,
+      },
+      new Date(),
+    );
     return (
       notice && {
         motivo: notice.motivo,
         pausada: notice.pausada,
         pausaEl: notice.pausaEl?.toISOString() ?? null,
+        // OR-B4-075: only a new Business with no card yet has nothing but «Tu plan».
+        bloquea:
+          notice.motivo === 'SIN_TARJETA' && notice.pausada && grants === 0 && ended === null,
       }
     );
   }

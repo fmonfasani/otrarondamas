@@ -339,6 +339,16 @@ describe('P14-1 — administración de la plataforma', () => {
           select: { cobroPlanDesde: true },
         }),
       ).toEqual({ cobroPlanDesde: null });
+      // OR-B4-076: «Gratis» is a 100 % gratificación for 6 months.
+      const grant = await prisma.gratificacionPlan.findFirstOrThrow({
+        where: { businessId: res.body.id, finalizadaAt: null },
+      });
+      expect(grant.porcentaje).toBe(100);
+      const months =
+        (grant.hasta.getUTCFullYear() - grant.desde.getUTCFullYear()) * 12 +
+        grant.hasta.getUTCMonth() -
+        grant.desde.getUTCMonth();
+      expect(months).toBe(6);
       const owner = await prisma.usuario.findFirstOrThrow({
         where: { email: valid().ownerEmail },
       });

@@ -476,7 +476,13 @@ function SuspensionNotice({ motivo }: Readonly<{ motivo: string }>) {
  * OR-B4-074 — the Wapsell plan went unpaid. The Owner, who pays it, gets the way to fix it; the rest
  * of the team only learns the store is (or will be) paused. «Tu plan» says it itself.
  */
-export type PlanNoticeData = { motivo?: 'SIN_TARJETA' | 'MORA' | 'BAJA'; pausada: boolean; pausaEl: string | null };
+export type PlanNoticeData = {
+  motivo?: 'SIN_TARJETA' | 'MORA' | 'BAJA';
+  pausada: boolean;
+  pausaEl: string | null;
+  /** OR-B4-076: the panel only opens «Tu plan» until the card is in. */
+  bloquea?: boolean;
+};
 
 /** What the notice says, by why the plan stops the store (OR-B4-074/075). */
 export function unpaidPlanText(plan: PlanNoticeData): string {

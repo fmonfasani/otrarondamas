@@ -1,7 +1,10 @@
 import {
   addMonths,
   GRACE_DAYS,
+  monthlyAmount,
   monthlyPrice,
+  owesPlan,
+  planChangeAt,
   paidUntilAfter,
   pauseAt,
   pausesNow,
@@ -79,7 +82,7 @@ describe('OR-B4-074 subscription rules', () => {
 
 describe('OR-B4-075 who pays, the card first and an ended debit', () => {
   const now = at('2027-02-10T00:00:00Z');
-  const base = { cobroPlanDesde: at('2027-01-01T00:00:00Z'), pausadaPorPagoAt: null };
+  const base = { cobroPlanDesde: at('2027-01-01T00:00:00Z'), pausadaPorPagoAt: null, owes: true };
   const env = { ...process.env };
   beforeEach(() => {
     process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN = 'token-wapsell';
@@ -160,5 +163,70 @@ describe('OR-B4-075 who pays, the card first and an ended debit', () => {
     expect(planNotice({ ...base, paying: null, ended: missed }, now)?.pausaEl).toEqual(
       at('2027-02-12T00:00:00Z'),
     );
+  });
+});
+
+describe('OR-B4-076 gratificaciones and plan changes', () => {
+  const now = at('2027-02-10T15:00:00Z');
+  const env = { ...process.env };
+  beforeEach(() => {
+    process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN = 'token-wapsell';
+  });
+  afterEach(() => {
+    process.env = { ...env };
+  });
+
+  it('the share comes off the plan price; Holding is never debited here', () => {
+    const price = monthlyPrice('NEGOCIO')!;
+    expect(monthlyAmount('NEGOCIO', 0)).toBe(price);
+    expect(monthlyAmount('NEGOCIO', 100)).toBe(0);
+    expect(monthlyAmount('NEGOCIO', 50)).toBe(Math.round(price / 2));
+    expect(monthlyAmount('HOLDING', 0)).toBeNull();
+    expect(owesPlan('NEGOCIO', 100)).toBe(false);
+    expect(owesPlan('NEGOCIO', 30)).toBe(true);
+    expect(owesPlan('HOLDING', 0)).toBe(false);
+  });
+
+  it('a new plan applies on the next debit, or the 1st of next month (Argentina) with none', () => {
+    const debit = at('2027-02-20T12:00:00Z');
+    expect(planChangeAt(debit, now)).toEqual(debit);
+    expect(planChangeAt(null, now)).toEqual(at('2027-03-01T03:00:00Z'));
+    expect(planChangeAt(at('2027-02-01T00:00:00Z'), now)).toEqual(at('2027-03-01T03:00:00Z'));
+    // 31 December late at night in Argentina is still December there.
+    expect(planChangeAt(null, at('2027-01-01T02:00:00Z'))).toEqual(at('2027-01-01T03:00:00Z'));
+  });
+
+  it('a Business that owes nothing is never asked for a card nor paused for it', () => {
+    const notice = planNotice(
+      {
+        cobroPlanDesde: at('2027-01-01T00:00:00Z'),
+        pausadaPorPagoAt: null,
+        owes: false,
+        paying: null,
+        ended: null,
+      },
+      now,
+    );
+    expect(notice).toBeNull();
+  });
+
+  it('a lowered gratificación gives days for the card before pausing', () => {
+    const notice = planNotice(
+      {
+        cobroPlanDesde: at('2027-02-17T00:00:00Z'),
+        pausadaPorPagoAt: null,
+        owes: true,
+        paying: null,
+        ended: null,
+      },
+      now,
+    );
+    expect(notice).toEqual({
+      motivo: 'SIN_TARJETA',
+      pausada: false,
+      pausaEl: at('2027-02-17T00:00:00Z'),
+    });
+    expect(pausesNow(notice, now)).toBe(false);
+    expect(pausesNow(notice, at('2027-02-17T00:00:00Z'))).toBe(true);
   });
 });

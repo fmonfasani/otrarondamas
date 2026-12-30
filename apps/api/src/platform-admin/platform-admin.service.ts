@@ -14,7 +14,14 @@ import { notFoundPedido, validateAnswer } from '../pedidos-wapsell/pedidos-wapse
 import { PasswordResetService } from '../auth/password-reset.service';
 import { SLUG_PATTERN, createBusinessWithOwner } from './create-business';
 import { isPlan } from '../negocio/planes';
-import { monthlyPrice } from '../suscripcion/suscripcion-rules';
+import {
+  GRATIFICATION_MONTHS,
+  GRATIFICATION_WARNING_DAYS,
+  addMonths,
+  monthlyAmount,
+  monthlyPrice,
+} from '../suscripcion/suscripcion-rules';
+import { SuscripcionService } from '../suscripcion/suscripcion.service';
 import { assertBusinessCreationAllowed } from './business-creation-gate';
 import { BASELINE_CSS, BASELINE_HASH, REGISTRY } from '../design-system/design-tokens.registry';
 import { DESIGN_PRESETS, PRESETS_BY_ID } from '../design-system/design-presets';
@@ -30,6 +37,14 @@ import {
 } from '../design-system/design-draft';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** OR-B4-076: a gratificación in force, ending within the warning days, or ended unrenewed. */
+const grantState = (hasta: Date, now: Date) =>
+  hasta.getTime() <= now.getTime()
+    ? ('VENCIDA' as const)
+    : hasta.getTime() - now.getTime() <= GRATIFICATION_WARNING_DAYS * DAY_MS
+      ? ('POR_VENCER' as const)
+      : ('VIGENTE' as const);
 const PAGE_SIZE = 50;
 
 /** Sold in a window: counter sales not cancelled + store orders paid or delivered (OR-B4-036). */
@@ -57,6 +72,7 @@ export class PlatformAdminService {
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordResetService,
     private readonly mfa: MfaService,
+    private readonly subscriptions: SuscripcionService,
   ) {}
 
   /** OR-B4-044 — whether this administrator's account has the second factor active. */
@@ -113,6 +129,7 @@ export class PlatformAdminService {
     if (byName) throw new ConflictException('Ya hay un negocio con ese nombre.');
     if (byEmail) throw new ConflictException('Ese email ya tiene una cuenta en Wapsell.');
 
+    const now = new Date();
     const created = await this.prisma.$transaction(async (tx) => {
       const result = await createBusinessWithOwner(tx, {
         nombre,
@@ -121,6 +138,18 @@ export class PlatformAdminService {
         ownerEmail,
         ...(paidPlan ? { cobraPlan: true, plan: paidPlan } : {}),
       });
+      if (!paidPlan) {
+        // OR-B4-076: «Gratis» is Wapsell's 100 % gratificación, renewable every 6 months.
+        await tx.gratificacionPlan.create({
+          data: {
+            businessId: result.businessId,
+            porcentaje: 100,
+            desde: now,
+            hasta: addMonths(now, GRATIFICATION_MONTHS),
+            motivo: 'Alta gratis por Wapsell',
+          },
+        });
+      }
       await tx.auditLog.create({
         data: {
           businessId: result.businessId,
@@ -237,7 +266,7 @@ export class PlatformAdminService {
     });
     if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
     if (business.plan === plan) return planSummary(plan, business.planDesde);
-    return this.prisma.$transaction(async (tx) => {
+    const summary = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.empresa.update({
         where: { id: businessId },
         data: { plan, planDesde: new Date() },
@@ -256,6 +285,54 @@ export class PlatformAdminService {
       });
       return planSummary(changed.plan, changed.planDesde);
     });
+    // OR-B4-076: the debit follows the new price; a plan it must pay asks for the card.
+    await this.subscriptions.platformPlanChanged(businessId);
+    return summary;
+  }
+
+  /**
+   * OR-B4-076 — every gratificación in force: the ended ones first (Wapsell decides whether to
+   * renew), then the ones about to end. Nothing is paused when one ends.
+   */
+  async listGratifications(now = new Date()) {
+    const rows = await this.prisma.gratificacionPlan.findMany({
+      where: { finalizadaAt: null, Empresa: { interno: false } },
+      select: {
+        porcentaje: true,
+        desde: true,
+        hasta: true,
+        motivo: true,
+        Empresa: { select: { id: true, nombre: true, slug: true, plan: true } },
+      },
+      orderBy: { hasta: 'asc' },
+      take: 1000,
+    });
+    return {
+      meses: GRATIFICATION_MONTHS,
+      items: rows.map((r) => ({
+        negocio: r.Empresa,
+        porcentaje: r.porcentaje,
+        desde: r.desde,
+        hasta: r.hasta,
+        motivo: r.motivo,
+        estado: grantState(r.hasta, now),
+        montoAPagar: monthlyAmount(r.Empresa.plan, r.porcentaje),
+      })),
+    };
+  }
+
+  /** OR-B4-076 — Wapsell gives, renews, changes or removes (0 %) a Business's gratificación. */
+  async setGratification(
+    businessId: string,
+    input: { porcentaje: number; meses?: number; motivo?: string },
+    actorUsuarioId: string,
+  ) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: businessId },
+      select: { interno: true },
+    });
+    if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
+    return this.subscriptions.setGratification(businessId, actorUsuarioId, input);
   }
 
   async businessDetail(businessId: string, viewerUsuarioId: string, now = new Date()) {
@@ -274,7 +351,7 @@ export class PlatformAdminService {
     });
     if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
     const from30 = new Date(now.getTime() - 30 * DAY_MS);
-    const [stats, team, returns, conversations, sales30, orders30] = await Promise.all([
+    const [stats, team, returns, conversations, sales30, orders30, grant] = await Promise.all([
       this.stats([businessId], now),
       this.prisma.membership.groupBy({
         by: ['role'],
@@ -292,6 +369,10 @@ export class PlatformAdminService {
         where: { businessId: businessId, ...soldOrdersWhere(from30) },
         _sum: { total: true },
         _count: { _all: true },
+      }),
+      this.prisma.gratificacionPlan.findFirst({
+        where: { businessId, finalizadaAt: null },
+        select: { porcentaje: true, desde: true, hasta: true, motivo: true },
       }),
     ]);
     const contact =
@@ -314,6 +395,8 @@ export class PlatformAdminService {
       cobraOnline: mercadoPagoConnected(business.configuracion),
       plan: planSummary(business.plan, business.planDesde),
       planes: PLANES,
+      gratificacion: grant ? { ...grant, estado: grantState(grant.hasta, now) } : null,
+      montoAPagar: monthlyAmount(business.plan, grant?.porcentaje ?? 0),
       telefono: typeof contact.telefono === 'string' ? contact.telefono : '',
       direccion: typeof contact.direccion === 'string' ? contact.direccion : '',
       ...stats.get(businessId)!,

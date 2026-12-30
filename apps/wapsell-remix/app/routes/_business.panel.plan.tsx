@@ -29,7 +29,13 @@ export interface PlanStatus {
   diasDePrueba: number;
   /** Entering a card now gives the free days. */
   conPrueba: boolean;
-  planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null }>;
+  /** OR-B4-076: Wapsell's share of the plan, if any (an ended one still counts until Wapsell decides). */
+  gratificacion?: null | { porcentaje: number; hasta: string };
+  /** What is debited each month with that share; null for a plan «a consultar». */
+  montoAPagar?: number | null;
+  /** A plan the Owner chose, from its next debit (or the 1st of next month). */
+  planSiguiente?: null | { plan: PlanId; desde: string | null };
+  planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null; precioConGratificacion?: number | null }>;
   suscripcion: null | {
     id: string;
     plan: PlanId;
@@ -49,6 +55,16 @@ export const STATES: Record<NonNullable<PlanStatus['suscripcion']>['estado'], { 
   EN_MORA: { chip: 'ws-chip--warning', text: 'No se pudo cobrar' },
   CANCELADA: { chip: 'ws-chip--muted', text: 'Dado de baja' },
 };
+
+/** A plan's monthly price, with Wapsell's share when it has one (OR-B4-076). */
+export function planPrice(p: PlanStatus['planes'][number]): string {
+  if (p.precioMensual === null) return 'a consultar con Wapsell';
+  const net = p.precioConGratificacion;
+  if (net != null && net !== p.precioMensual) {
+    return net === 0 ? `bonificado (${formatMoney(p.precioMensual)} por mes)` : `${formatMoney(net)} por mes (de ${formatMoney(p.precioMensual)})`;
+  }
+  return `${formatMoney(p.precioMensual)} por mes`;
+}
 
 /** The plan's name, from the list the API returns. */
 export function planName(status: PlanStatus, id: PlanId): string {
@@ -83,6 +99,18 @@ export async function action({ request }: ActionFunctionArgs) {
       });
       return redirect(url);
     }
+    if (intent === 'change-plan') {
+      const changed = await apiRequest<{ planSiguiente: PlanId | null; desde: string | null }>(token, '/suscripcion/plan', {
+        method: 'POST',
+        body: JSON.stringify({ plan: String(form.get('plan') ?? '') }),
+      });
+      return data({
+        ok: true,
+        message: changed.planSiguiente && changed.desde
+          ? `Listo: el plan nuevo rige desde el ${formatDateTime(changed.desde)}.`
+          : 'Listo: seguís con tu plan actual.',
+      });
+    }
     if (intent === 'cancel') {
       await apiRequest(token, '/suscripcion', { method: 'DELETE' });
       return data({ ok: true, message: 'Diste de baja el débito automático. No se te va a cobrar más.' });
@@ -101,6 +129,10 @@ export default function TuPlan() {
   const busy = navigation.state !== 'idle';
   const sub = status?.suscripcion ?? null;
   const paying = sub !== null && sub.estado !== 'PENDIENTE';
+  // OR-B4-076: Wapsell pays the whole plan, so there is no card to enter.
+  const fullyGranted = status?.gratificacion != null && status.montoAPagar === 0;
+  // Without a card and with something to pay, the plan is chosen when entering the card.
+  const canChangePlan = paying || fullyGranted;
 
   return (
     <div className="ws-page">
@@ -138,6 +170,21 @@ export default function TuPlan() {
         <section className="ws-card" aria-labelledby="plan-actual">
           <h2 id="plan-actual" className="ws-card__title">Plan {planName(status, status.plan)}</h2>
           {status.planDesde ? <p>Desde el {formatDateTime(status.planDesde)}.</p> : null}
+          {status.gratificacion ? (
+            <p className="ws-notice">
+              Wapsell te bonifica el {status.gratificacion.porcentaje}% del plan
+              {status.montoAPagar === 0
+                ? ': no pagás nada.'
+                : status.montoAPagar != null
+                  ? `: pagás ${formatMoney(status.montoAPagar)} por mes.`
+                  : '.'}
+            </p>
+          ) : null}
+          {status.planSiguiente?.desde ? (
+            <p>
+              Elegiste el plan {planName(status, status.planSiguiente.plan)}: rige desde el {formatDateTime(status.planSiguiente.desde)}.
+            </p>
+          ) : null}
           {sub ? (
             <>
               <p>
@@ -175,7 +222,39 @@ export default function TuPlan() {
         </section>
       ) : null}
 
-      {status && !paying ? (
+      {status && canChangePlan ? (
+        <section className="ws-card" aria-labelledby="cambiar-plan">
+          <h2 id="cambiar-plan" className="ws-card__title">Cambiar de plan</h2>
+          <p>
+            Podés subir o bajar de plan cuando quieras. El cambio rige a mes vencido: desde tu próximo débito
+            {paying ? '' : ' (o el 1.º del mes que viene si no pagás nada)'}.
+          </p>
+          <Form method="post" className="ws-form">
+            <input type="hidden" name="intent" value="change-plan" />
+            <fieldset className="ws-field">
+              <legend className="ws-field__label">Plan</legend>
+              {status.planes.map((p) => (
+                <label key={p.id} className="ws-check">
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={p.id}
+                    defaultChecked={p.id === (status.planSiguiente?.plan ?? status.plan)}
+                    disabled={p.precioMensual === null}
+                    required
+                  />{' '}
+                  {p.nombre} · {planPrice(p)}
+                </label>
+              ))}
+            </fieldset>
+            <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
+              Cambiar de plan
+            </button>
+          </Form>
+        </section>
+      ) : null}
+
+      {status && !paying && !fullyGranted ? (
         status.disponible ? (
           <section className="ws-card" aria-labelledby="elegir-plan">
             <h2 id="elegir-plan" className="ws-card__title">Elegí tu plan</h2>
@@ -199,7 +278,7 @@ export default function TuPlan() {
                       disabled={p.precioMensual === null}
                       required
                     />{' '}
-                    {p.nombre} · {p.precioMensual === null ? 'a consultar con Wapsell' : `${formatMoney(p.precioMensual)} por mes`}
+                    {p.nombre} · {planPrice(p)}
                   </label>
                 ))}
               </fieldset>

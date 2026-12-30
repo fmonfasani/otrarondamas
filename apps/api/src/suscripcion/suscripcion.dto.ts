@@ -10,3 +10,10 @@ export class SubscribeDto {
   @MaxLength(254)
   email!: string;
 }
+
+/** OR-B4-076: the plan the Owner chooses, from its next debit. */
+export class ChangePlanDto {
+  @IsString()
+  @MaxLength(20)
+  plan!: string;
+}

@@ -42,12 +42,15 @@ describe('business panel layout', () => {
       empresaNombre: 'Almacén',
       rol: 'OWNER',
       empresaInterna: false,
-      planImpago: { motivo: 'SIN_TARJETA', pausada: true, pausaEl: null },
+      planImpago: { motivo: 'SIN_TARJETA', pausada: true, pausaEl: null, bloquea: true },
     };
     const elsewhere = await run('/panel/productos');
     expect(elsewhere.status).toBe(302);
     expect(elsewhere.headers.get('Location')).toBe('/panel/plan');
     expect((await run('/panel/plan')).status).toBe(200);
+    // OR-B4-076: a Business that had a gratificación keeps its panel while it enters the card.
+    me.planImpago = { motivo: 'SIN_TARJETA', pausada: true, pausaEl: null, bloquea: false };
+    expect((await run('/panel/productos')).status).toBe(200);
     // A store paused for a debit not paid keeps the whole panel.
     me.planImpago = { motivo: 'MORA', pausada: true, pausaEl: null };
     expect((await run('/panel/productos')).status).toBe(200);

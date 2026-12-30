@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
-import { action, loader, planName, type PlanStatus } from '../app/routes/_business.panel.plan';
+import { action, loader, planName, planPrice, type PlanStatus } from '../app/routes/_business.panel.plan';
 
 const status: PlanStatus = {
   disponible: true,
@@ -65,5 +65,22 @@ describe('Tu plan route (OR-B4-074)', () => {
     const response = await postTo(action, 'plan', [['intent', 'cancel']]);
     expect(await response.json()).toMatchObject({ ok: true });
     expect(api.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+
+  it('OR-B4-076: changing the plan says from when it applies', async () => {
+    api.mockResolvedValueOnce(ok({ planSiguiente: 'CADENA', desde: '2027-02-01T03:00:00.000Z' }));
+    const response = await postTo(action, 'plan', [['intent', 'change-plan'], ['plan', 'CADENA']]);
+    expect(response.status).toBe(200);
+    expect((await response.json()).message).toMatch(/rige desde/);
+    const [url, init] = api.mock.calls[0];
+    expect(url).toMatch(/\/suscripcion\/plan$/);
+    expect(JSON.parse(String(init?.body))).toEqual({ plan: 'CADENA' });
+  });
+
+  it('OR-B4-076: prices show Wapsell’s share', () => {
+    expect(planPrice({ id: 'NEGOCIO', nombre: 'Negocio', precioMensual: 39000, precioConGratificacion: 0 })).toMatch(/^bonificado/);
+    expect(planPrice({ id: 'NEGOCIO', nombre: 'Negocio', precioMensual: 39000, precioConGratificacion: 19500 })).toMatch(/de /);
+    expect(planPrice({ id: 'NEGOCIO', nombre: 'Negocio', precioMensual: 39000 })).not.toMatch(/de /);
+    expect(planPrice({ id: 'HOLDING', nombre: 'Holding', precioMensual: null })).toBe('a consultar con Wapsell');
   });
 });

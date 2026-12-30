@@ -41,7 +41,7 @@ describe('PlatformAdminService.designLoadDraft', () => {
       usuario: { findUnique: jest.fn(async () => ({ businessId: 'wapsell' })) },
       auditLog: { create: jest.fn(async () => ({})) },
     };
-    service = new PlatformAdminService(prisma as never, {} as never, {} as never);
+    service = new PlatformAdminService(prisma as never, {} as never, {} as never, {} as never);
   });
 
   const draft = () => rows.find((r) => r.status === 'DRAFT');
