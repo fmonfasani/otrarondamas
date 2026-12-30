@@ -29,8 +29,8 @@ type Ticket = { sub: string; typ: 'mfa-ticket' };
 type DeviceToken = { sub: string; typ: 'mfa-device'; fv: string };
 
 /**
- * OR-B4-044 — second factor with an authenticator app (TOTP), required for Owners, Admins and
- * Wapsell administrators, optional for everyone else.
+ * OR-B4-044 — second factor with an authenticator app (TOTP), required for Wapsell
+ * administrators, optional for everyone else (OR-B4-073).
  *
  * - After the password, the API hands a short-lived ticket (10 minutes) instead of a session;
  *   the ticket only allows enrolling or verifying the second factor.
@@ -116,18 +116,13 @@ export class MfaService {
     return Boolean(factor?.confirmedAt);
   }
 
-  /** Required by the account's role or platform access (not counting a factor turned on by choice). */
-  private requiredByRole(usuarioId: string): Promise<boolean> {
-    return this.policy.requiredByRole(usuarioId);
-  }
-
   async status(usuarioId: string) {
     const factor = await this.prisma.mfaFactor.findUnique({ where: { usuarioId } });
     const codes = Array.isArray(factor?.recoveryHashes) ? factor.recoveryHashes.length : 0;
     return {
       activo: Boolean(factor?.confirmedAt),
       activadoEl: factor?.confirmedAt ?? null,
-      obligatorio: await this.requiredByRole(usuarioId),
+      obligatorio: await this.policy.isMandatory(usuarioId),
       codigosRestantes: factor?.confirmedAt ? codes : 0,
     };
   }
@@ -262,8 +257,10 @@ export class MfaService {
 
   /** Turning it off is only for those who turned it on by choice. */
   async disable(usuarioId: string, code: string) {
-    if (await this.requiredByRole(usuarioId)) {
-      throw new ForbiddenException('Para tu rol la verificación en dos pasos es obligatoria.');
+    if (await this.policy.isMandatory(usuarioId)) {
+      throw new ForbiddenException(
+        'Para administrar Wapsell la verificación en dos pasos es obligatoria.',
+      );
     }
     await this.verify(usuarioId, { codigo: code }, false);
     await this.prisma.mfaFactor.delete({ where: { usuarioId } });

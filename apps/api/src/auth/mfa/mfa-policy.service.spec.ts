@@ -4,10 +4,12 @@ import { MfaPolicyService } from './mfa-policy.service';
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 
-/** An Owner with the second factor turned on. */
-function ownerPolicy() {
+/** An Owner who turned the second factor on, or not. */
+function ownerPolicy(withFactor = true) {
   return new MfaPolicyService({
-    mfaFactor: { findUnique: jest.fn(async () => ({ confirmedAt: new Date(NOW) })) },
+    mfaFactor: {
+      findUnique: jest.fn(async () => (withFactor ? { confirmedAt: new Date(NOW) } : null)),
+    },
     usuario: { findUnique: jest.fn(async () => ({ email: 'owner@example.com', rol: 'OWNER' })) },
     membership: { count: jest.fn(async () => 1) },
   } as unknown as PrismaService);
@@ -23,6 +25,28 @@ function adminPolicy(withFactor: boolean) {
     membership: { count: jest.fn(async () => 0) },
   } as unknown as PrismaService);
 }
+
+describe('MfaPolicyService: who needs the second factor (OR-B4-073)', () => {
+  const previous = { ...process.env };
+  beforeEach(() => {
+    delete process.env.MFA_PAUSED_UNTIL;
+    process.env.PLATFORM_ADMIN_EMAILS = 'admin@wapsell.com';
+  });
+  afterEach(() => {
+    process.env = { ...previous };
+  });
+
+  it('leaves it to the Owner: asked only if they turned it on, and never mandatory', async () => {
+    expect(await ownerPolicy(false).requiresMfa('u1', NOW)).toBe(false);
+    expect(await ownerPolicy(true).requiresMfa('u1', NOW)).toBe(true);
+    expect(await ownerPolicy(true).isMandatory('u1')).toBe(false);
+  });
+
+  it('is always mandatory for a Wapsell platform administrator', async () => {
+    expect(await adminPolicy(false).requiresMfa('a1', NOW)).toBe(true);
+    expect(await adminPolicy(true).isMandatory('a1')).toBe(true);
+  });
+});
 
 describe('MfaPolicyService testing pause', () => {
   const previous = process.env.MFA_PAUSED_UNTIL;
@@ -41,11 +65,6 @@ describe('MfaPolicyService testing pause', () => {
     const policy = ownerPolicy();
     expect(await policy.requiresMfa('u1', NOW)).toBe(false);
     expect(await policy.requiresMfa('u1', NOW + DAY)).toBe(true);
-  });
-
-  it('keeps the role requirement, so nobody can delete their factor during the pause', async () => {
-    process.env.MFA_PAUSED_UNTIL = new Date(NOW + DAY).toISOString();
-    expect(await ownerPolicy().requiredByRole('u1')).toBe(true);
   });
 
   describe('platform administrators (D-PLT-01 A)', () => {
@@ -80,6 +99,10 @@ describe('MfaPolicyService testing pause', () => {
       factor.confirmedAt = new Date(NOW);
       policy.forget('a1');
       expect(await policy.requiresMfa('a1', NOW)).toBe(true);
+    });
+
+    it('does not let an administrator turn it off during the pause', async () => {
+      expect(await adminPolicy(true).isMandatory('a1')).toBe(true);
     });
 
     it('does not change anything for an Owner of a Business with a factor', async () => {

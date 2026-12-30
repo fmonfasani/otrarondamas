@@ -63,7 +63,16 @@ describe('«Vendé en Wapsell» (ADR-IDN-008)', () => {
     expect(await body(response)).toMatchObject({ step: 2, error: 'El CUIT no es válido. Revisá los 11 números.', values: { ciudad: 'Rosario' } });
   });
 
-  it('with Google, creates the business and continues to MFA, then the welcome', async () => {
+  it('with Google, creates the business and opens the panel with the welcome', async () => {
+    api.mockResolvedValue(new Response(JSON.stringify({ accessToken: 'jwt-1', usuario: { id: 'u-1' }, empresas: [], businessId: 'b-1' }), { status: 201 }));
+    const response = await send([['ticket', 'google-ticket'], ...business]);
+    expect(response.headers.get('Location')).toBe('/panel?bienvenida=1');
+    const session = await getSession(response.headers.get('Set-Cookie'));
+    expect(session.get('jwt')).toBe('jwt-1');
+    expect(session.get('businessId')).toBe('b-1');
+  });
+
+  it('with Google, a Wapsell administrator continues to MFA, then the welcome', async () => {
     api.mockResolvedValue(new Response(JSON.stringify({ mfa: 'activar', ticket: 'mfa-ticket' }), { status: 201 }));
     const response = await send([['ticket', 'google-ticket'], ...business]);
     expect(response.headers.get('Location')).toBe('/es/auth/activar-mfa');

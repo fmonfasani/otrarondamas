@@ -61,7 +61,7 @@ export class GoogleSignupDto extends GoogleSignupTicketDto {
  * OR-B4-045 — public sign-up of a new Business with its Owner.
  *   POST /auth/registro                 with email (welcome email to create the password)
  *   POST /auth/registro/google/datos    who is registering, from the Google sign-up ticket
- *   POST /auth/registro/google          with Google (then MFA enrolment)
+ *   POST /auth/registro/google          with Google (answers the session)
  *   GET  /auth/registro/catalogo        rubros and provinces for the form (ADR-IDN-009)
  */
 @ApiTags('auth')

@@ -83,7 +83,7 @@ export class MfaCodeDto {
  *   POST /auth/mfa/verificar           code or recovery code → session (+ remembered device)
  * Signed in:
  *   GET  /auth/mfa                     state of my second factor
- *   POST /auth/mfa/iniciar|confirmar   turn it on by choice (Vendedor, Gestor de stock)
+ *   POST /auth/mfa/iniciar|confirmar   turn it on by choice (any Business role, OR-B4-073)
  *   POST /auth/mfa/codigos             new recovery codes (needs a code)
  *   POST /auth/mfa/desactivar          turn it off, only when it is optional (needs a code)
  *   PATCH /auth/mfa/equipo/:membershipId/resetear   the Owner resets a teammate's factor

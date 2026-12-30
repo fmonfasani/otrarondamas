@@ -340,13 +340,12 @@ describe('P14-1 — administración de la plataforma', () => {
       const token = new URL(res.body.enlace).searchParams.get('token') as string;
       const password = `Nueva-${suffix}-clave`;
       await request(BASE).post('/auth/password/reset').send({ token, password }).expect(200);
-      // The new Owner's password works; as an Owner, the next step is enrolling MFA (OR-B4-044).
+      // The new Owner's password works; the second factor is their choice (OR-B4-073).
       const login = await request(BASE)
         .post('/auth/login')
         .send({ email: valid().ownerEmail, password })
         .expect(200);
-      expect(login.body).toMatchObject({ mfa: 'activar', ticket: expect.any(String) });
-      expect(login.body.accessToken).toBeUndefined();
+      expect(login.body.accessToken).toEqual(expect.any(String));
       // Single use.
       await request(BASE)
         .post('/auth/password/reset')

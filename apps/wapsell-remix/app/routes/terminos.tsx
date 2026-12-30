@@ -9,7 +9,7 @@ export const meta: MetaFunction = () => [
 /** Términos y condiciones (base; to be reviewed by a lawyer). Required by Google sign-in. */
 export default function Terminos() {
   return (
-    <LegalPage title="Términos y condiciones" updated="23 de diciembre de 2026">
+    <LegalPage title="Términos y condiciones" updated="30 de diciembre de 2026">
       <p>
         Estos términos rigen el uso de Wapsell (app.wapsell.com y las tiendas de cada comercio). Al
         usar la plataforma aceptás estas condiciones.
@@ -27,8 +27,8 @@ export default function Terminos() {
       <ul>
         <li>Las cuentas del equipo de un comercio se crean por invitación de su dueño.</li>
         <li>
-          Sos responsable de cuidar tu contraseña y tus códigos de verificación. Los dueños y
-          administradores deben usar la verificación en dos pasos.
+          Sos responsable de cuidar tu contraseña y tus códigos de verificación. La
+          verificación en dos pasos es opcional; la recomendamos a dueños y administradores.
         </li>
         <li>
           Avisanos a <a href="mailto:admin@wapsell.com">admin@wapsell.com</a> si creés que alguien

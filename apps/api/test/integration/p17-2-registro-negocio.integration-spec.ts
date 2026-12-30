@@ -135,7 +135,7 @@ describe('P17-2 — alta de negocio (registro)', () => {
       .expect(400);
   });
 
-  it('registers with Google: verified identity, linked to Google, next step MFA', async () => {
+  it('registers with Google: verified identity, linked to Google, signed in at once (OR-B4-073)', async () => {
     const email = `p17-2-g-${suffix}@example.test`;
     const ticket = googleTicket(email, 'Gabi Google', `g-${suffix}`);
     const who = await request(BASE)
@@ -147,18 +147,17 @@ describe('P17-2 — alta de negocio (registro)', () => {
       .post('/auth/registro/google')
       .send({ ticket, nombreNegocio: `Kiosco P17-2 ${suffix}` })
       .expect(201);
-    expect(res.body).toMatchObject({ mfa: 'activar', ticket: expect.any(String) });
+    expect(res.body).toMatchObject({ accessToken: expect.any(String) });
+    expect(res.body.mfa).toBeUndefined();
     const owner = await prisma.usuario.findUniqueOrThrow({ where: { email } });
     expect(owner).toMatchObject({ rol: 'OWNER', googleId: `g-${suffix}` });
-    // The MFA ticket starts the enrolment (and is not a session).
-    await request(BASE)
-      .post('/auth/mfa/activar/iniciar')
-      .send({ ticket: res.body.ticket })
-      .expect(200);
-    await request(BASE)
+    const me = await request(BASE)
       .get('/auth/me')
-      .set('Authorization', `Bearer ${res.body.ticket}`)
-      .expect(401);
+      .set('Authorization', `Bearer ${res.body.accessToken}`)
+      .expect(200);
+    expect(me.body).toMatchObject({ email, businessId: owner.businessId });
+    // The Google sign-up ticket itself is not a session.
+    await request(BASE).get('/auth/me').set('Authorization', `Bearer ${ticket}`).expect(401);
     // A forged or expired ticket is refused.
     await request(BASE)
       .post('/auth/registro/google')
