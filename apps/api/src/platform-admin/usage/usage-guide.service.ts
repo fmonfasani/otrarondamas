@@ -38,8 +38,7 @@ export function guideMail(input: {
 /** The función and its módulo, by the función's key. */
 function findFunction(clave: string): { modulo: Modulo; funcion: Funcion } | undefined {
   for (const modulo of MODULES)
-    for (const funcion of modulo.funciones)
-      if (funcion.clave === clave) return { modulo, funcion };
+    for (const funcion of modulo.funciones) if (funcion.clave === clave) return { modulo, funcion };
   return undefined;
 }
 
