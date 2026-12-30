@@ -175,9 +175,9 @@ export function billsFromForm(form: { get(name: string): FormDataEntryValue | nu
 
 /**
  * Cash that leaves the drawer; a cash refund (Devolucion) and a supplier paid in cash
- * (PagoProveedor, D-CASH-23) are also outflows, as the API counts them.
+ * (PagoProveedor, D-CASH-23) or a courier (PagoRepartidor, D-FUL-04) are also outflows, as the API counts them.
  */
-export const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor']);
+export const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor', 'PagoRepartidor']);
 export const REASON_REQUIRED = new Set(['Egreso', 'Gasto', 'Retiro']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */

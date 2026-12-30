@@ -6,7 +6,7 @@ import { formatDateTime, formatMoney } from '~/utils/format';
 import { PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { NonCashSummary, type NonCashSummaryData } from '~/components/panel/NonCashSummary';
 import { MovementDocument } from '~/components/panel/CashParts';
-import { originChannel, type MovementOrigin } from '~/utils/cash';
+import { originChannel, OUTFLOWS, type MovementOrigin } from '~/utils/cash';
 
 export const handle = { pageHeader: true };
 export const meta: MetaFunction = () => [{ title: 'Turno · Caja · Wapsell' }];
@@ -49,8 +49,6 @@ export interface ShiftDetail {
   /** BR-CASH-045: the shift's transfer and QR payments, information only (additive field). */
   cobrosNoEfectivo?: NonCashSummaryData;
 }
-
-const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor']);
 
 /** How a count ended, in words. */
 export function countState(estado: ShiftDetail['arqueos'][number]['estado'], sinRelevo = false) {

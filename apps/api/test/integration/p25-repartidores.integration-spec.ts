@@ -383,12 +383,25 @@ describe('P25 — repartidores', () => {
     await as('martin', 'get', '/pedidos/repartidores/a-pagar').expect(403);
     await as('martin', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(403);
 
+    // D-FUL-04 A: with a shift open, the cash leaves the register.
+    const caja = await prisma.caja.create({
+      data: { businessId: shop.id, fondoFijo: 10000, estado: 'ABIERTA' },
+    });
+    const opening = await prisma.aperturaCaja.create({
+      data: {
+        businessId: shop.id,
+        cajaId: caja.id,
+        usuarioId: staff.owner.usuarioId,
+        montoInicial: 10000,
+      },
+    });
+
     const paid = await as(
       'owner',
       'post',
       `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`,
     ).expect(200);
-    expect(paid.body).toMatchObject({ envios: 1, monto: '4000.00' });
+    expect(paid.body).toMatchObject({ envios: 1, monto: '4000.00', deCaja: true });
     await as('owner', 'post', `/pedidos/repartidores/${staff.martin.usuarioId}/pagar`).expect(409);
     expect((await as('martin', 'get', '/entregas/mias').expect(200)).body.aCobrar).toEqual({
       envios: 0,
@@ -398,6 +411,20 @@ describe('P25 — repartidores', () => {
       where: { businessId: shop.id, accion: 'REPARTIDOR_PAGADO' },
     });
     expect(audit).toBeTruthy();
+    // Paid once, so it left the register once.
+    const movements = await prisma.movimientoCaja.findMany({ where: { businessId: shop.id } });
+    expect(movements).toHaveLength(1);
+    expect(movements[0]).toMatchObject({
+      tipo: 'PagoRepartidor',
+      aperturaCajaId: opening.id,
+      usuarioId: staff.owner.usuarioId,
+      referenciaId: paid.body.id,
+      descripcion: 'Pago a martin Pérez, 1 envío',
+    });
+    expect(Number(movements[0].monto)).toBe(4000);
+    await prisma.movimientoCaja.deleteMany({ where: { businessId: shop.id } });
+    await prisma.aperturaCaja.deleteMany({ where: { businessId: shop.id } });
+    await prisma.caja.deleteMany({ where: { businessId: shop.id } });
   });
 
   // OR-B4-056 (amends OR-B2-013): the Sale is born at delivery, not before.
