@@ -76,7 +76,7 @@ export class OrderRatingsService {
     const [agg, recent] = await Promise.all([
       db.valoracionPedido.aggregate({ _avg: { estrellas: true }, _count: { _all: true } }),
       db.valoracionPedido.findMany({
-        // OR-B4-076: a comment Wapsell suspended is not shown; its stars count above.
+        // OR-B4-077: a comment Wapsell suspended is not shown; its stars count above.
         where: { comentario: { not: null }, suspendidoAt: null },
         orderBy: { createdAt: 'desc' },
         take: RECENT,
