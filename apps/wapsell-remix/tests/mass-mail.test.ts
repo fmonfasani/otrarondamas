@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { campaignMissText, campaignStateText, importText } from '~/utils/mass-mail';
+import {
+  asRepeat,
+  campaignMissText,
+  campaignStateText,
+  importText,
+  repeatText,
+  stepWhen,
+} from '~/utils/mass-mail';
 import { siteOfPage } from '~/services/sitio.server';
 
 const counts = { total: 10, PENDIENTE: 2, ENVIANDO: 0, ENVIADO: 7, ERROR: 0, OMITIDO: 1 };
@@ -34,5 +41,21 @@ describe('SSD-MAIL-001 v0.8 — envíos masivos en Plataforma', () => {
   it('la baja vive en el sitio de clientes (no pide certificado)', () => {
     expect(siteOfPage('/baja')).toBe('clientes');
     expect(siteOfPage('/es/platform-admin/correo/masivos')).toBe('negocios');
+  });
+
+  it('v0.9: dice cuándo sale cada correo de la serie', () => {
+    expect(stepWhen(0)).toBe('Al entrar (bienvenida)');
+    expect(stepWhen(1)).toBe('Al día siguiente');
+    expect(stepWhen(7)).toBe('A los 7 días');
+  });
+
+  it('v0.9: la campaña que se repite y su borrador nuevo', () => {
+    expect(repeatText('SEMANAL')).toBe('Se repite cada semana');
+    expect(repeatText('NUNCA')).toBeNull();
+    expect(asRepeat('MENSUAL')).toBe('MENSUAL');
+    expect(asRepeat('otra')).toBe('NUNCA');
+    expect(
+      campaignStateText({ estado: 'BORRADOR', programadaPara: null, sugeridaPara: 'y' }, when),
+    ).toBe('Borrador para revisar (va el [y])');
   });
 });

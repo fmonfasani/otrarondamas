@@ -3,6 +3,8 @@
  * the steps bar and the headline of each state. The API decides what each customer may see.
  */
 
+import { distanceKm, type LatLng } from './map';
+
 export interface TrackedOrder {
   id: string;
   numero: number | null;
@@ -29,7 +31,54 @@ export interface TrackedOrder {
   repartidor?: string | null;
   codigoEntrega?: string | null;
   recorrido?: Array<{ lat: number; lng: number }>;
+  /** When the last position arrived. */
+  ultimaPosicionAt?: string | null;
 }
+
+/** Streets are not a straight line: about a third longer in a city's grid. */
+const STREET_FACTOR = 1.3;
+/** A bike or a motorbike with corners and traffic lights. */
+const CITY_KMH = 20;
+/** This close, the courier is arriving. */
+const ARRIVING_KM = 0.25;
+/** Older than this, the position no longer says where the courier is. */
+const STALE_MIN = 3;
+
+export interface Arrival {
+  /** Estimated minutes, or null when the last position is too old to say. */
+  minutes: number | null;
+  km: number;
+  arriving: boolean;
+  /** How old the last position is, only when it is old enough to tell. */
+  staleMinutes: number | null;
+}
+
+/**
+ * How far the courier is and about how long it takes: an estimate over the straight line (no
+ * street routing), so the screens always say «unos». Null without a position or a destination.
+ */
+export function arrivalOf(from: LatLng | null, to: LatLng | null, at: string | null | undefined, now: number): Arrival | null {
+  if (!from || !to) return null;
+  const straight = distanceKm(from, to);
+  const age = at ? Math.floor((now - Date.parse(at)) / 60_000) : 0;
+  const stale = age >= STALE_MIN;
+  const km = straight * STREET_FACTOR;
+  return {
+    km,
+    arriving: !stale && straight <= ARRIVING_KM,
+    minutes: stale ? null : Math.max(1, Math.round((km / CITY_KMH) * 60)),
+    staleMinutes: stale ? age : null,
+  };
+}
+
+/** «Llega en unos 8 min», «Está llegando», or how old the last position is. */
+export function arrivalText(arrival: Arrival): string {
+  if (arrival.staleMinutes !== null) return `Última ubicación hace ${ageText(arrival.staleMinutes)}`;
+  if (arrival.arriving) return 'Está llegando';
+  return `Llega en unos ${arrival.minutes} min`;
+}
+
+const ageText = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`);
 
 const DELIVERY_STEPS = ['Pagado', 'Aceptado', 'Preparado', 'En camino', 'Entregado'];
 const PICKUP_STEPS = ['Pagado', 'Aceptado', 'Listo para retirar', 'Retirado'];
@@ -80,7 +129,7 @@ export function minutesUntil(at: string | null, now: number): number | null {
 }
 
 /** The big line, the line under it, and the chip of each state. */
-export function trackingHeadline(order: TrackedOrder, now: number): { title: string; detail: string; chip: string } {
+export function trackingHeadline(order: TrackedOrder, now: number, arrival: Arrival | null = null): { title: string; detail: string; chip: string } {
   const delivery = isDelivery(order);
   const ready = clockOf(order.listoEstimado);
   const readyIn = minutesUntil(order.listoEstimado, now);
@@ -115,7 +164,7 @@ export function trackingHeadline(order: TrackedOrder, now: number): { title: str
     case 'EN_CAMINO': {
       const left = `salió del local a las ${clockOf(order.salioAt) ?? '…'}.`;
       return {
-        title: 'En camino',
+        title: arrival && arrival.staleMinutes === null ? arrivalText(arrival) : 'En camino',
         detail: order.repartidor ? `${order.repartidor} lo lleva: ${left}` : `${left.charAt(0).toUpperCase()}${left.slice(1)}`,
         chip: 'En camino',
       };

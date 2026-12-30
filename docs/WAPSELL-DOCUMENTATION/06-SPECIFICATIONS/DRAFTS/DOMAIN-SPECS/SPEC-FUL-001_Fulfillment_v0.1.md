@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-FUL-001. El archivo conserva el nombre `SPEC-FUL-001_Fulfillment_v0.1.md` (ver D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
-| Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
+| Versión | 0.4 (estado real y seguimiento en el mapa) — sucede a 0.3 |
+| Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2). **Implementadas: D-FUL-01, D-FUL-03 y D-FUL-06. Faltan: D-FUL-02, D-FUL-04 y D-FUL-05.** Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
 | Fecha | 2026-12-19 |
 | Dominio | Fulfillment (Entregas) |
 | Se usa en | **Ambos**: panel (Entregas del negocio, asignación en En vivo, pago a repartidores, «Mis entregas» del repartidor) y App Cliente (código de entrega y mapa en el seguimiento) |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508): 16 secciones, modelo conceptual en inglés (picking, paquetes, prueba de entrega) |
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado, 4 vistas, Process Intelligence, Mermaid, 2 BPMN con DI y decisiones `D-FUL-01..06`. Lo no implementado de 0.1 (picking, empaquetado, sustituciones) queda como TO-BE pendiente de decisión |
 | 0.3 | 2026-12-28 | El Owner aprueba D-FUL con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 A, 05 A, 06 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
+| 0.4 | 2026-12-29 | Estado real de las seis decisiones contra el código. Seguimiento en el mapa: tiempo estimado, tramo que falta, aviso de ubicación vieja y pantalla del repartidor encendida; nueva vista FUL-V05, mapa en vivo del negocio (rama `feat/seguimiento-mapa`). Nueva decisión pendiente D-FUL-07 |
 
 ## 2. Resumen ejecutivo
 
@@ -34,7 +35,7 @@ Dónde está hoy (verificado en `b4c55d9`):
 - **Retención de posiciones de 30 días**, `EXISTENTE`.
 - **Pantallas:** Entregas del negocio, asignación y pago en En vivo, «Mis entregas» del repartidor, mapa y código en el seguimiento del cliente, `EXISTENTE`.
 - **Huecos:**
-  - la tabla `Entrega` existe y no se usa;
+  - la tabla `Entrega` no se usaba y ya se borró;
   - lo que v0.1 llamaba picking, empaquetado, sustituciones y prueba de entrega no existe;
   - el pago al repartidor no toca la caja;
   - los permisos que proponía v0.1 no coinciden con los implementados.
@@ -91,7 +92,7 @@ v0.1 decía que REPARTIDOR no es un rol de Membership (OR-B4-006) y proponía lo
 
 Entregas es un **subdominio de soporte** que hoy vive **dentro del agregado Pedido**: los datos de la entrega son columnas de `Pedido` (`repartidorId`, `codigoEntrega`, `intentosCodigo`, `salioAt`, `entregadoAt`, `pagoRepartidorId`) y sus pasos se aplican con `OrdersService.updateStatus(…, { byCourier: true })`. El código está en `apps/api/src/orders/deliveries.*`.
 
-v0.1 lo describía como un agregado propio (`Fulfillment`, `Delivery`, `DriverAssignment`, `ProofOfDelivery`). La tabla `Entrega` existe en el schema con esa intención, pero ningún código la escribe ni la lee (D-FUL-01).
+v0.1 lo describía como un agregado propio (`Fulfillment`, `Delivery`, `DriverAssignment`, `ProofOfDelivery`). La tabla `Entrega`, creada con esa intención y nunca usada, se borró (D-FUL-01 A).
 
 ## 8. Bounded Context y Context Map
 
@@ -168,8 +169,8 @@ flowchart LR
 | Picking y empaquetado | Tareas de preparación y paquetes (modelo de v0.1) | FUERA DEL MVP (D-FUL-02 A, aprobada 2026-12-28: solo entrega parcial por ítem) |
 | P-FUL-07 | Egreso en la caja abierta al pagar al repartidor | PROPUESTO (D-FUL-04 A, aprobada 2026-12-28) |
 | Todos | Eventos por outbox | PROPUESTO (D-FUL-05 A, aprobada 2026-12-28) |
-| Modelo | Retirar `Entrega` o usarla como agregado | PROPUESTO (D-FUL-01 A, aprobada 2026-12-28) |
-| Datos del cliente al repartidor | Mostrar solo lo necesario para entregar | PROPUESTO (D-FUL-06 A, aprobada 2026-12-28) |
+| Modelo | Retirar `Entrega` | HECHO (D-FUL-01 A, migración `20270102010000_borrar_tabla_entrega`) |
+| Datos del cliente al repartidor | El teléfono, solo mientras la entrega está en camino | HECHO (D-FUL-06 A, `7de82fc4`) |
 
 ## 13. Catálogo de procesos y subprocesos
 
@@ -225,6 +226,8 @@ flowchart LR
 | BR-FUL-013 | A los **5** códigos incorrectos la entrega se bloquea (423) | `CODE_ATTEMPTS = 5` | EXISTENTE |
 | BR-FUL-014 | En un envío, EN_CAMINO, ENTREGADO y ENTREGA_FALLIDA solo los da el repartidor | BR-ORD-016 | EXISTENTE |
 | BR-FUL-015 | Se guarda como máximo una posición cada **5 s**, solo del pedido propio en camino | `POSITION_EVERY_MS = 5_000` | EXISTENTE |
+| BR-FUL-019 | El tiempo de llegada es una **estimación**: distancia en línea recta × 1,3 a 20 km/h; a 250 m o menos dice «Está llegando» | `arrivalOf` (`tracking.ts`, web) | EXISTENTE (0.4) |
+| BR-FUL-020 | Con la última posición de hace 3 minutos o más no se promete un tiempo: se dice hace cuánto es la ubicación | `arrivalOf` (`tracking.ts`, web) | EXISTENTE (0.4) |
 | BR-FUL-016 | Las posiciones se borran a los **30 días** | `POSITION_RETENTION_DAYS = 30` | EXISTENTE |
 | BR-FUL-017 | El costo de envío es 100 % del repartidor; se gana al salir y entregar, o al salir y que después se cancele | `EARNED` | EXISTENTE |
 | BR-FUL-018 | Un envío se paga una sola vez | `pagoRepartidorId: null` en el `updateMany` del pago | EXISTENTE |
@@ -307,7 +310,7 @@ classDiagram
 | `Pedido.repartidorId`, `codigoEntrega`, `intentosCodigo`, `salioAt`, `entregadoAt`, `pagoRepartidorId`, `costoEnvio`, `direccionEntrega`, `latEntrega`, `lngEntrega`, `kmEntrega`, `indicacionesEntrega` | FUL dentro de `Pedido` | EXISTENTE |
 | `PosicionRepartidor` | FUL | EXISTENTE (`schema.prisma`, tras `Pedido`) |
 | `PagoRepartidor` | FUL | EXISTENTE |
-| `Entrega` | FUL | EXISTENTE sin uso → DEPRECADO propuesto (D-FUL-01) |
+| `Entrega` | FUL | BORRADA (D-FUL-01 A) |
 
 **Equivalencias con v0.1** (modelo conceptual que se retira):
 
@@ -607,6 +610,7 @@ stateDiagram-v2
 | Entrada | Menú «Mis entregas» → `/panel/entregas` |
 | Contenido | Mapa con el destino, dirección e indicaciones, cliente con teléfono, ítems, acciones según el paso, intentos de código restantes |
 | Acciones | `depart`, `deliver` (con código), `failed` (con motivo) |
+| Pantalla | Queda encendida mientras lleva un pedido, si el teléfono lo permite (Wake Lock): con la pantalla apagada el navegador deja de mandar la ubicación. EXISTENTE (0.4) |
 | GPS | `navigator.geolocation.watchPosition` mientras está en camino; manda a `/panel/entregas/posicion` sin recargar |
 | Estados | «No tenés entregas ahora»; error del código con intentos; bloqueo a los 5 |
 | Accesibilidad | Mapa con `label`; campo del código numérico |
@@ -615,6 +619,12 @@ stateDiagram-v2
 ### FUL-V04 — Seguimiento con mapa y código (App Cliente)
 
 Parte de ORD-V07: muestra el código con el texto «Decíselo a … cuando llegue. Sin el código no puede entregarte el pedido.», el nombre del repartidor y el mapa con su posición mientras está en camino.
+
+Desde 0.4 suma el tiempo estimado (BR-FUL-019), los kilómetros que faltan, el tramo pendiente en línea de puntos, el aviso de ubicación vieja (BR-FUL-020) y el encuadre del recorrido completo. El tramo pendiente es una línea recta, no un camino por calles (D-FUL-07).
+
+### FUL-V05 — En la calle ahora (panel, equipo)
+
+Sección de FUL-V01 que aparece solo si hay envíos en camino. Muestra en un mapa el local, los destinos y dónde se vio por última vez a cada repartidor, y al lado una lista con lo mismo en texto: repartidor, pedido, dirección y tiempo estimado. Se actualiza cada 15 segundos con la pantalla visible. Lee `GET /pedidos/entregas/en-camino` (`ORDERS_VIEW`, hasta 50 envíos), que nunca devuelve el código de entrega ni el teléfono del cliente. Si esa lectura falla, la lista de entregas sigue funcionando.
 
 ## 28. Integración con Process Intelligence & Data Mining
 
@@ -760,10 +770,10 @@ Se conservan UAT-FUL-001..010 de v0.1 (actor autorizado, sin permiso, otro negoc
 
 | ID | Riesgo | Mitigación |
 |---|---|---|
-| R-FUL-01 | Tabla `Entrega` sin uso confunde a quien lee el schema | D-FUL-01 |
+| R-FUL-01 | Tabla `Entrega` sin uso confunde a quien lee el schema | RESUELTO (D-FUL-01 A) |
 | R-FUL-02 | El pago al repartidor no sale de la caja: el arqueo no lo refleja | D-FUL-04 |
 | R-FUL-03 | Bus en memoria: con varias instancias, el mapa del cliente se congela | Pub/sub compartido al escalar |
-| R-FUL-04 | El teléfono del cliente queda a la vista del repartidor | D-FUL-06 |
+| R-FUL-04 | El teléfono del cliente queda a la vista del repartidor | RESUELTO (D-FUL-06 A): solo en camino |
 | R-FUL-05 | Los permisos propuestos en v0.1 nunca se crearon | D-FUL-03 |
 
 ### 37.2 Decisiones
@@ -774,12 +784,13 @@ Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apru
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-FUL-01 | ¿Qué hacemos con la tabla `Entrega`, que nadie usa? | Marcarla `DEPRECADO` y borrarla en una migración, después de verificar que no tiene filas | Usarla como agregado de Entregas y mover ahí las columnas de FUL que hoy están en `Pedido` | Dejarla como está | **A — APROBADA 2026-12-28** |
-| D-FUL-02 | ¿Picking, faltantes y sustituciones (v0.1)? | Solo entrega parcial con cantidades por ítem, junto con D-ORD-01 A | El modelo completo de v0.1: tareas de picking, paquetes y prueba con foto | Fuera de alcance | **A — APROBADA 2026-12-28** |
-| D-FUL-03 | ¿Qué permisos de entregas quedan? | Los implementados (`DELIVERIES_OWN`, `COURIER_PAYOUTS`, `ORDERS_MANAGE` para asignar, rol REPARTIDOR) y se retira la propuesta de v0.1 | Crear `FULFILLMENT_EXECUTE`, `DELIVERY_CONFIRM` y `DRIVER_ASSIGN` | Mezcla: sumar solo `DRIVER_ASSIGN` | **A — APROBADA 2026-12-28** |
-| D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28** |
-| D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A — APROBADA 2026-12-28** |
-| D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A — APROBADA 2026-12-28** |
+| D-FUL-01 | ¿Qué hacemos con la tabla `Entrega`, que nadie usa? | Marcarla `DEPRECADO` y borrarla en una migración, después de verificar que no tiene filas | Usarla como agregado de Entregas y mover ahí las columnas de FUL que hoy están en `Pedido` | Dejarla como está | **A — APROBADA 2026-12-28**. HECHA |
+| D-FUL-02 | ¿Picking, faltantes y sustituciones (v0.1)? | Solo entrega parcial con cantidades por ítem, junto con D-ORD-01 A | El modelo completo de v0.1: tareas de picking, paquetes y prueba con foto | Fuera de alcance | **A — APROBADA 2026-12-28**. FALTA |
+| D-FUL-03 | ¿Qué permisos de entregas quedan? | Los implementados (`DELIVERIES_OWN`, `COURIER_PAYOUTS`, `ORDERS_MANAGE` para asignar, rol REPARTIDOR) y se retira la propuesta de v0.1 | Crear `FULFILLMENT_EXECUTE`, `DELIVERY_CONFIRM` y `DRIVER_ASSIGN` | Mezcla: sumar solo `DRIVER_ASSIGN` | **A — APROBADA 2026-12-28**. HECHA |
+| D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28**. FALTA: `pay()` no toca la caja |
+| D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A — APROBADA 2026-12-28**. FALTA: espera el outbox de D2 |
+| D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A — APROBADA 2026-12-28**. HECHA |
+| D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **PENDIENTE** |
 
 ## 38. Matriz de trazabilidad
 

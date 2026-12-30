@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.8 (envíos masivos, parte 5a) — sucede a 0.7 |
+| Versión | 0.9 (automatizaciones, parte 5b) — sucede a 0.8 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -26,6 +26,7 @@
 | 0.6 | 2026-12-29 | El Owner pide seguir con la fase 3 («Seguir con fase 3»): adjuntar al enviar y reenviar (§11.5) |
 | 0.7 | 2026-12-29 | El Owner pide seguir con la fase 4 («Seguir con fase 4»): plantillas (§11.6) |
 | 0.8 | 2026-12-29 | El Owner decide D-MAIL-09..12 (§11.3) y pide la parte 5a («Empezar parte 5a»): listas, campañas y baja de un clic (§11.7). Las automatizaciones quedan para la parte 5b |
+| 0.9 | 2026-12-30 | El Owner decide D-MAIL-13..15 (§11.3) y pide la parte 5b («seguir con la parte 5b»): bienvenida y serie por lista, campaña que se repite como borrador (§11.8). Arreglo: sin nombre, «Hola {{nombre}}:» queda «Hola:» |
 
 ---
 
@@ -304,7 +305,7 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | 3 | Adjuntar al enviar y reenviar (con los adjuntos del original) | **Implementada** (v0.6, §11.5) |
 | 4 | Plantillas | **Implementada** (v0.7, §11.6) |
 | 5a | Envíos masivos: listas, campañas, baja de un clic | **Implementada** (v0.8, §11.7) |
-| 5b | Automatizaciones: bienvenida al entrar, campaña que se repite, serie de correos | **PENDIENTE** (alcance en §11.3) |
+| 5b | Automatizaciones: bienvenida al entrar, campaña que se repite, serie de correos | **Implementada** (v0.9, §11.8) |
 
 ### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
 
@@ -389,6 +390,24 @@ Datos: migración EXPAND `20270105020000_correo_masivo` (tablas `CorreoMasivoLis
 
 Riesgo: el subdominio de envío protege la reputación de `wapsell.com`, pero la cuenta de Resend es la misma (cuota y suspensión compartidas, R-MAIL-01). Por eso el tope diario y la baja obligatoria.
 
+### 11.8 Fase 5b: bienvenida, serie y campaña que se repite (EXISTENTE desde v0.9)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-042 | Cada lista tiene una serie: hasta 10 correos, cada uno con los días después de entrar a la lista en que sale (0 a 365; 0 es la bienvenida). Cada correo tiene asunto y texto, con `{{nombre}}` y el pie de baja como en las campañas |
+| BR-MAIL-043 | La serie arranca pausada. Activarla pide la configuración de envíos masivos y al menos un correo, todos con asunto y texto. Le llega solo a quien entra a la lista después de activarla y después de que se agregó ese correo (D-MAIL-13 A): la gente que ya estaba no recibe nada |
+| BR-MAIL-044 | Una vez por minuto se arma la cola de cada correo de la serie: personas de la lista dentro de esa ventana, que entraron hace al menos esos días, sin las dadas de baja. Cada correo de la serie sale una sola vez por dirección (`@@unique([pasoId, email])`). Salen como las campañas, de a poco y dentro del mismo tope diario |
+| BR-MAIL-045 | Pausar la serie deja sin enviar lo que estaba en cola. Volver a activarla cuenta desde ese momento: no recupera a quien entró mientras estaba pausada. Cambiar un correo vale para lo que todavía no salió; sacarlo se lleva sus envíos |
+| BR-MAIL-046 | Una campaña puede repetirse cada semana o cada mes (mismo día; el 31 pasa al último día del mes). Cuando empieza a salir guarda la fecha siguiente; dos días antes de esa fecha aparece un borrador nuevo, copia de la última (lista, asunto, texto y repetición), con esa fecha sugerida para programar. Nunca sale sola (D-MAIL-14 A). Frenar una campaña también corta su próxima copia |
+| BR-MAIL-047 | Sin nombre, `{{nombre}}` desaparece con el espacio de antes: «Hola {{nombre}}:» queda «Hola:» |
+| BR-MAIL-048 | Auditoría (solo ids): `PLATFORM_MASS_STEP_CREATE`, `PLATFORM_MASS_STEP_UPDATE`, `PLATFORM_MASS_STEP_DELETE`, `PLATFORM_MASS_SERIES_ON`, `PLATFORM_MASS_SERIES_OFF`. Los borradores que deja una campaña repetida no se auditan (los hace el sistema; quedan en la tabla) |
+
+No hay página pública para anotarse (D-MAIL-15 A): a la lista se suma gente como en la parte 5a.
+
+API nueva, misma puerta, bajo `/platform-admin/correo/masivos`: `GET listas/:id/serie`; `POST listas/:id/serie/activar` y `.../pausar`; `POST listas/:id/serie/pasos`; `GET`/`PUT`/`DELETE listas/:id/serie/pasos/:pasoId`. `campanas` acepta `repetir` (`NUNCA`, `SEMANAL`, `MENSUAL`). Pantallas: en cada lista, «Bienvenida y serie»; un correo de la serie; en la campaña, «Repetir».
+
+Datos: migración EXPAND `20270106030000_correo_automatizaciones`. Columnas nuevas en `CorreoMasivoLista` (`serieActiva`, `serieActivadaEn`) y `CorreoMasivoCampana` (`repetir`, `siguienteEn`, `sugeridaPara`), enum `CorreoMasivoRepetir`, tabla `CorreoMasivoPaso`, y en `CorreoMasivoEnvio` `campanaId` pasa a opcional y se suma `pasoId` (uno de los dos). `db-roles/grants.sql` le quita `CorreoMasivoPaso` a `wapsell_app`. No pide configuración nueva. Rollback: borrar la tabla, el enum y las columnas (antes, borrar los envíos con `pasoId`).
+
 ### 11.3 Decisiones de la fase 5 (envíos masivos) — DECIDIDAS por el Owner el 2026-12-29
 
 | ID | Decisión |
@@ -402,6 +421,9 @@ Alcance que pidió el Owner (2026-12-29): además de campañas a una lista (ahor
 | ID | Decisión |
 |---|---|
 | D-MAIL-12 | **A — Marketing en frío afuera** (Owner, 2026-12-29). El Owner lo pidió, y después de ver los riesgos eligió dejarlo fuera: los envíos masivos y las automatizaciones son solo para listas con permiso. Riesgos considerados: choca con D-MAIL-11; los proveedores de envío suelen exigir consentimiento y pueden suspender la cuenta (la misma que manda invitaciones y recuperación de contraseña); en Argentina rige la Ley 25.326 de datos personales. Si más adelante se quiere, va por otra vía y con consulta legal |
+| D-MAIL-13 | **A — Bienvenida y serie, solo a los nuevos** (Owner, 2026-12-30). Le llegan a quien entra a la lista después de activarla (a mano o por CSV); la gente que ya estaba no recibe nada |
+| D-MAIL-14 | **A — La campaña que se repite deja un borrador** (Owner, 2026-12-30). Cada semana o mes se arma sola una campaña nueva en borrador, copiada de la anterior, para revisarla y mandarla; no sale sola |
+| D-MAIL-15 | **A — Sin página pública para anotarse, por ahora** (Owner, 2026-12-30). A las listas solo se entra desde Plataforma |
 
 Preguntas originales:
 

@@ -12,7 +12,7 @@ import {
 
 const at = (iso: string) => new Date(iso);
 
-describe('OR-B4-071 subscription rules', () => {
+describe('OR-B4-072 subscription rules', () => {
   it('prices come from the plans; Holding has none', () => {
     expect(monthlyPrice('NEGOCIO')).toBe(39_000);
     expect(monthlyPrice('CADENA')).toBe(89_000);

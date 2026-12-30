@@ -41,7 +41,7 @@ export const fetchStore = (slug: string) =>
     slug: string;
     /** OR-B4-065: Wapsell suspended it; it shows no products and takes no new orders or customers. */
     suspendida?: boolean;
-    /** OR-B4-071: closed like a suspension, but the page says only «not available for now». */
+    /** OR-B4-072: closed like a suspension, but the page says only «not available for now». */
     pausada?: boolean;
     pagosOnline?: boolean;
     /** Ajustes del negocio: what customers can see; empty strings when not set. */

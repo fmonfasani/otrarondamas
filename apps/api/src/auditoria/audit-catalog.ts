@@ -41,7 +41,7 @@ export type AuditAction =
   // D-INT-09 A: the Owner connects or disconnects the store's Mercado Pago account.
   | 'MERCADOPAGO_CONECTADO'
   | 'MERCADOPAGO_DESCONECTADO'
-  // OR-B4-071: the Wapsell plan's subscription.
+  // OR-B4-072: the Wapsell plan's subscription.
   | 'SUSCRIPCION_INICIADA'
   | 'SUSCRIPCION_ACTIVA'
   | 'SUSCRIPCION_EN_MORA'

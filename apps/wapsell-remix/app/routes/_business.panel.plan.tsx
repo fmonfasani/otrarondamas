@@ -16,7 +16,7 @@ export const handle = { pageHeader: true };
 
 type PlanId = 'NEGOCIO' | 'CADENA' | 'FRANQUICIA' | 'HOLDING';
 
-/** GET /suscripcion (OR-B4-071). */
+/** GET /suscripcion (OR-B4-072). */
 export interface PlanStatus {
   disponible: boolean;
   plan: PlanId;
@@ -49,7 +49,7 @@ export function planName(status: PlanStatus, id: PlanId): string {
 }
 
 /**
- * Tu plan — OR-B4-071 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
+ * Tu plan — OR-B4-072 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
  * a card, through Mercado Pago. Wapsell never sees the card: the Owner enters it in Mercado Pago.
  */
 export async function loader({ request }: LoaderFunctionArgs) {

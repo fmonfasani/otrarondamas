@@ -20,7 +20,7 @@ import { SubscribeDto } from './suscripcion.dto';
 import { SuscripcionService } from './suscripcion.service';
 
 /**
- * OR-B4-071 — the Wapsell plan and its monthly payment (Owner only: PAYMENTS_CONFIGURE, where the
+ * OR-B4-072 — the Wapsell plan and its monthly payment (Owner only: PAYMENTS_CONFIGURE, where the
  * Business's money goes, OR-B4-033).
  *   GET    /suscripcion           plans, the current one and how its payment goes
  *   POST   /suscripcion           subscribe to a plan: the URL to enter the card in Mercado Pago

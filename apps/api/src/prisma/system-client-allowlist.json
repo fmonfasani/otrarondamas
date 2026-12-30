@@ -70,6 +70,7 @@
     "platform-admin/usage/platform-usage.service.ts",
     "platform-admin/usage/usage-visit.collector.ts",
     "platform-admin/usage/usage-guide.service.ts",
+    "mass-mail/mass-mail.automation.ts",
     "mass-mail/mass-mail.delivery.ts",
     "mass-mail/mass-mail.service.ts",
     "platform-mail/platform-mail-fetcher.ts",

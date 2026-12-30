@@ -55,7 +55,7 @@ export function parseReference(
 }
 
 /**
- * OR-B4-071 (Owner 2026-12-30) — the Business pays its Wapsell plan with a monthly Mercado Pago
+ * OR-B4-072 (Owner 2026-12-30) — the Business pays its Wapsell plan with a monthly Mercado Pago
  * debit, into Wapsell's own account (not the Business's: that one is OR-B4-033's).
  *
  * Configuration (env, the server's): MERCADOPAGO_WAPSELL_ACCESS_TOKEN (Wapsell's account) and

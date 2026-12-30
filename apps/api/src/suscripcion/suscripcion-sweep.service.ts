@@ -5,7 +5,7 @@ import { SuscripcionService } from './suscripcion.service';
 const SWEEP_MS = 60 * 60 * 1000;
 
 /**
- * OR-B4-071 — once an hour, the subscriptions that may have gone GRACE_DAYS unpaid, in every
+ * OR-B4-072 — once an hour, the subscriptions that may have gone GRACE_DAYS unpaid, in every
  * Business. Only finding them needs the system client (ADR-DAT-019); each pause is decided and
  * written inside its own Business (SuscripcionService.pauseIfDue).
  */

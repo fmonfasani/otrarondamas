@@ -16,7 +16,7 @@ const status: PlanStatus = {
   suscripcion: null,
 };
 
-describe('Tu plan route (OR-B4-071)', () => {
+describe('Tu plan route (OR-B4-072)', () => {
   let api: ReturnType<typeof stubApi>;
   beforeEach(() => {
     api = stubApi('OWNER');

@@ -81,7 +81,7 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-track__headline { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .wt-track__headline h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; text-wrap: balance; }
 .wt-track__headline p { margin: 6px 0 0; font-size: 14px; color: var(--wt-muted); }
-.wt-track__chip { flex: none; padding: 6px 10px; border-radius: 999px; background: #2a1d17; color: #f0a585; font-size: 12px; font-weight: 700; }
+.wt-track__chip { flex: none; padding: 6px 10px; border-radius: 999px; background: #2a2e37; color: #f9b3a8; font-size: 12px; font-weight: 700; }
 .wt-track__chip--off { background: #2a2e37; color: var(--wt-muted); }
 
 .wt-track__steps { display: flex; flex-direction: column; gap: 6px; }
@@ -107,7 +107,7 @@ body:has(.wt-track) { background: var(--wt-bg); }
 .wt-track__code strong { font-size: 32px; font-weight: 800; letter-spacing: 0.32em; }
 .wt-track__order ul { margin: 8px 0 0; padding-left: 18px; color: #c9c5bd; font-size: 14px; }
 .wt-track__muted { font-size: 13px; color: var(--wt-muted); }
-.wt-track__error { margin: 0; color: #f0a585; font-size: 14px; }
+.wt-track__error { margin: 0; color: #f9b3a8; font-size: 14px; }
 
 .wt-track__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: auto; }
 .wt-track__actions form { display: contents; }

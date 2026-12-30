@@ -202,7 +202,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
         { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
-        // OR-B4-071: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
+        // OR-B4-072: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
         { to: `${base}/plan`, label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
         { to: `${base}/pedidos-wapsell`, label: 'Pedidos a Wapsell', icon: LifeBuoy, roles: ['OWNER'] },
       ],

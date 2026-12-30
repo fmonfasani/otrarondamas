@@ -1,4 +1,8 @@
 import type { BrandLogo, Palette } from '~/utils/marca';
+import { fillColors, LETTERS, OUTLINE, SHAPES } from '~/utils/logo-shapes';
+
+/** For a page that came without a palette. */
+const FALLBACK: Palette = { id: '', nombre: '', primario: '#c2410c', sobrePrimario: '#ffffff', suave: '#ffedd5' };
 
 /**
  * A Business's logo: its own image, or the simple one Wapsell draws (up to 3 letters in a shape,
@@ -32,10 +36,10 @@ export function BrandMark({
       />
     );
   }
-  const text = logo?.tipo === 'GENERADO' ? logo.texto : initials(nombre);
-  const shape = logo?.tipo === 'GENERADO' ? logo.forma : 'CUADRADO';
-  const fill = paleta?.primario ?? '#c2410c';
-  const ink = paleta?.sobrePrimario ?? '#ffffff';
+  const drawn = logo?.tipo === 'GENERADO' ? logo : null;
+  const text = drawn?.texto ?? initials(nombre);
+  const colors = fillColors(drawn?.relleno ?? 'PLENO', drawn?.colores ?? paleta ?? FALLBACK);
+  const letters = LETTERS[drawn?.letra ?? 'MODERNA'];
   const fontSize = text.length >= 3 ? 30 : text.length === 2 ? 38 : 48;
   return (
     <svg
@@ -46,27 +50,20 @@ export function BrandMark({
       role="img"
       aria-label={`Logo de ${nombre}`}
     >
-      {shape === 'CIRCULO' ? (
-        <circle cx="50" cy="50" r="48" fill={fill} />
-      ) : (
-        <rect
-          x={shape === 'INCLINADO' ? 12 : 2}
-          y={shape === 'INCLINADO' ? 12 : 2}
-          width={shape === 'INCLINADO' ? 76 : 96}
-          height={shape === 'INCLINADO' ? 76 : 96}
-          rx={shape === 'INCLINADO' ? 14 : 22}
-          fill={fill}
-          transform={shape === 'INCLINADO' ? 'rotate(-12 50 50)' : undefined}
-        />
-      )}
+      <path
+        d={(SHAPES[drawn?.forma ?? 'CUADRADO'] ?? SHAPES.CUADRADO).d}
+        fill={colors.fondo}
+        {...(colors.borde && { stroke: colors.borde, strokeWidth: OUTLINE, transform: 'translate(3 3) scale(.94)' })}
+      />
       <text
         x="50"
         y="50"
         dy="0.35em"
         textAnchor="middle"
-        fill={ink}
-        fontFamily="Inter, system-ui, sans-serif"
-        fontWeight="800"
+        fill={colors.tinta}
+        fontFamily={letters.family}
+        fontWeight={letters.weight}
+        fontStyle={letters.italic ? 'italic' : undefined}
         fontSize={fontSize}
         letterSpacing="-1"
       >

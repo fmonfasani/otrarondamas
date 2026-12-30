@@ -22,8 +22,11 @@ import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
 import {
+  REPEAT_OPTIONS,
+  asRepeat,
   campaignMissText,
   campaignStateText,
+  repeatText,
   type Campaign,
   type MassList,
 } from '~/utils/mass-mail';
@@ -76,6 +79,7 @@ async function saveCampaign(token: string, form: FormData, here: string, existin
     listaId: formText(form, 'listaId'),
     asunto: formText(form, 'asunto').trim(),
     html: formText(form, 'html').trim(),
+    repetir: asRepeat(formText(form, 'repetir')),
   });
   if (!formText(form, 'listaId')) return data({ message: 'Elegí la lista.' }, { status: 400 });
   const saved = await apiRequest<{ id: string }>(token, existing ? `${api}/${existing}` : api, {
@@ -137,6 +141,29 @@ const NOTICES: [string, string][] = [
   ['frenada', 'Listo, la frenamos.'],
 ];
 
+/** D-MAIL-14 A: that it repeats and when the next one is, or that it is the draft a repeat left. */
+function RepeatNotes({ campana }: Readonly<{ campana: Campaign }>) {
+  const repeats = repeatText(campana.repetir);
+  return (
+    <>
+      {repeats ? (
+        <p className={soft}>
+          {repeats}: dos días antes de cada fecha aparece un borrador nuevo para revisar y enviar.
+          {campana.siguienteEn
+            ? ` El próximo es para el ${formatDateTime(campana.siguienteEn)}.`
+            : ''}
+        </p>
+      ) : null}
+      {campana.estado === 'BORRADOR' && campana.sugeridaPara ? (
+        <p className={soft}>
+          Es la que se repite: revisala y programala (sugerimos el{' '}
+          {formatDateTime(campana.sugeridaPara)}).
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export default function PlatformMassCampaign() {
   const { listas, plantillas, campana, plantilla } = useLoaderData<typeof loader>();
   const failed = useActionData<typeof action>();
@@ -176,6 +203,7 @@ export default function PlatformMassCampaign() {
         </p>
       ) : null}
       {miss ? <p className={soft}>{miss}</p> : null}
+      {campana ? <RepeatNotes campana={campana} /> : null}
 
       {stoppable ? (
         <Form method="post" className={`${card} grid gap-2`}>
@@ -250,7 +278,21 @@ export default function PlatformMassCampaign() {
             Escribí {'{{nombre}}'} donde va el nombre de cada persona. Al final agregamos solos el
             enlace «Darme de baja».
           </p>
-          <SendButtons busy={busy} />
+          <label className="grid gap-1 text-sm">
+            <span>Repetir</span>
+            <select
+              name="repetir"
+              defaultValue={campana?.repetir ?? 'NUNCA'}
+              className={`${field} w-fit`}
+            >
+              {REPEAT_OPTIONS.map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
+          <SendButtons busy={busy} scheduledFor={campana?.sugeridaPara} />
           {campana ? (
             <div>
               <button

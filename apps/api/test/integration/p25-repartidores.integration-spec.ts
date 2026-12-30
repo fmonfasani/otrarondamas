@@ -270,6 +270,8 @@ describe('P25 — repartidores', () => {
     await as('lucas', 'post', `/entregas/${order.id}/posicion`, north(1)).expect(404);
     const path = (await track(order.id)).body.recorrido as Array<{ lat: number; lng: number }>;
     expect(path).toHaveLength(1);
+    const seenAt = Date.parse((await track(order.id)).body.ultimaPosicionAt);
+    expect(Math.abs(Date.now() - seenAt)).toBeLessThan(60_000);
     expect(path[0].lat).toBeCloseTo(north(1.5).lat, 9);
     expect(path[0].lng).toBeCloseTo(north(1.5).lng, 9);
 

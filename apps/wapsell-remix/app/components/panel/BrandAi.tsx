@@ -16,7 +16,7 @@ import {
   type LogoDrawing,
   type Size,
 } from '~/utils/logo-ia';
-import type { Palette } from '~/utils/marca';
+import type { GeneratedLogo, Palette } from '~/utils/marca';
 import { ResultNote } from './PageParts';
 
 type Drawing = LogoDrawing | CoverDrawing;
@@ -46,12 +46,21 @@ export function BrandAi({
   status,
   paleta,
   nombre,
-}: Readonly<{ kind: keyof typeof KINDS; status: LogoAiStatus | null; paleta: Palette; nombre: string }>) {
+  own,
+}: Readonly<{
+  kind: keyof typeof KINDS;
+  status: LogoAiStatus | null;
+  paleta: Palette;
+  nombre: string;
+  /** OR-B4-071 «Mejorar con IA»: the logo the Owner put together, to start from its shape. */
+  own?: Pick<GeneratedLogo, 'texto' | 'forma' | 'relleno'>;
+}>) {
   const words = KINDS[kind];
   const creator = useFetcher<typeof brandAction>();
   const saver = useFetcher<typeof brandAction>();
   const [chosen, setChosen] = useState(0);
-  const [withName, setWithName] = useState(true);
+  const [written, setWritten] = useState<'nombre' | 'letras' | 'nada'>('nombre');
+  const [fromOwn, setFromOwn] = useState(false);
   const [failed, setFailed] = useState(false);
   const answer = creator.data;
   const options: Drawing[] = answer?.dibujos?.opciones ?? [];
@@ -63,10 +72,11 @@ export function BrandAi({
   const spent = status.cupo !== null && status.usados >= status.cupo;
   const drawing = creator.state !== 'idle';
   const saving = saver.state !== 'idle';
+  const text = { nombre, letras: own?.texto ?? null, nada: null }[written];
   const painter =
     (option: Drawing): Paint =>
     (ctx, width) =>
-      'forma' in option ? paintLogo(ctx, width, option, paleta, withName ? nombre : null) : paintCover(ctx, width, option, paleta, nombre);
+      'forma' in option ? paintLogo(ctx, width, option, paleta, text) : paintCover(ctx, width, option, paleta, nombre);
 
   const save = async () => {
     setFailed(false);
@@ -99,8 +109,20 @@ export function BrandAi({
             </span>
           </label>
         </fieldset>
+        {own && (
+          <label className="ws-check">
+            <input type="checkbox" checked={fromOwn} onChange={(e) => setFromOwn(e.target.checked)} />
+            <span><b>Mejorar el logo que armaste</b><small>Usa su forma y su relleno, y le suma un dibujo.</small></span>
+          </label>
+        )}
+        {own && fromOwn && (
+          <>
+            <input type="hidden" name="forma" value={own.forma} />
+            <input type="hidden" name="relleno" value={own.relleno} />
+          </>
+        )}
         <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={drawing || spent}>
-          {drawing ? 'Dibujando…' : words.create}
+          {drawing ? 'Dibujando…' : fromOwn ? 'Mejorar con IA' : words.create}
         </button>
       </creator.Form>
       <p className="ws-meta" role="status">
@@ -120,9 +142,15 @@ export function BrandAi({
             ))}
           </div>
           {kind === 'logo' && (
-            <label className="ws-check">
-              <input type="checkbox" checked={withName} onChange={(e) => setWithName(e.target.checked)} />
-              <span><b>Con el nombre del negocio</b><small>Sin el nombre, el dibujo se ve más grande.</small></span>
+            <label className="ws-field">
+              <span className="ws-field__label">Texto debajo del dibujo</span>
+              <span className="ws-field__control">
+                <select value={written} onChange={(e) => setWritten(e.target.value as typeof written)}>
+                  <option value="nombre">El nombre del negocio</option>
+                  <option value="letras">Tus letras</option>
+                  <option value="nada">Nada: el dibujo más grande</option>
+                </select>
+              </span>
             </label>
           )}
           <button className="ws-button ws-button--primary ws-button--auto" type="button" onClick={save} disabled={saving}>

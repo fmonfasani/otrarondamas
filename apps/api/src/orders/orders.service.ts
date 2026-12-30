@@ -224,7 +224,7 @@ export class OrdersService {
           where: { pedidoId: order.id, usuarioId: order.repartidorId ?? '' },
           orderBy: { createdAt: 'desc' },
           take: 300,
-          select: { lat: true, lng: true },
+          select: { lat: true, lng: true, createdAt: true },
         })
       : [];
     const carrying = ['ASIGNADO', 'EN_CAMINO'].includes(order.estado);
@@ -232,7 +232,9 @@ export class OrdersService {
       // Fase 5: who brings it (first name only) and the code to tell them, only while it is coming.
       repartidor: order.Repartidor ? order.Repartidor.nombre.split(' ')[0] : null,
       codigoEntrega: carrying ? order.codigoEntrega : null,
-      recorrido: path.reverse(),
+      // When the last position arrived, so the screen can say when it is old.
+      ultimaPosicionAt: path[0]?.createdAt ?? null,
+      recorrido: path.reverse().map(({ lat, lng }) => ({ lat, lng })),
       id: order.id,
       numero: order.numero,
       estado: order.estado,

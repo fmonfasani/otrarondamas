@@ -28,6 +28,9 @@ import {
   storedBrand,
   type Brand,
   type Cover,
+  knownPalette,
+  type LogoFill,
+  type LogoLetters,
   type LogoShape,
 } from './marca';
 
@@ -40,7 +43,13 @@ type UploadedPicture = { buffer: Buffer; size: number };
 export type BrandChange = {
   paleta?: string;
   /** A generated logo; null removes the logo (an uploaded file is removed with removeLogo). */
-  logoGenerado?: { texto: string; forma: LogoShape } | null;
+  logoGenerado?: {
+    texto: string;
+    forma: LogoShape;
+    relleno?: LogoFill;
+    letra?: LogoLetters;
+    color?: string | null;
+  } | null;
   logoEnComprobantes?: boolean;
   contactoEnComprobantes?: boolean;
   pie?: string;
@@ -365,15 +374,20 @@ export class NegocioService {
   }
 
   async updateBrand(companyId: string, userId: string, data: BrandChange) {
-    if (data.paleta !== undefined && !PALETTES.some((p) => p.id === data.paleta)) {
-      throw new BadRequestException('Elegí una de las paletas de Wapsell.');
+    if (data.paleta !== undefined && !knownPalette(data.paleta)) {
+      throw new BadRequestException('Elegí una de las paletas o un color como #1D4ED8.');
     }
     let generated: Brand['logo'] | undefined;
     if (data.logoGenerado === null) generated = null;
     else if (data.logoGenerado) {
       const texto = logoText(data.logoGenerado.texto);
       if (!texto) throw new BadRequestException('Escribí hasta 3 letras o números para tu logo.');
-      generated = { tipo: 'GENERADO', texto, forma: data.logoGenerado.forma };
+      const { forma, relleno = 'PLENO', letra = 'MODERNA', color = null } = data.logoGenerado;
+      const own = color === null ? null : knownPalette(color);
+      if (color !== null && !own) {
+        throw new BadRequestException('Elegí un color para el logo, como #1D4ED8.');
+      }
+      generated = { tipo: 'GENERADO', texto, forma, relleno, letra, color: own?.id ?? null };
     }
     const { before, after } = await this.saveBrand(
       companyId,

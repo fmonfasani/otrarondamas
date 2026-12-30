@@ -109,6 +109,7 @@ describe('P28 — entregas del negocio', () => {
     await prisma.usuarioPermiso.deleteMany({
       where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
     });
+    await prisma.posicionRepartidor.deleteMany({ where: { businessId: { in: companies } } });
     // Orders point at their courier: they go before the team.
     await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
@@ -176,7 +177,51 @@ describe('P28 — entregas del negocio', () => {
     expect(res.body).toEqual([]);
   });
 
+  it('puts on the live map only what is on its way, with the last position and never the code', async () => {
+    const shop = await business('mapa');
+    const other = await business('mapa-ajeno');
+    const owner = await member(shop, 'OWNER', 'Valeria Gómez');
+    const courier = await member(shop, 'REPARTIDOR', 'Pedro Ruiz');
+    const away = await order(shop, {
+      tipoEntrega: 'ENVIO',
+      estado: 'EN_CAMINO',
+      repartidorId: courier.usuarioId,
+      direccion: 'Av. Pellegrini 1234',
+      salioAt: new Date(Date.now() - 10 * 60 * 1000),
+    });
+    await order(shop, { tipoEntrega: 'ENVIO', repartidorId: courier.usuarioId });
+    await order(other, { tipoEntrega: 'ENVIO', estado: 'EN_CAMINO' });
+    const last = new Date(Date.now() - 20 * 1000);
+    await prisma.posicionRepartidor.createMany({
+      data: [
+        { lat: -32.95, lng: -60.65, createdAt: new Date(last.getTime() - 60 * 1000) },
+        { lat: -32.96, lng: -60.66, createdAt: last },
+      ].map((at) => ({
+        ...at,
+        businessId: shop,
+        pedidoId: away.id,
+        usuarioId: courier.usuarioId,
+      })),
+    });
+
+    const res = await request(BASE)
+      .get('/pedidos/entregas/en-camino')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(res.body.local).toBeNull();
+    expect(res.body.entregas).toHaveLength(1);
+    expect(res.body.entregas[0]).toMatchObject({
+      id: away.id,
+      repartidor: 'Pedro Ruiz',
+      direccion: 'Av. Pellegrini 1234',
+      destino: null,
+      posicion: { lat: -32.96, lng: -60.66, at: last.toISOString() },
+    });
+    expect(JSON.stringify(res.body)).not.toContain('4821');
+  });
+
   it('asks for a session', async () => {
     await request(BASE).get('/pedidos/entregas').expect(401);
+    await request(BASE).get('/pedidos/entregas/en-camino').expect(401);
   });
 });

@@ -76,7 +76,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     SalesModule,
     PaymentsModule,
     MercadoPagoModule,
-    // OR-B4-071: the Business pays its Wapsell plan.
+    // OR-B4-072: the Business pays its Wapsell plan.
     SuscripcionModule,
     ArcaModule,
     CashRegisterModule,
