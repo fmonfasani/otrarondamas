@@ -61,3 +61,7 @@ worktrees/
 # Playwright purchase-flow run output (e2e-compras)
 apps/wapsell-remix/playwright-report-compras/
 apps/wapsell-remix/test-results/
+
+# Matriz de procesos: informes de cada corrida (scripts/process-matrix/collect-results.mjs)
+test-results/procesos/
+test-results/procesos-jest.json

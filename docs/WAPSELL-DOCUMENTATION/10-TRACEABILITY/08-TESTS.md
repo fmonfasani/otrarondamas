@@ -1,5 +1,9 @@
 # Traceability - Tests
 
+> **2026-12-30:** hay una matriz de procesos por módulo con sus variantes y los tests etiquetados
+> que las cubren: [13-MATRIZ-PROCESOS-v0.1.md](13-MATRIZ-PROCESOS-v0.1.md) (generada por
+> `scripts/process-matrix/build-matrix.mjs`). Lo que sigue abajo es el estado reconciliado al 2026-09-28.
+
 **Reconciled:** 2026-09-28
 
 > ## Status: **NO TEST ARTIFACT EXISTS IN THE DOCUMENTATION CORPUS**

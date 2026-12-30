@@ -17,7 +17,9 @@
     "ci:analyze": "bash ./scripts/analyze-ci-metrics.sh",
     "db:migrate": "npm run prisma:migrate --workspace=@otrarondamas/api",
     "db:seed": "npm run prisma:seed --workspace=@otrarondamas/api",
-    "typecheck": "tsc --noEmit -p apps/api/tsconfig.build.json"
+    "typecheck": "tsc --noEmit -p apps/api/tsconfig.build.json",
+    "procesos:matriz": "node scripts/process-matrix/build-matrix.mjs",
+    "procesos:test": "cd apps/api && npx prisma generate && node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --testPathPattern 'procesos\\.spec\\.ts$' --json --outputFile=../../test-results/procesos-jest.json; cd ../.. && node scripts/process-matrix/collect-results.mjs --jest test-results/procesos-jest.json --history test-results/procesos/historial.jsonl"
   },
   "repository": {
     "type": "git",
