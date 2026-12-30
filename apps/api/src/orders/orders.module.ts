@@ -4,6 +4,8 @@ import { Module } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { OrderDeadlineService } from './order-deadline.service';
+import { TransferConfirmationsController } from './transfer-confirmations.controller';
+import { TransferConfirmationsService } from './transfer-confirmations.service';
 import { CustomerCancelController } from './customer-cancel.controller';
 import { OrderRatingsController } from './order-ratings.controller';
 import { OrderRatingsService } from './order-ratings.service';
@@ -28,11 +30,14 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     CustomerCancelController,
     DeliveriesController,
     OrderRatingsController,
+    // D-PAY-24/27: confirming the transfers customers said they made.
+    TransferConfirmationsController,
   ],
   providers: [
     OrdersService,
     OrderRatingsService,
     OrderDeadlineService,
+    TransferConfirmationsService,
     DeliveriesService,
     StreetRoutesService,
     CourierPositionsRetentionService,

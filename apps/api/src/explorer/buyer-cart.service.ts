@@ -6,6 +6,7 @@ import { CartService } from '../cart/cart.service';
 import { autoRepliesOf, isOpenAt } from '../messaging/auto-replies';
 import { offeredDelivery } from '../negocio/envio';
 import { brandOf, publicBrand } from '../negocio/marca';
+import { transferOf, transferReady } from '../negocio/transferencia';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { NO_ONLINE_PAYMENTS, ORDERS_OPEN_SELECT, ordersClosedReason } from '../store/orders-closed';
@@ -162,7 +163,12 @@ export class BuyerCartService {
       select: { nombre: true, slug: true, configuracion: true, ...ORDERS_OPEN_SELECT },
     });
     const closed = ordersClosedReason(business, now);
-    const online = closed === null && (await this.mercadoPago.takesOnlinePayments(businessId));
+    // D-PAY-22: the store charges online with Mercado Pago, or by transfer to its account.
+    const transfer = transferOf(business.configuracion);
+    const online =
+      closed === null &&
+      ((transfer.activo && transferReady(transfer)) ||
+        (await this.mercadoPago.takesOnlinePayments(businessId)));
     return {
       nombre: business.nombre,
       slug: business.slug,

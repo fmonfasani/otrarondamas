@@ -21,6 +21,7 @@ import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, place
 import { isSaving, saveAll, saveSoon } from '~/utils/cart-saver';
 import { readStoredCart, rememberStore, settleStoredCart, writeStoredCart } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
+import { paymentMethodOf, paymentMethods, type PaymentMethod } from '~/utils/transferencia';
 import { pictureProps } from '~/utils/publicacion';
 import {
   draftLines,
@@ -134,14 +135,25 @@ export async function action({ request, params }: ActionFunctionArgs) {
       // store's order is born with the approved payment.
       // P04-V03: the customer's notes for the store, up to 500.
       const observaciones = String(form.get('observaciones') ?? '').trim().slice(0, 500);
-      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined, observaciones || undefined);
-      return data({ intent, ok: true, message: 'Te llevamos a Mercado Pago para pagar…', pagar: placed.pagar });
+      // D-PAY-22: Mercado Pago, or a transfer to the store's account (the API checks the store takes it).
+      const medio = paymentMethodOf(form.get('medio'));
+      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined, observaciones || undefined, medio);
+      if (medio === 'transferencia') {
+        return data({ intent, ok: true, message: 'Te mostramos los datos para transferir…', pagar: `/tienda/${slug}/transferencia/${placed.checkoutId}` });
+      }
+      return data({ intent, ok: true, message: 'Te llevamos a Mercado Pago para pagar…', pagar: placed.pagar ?? '' });
     }
   } catch (error) {
     if (error instanceof ApiError) return data({ intent, ok: false, message: error.message }, { status: error.status });
     throw error;
   }
   return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+}
+
+/** The button that closes the cart, for the way the customer pays. */
+function submitLabel(method: PaymentMethod | null, idle: boolean, amount: number) {
+  if (method === 'transferencia') return idle ? `Pagar ${formatMoney(amount)} por transferencia` : 'Preparando los datos…';
+  return idle ? `Pagar ${formatMoney(amount)} con Mercado Pago` : 'Abriendo Mercado Pago…';
 }
 
 /** Each store starts with its own cart, also when going from one to another. */
@@ -165,6 +177,9 @@ function Store() {
   // OR-B4-054: the store says how orders can be received; a store set up before keeps pickup.
   const offers = store.entrega ?? { envio: false, retiro: true };
   const [delivery, setDelivery] = useState<DeliveryState>({ choice: null, fee: 0, ready: false });
+  // D-PAY-22: how the customer pays; the first way the store offers until they pick another.
+  const methods = paymentMethods(store);
+  const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
 
   useEffect(() => {
     if (new URL(window.location.href).searchParams.get('carrito') === '1') setCartOpen(true);
@@ -174,8 +189,9 @@ function Store() {
     if (order.data?.intent === 'order' && order.data.ok) {
       setConfirmation(order.data.message);
       emptiedOnServer();
-      // OR-B4-055: off to pay; the order reaches the store when Mercado Pago approves it.
-      if ('pagar' in order.data && typeof order.data.pagar === 'string') window.location.assign(order.data.pagar);
+      // OR-B4-055: off to pay; the order reaches the store when it is paid (Mercado Pago approves
+      // it, or the store confirms the transfer).
+      if ('pagar' in order.data && typeof order.data.pagar === 'string' && order.data.pagar) window.location.assign(order.data.pagar);
     }
     // Only a new order answer matters here.
   }, [order.data]);
@@ -322,15 +338,34 @@ function Store() {
                       <textarea name="observaciones" maxLength={500} rows={2} placeholder="Ej.: sin hielo, tocar timbre 2B" />
                     </label>
                     <p className="checkout-as">Pedís como <strong>{customer?.nombre}</strong>. El comercio te contacta con los datos de tu cuenta.</p>
+                    {methods.length > 1 ? (
+                      <fieldset className="checkout-method">
+                        <legend>Cómo pagás</legend>
+                        <label>
+                          <input type="radio" name="medio" value="MERCADOPAGO" checked={method === 'MERCADOPAGO'} onChange={() => setMethod('MERCADOPAGO')} />
+                          <span>Mercado Pago</span>
+                        </label>
+                        <label>
+                          <input type="radio" name="medio" value="transferencia" checked={method === 'transferencia'} onChange={() => setMethod('transferencia')} />
+                          <span>Transferencia bancaria</span>
+                        </label>
+                      </fieldset>
+                    ) : (
+                      <input type="hidden" name="medio" value={method ?? ''} />
+                    )}
                     {order.data && !order.data.ok ? <output className="form-error">{order.data.message}</output> : null}
-                    {store.pagosOnline ? null : (
+                    {method ? null : (
                       <output className="form-error">Este negocio todavía no cobra online. Escribile por el chat para coordinar tu pedido.</output>
                     )}
-                    <button className="submit-order" type="submit" disabled={order.state !== 'idle' || !delivery.ready || !store.pagosOnline}>
-                      {order.state === 'idle' ? `Pagar ${formatMoney(total + delivery.fee)} con Mercado Pago` : 'Abriendo Mercado Pago…'}
+                    <button className="submit-order" type="submit" disabled={order.state !== 'idle' || !delivery.ready || !method}>
+                      {submitLabel(method, order.state === 'idle', total + delivery.fee)}
                     </button>
                     {delivery.fee > 0 ? <small>El envío ({pesos(delivery.fee)}) es todo para el repartidor.</small> : null}
-                    <small>El negocio recibe tu pedido cuando Mercado Pago aprueba el pago.</small>
+                    <small>
+                      {method === 'transferencia'
+                        ? 'Después de transferir, el negocio confirma que le llegó y recibe tu pedido.'
+                        : 'El negocio recibe tu pedido cuando Mercado Pago aprueba el pago.'}
+                    </small>
                   </order.Form>
                 ) : (
                   <SignInToOrder store={store} buyer={buyer} />

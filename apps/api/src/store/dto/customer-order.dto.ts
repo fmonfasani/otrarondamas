@@ -60,6 +60,19 @@ export class CustomerOrderDto {
   @IsString()
   @MaxLength(500)
   observaciones?: string;
+
+  /** D-PAY-22: how the customer pays it; Mercado Pago unless they chose transfer. */
+  @IsOptional()
+  @IsIn(['MERCADOPAGO', 'transferencia'])
+  medio?: 'MERCADOPAGO' | 'transferencia';
+}
+
+/** D-PAY-23: «Ya transferí», with the operation number if the customer has it. */
+export class DeclareTransferDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  referencia?: string;
 }
 
 /** A buyer's saved address (OR-B4-054, fase 2b). */

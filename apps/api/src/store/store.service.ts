@@ -389,11 +389,14 @@ export class StoreService {
       channel = 'web',
       conversationId = null,
       observaciones = null,
+      medioPago = 'MERCADOPAGO',
     }: {
       delivery?: OrderDelivery;
       channel?: string;
       conversationId?: string | null;
       observaciones?: string | null;
+      /** D-PAY-22: how the customer will pay it. */
+      medioPago?: 'MERCADOPAGO' | 'transferencia';
     } = {},
   ) {
     const db = this.prismaFactory.forCompany(companyId);
@@ -439,6 +442,7 @@ export class StoreService {
         ...delivery,
         observaciones,
         conversationId,
+        medioPago,
         venceAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
       } satisfies Prisma.CheckoutPedidoUncheckedCreateInput,
     });
@@ -448,12 +452,27 @@ export class StoreService {
    * OR-B4-055 — Mercado Pago approved the payment: the checkout becomes the store's order
    * (RECIBIDO; the database gives it its N°), exactly once. A checkout that lapsed is still
    * honoured: the customer paid. Returns the order, and whether this call created it.
+   *
+   * D-PAY-27 (`transfer`): the business confirmed that the customer's transfer arrived, while it
+   * could (confirmarAntes). The order is born without the 3 minutes to accept (the business just
+   * looked at it) and with the transfer recorded as an approved payment (BR-PAY-039).
    */
-  async closeCheckout(companyId: string, checkoutId: string) {
+  async closeCheckout(
+    companyId: string,
+    checkoutId: string,
+    { transfer }: { transfer?: { userId: string } } = {},
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
     const created = await db.$transaction(async (tx: CompanyScopedTx) => {
       const claimed = await tx.checkoutPedido.updateMany({
-        where: { id: checkoutId, estado: { in: ['PENDIENTE', 'VENCIDO'] } },
+        where: transfer
+          ? {
+              id: checkoutId,
+              medioPago: 'transferencia',
+              estado: 'ESPERA_TRANSFERENCIA',
+              confirmarAntes: { gt: new Date() },
+            }
+          : { id: checkoutId, medioPago: 'MERCADOPAGO', estado: { in: ['PENDIENTE', 'VENCIDO'] } },
         data: { estado: 'PAGADO' },
       });
       if (claimed.count !== 1) return null;
@@ -476,8 +495,9 @@ export class StoreService {
           lngEntrega: checkout.lngEntrega,
           kmEntrega: checkout.kmEntrega,
           costoEnvio: checkout.costoEnvio,
-          // OR-B4-055: not accepted by then, it is rejected and refunded.
-          aceptarAntes: new Date(Date.now() + ACCEPT_MINUTES * 60_000),
+          // OR-B4-055: not accepted by then, it is rejected and refunded. A confirmed transfer
+          // has no deadline: the business accepts it right after (D-PAY-27).
+          aceptarAntes: transfer ? null : new Date(Date.now() + ACCEPT_MINUTES * 60_000),
           PedidoItem: {
             create: lines.map((line) => ({
               productoId: line.productoId,
@@ -495,6 +515,26 @@ export class StoreService {
         include: { PedidoItem: true },
       });
       await tx.checkoutPedido.update({ where: { id: checkoutId }, data: { pedidoId: order.id } });
+      if (transfer) {
+        // BR-PAY-039: the transfer the business saw arrive, for the whole amount.
+        await tx.pago.create({
+          data: {
+            businessId: companyId,
+            pedidoId: order.id,
+            usuarioId: transfer.userId,
+            monto: checkout.total.add(checkout.costoEnvio),
+            medio: 'transferencia',
+            estado: 'APROBADO',
+            referencia: checkout.referenciaTransferencia,
+          },
+        });
+        await recordAudit(tx, companyId, transfer.userId, {
+          accion: 'TRANSFERENCIA_CONFIRMADA',
+          entidad: 'CheckoutPedido',
+          entidadId: checkout.id,
+          despues: { pedidoId: order.id, monto: Number(checkout.total.add(checkout.costoEnvio)) },
+        });
+      }
       // SSD-ORD-001 D-ORD-03 A: the order's birth is in the audit trail, with no person (the
       // system turns the paid checkout into the order). No `estado` in it, on purpose: the
       // process event log reads every row with an `estado` as a transition (order-event-log.ts),

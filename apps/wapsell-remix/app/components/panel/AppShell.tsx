@@ -9,6 +9,7 @@ import {
   Calculator,
   IdCard,
   Landmark,
+  Banknote,
   ChevronDown,
   ChevronsLeft,
   CreditCard,
@@ -93,6 +94,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
         { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
         { to: `${base}/pedidos/entregas`, label: 'Entregas', icon: Truck },
+        // D-PAY-24/27: the transfers customers said they made, to confirm.
+        { to: `${base}/pedidos/transferencias`, label: 'Transferencias', icon: Banknote },
       ],
     },
     {

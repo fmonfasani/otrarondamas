@@ -44,3 +44,27 @@
 /* P04-V03 — notes for the store. */
 .checkout-notes { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .checkout-notes textarea { min-height: 56px; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--background-default); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
+/* D-PAY-22 — «Cómo pagás» in the store's cart. */
+.checkout-method { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.checkout-method legend { grid-column: 1 / -1; margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 600; }
+.checkout-method label { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: 12px; background: var(--surface-card); font-size: 14px; font-weight: 600; cursor: pointer; }
+.checkout-method label:has(input:checked) { border-color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-primary); }
+
+/* D-PAY-22..26 — the page to pay a checkout by transfer. */
+.transfer-page { display: grid; gap: 16px; max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+.transfer-amount { display: grid; gap: 2px; }
+.transfer-amount strong { font-size: 32px; line-height: 1.1; }
+.transfer-amount small, .transfer-note { color: var(--text-secondary); font-size: 13px; }
+.transfer-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border-default); border-radius: 16px; background: var(--surface-card); }
+.transfer-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.transfer-row span { display: grid; gap: 2px; min-width: 0; }
+.transfer-row small { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.transfer-row b { overflow-wrap: anywhere; font-size: 16px; }
+.transfer-copy { flex: 0 0 auto; min-height: 36px; padding: 0 14px; border: 1px solid var(--text-primary); border-radius: 999px; background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.transfer-qr { display: grid; justify-items: center; gap: 6px; }
+.transfer-qr img { width: 180px; height: 180px; border-radius: 12px; }
+.transfer-form { display: grid; gap: 10px; }
+.transfer-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.transfer-form input:not([type='file']) { min-height: 40px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--background-default); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; }
+.transfer-status { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: var(--background-subtle); }
+.transfer-status strong { font-size: 18px; }

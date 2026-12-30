@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PublicStoreController } from './public-store.controller';
 import { StoreService } from './store.service';
 import { AddressesService } from './addresses.service';
+import { StoreTransferService } from './store-transfer.service';
 import { StoreCatalogService } from './store-catalog.service';
 import { ProductPhotosService } from '../catalog/product-photos.service';
 import { ProductIdentificationService } from '../catalog/product-identification.service';
@@ -35,6 +36,8 @@ import { CustomerNoticesModule } from '../customer-notices/customer-notices.modu
     StoreCatalogService,
     ProductPhotosService,
     AddressesService,
+    // D-PAY-22..25: paying a checkout by transfer.
+    StoreTransferService,
     // SSD-INV-QR-001: where the public QR URL of a label leads.
     ProductIdentificationService,
   ],

@@ -27,6 +27,7 @@ import { returnState } from '~/utils/returns';
 import { PAYMENT_RETURN, checkoutToPay, paymentOf } from '~/utils/store';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { isActive, orderToTrack } from '~/utils/tracking';
+import { checkoutToTransfer } from '~/utils/transferencia';
 
 /**
  * Customer account of one Business store — /tienda/:slug/cuenta (STORE-V1-03).
@@ -92,6 +93,9 @@ export function afterSignIn(slug: string, volver: string | null) {
   // OR-B4-055: the link to pay a checkout (sent in the chat) asked to sign in first.
   const checkout = checkoutToPay(volver);
   if (checkout) return `/tienda/${slug}/pagar/${checkout}`;
+  // D-PAY-22: the page to pay a checkout by transfer asked to sign in first.
+  const transfer = checkoutToTransfer(volver);
+  if (transfer) return `/tienda/${slug}/transferencia/${transfer}`;
   // Fase 4: the tracking page asked to sign in first.
   const tracked = orderToTrack(volver);
   if (tracked) return `/tienda/${slug}/pedido/${tracked}`;

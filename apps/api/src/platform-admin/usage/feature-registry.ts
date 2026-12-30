@@ -233,6 +233,21 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        // D-PAY-22..27: orders paid by transfer, confirmed by the business.
+        clave: 'transferencias',
+        nombre: 'Transferencias',
+        ruta: '/pedidos/transferencias',
+        subfunciones: [
+          {
+            clave: 'transferencias.confirmar',
+            nombre: 'Confirmar transferencias',
+            senales: [
+              audit('TRANSFERENCIA_AVISADA', 'TRANSFERENCIA_CONFIRMADA', 'TRANSFERENCIA_RECHAZADA'),
+            ],
+          },
+        ],
+      },
+      {
         clave: 'entregas',
         nombre: 'Entregas',
         ruta: '/pedidos/entregas',

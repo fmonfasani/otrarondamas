@@ -15,7 +15,10 @@ import {
   Put,
   Query,
   Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { BusinessContextService } from '../business-context/business-context.service';
@@ -28,7 +31,13 @@ import {
   CanonicalPermission,
   CUSTOMER_POLICY,
 } from '../authorization/canonical-permission.decorator';
-import { CustomerOrderDto, DeliveryChoiceDto, SaveAddressDto } from './dto/customer-order.dto';
+import {
+  CustomerOrderDto,
+  DeclareTransferDto,
+  DeliveryChoiceDto,
+  SaveAddressDto,
+} from './dto/customer-order.dto';
+import { RECEIPT_MAX_BYTES, StoreTransferService, transferOffered } from './store-transfer.service';
 import { BrowseCatalogDto } from './dto/browse-catalog.dto';
 import { StoreService, type OrderDelivery } from './store.service';
 import { AddressesService } from './addresses.service';
@@ -75,6 +84,7 @@ export class PublicStoreController {
     private readonly returns: DevolucionesService,
     private readonly addresses: AddressesService,
     private readonly identification: ProductIdentificationService,
+    private readonly transfers: StoreTransferService,
   ) {}
 
   private async companyId(businessSlug: string): Promise<string> {
@@ -133,6 +143,9 @@ export class PublicStoreController {
       pausada,
       contacto: suspendida ? { ...contacto, descripcion: '' } : contacto,
       pagosOnline,
+      // D-PAY-22: whether customers can pay an order by transfer to the store's account. The
+      // account itself is shown only to a customer paying a checkout (mis-checkouts/:id).
+      transferencia: !suspendida && transferOffered(business.configuracion) !== null,
       // OR-B4-054, fase 2b: how customers can receive orders.
       entrega: offeredDelivery(shown),
       // Where the map opens: the same point Wapsell's map shows (a zone stays rounded).
@@ -369,15 +382,36 @@ export class PublicStoreController {
     @Body() dto: CustomerOrderDto,
   ) {
     const { businessId, customerId } = await this.customerOf(user, businessSlug);
-    // OR-B4-055: every order is paid at checkout, before it exists.
-    if (!(await this.mercadoPago.takesOnlinePayments(businessId))) {
+    // OR-B4-055: every order is paid at checkout, before it exists. D-PAY-22: by Mercado Pago, or
+    // by transfer to the store's account when the store takes transfers.
+    const medio = dto.medio ?? 'MERCADOPAGO';
+    if (medio === 'transferencia') {
+      const store = await this.prisma.empresa.findFirst({
+        where: { id: businessId, ...STORE_ON },
+        select: { configuracion: true },
+      });
+      if (!store || !transferOffered(store.configuracion)) {
+        throw new ConflictException('Este negocio no recibe transferencias.');
+      }
+    } else if (!(await this.mercadoPago.takesOnlinePayments(businessId))) {
       throw new ConflictException(NO_ONLINE_PAYMENTS);
     }
     const delivery = dto.entrega ? await this.deliveryFor(businessId, dto.entrega) : undefined;
     const checkout = await this.storeService.openCheckout(customerId, dto.items, businessId, {
       delivery,
       observaciones: dto.observaciones?.trim() || null,
+      medioPago: medio,
     });
+    if (medio === 'transferencia') {
+      // Where to transfer, and the exact amount, come with the checkout's own page.
+      return {
+        checkoutId: checkout.id,
+        total: checkout.total,
+        costoEnvio: checkout.costoEnvio,
+        medio,
+        ...(await this.transfers.status(businessId, customerId, checkout.id)),
+      };
+    }
     const { url } = await this.checkout.checkoutPaymentUrl({
       businessId,
       customerId,
@@ -390,6 +424,46 @@ export class PublicStoreController {
       costoEnvio: checkout.costoEnvio,
       pagar: url,
     };
+  }
+
+  /**
+   * GET /:slug/tienda/mis-checkouts/:id — D-PAY-22..24: the customer's own checkout: its state,
+   * the amount and, while they still have to transfer, the store's account.
+   */
+  @AllowCustomer()
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Get('mis-checkouts/:id')
+  async checkoutStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('id', new ParseUUIDPipe()) checkoutId: string,
+  ) {
+    const { businessId, customerId } = await this.customerOf(user, businessSlug);
+    return this.transfers.status(businessId, customerId, checkoutId);
+  }
+
+  /**
+   * POST /:slug/tienda/mis-checkouts/:id/transferencia — «Ya transferí» (BR-PAY-037): optional
+   * operation number and receipt photo (field `comprobante`). The business has 30 minutes to
+   * confirm it; meanwhile the order's units are held.
+   */
+  @AllowCustomer()
+  @CanonicalPermission(CUSTOMER_POLICY)
+  @Post('mis-checkouts/:id/transferencia')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('comprobante', { limits: { fileSize: RECEIPT_MAX_BYTES } }))
+  async declareTransfer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('businessSlug') businessSlug: string,
+    @Param('id', new ParseUUIDPipe()) checkoutId: string,
+    @Body() dto: DeclareTransferDto,
+    @UploadedFile() comprobante?: Express.Multer.File,
+  ) {
+    const { businessId, customerId } = await this.customerOf(user, businessSlug);
+    return this.transfers.declare(businessId, customerId, checkoutId, {
+      referencia: dto.referencia,
+      receipt: comprobante ? { buffer: comprobante.buffer, size: comprobante.size } : undefined,
+    });
   }
 
   /** POST /:slug/tienda/mis-checkouts/:id/pagar — OR-B4-055: back to the payment of a checkout. */
