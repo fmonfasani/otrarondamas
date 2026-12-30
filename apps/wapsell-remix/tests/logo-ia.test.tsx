@@ -14,7 +14,7 @@ const brand = {
   opciones: { paletas: [], formas: ['CIRCULO'], iniciales: 'KS' },
   puedeEditar: true,
 };
-const drawing: LogoDrawing = { forma: 'CIRCULO', fondo: 'PRIMARIO', idea: 'Un pan', trazos: [{ d: 'M0 0 L9 9 Z', color: 'CLARO' }] };
+const drawing: LogoDrawing = { forma: 'CIRCULO', relleno: 'PLENO', fondo: 'PRIMARIO', idea: 'Un pan', trazos: [{ d: 'M0 0 L9 9 Z', color: 'CLARO' }] };
 const status = { disponible: true, plan: 'Negocio', cupo: 3, usados: 1 };
 
 // OR-B4-069 — logos drawn with AI in Tu marca.

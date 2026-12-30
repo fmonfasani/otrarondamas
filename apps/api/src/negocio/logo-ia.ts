@@ -1,3 +1,5 @@
+import type { LogoFill, LogoShape } from './marca';
+
 /**
  * OR-B4-069 — «Crear con IA»: the logos the AI draws. It never sends an image nor SVG code: it
  * answers a few shapes (path data and a color role) and everything else is Wapsell's: the
@@ -16,7 +18,9 @@ export type LogoColor = (typeof LOGO_COLORS)[number];
 
 export type Shape = { d: string; color: LogoColor };
 export type LogoDrawing = {
-  forma: 'CIRCULO' | 'CUADRADO';
+  forma: LogoShape;
+  relleno: LogoFill;
+  /** What is behind the drawing, for its colors: an outline is as light as SUAVE. */
   fondo: 'PRIMARIO' | 'SUAVE';
   /** What it shows, in a few words («Una hogaza de pan»). */
   idea: string;
@@ -24,27 +28,31 @@ export type LogoDrawing = {
   trazos: Shape[];
 };
 
-type Direction = Pick<LogoDrawing, 'forma' | 'fondo'> & { pedido: string };
+type Direction = Pick<LogoDrawing, 'forma' | 'relleno' | 'fondo'> & { pedido: string };
 
 /** One request to the AI per drawing, each one looking for something different. */
 export const LOGO_DIRECTIONS: readonly Direction[] = [
   {
     forma: 'CIRCULO',
+    relleno: 'PLENO',
     fondo: 'PRIMARIO',
     pedido: 'El objeto más reconocible del rubro, en una silueta llena y simple.',
   },
   {
     forma: 'CUADRADO',
+    relleno: 'SUAVE',
     fondo: 'SUAVE',
     pedido: 'Un objeto del rubro con dos o tres detalles que le den carácter.',
   },
   {
     forma: 'CUADRADO',
+    relleno: 'PLENO',
     fondo: 'PRIMARIO',
     pedido: 'Un símbolo geométrico y abstracto que sugiera el rubro, armado con pocas figuras.',
   },
   {
     forma: 'CIRCULO',
+    relleno: 'SUAVE',
     fondo: 'SUAVE',
     pedido: 'Dos elementos del rubro combinados en un solo emblema.',
   },
@@ -90,6 +98,19 @@ export const LOGO_SCHEMA = {
     },
   },
 };
+
+/** The four ideas; in the shape and fill the Owner chose, when they start from their own logo. */
+export function logoDirections(forma?: LogoShape, relleno?: LogoFill): readonly Direction[] {
+  return LOGO_DIRECTIONS.map((direction) => {
+    const fill = relleno ?? direction.relleno;
+    return {
+      ...direction,
+      forma: forma ?? direction.forma,
+      relleno: fill,
+      fondo: fill === 'PLENO' ? ('PRIMARIO' as const) : ('SUAVE' as const),
+    };
+  });
+}
 
 /** What is asked for one drawing. Never the Business's name: Wapsell writes it itself. */
 export function logoInstructions(brief: string, style: LogoStyle, direction: Direction): string {
@@ -144,6 +165,7 @@ export function drawingOf(output: unknown, direction: Direction): LogoDrawing | 
   return (
     drawn && {
       forma: direction.forma,
+      relleno: direction.relleno,
       fondo: direction.fondo,
       idea: drawn.idea || 'Logo',
       trazos: drawn.trazos,

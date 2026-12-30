@@ -1,6 +1,6 @@
 import { DEFAULT_LOGO_MODEL, logoProviderFromEnv } from '../ai/ai.service';
 import { COVER_DIRECTIONS, coverInstructions, coverOf } from './portada-ia';
-import { drawingOf, LOGO_DIRECTIONS, logoInstructions } from './logo-ia';
+import { drawingOf, LOGO_DIRECTIONS, logoDirections, logoInstructions } from './logo-ia';
 
 const [onMain, onSoft] = LOGO_DIRECTIONS;
 const shape = (d: string, color = 'CLARO') => ({ d, color });
@@ -10,6 +10,7 @@ describe('OR-B4-069 logos drawn with AI', () => {
   it('keeps plain paths, with the background Wapsell chose', () => {
     expect(drawingOf(answer(shape('M10 10 L90 10 L50 90 Z')), onMain)).toEqual({
       forma: 'CIRCULO',
+      relleno: 'PLENO',
       fondo: 'PRIMARIO',
       idea: 'Una hogaza',
       trazos: [{ d: 'M10 10 L90 10 L50 90 Z', color: 'CLARO' }],
@@ -35,6 +36,13 @@ describe('OR-B4-069 logos drawn with AI', () => {
     expect(drawingOf(answer(), onMain)).toBeNull();
     expect(drawingOf(answer(...Array(13).fill(shape(path))), onMain)).toBeNull();
     expect(drawingOf(null, onMain)).toBeNull();
+  });
+
+  it('starts from the shape and fill of the Owner’s own logo when they ask for it', () => {
+    expect(logoDirections()).toEqual(LOGO_DIRECTIONS);
+    for (const d of logoDirections('ESCUDO', 'CONTORNO')) {
+      expect(d).toMatchObject({ forma: 'ESCUDO', relleno: 'CONTORNO', fondo: 'SUAVE' });
+    }
   });
 
   it('sends the description as data, closed inside its own mark', () => {

@@ -186,4 +186,33 @@ describe('Logo con IA', () => {
     expect((await status('owner-b').expect(200)).body).toMatchObject({ cupo: null, usados: 0 });
     await create('owner-b').expect(201);
   });
+
+  it('starts from the Owner’s own shape and fill (OR-B4-071)', async () => {
+    await create('owner-b', { forma: 'NUBE' }).expect(400);
+    reply = () => ({
+      idea: 'Un pan',
+      trazos: [{ d: 'M10 10 L90 10 L50 90 Z', color: 'PRIMARIO' }],
+    });
+    const res = await create('owner-b', { forma: 'ESCUDO', relleno: 'CONTORNO' }).expect(201);
+    expect(res.body.opciones).toHaveLength(4);
+    for (const option of res.body.opciones) {
+      expect(option).toMatchObject({ forma: 'ESCUDO', relleno: 'CONTORNO', fondo: 'SUAVE' });
+    }
+  });
+
+  it('saves a color of one’s own for the store and for the logo (OR-B4-071)', async () => {
+    const save = (body: object) =>
+      request(BASE).patch('/negocio/marca').set('Authorization', auth['owner-b']).send(body);
+    await save({ paleta: '#12345' }).expect(400);
+    const logoGenerado = { texto: 'ps', forma: 'SELLO', relleno: 'SUAVE', letra: 'CLASICA' };
+    await save({ logoGenerado: { ...logoGenerado, color: 'red;}' } }).expect(400);
+    await save({ paleta: '#FFD700', logoGenerado: { ...logoGenerado, color: '#BE185D' } }).expect(
+      200,
+    );
+    const store = await request(BASE).get(`/logo-ia-b-${suffix}/tienda`).expect(200);
+    expect(store.body.empresa?.marca ?? store.body.marca).toMatchObject({
+      paleta: { id: '#ffd700', primario: '#857000' },
+      logo: { texto: 'PS', forma: 'SELLO', color: '#be185d', colores: { primario: '#be185d' } },
+    });
+  });
 });
