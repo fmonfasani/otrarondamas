@@ -402,6 +402,9 @@ Alcance que pidió el Owner (2026-12-29): además de campañas a una lista (ahor
 | ID | Decisión |
 |---|---|
 | D-MAIL-12 | **A — Marketing en frío afuera** (Owner, 2026-12-29). El Owner lo pidió, y después de ver los riesgos eligió dejarlo fuera: los envíos masivos y las automatizaciones son solo para listas con permiso. Riesgos considerados: choca con D-MAIL-11; los proveedores de envío suelen exigir consentimiento y pueden suspender la cuenta (la misma que manda invitaciones y recuperación de contraseña); en Argentina rige la Ley 25.326 de datos personales. Si más adelante se quiere, va por otra vía y con consulta legal |
+| D-MAIL-13 | **A — Bienvenida y serie, solo a los nuevos** (Owner, 2026-12-30). Le llegan a quien entra a la lista después de activarla (a mano o por CSV); la gente que ya estaba no recibe nada |
+| D-MAIL-14 | **A — La campaña que se repite deja un borrador** (Owner, 2026-12-30). Cada semana o mes se arma sola una campaña nueva en borrador, copiada de la anterior, para revisarla y mandarla; no sale sola |
+| D-MAIL-15 | **A — Sin página pública para anotarse, por ahora** (Owner, 2026-12-30). A las listas solo se entra desde Plataforma |
 
 Preguntas originales:
 
