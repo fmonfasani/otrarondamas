@@ -126,7 +126,12 @@ const ENTITIES: Record<string, string> = {
 const escapeHtml = (text: string) => text.replaceAll(/[&<>"']/g, (c) => ENTITIES[c] ?? c);
 const NAME_FIELD = /\{\{\s*nombre\s*\}\}/gi;
 
-const NAME_FIELD_WITH_SPACE = /[ \t]*\{\{\s*nombre\s*\}\}/gi;
+/** The text without the spaces and tabs at its end (by hand: a regex here backtracks). */
+function trimSpacesEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === ' ' || text[end - 1] === '\t')) end -= 1;
+  return text.slice(0, end);
+}
 
 /**
  * «{{nombre}}» becomes the person's name (escaped in the HTML). Without a name it goes away with
@@ -134,7 +139,10 @@ const NAME_FIELD_WITH_SPACE = /[ \t]*\{\{\s*nombre\s*\}\}/gi;
  */
 export function personalize(text: string, nombre: string | null, html: boolean): string {
   const value = nombre?.trim() ?? '';
-  if (!value) return text.replaceAll(NAME_FIELD_WITH_SPACE, '');
+  if (!value) {
+    const parts = text.split(NAME_FIELD);
+    return parts.map((part, i) => (i < parts.length - 1 ? trimSpacesEnd(part) : part)).join('');
+  }
   return text.replaceAll(NAME_FIELD, html ? escapeHtml(value) : value);
 }
 
@@ -167,7 +175,7 @@ export type Repeat = 'NUNCA' | 'SEMANAL' | 'MENSUAL';
 export function nextDate(from: Date, repetir: Repeat): Date | null {
   if (repetir === 'SEMANAL') return new Date(from.getTime() + 7 * DAY_MS);
   if (repetir !== 'MENSUAL') return null;
-  const next = new Date(from.getTime());
+  const next = new Date(from);
   const day = next.getUTCDate();
   next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + 1);

@@ -141,6 +141,29 @@ const NOTICES: [string, string][] = [
   ['frenada', 'Listo, la frenamos.'],
 ];
 
+/** D-MAIL-14 A: that it repeats and when the next one is, or that it is the draft a repeat left. */
+function RepeatNotes({ campana }: Readonly<{ campana: Campaign }>) {
+  const repeats = repeatText(campana.repetir);
+  return (
+    <>
+      {repeats ? (
+        <p className={soft}>
+          {repeats}: dos días antes de cada fecha aparece un borrador nuevo para revisar y enviar.
+          {campana.siguienteEn
+            ? ` El próximo es para el ${formatDateTime(campana.siguienteEn)}.`
+            : ''}
+        </p>
+      ) : null}
+      {campana.estado === 'BORRADOR' && campana.sugeridaPara ? (
+        <p className={soft}>
+          Es la que se repite: revisala y programala (sugerimos el{' '}
+          {formatDateTime(campana.sugeridaPara)}).
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export default function PlatformMassCampaign() {
   const { listas, plantillas, campana, plantilla } = useLoaderData<typeof loader>();
   const failed = useActionData<typeof action>();
@@ -152,7 +175,6 @@ export default function PlatformMassCampaign() {
   const stoppable = campana?.estado === 'PROGRAMADA' || campana?.estado === 'ENVIANDO';
   const miss = campaignMissText(campana?.envios);
   const startHtml = campana?.html || plantilla?.html || '<p></p>';
-  const repeats = repeatText(campana?.repetir);
   return (
     <PlatformShell
       title={campana ? campana.asunto || '(sin asunto)' : 'Nueva campaña'}
@@ -181,20 +203,7 @@ export default function PlatformMassCampaign() {
         </p>
       ) : null}
       {miss ? <p className={soft}>{miss}</p> : null}
-      {repeats ? (
-        <p className={soft}>
-          {repeats}: dos días antes de cada fecha aparece un borrador nuevo para revisar y enviar.
-          {campana?.siguienteEn
-            ? ` El próximo es para el ${formatDateTime(campana.siguienteEn)}.`
-            : ''}
-        </p>
-      ) : null}
-      {campana?.estado === 'BORRADOR' && campana.sugeridaPara ? (
-        <p className={soft}>
-          Es la que se repite: revisala y programala (sugerimos el{' '}
-          {formatDateTime(campana.sugeridaPara)}).
-        </p>
-      ) : null}
+      {campana ? <RepeatNotes campana={campana} /> : null}
 
       {stoppable ? (
         <Form method="post" className={`${card} grid gap-2`}>
