@@ -11,6 +11,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { mapTiles } from '~/services/map.server';
 import { WapsellMap } from '~/components/map/WapsellMap';
+import { distanceKm, frameStep } from '~/utils/map';
 import { currentJob, isDeliveryCode, navigationLinks, type CourierDay } from '~/utils/deliveries';
 import { formatMoney } from '~/utils/format';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
@@ -183,6 +184,8 @@ export default function CourierPage() {
             pins={[{ id: 'destino', label: 'Destino', tipo: 'destino', ...job.destino }]}
             courier={here}
             pending={here && onTheWay ? [[here, job.destino]] : []}
+            fit={here ? [here, job.destino] : undefined}
+            fitKey={here ? `${job.id}:${frameStep(distanceKm(here, job.destino))}` : job.id}
           />
           <div className="wc-courier__top">
             {onTheWay ? (
