@@ -34,6 +34,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     foto: user.foto ?? null,
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
     suspension: user.suspension ?? null,
+    planImpago: user.planImpago ?? null,
   };
   return data({ user: shellUser });
 }

@@ -50,6 +50,7 @@ import {
 import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
 import { MODERATION_CONTACT } from '~/utils/reportes';
+import { formatDateTime } from '~/utils/format';
 import { SectionTabsContext } from './PageParts';
 
 /** One screen of the panel (a tab inside a section). */
@@ -202,6 +203,8 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
         { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
+        // OR-B4-072: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
+        { to: `${base}/plan`, label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
         { to: `${base}/pedidos-wapsell`, label: 'Pedidos a Wapsell', icon: LifeBuoy, roles: ['OWNER'] },
       ],
     },
@@ -257,6 +260,8 @@ export interface ShellUser {
   dossier?: 'ok' | 'pending' | 'relogin';
   /** OR-B4-065: Wapsell suspended the store, and why. */
   suspension?: { motivo: string } | null;
+  /** OR-B4-072: the Wapsell plan is unpaid: paused already, or the date it will pause. */
+  planImpago?: { pausada: boolean; pausaEl: string | null } | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -375,6 +380,9 @@ export function AppShell({
         </nav>
         <main className="ws-panel__main">
           {user.suspension ? <SuspensionNotice motivo={user.suspension.motivo} /> : null}
+          {user.planImpago && !user.suspension ? (
+            <UnpaidPlanNotice plan={user.planImpago} owner={(CANONICAL_ROLE[user.rol] ?? user.rol) === 'OWNER'} onPlanPage={pathname.endsWith('/plan')} />
+          ) : null}
           <DossierNotice standing={user.dossier ?? 'ok'} lang={lang} onDossierPage={pathname.endsWith('/mi-legajo')} />
           {/* A page with its own header (handle.pageHeader) places the tabs under it. */}
           {sectionTabs && !ownHeader ? sectionTabs : null}
@@ -460,6 +468,33 @@ function SuspensionNotice({ motivo }: Readonly<{ motivo: string }>) {
         {MODERATION_CONTACT}
       </a>
       .
+    </p>
+  );
+}
+
+/**
+ * OR-B4-072 — the Wapsell plan went unpaid. The Owner, who pays it, gets the way to fix it; the rest
+ * of the team only learns the store is (or will be) paused. «Tu plan» says it itself.
+ */
+export function UnpaidPlanNotice({
+  plan,
+  owner,
+  onPlanPage,
+}: Readonly<{ plan: { pausada: boolean; pausaEl: string | null }; owner: boolean; onPlanPage: boolean }>) {
+  if (onPlanPage) return null;
+  const what = plan.pausada
+    ? 'Tu tienda está en pausa porque el plan de Wapsell no se pagó: no se ve y no toma pedidos ni clientes nuevos.'
+    : `No se pudo cobrar el plan de Wapsell. Si no se paga, la tienda se pausa el ${plan.pausaEl ? formatDateTime(plan.pausaEl) : 'en unos días'}.`;
+  return (
+    <p className="ws-alert ws-dossier-notice" role="alert">
+      <b>{what}</b>{' '}
+      {owner ? (
+        <Link className="ws-link" to="/panel/plan">
+          Revisar el pago del plan
+        </Link>
+      ) : (
+        'Avisale al Owner del negocio.'
+      )}
     </p>
   );
 }

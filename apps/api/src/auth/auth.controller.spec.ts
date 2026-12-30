@@ -125,6 +125,54 @@ describe('AuthController GET /auth/google/callback', () => {
 });
 
 describe('AuthController GET /auth/me', () => {
+  it('OR-B4-072: says when the unpaid plan will pause the store, and when it did', async () => {
+    const record = (pausadaPorPagoAt: Date | null) => ({
+      id: 'usuario-1',
+      email: 'owner@example.com',
+      nombre: 'Owner',
+      businessId: 'empresa-1',
+      Empresa: { nombre: 'Negocio Uno', pausadaPorPagoAt },
+      UsuarioPermiso: [],
+      fotoUrl: null,
+      googleId: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      rol: 'OWNER',
+      estadoLegajo: 'APROBADO',
+    });
+    const findUnique = jest.fn();
+    const findFirst = jest.fn().mockResolvedValue({
+      estado: 'EN_MORA',
+      enMoraDesde: new Date('2027-02-01T10:00:00.000Z'),
+      pagadoHasta: null,
+    });
+    const controller = new AuthController(
+      {} as AuthService,
+      {} as AuthGoogleService,
+      {} as MembershipService,
+      { usuario: { findUnique }, suscripcionWapsell: { findFirst } } as unknown as PrismaService,
+      {} as PasswordResetService,
+      { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,
+    );
+    const auth = {
+      id: 'usuario-1',
+      email: 'owner@example.com',
+      nombre: 'Owner',
+      businessId: 'empresa-1',
+      permisos: [],
+      rol: 'OWNER',
+      estadoLegajo: 'APROBADO',
+      type: 'usuario',
+    } satisfies AuthenticatedUser;
+
+    findUnique.mockResolvedValueOnce(record(null));
+    expect((await controller.me(auth)).planImpago).toEqual({
+      pausada: false,
+      pausaEl: '2027-02-08T10:00:00.000Z',
+    });
+    findUnique.mockResolvedValueOnce(record(new Date('2027-02-08T10:00:00.000Z')));
+    expect((await controller.me(auth)).planImpago).toEqual({ pausada: true, pausaEl: null });
+  });
+
   it('returns current database permissions instead of stale JWT claims', async () => {
     const findUnique = jest.fn().mockResolvedValue({
       id: 'usuario-1',
@@ -142,7 +190,10 @@ describe('AuthController GET /auth/me', () => {
       rol: 'OWNER',
       estadoLegajo: 'APROBADO',
     });
-    const prisma = { usuario: { findUnique } } as unknown as PrismaService;
+    const prisma = {
+      usuario: { findUnique },
+      suscripcionWapsell: { findFirst: jest.fn().mockResolvedValue(null) },
+    } as unknown as PrismaService;
     const controller = new AuthController(
       {} as AuthService,
       {} as AuthGoogleService,
@@ -166,6 +217,8 @@ describe('AuthController GET /auth/me', () => {
 
     expect(profile.permisos).toEqual(['ventas.crear', 'productos.gestionar']);
     expect(profile.permisos).not.toContain('stale.permission');
+    // OR-B4-072: no subscription, nothing to warn about.
+    expect(profile.planImpago).toBeNull();
     // Business-id rename, fase 5: the response carries businessId and keeps empresaId with the
     // same value while the web moves over; both come from the Prisma field businessId.
     expect(profile.businessId).toBe('empresa-1');
@@ -199,7 +252,10 @@ describe('AuthController GET /auth/me', () => {
       {} as AuthService,
       {} as AuthGoogleService,
       {} as MembershipService,
-      { usuario: { findUnique } } as unknown as PrismaService,
+      {
+        usuario: { findUnique },
+        suscripcionWapsell: { findFirst: jest.fn().mockResolvedValue(null) },
+      } as unknown as PrismaService,
       {} as PasswordResetService,
       { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,
     );

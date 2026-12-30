@@ -32,6 +32,8 @@ export function profileTabHref(base: string, tab: ProfileTab): string {
 type ProfileStore = {
   nombre: string;
   slug: string;
+  /** OR-B4-072: paused for its plan; the customer never learns why. */
+  pausada?: boolean;
   pagosOnline?: boolean;
   contacto?: { telefono: string; direccion: string; horario: string; descripcion: string };
   entrega?: { envio: boolean; retiro: boolean };
@@ -133,7 +135,7 @@ export function SuspendedStore({ store, customerName }: Readonly<{ store: Profil
         <div className="wt-profile__card">
           <h1 id="wt-profile-name">{store.nombre}</h1>
           <p className="wt-profile__desc">
-            Esta tienda está suspendida: no muestra sus productos ni toma pedidos nuevos. Si ya le compraste, podés escribirle y seguir tu pedido.
+            {store.pausada ? 'Esta tienda no está disponible por ahora' : 'Esta tienda está suspendida'}: no muestra sus productos ni toma pedidos nuevos. Si ya le compraste, podés escribirle y seguir tu pedido.
           </p>
           <div className="wt-profile__actions">
             <a className="wc-button" href={`/tienda/${store.slug}/chat`}>

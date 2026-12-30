@@ -1,0 +1,76 @@
+import {
+  addMonths,
+  GRACE_DAYS,
+  monthlyPrice,
+  paidUntilAfter,
+  pauseAt,
+  shouldPause,
+  stateForPreapproval,
+  unpaidSince,
+  validPayerEmail,
+} from './suscripcion-rules';
+
+const at = (iso: string) => new Date(iso);
+
+describe('OR-B4-072 subscription rules', () => {
+  it('prices come from the plans; Holding has none', () => {
+    expect(monthlyPrice('NEGOCIO')).toBe(39_000);
+    expect(monthlyPrice('CADENA')).toBe(89_000);
+    expect(monthlyPrice('HOLDING')).toBeNull();
+  });
+
+  it('maps Mercado Pago preapproval states', () => {
+    expect(stateForPreapproval('authorized', 'PENDIENTE')).toBe('ACTIVA');
+    // A card authorized again does not pay what is missing.
+    expect(stateForPreapproval('authorized', 'EN_MORA')).toBe('EN_MORA');
+    expect(stateForPreapproval('cancelled', 'ACTIVA')).toBe('CANCELADA');
+    expect(stateForPreapproval('paused', 'ACTIVA')).toBe('CANCELADA');
+    expect(stateForPreapproval('pending', 'PENDIENTE')).toBe('PENDIENTE');
+  });
+
+  it('adds calendar months, the 31st falling on the last day', () => {
+    expect(addMonths(at('2027-01-31T12:00:00Z'), 1).toISOString()).toBe('2027-02-28T12:00:00.000Z');
+    expect(addMonths(at('2027-01-15T12:00:00Z'), 12).toISOString()).toBe(
+      '2028-01-15T12:00:00.000Z',
+    );
+  });
+
+  it('a payment adds after what was paid, or after now when that is past', () => {
+    const now = at('2027-03-10T00:00:00Z');
+    expect(paidUntilAfter(at('2027-03-20T00:00:00Z'), 1, now).toISOString()).toBe(
+      '2027-04-20T00:00:00.000Z',
+    );
+    expect(paidUntilAfter(at('2027-02-01T00:00:00Z'), 1, now).toISOString()).toBe(
+      '2027-04-10T00:00:00.000Z',
+    );
+    expect(paidUntilAfter(null, 3, now).toISOString()).toBe('2027-06-10T00:00:00.000Z');
+  });
+
+  it(`pauses ${GRACE_DAYS} days after the payment went missing, never before`, () => {
+    const failed = at('2027-03-01T10:00:00Z');
+    const mora = { estado: 'EN_MORA' as const, enMoraDesde: failed, pagadoHasta: null };
+    expect(pauseAt(failed).toISOString()).toBe('2027-03-08T10:00:00.000Z');
+    expect(shouldPause(mora, at('2027-03-08T09:59:00Z'))).toBe(false);
+    expect(shouldPause(mora, at('2027-03-08T10:00:00Z'))).toBe(true);
+  });
+
+  it('a paid month that ended without any charge counts from its end', () => {
+    const sub = {
+      estado: 'ACTIVA' as const,
+      enMoraDesde: null,
+      pagadoHasta: at('2027-03-01T00:00:00Z'),
+    };
+    expect(unpaidSince(sub, at('2027-02-20T00:00:00Z'))).toBeNull();
+    expect(unpaidSince(sub, at('2027-03-02T00:00:00Z'))).toEqual(at('2027-03-01T00:00:00Z'));
+    expect(shouldPause(sub, at('2027-03-08T00:00:00Z'))).toBe(true);
+    // Pending or cancelled subscriptions never pause a store.
+    expect(shouldPause({ ...sub, estado: 'PENDIENTE' }, at('2027-06-01T00:00:00Z'))).toBe(false);
+    expect(shouldPause({ ...sub, estado: 'CANCELADA' }, at('2027-06-01T00:00:00Z'))).toBe(false);
+  });
+
+  it('checks the payer email', () => {
+    expect(validPayerEmail('dueno@example.test')).toBe(true);
+    expect(validPayerEmail('no es un email')).toBe(false);
+    expect(validPayerEmail(undefined)).toBe(false);
+  });
+});

@@ -107,12 +107,21 @@ export class PublicStoreController {
     const businessId = await this.companyId(businessSlug);
     const business = await this.prisma.empresa.findUnique({
       where: { id: businessId },
-      select: { nombre: true, slug: true, configuracion: true, suspendidaAt: true },
+      select: {
+        nombre: true,
+        slug: true,
+        configuracion: true,
+        suspendidaAt: true,
+        pausadaPorPagoAt: true,
+      },
     });
     if (!business) throw new NotFoundException('Business no encontrado');
     // OR-B4-065: of a suspended store only its name is left, and where to find it, for whoever has
     // an order in progress there.
-    const suspendida = business.suspendidaAt !== null;
+    // OR-B4-072: a store paused for its unpaid plan closes the same way; `pausada` lets the page
+    // say it without the word «suspendida» (the customer never learns why).
+    const pausada = business.suspendidaAt === null && business.pausadaPorPagoAt !== null;
+    const suspendida = business.suspendidaAt !== null || pausada;
     const contacto = contactOf(business.configuracion);
     const shown = suspendida ? null : business.configuracion;
     // OR-B4-032: whether customers can pay confirmed orders online in this store.
@@ -121,6 +130,7 @@ export class PublicStoreController {
       nombre: business.nombre,
       slug: business.slug,
       suspendida,
+      pausada,
       contacto: suspendida ? { ...contacto, descripcion: '' } : contacto,
       pagosOnline,
       // OR-B4-054, fase 2b: how customers can receive orders.

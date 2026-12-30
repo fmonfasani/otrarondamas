@@ -143,6 +143,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   // PLAN-PLT-USO-002 fase 2: the platform's daily usage snapshot, one row per business.
   'UsoFuncionDiario',
   'UsoPantallaDiario',
+  // OR-B4-072: what the Business pays Wapsell for its plan, and each charge.
+  'SuscripcionWapsell',
+  'PagoSuscripcion',
   // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
   // database column "businessId"; "empresaId" was dropped in phase 6b.
   'Caja',
