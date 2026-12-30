@@ -1,8 +1,8 @@
 # Wapsell — Commerce Specification
-**Version:** 0.3  
+**Version:** 0.4  
 **Status:** DRAFT — NOT APPROVED  
-**Reconciled:** 2026-10-03  
-**Basis:** OR-B2 + OR-B3 canonical reconciliation
+**Reconciled:** 2026-12-30 (v0.3: 2026-10-03)  
+**Basis:** OR-B2 + OR-B3 canonical reconciliation; v0.4 propagates the R8 rulings, the SPEC General v0.5 (OR-B4, 2026-11-10) and later Owner rulings (#170)
 
 > **Document authority:** This section is the current reconciled interpretation of Commerce. The historical baseline is retained below for traceability. Where historical wording conflicts with this section, the later Owner rulings prevail under ISS-08.
 
@@ -24,13 +24,15 @@ The canonical conceptual model is:
 - BusinessProduct represents Business-specific commercial configuration.
 - Product does not carry Business-specific stock or price as global properties.
 - Exact allocation of fields between Product and BusinessProduct remains open where not otherwise specified.
-- Physical model remains open.
+- Physical direction: `Product → BusinessProduct` without an immediate destructive migration `[R8-COM-003]`.
+- In stages: the current `Producto` acts as the BusinessProduct `[OR-B4-011]`. The global Product is the Wapsell base catalog item (no price or cost); a business adopts a copy linked to it, and Wapsell's later changes reach it as «hay una actualización» for the business to apply or not `[OR-B4-079]`.
 
 ## 3. Cart
 
 - A Cart may exist without a Customer.
-- A Customer is required before an Order is created.
-- The exact anonymous-cart persistence mechanism remains open.
+- A Customer is required before an Order is created `[R8-COM-004]`.
+- The anonymous Cart is the browser cart: a visitor without an account chooses products, and on sign-in or registration they move to the server Cart of that Customer. No anonymous Cart is saved on the server `[OR-B4-014, OR-B4-029, OR-B4-078]`.
+- The generic Customer «Consumidor Final» is a counter Sale without a Customer: it cannot leave a balance, and its return asks which Customer it belongs to `[OR-B4-022, OR-B4-034, OR-B4-078]`.
 
 ## 4. Order
 
@@ -39,7 +41,10 @@ The canonical conceptual model is:
 - Customer intent/acceptance may participate in the commercial flow.
 - Commercial confirmation is a Business-authorized action governed by `ORDER_CONFIRM`.
 - Customer confirmation does not itself grant Business authorization.
-- Order states, attributes and detailed transitions remain open.
+- The AS-IS Order vocabulary is the starting lifecycle, with semantic reconciliation: `RECIBIDO`, `CONFIRMADO`, `EN_PREPARACION`, `LISTO`, `ASIGNADO`, `EN_CAMINO`, `ENTREGADO`, `PARCIALMENTE_ENTREGADO`, `ENTREGA_FALLIDA`, `CANCELADO` `[R8-ORD-002 A1/E1, OR-B4-013]`. The conceptual states `DRAFT → PENDING_CONFIRMATION → CONFIRMED / CANCELLED` group that vocabulary; they do not replace it.
+- `CONFIRMADO` is the commercial confirmation boundary; `CANCELADO` is terminal; `ENTREGADO` is fulfillment completion, not Sale, payment or cash completion `[R8-ORD-002 B1/F1/K1]`.
+- An online-store order is paid at checkout, before it exists, by a signed-in Customer `[OR-B4-055]`.
+- Exact attributes and technical transition enforcement remain open.
 
 ## 5. Sale
 
@@ -47,17 +52,20 @@ The canonical conceptual model is:
 - Sale is created at commercial confirmation; delivery is not the trigger.
 - A confirmed Sale is immutable.
 - Corrections occur through cancellation, reversal or refund mechanisms with traceability.
-- Exact states and detailed correction workflows remain open.
+- The AS-IS Sale vocabulary `CONFIRMADA` / `ANULADA` is the conceptual starting point `[R8-ORD-002 G1]`.
+- Order and Sale have separate lifecycles, and Payment does not determine the Sale state `[R8-ORD-002 I1/J1]`.
+- Detailed correction workflows remain open; cross-domain correction effects belong to each specialized domain `[R8-ORD-002 L1]`.
 
 ## 6. Inventory Relationship
 
-- Confirmed Order reserves stock.
+- Confirmed Order reserves stock: `disponible = existente − reservado`, and confirmation is refused when the stock cannot be reserved `[OR-B2-014, R8-INV-002, OR-B4-012]`.
+- Cancelling before the physical exit releases the reservation without inventing a stock-out `[R8-ORD-002 D1]`.
 - Physical stock decrement occurs through a registered stock-out movement representing actual physical stock exit.
 - Negative stock is not allowed.
 - Products with expiry use FEFO rotation.
 - Products without expiry use FIFO rotation.
 - Inventory is Business-scoped.
-- Generic `Location` is the conceptual location model; a MAIN location is the minimum, and multiple Locations are permitted.
+- Generic `Location` is the conceptual location model; a MAIN location is the minimum, and multiple Locations are permitted `[R8-INV-003]`. One MAIN per Business with its lots is implemented first `[OR-B4-015]`.
 - Physical inventory schema and transaction boundaries remain open.
 
 ## 7. Pricing and Promotions
@@ -70,15 +78,21 @@ Detailed pricing rules, promotion hierarchy, discount combination/replacement, c
 
 Payment remains a separate concept from Sale.
 
-Payment state modeling, payment method contracts, external integrations and detailed application rules remain open.
+- The AS-IS Payment vocabulary is the starting point; Payment has its own lifecycle, independent from the Sale `[R8-PAY-002 A1/C1]`.
+- Partial payment is valid; overpayment is rejected by default; a refund or reversal is an explicit traceable Payment operation `[R8-PAY-002 D1/E1/F1]`.
+- Payment and AR application are distinct; a Payment may affect Cash according to its method `[R8-PAY-002 G1, R8-PAY-003]`.
+- MVP: Mercado Pago; Stripe only when there are Businesses outside LatAm `[OR-B4-016]`.
 
-Purchases / Accounts Payable are outside the initial MVP scope.
+Payment method contracts, external integration mechanics and detailed application rules belong to the Payments SPEC.
+
+Purchases / Accounts Payable are outside the initial MVP scope `[D-015, OR-B4-017]`.
 
 ## 9. Accounts Receivable / Cuentas Corrientes
 
 Accounts Receivable / Cuentas Corrientes is included in the MVP.
 
-- AR is associated with the Business's Customer relationship, not with User identity.
+- AR is associated with the Business's Customer relationship, not with User identity `[OR-B4-021]`.
+- Conceptual model: `Customer → CustomerAccount → Receivable → Payment → Settlement`. The balance comes from recorded operations, never from editing the Sale.
 - Detailed credit, debt, balance, payment application and financial rules remain open.
 - Existing AS-IS models do not by themselves establish the TO-BE implementation.
 
@@ -94,15 +108,15 @@ Fulfillment is part of Orders in the MVP.
 
 It is not a top-level independent module.
 
-No `Repartidor` Membership Role is required for the MVP.
+Deliveries are carried by a team member with the `Repartidor` Membership Role or any role carrying its own deliveries (OR-B4-054 decision 1, Owner 2026-11-27; see the Identity SPEC §2.2) `[D-016]`.
 
-Detailed fulfillment workflow remains open.
+The detailed fulfillment workflow is in `DRAFTS/DOMAIN-SPECS/SPEC-FUL-001_Fulfillment_v0.1.md`.
 
 ## 12. Cash
 
-Sensitive Cash operations require specific Permissions.
+Sensitive Cash operations require specific Permissions, never inferred from the Role `[OR-B4-023]`: `CASH_OPEN`, `CASH_CLOSE`, `CASH_ADJUST`, `CASH_WITHDRAW` `[OR-B4-007]`. The catalog is in the Authorization SPEC.
 
-The detailed permission catalog, authorization rules and cash workflows remain open.
+Detailed cash workflows remain open.
 
 ## 13. Messaging Cross-Reference
 
@@ -133,7 +147,7 @@ Technical enforcement remains open.
 
 ## 15. Explicitly Open
 
-- Order states and transitions;
+- technical Order transition enforcement;
 - exact Order attributes;
 - detailed `ORDER_CONFIRM` enforcement;
 - payment states and methods;
@@ -141,7 +155,6 @@ Technical enforcement remains open.
 - pricing and promotion rules;
 - returns/refunds workflows;
 - detailed fulfillment workflow;
-- cash permission catalog;
 - Product/BusinessProduct physical schema;
 - Location physical schema;
 - transaction boundaries;
@@ -150,7 +163,7 @@ Technical enforcement remains open.
 
 ## 16. Governance and Status
 
-This reconciled section incorporates OR-B2 and OR-B3 without approving implementation.
+This reconciled section incorporates OR-B2 and OR-B3 without approving implementation. v0.4 (2026-12-30) propagates the R8 rulings (Order/Sale states, stock reservation, Cart/Customer, Payments), the SPEC General v0.5 and later Owner rulings (SPEC General §19 conflict #8; #170).
 
 **Technical Specification: NOT APPROVED**
 
@@ -256,7 +269,7 @@ The following v0.2 material is retained as historical evidence. It is not the cu
   D-001 (unidad de aislamiento multi-tenant) y con DEC-001:11-14.
   - El **mecanismo** de aislamiento es `IMPLEMENTATION DETAIL` / `OPEN` — la decisión no define
     esquema, clave de partición ni consulta.
-- **Datos de Commerce que puede reunir** â€” `APPROVED DECISION` (D-002-bis): el `Customer` puede
+- **Datos de Commerce que puede reunir** — `APPROVED DECISION` (D-002-bis): el `Customer` puede
   incluir **compras, pedidos, historial, cuenta corriente/deuda cuando aplique, condiciones
   comerciales y demás datos de Commerce.**
   - **Consecuencia directa:** D-012 sitúa la Cuenta por Cobrar *"asociada al cliente"*, es decir

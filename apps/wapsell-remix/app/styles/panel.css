@@ -1794,3 +1794,9 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
   .ws-found__row.has-pick .ws-found__figure { grid-column: 2; }
   .ws-picked .ws-button { flex: 1 1 auto; justify-content: center; padding-inline: 10px; }
 }
+/* D-PAY-24/27 — Pedidos › Transferencias: each transfer to confirm, with its two answers. */
+.ws-transfers { display: flex; flex-direction: column; gap: var(--space-12); margin: var(--space-12) 0 0; padding: 0; list-style: none; }
+.ws-transfers__item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+.ws-transfers__body { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.ws-transfers__detail { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.ws-transfers__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }

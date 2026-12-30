@@ -79,6 +79,9 @@ export type AuditAction =
   | 'INVENTARIO_SESION_APROBADA'
   | 'INVENTARIO_SESION_ANULADA'
   | 'PEDIDO_CREADO'
+  | 'TRANSFERENCIA_AVISADA'
+  | 'TRANSFERENCIA_CONFIRMADA'
+  | 'TRANSFERENCIA_RECHAZADA'
   | 'PEDIDO_ESTADO'
   | 'PEDIDOS_PAUSADOS'
   | 'PEDIDOS_REANUDADOS'
@@ -286,6 +289,9 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CANCELAR_ORDEN: { tema: 'pedidos', nombre: 'Canceló un pedido' },
   PEDIDO_CANCELADO: { tema: 'pedidos', nombre: 'Canceló un pedido' },
   PEDIDO_CREADO: { tema: 'pedidos', nombre: 'Entró un pedido pagado' },
+  TRANSFERENCIA_AVISADA: { tema: 'pedidos', nombre: 'Un cliente avisó que transfirió' },
+  TRANSFERENCIA_CONFIRMADA: { tema: 'pedidos', nombre: 'Confirmó que llegó una transferencia' },
+  TRANSFERENCIA_RECHAZADA: { tema: 'pedidos', nombre: 'Dijo que una transferencia no llegó' },
   PEDIDO_ESTADO: { tema: 'pedidos', nombre: 'Cambió el estado de un pedido' },
   PEDIDOS_PAUSADOS: { tema: 'pedidos', nombre: 'Pausó los pedidos nuevos' },
   PEDIDOS_REANUDADOS: { tema: 'pedidos', nombre: 'Volvió a tomar pedidos' },

@@ -343,7 +343,7 @@ Flujo conceptual: `Customer → Cart → Order → confirmación comercial → S
 - Un Business puede desactivar su `BusinessProduct` sin eliminar el `Product` global.
 - `BusinessProduct` puede definir un nombre/display comercial propio sin alterar la identidad canónica global.
 - Modelo físico: `OPEN IMPLEMENTATION DETAIL`. Dirección física aprobada: `Product (identidad global) → BusinessProduct (configuración comercial)` sin migración destructiva inmediata. `[R8-COM-003]`
-- **Por etapas:** el `Producto` actual opera como `BusinessProduct`; el `Product` global se introduce cuando un segundo Business o un catálogo compartido lo requiera. `[OR-B4-011]`
+- **Por etapas:** el `Producto` actual opera como `BusinessProduct`. El `Product` global es el ítem del **catálogo base** de Wapsell (sin precio ni costo). El negocio adopta una copia vinculada a él; los cambios de Wapsell le llegan como «hay una actualización» y el negocio decide si aplicarlos. `[OR-B4-011, OR-B4-079]`
 - El catálogo de cada Business se organiza en **categoría y subcategoría**. El código interno se genera solo si no se escribe (p. ej. `BEB-0001`), es editable y no puede repetirse dentro del Business. `[OR-B4-028]`
 
 ### 10.2 Cart
@@ -621,10 +621,10 @@ Los conflictos resueltos por la Owner Review posterior a v0.3 se conservan como 
 | 2 | `REQ-CART-001` vs `OR-B2-011` sobre titularidad del Cart | **Resuelto.** Cart puede existir sin Customer; el mecanismo técnico queda para Architecture. |
 | 3 | `REQ-MSG-003` vs `OR-B2-021` sobre pertenencia de Conversation | **Resuelto.** Cada Conversation pertenece exactamente a un Business. |
 | 4 | `G67` vs `OR-B2-009` sobre Owner/Admin | **Resuelto.** Owner y Admin son roles distintos. |
-| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **No normativo.** Rigen los roles de §7; el documento especializado requiere reconciliación posterior. |
-| 6 | Specialized Identity spec contiene codificación dañada | **Defecto documental pendiente.** No altera la autoridad de esta SPEC. |
+| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **Resuelto (#170).** La Identity SPEC v0.4 usa los roles vigentes y corrige los ejemplos de su línea base histórica. |
+| 6 | Specialized Identity spec contiene codificación dañada | **Resuelto (#170).** Codificación corregida en las Identity y Commerce SPEC v0.4. |
 | 7 | `R1/R2/R3` mantiene doble significado | **OPEN — C-20.** |
-| 8 | Specialized specs conservan texto previo a OR-B2 | **Pendiente de propagación especializada.** Esta SPEC general prevalece donde existe Owner Ruling aplicable. |
+| 8 | Specialized specs conservan texto previo a OR-B2 | **Resuelto para Identity y Commerce (#170)**: v0.4 propaga R8 y OR-B4. Esta SPEC general sigue prevaleciendo donde exista Owner Ruling aplicable. |
 | 9 | `OR-B4-031` (el chat del cliente abre con el Owner) vs regla I-2 de Messaging (no se suman personas a una conversación directa) | **OPEN — Owner Decision.** Hoy rige I-2; el chat queda con el Owner. |
 | 10 | `OR-B4-009` (MFA antes del segundo Business) vs `OR-B4-039` (alta de negocios ya habilitada) | **Resuelto por `OR-B4-042`:** el alta queda en pausa hasta el MFA. |
 

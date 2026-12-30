@@ -4,7 +4,12 @@ import type { CartLineToday, CartPick } from '../store/store-catalog.service';
 import { BuyerCartService } from './buyer-cart.service';
 
 /** Two stores: the buyer is a wholesale customer of «almacen» and has never bought in «kiosco». */
-function setup({ online = true, paused = false, blocked = [] as string[] } = {}) {
+function setup({
+  online = true,
+  paused = false,
+  blocked = [] as string[],
+  transferencia = {} as object,
+} = {}) {
   const businesses: Record<string, { id: string; nombre: string }> = {
     almacen: { id: 'b-almacen', nombre: 'Almacén' },
     kiosco: { id: 'b-kiosco', nombre: 'Kiosco' },
@@ -20,7 +25,7 @@ function setup({ online = true, paused = false, blocked = [] as string[] } = {})
         return Promise.resolve({
           nombre,
           slug,
-          configuracion: { envios: { envio: true, retiro: true } },
+          configuracion: { envios: { envio: true, retiro: true }, transferencia },
           createdAt: new Date(),
           cuitEstado: null,
           cuitExento: false,
@@ -140,6 +145,15 @@ describe('BuyerCartService (OR-B4-063)', () => {
       (await setup(options).service.price([{ slug: 'kiosco', items: [item('pan')] }]))[0].noCobra;
     expect(await ask({ online: false })).toContain('todavía no cobra online');
     expect(await ask({ paused: true })).toContain('no está tomando pedidos ahora');
+    // D-PAY-22: a store without Mercado Pago that takes transfers can be paid.
+    const account = { activo: true, alias: 'kiosco.pagos', titular: 'Kiosco SRL' };
+    expect(await ask({ online: false, transferencia: account })).toBeNull();
+    expect(await ask({ online: false, transferencia: { ...account, activo: false } })).toContain(
+      'todavía no cobra online',
+    );
+    expect(await ask({ paused: true, transferencia: account })).toContain(
+      'no está tomando pedidos',
+    );
   });
 
   it('reads the open carts of the buyer, in packs; an empty one is not shown', async () => {
