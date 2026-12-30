@@ -125,7 +125,7 @@ describe('AuthController GET /auth/google/callback', () => {
 });
 
 describe('AuthController GET /auth/me', () => {
-  it('OR-B4-072: says when the unpaid plan will pause the store, and when it did', async () => {
+  it('OR-B4-074: says when the unpaid plan will pause the store, and when it did', async () => {
     const record = (pausadaPorPagoAt: Date | null) => ({
       id: 'usuario-1',
       email: 'owner@example.com',
@@ -217,7 +217,7 @@ describe('AuthController GET /auth/me', () => {
 
     expect(profile.permisos).toEqual(['ventas.crear', 'productos.gestionar']);
     expect(profile.permisos).not.toContain('stale.permission');
-    // OR-B4-072: no subscription, nothing to warn about.
+    // OR-B4-074: no subscription, nothing to warn about.
     expect(profile.planImpago).toBeNull();
     // Business-id rename, fase 5: the response carries businessId and keeps empresaId with the
     // same value while the web moves over; both come from the Prisma field businessId.

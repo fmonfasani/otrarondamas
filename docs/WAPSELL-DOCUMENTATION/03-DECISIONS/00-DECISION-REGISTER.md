@@ -1609,39 +1609,6 @@ What it means (engineering choices within that ruling):
 - «Mejorar con IA» keeps the shape and the fill the Owner chose and adds a drawing. It uses the same monthly requests (OR-B4-069).
 - The second part of the request, styles for the product publications, is a separate delivery.
 
-### OR-B4-072 — The Wapsell plans are charged every month with Mercado Pago — 2026-12-30
-
-**Status:** APPROVED — OWNER RULING. Request (verbatim): "quiero que configures las suscripciones con mercado pago o pasarela de
-pagos para visa, mastercard, naranja x, go coutas y banco cordoba". Answers to the four questions asked the same day:
-
-| Asked | Answer |
-|---|---|
-| ¿Quién paga la suscripción? | "Negocios a Wapsell (Recomendado)" |
-| GoCuotas no hace cobro mensual automático. ¿Cómo lo usamos? | "Pagar varios meses (Recomendado)" |
-| Si el débito mensual falla y no se paga, ¿qué le pasa al negocio? | "7 días, después pausa (Recomendado)" |
-| ¿Tenés una cuenta de Mercado Pago de Wapsell para recibir los cobros? | "Sí, la tengo" |
-
-What was approved, as it was put to the Owner:
-
-- Each business pays its plan (D-PLT-03 prices) to Wapsell every month, debited from its card by Mercado Pago.
-- GoCuotas is for paying 3 or 12 months at once, in 4 debit installments (it has no monthly charge of its own).
-- When a debit fails, Mercado Pago retries and the business is warned. After 7 days without paying, the online store and new
-  orders pause; the panel and its data stay.
-
-How it is built (engineering choices within that ruling):
-
-- Stage 1 is Mercado Pago: a «preapproval» in Wapsell's own account (not the business's of OR-B4-033). The Owner enters the
-  card in Mercado Pago; Wapsell never sees it. The plan applies when the card is authorized.
-- Only the Owner sees and pays the plan (`PAYMENTS_CONFIGURE`, where the business's money goes, OR-B4-033). Holding stays «a
-  consultar» and is not offered.
-- Cards: Visa, Mastercard and Cordobesa (Banco de Córdoba) are on Mercado Pago's list for subscriptions; Naranja X is to be
-  confirmed with Mercado Pago. Stage 2 is GoCuotas, which needs Wapsell's GoCuotas merchant account.
-- A paused store closes like a suspended one (OR-B4-065), but its customers never learn why: they read that it is not available
-  for now. It opens again as soon as a payment is approved.
-- Businesses without a subscription are not affected: nothing here makes paying mandatory for the businesses already in
-  Wapsell. When to start charging them, and what a cancelled subscription leaves (the plan stays as it is), are not decided.
-- This entry does not prove implementation.
-
 ### OR-B4-072 — The style of the product publications — 2026-12-29
 
 **Status:** APPROVED — OWNER RULING. Request (verbatim, second part of OR-B4-071): "quiero que se genera estilos para las publicaciones de
@@ -1682,6 +1649,70 @@ at the first sign-in of OR-B4-045.
 - Accepted risk: a Business account without a second factor is protected by its password (sign-in limit per account, D-IAM-01) or by
   its Google account. The panel recommends turning it on to whoever handles the till or the payments.
 - No schema change. This entry does not prove implementation.
+
+### OR-B4-074 — The Wapsell plans are charged every month with Mercado Pago — 2026-12-30
+
+Merged as OR-B4-072 (PR #827); renumbered because the publication styles had already taken OR-B4-072.
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "quiero que configures las suscripciones con mercado pago o pasarela de
+pagos para visa, mastercard, naranja x, go coutas y banco cordoba". Answers to the four questions asked the same day:
+
+| Asked | Answer |
+|---|---|
+| ¿Quién paga la suscripción? | "Negocios a Wapsell (Recomendado)" |
+| GoCuotas no hace cobro mensual automático. ¿Cómo lo usamos? | "Pagar varios meses (Recomendado)" |
+| Si el débito mensual falla y no se paga, ¿qué le pasa al negocio? | "7 días, después pausa (Recomendado)" |
+| ¿Tenés una cuenta de Mercado Pago de Wapsell para recibir los cobros? | "Sí, la tengo" |
+
+What was approved, as it was put to the Owner:
+
+- Each business pays its plan (D-PLT-03 prices) to Wapsell every month, debited from its card by Mercado Pago.
+- GoCuotas is for paying 3 or 12 months at once, in 4 debit installments (it has no monthly charge of its own).
+- When a debit fails, Mercado Pago retries and the business is warned. After 7 days without paying, the online store and new
+  orders pause; the panel and its data stay.
+
+How it is built (engineering choices within that ruling):
+
+- Stage 1 is Mercado Pago: a «preapproval» in Wapsell's own account (not the business's of OR-B4-033). The Owner enters the
+  card in Mercado Pago; Wapsell never sees it. The plan applies when the card is authorized.
+- Only the Owner sees and pays the plan (`PAYMENTS_CONFIGURE`, where the business's money goes, OR-B4-033). Holding stays «a
+  consultar» and is not offered.
+- Cards: Visa, Mastercard and Cordobesa (Banco de Córdoba) are on Mercado Pago's list for subscriptions; Naranja X is to be
+  confirmed with Mercado Pago. Stage 2 is GoCuotas, which needs Wapsell's GoCuotas merchant account.
+- A paused store closes like a suspended one (OR-B4-065), but its customers never learn why: they read that it is not available
+  for now. It opens again as soon as a payment is approved.
+- Businesses without a subscription are not affected: nothing here makes paying mandatory for the businesses already in
+  Wapsell. Who pays, the free days and what a cancelled subscription leaves are decided by OR-B4-075.
+- This entry does not prove implementation.
+
+### OR-B4-075 — Only new businesses pay, with the card first and 14 free days — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING. Answers to the questions asked the same day, and the Owner's message:
+
+| Asked | Answer |
+|---|---|
+| Los negocios que ya existen hoy no tienen débito cargado. ¿Desde cuándo tienen que empezar a pagar el plan? | "Solo los nuevos" |
+| Cuando un Owner da de baja el débito, ¿qué pasa con su plan? | "Hasta fin del mes pago (Recomendado)" |
+| Un negocio que se registra desde ahora, ¿cuánto tiempo puede usar Wapsell antes de tener que cargar la tarjeta? | "14 días de prueba (Recomendado)" |
+| (message) | "A pesar de los 14 días d prueba deben poner la tarjeta de crédito o debio" |
+| Un negocio nuevo que todavía no cargó la tarjeta, ¿qué puede hacer? | "Nada hasta cargarla" |
+
+What was approved:
+
+- The businesses that already exist do not pay. Only the businesses that register from now on pay their plan (OR-B4-074).
+- A new business enters its credit or debit card first. Until it does, it cannot use the panel, and its store is not open.
+- From the card on, 14 days are free; the first monthly debit comes after them.
+- A business that ends its debit keeps its plan until the last paid day; then its store pauses as for not paying.
+
+How it is built (engineering choices within that ruling):
+
+- `Empresa.cobroPlanDesde` marks a business that pays: set when a business registers itself; null for the existing ones and
+  for the ones Wapsell's platform administration creates (sales-led, not decided here).
+- A new business starts paused (`pausadaPorPagoAt`) and the panel sends it to «Tu plan». When Mercado Pago authorizes its card
+  the store opens and the 14 days count as paid; the preapproval's first debit is dated at their end.
+- The hourly sweep pauses a paying business with no card, or whose cancelled subscription reached its last paid day.
+- A business that does not pay is never paused for its plan.
+- This entry does not prove implementation.
 
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 

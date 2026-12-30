@@ -139,7 +139,7 @@ function signed(dataId: string, secret: string) {
   return { signature: `ts=${ts},v1=${v1}`, requestId: 'req-1' };
 }
 
-describe('OR-B4-072 SuscripcionService', () => {
+describe('OR-B4-074 SuscripcionService', () => {
   const env = { ...process.env };
   beforeEach(() => {
     process.env.MERCADOPAGO_API_URL = 'https://mp.test';

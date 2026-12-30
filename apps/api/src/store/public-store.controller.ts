@@ -118,7 +118,7 @@ export class PublicStoreController {
     if (!business) throw new NotFoundException('Business no encontrado');
     // OR-B4-065: of a suspended store only its name is left, and where to find it, for whoever has
     // an order in progress there.
-    // OR-B4-072: a store paused for its unpaid plan closes the same way; `pausada` lets the page
+    // OR-B4-074: a store paused for its unpaid plan closes the same way; `pausada` lets the page
     // say it without the word «suspendida» (the customer never learns why).
     const pausada = business.suspendidaAt === null && business.pausadaPorPagoAt !== null;
     const suspendida = business.suspendidaAt !== null || pausada;

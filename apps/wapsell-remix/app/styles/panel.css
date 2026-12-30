@@ -1205,7 +1205,7 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-brand__store-cards div { display: grid; gap: 4px; font-size: 11px; }
 .ws-brand__store-cards i { aspect-ratio: 1; border-radius: 10px; }
 .ws-brand__store-cards span { padding: 4px; border-radius: 6px; text-align: center; font-weight: 700; }
-/* OR-B4-072: the style of the publications, with the store's own cards as the preview. */
+/* OR-B4-074: the style of the publications, with the store's own cards as the preview. */
 .ws-pub__presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin: 12px 0; padding: 0; border: 0; }
 .ws-pub__preset { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 12px; cursor: pointer; font-size: 14px; text-align: center; }
 .ws-pub__preset input { position: absolute; opacity: 0; pointer-events: none; }

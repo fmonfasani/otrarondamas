@@ -256,9 +256,9 @@ stateDiagram-v2
   RECHAZADO --> [*]
 ```
 
-### 21.2 Suscripción (D-PLT-03; cobro aprobado por OR-B4-072)
+### 21.2 Suscripción (D-PLT-03; cobro aprobado por OR-B4-074)
 
-> **OR-B4-072 (Owner 2026-12-30):** el negocio paga su plan a Wapsell con débito mensual de Mercado Pago. Implementado:
+> **OR-B4-074 (Owner 2026-12-30):** el negocio paga su plan a Wapsell con débito mensual de Mercado Pago. Implementado:
 > `SuscripcionWapsell` (PENDIENTE → ACTIVA → EN_MORA → CANCELADA) y `PagoSuscripcion`, en `apps/api/src/suscripcion/`. A los 7 días
 > sin pagar se pausa la tienda (`Empresa.pausadaPorPagoAt`); vuelve a abrir con el próximo pago aprobado. El diagrama de abajo es
 > la propuesta original.

@@ -1,4 +1,4 @@
--- OR-B4-072 (Owner 2026-12-30): the Business pays its Wapsell plan every month with Mercado Pago;
+-- OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month with Mercado Pago;
 -- 7 days unpaid pause its public store. EXPAND only: two new business tables, two enums and one
 -- nullable column. Rollback = DROP TABLE "PagoSuscripcion", "SuscripcionWapsell"; DROP TYPE
 -- "EstadoSuscripcion", "ProveedorSuscripcion"; ALTER TABLE "Empresa" DROP COLUMN "pausadaPorPagoAt".

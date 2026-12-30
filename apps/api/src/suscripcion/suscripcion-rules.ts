@@ -2,7 +2,7 @@ import type { EstadoSuscripcion, PlanWapsell } from '@prisma/client';
 import { planInfo } from '../negocio/planes';
 
 /**
- * OR-B4-072 (Owner 2026-12-30) — the rules of the Wapsell plan's subscription, without I/O.
+ * OR-B4-074 (Owner 2026-12-30) — the rules of the Wapsell plan's subscription, without I/O.
  *
  * The Business pays its plan every month; Mercado Pago debits the card (a «preapproval» in
  * Wapsell's account). When a debit fails Mercado Pago retries and the panel warns; after

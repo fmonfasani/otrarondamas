@@ -179,7 +179,7 @@ export class AuthController {
     };
   }
 
-  /** OR-B4-072: whether the Business's Wapsell plan is unpaid, for the panel's warning. */
+  /** OR-B4-074: whether the Business's Wapsell plan is unpaid, for the panel's warning. */
   private async unpaidPlan(businessId: string, pausadaPorPagoAt: Date | null) {
     if (pausadaPorPagoAt) return { pausada: true, pausaEl: null };
     const sub = await this.prisma.suscripcionWapsell.findFirst({

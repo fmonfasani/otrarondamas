@@ -203,7 +203,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
         { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
-        // OR-B4-072: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
+        // OR-B4-074: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
         { to: `${base}/plan`, label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
         { to: `${base}/pedidos-wapsell`, label: 'Pedidos a Wapsell', icon: LifeBuoy, roles: ['OWNER'] },
       ],
@@ -260,7 +260,7 @@ export interface ShellUser {
   dossier?: 'ok' | 'pending' | 'relogin';
   /** OR-B4-065: Wapsell suspended the store, and why. */
   suspension?: { motivo: string } | null;
-  /** OR-B4-072: the Wapsell plan is unpaid: paused already, or the date it will pause. */
+  /** OR-B4-074: the Wapsell plan is unpaid: paused already, or the date it will pause. */
   planImpago?: { pausada: boolean; pausaEl: string | null } | null;
 }
 
@@ -473,7 +473,7 @@ function SuspensionNotice({ motivo }: Readonly<{ motivo: string }>) {
 }
 
 /**
- * OR-B4-072 — the Wapsell plan went unpaid. The Owner, who pays it, gets the way to fix it; the rest
+ * OR-B4-074 — the Wapsell plan went unpaid. The Owner, who pays it, gets the way to fix it; the rest
  * of the team only learns the store is (or will be) paused. «Tu plan» says it itself.
  */
 export function UnpaidPlanNotice({

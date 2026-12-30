@@ -5,7 +5,7 @@ import { SuscripcionController } from './suscripcion.controller';
 import { SuscripcionService } from './suscripcion.service';
 import { SuscripcionSweepService } from './suscripcion-sweep.service';
 
-/** OR-B4-072 — the Business pays its Wapsell plan with a monthly Mercado Pago debit. */
+/** OR-B4-074 — the Business pays its Wapsell plan with a monthly Mercado Pago debit. */
 @Module({
   imports: [PrismaModule, BusinessContextModule],
   controllers: [SuscripcionController],

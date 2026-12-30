@@ -29,7 +29,7 @@ export function ordersClosedReason(
 ): string | null {
   // OR-B4-065: Wapsell suspended the store.
   if (business.suspendidaAt) return STORE_SUSPENDED;
-  // OR-B4-072: the plan went 7 days unpaid.
+  // OR-B4-074: the plan went 7 days unpaid.
   if (business.pausadaPorPagoAt) return STORE_PAUSED;
   // OR-B4-058 rule 1: 90 days without a validated CUIT, no online orders (the panel works).
   if (isCuitLimited(business, now)) {
